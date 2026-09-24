@@ -1,0 +1,39 @@
+{
+  "scope": "Pinned GraphQL-core schema parse/build/validation of DDD core-Field-backed entity SDL; no resolver or query execution",
+  "graphqlCore": "3.2.12",
+  "graphqlJs": "17.0.2",
+  "fields": {
+    "Query": {
+      "_umfSchema": "Boolean"
+    },
+    "Order": {
+      "id": "Int!",
+      "tenant": "String!",
+      "customerId": "Int!",
+      "status": "String!",
+      "details": "String"
+    },
+    "Customer": {
+      "id": "Int!",
+      "name": "String!"
+    },
+    "Product": {
+      "id": "Int!",
+      "sku": "String!",
+      "tags": "[String!]"
+    },
+    "OrderProduct": {
+      "id": "Int!",
+      "orderId": "Int!",
+      "productId": "Int!",
+      "quantity": "Decimal!"
+    }
+  },
+  "residuals": 24,
+  "sha256": {
+    "fixtures/projections/ddd-graphql-core-fields/case.json": "61c73edbae08eb0b46193bdda376471d7a3a5072d38da2cfc522a914ad3a03af",
+    "fixtures/projections/ddd-graphql-core-fields/generated.graphql": "e03c036fdbb0e0a17c133891eb3258705e1935bb4f0a1dab4431e94cf053e582",
+    "fixtures/projections/ddd-graphql-core-fields/report.json": "15af170c7d64e995780a9531dedd755ea33d10bdb183ddd1686458d7195b0c9f",
+    "src/projections/ddd-graphql/entities.ts": "187715c017e04ca2d743913181c5dc221eedab7a558881fb2213140b6a39c777"
+  }
+}
