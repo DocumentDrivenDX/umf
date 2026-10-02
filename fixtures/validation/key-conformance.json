@@ -62,47 +62,47 @@
       },
       {
         "path": "fixtures/validation/key-tablespec-classification-browser.json",
-        "sha256": "54a768f9fa2cb46cc08a39379c8914cfd3634fb8612d158a81c43a42ff805c92"
+        "sha256": "3619a90d60329c1d9d372d66d015607cc9c39315aba548f2a40897ae4c8a64e1"
       },
       {
         "path": "fixtures/validation/key-postgresql-catalog-browser.json",
-        "sha256": "9e81f51e3c24c6de9c0dfef0061307ea29bb0c76794cd7f9887e9e0d5dbb89ba"
+        "sha256": "041825680f84c1530ddce3edde65b5b436eac1723030e44efe312c6876f38157"
       },
       {
         "path": "fixtures/validation/key-postgresql-browser.json",
-        "sha256": "0eec1f7a021ed4cf62a394178da3bae842180c33872dfd23a86430abbe8d38c9"
+        "sha256": "95ad3f429cb66b736602e6ee73a71867066f727d84f5238acd5c4ce619ae1e7b"
       },
       {
         "path": "fixtures/validation/key-sqlserver-browser.json",
-        "sha256": "c2a362324b39fbdefba442324fdb51bb9a7c22325cbe63eee2e54d1d86d55f0e"
+        "sha256": "06726febe30789c3815a82c68ba0e634f1cfa072a9f8d15882d55e921ed8f22e"
       },
       {
         "path": "fixtures/validation/key-sqlserver-encoding-browser.json",
-        "sha256": "25d218a772a3b79fcb129dfd3b6560460908523516e7cd12af3def079f81fe61"
+        "sha256": "062b5914936834b2174664cfc0d4d9550f7d9ac23416db16bd9585f928911b30"
       },
       {
         "path": "fixtures/validation/key-sqlserver-projection-browser.json",
-        "sha256": "b6b23af53b55ebda389580b5380ad6021fb2b78913f921b3d5344987e3130e7e"
+        "sha256": "6aa181ca500222f1f64cb8892bac7c4b819bc346421e542c5d961c270d8f1ab2"
       },
       {
         "path": "fixtures/validation/key-avro-browser.json",
-        "sha256": "f54b1ffecd51701b2a69262c9c661f8879ac108a13dfda3b130ba30757c08e4d"
+        "sha256": "a0e328460d69623355892c3bbf084b3eeac6a3e811d363e5e6cc396912ec72cb"
       },
       {
         "path": "fixtures/validation/key-avro-projection-browser.json",
-        "sha256": "459c249d155570de686ed98915bced24b8f91ce508ded6177df674986ea429ce"
+        "sha256": "7f988e23e65129be82af8036c90e8f7a640d691687dbfeaa14e1d4fafa371c99"
       },
       {
         "path": "fixtures/validation/key-parquet-browser.json",
-        "sha256": "df0d86673514a5be506ef2c74396ec27a90167290e3dc6bd58d0f4e3aa977b57"
+        "sha256": "ee93c30544d0f35151e0b098a3d8ef110a47027e965238d27a49c318b221f7a4"
       },
       {
         "path": "fixtures/validation/key-parquet-projection-browser.json",
-        "sha256": "592ff1ec8556db7db736cb19b82953961acbaa1ed4279cf64b1481f56183003f"
+        "sha256": "7dadc6b5ca5838101a0a030e7e8973d4d462f91a47f1a71eb7a3ecec695f1dc4"
       }
     ],
-    "fingerprints": 496,
-    "refreshSha256": "8f0ab40937fccdddd587e9f738d0fc62f7d5b0f2f51003531289276ce28d98f0",
+    "fingerprints": 519,
+    "refreshSha256": "46f92bc4ceefbad191eab354bb4ee5402f0fe7f258e28a1e04cacec29baad6ae",
     "idealAdmitted": false,
     "nativeEquivalence": false
   },
@@ -218,6 +218,12 @@
     "tests/core-ideals/key-evidence.test.ts": "4bcd562cd5269d29c425931eb6680a1d67c33c9490b21574176d03dc6efca0f7",
     "tests/core-ideals/key-authored-roundtrips.test.ts": "284cbc3514bc78b57ac59f6cc5325498e1259c4be1feb0713fafa5eb771356bc",
     "tests/core-ideals/key-native-roundtrips.test.ts": "1d292d7cd9f9f9716b12851b4bfaecd55bda0414350d5e57ed35fb858962499a",
-    "fixtures/validation/key-gate-refresh-evidence.json": "8f0ab40937fccdddd587e9f738d0fc62f7d5b0f2f51003531289276ce28d98f0"
+    "fixtures/validation/key-gate-refresh-evidence.json": "46f92bc4ceefbad191eab354bb4ee5402f0fe7f258e28a1e04cacec29baad6ae"
+  },
+  "testOnlyQualification": {
+    "ledger": "fixtures/validation/relationship-gate-test-only-qualification.json",
+    "baselinePath": "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/key-conformance.json",
+    "baselineSha256": "b7f74d9725c466bbc4882718cf81af2dc6cda77e38db42f8dd50e6cfacb426f5",
+    "scope": "Evidence hash closure only; semantic results and original execution logs retained"
   }
 }
