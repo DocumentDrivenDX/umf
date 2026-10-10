@@ -3344,7 +3344,7 @@
     "scripts/core-ideals/facets-parquet-projection-cases.ts": "646ac95a1b937dc3952b81ae66f8fe0dd47476f361d7a8d9f3f4e9ef931d3c6e",
     "fixtures/validation/facets-parquet-projection-corpus.json": "aeab87ea63915fbd0e302a37ec3f126224b8276127914fb8f6fdbf030dd6421a",
     "src/core-ideals/facets-parquet.ts": "68b0538bf077d339024f1cb10eb8a739643afdbbff44bf899bd95fdb21d35dcb",
-    "src/core-ideals/facets-parquet-projection.ts": "22b8a129ddb2df7d5bba0e331e7ad43ba1a9eba6e8dbbf06f0dcc24fb2ad2033",
-    "fixtures/validation/facets-parquet-projection-native.json": "c8f6c3e2096d392f43831b746475c7b51967fd4132e88a30b48906a7ad15ded1"
+    "src/core-ideals/facets-parquet-projection.ts": "d4b23d70f185b5c4fc8fe7b63dda59267ba54a8e3edd8ea34d874bedfdf2a718",
+    "fixtures/validation/facets-parquet-projection-native.json": "12449c09260d64b5c54e056144eb18e8e077d959abf61dd153eb13bebcacebe5"
   }
 }
