@@ -3,13 +3,24 @@
   "baselineRevision": "cc1446fdf919107ec2782d6eaa85cc8bf38fffa6",
   "nativeBrowserCommands": 174,
   "regression": {
-    "passed": 2297,
+    "passed": 2382,
     "failed": 0,
-    "assertions": 133117,
-    "files": 421
+    "assertions": 136576,
+    "files": 437
   },
   "browser": "153.0.8010.12",
   "normalizedProofPaths": [
+    "fixtures/validation/cardinality-avro-native.json",
+    "fixtures/validation/cardinality-avro-profile-native.json",
+    "fixtures/validation/cardinality-avro-projection-native.json",
+    "fixtures/validation/cardinality-parquet-carrier-native.json",
+    "fixtures/validation/cardinality-parquet-native.json",
+    "fixtures/validation/cardinality-parquet-profile-native.json",
+    "fixtures/validation/cardinality-parquet-projection-native.json",
+    "fixtures/validation/cardinality-tablespec-classification-native.json",
+    "fixtures/validation/cardinality-tablespec-native.json",
+    "fixtures/validation/cardinality-tablespec-profile-native.json",
+    "fixtures/validation/cardinality-tablespec-projection-native.json",
     "fixtures/validation/facets-avro-discovery-native.json",
     "fixtures/validation/facets-avro-discovery.json",
     "fixtures/validation/facets-avro-native.json",
@@ -66,12 +77,12 @@
   ],
   "execution": {
     "path": "fixtures/validation/core-check-refresh/native-browser.json",
-    "sha256": "d6cce6ca51e4735c4594c77eb747f5cadb0a362744e0ab86a04ee00f812e5b64"
+    "sha256": "1c1836404c560ca0557d661df3bac92e3705c16a76f3e17d7533ab64b06b2249"
   },
   "finalizationPublisher": {
     "path": "scripts/publish-core-check-refresh.py",
-    "executionSourceRevision": "fb3d05fdf17cb4221b6e06518bae4a823d78da31",
-    "executionSourceSha256": "a8389d573f04fc31c00572326e0e24dbf39df331fe399de509a28a9739ea9c1a",
+    "executionSourceRevision": "5c0b99e5fb34274b9cd6c6a99d404b6da2d89602",
+    "executionSourceSha256": "73cf13038a873f613e05254545cebf17628b137bb4db51c476072000ff0daf23",
     "finalizationSha256": "73cf13038a873f613e05254545cebf17628b137bb4db51c476072000ff0daf23",
     "scope": "Publication-only tooling; all other captured execution inputs remain exact"
   }

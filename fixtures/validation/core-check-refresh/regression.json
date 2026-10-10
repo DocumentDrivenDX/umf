@@ -21,7 +21,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/core-check-refresh/regression-1.log",
-      "logSha256": "cc3196ec866ebcc25b59d8224e6b340f92d6ba20e85b829ad379ee15561e738e"
+      "logSha256": "75a0ae9f0b957b14251b7c713271e478605c887f56cb0b172b56a28824a4a9e1"
     },
     {
       "command": [
@@ -43,7 +43,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/core-check-refresh/regression-2.log",
-      "logSha256": "b415949228ef824eb598875e24b447deb5499bf6c06f269b9d26fb620546516c"
+      "logSha256": "d02279185cb27167ddefc01803eca8bdb1bc1ac574df155c52e40cdf01df6b11"
     },
     {
       "command": [
@@ -94,7 +94,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/core-check-refresh/regression-3.log",
-      "logSha256": "7a68a22cf9eaf880364ef214dd0f9a3f03a1a67618319aa8bf7792d85dff91cc"
+      "logSha256": "8f6058708f6cf91cdb7976a1e83d1b0895a2589e2babcb34bf86e26646cf74d3"
     },
     {
       "command": [
@@ -183,6 +183,9 @@
         "tests/consumers/orders.test.ts",
         "tests/consumers/projection-boundaries.test.ts",
         "tests/consumers/tablespec-chain.test.ts",
+        "tests/core-dataset-compact.test.ts",
+        "tests/core-dataset-supply-chain.test.ts",
+        "tests/core-dataset-values.test.ts",
         "tests/core-ideals/avro-cardinality-type.test.ts",
         "tests/core-ideals/avro-namespace.test.ts",
         "tests/core-ideals/avro-record-type.test.ts",
@@ -302,6 +305,7 @@
         "tests/core-ideals/relationship-tablespec.test.ts",
         "tests/core-ideals/sql-namespace.test.ts",
         "tests/core-ideals/structured-report.test.ts",
+        "tests/core-record-values.test.ts",
         "tests/core/cardinality-ideals.test.ts",
         "tests/core/cardinality-operations.test.ts",
         "tests/core/core.test.ts",
@@ -330,6 +334,7 @@
         "tests/core/schema-properties-review.test.ts",
         "tests/core/schema-properties.test.ts",
         "tests/core/selection.test.ts",
+        "tests/dashboard/profile.test.ts",
         "tests/dbt/artifact.test.ts",
         "tests/dbt/failure.test.ts",
         "tests/dbt/freshness.test.ts",
@@ -357,6 +362,17 @@
         "tests/delta/sidecars.test.ts",
         "tests/delta/table.test.ts",
         "tests/delta/upstream.test.ts",
+        "tests/domain-packs/catalog.test.ts",
+        "tests/domain-packs/download.test.ts",
+        "tests/domain-packs/export.test.ts",
+        "tests/domain-packs/graph-candidate-provenance.test.ts",
+        "tests/domain-packs/legal.test.ts",
+        "tests/domain-packs/medical-family.test.ts",
+        "tests/domain-packs/medical-subpacks.test.ts",
+        "tests/domain-packs/medical.test.ts",
+        "tests/domain-packs/ontology-browser.test.ts",
+        "tests/domain-packs/public-datasets.test.ts",
+        "tests/domain-packs/schema.test.ts",
         "tests/generalized-rdf/dataset.test.ts",
         "tests/iceberg/promotion-data.test.ts",
         "tests/iceberg/schema.test.ts",
@@ -455,7 +471,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/core-check-refresh/regression-4.log",
-      "logSha256": "43815ef30bc8a3bb4648b5a43d2bcd959733e685ad4cb2faa5d80c5e657286ea"
+      "logSha256": "354b823c0f7776ac7e42ef049199de2db35f362256bc12acf6db2b59b0bd1e51"
     }
   ],
   "failedAttempts": [],

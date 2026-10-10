@@ -16,7 +16,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/core-check-refresh/auxiliary-1.log",
-      "logSha256": "69761d65f1acbea5490b48879dbcb6bbdd1cd728b252de64f0a3f970a44a3bf5"
+      "logSha256": "36cb41f58051e57ef8366c5787bcc3424e460a431d05b8ceebcf843ca8208e74"
     },
     {
       "command": [
@@ -63,7 +63,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/core-check-refresh/auxiliary-6.log",
-      "logSha256": "9c538b320d23d622268688351af6994408a57c995c67988dc338ee214ccff272"
+      "logSha256": "e4ed43bec9c734aab8dea621fccb8f27ed4b10d3b7494cf8d639c038f37a370b"
     }
   ]
 }
