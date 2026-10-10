@@ -19,7 +19,7 @@
     "command": "bun scripts/actions-reference/output-capability-oracle.mjs"
   },
   "bun": "1.4.2",
-  "platform": "linux",
+  "platform": "darwin",
   "architecture": "arm64",
   "image": "postgres:17.9",
   "imageIdentity": "sha256:2a0d0fe14825b0939f78a8cad5cd4e6aa68bf94d0e5dd96e24b6d23af4315545",
@@ -35,7 +35,7 @@
   "command": "bun test tests/actions-reference",
   "pass": 119,
   "fail": 0,
-  "assertions": 1956,
+  "assertions": 1932,
   "sha256": {
     "bun.lock": "98a99f7d306f7269db103bdbfafe5f9ad9ed34b02024276ad0cce45df27f5cc3",
     "docs/helix/01-frame/user-stories/US-056-transactional-actions.md": "f8db2348e86c9f9c13c600ef24acf733af64c41ce47402dd95b6189dfe2fb8a6",
@@ -742,6 +742,8 @@
     "spec/extensions/dbt-semantic/schema.json": "75d1235335c42e7eb85d06da80ef8b90edb7719f7df25d2d279a53627038104b",
     "spec/extensions/ddd/package.json": "c759a3327c8da311a42e170fbfc36bd40ac9d3b841759e70a64be8f3140bf527",
     "spec/extensions/ddd/schema.json": "7e87053b91bdc7ec5e3f3e38b5be7c9f791abd77d529b809bf5ecebca5089d7b",
+    "spec/extensions/delta-definition/package.json": "21f05eddbff419dd133cec8cd29959042419147564ce7e9b02ed27c27d7a4e81",
+    "spec/extensions/delta-definition/schema.json": "8c2360f5b5c61a0e4e00bf048fae937132f4988bc1bdb472e8784cc5aa019caa",
     "spec/extensions/delta-log/action-inspection.schema.json": "4009a0ce6da6bc2e1f5d8838e11e278b9221b67a8c55363c56b9575a7d00ad99",
     "spec/extensions/delta-log/action-schema.json": "9b0472f52235103366dcd707c68bc7bcbb830fb9aea3361fde4f37932d9e586a",
     "spec/extensions/delta-log/inspection.schema.json": "8860a03aea2857569286486429b20657cd19f058c38d611f4824332aed50b06b",
@@ -998,6 +1000,7 @@
     "src/adapters/dbt/semantic.ts": "9ed0d757e5bf63e831a634cec7a55f9301b07816bbfc7e36c20c7febb5612e6e",
     "src/adapters/delta/actions.ts": "604e31e961a25fb82be98982c18fc4611f196ba246b874e931009fc8b1b026d2",
     "src/adapters/delta/column-mapping.ts": "e2edc582f061b8404a66d7db4c4dfd778c7f65f7f9e1eec7a668e5293642ae76",
+    "src/adapters/delta/ddl.ts": "2491fc7a336d88744dbe981861c5e0a2a38e93ff1171299ac5db9fa6cf08da44",
     "src/adapters/delta/index.ts": "3f79bc29e81864914f2c519193626296b58603e503e980ec155657910dd650a0",
     "src/adapters/delta/log.ts": "11bce5cfc538cbd7248131443aac334b69685062f44ea4911599c2afec4c58bf",
     "src/adapters/delta/multipart.ts": "19a557a25cd624cc68a0cf27447f227cb537e0d729ac720036f5d70bfac9df3a",
@@ -1232,7 +1235,7 @@
     "src/extensions/binding/index.ts": "239e5a737a5b92edbef1e447685f75fb905cf093aa392971aadd8df2c64a050c",
     "src/extensions/dashboard/index.ts": "401e673b9e75436889d781ed15920f867b9cd2a284f83b616456b0973b927830",
     "src/extensions/ddd/index.ts": "f0b39227867483d247aeb4552355ccf47396e39061305ee13c53ff81b062d209",
-    "src/index.ts": "afec73b869f812800de64de8465df7be6b568e991ad8f5e08ecaf560aebb8b47",
+    "src/index.ts": "a12d53c7284f5a328993ee32a1e787478ab3a13aaae989cf2b62045f71e9e889",
     "src/model/cardinality-transition.ts": "633c2f75c10dfee21f7e4eba162fdf3fed2e8164b6bdbd2cab65b43465452e95",
     "src/model/cardinality.ts": "018ec22d88de99ed75bab562985ae7c586aa0de3a141a9e55d93f58b8d84f65e",
     "src/model/csv-boolean-lexical.ts": "78f43495a1caeda6518ac627f255c6c6b8a1663ac5ddf8e7ff0b01a901039207",
@@ -1354,7 +1357,7 @@
     "tests/actions-reference/state.test.ts": "10c40aac8851d74c93c0bdeb2276f5fcec10e64f1214af93f8b73bebe11e80a3",
     "tests/actions-reference/store.test.ts": "7078b47179d42ad2bb6a4192083d3071abece4274dad2589ee162fe7410ab800"
   },
-  "logSha256": "fafc4ebaca49c2b1c5ee6b2fb1964ed8c10faabcb32cdada168902e371e91d1b",
+  "logSha256": "67cbb805cafb8e183454dce6328108c7cf9e01208ea3d9181192434c0a2fe05c",
   "observations": [
     "native durable private cap-one ownership survives unresolved CREATE and consumer restart; authenticated readiness precedes private configuration; delayed START cannot revive a removed immutable CID; stale owner and program mutation witnesses refuse or retain the reviewed snapshot",
     "native projection full-head baseline, exact opaque receipt ordering and independent per-projection contiguous delivery retain unknown facts without advancing their sequence",

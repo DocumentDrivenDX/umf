@@ -2,7 +2,7 @@
   "payload": {
     "innsigle": "1",
     "type": "https://innsigle.dev/claim/colophon/v1",
-    "issued_at": "2026-10-09T21:25:05Z",
+    "issued_at": "2026-10-10T20:17:52Z",
     "issuer": {
       "id": "documentdrivendx-umf",
       "name": "DocumentDrivenDX UMF",
@@ -14,7 +14,7 @@
         "uri": "https://documentdrivendx.github.io/umf/actions/execution.html",
         "digest": {
           "alg": "sha256",
-          "value": "2869089a8eb056bab9241437c2ecf70366d2cb18073e3ccc588311dda9911bf6"
+          "value": "8bb1f41b5dcc7ad5061213d62649d79a41e5b1fd45d76e95ac1ff2a5b2623902"
         }
       }
     ],
@@ -46,8 +46,8 @@
     {
       "key_id": "ed25519:47994639d3e328f8464e99c3f926b293",
       "alg": "ed25519",
-      "sig": "edchrc-JtfXadFUPzuN9tqVpHUtfWPJrB2HI4knhjArn1HAvmXOLvKJYOYUW4JaDEeIqITIoM6rGNAaBo67ECw",
-      "signed_at": "2026-10-09T21:25:05Z"
+      "sig": "J4jsIinL6cgmzQYoBPoYuKOQPlGBQ17y19y0IEGFrnTEx73iyMksi4NRETjVFZ4i1Mmu7eqnfAJPO4nwc2H7AQ",
+      "signed_at": "2026-10-10T20:17:52Z"
     }
   ]
 }
