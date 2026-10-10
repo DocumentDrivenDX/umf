@@ -1,10 +1,12 @@
-/** Package the two qualified fixed corpora; never fetch upstream sources. */
+/** Consumer-invoked archive builder; never fetch upstream sources or publish archives. */
 import {mkdtemp,mkdir,rm,readFile,cp} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {exportPack} from './loaders/export';
 import {hash,json} from './loaders/state';
-const repo=resolve(import.meta.dir,'..'),dist=join(repo,'docs/helix/05-deploy/microsite/dist/packs');
+const outputIndex=process.argv.indexOf('--output');
+if(outputIndex<0||!process.argv[outputIndex+1])throw Error('Usage: bun scripts/build-domain-pack-releases.ts --output DIRECTORY (local archives only)');
+const repo=resolve(import.meta.dir,'..'),dist=resolve(process.argv[outputIndex+1]);
 await mkdir(dist,{recursive:true});const temp=await mkdtemp(join(tmpdir(),'umf-pack-release-'));
 const bundles=[];
 try{
