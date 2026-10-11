@@ -4,15 +4,15 @@ from pathlib import Path
 import z3
 ROOT=Path(__file__).resolve().parents[2];SELF='tools/security/prove-graph-capture-membership.py'
 if Path.cwd()!=ROOT or Path(__file__).resolve()!=ROOT/SELF or len(sys.argv)!=1:raise SystemExit('Exact root invocation required')
-native='docs/helix/04-build/evidence/security/truss-graph-capture-candidate/8ea0b9dd-a0c3-4ecc-b8cb-0d5fbf26998a/native.json'
+native='docs/helix/04-build/evidence/security/truss-graph-capture-candidate/f4186d8d-38ff-461d-9f0c-deefd7b8969f/native.json'
 raw=(ROOT/native).read_bytes();receipt=json.loads(raw)
 lowered=str(Path(native).parent/'lowered-predicate.json')
 paths=[SELF,native,lowered,*receipt['sourceSha256']]
 frozen={p:(raw if p==native else (ROOT/p).read_bytes()) for p in paths};sha=lambda b:hashlib.sha256(b).hexdigest()
 for p,h in receipt['sourceSha256'].items():
  if sha(frozen[p])!=h or sha((ROOT/Path(native).parent/'preimages'/p.lstrip('/')).read_bytes())!=h:raise ValueError('Native source correspondence changed')
-if len(receipt['observations'])!=135 or any(o['expected']!=o['observed'] for o in receipt['observations']):raise ValueError('Unknown native receipt')
-if len({o['id'] for o in receipt['observations']})!=135:raise ValueError('Duplicate native observation')
+if len(receipt['observations'])!=147 or any(o['expected']!=o['observed'] for o in receipt['observations']):raise ValueError('Unknown native receipt')
+if len({o['id'] for o in receipt['observations']})!=147:raise ValueError('Duplicate native observation')
 expected_cuts=['initial','blocked-membership-revocation','final-membership-revocation']
 if [c['cut'] for c in receipt['completeFactCuts']]!=expected_cuts:raise ValueError('Incomplete or duplicate native population cuts')
 owner=json.loads(frozen[lowered])

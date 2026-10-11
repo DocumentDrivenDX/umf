@@ -1,5 +1,5 @@
 """Experimental private capture capability under trusted-host original-call custody."""
-import hashlib,json,sys,tempfile,uuid,importlib.metadata,secrets,types,subprocess
+import hashlib,json,sys,tempfile,uuid,importlib.metadata,secrets,types,subprocess,time
 from pathlib import Path
 from urllib.parse import urlparse,parse_qs
 import pg8000.native,pgserver
@@ -10,7 +10,7 @@ frozen={p:(ROOT/p).read_bytes() for p in paths};out=ROOT/'docs/helix/04-build/ev
 for p,b in frozen.items():
  t=out/'preimages'/p.lstrip('/');t.parent.mkdir(parents=True,exist_ok=True);t.write_bytes(b)
 (out/'start.json').write_text(json.dumps({'sourceSha256':pins,'argv':sys.argv},indent=2)+'\n')
-checks=[];connections=[];server=None;temporary=None
+checks=[];connections=[];server=None;temporary=None;credentials={};auth_rules=None
 def bounded_failure(out,receipt):
  try:
   (out/'failed.json').write_text(json.dumps(receipt,indent=2)+'\n')
@@ -25,7 +25,7 @@ try:
  temporary=tempfile.TemporaryDirectory(prefix='protected-capture-');server=pgserver.get_server(Path(temporary.name)/'data',cleanup_mode='stop')
  uri=urlparse(server.get_uri());options=parse_qs(uri.query);host=options.get('host',[uri.hostname])[0];port=int(options.get('port',[uri.port or 5432])[0])
  def connect(user):
-  c=pg8000.native.Connection(user=user,database='postgres',unix_sock=str(Path(host)/f'.s.PGSQL.{port}'),ssl_context=False,timeout=5);connections.append(c);return c
+  c=pg8000.native.Connection(user=user,password=credentials.get(user),database='postgres',unix_sock=str(Path(host)/f'.s.PGSQL.{port}'),ssl_context=False,timeout=5);connections.append(c);return c
  def expect(name,expected,observed):
   checks.append({'id':name,'expected':expected,'observed':observed})
   if expected!=observed:raise ValueError(name+' mismatch')
@@ -74,7 +74,41 @@ try:
   fact_sets.append({'cut':label,'relations':observed})
  complete_facts('initial',True)
  expect('graph-effective-private-source-grants',[[True,True,True,True,True,False,False,False,False]],admin.run("SELECT has_schema_privilege('pc_authority','truss','USAGE'),has_table_privilege('pc_authority','truss.object','SELECT'),has_table_privilege('pc_authority','truss.edge','SELECT'),has_table_privilege('pc_authority','truss.edge','UPDATE'),has_table_privilege('pc_authority','truss.prop_def','SELECT'),has_schema_privilege('pc_actor','truss','USAGE'),has_table_privilege('pc_actor','truss.object','SELECT'),has_table_privilege('pc_actor','truss.edge','SELECT'),has_table_privilege('pc_revoker','truss.edge','UPDATE')"))
+ # Fresh ordinary/registrar/revoker sessions authenticate on the owned Unix
+ # socket. Installer postgres remains an explicitly trusted bootstrap principal.
+ # Secrets are never retained, hashed into receipts or included in exceptions.
+ admin.run("SET password_encryption='scram-sha-256'")
+ for role in ['pc_actor','pc_other','pc_registrar','pc_revoker']:
+  credentials[role]=secrets.token_hex(32)
+  admin.run("ALTER ROLE "+role+" PASSWORD '"+credentials[role]+"'")
+ expect('scram-verifiers-present',[[role,True] for role in sorted(credentials)],admin.run("SELECT rolname,rolpassword LIKE 'SCRAM-SHA-256$%' FROM pg_authid WHERE rolname IN ('pc_actor','pc_other','pc_registrar','pc_revoker') ORDER BY rolname"))
+ hba="local all postgres trust\nlocal all all scram-sha-256\nhost all all 127.0.0.1/32 reject\nhost all all ::1/128 reject\n"
+ hba_path=Path(admin.run('SHOW hba_file')[0][0]).resolve()
+ if hba_path!=Path(temporary.name).resolve()/'data'/'pg_hba.conf':raise ValueError('Original owned HBA path required')
+ hba_path.write_text(hba);(out/'pg_hba.conf').write_text(hba)
+ prior_reload=admin.run('SELECT pg_conf_load_time()::text')[0][0]
+ expect('scram-reload-requested',[[True]],admin.run('SELECT pg_reload_conf()'))
+ deadline=time.monotonic()+5
+ while admin.run('SELECT pg_conf_load_time()::text')[0][0]==prior_reload:
+  if time.monotonic()>deadline:raise TimeoutError('Original HBA reload unavailable')
+  time.sleep(.01)
+ auth_rules=admin.run('SELECT type,database::text,user_name::text,auth_method,error FROM pg_hba_file_rules ORDER BY line_number')
+ expect('exact-authentication-rules',[['local','{all}','{postgres}','trust',None],['local','{all}','{all}','scram-sha-256',None],['host','{all}','{all}','reject',None],['host','{all}','{all}','reject',None]],auth_rules)
+ def authentication_refused(name,user,password,state):
+  try:
+   c=pg8000.native.Connection(user=user,password=password,database='postgres',unix_sock=str(Path(host)/f'.s.PGSQL.{port}'),ssl_context=False,timeout=5)
+  except pg8000.exceptions.DatabaseError as error:expect(name,state,error.args[0].get('C'))
+  else:
+   c.close();raise ValueError('Authentication unexpectedly admitted')
+ for role in credentials:authentication_refused('wrong-secret-'+role,role,secrets.token_hex(32),'28P01')
+ authentication_refused('missing-role-authentication','pc_missing',secrets.token_hex(32),'28P01')
  actor=connect('pc_actor');registrar=connect('pc_registrar');foreign=connect('pc_actor');other=connect('pc_other');revoker=connect('pc_revoker')
+ expect('scram-authenticated-native-identities',[[role,role] for role in ['pc_actor','pc_registrar','pc_actor','pc_other','pc_revoker']],[c.run('SELECT SESSION_USER::text,CURRENT_USER::text')[0] for c in [actor,registrar,foreign,other,revoker]])
+ admin.run('ALTER ROLE pc_actor NOLOGIN')
+ authentication_refused('nologin-new-actor-session','pc_actor',credentials['pc_actor'],'28000')
+ expect('nologin-existing-actor-session-remains',[['pc_actor','pc_actor']],actor.run('SELECT SESSION_USER::text,CURRENT_USER::text'))
+ admin.run('ALTER ROLE pc_actor LOGIN')
+
  actor.run('BEGIN');foreign.run('BEGIN');other.run('BEGIN')
  expect('fixed-read-committed-isolation',[['read committed']],actor.run('SHOW transaction_isolation'))
  context=tuple(actor.run('SELECT * FROM protected_capture.capture()')[0])
@@ -242,8 +276,9 @@ try:
   denied('ontology-current-generation-denies-'+resource,actor,entry,t=revoked,n=n,v=value)
  expect('ontology-zero-effects-after-denials',[[0]],actual_effect_count())
  actor.run('ROLLBACK')
+ expect('unchanged-final-authentication-rules',auth_rules,admin.run('SELECT type,database::text,user_name::text,auth_method,error FROM pg_hba_file_rules ORDER BY line_number'))
  expect('restored-no-effect-select'  ,[[False]],admin.run("SELECT has_table_privilege('pc_actor','protected_capture.effect','SELECT')"))
- receipt={'completeFactCuts':fact_sets,'installedRoutines':installed,'loweredPredicateSha256':sha((out/'lowered-predicate.json').read_bytes()),'executedSqlSha256':sha(generated.encode()),'status':'pass','sourceSha256':pins,'observations':checks,'nativeTuple':{'postgresql':'16.15','pgserver':'0.1.4+truss.pg16.15','pg8000':'1.31.5'},'scope':'Experimental composed graph ontology read-admission receipts: captured normalized owner IR/lowerer plus registrar capability, native authority row lock and original host custody','limitations':['Synthetic local trust authentication; no production authenticated subject or current owner authority','Registrar is trusted and independently privileged; random capability is private, never public input or retained receipt content','Native consumption rolls back: direct replay after savepoint rollback succeeds; only the composed host restriction prevents resubmission','READ COMMITTED only; writer rejects other isolation levels','Actual captured owner-export graph tables and authored full preflight; no original catalog staging, canonical key buckets, admitted owner artifact or complete authority mutation closure','No SET ROLE profile, general callable closure, full current-cut/publication protocol or Truss semantic bodies'],'PA02Complete':False,'acceptancePromoted':False}
+ receipt={'authenticationRules':auth_rules,'authenticationConfigSha256':sha(hba.encode()),'completeFactCuts':fact_sets,'installedRoutines':installed,'loweredPredicateSha256':sha((out/'lowered-predicate.json').read_bytes()),'executedSqlSha256':sha(generated.encode()),'status':'pass','sourceSha256':pins,'observations':checks,'nativeTuple':{'postgresql':'16.15','pgserver':'0.1.4+truss.pg16.15','pg8000':'1.31.5'},'scope':'Experimental composed graph ontology read-admission receipts: captured normalized owner IR/lowerer plus registrar capability, native authority row lock and original host custody','limitations':['Actual SCRAM-authenticated fixture principals on owned Unix socket; installer-only postgres trust and synthetic Staff mapping, no production subject/owner authority','Registrar is trusted and independently privileged; random capability is private, never public input or retained receipt content','Native consumption rolls back: direct replay after savepoint rollback succeeds; only the composed host restriction prevents resubmission','READ COMMITTED only; writer rejects other isolation levels','Actual captured owner-export graph tables and authored full preflight; no original catalog staging, canonical key buckets, admitted owner artifact or complete authority mutation closure','No SET ROLE profile, general callable closure, full current-cut/publication protocol or Truss semantic bodies'],'PA02Complete':False,'acceptancePromoted':False}
 except BaseException as error:
  bounded_failure(out,{'error':type(error).__name__,'observations':checks,'sourceSha256':pins})
 finally:
