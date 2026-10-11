@@ -1,5 +1,5 @@
 """Replay the exact producer failure boundary with synthetic secret-bearing faults."""
-import ast,hashlib,json,subprocess,sys,tempfile
+import ast,hashlib,json,subprocess,sys,tempfile,uuid
 from pathlib import Path
 root=Path(__file__).resolve().parents[2]
 source=(root/'tools/security/truss-protected-capture-candidate.py').read_bytes()
@@ -26,6 +26,8 @@ except BaseException:
   if mode=='writable':assert json.loads((sink/'failed.json').read_text())=={'error':'ValueError'}
   results.append({'mode':mode,'exit':result.returncode,'secretAbsent':True,'chainSuppressed':True})
 assert (root/'tools/security/truss-protected-capture-candidate.py').read_bytes()==source
-out=root/'docs/helix/04-build/evidence/security/truss-protected-capture-candidate/failure-boundary-controls.json'
-out.write_text(json.dumps({'producerSha256':hashlib.sha256(source).hexdigest(),'controlSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'observations':results},indent=2)+'\n')
+directory=root/'docs/helix/04-build/evidence/security/truss-protected-capture-candidate/failure-boundary-controls'
+directory.mkdir(exist_ok=True)
+out=directory/(str(uuid.uuid4())+'.json')
+with out.open('x') as output:output.write(json.dumps({'producerSha256':hashlib.sha256(source).hexdigest(),'controlSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'observations':results},indent=2)+'\n')
 print('Two original failure-boundary controls pass')

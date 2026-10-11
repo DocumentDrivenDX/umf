@@ -5,19 +5,49 @@ CREATE ROLE pc_other LOGIN NOSUPERUSER NOBYPASSRLS;
 CREATE ROLE pc_wrapper NOLOGIN NOSUPERUSER NOBYPASSRLS;
 CREATE ROLE pc_writer NOLOGIN NOSUPERUSER NOBYPASSRLS;
 CREATE ROLE pc_registrar LOGIN NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE pc_authority NOLOGIN NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE pc_revoker LOGIN NOSUPERUSER NOBYPASSRLS;
 REVOKE ALL ON SCHEMA protected_capture FROM PUBLIC;
-GRANT USAGE ON SCHEMA protected_capture TO pc_actor,pc_other,pc_wrapper,pc_writer,pc_registrar;
+GRANT USAGE ON SCHEMA protected_capture TO pc_actor,pc_other,pc_wrapper,pc_writer,pc_registrar,pc_authority,pc_revoker;
 CREATE TABLE protected_capture.capability (
  token bytea PRIMARY KEY CHECK (octet_length(token)=32),
  database_oid oid NOT NULL, backend_pid integer NOT NULL,
  xid xid8 NOT NULL, person_oid oid NOT NULL, actor_oid oid NOT NULL,
  attempt bigint NOT NULL CHECK (attempt>0), payload bytea NOT NULL,
+ authority_generation bigint NOT NULL DEFAULT 1 CHECK (authority_generation>0),
  used boolean NOT NULL DEFAULT false
 );
 CREATE TABLE protected_capture.effect (attempt bigint PRIMARY KEY, actor_oid oid NOT NULL, payload bytea NOT NULL);
 ALTER TABLE protected_capture.capability OWNER TO pc_writer;
 ALTER TABLE protected_capture.effect OWNER TO pc_writer;
 GRANT INSERT ON protected_capture.capability TO pc_registrar;
+-- Fixed single-actor authority primitive, not an ontology policy resolver.
+CREATE TABLE protected_capture.authority (
+ actor_oid oid PRIMARY KEY, generation bigint NOT NULL CHECK (generation>0),
+ permitted boolean NOT NULL
+);
+ALTER TABLE protected_capture.authority OWNER TO pc_authority;
+INSERT INTO protected_capture.authority
+SELECT oid,1,true FROM pg_roles WHERE rolname='pc_actor';
+CREATE FUNCTION protected_capture.check_authority(actor oid,generation bigint)
+RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp
+AS $$ DECLARE a protected_capture.authority%ROWTYPE;
+BEGIN
+ SELECT k.* INTO a FROM protected_capture.authority k WHERE k.actor_oid=$1 FOR SHARE;
+ IF NOT FOUND OR NOT a.permitted OR a.generation<>$2 THEN
+  RAISE EXCEPTION 'Protected capture unavailable' USING ERRCODE='42501';
+ END IF;
+END $$;
+ALTER FUNCTION protected_capture.check_authority(oid,bigint) OWNER TO pc_authority;
+REVOKE ALL ON FUNCTION protected_capture.check_authority(oid,bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION protected_capture.check_authority(oid,bigint) TO pc_writer;
+CREATE FUNCTION protected_capture.revoke_actor()
+RETURNS void LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp
+AS $$ UPDATE protected_capture.authority SET permitted=false,generation=generation+1
+ WHERE actor_oid=(SELECT oid FROM pg_roles WHERE rolname='pc_actor') $$;
+ALTER FUNCTION protected_capture.revoke_actor() OWNER TO pc_authority;
+REVOKE ALL ON FUNCTION protected_capture.revoke_actor() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION protected_capture.revoke_actor() TO pc_revoker;
 -- Capture is native INVOKER; no caller-provided actor field enters this query.
 CREATE FUNCTION protected_capture.capture()
 RETURNS TABLE(database_oid oid,backend_pid integer,xid xid8,person_oid oid,actor_oid oid)
@@ -30,6 +60,9 @@ CREATE FUNCTION protected_capture.write(token bytea,attempt bigint,payload bytea
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp
 AS $$ DECLARE c protected_capture.capability%ROWTYPE;
 BEGIN
+ IF current_setting('transaction_isolation') <> 'read committed' THEN
+  RAISE EXCEPTION 'Protected capture unavailable' USING ERRCODE='42501';
+ END IF;
  UPDATE protected_capture.capability k SET used=true
  WHERE k.token=$1 AND NOT k.used AND k.attempt=$2 AND k.payload=$3
  AND k.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database())
@@ -37,6 +70,7 @@ BEGIN
  AND k.person_oid=(SELECT oid FROM pg_roles WHERE rolname=session_user)
  RETURNING k.* INTO c;
  IF NOT FOUND THEN RAISE EXCEPTION 'Protected capture unavailable' USING ERRCODE='42501'; END IF;
+ PERFORM protected_capture.check_authority(c.actor_oid,c.authority_generation);
  INSERT INTO protected_capture.effect VALUES(c.attempt,c.actor_oid,c.payload);
 END $$;
 ALTER FUNCTION protected_capture.write(bytea,bigint,bytea) OWNER TO pc_writer;
