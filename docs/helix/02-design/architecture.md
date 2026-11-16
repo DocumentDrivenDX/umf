@@ -19,84 +19,36 @@ ddx:
 
 # UMF Architecture
 
+
 ## Scope
 
-UMF is a lossless, extensible semantic interchange representation with a small
-common core and independently versioned vocabularies. This design follows the
-owner's bootstrap brief and [PRD](../01-frame/prd.md), constrained by
-[NFR-1–NFR-50](../01-frame/cross-cutting-requirements.md).
-
-The initial design and spike targeted the JSON Schema + Protobuf slice in FR-37.
-JSON Schema is the JSON Schema project's schema vocabulary and validation
-standard for JSON data. Protobuf is Google's Protocol Buffers serialization
-and schema system. Native semantic models remain authoritative for native
-meaning; neither system defines the worldview of UMF core.
-
-The repository now implements a browser-compatible TypeScript library, compiled
-to JavaScript, with Bun development/testing under
-[ADR-002](adr/ADR-002-bun-development-runtime.md). Native compiler and database
-oracles remain host-side evidence tools; optional native parsers use separately
-built browser WASM. No production service or downstream execution engine is
-specified. The initial spike is historical context, not the current library's
-entire implemented scope.
-
-This inventory describes the implementation merged through `0f20d2e4` and cites scoped feature evidence.
-The [integrated acceptance](../../../fixtures/validation/relationship-integrated-acceptance-evidence.json) records the fresh native/browser replay, repository regression and six separate concept gates. Relationship ideal admission and qualified five-system delivery pass independently; native equivalence remains unclaimed.
-Subsequent core 0.8.0 changes have separate
-[scoped execution evidence](../04-build/evidence/schema-properties-core.md#current-only-key-tuple-correction-2026-10-06).
-The earlier integrated acceptance qualifies its recorded source; fresh repository
-regression and native qualification after API simplification and the current-only
-Key tuple correction remain incomplete.
-Package presence, structural validation, target generation and native equivalence
-remain different claims.
+UMF defines a programmatic schema metamodel, native interchange and generation
+from authored models. The [PRD](../01-frame/prd.md) owns the required behaviors
+and the [cross-cutting requirements](../01-frame/cross-cutting-requirements.md)
+own fidelity and runtime boundaries. The current authored model is 0.10.0.
+The TypeScript library runs as JavaScript in browsers and is developed with
+Bun; the Python core consumes generated model definitions. Native oracles are
+separate from the portable runtime. The shared Rust engine is the ADR-006 target.
 
 ## Level 1: System Context
 
 | Participant | Relationship to UMF | Boundary |
 | --- | --- | --- |
-| Schema authors and tooling | Create, inspect, validate, compare, and transform artifacts | Programmatic and human workflows; no mandatory UI |
-| Native ecosystem tools | Parse, serialize, and evaluate native schemas | Reuse established native implementations where possible |
-| Extension authors | Publish versioned vocabularies, rules, capabilities, and fixtures | Installation/trust decisions are independent of artifact contents |
-| TableSpec | Intended producer/consumer of table and data definitions | Existing schemas must be inspected for compatibility |
-| Axon | Intended consumer of domain, graph, authority, and physical bindings | Query/mutation execution belongs to Axon |
-| Palantir Ontology | Later native operational-model interchange | Preserve declared exposed semantics; no generic-core promotion by assumption |
+| Authors and tools | Create, inspect, validate, compare and transform models | Public model APIs operate on supplied inputs |
+| Native ecosystem tools | Parse, emit and independently check native meaning | Each adapter names its dialect, version and supported subset |
+| Extension authors | Supply versioned vocabularies and capability declarations | Trusted tools install validators; documents cannot load code |
+| Application hosts | Bind generated table and ontology clients to a target | Supply transport, connections, authority, transactions and effects |
+| Weft and storage consumers | Weft lowers SQL; TableSpec, Truss and Ashlar own their integrations | Generated models and bindings do not grant access to storage |
 
-TableSpec and Axon roles are supplied by the owner. TableSpec now has pinned
-native model/schema evidence within its qualified adapter subset; full consumer
-integration and Axon runtime compatibility remain separate. Palantir coverage
-depends on the selected public or
-authorized native interface and version, not a claim about inaccessible internals.
+## Declarative action boundary
 
-The owner's intended Axon flow is: structural, graph, authority, relational-binding,
-and Axon-native semantics feed a typed operational graph and logical query/mutation
-model; heterogeneous physical execution remains in Axon. TableSpec produces and
-consumes table/data artifacts as a peer rather than owning UMF's definition.
-
-The brief names object types, properties, links, interfaces, value types, actions,
-datasource mappings, and policy/capability metadata as Palantir preservation
-candidates. This is an inventory to validate against the chosen native interface,
-not a researched completeness claim or a list of mandatory core primitives.
-
-## Proposed declarative action boundary
-
-[FR-51/FEAT-900](../01-frame/features/FEAT-900-declarative-actions.md) introduces
-a proposed independently versioned `umf.actions` extension. The feature-level
-[SD-900](solution-designs/SD-900-declarative-actions.md) separates declaration
-validation/inspection and profile comparison from consumer-owned execution.
-[CONTRACT-900](contracts/CONTRACT-900-declarative-actions.md) owns exact action
-semantics; [TD-900](technical-designs/TD-900-declarative-actions.md) describes the
-bounded library slice. [CONTRACT-901](contracts/CONTRACT-901-transactional-action-profile.md)
-adds a proposed bounded executable consumer profile, revision/protocol and
-handler-access/audit requirements. These are design proposals, not delivered architecture.
-
-Core Record/Field/Key and relationship assertions retain their own meaning.
-Initial action references are document-local and require no US-050 implementation.
-DDD operations become associated only through an explicit action binding.
-Constraints and handler names are inert data: UMF supplies neither a general
-rule evaluator nor a transaction engine. An executor capability match is a
-self-declared claim over a retained exact document, not authorization or proof
-of atomicity, replay or receipt freshness. Those need independent, versioned
-consumer witnesses before any execution support claim.
+The built-in registry includes the versioned `umf.actions` extension.
+[CONTRACT-900](contracts/CONTRACT-900-declarative-actions.md) defines declarations
+and supported interpretation; [CONTRACT-901](contracts/CONTRACT-901-transactional-action-profile.md)
+defines the bounded transactional consumer profile. UMF inspects declarations
+and prepares supported plans. The executor supplies authorization, transactions,
+effects and durable outcomes. DDD operations are linked by explicit binding;
+an executor capability match does not prove authority or execution.
 
 ## Level 2: Container Diagram
 
@@ -106,7 +58,7 @@ database, cloud runtime, or network registry is required by the brief.
 
 | Unit | Technology Direction | Responsibility | Boundary |
 | --- | --- | --- | --- |
-| UMF library/tooling | TypeScript compiled to JavaScript; JSON-compatible values; YAML authoring | Model access, operations, diagnostics | Browser-compatible dependencies and packaged vocabularies; host I/O stays outside the library |
+| Portable library and tooling | TypeScript/JavaScript and Python core today; Rust engine with CLI and native/WASM bindings is the ADR-006 target | Model access, operations, diagnostics and generation | Generated metamodel rules; host I/O outside core; explicit native capabilities |
 | Vocabulary packages | JSON Schema structural definitions plus semantic specifications | Versions, validation, capabilities, fixtures | Package metadata is data; it does not authorize code execution |
 | Native adapters | Selected ecosystem parsers/compiler APIs | Import/export through native semantic representations | Native output must pass native validation |
 | Conformance harness | Bun test runner; separate browser execution and pinned native oracles | Round-trip and projection evidence | Evidence generation is separate from support declarations |
@@ -157,74 +109,28 @@ semantics and native binary32 narrowing remain separate policies.
 | Diagnostics/provenance | Identify source and target concepts, rules, operations, and outcomes | Reports distinguish preservation in UMF from target behavior |
 | Adapter pair | Import/export native meaning through the model | Native semantics remain source-specific where no safe common mapping exists |
 
+
 ### Core and vocabulary boundaries
 
-The owner's 2026-09-21 priority remains TableSpec, PostgreSQL, SQL Server, Avro
-and Parquet ingestion. Shared scalar families and authored ideals are implemented
-without replacing native widths/ranges, decimal precision/scale, collation,
-encoding or temporal behavior. The versioned envelope inventory is:
+The authored 0.10.0 metamodel defines Records, Fields, Keys, relationships and
+their metadata. Nullability, cardinality, facets and exact values have explicit
+semantics. Native widths, precision, collation, encoding, time and physical
+enforcement retain their native or extension identity. Current admission uses
+the generated model, not a chain of historical core envelopes. Historical
+artifacts and migration receipts remain evidence for their recorded profiles.
 
-| Core version | Implemented authored surface | Boundary |
-| --- | --- | --- |
-| 0.1.0 | Original modules/elements/references, scalar-family metadata and native extension archives | Remains readable; references alone do not author relationships |
-| 0.2.0 | Field/scalar authoring and explicit Record roles | Value families are classifications, not native domain equivalence |
-| 0.3.0 | Nullability | Ideal availability differs from native missing/NULL/default/read contexts |
-| 0.4.0 | Cardinality with item/value Field references | `one`/`array`/`map` shape is separate from relationship participation |
-| 0.5.0 | Author-stated facets | Constraints retain explicit domains and unsupported/native-only refinements |
-| 0.6.0 | Named stable Key identities and ordered Field components | Native indexes, comparison and NULL semantics remain qualified |
-| 0.7.0 | Stable authored relationships between independently keyed Records | Target Key, participation, lifecycle, inverse and association Record intent do not imply physical enforcement |
+[CONTRACT-040](contracts/CONTRACT-040-core-ideals.md) and
+[CONTRACT-041](contracts/CONTRACT-041-relationship.md) distinguish
+admission of a UMF ideal, qualified delivery across TableSpec, PostgreSQL,
+SQL Server, Avro and Parquet, and replacement of a native concept. Only the
+last requires independent bidirectional equivalence, migration and rollback.
 
-The schemas in [spec/core](../../../spec/core/) and operations preserve older
-versions through explicit migration/rollback receipts rather than silently
-reinterpreting earlier documents. These envelopes remain experimental. Field
-through Key have dated admission/five-system evidence, including the
-[Key admission record](../04-build/evidence/key-gate-admission.md).
-Relationship [core acceptance](../../../fixtures/validation/relationship-core-acceptance-evidence.json)
-and individual bindings are delivered. The separate [relationship gate](../../../fixtures/validation/relationship-conformance.json) admits the authored ideal and qualified five-priority delivery with explicit residuals and refusals.
-
-Core has two distinct gates. **Ideal admission** defines UMF meaning: a written
-meaning, counterexamples, down-projections to at least two of the five priority
-systems, and up-classification retaining unknown/native refinements. Native
-agreement is not a prerequisite for UMF to define an ideal. **Equivalence
-graduation** claims that core can replace a native concept; only this claim
-requires multiple independent adapters mapping both ways without material semantic
-change, migration, rollback and zero preservation regressions.
-
-The Field → Nullability → Cardinality → Facets → Key sequence under CONTRACT-040
-and TD-040–TD-044 has implemented schemas and APIs. CONTRACT-041 adds authored
-relationships. Admission at two priority systems still does not complete delivery:
-each ideal needs TableSpec, PostgreSQL, SQL Server, Avro and Parquet dispositions,
-including explicit refusals/residuals. OWL, DDD lifecycle, physical encodings and
-default-as-execution remain extension/native meanings.
-
-Consumers read the ideal and adapters retain native representations (FR-20).
-Ideal → native → ideal recovers the authored ideal or an explicit residual;
-native → ideal → native recovers all native text/bytes outside the ideal's claim.
-Strict mode blocks loss; report mode emits it. No core label deletes native data.
-
-The current extension inventory is independently versioned. The following are
-published packages, not a declaration that every native construct is supported:
-
-| Package group | Package versions and scope |
-| --- | --- |
-| Domain and physical binding | `umf.ddd` 0.1.0; `umf.binding` 0.1.0 and stable-ID 0.2.0 |
-| Priority native archives | `umf.tablespec`, `umf.postgresql`, `umf.postgresql.catalog`, `umf.sqlserver`, `umf.avro`, `umf.parquet`, each 0.1.0 |
-| Priority ideal bindings | For each of `tablespec`, `postgresql`, `sqlserver`, `avro`, `parquet`: `umf.<system>.nullability`, `.cardinality`, `.facets`, `.keys`, `.relationships`, each 1.0.0; Field operations use their qualified native packages |
-| Structural/API | `umf.json-schema`, `umf.protobuf`, `umf.graphql`, `umf.openapi`, `umf.typespec`, `umf.smithy`, each 0.1.0 |
-| Storage/compute | `umf.arrow`, `umf.arrow.flatbuffer`, `umf.arrow.ipc`, `umf.spark`, `umf.delta`, `umf.delta.table`, `umf.delta.log`, `umf.iceberg`, `umf.iceberg.table`, each 0.1.0 |
-| Data/semantic exchange | `umf.dbt.manifest`, `umf.dbt.artifact`, `umf.dbt.semantic`, `umf.odcs`, `umf.linkml`, `umf.rdf`, `umf.jsonld`, `umf.generalized-rdf`, `umf.shacl`, `umf.owl`, each 0.1.0 |
-
-Package schemas, semantics and capabilities live under
-[spec/extensions](../../../spec/extensions/). Native versions and qualified
-subsets are operation-specific and recorded by their contracts/evidence; a
-package version is not a native product version. No universal type lattice,
-inference engine or single graph/relational interpretation is assumed.
-
-Every extension package describes identity/namespace, version, structural
-schema, semantic rules, validator capability, understood/emittable constructs,
-applicable import/export directions, and real round-trip fixtures. Semantic
-validator implementations are separately installed trusted tooling; the model
-does not execute instructions carried by untrusted artifacts.
+The [extension packages](../../../spec/extensions/) and
+[reference profiles](../05-deploy/reference/profiles.json) provide the current
+inventory. Package presence alone is not a support claim. Read the operation's
+contract and evidence for the native version, understood subset and supported
+direction. Strict projections refuse disallowed loss; report profiles expose
+loss and distinguish retained source meaning from meaning expressed in the target.
 
 ### Domain-driven design vocabulary
 
@@ -432,7 +338,8 @@ Core, validation, and in-scope adapter transformations must execute in a browser
 from supplied artifacts and packaged references, without requiring a server or
 Bun-specific globals or Node.js filesystem/process APIs. Keep CLI file access and native compiler
 invocation in host-specific tooling. Prefer browser-compatible parser libraries;
-WASM is available when an adapter needs it, not a required core build target.
+The shipped JavaScript library uses separately built WASM where a native
+parser requires it. Core WASM is part of the ADR-006 target.
 Independent native oracles may run on development/test workers; that does not
 establish browser support for the adapter itself.
 
@@ -472,7 +379,7 @@ resource limits and transparent expensive operations remain required.
 
 | Decision | Status | Rationale | Follow-up |
 | --- | --- | --- | --- |
-| Browser execution; TypeScript compiled to JavaScript by default | Browser target required by owner on 2026-09-20; TypeScript preferred | Simple implementation; high performance is not a primary driver | Pin browser/tool versions; verify browser round trips; consider WASM per adapter |
+| Browser execution | Implemented in the TypeScript library and selected native adapters | Run portable operations on supplied artifacts | Verify actual-browser behavior for each claimed profile |
 | Bun development and testing runtime | Accepted in ADR-002 | Explicit owner direction | Pin Bun and dependencies; retain independent browser/type-check gates |
 | Small core plus versioned semantic vocabularies | Implemented envelopes and packages | Preserve multiple native semantic systems | Retain distinct admission, delivery and equivalence gates |
 | YAML-first, JSON-compatible bootstrap | Accepted direction in ADR-001 | Preserve human interchange and existing approach | Specify serialization edge cases |
@@ -480,29 +387,10 @@ resource limits and transparent expensive operations remain required.
 | Native libraries before new parsers | Preferred direction | Reuse ecosystem interpretation | Select versions and verify browser compatibility; keep independent native oracles in the harness |
 | TypeSpec as interchange, not defining metamodel | Owner-directed | Avoid privileging its model absent fidelity evidence | Reconsider only with metamodel-wide evidence |
 | LinkML as interchange and benchmark | Owner-directed | Learn from existing generators and compliance evidence | Measure actual semantic gaps; do not assert superiority |
-| Runtime execution outside UMF | Required by NFR-50 | Preserve interchange boundary | Axon/TableSpec execution remains downstream |
-| Self-description | Current descriptive core projection, FR-35 | Test the model with its own vocabulary | Retain exact bootstrap constraints; no authority transition |
+| Application execution is host-owned | Required by NFR-50 | Keep model and generated execution artifacts portable | Hosts supply live authority and effects |
+| Authored metamodel | Implemented for the current core; ADR-005, CONTRACT-080 | Generate structure and semantic instructions from one source | Qualify downstream consumers and releases separately |
 
-### Ecosystem direction and remaining expansion
 
-The sequence below records the owner's original pressure on the model; it is not
-a current unimplemented backlog or release schedule. Several named systems now
-have the qualified packages above. Each new support claim requires versions,
-subsets and evidence; native equivalence requires its separate gate. The first
-spike used JSON Schema and Protobuf.
-
-| Phase | Candidates | New pressure on the model |
-| --- | --- | --- |
-| 1: Structural | JSON Schema, Avro, Protobuf | Primitives, records, enums, unions, presence, defaults, annotations, evolution |
-| Early semantic slice, after JSON Schema + Protobuf | DDD (`umf.ddd`) | Context-specific identity/equality, aggregates, invariants, events, context maps; no storage dependency |
-| 2: Graph/API | GraphQL schema definition language, OpenAPI, TypeSpec, Smithy | References, interfaces, operations, services, traits/decorators |
-| 3: Physical data | PostgreSQL catalog/SQL, Spark StructType, Arrow, Delta, Iceberg, dbt | Keys, relationships, physical types/storage, indexes, table metadata |
-| 4: Semantic | LinkML, Resource Description Framework (RDF), Web Ontology Language (OWL), Shapes Constraint Language (SHACL) | Class and graph models, logical semantics, constraints |
-| 5: Operational | Palantir Ontology, Axon | Identity, authority, interfaces, bindings, query/action descriptions, policies |
-
-Parquet and Open Data Contract Standard (ODCS) now have qualified packages; CUE
-remains an additional candidate from the brief. Their position in this historical
-sequence does not expand any current support subset.
 
 ### Repository responsibilities
 
@@ -625,12 +513,13 @@ Unknown third-party redistribution rights block full source export.
 
 [SD-026](solution-designs/SD-026-domain-pack-platform.md) and [CONTRACT-053](contracts/CONTRACT-053-domain-pack-profiles.md) add explicit tabular and graph schema targets to portable packs. UMF owns domain ontology schemas using existing core Records/Fields/Keys/Relationships and native ontology vocabularies as applicable. TableSpec owns tabular replay; Truss/Ashlar own binding acceptance, graph storage and execution. Schema-targeted graph candidates are not native storage IDs or accepted catalogs. Source/run integrity and mixed-schema archive closure remain shared boundaries.
 
-## Proposed typed data access SDK
+## Generated data access
 
 FR-52 to FR-55 and FEAT-028 to FEAT-031 add a schema-first Python data access SDK.
 [ADR-004](adr/ADR-004-typed-data-access-sdk.md) records the decision. Stage one is
-a TypeScript generator in this package (ADR-002 unchanged); stage two and the
-runtime are a new Python distribution, `umf_access`, in this repository. Weft owns
+currently a TypeScript generator, migrating to the shared Rust engine under
+ADR-006; `umf_access` supplies Python host integration and existing compatibility
+surfaces in this repository. Weft owns
 all SQL lowering; Truss and Ashlar own their adapters.
 [Design entry point](../04-build/typed-persistence-design.md).
 
@@ -639,8 +528,8 @@ add typed ontology access generated directly from current UMF schemas. A shared
 API description drives standard-library Python and TypeScript clients; consumers
 implement transport and execution. [SD-033](solution-designs/SD-033-generated-ontology-access.md)
 explains generation, async plugin calls, values and failures. Tables and ontologies share the generated model/query/action API; the binding
-owns storage-specific execution. ADR-004 replaces mandatory query capture with
-direct expression composition and optional backend preparation.
+owns storage-specific execution. ADR-004 permits direct expression composition. The compiler-free profile uses
+build-generated execution artifacts as specified in CONTRACT-907.
 
 ## Module Boundaries
 
@@ -648,7 +537,10 @@ direct expression composition and optional backend preparation.
 contain handwritten source. This is the bounded adoption scope selected in
 Concerns; it does not baseline unrelated legacy modules.
 
-Python paths below are relative to `python/umf_access/src/umf_access/`.
+Python leaf paths below are relative to `python/umf_access/src/umf_access/`
+unless a distribution path is shown. The compiler closure is forbidden for the
+generated execution profile. The published SDK 0.5.2 cohort has a separate,
+compiler-backed host path.
 The checker also admits the earlier direct `python/umf_access/` layout, rejects
 duplicate module identities across layouts and refuses empty scans. Only the
 distribution's tests, caches, virtual environment and output directories are
@@ -664,17 +556,17 @@ excluded; unknown source-module owners refuse.
 | `scripts/umf-access-generate.ts` | Host writer and drift check | `generate`/`check`; CONTRACT-067 | Generator facade and host APIs | Semantic reimplementation; reviewed host boundary |
 | `types.py`, `values.py`, `codec_support.py` | Shared carriers, strict values, codec revalidation; foundation owner | Named top-level modules; CONTRACT-068/072 | Other foundation modules, standard library, Pydantic | DSL, capture, drivers, Weft, host I/O |
 | `dsl/`, `capture.py` | Typed expressions and in-memory declaration capture; DSL owner | `dsl/__init__.py`, `capture.py`; CONTRACT-071 | DSL internals, foundation, pure standard library, Pydantic | Drivers, Weft, network/filesystem, dynamic loading |
-| `build/` | Catalog compilation | `build/__init__.py`; CONTRACT-071 | DSL, runtime, foundation public APIs; pinned Weft; standard-library file writing | Drivers, network |
-| `runtime/`, `protocols.py`, `pages.py`, `adoption.py` | Protocols, outcomes, catalog execution and continuations; runtime owner | `runtime/__init__.py`, named helpers; CONTRACT-072 | Own internals, DSL and foundation public APIs | Host I/O, SQL assembly; Weft except exact `runtime/bulk.py` |
-| `runtime/bulk.py` | Instantiate and verify bulk plans | Runtime-owned bulk boundary; CONTRACT-071/072 | Runtime dependencies plus pinned Weft only here | Read/action Weft use; competing SQL lowering |
+| `python/umf_access_build/` | Build-side catalog and artifact compilation | `umf_access.build`; CONTRACT-071/907 | SDK public APIs, Weft and codegen | Ordinary runtime dependency |
+| `python/umf_access_generated_executor/` | Manifest admission, generated request binding and result checks | `umf_access_generated_executor`; CONTRACT-907 | Admitted generated execution data and bounded request values | Build, codegen and general compiler dependencies |
+| `protocols.py`, `pages.py`, `adoption.py` | Protocols, outcomes and continuations | Named module APIs; CONTRACT-072 | DSL, foundation and protocol helpers | Host I/O and general SQL lowering |
 | `targets/` | Raw-table integration and native execution | `targets/__init__.py`; CONTRACT-072/073 | Runtime, DSL, foundation public APIs; standard library, optional psycopg/Databricks/PySpark drivers | Generated packages by name; engine internals |
-| `conformance/` | Shared adapter conformance | `conformance/__init__.py`; CONTRACT-069/072 | Runtime/foundation public APIs, pure standard library, Pydantic | Engine internals and host I/O |
+| Shared conformance suites | Check host behavior | CONTRACT-069/072 | Public SDK and target APIs | Private engine access as proof of public behavior |
 | `__init__.py` | SDK public re-exports | CONTRACT-068/071/072 exports when implemented | DSL, runtime and foundation public APIs | Build/compiler dependencies, drivers |
 
 Named leaf imports are admitted only when TypeScript resolves the imported symbol to the same symbol exported by `src/index.ts`; exposing a symbol in a leaf alone does not make it public. Admission and the facade use this to avoid eager initialization of every adapter. IR dependencies remain erased types (including an erased `typeof` current-marker query); the Python target may load only the generated current marker for metadata. Private, default, namespace and side-effect leaf imports remain refused, together with cross-owner internals and host I/O.
 
-**Integration Owners**: Weft -> Python `build/` and the exact `runtime/bulk.py`
-exception; raw-table drivers -> `targets/`; Truss/Ashlar -> their own repositories'
+**Integration Owners**: Weft compiler -> build/authoring tooling only; generated
+Weft execution artifacts -> compiler-free runtime binding; raw-table drivers -> `targets/`; Truss/Ashlar -> their own repositories'
 adapters over CONTRACT-072. Engine storage is never a binding target.
 
 **Construction Policy**: `src/compilation/index.ts` composes the pure generator;
@@ -793,15 +685,14 @@ stays under `scripts/uuid/`; public-bundle Chromium execution and current-source
 fingerprint refusal controls verify portability and proof freshness. Library
 functions do not execute transactions or claim native lifecycle equivalence.
 
-## Core0.10 semantic-reference composition — 2026-10-17
 
-CONTRACT-078 adds semantic references over CONTRACT-076's unchanged core0.9.0
-UUID/128-bit envelope. New structural validation inherits the complete core0.9.0
-constraints through a private view; extension callbacks observe the full actual
-core0.10.0 source. No view is a native downgrade or public version conversion.
-Semantic checks use separately supplied exact registries, never remote loading.
-Migration and rollback preserve all source bytes as JSON values and explicit
-residuals. Existing native/version-specific APIs retain their declared limits.
+## Semantic references
+
+CONTRACT-078 defines exact vocabulary, release and term references. The
+current core validates them through the generated model. Interpretation
+requires a separately supplied registry; local validation does not fetch a
+vocabulary or prove external term meaning. The earlier core 0.9 compatibility
+view belongs to its dated composition evidence, not the current admission path.
 
 ## Authoritative metamodel boundary — 2026-10-18
 

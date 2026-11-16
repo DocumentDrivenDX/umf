@@ -50,30 +50,20 @@ retain the active published site and explicit restoration for historical replay;
 and enforce a 500 MB budget.
 History cleanup remains separate.
 
-### Current alignment and execution priorities
 
-The relationship/binding amendment below is historical preparation. Its scoped
-implementation and integrated acceptance are recorded under “Integrated
-relationship and binding acceptance”; those results qualify their recorded
-source, versions and subsets. The core 0.8.0 API simplification and current-only
-Key tuple correction have later scoped evidence in
-[schema-property execution evidence](evidence/schema-properties-core.md#current-only-key-tuple-correction-2026-10-06).
-The later [action certificate](evidence/actions-certification.md) records completed
-core regression and bounded native qualification at its captured revision. The
-current integration changes those inputs and needs fresh evidence; earlier green
-acceptance must not be presented as acceptance of changed source. The
-[documentation build plan](actions-documentation-plan.md) and
-[delivery record](evidence/actions-documentation-execution.md) govern the new
-learning path and website build.
+### Current execution entry points
 
-| Next work | Governing input | Completion boundary |
-| --- | --- | --- |
-| Restore current acceptance evidence | TP-001 and schema-property execution evidence | Repair recorded qualification failures, regenerate affected native/browser proofs and complete logged unchanged-source regression and gates; retain failed/partial attempts and versions/subsets. |
-| Frame the TableSpec finalization gate | PRD first ecosystem integration goal and owner clarification | Define semantic coverage, migration/recovery, stable API, Python consumption and native pipeline acceptance; identify US-050 prerequisites before implementation planning. |
-| Prepare offline composition | FEAT-007, US-050 and CONTRACT-045 | Settle the public package API, bounds and crossing members; publish TD-050 and allocate all ten ACs in TP-001. Its dependency relationship to TableSpec finalization remains open. |
+| Work | Governing plan and evidence |
+| --- | --- |
+| Current model and derived artifacts | [Metamodel plan](metamodel-authority-plan.md) and [implementation checkpoint](evidence/metamodel-authority/implementation-checkpoint.md) |
+| Published SDK and native table lifecycle | [SDK 0.5.2 release notes](../05-deploy/sdk-release-notes-0.5.2.md) identify the installed and PostgreSQL 18.6 cohort |
+| Generated execution and shared Rust | The shared Rust migration and generated execution work qualify each installed execution profile separately |
+| Adapter, projection and consumer changes | Governing contract and TP-001; use the dated evidence below for the exact captured versions and limitations |
+| Offline composition and ecosystem adoption | FEAT-007 / US-050 and the [PRD](../01-frame/prd.md) own prerequisites and remaining product obligations |
 
-These are preparation and verification obligations. They do not select a new
-finalization subset or waive the remaining product requirements.
+The dated design and execution entries below preserve prior scope and evidence.
+Their sequencing, source cutoffs and open gates are statements about those
+checkpoints. Use the current plans to establish remaining work.
 
 ### Action formal-analysis execution (2026-10-08)
 
@@ -564,25 +554,16 @@ DDD-specific work must cover the owner's entire concept list, even where a
 concept is declared preservation-only pending a validator. Such a declaration
 is not full semantic support. External-format adapters are separate work items.
 
+
 ## Validation Plan
 
-The scaffold now provides these commands for the implemented core-envelope scope:
-`bun install --frozen-lockfile`, `bun run typecheck`, `bun test`,
-`bun run build`, `bun run test:browser`, and `bun run test:conformance`.
-Native-adapter suites will extend them as implemented; `test:conformance` currently
-runs only the core envelope suite. Type checking and browser
-execution are separate gates from the Bun test runner.
-
-- Require 100% passing declared supported cases and 100% expected mismatch detection.
-- Require meaningful negative mutations, typed edits, unknown-content retention,
-  resource-limit failures, and deterministic offline reproduction.
-- Validate schemas and emitted native output independently of adapters.
-- Trace every support-matrix entry to versioned results; distinguish untested,
-  unsupported, failed, preserved-only, and supported capabilities.
-- For DDD projections, compare original intent with retained-source recovery and
-  target-only reimport separately; never infer aggregate enforcement from shape.
-- Include package-only consumer/browser tests so development imports cannot hide
-  missing assets or leaked runtime dependencies.
+[TP-001](../03-test/test-plan.md) owns the live build, native and browser commands.
+For each changed operation, record declared scope, exact dependencies, the
+observed results and the evidence source. Test meaningful negative mutations,
+typed edits, unknown content, resource limits and offline reproduction. Compare
+native outputs independently. For a projection, distinguish target behavior,
+target-only reimport and return using retained source. Exercise installed packages
+and browser consumers without development imports.
 
 ## Risks and Rollbacks
 

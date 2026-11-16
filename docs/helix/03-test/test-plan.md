@@ -35,6 +35,11 @@ ddx:
 
 # UMF Test Plan
 
+Verify the current authored metamodel, preservation under partial understanding,
+native interchange and generated access. Retain dated checkpoints as evidence
+for their exact source and profile. They do not set the current test order or
+qualify successor code.
+
 ## Core ideal acceptance gates
 
 ### Authored relationship and binding amendment
@@ -298,18 +303,14 @@ executed evidence, native conformance or completion of the required system inven
 
 Prove declared native fidelity, expose every known cross-system limitation,
 and prevent regressions in unknown-content preservation. The first executable
-scope is JSON Schema + Protobuf and the directed JSON Schema-to-Protobuf
-projection (FR-37). Wider ecosystems expand the same strategy when selected.
+scope was JSON Schema and Protobuf, including their directed projection (FR-37).
 
-Sources: [PRD](../01-frame/prd.md), [cross-cutting constraints](../01-frame/cross-cutting-requirements.md),
-[architecture](../02-design/architecture.md), and the owner's bootstrap brief.
-This is the project verification strategy. Core-envelope tests and a synthetic
-fixture now exist under US-001, with scoped Bun/Chromium evidence in the build
-plan. Native adapter fixtures and native compatibility results remain unimplemented.
-
-Out of scope for the first slice: all ecosystem versions, lexical identity unless
-explicitly claimed, general ontology inference, production runtime execution,
-and a claim that every pair of systems can translate losslessly.
+The [PRD](../01-frame/prd.md), [cross-cutting requirements](../01-frame/cross-cutting-requirements.md)
+and [architecture](../02-design/architecture.md) govern this strategy. Use each
+adapter's current contract and evidence to select native dialects, subsets
+and comparisons. The original JSON Schema and Protobuf profile remains a
+regression scope. Universal translation, inference and lexical identity beyond
+explicit claims are outside these tests.
 
 ### Test Levels
 
@@ -488,26 +489,28 @@ remain visible separately from failed or passed tests.
 | Known mismatch detection | 100% / 100% of expected mismatches reported | Block projection fidelity claim |
 | Unknown-content retention | 100% / 100% applicable preservation cases | Block parse-edit-write claim |
 | Evidence traceability | 100% / 100% published compatibility entries tied to versioned results | Reject unsupported marketing claims |
-| Code coverage | Not selected before code exists | Select risk-based thresholds later; line coverage never substitutes for semantic tests |
+| Code coverage | No project-wide threshold selected | Select risk-based thresholds later; line coverage never substitutes for semantic tests |
+
 
 ### Critical Paths (P0)
 
-1. Register versions and validate structure without conflating semantic validity.
-2. Rewrite understood content without unauthorized unknown-content loss.
-3. JSON Schema native round trip with upstream and preservation evidence.
-4. Protobuf native round trip with descriptor and behavioral evidence.
-5. JSON Schema-to-Protobuf projection with correct target output and diagnostics.
-6. Safe refusal/incomplete outcomes for unsafe partial understanding and limits.
-7. Reproducible offline reruns using declared versions and dependencies.
-8. Actual-browser execution and semantic parity with Bun (FR-39).
-9. Early DDD profile round trips, context independence and projection limits (FR-40).
-10. All seven metadata consumer demonstrations, including partial understanding (FR-41).
+1. Verify current model generation, structural and semantic admission, exact
+   values and separation of independently versioned extension capabilities.
+2. Preserve unknown content through safe edits; refuse or report unsafe edits,
+   unsupported semantics and resource limits.
+3. Compare native round trips and directed projections against independent
+   oracles within each changed profile. Check retained source and target-only
+   recovery separately.
+4. Compare actual-browser and Bun behavior and exercise reproducible offline
+   runs with declared dependencies.
+5. Exercise generated table and ontology clients, typed composition, exact
+   values and installed host behavior within the declared execution profile.
 
 ### Secondary Paths (P1-P2)
 
-No original product obligation is downgraded. Self-description, independent
-multi-language implementations, later ecosystem matrices, and production-scale
-benchmarks are later-phase verification, not waived requirements.
+Expand independent implementations, native coverage and production-scale
+benchmarks through their scoped acceptance plans. Existing requirements and
+dated allocations remain in force.
 
 ## Acceptance Criteria Layer Allocation
 
@@ -583,32 +586,21 @@ US-051 and FR-18/FR-19 remain deferred until US-050 passes these gates. All
 other undelivered FR/NFR obligations remain product scope and await a later
 product-owner release decision; they are not silently allocated to this slice.
 
-## Implementation Order
-
-This sequence concerns test development, not authorization to implement now.
-
-1. Pin native scopes, fixture sources, and baseline oracle outcomes before adapters.
-2. Write registry, serialization-preservation, validation-layer, and unsafe-input cases.
-3. Establish failing native round-trip tests and oracle mutation checks independently.
-4. Exercise JSON Schema and Protobuf through their UMF paths.
-5. Add the directed cross-system projection and target-only reimport comparisons.
-6. Generate the compatibility matrix from results and add every defect as regression evidence.
-7. Add the early DDD profile and its domain/context-preservation cases.
-8. Exercise FR-41 consumer reuse and a new unknown vocabulary.
-9. Expand only after the next ecosystem's native fidelity boundary is declared.
 
 ## Infrastructure
 
-Tests run locally and on an automated worker with pinned runtime, compiler,
-validator, fixture revision, and configuration. TypeScript and Bun are the default
-toolchain; browser automation tooling, worker provider and exact versions remain
-open. The first slice requires no database
-or cloud service. Package reference resources locally for offline checks;
-network-denied runs must expose accidental remote dependencies.
+| Check | Command |
+| --- | --- |
+| Current model generation and boundary drift | `bun run check:metamodel`, `bun run check:core-authority` |
+| Type checking and live library regression | `bun run typecheck`, `bun run test` |
+| Current-model and portable library behavior in Chromium | `bun run test:metamodel`, `bun run test:browser` |
+| Native adapters and independent conformance | `bun run test:conformance` plus the operation's pinned native replay |
+| Access boundaries and installed SDK | `bun run check:access-boundaries`, `bun run test:sdk` plus profile-specific installed and native replay |
 
-Collect original and emitted native schemas, descriptors or validation vectors,
-UMF artifacts, fidelity/provenance results, version manifests, failures, resource
-limit outcomes, and exclusions. Keep fixture licensing information with evidence.
+Pin source, runtime, compiler, database, fixture revision and configuration in
+the evidence. Separate generic regression, native fidelity and installed or
+deployed acceptance. Keep negative controls, unknown retention, resource refusal,
+offline replay and fixture licensing with each affected profile.
 
 ## Risks
 
@@ -625,27 +617,21 @@ Known gaps: no story-level matrix, exact contracts, pinned executables, fixture
 manifest, numeric resource budgets, or runnable commands yet. These are recorded
 gaps, not accepted exemptions from product requirements.
 
+
+## Current metamodel evidence
+
+The 2026-11-16 run passed 59 Bun tests and 139 Chromium cases under strict
+content security policy with zero page errors. See the
+[verification record](../04-build/evidence/metamodel-authority/implementation-checkpoint.md#chromium-verification--2026-11-16)
+for the exact runtime versions and input hashes.
+
 ## Build Handoff
 
-Next: execute the bounded [SPIKE-001](../02-design/spikes/SPIKE-001-jsonschema-protobuf.md)
-after its prerequisites are resolved, then define exact contracts and story-level
-test coverage. Runnable commands must be added once a runner exists; none are
-invented here.
-
-The first-slice completion gate is: declared supported native cases pass;
-unknown content survives; target output validates; every known mismatch is
-reported; versions and evidence are reproducible; and excluded features remain
-visible. A spike result does not imply production readiness or full-format support.
-
-## Review Checklist
-
-- [x] Native and cross-system oracles are distinct.
-- [x] Finite validation evidence is not described as universal equivalence proof.
-- [x] All 41 functional and 50 cross-cutting requirements have class-level allocation.
-- [x] Real corpora, negative cases, unknown-content preservation, and resource safety are included.
-- [ ] Pin browser/toolchain and native versions, runner, and redistribution-safe fixtures.
-- [ ] Derive story test plans with stable acceptance IDs and concrete tests.
-- [ ] Implement and run tests; add reproducible commands and evidence.
+Use the affected contract and story acceptance IDs to select executable tests.
+For changed native paths, compare against independent native behavior and
+verify that unsupported cases still refuse or report their limits. For access,
+qualify installed build and execution artifacts independently; a successful
+generation run alone does not qualify native behavior or deployment.
 
 ## Executed Profile Addendum (2026-09-20)
 

@@ -23,7 +23,7 @@ Hand-maintained copies and pairwise converters make each integration responsible
 
 ## Vision
 
-A schema enters the ecosystem once and becomes usable by multiple tools without each reconstructing its meaning. As data becomes better understood or new storage and compute systems appear, the metamodel can grow without discarding earlier or unfamiliar semantics. Native representations coexist without being forced into one worldview.
+A schema enters the ecosystem once and becomes usable by multiple tools without each reconstructing its meaning. As data becomes better understood or new storage and compute systems appear, the metamodel can grow without discarding earlier or unfamiliar semantics. Native representations can coexist. The same model can also drive typed table and ontology clients, with execution and authority supplied by the application host.
 
 The intended full superset spans core plus composable extensions: competing shapes and meanings remain expressible, including concepts absent from today's core. It is an extensibility obligation, not a claim that unknown future systems are already understood or implemented.
 
@@ -34,7 +34,7 @@ The product promise has two distinct parts:
 
 Universality comes through extensibility. A deliberately small core defines useful UMF ideals as well as concepts with demonstrated native equivalence. Versioned extension vocabularies preserve system-specific meaning and carry defined schemas, validation rules, translators, and fidelity guarantees. A consumer uses what it understands and preserves the rest.
 
-Preserve native semantics first. UMF may define an ideal before any native system matches it: its meaning, counterexamples, qualified projections and retained native refinements must be explicit. Admitting an ideal does not replace a native concept. Only demonstrated bidirectional equivalence, with migration and rollback, can justify that separate replacement claim. The ordered ideal sequence is field, nullability, cardinality, author-stated facets, key and relationship. The PRD governs this sequence and its separate admission and delivery obligations.
+Preserve native semantics first. UMF may define an ideal before any native system matches it: its meaning, counterexamples, qualified projections and retained native refinements must be explicit. Admitting an ideal does not replace a native concept. Only demonstrated bidirectional equivalence, with migration and rollback, can justify that separate replacement claim. The PRD separates admission of a shared concept, delivery for named systems and replacement of a native concept.
 
 **North Star:** Teams drive multiple tools from one durable model across their chosen systems, with every declared supported round trip backed by semantic evidence and every interpretation or translation limit visible.
 

@@ -61,7 +61,7 @@ this failure mode remain to be measured with users.
 
 ### Goals
 
-**Current delivery priority (owner direction, 2026-09-21):** ingest TableSpec,
+**Priority tabular ingestion scope (owner direction, 2026-09-21):** ingest TableSpec,
 PostgreSQL, Microsoft SQL Server, Avro and Parquet schemas. These integrations must
 expose usable shared field metadata, including a core scalar type field with a
 defined basic vocabulary, while retaining native refinements and unknown content.
@@ -92,12 +92,8 @@ for those engines and ordinary Delta tables. Reconcile the US-050 prerequisites
 when defining the finalization gate. Query execution remains consumer-owned.
 See the [owner clarification](../00-discover/vision-input.md#owner-clarification-tablespec-becomes-umf-native-first).
 
-The next planning action is to frame the TableSpec finalization gate and map its
-semantic coverage, migration/recovery, stable API, Python consumption and native
-pipeline acceptance needs. That framing must identify which US-050 capabilities
-are prerequisites and which can remain separate. The dependency decision remains
-open; neither the native port nor US-050 gains implementation authorization from
-this sequencing clarification. US-051 retains its dependency on US-050.
+The TableSpec finalization gate still needs scoped acceptance and a decision on
+which US-050 capabilities it requires. US-051 retains its dependency on US-050.
 
 1. Users retain native meaning when moving supported schemas through UMF.
 2. Users translate where mappings exist and can inspect every semantic limit.
@@ -177,14 +173,10 @@ seven mandatory product capabilities without demoting any to optional status:
 | Identity, composition, and evolution | FR-15, FR-16, FR-17, FR-18, FR-19 |
 | Validation and compatibility evidence | FR-11, FR-12, FR-13, FR-14, FR-23, FR-32, FR-37 |
 
-FR-8 governs tradeoffs across every group. This is a product baseline, not a
-launch commitment. The bootstrap brief supplies an initial slice: extension
-registration, unknown-content preservation, extension structural validation,
-native JSON Schema and Protobuf import/export, semantic round-trip evidence,
-and a JSON Schema-to-Protobuf projection with fidelity diagnostics. The first
-spike investigates this slice; exact dialects and subsets must be declared before
-implementation. Broader self-description and additional ecosystem support remain
-product obligations beyond that slice, not first-milestone promises.
+FR-8 governs tradeoffs across every group. FR-37 records the original fidelity
+demonstration. Its native versions, outcomes and exclusions are in the
+[execution record](../04-build/implementation-plan.md). Each current
+integration declares and verifies its own support scope.
 
 ### Should Have (P1)
 
@@ -512,9 +504,9 @@ None assigned. Future conveniences must not weaken fidelity or support claims.
 - **FR-32** — **Observable compatibility.** UMF must support a compatibility matrix
   derived from actual conformance and round-trip tests, exposing supported
   features and fidelity by integration. Claims must be evidence-based.
-- **FR-37** — **Initial fidelity demonstration.** The first vertical slice must
-  demonstrate JSON Schema and Protobuf native round trips on meaningful upstream
-  and representative native corpora, plus JSON Schema-to-Protobuf translation
+- **FR-37** — **Initial fidelity demonstration.** The original demonstration requires
+  JSON Schema and Protobuf native round trips on meaningful upstream and
+  representative native corpora, plus JSON Schema-to-Protobuf translation
   with an explicit fidelity report. Exclusions must remain visible and must not
   be reported as full-format conformance.
 
@@ -530,18 +522,18 @@ and target qualification.
   instance-view, native-column and search choices in the `umf.access` extension
   and generate, deterministically and offline, statically inspectable Python
   models, Key DTOs, typed column and index expressions and action types from
-  pinned UMF documents. Presence uses Pydantic `MISSING`; exact values are never
+  pinned UMF documents. Presence distinguishes absence from null; exact values are never
   rounded; unknown content and a complete assertion report are retained; output
-  is checked in and drift-checked. Generated code is a thin typed layer over the
-  `umf_access` runtime and type-checks cleanly on Python 3.11 under pyright, mypy
-  and ty. FEAT-028, US-080 and US-081 govern this.
-- **FR-53 — Precompiled typed queries and search.** An application developer
+  is checked in and drift-checked. Generated Python code uses the standard library and a host binding, and
+  type-checks cleanly on Python 3.11 under pyright, mypy and ty. FEAT-028, US-080 and US-081 govern this.
+- **FR-53 — Typed queries and search.** An application developer
   must be able to declare reads, ranked semantic/keyword/hybrid searches and bulk
   commands in a schema-first, expression-first Python DSL with no string column
   references, have a pinned type checker reject type, column, record and argument
-  errors, and have every declaration compiled at build time through Weft for each
-  selected target into a checked-in catalog. At runtime only catalog entries
-  execute, with validated values bound as parameters. The DSL also covers exact
+  errors, and compose supported reads directly against generated execution artifacts.
+  The build uses Weft for each selected SQL target and checks the generated artifacts
+  for drift. Runtime binds validated values as parameters; ordinary reads do not
+  need a handwritten catalog or query wrappers. The DSL also covers exact
   aggregates and buckets, prefix and term filters, null-safe distinctness and
   to-one joins; reads offer snapshot pages where the platform supports them,
   bounded streams, per-call timeouts and async calls; catalogs can be
@@ -549,7 +541,7 @@ and target qualification.
   FEAT-029 and US-082 to US-084 govern this.
 - **FR-54 — Typed actions and native execution targets.** An application developer
   must be able to invoke UMF actions through generated typed clients with typed
-  outcomes, and run catalog entries on raw Postgres, Lakebase, Unity Catalog and
+  outcomes, and run supported operations on raw PostgreSQL, Lakebase, Unity Catalog and
   local Spark/Delta tables through the host's native SQL connection. The native
   SQL action profile states which action guarantees hold per platform and refuses
   the rest. Actions can be validated without effect, return the Keys they created
@@ -564,7 +556,7 @@ and target qualification.
 
 Acceptance for FR-52 requires deterministic generation, static positive/negative
 corpora and exact-value/presence counterexamples. FR-53 requires static corpora
-on pinned pyright and mypy, catalog refusals for Weft-unsupported forms, and
+on pinned pyright and mypy, explicit refusals for Weft-unsupported forms, and
 native read and search witnesses per target. FR-54 requires native action and
 bulk witnesses per target and the shared conformance suite. FR-55 requires
 engine-local adoption designs and engine witnesses. Specifications and
@@ -644,20 +636,15 @@ are not completed tests or substitutes for downstream feature and story coverage
 | FR-51 | Author a create-and-link action, retain unknown content and assess an executor profile | Typed targets and obligations survive; unchecked/unsupported meaning blocks eligibility; no metadata check implies execution |
 | FR-45 | Inspect a pinned legal or ecology pack, generate its schemas and hand declarative references to TableSpec | UMF executes no artifact-supplied code; TableSpec resolves trusted generators; originals, unknown metadata, schemas and dataset provenance remain attributable |
 
+
 ## Technical Context
 
-The bootstrap brief selects YAML-first, JSON-compatible documents and JSON
-Schema as the starting structural validator. These are recorded in
-[ADR-001](../02-design/adr/ADR-001-bootstrap-representation.md). The
-[architecture](../02-design/architecture.md) places semantic validation beyond
-that structural boundary. The owner's subsequent 2026-09-20 direction requires
-browser execution through JavaScript or WebAssembly (WASM), with TypeScript
-preferred for implementation simplicity. High performance is not a primary
-driver. The architecture records this implementation direction; UMF semantics
-remain independent of the host language under NFR-12–NFR-14.
-Bun is the default development/test runtime under
-[ADR-002](../02-design/adr/ADR-002-bun-development-runtime.md); actual-browser
-verification remains mandatory. Exact tooling versions await the scaffold.
+The [architecture](../02-design/architecture.md) records the current authored
+metamodel, generated validation, and browser/runtime boundaries.
+[ADR-001](../02-design/adr/ADR-001-bootstrap-representation.md) establishes the
+YAML/JSON representation; [ADR-005](../02-design/adr/ADR-005-authoritative-metamodel.md)
+establishes the source of current core rules. Runtime choices do not change UMF
+semantics. FR-39 requires real-browser processing for supported profiles.
 
 ## Constraints, Assumptions, Dependencies
 
@@ -701,9 +688,6 @@ be inspected.
 - What versioned DDD profile and external tool formats establish the initial
   FR-40 oracle? Owner: extension authors; blocks tool-specific support claims.
 
-- Which JSON Schema dialects and Protobuf language versions/subsets enter the
-  first slice? Owner: product owner and adapter authors; blocks the exact
-  support manifest. The two initial ecosystems are now selected.
 - What establishes semantic equivalence for each native system? Owner:
   integration authors with native-domain reviewers; blocks conformance criteria.
 - How should operations handle unknown content dependent on edited known content?
@@ -712,17 +696,9 @@ be inspected.
   the target alone? Owner: specification and integration authors; blocks export contracts.
 - Which public and production-style corpora can be redistributed? Owner:
   maintainers and rights holders; blocks reproducible published test evidence.
-- TableSpec's local source and examples are available at `/home/erik/Projects/tablespec`
-  and pinned in `native/tablespec/sources.json`. Its runtime/schema consistency and
+- TableSpec source and examples are pinned in `native/tablespec/sources.json`. Its runtime/schema consistency and
   compatibility behavior require native checks. Axon's exact integration interface
   still requires identification; it is outside the current five-system priority.
-- Which first-slice capabilities are production release commitments rather than
-  spike findings? Owner: product owner; blocks release commitments. All 45
-  requirements remain product obligations until explicitly changed.
-- Which slice follows the completed relationship and binding queue? Resolved for
-  planning on 2026-10-02: US-050 is next. US-051 and every other residual
-  obligation remain deferred to the product owner pending US-050 evidence and a
-  later release-boundary decision; their product priority is unchanged.
 
 ## Success Criteria
 
@@ -791,57 +767,6 @@ The [machine-readable bulk allocation](../03-test/bulk-update-story-allocation.j
 ## Browser-local action demo — owner clarification, 2026-10-15
 
 Keep GitHub Pages. Compilation runs in the browser with original Weft WASM; Bun builds static assets. The first no-service executable demo uses actual Truss browser-local sample storage through a separately qualified local-owner actor/policy/invocation profile. Do not simulate native authenticated people/services or weaken the unchanged person-required cohort. CONTRACT-905 defines the explicit additive branch; native protected sealing/execution remains separately required.
-### Subsystem: Physical Bindings and Authored Generation — typed data access SDK
-
-Owner-directed design extension; release sequencing remains separately selected.
-This subsystem adds an **Application Developer** persona: a Python developer who
-reads, searches and changes data described by UMF without writing SQL. The
-Schema Integration Maintainer remains responsible for authored models, bindings
-and target qualification.
-
-- **FR-52 — Generated typed models.** A maintainer must be able to author
-  instance-view, native-column and search choices in the `umf.access` extension
-  and generate, deterministically and offline, statically inspectable Python
-  models, Key DTOs, typed column and index expressions and action types from
-  pinned UMF documents. Presence uses Pydantic `MISSING`; exact values are never
-  rounded; unknown content and a complete assertion report are retained; output
-  is checked in and drift-checked. Generated code is a thin typed layer over the
-  `umf_access` runtime and type-checks cleanly on Python 3.11 under pyright, mypy
-  and ty. FEAT-028, US-080 and US-081 govern this.
-- **FR-53 — Precompiled typed queries and search.** An application developer
-  must be able to declare reads, ranked semantic/keyword/hybrid searches and bulk
-  commands in a schema-first, expression-first Python DSL with no string column
-  references, have a pinned type checker reject type, column, record and argument
-  errors, and have every declaration compiled at build time through Weft for each
-  selected target into a checked-in catalog. At runtime only catalog entries
-  execute, with validated values bound as parameters. The DSL also covers exact
-  aggregates and buckets, prefix and term filters, null-safe distinctness and
-  to-one joins; reads offer snapshot pages where the platform supports them,
-  bounded streams, per-call timeouts and async calls; catalogs can be
-  schema-neutral, and the build writes a least-privilege report per target.
-  FEAT-029 and US-082 to US-084 govern this.
-- **FR-54 — Typed actions and native execution targets.** An application developer
-  must be able to invoke UMF actions through generated typed clients with typed
-  outcomes, and run catalog entries on raw Postgres, Lakebase, Unity Catalog and
-  local Spark/Delta tables through the host's native SQL connection. The native
-  SQL action profile states which action guarantees hold per platform and refuses
-  the rest. Actions can be validated without effect, return the Keys they created
-  and changed, take per-call timeouts (a timeout before commit commits nothing),
-  run async on Postgres and Lakebase, and compose related changes as one
-  multi-effect action. FEAT-030, US-085 and US-086 govern this.
-- **FR-55 — Engine target adapters.** Truss and Ashlar must be able to adopt the
-  SDK by implementing its target protocols over their own protected paths: Truss
-  for reads, actions and bulk commands; Ashlar for publication-pinned reads.
-  Generated code never reaches engine storage directly. FEAT-031, US-087 and
-  US-088 govern this.
-
-Acceptance for FR-52 requires deterministic generation, static positive/negative
-corpora and exact-value/presence counterexamples. FR-53 requires static corpora
-on pinned pyright and mypy, catalog refusals for Weft-unsupported forms, and
-native read and search witnesses per target. FR-54 requires native action and
-bulk witnesses per target and the shared conformance suite. FR-55 requires
-engine-local adoption designs and engine witnesses. Specifications and
-local-only tests establish none of those native support claims.
 
 ## Native 128-bit values and UUIDs — owner direction, 2026-10-15
 

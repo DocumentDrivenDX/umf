@@ -1,12 +1,11 @@
 # Test
 
-Define test strategy, acceptance checks, and verification evidence linked
-to the governing requirements and designs.
+[TP-001](test-plan.md) defines verification for core, native adapters,
+projections, browser behavior and generated access. Story test plans specify
+acceptance cases; [execution records](../04-build/evidence/) establish results
+for particular sources, versions and subsets.
 
-[TP-001](test-plan.md) defines native round-trip and cross-system projection
-oracles, real-world corpora, preservation and security regressions, class-level
-allocation for 38 functional and 50 cross-cutting requirements, and evidence gates.
-
-Status: strategy drafted. No executable suites or results exist yet. The
-runtime, native versions, fixture manifest, concrete contracts, and story-level
-test plans must be established before claiming implementation coverage.
+Run `bun run test` for the live suite and `bun run test:browser` for real
+Chromium. Use the adapter or SDK evidence record for native tools, fixtures
+and exact replay commands. Historical fixture snapshots are evidence inputs,
+outside live test discovery.

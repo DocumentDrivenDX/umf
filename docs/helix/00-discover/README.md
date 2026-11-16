@@ -16,5 +16,4 @@ the detailed product surface, boundaries, and open decisions.
 [Interoperability source notes](interoperability-sources.md) record a focused
 check of LinkML, JSON Schema testing, Protobuf native tools, and TypeSpec.
 The [competitive analysis](competitive-analysis.md) covers Palantir Foundry,
-OntoBricks, Stardog, and related modeling/semantic platforms. Comparative execution,
-TableSpec inspection, and audience validation remain pending. The vision is a draft; integration support has not been established.
+OntoBricks, Stardog, and related modeling/semantic platforms. Audience validation and broader competitive benchmarks remain open. See the [project index](../README.md) for versioned integration evidence.
