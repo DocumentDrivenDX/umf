@@ -1,15 +1,55 @@
-# Portable JSON-LD source adjustments
+# Vendored and patched dependencies
 
-These vendored crates are unmodified upstream source copies except for the
-explicit, narrow changes described here. Original manifests and license files
-are retained.
+umf-core builds these crates from the source in this directory, not from
+crates.io. Original manifests and license files are retained.
 
 - `hashbrown` 0.12.3 and 0.13.2 add an opt-in `umf-deterministic-hash`
   profile. In that profile the default builder is
   `BuildHasherDefault<std::collections::hash_map::DefaultHasher>` and the
   default collection constructors remain available. Their ordinary upstream
   `ahash` profile is unchanged.
-- `json-ld-core` 0.21.4, `json-ld-syntax` 0.21.4, and `json-syntax` 0.12.5
-  disable hashbrown defaults and select the deterministic profile in their
-  existing hashbrown dependencies. Parsing, equality, and JSON-LD algorithms
-  are unchanged.
+- `json-syntax` 0.12.5 disables hashbrown defaults and selects the
+  deterministic profile.
+- `json-ld-syntax` 0.21.4 selects the deterministic hashbrown profile and adds
+  the `list of lists` and `recursive context inclusion` error codes.
+- `json-ld-core` 0.21.4 selects the deterministic hashbrown profile and
+  changes JSON-LD behaviour:
+  - a node keeps an explicit `"@id": null` (`Node::null_id`) from expansion
+    back to JSON;
+  - a node's included nodes serialize under `@included`, not `@include`;
+  - RDF conversion with compound-literal direction emits the `rdf:value`,
+    `rdf:direction` and `rdf:language` triples, with lower-case language tags;
+  - a number with no fractional part and magnitude below 1e21 converts to
+    `xsd:integer`; any other number converts to `xsd:double` in
+    `canonical_double` form, which umf-core also calls directly;
+  - i18n datatype IRIs use lower-case language tags, and `#_ltr` / `#_rtl`
+    when there is no language.
+- `json-ld-context-processing` 0.21.4 applies JSON-LD 1.0 rules in 1.0
+  processing mode where upstream applies 1.1 rules (prefix flags,
+  `@direction`, `@vocab` values, recursive remote contexts), keeps
+  colon-qualified identifiers that are not valid IRIs, and accepts `@index`
+  on a reverse property only with an index container.
+- `json-ld-expansion` 0.21.4 expands keys ahead of an object's local context
+  only when a previous context exists, records an `@id` that expands to null,
+  and reports lists of lists in JSON-LD 1.0 mode.
+- `json-ld-compaction` 0.21.4 picks the shortest compact IRI (then the
+  lexically least), expands a custom index's compact prefix before choosing
+  the container key, and honours `compactArrays: false` in index containers.
+- `oxttl` 0.2.5: see `oxttl/PROVENANCE.md`. In UMF's blank-label mode the
+  Turtle and TriG parser also emits each collection's `rdf:first` and
+  `rdf:rest` triples, and a list item's property-list triples, in source order.
+- `saphyr-parser` 0.1.0: see `saphyr-parser/UPSTREAM.md`.
+
+## Published fork crates
+
+A published umf-core cannot depend on this directory. Each patched crate, and
+each crate that depends on one, is published as a fork crate named `umf-*`
+(for example `umf-json-ld-core`) that carries exactly the source UMF builds.
+`FORKS` in `scripts/registry/workspace-crates.py` lists them with their fork
+versions. A fork version starts at the upstream version and moves to the next
+patch version whenever its source or dependencies change.
+
+When you change a file here, bump that crate's fork version in `FORKS`, and
+the fork versions of every fork that depends on it. The release refuses a fork
+version that is already on crates.io with different source or dependencies,
+and the `registry-crates` CI job runs the same check on every pull request.
