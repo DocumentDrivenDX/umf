@@ -4,6 +4,20 @@ Releases are cut by pushing a tag `umf-vX.Y.Z` (see AGENTS.md). Rust, SDK, `umf-
 `umf-access` share one version. The UMF document format version (currently 0.10.0) is separate.
 Earlier detail is in git history and on the GitHub Releases page.
 
+## [0.10.15] - 2026-11-30
+
+- The Rust crates of 0.10.14 reach crates.io. 0.10.14 was published to PyPI only: its packaged `umf-core`
+  depended on the `umf-json-ld*` and `umf-oxttl` fork crates published at 0.10.11, which lack the JSON-LD
+  and Turtle changes UMF builds with, and did not compile.
+- New fork versions carry those changes: `umf-json-ld`, `umf-json-ld-core`, `umf-json-ld-syntax`,
+  `umf-json-ld-expansion`, `umf-json-ld-compaction`, `umf-json-ld-context-processing` and
+  `umf-json-ld-serialization` 0.21.5, `umf-linked-data` 0.1.3 and `umf-oxttl` 0.2.6. The published crates
+  now use the crates.io `oxrdf` and `xsd-types`, as UMF's own build does, instead of `umf-oxrdf` and
+  `umf-xsd-types`. `crates/umf-core/vendor/VENDOR-NOTES.md` lists every patch.
+- The release publishes each fork version in `FORKS` (`scripts/registry/workspace-crates.py`) that is not yet
+  on crates.io, and refuses a published fork version whose source or dependencies differ. The new
+  `registry-crates` CI job packages and builds the release crates on every pull request.
+
 ## [0.10.14] - 2026-11-30
 
 - Core 0.10.0 gains the `json` scalar family (one arbitrary JSON value, literal `{json: ...}`) and the `set`
