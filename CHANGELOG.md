@@ -4,7 +4,7 @@ Releases are cut by pushing a tag `umf-vX.Y.Z` (see AGENTS.md). Rust, SDK, `umf-
 `umf-access` share one version. The UMF document format version (currently 0.10.0) is separate.
 Earlier detail is in git history and on the GitHub Releases page.
 
-## [Unreleased]
+## [0.10.14] - 2026-11-30
 
 - Core 0.10.0 gains the `json` scalar family (one arbitrary JSON value, literal `{json: ...}`) and the `set`
   cardinality (distinct items, no order meaning, literal `{array: [...]}`); see CONTRACT-084.
@@ -13,6 +13,8 @@ Earlier detail is in git history and on the GitHub Releases page.
 - `umf-codegen` lets a host register its own extension beside `umf.tables`
   (`CodegenResources::register_host_extension`, `*_with_host` inspection, compile and verify); deployment
   configuration `independentExtensions` names host extensions that do not change the generated DDL.
+- `umf.tables` adds `float8` columns, table `fillfactor`, and identity columns on tables that allow
+  inserts; `umf-codegen` builds without the embedded adapters (`default-features = false`).
 
 ## [0.10.13]
 
