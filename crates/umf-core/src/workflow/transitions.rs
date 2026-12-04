@@ -40,6 +40,17 @@ pub enum Replay {
     ConflictingBody,
 }
 
+/// The part of an effect intent a consumer stores durably, and the only part that
+/// retry identity and replay comparison read.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DurableIntent {
+    /// `RetryIdentity::encoded` of the original intent.
+    pub identity: String,
+    pub body_digest: String,
+    pub action: String,
+    pub action_revision: String,
+}
+
 pub enum EffectDecision<'a> {
     Suppressed(&'a str),
     Invocation(EffectInvocation<'a>),
@@ -89,13 +100,31 @@ impl EffectInvocation<'_> {
         reconciled: bool,
         was_accepted: bool,
     ) -> Result<bool, WorkflowError> {
+        self.permits_retry_of(
+            &original.durable(),
+            outcome,
+            retries_so_far,
+            reconciled,
+            was_accepted,
+        )
+    }
+
+    /// As `permits_retry`, against the stored intent instead of a rebuilt one.
+    pub fn permits_retry_of(
+        &self,
+        original: &DurableIntent,
+        outcome: &str,
+        retries_so_far: u16,
+        reconciled: bool,
+        was_accepted: bool,
+    ) -> Result<bool, WorkflowError> {
         let declared = self.declared_outcome(outcome)?;
         let retry = &self.declaration["retry"];
         let limit: u16 = text(&retry["maxRetries"])
             .parse()
             .expect("compiled retry bound");
         Ok(!was_accepted
-            && self.against(original) == Replay::SameBody
+            && self.against_durable(original) == Replay::SameBody
             && matches!(
                 text(&declared["class"]),
                 "unknown" | "engine-timeout" | "retriable"
@@ -132,12 +161,26 @@ impl EffectInvocation<'_> {
             .ok_or_else(|| fail("OUTCOME", "/outcome", "undeclared effect outcome"))
     }
 
+    pub fn durable(&self) -> DurableIntent {
+        DurableIntent {
+            identity: self.identity.encoded(),
+            body_digest: self.body_digest.clone(),
+            action: self.action().to_owned(),
+            action_revision: self.action_revision().to_owned(),
+        }
+    }
+
     pub fn against(&self, original: &Self) -> Replay {
-        if self.identity != original.identity {
+        self.against_durable(&original.durable())
+    }
+
+    /// Compare with the intent a consumer stored when it first prepared the effect.
+    pub fn against_durable(&self, original: &DurableIntent) -> Replay {
+        if self.identity.encoded() != original.identity {
             Replay::DifferentIdentity
         } else if self.body_digest == original.body_digest
-            && self.action() == original.action()
-            && self.action_revision() == original.action_revision()
+            && self.action() == original.action
+            && self.action_revision() == original.action_revision
         {
             Replay::SameBody
         } else {
@@ -198,6 +241,11 @@ pub enum EffectResolution<'a> {
 }
 
 impl EffectAwait<'_, '_> {
+    /// The instant at which the await window times out.
+    pub fn deadline(&self) -> &Deadline {
+        &self.deadline
+    }
+
     /// After resolution, later observations are audit inputs only. Acceptance
     /// remains visible even if a result-mode window later times out.
     pub fn observe(
@@ -299,6 +347,7 @@ pub struct WaitRegistration<'a> {
 
 struct WaitEvent<'a> {
     kind: &'a str,
+    value: Scalar,
     key: Json,
     domain: &'static str,
     next: &'a str,
@@ -321,6 +370,11 @@ pub enum WaitDecision<'a> {
 }
 
 impl<'a> WaitRegistration<'a> {
+    /// The correlation key captured at registration, for the consumer to store.
+    pub fn correlation_key(&self) -> Option<&Scalar> {
+        self.event.as_ref().map(|event| &event.value)
+    }
+
     pub fn deadline(&self) -> &Deadline {
         &self.deadline
     }
@@ -596,6 +650,23 @@ impl CompiledWorkflow {
             .collect()
     }
 
+    /// Resume observing a durably recorded effect intent without re-evaluating guards,
+    /// which were decided once when the intent was prepared. The returned value only
+    /// supports `begin_await`, `outcome_destination` and the declaration accessors; its
+    /// identity and body are empty and must not be compared.
+    pub fn resume_effect(&self, step_id: &str) -> Result<EffectInvocation<'_>, WorkflowError> {
+        let step = checked_step(&self.definition, step_id, "effect")?;
+        let declaration = find(&self.definition["effects"], text(&step["effect"]))
+            .expect("compiled effect reference");
+        Ok(EffectInvocation {
+            identity: RetryIdentity { parts: Vec::new() },
+            body: BTreeMap::new(),
+            body_digest: String::new(),
+            declaration,
+            step,
+        })
+    }
+
     pub fn prepare_effect<'a>(
         &'a self,
         step_id: &str,
@@ -648,6 +719,34 @@ impl CompiledWorkflow {
         if let Some(exit) = self.suppressed_exit(step_id, entering, record)? {
             return Ok(RegisterWait::Suppressed(exit));
         }
+        let key = step
+            .get("event")
+            .map(|rule| record[text(&rule["keyField"])].clone());
+        self.resume_wait(
+            step_id,
+            key.as_ref(),
+            enrollment,
+            ordinal,
+            previous,
+            registered,
+        )
+        .map(RegisterWait::Registered)
+    }
+
+    /// Rebuild a wait registration from its durable inputs without re-evaluating
+    /// guards or re-reading the record: `key` is the correlation key captured when the
+    /// wait was registered (required exactly when the step declares an event).
+    pub fn resume_wait<'a>(
+        &'a self,
+        step_id: &str,
+        key: Option<&Scalar>,
+        enrollment: &'a Enrollment,
+        ordinal: u64,
+        previous: &Rfc3339ExactInstant,
+        registered: &Rfc3339ExactInstant,
+    ) -> Result<WaitRegistration<'a>, WorkflowError> {
+        self.verify_enrollment(enrollment)?;
+        let step = checked_step(&self.definition, step_id, "wait")?;
         let registration = instant_key(registered);
         if instant_key(previous) > registration {
             return Err(fail(
@@ -660,16 +759,24 @@ impl CompiledWorkflow {
             Some(duration) => observable_deadline(duration, previous, "/for")?,
             None => instant_key(&instant(text(&step["until"]), "/until")?),
         };
-        let event = step.get("event").map(|rule| {
-            let key = &record[text(&rule["keyField"])];
-            WaitEvent {
+        let event = match (step.get("event"), key) {
+            (Some(rule), Some(key)) => Some(WaitEvent {
                 kind: text(&rule["event"]),
+                value: key.clone(),
                 key: key.canonical(),
                 next: text(&rule["next"]),
                 domain: key.domain(),
+            }),
+            (None, None) => None,
+            _ => {
+                return Err(fail(
+                    "KEY",
+                    "/key",
+                    "a correlation key is required exactly when the wait declares an event",
+                ))
             }
-        });
-        Ok(RegisterWait::Registered(WaitRegistration {
+        };
+        Ok(WaitRegistration {
             enrollment,
             deadline,
             registration,
@@ -678,7 +785,7 @@ impl CompiledWorkflow {
             event,
             conflicts: BTreeSet::new(),
             resolved: false,
-        }))
+        })
     }
 
     /// Determine admission from a complete snapshot of this workflow's history.
