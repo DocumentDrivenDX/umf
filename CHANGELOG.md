@@ -4,6 +4,12 @@ Releases are cut by pushing a tag `umf-vX.Y.Z` (see AGENTS.md). Rust, SDK, `umf-
 `umf-access` share one version. The UMF document format version (currently 0.10.0) is separate.
 Earlier detail is in git history and on the GitHub Releases page.
 
+## Unreleased
+
+- Python gains `umf.workflow`: `inspect_workflow`, `compile_workflow` and `parse_elapsed_duration` (and
+  `create_workflow_engine`) over the Rust core, with the Node and WASM result shapes. The Rust decision functions
+  stay Rust-only; no binding exposes them. Closes #190.
+
 ## [0.10.15] - 2026-11-30
 
 - The Rust crates of 0.10.14 reach crates.io. 0.10.14 was published to PyPI only: its packaged `umf-core`
