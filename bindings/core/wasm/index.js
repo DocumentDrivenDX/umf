@@ -2365,5 +2365,8 @@ export function createWorkflowEngine(module) {
     resolveWorkflowWait: decide('resolveWorkflowWaitJson'),
     prepareWorkflowSuppression: decide('prepareWorkflowSuppressionJson'),
     assessWorkflowEvidence: decide('assessWorkflowEvidenceJson'),
+    checkWorkflowEffectOutcome: decide('checkWorkflowEffectOutcomeJson'),
+    prepareWorkflowIntervention: decide('prepareWorkflowInterventionJson'),
+    compareWorkflowIntervention: decide('compareWorkflowInterventionJson'),
   };
 }

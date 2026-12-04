@@ -64,6 +64,12 @@ canonical JSON with object keys sorted, presentation edges omitted and elapsed
 operands in the `count` carrier using canonical nanoseconds and unit `ns`.
 Definition evidence hashes these lowered bytes. Equivalent elapsed spellings
 share a lowered digest while retaining distinct source pins.
+An enrollment pins the source digest. The wire surface names it `sourceDigest`;
+`definitionDigest` in a pin or retained-version record is that same value under its
+earlier name, while `definitionDigest` in a compile result is the lowered digest
+(also returned as `loweredDigest`). The consumer-stored records the wire functions
+return (effect intent, wait registration, intervention) carry a format tag and an
+integrity digest over their members; an unknown tag or a mismatched digest is refused.
 Effects include a required action identifier and SHA-256 revision pin. All
 referenced effect revisions are included transitively in this digest because
 their pins are embedded in the source. Local IDs resolve within the definition,

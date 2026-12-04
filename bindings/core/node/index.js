@@ -2226,6 +2226,9 @@ export const registerWorkflowWait = decideWorkflow('registerWorkflowWaitJson');
 export const resolveWorkflowWait = decideWorkflow('resolveWorkflowWaitJson');
 export const prepareWorkflowSuppression = decideWorkflow('prepareWorkflowSuppressionJson');
 export const assessWorkflowEvidence = decideWorkflow('assessWorkflowEvidenceJson');
+export const checkWorkflowEffectOutcome = decideWorkflow('checkWorkflowEffectOutcomeJson');
+export const prepareWorkflowIntervention = decideWorkflow('prepareWorkflowInterventionJson');
+export const compareWorkflowIntervention = decideWorkflow('compareWorkflowInterventionJson');
 
 export function createWorkflowEngine() {
   return {
@@ -2243,5 +2246,8 @@ export function createWorkflowEngine() {
     resolveWorkflowWait,
     prepareWorkflowSuppression,
     assessWorkflowEvidence,
+    checkWorkflowEffectOutcome,
+    prepareWorkflowIntervention,
+    compareWorkflowIntervention,
   };
 }

@@ -19,8 +19,37 @@ Earlier detail is in git history and on the GitHub Releases page.
   `EffectAwait::deadline` and `WaitRegistration::correlation_key` for this, and `workflow::duration` is public.
   Request shapes are closed and finding paths point into the request. Rust, Python, the Node addon and Chromium
   run the same 165 decision vectors (`crates/umf-core/tests/fixtures/workflow/decisions.json`).
-  `prepare_intervention` stays Rust-only.
+  `prepare_intervention` was Rust-only at this point; the follow-ups below expose it.
 - `PreparedWorkflow.effectRevisions` is typed `list[list[str]]` in Python (it decoded as lists, not tuples).
+- Follow-ups to the decision-function bindings (all within the unreleased surface; none of it has shipped in a release):
+  - Run-state workflows: findings for run-state values at effect and wait steps now point into the request's `record`
+    member (`/record/attempts`, `/current/record/attempts`), not at a `/runState/...` path that does not exist in the
+    request. `record` is documented as the merged snapshot for such workflows.
+  - `observeWorkflowEffect` now takes and verifies the intent's `enrollment` (a different version or digest is a `PIN`
+    finding); the member is required, so existing callers add it. The core's `resume_effect` takes the enrollment too.
+  - A resumed wait refuses a stored key whose type differs from the declared event `keyType` (`KEY` at
+    `/registration/key`) instead of never matching.
+  - Digest names: an enrollment pins the source digest, now named `sourceDigest` in pins and `retainedVersions`;
+    compile also returns `loweredDigest`. `definitionDigest` keeps working as the old name of the source digest in
+    pins and retained versions (requests accept it, results carry both with equal values), and stays the lowered
+    digest in compile results, which evidence names. A request carrying both pin names with different values is a
+    `REQUEST` finding. Compatibility rule: no existing request or result member is removed or changes value;
+    `definitionDigest` in pins and retained versions is deprecated and will be dropped from results in a later minor
+    release.
+  - Durable records carry `format` (`umf.workflow.intent/1`, `umf.workflow.wait-registration/1`,
+    `umf.workflow.intervention/1`) and an integrity `digest`; `prepareWorkflowEffect` returns the intent as `durable`
+    (the flat members remain), and `compareWorkflowEffect`'s `original` and `resolveWorkflowWait`'s `registration`
+    now require both (`FORMAT` and `INTEGRITY` findings). Records stored from the earlier unreleased build lack them
+    and are refused: re-prepare the intent or registration.
+  - New functions in every binding: `prepareWorkflowIntervention` and `compareWorkflowIntervention` (operator cancel
+    and queued-only repin, with the target version passed as source text, and idempotent replay versus conflict) and
+    `checkWorkflowEffectOutcome` (type-check a reported outcome, including an unawaited effect's). Compile results gain
+    `steps` (kind, ordinary successors, exit disposition) so hosts need not parse `loweredSource`.
+  - An `acceptance` observation under an `accepted`-mode effect is a finding at `/observations/N/kind`; `EVENT_ID` names
+    the event (`/calls/N/events/M/id`); `initialWorkflowRunState` rejects any request member. The guide documents
+    sending only the latest wait call instead of the whole log.
+  - The shared vectors grow from 165 to 224 decision cases, including `integer-key.json`; the duplicate
+    `interface WaitEvent` in both `index.d.ts` files is merged.
 
 ## [0.10.15] - 2026-11-30
 

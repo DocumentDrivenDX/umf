@@ -24,9 +24,20 @@ pub fn compile(source: &[u8], profile: &str) -> String {
             "profile": prepared.profile(),
             "entry": prepared.entry(),
             "sourceDigest": prepared.digest(),
+            // The digest of the lowered canonical definition, which evidence names.
+            // `loweredDigest` is the unambiguous spelling; `definitionDigest` is its
+            // original name and stays equal to it. An enrollment pin carries the source
+            // digest instead (`sourceDigest`).
             "definitionDigest": prepared.lowered_digest(),
+            "loweredDigest": prepared.lowered_digest(),
             "loweredSource": std::str::from_utf8(prepared.lowered_source()).expect("canonical UTF-8"),
             "effectRevisions": prepared.effect_revisions(),
+            "steps": prepared.step_summaries().into_iter().map(|step| json!({
+                "id": step.id,
+                "kind": step.kind,
+                "successors": step.successors,
+                "disposition": step.disposition,
+            })).collect::<Vec<_>>(),
         })
     });
     result_json(result)
@@ -50,9 +61,10 @@ pub fn elapsed_duration(token: &str) -> String {
 }
 
 pub use decisions::{
-    admit, assess_evidence, branch_destination, compare_effect, initial_run_state, matching_guard,
-    observe_effect, prepare_effect, prepare_set, register_wait, resolve_wait,
-    snapshot_with_run_state, suppression_write, MAX_REQUEST_BYTES,
+    admit, assess_evidence, branch_destination, compare_effect, compare_intervention,
+    effect_outcome, initial_run_state, matching_guard, observe_effect, prepare_effect,
+    prepare_intervention, prepare_set, register_wait, resolve_wait, snapshot_with_run_state,
+    suppression_write, MAX_REQUEST_BYTES,
 };
 
 fn result_json(result: Result<Value, workflow::WorkflowError>) -> String {

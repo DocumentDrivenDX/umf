@@ -179,9 +179,8 @@ def _decision(function: str, source_bytes: bytes, profile: Any, request: Any) ->
     engine = workflow.create_workflow_engine()
     if function == "compileWorkflow":
         return engine.compile_workflow(source_bytes, profile)
-    if function == "initialWorkflowRunState":
-        return engine.initial_workflow_run_state(source_bytes, profile)
     call = {
+        "initialWorkflowRunState": engine.initial_workflow_run_state,
         "admitWorkflow": engine.admit_workflow,
         "snapshotWorkflowRunState": engine.snapshot_workflow_run_state,
         "matchWorkflowGuard": engine.match_workflow_guard,
@@ -194,6 +193,9 @@ def _decision(function: str, source_bytes: bytes, profile: Any, request: Any) ->
         "resolveWorkflowWait": engine.resolve_workflow_wait,
         "prepareWorkflowSuppression": engine.prepare_workflow_suppression,
         "assessWorkflowEvidence": engine.assess_workflow_evidence,
+        "checkWorkflowEffectOutcome": engine.check_workflow_effect_outcome,
+        "prepareWorkflowIntervention": engine.prepare_workflow_intervention,
+        "compareWorkflowIntervention": engine.compare_workflow_intervention,
     }[function]
     return call(source_bytes, profile, request)
 
@@ -214,7 +216,7 @@ def test_shared_decision_vectors(case: dict[str, Any]) -> None:
 
 def test_the_shared_vectors_exercise_every_decision_function() -> None:
     used = {case["function"] for case in VECTORS["cases"]} - {"compileWorkflow"}
-    assert len(used) == 13
+    assert len(used) == 16
     engine = workflow.create_workflow_engine()
     for name in (
         "admit_workflow",
@@ -230,6 +232,9 @@ def test_the_shared_vectors_exercise_every_decision_function() -> None:
         "resolve_workflow_wait",
         "prepare_workflow_suppression",
         "assess_workflow_evidence",
+        "check_workflow_effect_outcome",
+        "prepare_workflow_intervention",
+        "compare_workflow_intervention",
     ):
         assert callable(getattr(engine, name)), name
 

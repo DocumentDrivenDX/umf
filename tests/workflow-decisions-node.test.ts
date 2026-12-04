@@ -22,7 +22,7 @@ test('the Node addon matches the shared decision vectors', () => {
 
 test('the top-level exports are the engine functions', () => {
   for (const name of Object.keys(engine)) expect((node as any)[name]).toBe(engine[name]);
-  expect(Object.keys(engine)).toHaveLength(16);
+  expect(Object.keys(engine)).toHaveLength(19);
 });
 
 test('decisions are deterministic and a resolved wait refuses a replayed extra call', () => {
