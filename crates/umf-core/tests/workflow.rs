@@ -943,3 +943,94 @@ fn effect_timeout_respects_the_last_observable_second() {
         }
     ));
 }
+
+#[test]
+fn durable_intents_and_resumed_windows_do_not_re_evaluate_guards() {
+    let workflow = built(&fixture());
+    let enrollment = enroll(&workflow, "one");
+    let first = record("first");
+    let EffectDecision::Invocation(intent) = workflow
+        .prepare_effect("send", true, &first, &facts(false), &enrollment)
+        .unwrap()
+    else {
+        panic!("expected effect")
+    };
+    let stored = intent.durable();
+    assert_eq!(intent.against_durable(&stored), Replay::SameBody);
+    let mut other_revision = stored.clone();
+    other_revision.action_revision = "b".repeat(64);
+    assert_eq!(
+        intent.against_durable(&other_revision),
+        Replay::ConflictingBody
+    );
+    let mut other_identity = stored.clone();
+    other_identity.identity = "[]".into();
+    assert_eq!(
+        intent.against_durable(&other_identity),
+        Replay::DifferentIdentity
+    );
+    assert!(intent
+        .permits_retry_of(&stored, "unknown", 1, true, false)
+        .unwrap());
+    assert!(!intent
+        .permits_retry_of(&other_revision, "unknown", 1, true, false)
+        .unwrap());
+
+    // The suppression fact flipped after dispatch; observation is not a guard decision.
+    assert!(matches!(
+        workflow
+            .prepare_effect("send", true, &first, &facts(true), &enrollment)
+            .unwrap(),
+        EffectDecision::Suppressed(_)
+    ));
+    let resumed = workflow.resume_effect("send").unwrap();
+    let mut window = resumed.begin_await(&at("2026-01-01T00:00:00Z")).unwrap();
+    assert_eq!(window.deadline().utc_seconds(), 1_767_225_605);
+    assert_eq!(
+        window
+            .observe(
+                &at("2026-01-01T00:00:01Z"),
+                EffectObservation::Outcome {
+                    id: "accepted",
+                    output: &Scalar::Text("receipt".into())
+                }
+            )
+            .unwrap(),
+        EffectResolution::Resolved {
+            outcome: "accepted",
+            next: "pause",
+            was_accepted: true
+        }
+    );
+    assert!(workflow.resume_effect("pause").is_err());
+}
+
+#[test]
+fn resumed_waits_use_the_captured_key_and_skip_guards() {
+    let workflow = built(&fixture());
+    let enrollment = enroll(&workflow, "one");
+    let previous = at("2026-01-01T00:00:01Z");
+    let registered = at("2026-01-02T00:00:00Z");
+    let key = Scalar::Text("sample".into());
+    let mut wait = workflow
+        .resume_wait("pause", Some(&key), &enrollment, 10, &previous, &registered)
+        .unwrap();
+    let published = at("2026-01-03T00:00:00Z");
+    let event = Event {
+        kind: "replied",
+        id: "first",
+        key: &key,
+        enrollment: Some(&enrollment),
+        at: &published,
+        ordinal: 11,
+    };
+    assert_eq!(
+        wait.resolve(&at("2026-04-01T00:00:01Z"), &[event]).unwrap(),
+        WaitDecision::Event {
+            id: "first".into(),
+            next: "check"
+        }
+    );
+    let missing = workflow.resume_wait("pause", None, &enrollment, 10, &previous, &registered);
+    assert_eq!(missing.err().unwrap().0[0].code, "KEY");
+}

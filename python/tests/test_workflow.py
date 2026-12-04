@@ -168,3 +168,99 @@ def test_engine_mirrors_the_module_functions() -> None:
     )
     assert engine.inspect_workflow(REPLY) == workflow.inspect_workflow(REPLY)
     assert engine.parse_elapsed_duration("PT5S")["ok"] is True
+
+
+# --- Decision functions: the shared vectors that the Rust and TypeScript suites also run ---
+
+VECTORS = json.loads((FIXTURE.parent / "decisions.json").read_text("utf-8"))
+
+
+def _decision(function: str, source_bytes: bytes, profile: Any, request: Any) -> Any:
+    engine = workflow.create_workflow_engine()
+    if function == "compileWorkflow":
+        return engine.compile_workflow(source_bytes, profile)
+    if function == "initialWorkflowRunState":
+        return engine.initial_workflow_run_state(source_bytes, profile)
+    call = {
+        "admitWorkflow": engine.admit_workflow,
+        "snapshotWorkflowRunState": engine.snapshot_workflow_run_state,
+        "matchWorkflowGuard": engine.match_workflow_guard,
+        "selectWorkflowBranch": engine.select_workflow_branch,
+        "prepareWorkflowSet": engine.prepare_workflow_set,
+        "prepareWorkflowEffect": engine.prepare_workflow_effect,
+        "compareWorkflowEffect": engine.compare_workflow_effect,
+        "observeWorkflowEffect": engine.observe_workflow_effect,
+        "registerWorkflowWait": engine.register_workflow_wait,
+        "resolveWorkflowWait": engine.resolve_workflow_wait,
+        "prepareWorkflowSuppression": engine.prepare_workflow_suppression,
+        "assessWorkflowEvidence": engine.assess_workflow_evidence,
+    }[function]
+    return call(source_bytes, profile, request)
+
+
+@pytest.mark.parametrize("case", VECTORS["cases"], ids=[case["name"] for case in VECTORS["cases"]])
+def test_shared_decision_vectors(case: dict[str, Any]) -> None:
+    entry = VECTORS["sources"][case["source"]]
+    source_bytes = (FIXTURE.parent / entry["file"]).read_bytes()
+    result = _decision(case["function"], source_bytes, entry["profile"], case.get("request"))
+    if "expectError" in case:
+        assert result["ok"] is False
+        assert [
+            {"code": finding["code"], "path": finding["path"]} for finding in result["findings"]
+        ] == case["expectError"]
+    else:
+        assert result == case["expect"]
+
+
+def test_the_shared_vectors_exercise_every_decision_function() -> None:
+    used = {case["function"] for case in VECTORS["cases"]} - {"compileWorkflow"}
+    assert len(used) == 13
+    engine = workflow.create_workflow_engine()
+    for name in (
+        "admit_workflow",
+        "initial_workflow_run_state",
+        "snapshot_workflow_run_state",
+        "match_workflow_guard",
+        "select_workflow_branch",
+        "prepare_workflow_set",
+        "prepare_workflow_effect",
+        "compare_workflow_effect",
+        "observe_workflow_effect",
+        "register_workflow_wait",
+        "resolve_workflow_wait",
+        "prepare_workflow_suppression",
+        "assess_workflow_evidence",
+    ):
+        assert callable(getattr(engine, name)), name
+
+
+def test_decisions_are_deterministic_and_keep_no_state() -> None:
+    case = next(c for c in VECTORS["cases"] if c["name"].startswith("the earliest event wins"))
+    entry = VECTORS["sources"][case["source"]]
+    source_bytes = (FIXTURE.parent / entry["file"]).read_bytes()
+    first = workflow.resolve_workflow_wait(source_bytes, CORRELATED_PROFILE, case["request"])
+    assert workflow.resolve_workflow_wait(source_bytes, CORRELATED_PROFILE, case["request"]) == first
+    # Replaying a resolved wait with an extra call is refused, then the plain log works again.
+    request: Any = case["request"]
+    again: Any = {**request, "calls": [*request["calls"], *request["calls"]]}
+    refused = workflow.resolve_workflow_wait(source_bytes, CORRELATED_PROFILE, again)
+    assert codes(refused) == ["WAIT_RESOLVED"]
+    assert workflow.resolve_workflow_wait(source_bytes, CORRELATED_PROFILE, case["request"]) == first
+
+
+def test_a_request_that_is_not_json_encodable_is_a_finding() -> None:
+    request: Any = {"candidates": [], "history": [], "now": float("nan")}
+    refused = workflow.admit_workflow(REPLY, CORRELATED_PROFILE, request)
+    assert codes(refused) == ["REQUEST"]
+    assert refused["findings"][0]["path"] == ""
+
+
+def test_a_decision_on_an_unchecked_definition_is_refused() -> None:
+    result = workflow.initial_workflow_run_state(REPLY, PROFILE)
+    assert codes(result) == ["PROFILE"]
+
+
+def test_effect_revisions_decode_as_lists() -> None:
+    value = workflow.compile_workflow(REPLY, CORRELATED_PROFILE).get("value")
+    assert value is not None
+    assert value["effectRevisions"] == [["mail.send", "a" * 64]]

@@ -2329,13 +2329,41 @@ export function createSecurityAuthorityGuardEngine(module) {
   }, NativeCoreErrorType);
 }
 
+const encodeWorkflowRequest = request => {
+  try {
+    return {text: JSON.stringify(request ?? {}) ?? '{}'};
+  } catch (error) {
+    return {refusal: {ok: false, findings: [{code: 'REQUEST', path: '', message: `request cannot be encoded as JSON: ${error.message}`}]}};
+  }
+};
+
 export function createWorkflowEngine(module) {
   if (typeof module?.compileWorkflowJson !== 'function') {
     throw new Error('RUST_WORKFLOW_PROFILE_MISSING');
   }
+  // Modules built before the decision functions still serve inspect and compile; the
+  // decision functions then fail when called, not when the engine is created.
+  const decide = name => (source, profile, request) => {
+    if (typeof module[name] !== 'function') throw new Error('RUST_WORKFLOW_DECISIONS_MISSING');
+    const encoded = encodeWorkflowRequest(request);
+    return encoded.refusal ?? JSON.parse(module[name](source, profile, encoded.text));
+  };
   return {
     inspectWorkflow: source => JSON.parse(module.inspectWorkflowJson(source)),
     compileWorkflow: (source, profile) => JSON.parse(module.compileWorkflowJson(source, profile)),
     parseElapsedDuration: token => JSON.parse(module.parseElapsedDurationJson(token)),
+    admitWorkflow: decide('admitWorkflowJson'),
+    initialWorkflowRunState: decide('initialWorkflowRunStateJson'),
+    snapshotWorkflowRunState: decide('snapshotWorkflowRunStateJson'),
+    matchWorkflowGuard: decide('matchWorkflowGuardJson'),
+    selectWorkflowBranch: decide('selectWorkflowBranchJson'),
+    prepareWorkflowSet: decide('prepareWorkflowSetJson'),
+    prepareWorkflowEffect: decide('prepareWorkflowEffectJson'),
+    compareWorkflowEffect: decide('compareWorkflowEffectJson'),
+    observeWorkflowEffect: decide('observeWorkflowEffectJson'),
+    registerWorkflowWait: decide('registerWorkflowWaitJson'),
+    resolveWorkflowWait: decide('resolveWorkflowWaitJson'),
+    prepareWorkflowSuppression: decide('prepareWorkflowSuppressionJson'),
+    assessWorkflowEvidence: decide('assessWorkflowEvidenceJson'),
   };
 }

@@ -10,7 +10,9 @@ const assets: Record<string, [string, string]> = {
   [`/${moduleName}_bg.wasm`]: [`${packageDir}/${moduleName}_bg.wasm`, 'application/wasm'],
   '/binding.js': ['bindings/core/wasm/index.js', 'text/javascript'],
   '/loader.js': ['bindings/core/wasm/loader.js', 'text/javascript'],
+  '/vectors.mjs': ['scripts/workflow-vectors.mjs', 'text/javascript'],
 };
+const fixtureDirectory = 'crates/umf-core/tests/fixtures/workflow';
 const origin = 'https://workflow.test';
 const browser = await chromium.launch({
   headless: true,
@@ -22,6 +24,11 @@ try {
       const path = new URL(route.request().url()).pathname;
       if (path === '/') {
         return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Workflow conformance</title>' });
+      }
+      if (path.startsWith('/fixtures/')) {
+        const name = path.slice('/fixtures/'.length);
+        if (!/^[a-z0-9-]+\.json$/.test(name)) return route.fulfill({ status: 404 });
+        return route.fulfill({ contentType: 'application/json', path: `${fixtureDirectory}/${name}` });
       }
       if (path === '/reply.json') {
         return route.fulfill({ contentType: 'application/json', body: await fixture.text() });
@@ -48,7 +55,18 @@ try {
       const cycle = original.replace('"timeout": "expired"', '"timeout": "send"');
       const accepted = engine.compileWorkflow(bytes, 'umf.workflow.correlated/1');
       const inspected = engine.inspectWorkflow(encode(unknown));
+      // The same vectors the Rust, Python and Node suites run: results must be identical.
+      const vectorsPath = '/vectors.mjs';
+      const { checkVectors } = await import(vectorsPath);
+      const vectors = await (await fetch('/fixtures/decisions.json')).json();
+      const bytesBySource: Record<string, Uint8Array> = {};
+      for (const { file } of Object.values(vectors.sources) as { file: string }[]) {
+        bytesBySource[file] = encode(await (await fetch(`/fixtures/${file}`)).text());
+      }
+      const vectorFailures = checkVectors(engine, vectors, (file: string) => bytesBySource[file]);
       return {
+        vectorCount: vectors.cases.length,
+        vectorFailures,
         accepted,
         equivalent: engine.compileWorkflow(encode(equivalent), 'umf.workflow.correlated/1'),
         pristine: engine.inspectWorkflow(bytes),
@@ -60,6 +78,8 @@ try {
         calendar: engine.parseElapsedDuration('P1M'),
       };
     });
+    assert.deepEqual(results.vectorFailures, []);
+    assert(results.vectorCount > 150);
     assert(results.accepted.ok && results.accepted.value.entry === 'send');
     assert(results.equivalent.ok);
     assert.notEqual(results.accepted.value.sourceDigest, results.equivalent.value.sourceDigest);
