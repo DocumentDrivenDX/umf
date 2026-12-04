@@ -28,6 +28,7 @@ mod python_value {
 }
 mod related_keys;
 mod retained_codegen;
+mod workflow;
 
 create_exception!(_rust_core, SecProjectionError, PyException);
 const TARGET_PIN_PROFILE: &str = "umf-access-target-pin/0.1.0";
@@ -6491,6 +6492,9 @@ fn py_error_utf16(py: Python<'_>, error: PyErr) -> Utf16 {
 
 #[pymodule]
 fn _rust_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(workflow::inspect_workflow_json, module)?)?;
+    module.add_function(wrap_pyfunction!(workflow::compile_workflow_json, module)?)?;
+    module.add_function(wrap_pyfunction!(workflow::parse_elapsed_duration_json, module)?)?;
     module.add_function(wrap_pyfunction!(project_sec_submissions, module)?)?;
     module.add_function(wrap_pyfunction!(project_sec_company_facts, module)?)?;
     module.add_function(wrap_pyfunction!(access_target_pin_profile_version, module)?)?;
