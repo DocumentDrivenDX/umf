@@ -190,6 +190,7 @@ def _decision(function: str, source_bytes: bytes, profile: Any, request: Any) ->
         "prepareWorkflowEffect": engine.prepare_workflow_effect,
         "compareWorkflowEffect": engine.compare_workflow_effect,
         "observeWorkflowEffect": engine.observe_workflow_effect,
+        "registerWorkflowWait": engine.register_workflow_wait,
         "resolveWorkflowWait": engine.resolve_workflow_wait,
         "prepareWorkflowSuppression": engine.prepare_workflow_suppression,
         "assessWorkflowEvidence": engine.assess_workflow_evidence,
@@ -199,8 +200,9 @@ def _decision(function: str, source_bytes: bytes, profile: Any, request: Any) ->
 
 @pytest.mark.parametrize("case", VECTORS["cases"], ids=[case["name"] for case in VECTORS["cases"]])
 def test_shared_decision_vectors(case: dict[str, Any]) -> None:
-    source_bytes = (FIXTURE.parent / VECTORS["sources"][case["source"]]).read_bytes()
-    result = _decision(case["function"], source_bytes, VECTORS["profile"], case.get("request"))
+    entry = VECTORS["sources"][case["source"]]
+    source_bytes = (FIXTURE.parent / entry["file"]).read_bytes()
+    result = _decision(case["function"], source_bytes, entry["profile"], case.get("request"))
     if "expectError" in case:
         assert result["ok"] is False
         assert [
@@ -210,16 +212,50 @@ def test_shared_decision_vectors(case: dict[str, Any]) -> None:
         assert result == case["expect"]
 
 
-def test_decisions_do_not_mutate_the_request_or_keep_state() -> None:
+def test_the_shared_vectors_exercise_every_decision_function() -> None:
+    used = {case["function"] for case in VECTORS["cases"]} - {"compileWorkflow"}
+    assert len(used) == 13
+    engine = workflow.create_workflow_engine()
+    for name in (
+        "admit_workflow",
+        "initial_workflow_run_state",
+        "snapshot_workflow_run_state",
+        "match_workflow_guard",
+        "select_workflow_branch",
+        "prepare_workflow_set",
+        "prepare_workflow_effect",
+        "compare_workflow_effect",
+        "observe_workflow_effect",
+        "register_workflow_wait",
+        "resolve_workflow_wait",
+        "prepare_workflow_suppression",
+        "assess_workflow_evidence",
+    ):
+        assert callable(getattr(engine, name)), name
+
+
+def test_decisions_are_deterministic_and_keep_no_state() -> None:
     case = next(c for c in VECTORS["cases"] if c["name"].startswith("the earliest event wins"))
-    before = json.dumps(case["request"], sort_keys=True)
-    source_bytes = (FIXTURE.parent / VECTORS["sources"][case["source"]]).read_bytes()
+    entry = VECTORS["sources"][case["source"]]
+    source_bytes = (FIXTURE.parent / entry["file"]).read_bytes()
     first = workflow.resolve_workflow_wait(source_bytes, CORRELATED_PROFILE, case["request"])
-    assert json.dumps(case["request"], sort_keys=True) == before
+    assert workflow.resolve_workflow_wait(source_bytes, CORRELATED_PROFILE, case["request"]) == first
+    # Replaying a resolved wait with an extra call is refused, then the plain log works again.
+    request: Any = case["request"]
+    again: Any = {**request, "calls": [*request["calls"], *request["calls"]]}
+    refused = workflow.resolve_workflow_wait(source_bytes, CORRELATED_PROFILE, again)
+    assert codes(refused) == ["WAIT_RESOLVED"]
     assert workflow.resolve_workflow_wait(source_bytes, CORRELATED_PROFILE, case["request"]) == first
 
 
-def test_decisions_refuse_an_unchecked_definition() -> None:
+def test_a_request_that_is_not_json_encodable_is_a_finding() -> None:
+    request: Any = {"candidates": [], "history": [], "now": float("nan")}
+    refused = workflow.admit_workflow(REPLY, CORRELATED_PROFILE, request)
+    assert codes(refused) == ["REQUEST"]
+    assert refused["findings"][0]["path"] == ""
+
+
+def test_a_decision_on_an_unchecked_definition_is_refused() -> None:
     result = workflow.initial_workflow_run_state(REPLY, PROFILE)
     assert codes(result) == ["PROFILE"]
 

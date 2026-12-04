@@ -27,7 +27,7 @@ try {
       }
       if (path.startsWith('/fixtures/')) {
         const name = path.slice('/fixtures/'.length);
-        if (!/^[a-z-]+\.json$/.test(name)) return route.fulfill({ status: 404 });
+        if (!/^[a-z0-9-]+\.json$/.test(name)) return route.fulfill({ status: 404 });
         return route.fulfill({ contentType: 'application/json', path: `${fixtureDirectory}/${name}` });
       }
       if (path === '/reply.json') {
@@ -60,7 +60,7 @@ try {
       const { checkVectors } = await import(vectorsPath);
       const vectors = await (await fetch('/fixtures/decisions.json')).json();
       const bytesBySource: Record<string, Uint8Array> = {};
-      for (const file of Object.values(vectors.sources) as string[]) {
+      for (const { file } of Object.values(vectors.sources) as { file: string }[]) {
         bytesBySource[file] = encode(await (await fetch(`/fixtures/${file}`)).text());
       }
       const vectorFailures = checkVectors(engine, vectors, (file: string) => bytesBySource[file]);
@@ -79,7 +79,7 @@ try {
       };
     });
     assert.deepEqual(results.vectorFailures, []);
-    assert(results.vectorCount > 70);
+    assert(results.vectorCount > 150);
     assert(results.accepted.ok && results.accepted.value.entry === 'send');
     assert(results.equivalent.ok);
     assert.notEqual(results.accepted.value.sourceDigest, results.equivalent.value.sourceDigest);

@@ -43,7 +43,7 @@ state update and its successor together.
 | --- | --- | --- |
 | TD-910-01 | `umf-core::exact_duration` | Depends on the existing exact instant profile. Owns elapsed arithmetic and canonical duration value identity. |
 | TD-910-02 | `umf-core::workflow` | Reuses offline source and schema validation. Owns scope checks, lowered graph, predicate types and decisions on explicit state. Provider, clock and store APIs stay outside this module. |
-| TD-910-03 | `umf-core-wire::workflow_binding` | Converts prepared results, decisions on explicit state and diagnostics to wire shapes. Stateful Rust handles are rebuilt per call from a supplied observation or call log. Python, Node and WASM bindings marshal bytes and JSON and decode results without interpreting DSL semantics. |
+| TD-910-03 | `umf-core-wire::workflow_binding` | Converts prepared results, decisions on explicit state and diagnostics to wire shapes. Guards are decided once; stateful Rust handles are rebuilt per call from the durable intent or registration and a supplied observation or call log. Python, Node and WASM bindings marshal bytes and JSON and decode results without interpreting DSL semantics. |
 | TD-910-04 | `spec/extensions/workflow` | Owns the module source payload, closed compile schema and property evidence shape. Effect binding and predicate profiles use explicit version identifiers. |
 
 CONTRACT-910 owns the external-effect profile. CONTRACT-900 and CONTRACT-908

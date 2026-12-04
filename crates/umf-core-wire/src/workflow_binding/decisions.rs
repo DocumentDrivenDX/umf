@@ -7,17 +7,28 @@
 //! performs I/O; the consumer supplies every instant, ordinal, snapshot and
 //! observation. Stateful Rust values (the effect await window and the wait
 //! registration) are rebuilt on each call and driven through the supplied
-//! observation log, so no state survives between calls.
+//! observation or call log, so no state survives between calls.
+//!
+//! Guards are decided once, when an intent or wait is prepared. The durable records
+//! those calls return (the intent's identity, digests and action revision, and the wait
+//! `registration`) are what later calls take; replay never re-evaluates guards or
+//! re-reads the record.
+//!
+//! Request objects have closed shapes: an unknown member is a `REQUEST` finding, so a
+//! misspelled optional member cannot silently change a decision. Finding paths are JSON
+//! Pointers into the request document, not into the definition.
+
+use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use serde_json::{json, Map, Value};
 use umf_core::{
-    exact_duration::{DurationUnit, ExactDuration},
+    exact_duration::{Deadline, ExactDuration},
     rfc3339_exact_instant::{parse_rfc3339_exact_instant, Rfc3339ExactInstant},
     workflow::{
-        self, Admission, Candidate, CompiledWorkflow, EffectDecision, EffectInvocation,
-        EffectObservation, EffectResolution, Enrollment, Event, Evidence, EvidenceKind,
-        EvidenceOutcome, EvidenceStatus, Finding, History, Record, RegisterWait, Replay, Scalar,
-        SetDecision, WaitDecision, WorkflowError, EVIDENCE_PROFILE,
+        self, Admission, Candidate, CompiledWorkflow, DurableIntent, EffectDecision,
+        EffectInvocation, EffectObservation, EffectResolution, Enrollment, Event, Evidence,
+        EvidenceKind, EvidenceOutcome, EvidenceStatus, Finding, History, Record, RegisterWait,
+        Replay, Scalar, SetDecision, WaitDecision, WorkflowError, EVIDENCE_PROFILE,
     },
     Context,
 };
@@ -25,9 +36,12 @@ use umf_core::{
 use super::result_json;
 
 type Outcome<T> = Result<T, WorkflowError>;
+type Rules<'a> = &'a [(&'a str, &'a str)];
 
 /// Largest integer a JSON number carries exactly in every host.
 const SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+/// Largest request document accepted, in bytes. The definition has its own limit.
+pub const MAX_REQUEST_BYTES: usize = 8 * 1024 * 1024;
 
 fn fail<T>(code: &'static str, path: &str, message: impl Into<String>) -> Outcome<T> {
     Err(WorkflowError(vec![Finding {
@@ -37,103 +51,149 @@ fn fail<T>(code: &'static str, path: &str, message: impl Into<String>) -> Outcom
     }]))
 }
 
-/// A request member together with its JSON Pointer, for precise findings.
-#[derive(Clone, Copy)]
-struct At<'a> {
-    value: &'a Value,
-    path: &'a str,
+/// Re-express a core finding path as a pointer into the request. The first rule whose
+/// source is the path or a parent of it applies; `prefix` is prepended afterwards.
+fn remap(error: WorkflowError, rules: Rules<'_>, prefix: &str) -> WorkflowError {
+    WorkflowError(
+        error
+            .0
+            .into_iter()
+            .map(|finding| {
+                let path = rules
+                    .iter()
+                    .find_map(|(from, to)| {
+                        if finding.path == *from {
+                            Some((*to).to_owned())
+                        } else {
+                            finding
+                                .path
+                                .strip_prefix(&format!("{from}/"))
+                                .map(|rest| format!("{to}/{rest}"))
+                        }
+                    })
+                    .unwrap_or(finding.path);
+                Finding {
+                    path: format!("{prefix}{path}"),
+                    ..finding
+                }
+            })
+            .collect(),
+    )
 }
 
-struct Member {
-    value: Value,
+fn core<T>(result: Result<T, WorkflowError>, rules: Rules<'_>, prefix: &str) -> Outcome<T> {
+    result.map_err(|error| remap(error, rules, prefix))
+}
+
+/// A request member together with its JSON Pointer, for precise findings.
+#[derive(Clone)]
+struct At<'a> {
+    value: &'a Value,
     path: String,
 }
 
-impl Member {
-    fn at(&self) -> At<'_> {
-        At {
-            value: &self.value,
-            path: &self.path,
+impl<'a> At<'a> {
+    fn child(&self, key: &str) -> Outcome<At<'a>> {
+        match self.optional(key) {
+            Some(member) => Ok(member),
+            None => fail(
+                "REQUEST",
+                &self.member_path(key),
+                "required member is missing",
+            ),
         }
     }
-}
 
-impl<'a> At<'a> {
-    fn child(self, key: &str) -> Outcome<Member> {
-        let path = format!(
+    fn member_path(&self, key: &str) -> String {
+        format!(
             "{}/{}",
             self.path,
             key.replace('~', "~0").replace('/', "~1")
-        );
-        match self.value.get(key) {
-            Some(value) => Ok(Member {
-                value: value.clone(),
-                path,
-            }),
-            None => fail("REQUEST", &path, "required member is missing"),
-        }
+        )
     }
 
-    fn optional(self, key: &str) -> Option<Member> {
+    /// A present, non-null member; null is the same as absent.
+    fn optional(&self, key: &str) -> Option<At<'a>> {
         self.value
             .get(key)
             .filter(|value| !value.is_null())
-            .map(|value| Member {
-                value: value.clone(),
-                path: format!("{}/{key}", self.path),
+            .map(|value| At {
+                value,
+                path: self.member_path(key),
             })
     }
 
-    fn text(self) -> Outcome<&'a str> {
+    /// Require an object whose members are all in `allowed`.
+    fn only(&self, allowed: &[&str]) -> Outcome<&'a Map<String, Value>> {
+        let object = self.object()?;
+        match object.keys().find(|key| !allowed.contains(&key.as_str())) {
+            Some(unknown) => fail(
+                "REQUEST",
+                &self.member_path(unknown),
+                "member is outside this request shape",
+            ),
+            None => Ok(object),
+        }
+    }
+
+    fn text(&self) -> Outcome<&'a str> {
         match self.value.as_str() {
             Some(text) => Ok(text),
-            None => fail("REQUEST", self.path, "expected a string"),
+            None => fail("REQUEST", &self.path, "expected a string"),
         }
     }
 
-    fn flag(self) -> Outcome<bool> {
+    fn flag(&self) -> Outcome<bool> {
         match self.value.as_bool() {
             Some(flag) => Ok(flag),
-            None => fail("REQUEST", self.path, "expected a boolean"),
+            None => fail("REQUEST", &self.path, "expected a boolean"),
         }
     }
 
-    fn count(self, limit: u64) -> Outcome<u64> {
-        match self.value.as_u64() {
+    /// A nonnegative integer no greater than `limit`. Integral floats (`10.0`, which some
+    /// hosts emit for whole numbers) are accepted; fractions and negatives are not.
+    fn count(&self, limit: u64) -> Outcome<u64> {
+        let whole = self.value.as_u64().or_else(|| {
+            self.value
+                .as_f64()
+                .filter(|number| number.fract() == 0.0 && *number >= 0.0 && *number <= limit as f64)
+                .map(|number| number as u64)
+        });
+        match whole {
             Some(count) if count <= limit => Ok(count),
             _ => fail(
                 "REQUEST",
-                self.path,
+                &self.path,
                 format!("expected a nonnegative integer no greater than {limit}"),
             ),
         }
     }
 
-    fn items(self) -> Outcome<Vec<Member>> {
+    fn items(&self) -> Outcome<Vec<At<'a>>> {
         match self.value.as_array() {
             Some(items) => Ok(items
                 .iter()
                 .enumerate()
-                .map(|(index, value)| Member {
-                    value: value.clone(),
+                .map(|(index, value)| At {
+                    value,
                     path: format!("{}/{index}", self.path),
                 })
                 .collect()),
-            None => fail("REQUEST", self.path, "expected an array"),
+            None => fail("REQUEST", &self.path, "expected an array"),
         }
     }
 
-    fn object(self) -> Outcome<&'a Map<String, Value>> {
+    fn object(&self) -> Outcome<&'a Map<String, Value>> {
         match self.value.as_object() {
             Some(object) => Ok(object),
-            None => fail("REQUEST", self.path, "expected an object"),
+            None => fail("REQUEST", &self.path, "expected an object"),
         }
     }
 }
 
-fn instant(at: At<'_>) -> Outcome<Rfc3339ExactInstant> {
+fn instant(at: &At<'_>) -> Outcome<Rfc3339ExactInstant> {
     parse_rfc3339_exact_instant(&umf_core::Value::string_utf8(at.text()?))
-        .or_else(|error| fail("INSTANT", at.path, error.to_string()))
+        .or_else(|error| fail("INSTANT", &at.path, error.to_string()))
 }
 
 fn instant_json(value: &Rfc3339ExactInstant) -> Value {
@@ -143,41 +203,49 @@ fn instant_json(value: &Rfc3339ExactInstant) -> Value {
         .expect("parsed instants are UTF-8"))
 }
 
-fn duration(at: At<'_>) -> Outcome<ExactDuration> {
+fn deadline_json(deadline: &Deadline) -> Value {
+    json!({
+        "utcSeconds": deadline.utc_seconds().to_string(),
+        "fractionalDigits": deadline.fractional_digits(),
+    })
+}
+
+/// A workflow duration object. Its shape is checked here; parsing and the grammar's
+/// restrictions (for example elapsed day and week spellings) are the core's.
+fn duration(at: &At<'_>) -> Outcome<ExactDuration> {
     let kind = at.child("kind")?;
-    let parsed = match kind.at().text()? {
-        "elapsed" => ExactDuration::parse(at.child("text")?.at().text()?),
+    match kind.text()? {
+        "elapsed" => {
+            at.only(&["kind", "text"])?;
+            at.child("text")?.text()?;
+        }
         "count" => {
+            at.only(&["kind", "count", "unit"])?;
+            at.child("count")?.text()?;
             let unit = at.child("unit")?;
-            let unit = match unit.at().text()? {
-                "ns" => DurationUnit::Nanosecond,
-                "us" => DurationUnit::Microsecond,
-                "ms" => DurationUnit::Millisecond,
-                "s" => DurationUnit::Second,
-                "min" => DurationUnit::Minute,
-                "h" => DurationUnit::Hour,
-                "fixed-day" => DurationUnit::FixedDay,
-                "fixed-week" => DurationUnit::FixedWeek,
-                _ => return fail("REQUEST", &unit.path, "unsupported duration unit"),
-            };
-            ExactDuration::from_count(at.child("count")?.at().text()?, unit)
+            if !["ns", "us", "ms", "s", "min", "h", "fixed-day", "fixed-week"]
+                .contains(&unit.text()?)
+            {
+                return fail("REQUEST", &unit.path, "unsupported duration unit");
+            }
         }
         _ => return fail("REQUEST", &kind.path, "expected elapsed or count"),
-    };
-    parsed.or_else(|error| fail("DURATION", at.path, error.to_string()))
+    }
+    workflow::duration(at.value, &at.path)
 }
 
 /// Scalars travel as `{"type": domain, "value": ...}`. Integers are canonical
 /// decimal strings, durations use the workflow's duration object and instants are
 /// RFC 3339 text.
-fn scalar(at: At<'_>) -> Outcome<Scalar> {
+fn scalar(at: &At<'_>) -> Outcome<Scalar> {
+    at.only(&["type", "value"])?;
     let domain = at.child("type")?;
     let value = at.child("value")?;
-    Ok(match domain.at().text()? {
-        "boolean" => Scalar::Boolean(value.at().flag()?),
-        "text" => Scalar::Text(value.at().text()?.to_owned()),
+    Ok(match domain.text()? {
+        "boolean" => Scalar::Boolean(value.flag()?),
+        "text" => Scalar::Text(value.text()?.to_owned()),
         "integer" => {
-            let token = value.at().text()?;
+            let token = value.text()?;
             match token
                 .parse::<i128>()
                 .ok()
@@ -193,8 +261,8 @@ fn scalar(at: At<'_>) -> Outcome<Scalar> {
                 }
             }
         }
-        "duration" => Scalar::Duration(duration(value.at())?),
-        "instant" => Scalar::Instant(instant(value.at())?),
+        "duration" => Scalar::Duration(duration(&value)?),
+        "instant" => Scalar::Instant(instant(&value)?),
         _ => return fail("REQUEST", &domain.path, "unsupported scalar type"),
     })
 }
@@ -211,19 +279,16 @@ fn scalar_json(value: &Scalar) -> Value {
     }
 }
 
-fn record(at: At<'_>) -> Outcome<Record> {
+fn record(at: &At<'_>) -> Outcome<Record> {
     at.object()?
-        .iter()
-        .map(|(key, value)| {
-            let path = format!("{}/{}", at.path, key.replace('~', "~0").replace('/', "~1"));
-            Ok((key.clone(), scalar(At { value, path: &path })?))
-        })
+        .keys()
+        .map(|key| Ok((key.clone(), scalar(&at.child(key)?)?)))
         .collect()
 }
 
-fn optional_record(at: At<'_>, key: &str) -> Outcome<Record> {
+fn optional_record(at: &At<'_>, key: &str) -> Outcome<Record> {
     at.optional(key)
-        .map_or_else(|| Ok(Record::new()), |member| record(member.at()))
+        .map_or_else(|| Ok(Record::new()), |member| record(&member))
 }
 
 fn record_json<'a>(record: impl IntoIterator<Item = (&'a String, &'a Scalar)>) -> Value {
@@ -235,13 +300,14 @@ fn record_json<'a>(record: impl IntoIterator<Item = (&'a String, &'a Scalar)>) -
     )
 }
 
-fn enrollment(at: At<'_>) -> Outcome<Enrollment> {
+fn enrollment(at: &At<'_>) -> Outcome<Enrollment> {
+    at.only(&["workflow", "version", "definitionDigest", "record", "id"])?;
     Ok(Enrollment {
-        workflow: at.child("workflow")?.at().text()?.to_owned(),
-        version: at.child("version")?.at().text()?.to_owned(),
-        definition_digest: at.child("definitionDigest")?.at().text()?.to_owned(),
-        record: at.child("record")?.at().text()?.to_owned(),
-        id: at.child("id")?.at().text()?.to_owned(),
+        workflow: at.child("workflow")?.text()?.to_owned(),
+        version: at.child("version")?.text()?.to_owned(),
+        definition_digest: at.child("definitionDigest")?.text()?.to_owned(),
+        record: at.child("record")?.text()?.to_owned(),
+        id: at.child("id")?.text()?.to_owned(),
     })
 }
 
@@ -255,84 +321,86 @@ fn enrollment_json(value: &Enrollment) -> Value {
     })
 }
 
-fn prefixed(prefix: &str, error: WorkflowError) -> WorkflowError {
-    WorkflowError(
-        error
-            .0
-            .into_iter()
-            .map(|finding| Finding {
-                path: format!("{prefix}{}", finding.path),
-                ..finding
-            })
-            .collect(),
-    )
-}
-
-/// Compile the pinned source, decode the request and run one decision.
+/// Compile the pinned source, decode the request and run one decision. Requests
+/// that are empty mean `{}`. A panic in a decision is contained as an `INTERNAL`
+/// finding on targets that unwind; on wasm32 the engine is built to abort.
 fn run(
     source: &[u8],
     profile: &str,
     request: &str,
-    decide: impl FnOnce(&CompiledWorkflow, At<'_>) -> Outcome<Value>,
+    decide: impl FnOnce(&CompiledWorkflow, &At<'_>) -> Outcome<Value>,
 ) -> String {
-    let result = (|| {
+    let attempt = catch_unwind(AssertUnwindSafe(|| {
+        if request.len() > MAX_REQUEST_BYTES {
+            return fail(
+                "LIMIT",
+                "",
+                format!("request exceeds {MAX_REQUEST_BYTES} bytes"),
+            );
+        }
         let workflow = workflow::compile(source, profile, &mut Context::ordinary())?;
-        let request: Value = match serde_json::from_str(request) {
-            Ok(value) => value,
-            Err(error) => return fail("REQUEST", "", format!("request is not JSON: {error}")),
+        let request: Value = if request.trim().is_empty() {
+            json!({})
+        } else {
+            match serde_json::from_str(request) {
+                Ok(value) => value,
+                Err(error) => return fail("REQUEST", "", format!("request is not JSON: {error}")),
+            }
         };
         decide(
             &workflow,
-            At {
+            &At {
                 value: &request,
-                path: "",
+                path: String::new(),
             },
         )
-    })();
-    result_json(result)
+    }));
+    result_json(
+        attempt
+            .unwrap_or_else(|_| fail("INTERNAL", "", "the workflow decision stopped unexpectedly")),
+    )
 }
 
-fn step_view(request: At<'_>) -> Outcome<(String, bool)> {
+fn step_view(request: &At<'_>) -> Outcome<(String, bool)> {
     Ok((
-        request.child("step")?.at().text()?.to_owned(),
-        request.child("entering")?.at().flag()?,
+        request.child("step")?.text()?.to_owned(),
+        request.child("entering")?.flag()?,
     ))
 }
+
+/// Core paths that name the step or the entry selection, for every step-taking request.
+const STEP_RULES: Rules<'static> = &[
+    ("/steps", "/step"),
+    ("/entry", "/entering"),
+    ("/record", "/snapshot"),
+    ("/runState", "/snapshot"),
+];
 
 /// Decide admission for candidates against the workflow's complete history.
 ///
 /// Request: `{candidates: [{record, enrollmentId}], history: [{enrollment,
-/// terminalAt: string | null}], now}`.
+/// terminalAt?: string | null}], now}`.
 pub fn admit(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
-        let candidates = request.child("candidates")?;
-        let candidates = candidates
-            .at()
-            .items()?
-            .iter()
-            .map(|row| {
-                Ok((
-                    row.at().child("record")?.at().text()?.to_owned(),
-                    row.at().child("enrollmentId")?.at().text()?.to_owned(),
-                ))
-            })
-            .collect::<Outcome<Vec<_>>>()?;
-        let history = request.child("history")?;
-        let history = history
-            .at()
-            .items()?
-            .iter()
-            .map(|row| {
-                let pin = enrollment(row.at().child("enrollment")?.at())?;
-                let terminal = row
-                    .at()
-                    .optional("terminalAt")
-                    .map(|member| instant(member.at()))
-                    .transpose()?;
-                Ok((pin, terminal))
-            })
-            .collect::<Outcome<Vec<_>>>()?;
-        let now = instant(request.child("now")?.at())?;
+        request.only(&["candidates", "history", "now"])?;
+        let mut candidates = Vec::new();
+        for row in request.child("candidates")?.items()? {
+            row.only(&["record", "enrollmentId"])?;
+            candidates.push((
+                row.child("record")?.text()?.to_owned(),
+                row.child("enrollmentId")?.text()?.to_owned(),
+            ));
+        }
+        let mut history = Vec::new();
+        for row in request.child("history")?.items()? {
+            row.only(&["enrollment", "terminalAt"])?;
+            let terminal = row
+                .optional("terminalAt")
+                .map(|member| instant(&member))
+                .transpose()?;
+            history.push((enrollment(&row.child("enrollment")?)?, terminal));
+        }
+        let now = instant(&request.child("now")?)?;
         let borrowed: Vec<Candidate<'_>> = candidates
             .iter()
             .map(|(record, enrollment_id)| Candidate {
@@ -347,8 +415,7 @@ pub fn admit(source: &[u8], profile: &str, request: &str) -> String {
                 terminal_at: terminal_at.as_ref(),
             })
             .collect();
-        let admissions = workflow
-            .admit_batch(&borrowed, &rows, &now)?
+        let admissions = core(workflow.admit_batch(&borrowed, &rows, &now), &[], "")?
             .into_iter()
             .map(|admission| match admission {
                 Admission::Admitted(next) => {
@@ -374,19 +441,20 @@ pub fn admit(source: &[u8], profile: &str, request: &str) -> String {
     })
 }
 
-/// The run-state values a newly admitted enrollment starts with. Request: `{}`.
+/// The run-state values a newly admitted enrollment starts with. The request is not read.
 pub fn initial_run_state(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, _| {
         Ok(json!({"runState": record_json(&workflow.initial_run_state())}))
     })
 }
 
-/// Validate and merge the host's record and run state. Request: `{record, runState}`.
+/// Validate and merge the host's record and run state. Request: `{record, runState?}`.
 pub fn snapshot_with_run_state(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
-        let record = record(request.child("record")?.at())?;
+        request.only(&["record", "runState"])?;
+        let record = record(&request.child("record")?)?;
         let state = optional_record(request, "runState")?;
-        let snapshot = workflow.snapshot_with_run_state(&record, &state)?;
+        let snapshot = core(workflow.snapshot_with_run_state(&record, &state), &[], "")?;
         Ok(json!({"snapshot": record_json(&snapshot)}))
     })
 }
@@ -395,10 +463,22 @@ pub fn snapshot_with_run_state(source: &[u8], profile: &str, request: &str) -> S
 /// `fresh` carries the effect facts and is only read at effect steps.
 pub fn matching_guard(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
+        request.only(&["step", "entering", "snapshot", "fresh"])?;
         let (step, entering) = step_view(request)?;
-        let snapshot = record(request.child("snapshot")?.at())?;
+        let snapshot = record(&request.child("snapshot")?)?;
         let fresh = optional_record(request, "fresh")?;
-        let matched = workflow.matching_guard(&step, entering, &snapshot, &fresh)?;
+        let rules: Rules<'_> = &[
+            ("/effectFacts", "/fresh"),
+            ("/steps", "/step"),
+            ("/entry", "/entering"),
+            ("/record", "/snapshot"),
+            ("/runState", "/snapshot"),
+        ];
+        let matched = core(
+            workflow.matching_guard(&step, entering, &snapshot, &fresh),
+            rules,
+            "",
+        )?;
         Ok(json!({"match": matched.map(|guard| json!({"index": guard.index, "exit": guard.exit}))}))
     })
 }
@@ -406,9 +486,14 @@ pub fn matching_guard(source: &[u8], profile: &str, request: &str) -> String {
 /// Successor of a branch step. Request: `{step, entering, snapshot}`.
 pub fn branch_destination(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
+        request.only(&["step", "entering", "snapshot"])?;
         let (step, entering) = step_view(request)?;
-        let snapshot = record(request.child("snapshot")?.at())?;
-        let next = workflow.branch_destination(&step, entering, &snapshot)?;
+        let snapshot = record(&request.child("snapshot")?)?;
+        let next = core(
+            workflow.branch_destination(&step, entering, &snapshot),
+            STEP_RULES,
+            "",
+        )?;
         Ok(json!({"next": next}))
     })
 }
@@ -416,9 +501,15 @@ pub fn branch_destination(source: &[u8], profile: &str, request: &str) -> String
 /// Update and successor for a set step. Request: `{step, entering, snapshot}`.
 pub fn prepare_set(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
+        request.only(&["step", "entering", "snapshot"])?;
         let (step, entering) = step_view(request)?;
-        let snapshot = record(request.child("snapshot")?.at())?;
-        Ok(match workflow.prepare_set(&step, entering, &snapshot)? {
+        let snapshot = record(&request.child("snapshot")?)?;
+        let decision = core(
+            workflow.prepare_set(&step, entering, &snapshot),
+            STEP_RULES,
+            "",
+        )?;
+        Ok(match decision {
             SetDecision::Suppressed { exit } => json!({"kind": "suppressed", "exit": exit}),
             SetDecision::Update {
                 target,
@@ -442,55 +533,54 @@ struct EffectRequest {
     enrollment: Enrollment,
 }
 
-fn effect_request(at: At<'_>) -> Outcome<EffectRequest> {
+fn effect_request(at: &At<'_>) -> Outcome<EffectRequest> {
+    at.only(&["step", "entering", "record", "fresh", "enrollment"])?;
     let (step, entering) = step_view(at)?;
     Ok(EffectRequest {
         step,
         entering,
-        record: record(at.child("record")?.at())?,
+        record: record(&at.child("record")?)?,
         fresh: optional_record(at, "fresh")?,
-        enrollment: enrollment(at.child("enrollment")?.at())?,
+        enrollment: enrollment(&at.child("enrollment")?)?,
     })
 }
+
+const EFFECT_RULES: Rules<'static> = &[
+    ("/effectFacts", "/fresh"),
+    ("/steps", "/step"),
+    ("/entry", "/entering"),
+];
 
 fn invocation<'w>(
     workflow: &'w CompiledWorkflow,
     request: &EffectRequest,
+    prefix: &str,
 ) -> Outcome<Result<EffectInvocation<'w>, &'w str>> {
-    Ok(
-        match workflow.prepare_effect(
+    let decision = core(
+        workflow.prepare_effect(
             &request.step,
             request.entering,
             &request.record,
             &request.fresh,
             &request.enrollment,
-        )? {
-            EffectDecision::Suppressed(exit) => Err(exit),
-            EffectDecision::Invocation(invocation) => Ok(invocation),
-        },
-    )
-}
-
-fn live<'w>(
-    workflow: &'w CompiledWorkflow,
-    request: &EffectRequest,
-    path: &str,
-) -> Outcome<EffectInvocation<'w>> {
-    invocation(workflow, request)?.or_else(|exit| {
-        fail(
-            "SUPPRESSED",
-            path,
-            format!("guards route this step to {exit}; there is no effect to track"),
-        )
+        ),
+        EFFECT_RULES,
+        prefix,
+    )?;
+    Ok(match decision {
+        EffectDecision::Suppressed(exit) => Err(exit),
+        EffectDecision::Invocation(invocation) => Ok(invocation),
     })
 }
 
 /// Effect intent for a step, or the guard exit that suppresses it. Request:
-/// `{step, entering, record, fresh, enrollment}`.
+/// `{step, entering, record, fresh?, enrollment}`. A returned invocation carries the
+/// durable intent (`identity`, `bodyDigest`, `action`, `actionRevision`) the consumer
+/// stores for `compareWorkflowEffect`.
 pub fn prepare_effect(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         let effect = effect_request(request)?;
-        Ok(match invocation(workflow, &effect)? {
+        Ok(match invocation(workflow, &effect, "")? {
             Err(exit) => json!({"kind": "suppressed", "exit": exit}),
             Ok(intent) => json!({
                 "kind": "invocation",
@@ -508,82 +598,137 @@ pub fn prepare_effect(source: &[u8], profile: &str, request: &str) -> String {
     })
 }
 
+fn durable_intent(at: &At<'_>) -> Outcome<DurableIntent> {
+    at.only(&["identity", "bodyDigest", "action", "actionRevision"])?;
+    Ok(DurableIntent {
+        identity: at.child("identity")?.text()?.to_owned(),
+        body_digest: at.child("bodyDigest")?.text()?.to_owned(),
+        action: at.child("action")?.text()?.to_owned(),
+        action_revision: at.child("actionRevision")?.text()?.to_owned(),
+    })
+}
+
 /// Compare a proposed effect with the durable original and optionally ask whether
-/// a retry is admitted. Request: `{current: <effect request>, original: <effect
-/// request>, retry?: {outcome, retriesSoFar, reconciled, wasAccepted}}`.
+/// a retry is admitted. Request: `{current: <effect request>, original: {identity,
+/// bodyDigest, action, actionRevision}, retry?: {outcome, retriesSoFar, reconciled,
+/// wasAccepted}}`; `original` is what `prepareWorkflowEffect` returned when the intent
+/// was first made, so a changed action revision is a conflict.
 pub fn compare_effect(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
-        let current = effect_request(request.child("current")?.at())?;
-        let original = effect_request(request.child("original")?.at())?;
-        let current = live(workflow, &current, "/current")?;
-        let original = live(workflow, &original, "/original")?;
-        let replay = match current.against(&original) {
+        request.only(&["current", "original", "retry"])?;
+        let current = effect_request(&request.child("current")?)?;
+        let original = durable_intent(&request.child("original")?)?;
+        let retry = match request.optional("retry") {
+            None => None,
+            Some(retry) => {
+                retry.only(&["outcome", "retriesSoFar", "reconciled", "wasAccepted"])?;
+                Some((
+                    retry.child("outcome")?.text()?.to_owned(),
+                    u16::try_from(retry.child("retriesSoFar")?.count(u64::from(u16::MAX))?)
+                        .expect("bounded by u16::MAX"),
+                    retry.child("reconciled")?.flag()?,
+                    retry.child("wasAccepted")?.flag()?,
+                ))
+            }
+        };
+        let current = match invocation(workflow, &current, "/current")? {
+            Ok(intent) => intent,
+            Err(exit) => {
+                return fail(
+                    "SUPPRESSED",
+                    "/current",
+                    format!("guards route this step to {exit}; there is no effect to compare"),
+                )
+            }
+        };
+        let replay = match current.against_durable(&original) {
             Replay::DifferentIdentity => "differentIdentity",
             Replay::SameBody => "sameBody",
             Replay::ConflictingBody => "conflictingBody",
         };
-        let permits = match request.optional("retry") {
+        let permits = match retry {
             None => Value::Null,
-            Some(retry) => {
-                let retry = retry.at();
-                let outcome = retry.child("outcome")?;
-                let retries = retry.child("retriesSoFar")?;
-                let reconciled = retry.child("reconciled")?;
-                let accepted = retry.child("wasAccepted")?;
-                json!(current
-                    .permits_retry(
-                        &original,
-                        outcome.at().text()?,
-                        u16::try_from(retries.at().count(u64::from(u16::MAX))?)
-                            .expect("bounded by u16::MAX"),
-                        reconciled.at().flag()?,
-                        accepted.at().flag()?,
-                    )
-                    .map_err(|error| prefixed("/retry", error))?)
-            }
+            Some((outcome, retries, reconciled, accepted)) => json!(core(
+                current.permits_retry_of(&original, &outcome, retries, reconciled, accepted),
+                &[("/outcome", "/retry/outcome")],
+                "",
+            )?),
         };
         Ok(json!({"replay": replay, "permitsRetry": permits}))
     })
 }
 
+struct Observation {
+    at: Rfc3339ExactInstant,
+    kind: String,
+    id: Option<String>,
+    output: Option<Scalar>,
+}
+
 /// Replay an effect's observation log through its await window. Request:
-/// `{effect: <effect request>, at, observations: [{at, kind: "acceptance" |
-/// "outcome" | "watermark", id?, output?}]}`. `at` is the durable intent time.
-/// The result carries one resolution per observation, in order. Supply only
-/// observations the consumer has admitted; a refused observation fails the call
-/// and its finding paths name the offending index.
+/// `{step, at, observations: [{at, kind: "acceptance" | "outcome" | "watermark", id?,
+/// output?}]}`. `at` is the durable intent time. No guard is evaluated: the intent was
+/// decided when it was prepared. The result carries the window `deadline` and one
+/// resolution per observation, in order. Supply only observations the consumer has
+/// admitted; a refused observation fails the call and its finding paths name its index.
 pub fn observe_effect(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
-        let effect = effect_request(request.child("effect")?.at())?;
-        let intent = live(workflow, &effect, "/effect")?;
-        let begun = instant(request.child("at")?.at())?;
-        let log = request.child("observations")?;
+        request.only(&["step", "at", "observations"])?;
+        let step = request.child("step")?;
+        let begun = instant(&request.child("at")?)?;
         let mut observations = Vec::new();
-        for row in log.at().items()? {
-            let at = instant(row.at().child("at")?.at())?;
-            let kind = row.at().child("kind")?;
-            let observed = match kind.at().text()? {
-                "acceptance" => (None, None),
-                "watermark" => (None, None),
+        for row in request.child("observations")?.items()? {
+            row.only(&["at", "kind", "id", "output"])?;
+            let at = instant(&row.child("at")?)?;
+            let kind = row.child("kind")?;
+            let (id, output) = match kind.text()? {
                 "outcome" => (
-                    Some(row.at().child("id")?.at().text()?.to_owned()),
-                    Some(scalar(row.at().child("output")?.at())?),
+                    Some(row.child("id")?.text()?.to_owned()),
+                    Some(scalar(&row.child("output")?)?),
                 ),
+                "acceptance" | "watermark" => {
+                    for member in ["id", "output"] {
+                        if row.optional(member).is_some() {
+                            return fail(
+                                "REQUEST",
+                                &row.member_path(member),
+                                "only an outcome observation carries this member",
+                            );
+                        }
+                    }
+                    (None, None)
+                }
                 _ => return fail("REQUEST", &kind.path, "unsupported observation kind"),
             };
-            observations.push((at, kind.at().text()?.to_owned(), observed));
+            observations.push(Observation {
+                at,
+                kind: kind.text()?.to_owned(),
+                id,
+                output,
+            });
         }
-        let mut window = intent.begin_await(&begun)?;
+        let intent = core(workflow.resume_effect(step.text()?), STEP_RULES, "")?;
+        let mut window = core(
+            intent.begin_await(&begun),
+            &[("/effect", "/step"), ("/timeout", "/at")],
+            "",
+        )?;
+        let deadline = deadline_json(window.deadline());
         let mut resolutions = Vec::new();
-        for (index, (at, kind, (id, output))) in observations.iter().enumerate() {
-            let observation = match (kind.as_str(), id, output) {
+        for (index, observed) in observations.iter().enumerate() {
+            let observation = match (observed.kind.as_str(), &observed.id, &observed.output) {
                 ("outcome", Some(id), Some(output)) => EffectObservation::Outcome { id, output },
                 ("acceptance", ..) => EffectObservation::Acceptance,
                 _ => EffectObservation::Watermark,
             };
-            let resolution = window
-                .observe(at, observation)
-                .map_err(|error| prefixed(&format!("/observations/{index}"), error))?;
+            let base = format!("/observations/{index}");
+            let (time, id, output) = (
+                format!("{base}/at"),
+                format!("{base}/id"),
+                format!("{base}/output"),
+            );
+            let rules: Rules<'_> = &[("/time", &time), ("/outcome", &id), ("/output", &output)];
+            let resolution = core(window.observe(&observed.at, observation), rules, "")?;
             resolutions.push(match resolution {
                 EffectResolution::Pending => json!({"status": "pending"}),
                 EffectResolution::Late => json!({"status": "late"}),
@@ -599,106 +744,180 @@ pub fn observe_effect(source: &[u8], profile: &str, request: &str) -> String {
                 }),
             });
         }
-        Ok(json!({"resolutions": resolutions}))
+        Ok(json!({"deadline": deadline, "resolutions": resolutions}))
     })
 }
 
-fn event_request(
-    at: At<'_>,
-) -> Outcome<(
-    String,
-    String,
-    Scalar,
-    Option<Enrollment>,
-    Rfc3339ExactInstant,
-    u64,
-)> {
-    Ok((
-        at.child("kind")?.at().text()?.to_owned(),
-        at.child("id")?.at().text()?.to_owned(),
-        scalar(at.child("key")?.at())?,
-        at.optional("enrollment")
-            .map(|member| enrollment(member.at()))
-            .transpose()?,
-        instant(at.child("at")?.at())?,
-        at.child("ordinal")?.at().count(SAFE_INTEGER)?,
-    ))
+/// Register a wait: evaluate its guards once and capture the durable `registration`
+/// the consumer stores for `resolveWorkflowWait`. Request: `{step, entering, record,
+/// enrollment, ordinal, previous, registered}`; `previous` is the prior step's
+/// completion and anchors relative waits. Result: `{kind: "suppressed", exit}` or
+/// `{kind: "registered", deadline, registration}`.
+pub fn register_wait(source: &[u8], profile: &str, request: &str) -> String {
+    run(source, profile, request, |workflow, request| {
+        request.only(&[
+            "step",
+            "entering",
+            "record",
+            "enrollment",
+            "ordinal",
+            "previous",
+            "registered",
+        ])?;
+        let (step, entering) = step_view(request)?;
+        let record = record(&request.child("record")?)?;
+        let pin = enrollment(&request.child("enrollment")?)?;
+        let ordinal = request.child("ordinal")?.count(SAFE_INTEGER)?;
+        let previous = instant(&request.child("previous")?)?;
+        let registered = instant(&request.child("registered")?)?;
+        let rules: Rules<'_> = &[
+            ("/steps", "/step"),
+            ("/entry", "/entering"),
+            ("/for", "/previous"),
+            ("/until", "/step"),
+            ("/key", "/record"),
+        ];
+        let wait = core(
+            workflow.register_wait(
+                &step,
+                entering,
+                &record,
+                &pin,
+                ordinal,
+                &previous,
+                &registered,
+            ),
+            rules,
+            "",
+        )?;
+        Ok(match wait {
+            RegisterWait::Suppressed(exit) => json!({"kind": "suppressed", "exit": exit}),
+            RegisterWait::Registered(wait) => json!({
+                "kind": "registered",
+                "deadline": deadline_json(wait.deadline()),
+                "registration": {
+                    "step": step,
+                    "enrollment": enrollment_json(&pin),
+                    "ordinal": ordinal,
+                    "previous": instant_json(&previous),
+                    "registered": instant_json(&registered),
+                    "key": wait.correlation_key().map(scalar_json),
+                },
+            }),
+        })
+    })
 }
 
-/// Register a wait and replay its resolution calls. Request: `{step, entering,
-/// record, enrollment, ordinal, previous, registered, calls: [{watermark,
-/// events: [{kind, id, key, enrollment | null, at, ordinal}]}]}`. `previous` is the
-/// prior step's completion and anchors relative waits. Each call receives the
-/// complete event set up to its watermark; a call after the wait has resolved is
-/// refused exactly as in Rust. The result carries the deadline, one decision per
-/// call and the conflicting event IDs recorded so far.
+struct WaitEventRow {
+    kind: String,
+    id: String,
+    key: Scalar,
+    enrollment: Option<Enrollment>,
+    at: Rfc3339ExactInstant,
+    ordinal: u64,
+}
+
+fn event_row(at: &At<'_>) -> Outcome<WaitEventRow> {
+    at.only(&["kind", "id", "key", "enrollment", "at", "ordinal"])?;
+    Ok(WaitEventRow {
+        kind: at.child("kind")?.text()?.to_owned(),
+        id: at.child("id")?.text()?.to_owned(),
+        key: scalar(&at.child("key")?)?,
+        enrollment: at
+            .optional("enrollment")
+            .map(|member| enrollment(&member))
+            .transpose()?,
+        at: instant(&at.child("at")?)?,
+        ordinal: at.child("ordinal")?.count(SAFE_INTEGER)?,
+    })
+}
+
+/// Replay a registered wait's resolution calls. Request: `{registration, calls:
+/// [{watermark, events: [{kind, id, key, enrollment | null, at, ordinal}]}]}` where
+/// `registration` is the one `registerWorkflowWait` returned. No guard is evaluated and
+/// the record is not read. Each call receives the complete event set up to its
+/// watermark; a call after the wait has resolved is refused exactly as in Rust. The
+/// result carries the deadline, one decision per call and the conflicting event IDs
+/// recorded so far.
 pub fn resolve_wait(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
-        let (step, entering) = step_view(request)?;
-        let record = record(request.child("record")?.at())?;
-        let pin = enrollment(request.child("enrollment")?.at())?;
-        let ordinal = request.child("ordinal")?.at().count(SAFE_INTEGER)?;
-        let previous = instant(request.child("previous")?.at())?;
-        let registered = instant(request.child("registered")?.at())?;
+        request.only(&["registration", "calls"])?;
+        let registration = request.child("registration")?;
+        registration.only(&[
+            "step",
+            "enrollment",
+            "ordinal",
+            "previous",
+            "registered",
+            "key",
+        ])?;
+        let step = registration.child("step")?;
+        let pin = enrollment(&registration.child("enrollment")?)?;
+        let ordinal = registration.child("ordinal")?.count(SAFE_INTEGER)?;
+        let previous = instant(&registration.child("previous")?)?;
+        let registered = instant(&registration.child("registered")?)?;
+        let key = registration
+            .optional("key")
+            .map(|member| scalar(&member))
+            .transpose()?;
         let mut calls = Vec::new();
-        for call in request.child("calls")?.at().items()? {
-            let watermark = instant(call.at().child("watermark")?.at())?;
+        for call in request.child("calls")?.items()? {
+            call.only(&["watermark", "events"])?;
+            let watermark = instant(&call.child("watermark")?)?;
             let events = call
-                .at()
                 .child("events")?
-                .at()
                 .items()?
                 .iter()
-                .map(|row| event_request(row.at()))
+                .map(event_row)
                 .collect::<Outcome<Vec<_>>>()?;
             calls.push((watermark, events));
         }
-        let mut wait = match workflow.register_wait(
-            &step,
-            entering,
-            &record,
-            &pin,
-            ordinal,
-            &previous,
-            &registered,
-        )? {
-            RegisterWait::Suppressed(exit) => {
-                return Ok(json!({"kind": "suppressed", "exit": exit}))
-            }
-            RegisterWait::Registered(wait) => wait,
-        };
-        let deadline = json!({
-            "utcSeconds": wait.deadline().utc_seconds().to_string(),
-            "fractionalDigits": wait.deadline().fractional_digits(),
-        });
+        let rules: Rules<'_> = &[
+            ("/steps", "/registration/step"),
+            ("/previous", "/registration/previous"),
+            ("/for", "/registration/previous"),
+            ("/until", "/registration/step"),
+            ("/key", "/registration/key"),
+            ("/enrollment", "/registration/enrollment"),
+        ];
+        let mut wait = core(
+            workflow.resume_wait(
+                step.text()?,
+                key.as_ref(),
+                &pin,
+                ordinal,
+                &previous,
+                &registered,
+            ),
+            rules,
+            "",
+        )?;
+        let deadline = deadline_json(wait.deadline());
         let mut decisions = Vec::new();
         for (index, (watermark, events)) in calls.iter().enumerate() {
             let events: Vec<Event<'_>> = events
                 .iter()
-                .map(|(kind, id, key, pin, at, ordinal)| Event {
-                    kind,
-                    id,
-                    key,
-                    enrollment: pin.as_ref(),
-                    at,
-                    ordinal: *ordinal,
+                .map(|row| Event {
+                    kind: &row.kind,
+                    id: &row.id,
+                    key: &row.key,
+                    enrollment: row.enrollment.as_ref(),
+                    at: &row.at,
+                    ordinal: row.ordinal,
                 })
                 .collect();
-            decisions.push(
-                match wait
-                    .resolve(watermark, &events)
-                    .map_err(|error| prefixed(&format!("/calls/{index}"), error))?
-                {
-                    WaitDecision::Pending => json!({"status": "pending"}),
-                    WaitDecision::Event { id, next } => {
-                        json!({"status": "event", "id": id, "next": next})
-                    }
-                    WaitDecision::Deadline(next) => json!({"status": "deadline", "next": next}),
-                },
-            );
+            let base = format!("/calls/{index}");
+            let (mark, set) = (format!("{base}/watermark"), format!("{base}/events"));
+            let rules: Rules<'_> = &[("/watermark", &mark), ("/events", &set), ("/wait", &base)];
+            decisions.push(match core(wait.resolve(watermark, &events), rules, "")? {
+                WaitDecision::Pending => json!({"status": "pending"}),
+                WaitDecision::Event { id, next } => {
+                    json!({"status": "event", "id": id, "next": next})
+                }
+                WaitDecision::Deadline(next) => json!({"status": "deadline", "next": next}),
+            });
         }
         Ok(json!({
-            "kind": "registered",
             "deadline": deadline,
             "decisions": decisions,
             "conflictingEventIds": wait.conflicting_event_ids().iter().collect::<Vec<_>>(),
@@ -710,9 +929,10 @@ pub fn resolve_wait(source: &[u8], profile: &str, request: &str) -> String {
 /// `{event, key}`.
 pub fn suppression_write(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
+        request.only(&["event", "key"])?;
         let event = request.child("event")?;
-        let key = scalar(request.child("key")?.at())?;
-        let write = workflow.suppression_write(event.at().text()?, &key)?;
+        let key = scalar(&request.child("key")?)?;
+        let write = core(workflow.suppression_write(event.text()?, &key), &[], "")?;
         Ok(json!({"write": write.map(|write| json!({
             "store": write.store,
             "scope": write.scope,
@@ -724,13 +944,25 @@ pub fn suppression_write(source: &[u8], profile: &str, request: &str) -> String 
     })
 }
 
-fn evidence(at: At<'_>) -> Outcome<Evidence> {
+fn evidence(at: &At<'_>) -> Outcome<Evidence> {
+    at.only(&[
+        "profile",
+        "property",
+        "kind",
+        "tool",
+        "toolVersion",
+        "definitionProfile",
+        "definitionDigest",
+        "bounds",
+        "assumptions",
+        "outcome",
+    ])?;
     let profile = at.child("profile")?;
-    if profile.at().text()? != EVIDENCE_PROFILE {
+    if profile.text()? != EVIDENCE_PROFILE {
         return fail("EVIDENCE", &profile.path, "unsupported evidence profile");
     }
     let kind = at.child("kind")?;
-    let kind = match kind.at().text()? {
+    let kind = match kind.text()? {
         "static-check" => EvidenceKind::StaticCheck,
         "bounded-model-check" => EvidenceKind::BoundedModelCheck,
         "differential-test" => EvidenceKind::Differential,
@@ -739,37 +971,40 @@ fn evidence(at: At<'_>) -> Outcome<Evidence> {
         _ => return fail("EVIDENCE", &kind.path, "unsupported evidence kind"),
     };
     let outcome = at.child("outcome")?;
-    let status = outcome.at().child("status")?;
-    let outcome = match status.at().text()? {
-        "passed" => EvidenceOutcome::Passed,
-        "failed" => EvidenceOutcome::Failed {
-            counterexample: outcome
-                .at()
-                .child("counterexample")?
-                .at()
-                .text()?
-                .to_owned(),
-        },
-        "inconclusive" => EvidenceOutcome::Inconclusive {
-            reason: outcome.at().child("reason")?.at().text()?.to_owned(),
-        },
+    let status = outcome.child("status")?;
+    let outcome = match status.text()? {
+        "passed" => {
+            outcome.only(&["status"])?;
+            EvidenceOutcome::Passed
+        }
+        "failed" => {
+            outcome.only(&["status", "counterexample"])?;
+            EvidenceOutcome::Failed {
+                counterexample: outcome.child("counterexample")?.text()?.to_owned(),
+            }
+        }
+        "inconclusive" => {
+            outcome.only(&["status", "reason"])?;
+            EvidenceOutcome::Inconclusive {
+                reason: outcome.child("reason")?.text()?.to_owned(),
+            }
+        }
         _ => return fail("EVIDENCE", &status.path, "unsupported evidence status"),
     };
     let assumptions = at
         .child("assumptions")?
-        .at()
         .items()?
         .iter()
-        .map(|item| item.at().text().map(str::to_owned))
+        .map(|item| item.text().map(str::to_owned))
         .collect::<Outcome<Vec<_>>>()?;
     Ok(Evidence {
-        property: at.child("property")?.at().text()?.to_owned(),
+        property: at.child("property")?.text()?.to_owned(),
         kind,
-        tool: at.child("tool")?.at().text()?.to_owned(),
-        tool_version: at.child("toolVersion")?.at().text()?.to_owned(),
-        definition_digest: at.child("definitionDigest")?.at().text()?.to_owned(),
-        profile: at.child("definitionProfile")?.at().text()?.to_owned(),
-        bounds: at.child("bounds")?.at().text()?.to_owned(),
+        tool: at.child("tool")?.text()?.to_owned(),
+        tool_version: at.child("toolVersion")?.text()?.to_owned(),
+        definition_digest: at.child("definitionDigest")?.text()?.to_owned(),
+        profile: at.child("definitionProfile")?.text()?.to_owned(),
+        bounds: at.child("bounds")?.text()?.to_owned(),
         assumptions,
         outcome,
     })
@@ -780,11 +1015,12 @@ fn evidence(at: At<'_>) -> Outcome<Evidence> {
 pub fn assess_evidence(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         let record = evidence(request)?;
-        let status = match record.assess(workflow)? {
+        let rules: Rules<'_> = &[("/profile", "/definitionProfile")];
+        let status = match core(record.assess(workflow), rules, "")? {
             EvidenceStatus::Current(_) => "current",
             EvidenceStatus::Stale(_) => "stale",
         };
-        let serialized = record.to_json()?;
+        let serialized = core(record.to_json(), rules, "")?;
         Ok(json!({"status": status, "outcome": serialized["outcome"]}))
     })
 }

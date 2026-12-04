@@ -76,3 +76,8 @@ pub fn prepare_workflow_suppression_json(source: &[u8], profile: &str, request: 
 pub fn assess_workflow_evidence_json(source: &[u8], profile: &str, request: &str) -> String {
     workflow_binding::assess_evidence(source, profile, request)
 }
+
+#[pyfunction]
+pub fn register_workflow_wait_json(source: &[u8], profile: &str, request: &str) -> String {
+    workflow_binding::register_wait(source, profile, request)
+}

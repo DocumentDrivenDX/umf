@@ -2201,8 +2201,17 @@ export function parseElapsedDuration(token) {
   return JSON.parse(addon.parseElapsedDurationJson(token));
 }
 
-const decideWorkflow = name => (source, profile, request) =>
-  JSON.parse(addon[name](Buffer.from(source), profile, JSON.stringify(request ?? {})));
+const encodeWorkflowRequest = request => {
+  try {
+    return {text: JSON.stringify(request ?? {}) ?? '{}'};
+  } catch (error) {
+    return {refusal: {ok: false, findings: [{code: 'REQUEST', path: '', message: `request cannot be encoded as JSON: ${error.message}`}]}};
+  }
+};
+const decideWorkflow = name => (source, profile, request) => {
+  const encoded = encodeWorkflowRequest(request);
+  return encoded.refusal ?? JSON.parse(addon[name](Buffer.from(source), profile, encoded.text));
+};
 
 export const admitWorkflow = decideWorkflow('admitWorkflowJson');
 export const initialWorkflowRunState = decideWorkflow('initialWorkflowRunStateJson');
@@ -2213,6 +2222,7 @@ export const prepareWorkflowSet = decideWorkflow('prepareWorkflowSetJson');
 export const prepareWorkflowEffect = decideWorkflow('prepareWorkflowEffectJson');
 export const compareWorkflowEffect = decideWorkflow('compareWorkflowEffectJson');
 export const observeWorkflowEffect = decideWorkflow('observeWorkflowEffectJson');
+export const registerWorkflowWait = decideWorkflow('registerWorkflowWaitJson');
 export const resolveWorkflowWait = decideWorkflow('resolveWorkflowWaitJson');
 export const prepareWorkflowSuppression = decideWorkflow('prepareWorkflowSuppressionJson');
 export const assessWorkflowEvidence = decideWorkflow('assessWorkflowEvidenceJson');
@@ -2229,6 +2239,7 @@ export function createWorkflowEngine() {
     prepareWorkflowEffect,
     compareWorkflowEffect,
     observeWorkflowEffect,
+    registerWorkflowWait,
     resolveWorkflowWait,
     prepareWorkflowSuppression,
     assessWorkflowEvidence,

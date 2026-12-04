@@ -16,7 +16,8 @@ export function runVector(engine, profile, source, vector) {
 export function checkVectors(engine, vectors, sourceBytes) {
   const failures = [];
   for (const vector of vectors.cases) {
-    const result = runVector(engine, vectors.profile, sourceBytes(vectors.sources[vector.source]), vector);
+    const { file, profile } = vectors.sources[vector.source];
+    const result = runVector(engine, profile, sourceBytes(file), vector);
     if (vector.expectError) {
       const actual = result.ok ? null : result.findings.map(({ code, path }) => ({ code, path }));
       if (JSON.stringify(actual) !== JSON.stringify(vector.expectError)) {

@@ -51,8 +51,8 @@ pub fn elapsed_duration(token: &str) -> String {
 
 pub use decisions::{
     admit, assess_evidence, branch_destination, compare_effect, initial_run_state, matching_guard,
-    observe_effect, prepare_effect, prepare_set, resolve_wait, snapshot_with_run_state,
-    suppression_write,
+    observe_effect, prepare_effect, prepare_set, register_wait, resolve_wait,
+    snapshot_with_run_state, suppression_write, MAX_REQUEST_BYTES,
 };
 
 fn result_json(result: Result<Value, workflow::WorkflowError>) -> String {
