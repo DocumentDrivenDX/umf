@@ -11,6 +11,7 @@ pub use evidence::{
     Evidence, EvidenceKind, EvidenceOutcome, EvidenceStatus, EVIDENCE_PROFILE, EVIDENCE_SCHEMA,
 };
 pub use predicates::{GuardMatch, Record, Scalar};
+pub use routing::StepSummary;
 pub use run_state::SetDecision;
 pub use transitions::{
     Admission, Candidate, DurableIntent, EffectAwait, EffectDecision, EffectInvocation,
@@ -374,7 +375,8 @@ fn lower(value: &Json) -> Result<Json, WorkflowError> {
     }
 }
 
-fn digest(bytes: &[u8]) -> String {
+/// Lowercase hexadecimal SHA-256, the digest every workflow pin and durable record uses.
+pub fn digest(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 

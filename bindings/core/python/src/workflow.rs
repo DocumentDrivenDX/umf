@@ -81,3 +81,18 @@ pub fn assess_workflow_evidence_json(source: &[u8], profile: &str, request: &str
 pub fn register_workflow_wait_json(source: &[u8], profile: &str, request: &str) -> String {
     workflow_binding::register_wait(source, profile, request)
 }
+
+#[pyfunction]
+pub fn prepare_workflow_intervention_json(source: &[u8], profile: &str, request: &str) -> String {
+    workflow_binding::prepare_intervention(source, profile, request)
+}
+
+#[pyfunction]
+pub fn compare_workflow_intervention_json(source: &[u8], profile: &str, request: &str) -> String {
+    workflow_binding::compare_intervention(source, profile, request)
+}
+
+#[pyfunction]
+pub fn check_workflow_effect_outcome_json(source: &[u8], profile: &str, request: &str) -> String {
+    workflow_binding::effect_outcome(source, profile, request)
+}

@@ -32,6 +32,9 @@ fn call(function: &str, source: &[u8], profile: &str, request: &str) -> Value {
         "prepareWorkflowSuppression" => wire::suppression_write(source, profile, request),
         "registerWorkflowWait" => wire::register_wait(source, profile, request),
         "assessWorkflowEvidence" => wire::assess_evidence(source, profile, request),
+        "prepareWorkflowIntervention" => wire::prepare_intervention(source, profile, request),
+        "compareWorkflowIntervention" => wire::compare_intervention(source, profile, request),
+        "checkWorkflowEffectOutcome" => wire::effect_outcome(source, profile, request),
         other => panic!("unknown function {other}"),
     };
     serde_json::from_str(&text).expect("the wire layer returns JSON")
@@ -57,6 +60,7 @@ fn shared_decision_vectors_hold_in_rust() {
     let mut vectors: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     let bless = std::env::var_os("UMF_BLESS_WORKFLOW_VECTORS").is_some();
     let sources = vectors["sources"].clone();
+    let mut failures = Vec::new();
     for case in vectors["cases"].as_array_mut().unwrap() {
         let name = case["name"].as_str().unwrap().to_owned();
         let entry = &sources[case["source"].as_str().unwrap()];
@@ -81,16 +85,17 @@ fn shared_decision_vectors_hold_in_rust() {
                     )
                 })
                 .collect();
-            assert_eq!(result["ok"], json!(false), "{name}: {result}");
-            assert_eq!(findings(&result), expected, "{name}");
+            if result["ok"] != json!(false) || findings(&result) != expected {
+                failures.push(format!("{name}: expected {expected:?}, got {result}"));
+            }
         } else if bless && case.get("expect").is_none() {
             assert_eq!(result["ok"], json!(true), "{name}: {result}");
             case["expect"] = result;
-        } else {
-            assert_eq!(result["ok"], json!(true), "{name}: {result}");
-            assert_eq!(&result, &case["expect"], "{name}");
+        } else if result != case["expect"] {
+            failures.push(format!("{name}: expected {}, got {result}", case["expect"]));
         }
     }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
     if bless {
         fs::write(
             &path,

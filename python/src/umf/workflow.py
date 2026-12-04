@@ -4,7 +4,8 @@
 Every operation runs in the shared Rust core and mirrors the Node and browser WASM
 bindings: inspection, profile-selected compilation, elapsed-duration parsing and the
 pure decision functions (admission, guards and branches, run state, effect intent,
-replay and outcomes, wait resolution, suppression writes and evidence assessment).
+replay and outcomes, wait resolution, operator interventions, suppression writes and
+evidence assessment).
 Python adds no workflow semantics. Results keep the binding's ``{"ok": ...}`` shape
 and its camelCase member names.
 
@@ -53,15 +54,36 @@ class WorkflowInspection(TypedDict):
     findings: list[WorkflowFinding]
 
 
+class WorkflowStep(TypedDict):
+    """One declared step: its kind, ordinary successors and, for an exit, its disposition.
+
+    ``successors`` lists outcome routes, branch cases then ``else``, a wait's timeout then
+    its event successor, or a set's or unawaited effect's ``next``, in declaration order
+    without repeats. Guard exits are not listed: a due guard can additionally send any
+    non-suppressed step to a ``suppressed`` exit.
+    """
+
+    id: str
+    kind: Literal["effect", "wait", "branch", "set", "exit"]
+    successors: list[str]
+    disposition: str | None
+
+
 class PreparedWorkflow(TypedDict):
     id: str
     version: str
     profile: WorkflowProfile
     entry: str
+    # SHA-256 of the exact source bytes. This is the digest an enrollment pins.
     sourceDigest: str
+    # SHA-256 of the lowered canonical definition. Evidence names this digest.
+    # ``loweredDigest`` is the unambiguous name; ``definitionDigest`` is the same value
+    # under its original name. Do not put either in an enrollment pin.
     definitionDigest: str
+    loweredDigest: str
     loweredSource: str
     effectRevisions: list[list[str]]
+    steps: list[WorkflowStep]
 
 
 class ElapsedDuration(TypedDict):
@@ -117,11 +139,18 @@ WorkflowRecord: TypeAlias = dict[str, WorkflowScalar]
 
 
 class WorkflowEnrollment(TypedDict):
-    """The exact pinned definition and identity of one enrollment."""
+    """The exact pinned definition and identity of one enrollment.
+
+    ``sourceDigest`` is the digest of the exact source bytes (``PreparedWorkflow``
+    ``sourceDigest``). ``definitionDigest`` is its original name, not the lowered digest
+    that compile returns under that name; results carry both with equal values, and a
+    request may carry either or both (equal).
+    """
 
     workflow: str
     version: str
-    definitionDigest: str
+    sourceDigest: str
+    definitionDigest: NotRequired[str]
     record: str
     id: str
 
@@ -163,6 +192,8 @@ WorkflowAdmission: TypeAlias = AdmittedAdmission | ReplaceAdmission | PlainAdmis
 
 class RetainedVersion(TypedDict):
     version: str
+    sourceDigest: str
+    # The same value, under its original name.
     definitionDigest: str
 
 
@@ -174,6 +205,10 @@ class AdmitResult(TypedDict):
 class RunStateRequest(TypedDict):
     record: WorkflowRecord
     runState: NotRequired[WorkflowRecord]
+
+
+class InitialRunStateRequest(TypedDict):
+    """Empty: any member is a ``REQUEST`` finding."""
 
 
 class InitialRunState(TypedDict):
@@ -226,6 +261,10 @@ SetResult: TypeAlias = SuppressedStep | SetUpdate
 
 
 class EffectRequest(TypedDict):
+    """``record`` is the record snapshot; for a workflow with run state it is the merged
+    snapshot (record fields plus every run-state value, as ``snapshot_workflow_run_state``
+    returns it), and findings about run-state values point into it (``/record/<id>``)."""
+
     step: str
     entering: bool
     record: WorkflowRecord
@@ -245,6 +284,8 @@ class EffectInvocation(TypedDict):
     body: WorkflowRecord
     bodyDigest: str
     dispatchDestination: str | None
+    # The record to store: send it back as ``original`` to ``compare_workflow_effect``.
+    durable: DurableIntent
 
 
 EffectIntent: TypeAlias = SuppressedStep | EffectInvocation
@@ -258,12 +299,20 @@ class RetryQuestion(TypedDict):
 
 
 class DurableIntent(TypedDict):
-    """What ``prepare_workflow_effect`` returned for the original intent; store it."""
+    """The ``durable`` record ``prepare_workflow_effect`` returned; store it verbatim.
 
+    ``format`` is ``umf.workflow.intent/1`` and ``digest`` the SHA-256 of
+    ``[format, identity, bodyDigest, action, actionRevision]`` as compact JSON; an
+    unknown format is a ``FORMAT`` finding and a mismatched digest an ``INTEGRITY``
+    finding. The digest detects corruption, it does not authenticate storage.
+    """
+
+    format: Literal["umf.workflow.intent/1"]
     identity: str
     bodyDigest: str
     action: str
     actionRevision: str
+    digest: str
 
 
 class CompareEffectRequest(TypedDict):
@@ -293,10 +342,12 @@ EffectObservation: TypeAlias = OutcomeObservation | SignalObservation
 
 
 class ObserveEffectRequest(TypedDict):
-    """``at`` is the durable intent time. No guard is re-evaluated."""
+    """``at`` is the durable intent time and ``enrollment`` the pin the intent was prepared
+    under (a pin of another definition is a ``PIN`` finding). No guard is re-evaluated."""
 
     step: str
     at: str
+    enrollment: WorkflowEnrollment
     observations: list[EffectObservation]
 
 
@@ -339,6 +390,8 @@ class WaitCall(TypedDict):
 
 
 class RegisterWaitRequest(TypedDict):
+    """For a workflow with run state, ``record`` is the merged snapshot."""
+
     step: str
     entering: bool
     record: WorkflowRecord
@@ -349,14 +402,24 @@ class RegisterWaitRequest(TypedDict):
 
 
 class WaitRegistration(TypedDict):
-    """The durable record of a registered wait; send it back to ``resolve_workflow_wait``."""
+    """The durable record of a registered wait; store it verbatim and send it back to
+    ``resolve_workflow_wait``.
 
+    ``format`` is ``umf.workflow.wait-registration/1``. ``digest`` is the SHA-256 of
+    ``[format, step, [workflow, version, sourceDigest, record, id], ordinal, previous,
+    registered, key]`` as compact JSON, where ``key`` is null or ``[type, canonical]``;
+    an unknown format is a ``FORMAT`` finding and a mismatched digest an ``INTEGRITY``
+    finding.
+    """
+
+    format: Literal["umf.workflow.wait-registration/1"]
     step: str
     enrollment: WorkflowEnrollment
     ordinal: int
     previous: str
     registered: str
     key: WorkflowScalar | None
+    digest: str
 
 
 class RegisteredWaitValue(TypedDict):
@@ -395,6 +458,63 @@ class ResolvedWait(TypedDict):
     deadline: WaitDeadline
     decisions: list[WaitDecision]
     conflictingEventIds: list[str]
+
+
+class EffectOutcomeRequest(TypedDict):
+    """The reported ``outcome`` of an effect and its typed ``output``."""
+
+    step: str
+    enrollment: WorkflowEnrollment
+    outcome: str
+    output: WorkflowScalar
+
+
+class EffectOutcomeRoute(TypedDict):
+    """``next`` is null for an unawaited effect, which has no outcome routes."""
+
+    next: str | None
+
+
+class InterventionTarget(TypedDict):
+    """The other version's exact definition text and its compile profile."""
+
+    source: str
+    profile: WorkflowProfile
+
+
+class InterventionRequest(TypedDict):
+    """``id`` is ``name@record``; ``queued`` is true only before entry has started. With a
+    ``target`` the request is a repin; without one it is a cancel."""
+
+    id: str
+    enrollment: WorkflowEnrollment
+    queued: bool
+    target: NotRequired[InterventionTarget | None]
+
+
+class Intervention(TypedDict):
+    """The durable intervention record; store it verbatim.
+
+    ``format`` is ``umf.workflow.intervention/1`` and ``digest`` the SHA-256 of ``[format,
+    id, kind, [workflow, version, sourceDigest, record, id], target]`` as compact JSON,
+    with ``target`` null or the same five-part array.
+    """
+
+    format: Literal["umf.workflow.intervention/1"]
+    id: str
+    kind: Literal["cancel", "repin"]
+    original: WorkflowEnrollment
+    target: WorkflowEnrollment | None
+    digest: str
+
+
+class CompareInterventionRequest(TypedDict):
+    current: InterventionRequest
+    original: Intervention
+
+
+class InterventionComparison(TypedDict):
+    replay: Literal["differentIdentity", "sameBody", "conflictingBody"]
 
 
 class SuppressionRequest(TypedDict):
@@ -508,13 +628,20 @@ def admit_workflow(
 
 
 def initial_workflow_run_state(
-    source: bytes, profile: WorkflowProfile
+    source: bytes,
+    profile: WorkflowProfile,
+    request: InitialRunStateRequest | None = None,
 ) -> WorkflowResult[InitialRunState]:
     """The run-state values a newly admitted enrollment starts with."""
     return cast(
         "WorkflowResult[InitialRunState]",
         json.loads(
-            _decide("initial_workflow_run_state_json", source, profile, {})
+            _decide(
+                "initial_workflow_run_state_json",
+                source,
+                profile,
+                {} if request is None else request,
+            )
         ),
     )
 
@@ -621,6 +748,42 @@ def resolve_workflow_wait(
     )
 
 
+def check_workflow_effect_outcome(
+    source: bytes, profile: WorkflowProfile, request: EffectOutcomeRequest
+) -> WorkflowResult[EffectOutcomeRoute]:
+    """Type-check the reported outcome of an effect (also an unawaited one) and name its route."""
+    return cast(
+        "WorkflowResult[EffectOutcomeRoute]",
+        json.loads(
+            _decide("check_workflow_effect_outcome_json", source, profile, request)
+        ),
+    )
+
+
+def prepare_workflow_intervention(
+    source: bytes, profile: WorkflowProfile, request: InterventionRequest
+) -> WorkflowResult[Intervention]:
+    """Prepare an idempotent operator cancel or queued-only repin; returns the record to store."""
+    return cast(
+        "WorkflowResult[Intervention]",
+        json.loads(
+            _decide("prepare_workflow_intervention_json", source, profile, request)
+        ),
+    )
+
+
+def compare_workflow_intervention(
+    source: bytes, profile: WorkflowProfile, request: CompareInterventionRequest
+) -> WorkflowResult[InterventionComparison]:
+    """Classify a proposed intervention against the stored one: replay, conflict or different."""
+    return cast(
+        "WorkflowResult[InterventionComparison]",
+        json.loads(
+            _decide("compare_workflow_intervention_json", source, profile, request)
+        ),
+    )
+
+
 def prepare_workflow_suppression(
     source: bytes, profile: WorkflowProfile, request: SuppressionRequest
 ) -> WorkflowResult[SuppressionResult]:
@@ -664,6 +827,9 @@ class WorkflowEngine:
     resolve_workflow_wait = staticmethod(resolve_workflow_wait)
     prepare_workflow_suppression = staticmethod(prepare_workflow_suppression)
     assess_workflow_evidence = staticmethod(assess_workflow_evidence)
+    check_workflow_effect_outcome = staticmethod(check_workflow_effect_outcome)
+    prepare_workflow_intervention = staticmethod(prepare_workflow_intervention)
+    compare_workflow_intervention = staticmethod(compare_workflow_intervention)
 
 
 def create_workflow_engine() -> WorkflowEngine:
@@ -687,11 +853,14 @@ __all__ = [
     "BooleanScalar",
     "BranchResult",
     "CompareEffectRequest",
+    "CompareInterventionRequest",
     "CountDurationValue",
     "DeadlineWait",
     "DurableIntent",
     "DurationScalar",
     "EffectComparison",
+    "EffectOutcomeRequest",
+    "EffectOutcomeRoute",
     "EffectIntent",
     "EffectInvocation",
     "EffectObservation",
@@ -706,8 +875,13 @@ __all__ = [
     "GuardRequest",
     "GuardResult",
     "InitialRunState",
+    "InitialRunStateRequest",
     "InstantScalar",
     "IntegerScalar",
+    "Intervention",
+    "InterventionComparison",
+    "InterventionRequest",
+    "InterventionTarget",
     "ObserveEffectRequest",
     "ObservedEffect",
     "OutcomeObservation",
@@ -750,9 +924,12 @@ __all__ = [
     "WorkflowRecord",
     "WorkflowResult",
     "WorkflowScalar",
+    "WorkflowStep",
     "admit_workflow",
     "assess_workflow_evidence",
+    "check_workflow_effect_outcome",
     "compare_workflow_effect",
+    "compare_workflow_intervention",
     "compile_workflow",
     "create_workflow_engine",
     "initial_workflow_run_state",
@@ -761,6 +938,7 @@ __all__ = [
     "observe_workflow_effect",
     "parse_elapsed_duration",
     "prepare_workflow_effect",
+    "prepare_workflow_intervention",
     "prepare_workflow_set",
     "prepare_workflow_suppression",
     "register_workflow_wait",
