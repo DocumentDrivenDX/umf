@@ -1014,6 +1014,116 @@ export interface PreparedWorkflow {
 export interface ElapsedDuration {
   profile: 'umf.exact-duration/1'; originalText: string; nanoseconds: string;
 }
+export type WorkflowScalar =
+  | { type: 'text'; value: string }
+  | { type: 'boolean'; value: boolean }
+  /** `value` is a canonical signed 128-bit decimal string. */
+  | { type: 'integer'; value: string }
+  | { type: 'duration'; value: { kind: 'elapsed'; text: string } | { kind: 'count'; count: string; unit: 'ns' | 'us' | 'ms' | 's' | 'min' | 'h' | 'fixed-day' | 'fixed-week' } }
+  /** RFC 3339 text; results return the original spelling. */
+  | { type: 'instant'; value: string };
+export type WorkflowRecord = Record<string, WorkflowScalar>;
+/** The exact pinned definition and identity of one enrollment. */
+export interface WorkflowEnrollment { workflow: string; version: string; definitionDigest: string; record: string; id: string }
+export interface AdmitRequest {
+  candidates: { record: string; enrollmentId: string }[];
+  /** `terminalAt` absent or null denotes an active enrollment. */
+  history: { enrollment: WorkflowEnrollment; terminalAt?: string | null }[];
+  now: string;
+}
+export type WorkflowAdmission =
+  | { kind: 'admitted'; enrollment: WorkflowEnrollment }
+  | { kind: 'replace'; previous: WorkflowEnrollment; next: WorkflowEnrollment }
+  | { kind: 'duplicateRecord' | 'duplicateEnrollment' | 'active' | 'reentryDenied' };
+export interface AdmitResult { admissions: WorkflowAdmission[]; retainedVersions: { version: string; definitionDigest: string }[] }
+export interface RunStateRequest { record: WorkflowRecord; runState?: WorkflowRecord }
+export interface InitialRunState { runState: WorkflowRecord }
+export interface RunStateSnapshot { snapshot: WorkflowRecord }
+/** `fresh` carries the effect facts and is read only at effect steps. */
+export interface GuardRequest { step: string; entering: boolean; snapshot: WorkflowRecord; fresh?: WorkflowRecord }
+export interface GuardResult { match: { index: number; exit: string } | null }
+export interface StepRequest { step: string; entering: boolean; snapshot: WorkflowRecord }
+export interface BranchResult { next: string }
+export type SetResult = { kind: 'suppressed'; exit: string } | { kind: 'update'; target: string; value: WorkflowScalar; next: string };
+export interface EffectRequest { step: string; entering: boolean; record: WorkflowRecord; fresh: WorkflowRecord; enrollment: WorkflowEnrollment }
+export type EffectIntent =
+  | { kind: 'suppressed'; exit: string }
+  | {
+    kind: 'invocation'; effect: string; action: string; actionRevision: string; awaitMode: string;
+    idempotencyEnforcement: string; identity: string; body: WorkflowRecord; bodyDigest: string; dispatchDestination: string | null;
+  };
+export interface CompareEffectRequest {
+  current: EffectRequest;
+  original: EffectRequest;
+  retry?: { outcome: string; retriesSoFar: number; reconciled: boolean; wasAccepted: boolean };
+}
+export interface EffectComparison { replay: 'differentIdentity' | 'sameBody' | 'conflictingBody'; permitsRetry: boolean | null }
+/** An `outcome` observation requires `id` and `output`; the other kinds carry neither. */
+export interface EffectObservation { at: string; kind: 'acceptance' | 'outcome' | 'watermark'; id?: string; output?: WorkflowScalar }
+export interface ObserveEffectRequest { effect: EffectRequest; at: string; observations: EffectObservation[] }
+export type EffectResolution =
+  | { status: 'pending' | 'late' }
+  | { status: 'resolved'; outcome: string; next: string; wasAccepted: boolean };
+export interface ObservedEffect { resolutions: EffectResolution[] }
+export interface WaitEvent { kind: string; id: string; key: WorkflowScalar; enrollment: WorkflowEnrollment | null; at: string; ordinal: number }
+export interface ResolveWaitRequest {
+  step: string; entering: boolean; record: WorkflowRecord; enrollment: WorkflowEnrollment;
+  ordinal: number; previous: string; registered: string;
+  calls: { watermark: string; events: WaitEvent[] }[];
+}
+export type WaitDecision = { status: 'pending' } | { status: 'event'; id: string; next: string } | { status: 'deadline'; next: string };
+export type ResolvedWait =
+  | { kind: 'suppressed'; exit: string }
+  | {
+    kind: 'registered'; deadline: { utcSeconds: string; fractionalDigits: string };
+    decisions: WaitDecision[]; conflictingEventIds: string[];
+  };
+export interface SuppressionRequest { event: string; key: WorkflowScalar }
+export interface SuppressionResult {
+  write: {
+    store: string; scope: string; fact: string; reason: string; key: WorkflowScalar;
+    maxStaleness: Extract<WorkflowScalar, { type: 'duration' }>;
+  } | null;
+}
+export interface EvidenceOutcome { status: 'passed' | 'failed' | 'inconclusive'; counterexample?: string; reason?: string }
+/** The serialized `umf.workflow.evidence/1` record. */
+export interface WorkflowEvidence {
+  profile: 'umf.workflow.evidence/1'; property: string;
+  kind: 'static-check' | 'bounded-model-check' | 'differential-test' | 'mutation-control' | 'runtime-run';
+  tool: string; toolVersion: string; definitionProfile: WorkflowProfile; definitionDigest: string;
+  bounds: string; assumptions: string[]; outcome: EvidenceOutcome;
+}
+export interface EvidenceAssessment { status: 'current' | 'stale'; outcome: EvidenceOutcome }
+export interface WorkflowEngine {
+  inspectWorkflow(source: Uint8Array): WorkflowResult<WorkflowInspection>;
+  compileWorkflow(source: Uint8Array, profile: WorkflowProfile): WorkflowResult<PreparedWorkflow>;
+  parseElapsedDuration(token: string): WorkflowResult<ElapsedDuration>;
+  admitWorkflow(source: Uint8Array, profile: WorkflowProfile, request: AdmitRequest): WorkflowResult<AdmitResult>;
+  initialWorkflowRunState(source: Uint8Array, profile: WorkflowProfile): WorkflowResult<InitialRunState>;
+  snapshotWorkflowRunState(source: Uint8Array, profile: WorkflowProfile, request: RunStateRequest): WorkflowResult<RunStateSnapshot>;
+  matchWorkflowGuard(source: Uint8Array, profile: WorkflowProfile, request: GuardRequest): WorkflowResult<GuardResult>;
+  selectWorkflowBranch(source: Uint8Array, profile: WorkflowProfile, request: StepRequest): WorkflowResult<BranchResult>;
+  prepareWorkflowSet(source: Uint8Array, profile: WorkflowProfile, request: StepRequest): WorkflowResult<SetResult>;
+  prepareWorkflowEffect(source: Uint8Array, profile: WorkflowProfile, request: EffectRequest): WorkflowResult<EffectIntent>;
+  compareWorkflowEffect(source: Uint8Array, profile: WorkflowProfile, request: CompareEffectRequest): WorkflowResult<EffectComparison>;
+  observeWorkflowEffect(source: Uint8Array, profile: WorkflowProfile, request: ObserveEffectRequest): WorkflowResult<ObservedEffect>;
+  resolveWorkflowWait(source: Uint8Array, profile: WorkflowProfile, request: ResolveWaitRequest): WorkflowResult<ResolvedWait>;
+  prepareWorkflowSuppression(source: Uint8Array, profile: WorkflowProfile, request: SuppressionRequest): WorkflowResult<SuppressionResult>;
+  assessWorkflowEvidence(source: Uint8Array, profile: WorkflowProfile, request: WorkflowEvidence): WorkflowResult<EvidenceAssessment>;
+}
+export declare function createWorkflowEngine(): WorkflowEngine;
 export function inspectWorkflow(source: Uint8Array): WorkflowResult<WorkflowInspection>;
 export function compileWorkflow(source: Uint8Array, profile: WorkflowProfile): WorkflowResult<PreparedWorkflow>;
 export function parseElapsedDuration(token: string): WorkflowResult<ElapsedDuration>;
+export function admitWorkflow(source: Uint8Array, profile: WorkflowProfile, request: AdmitRequest): WorkflowResult<AdmitResult>;
+export function initialWorkflowRunState(source: Uint8Array, profile: WorkflowProfile): WorkflowResult<InitialRunState>;
+export function snapshotWorkflowRunState(source: Uint8Array, profile: WorkflowProfile, request: RunStateRequest): WorkflowResult<RunStateSnapshot>;
+export function matchWorkflowGuard(source: Uint8Array, profile: WorkflowProfile, request: GuardRequest): WorkflowResult<GuardResult>;
+export function selectWorkflowBranch(source: Uint8Array, profile: WorkflowProfile, request: StepRequest): WorkflowResult<BranchResult>;
+export function prepareWorkflowSet(source: Uint8Array, profile: WorkflowProfile, request: StepRequest): WorkflowResult<SetResult>;
+export function prepareWorkflowEffect(source: Uint8Array, profile: WorkflowProfile, request: EffectRequest): WorkflowResult<EffectIntent>;
+export function compareWorkflowEffect(source: Uint8Array, profile: WorkflowProfile, request: CompareEffectRequest): WorkflowResult<EffectComparison>;
+export function observeWorkflowEffect(source: Uint8Array, profile: WorkflowProfile, request: ObserveEffectRequest): WorkflowResult<ObservedEffect>;
+export function resolveWorkflowWait(source: Uint8Array, profile: WorkflowProfile, request: ResolveWaitRequest): WorkflowResult<ResolvedWait>;
+export function prepareWorkflowSuppression(source: Uint8Array, profile: WorkflowProfile, request: SuppressionRequest): WorkflowResult<SuppressionResult>;
+export function assessWorkflowEvidence(source: Uint8Array, profile: WorkflowProfile, request: WorkflowEvidence): WorkflowResult<EvidenceAssessment>;

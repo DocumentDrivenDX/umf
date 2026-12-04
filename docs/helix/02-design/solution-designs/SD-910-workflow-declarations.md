@@ -45,8 +45,8 @@ Evidence names the definition digest, property, bounds and result.
 ## System decomposition
 
 The common Rust engine admits source and checks graph and value semantics.
-Bindings expose preparation. Consumer code owns clocks, persistence,
-execution and audit. Interchange accepts and preserves unchecked members.
+Bindings expose preparation and the pure decision functions as JSON over
+explicit state. Consumer code owns clocks, persistence, execution and audit. Interchange accepts and preserves unchecked members.
 
 ## Traceability
 
