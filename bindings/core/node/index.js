@@ -2200,3 +2200,37 @@ export function compileWorkflow(source, profile) {
 export function parseElapsedDuration(token) {
   return JSON.parse(addon.parseElapsedDurationJson(token));
 }
+
+const decideWorkflow = name => (source, profile, request) =>
+  JSON.parse(addon[name](Buffer.from(source), profile, JSON.stringify(request ?? {})));
+
+export const admitWorkflow = decideWorkflow('admitWorkflowJson');
+export const initialWorkflowRunState = decideWorkflow('initialWorkflowRunStateJson');
+export const snapshotWorkflowRunState = decideWorkflow('snapshotWorkflowRunStateJson');
+export const matchWorkflowGuard = decideWorkflow('matchWorkflowGuardJson');
+export const selectWorkflowBranch = decideWorkflow('selectWorkflowBranchJson');
+export const prepareWorkflowSet = decideWorkflow('prepareWorkflowSetJson');
+export const prepareWorkflowEffect = decideWorkflow('prepareWorkflowEffectJson');
+export const compareWorkflowEffect = decideWorkflow('compareWorkflowEffectJson');
+export const observeWorkflowEffect = decideWorkflow('observeWorkflowEffectJson');
+export const resolveWorkflowWait = decideWorkflow('resolveWorkflowWaitJson');
+export const prepareWorkflowSuppression = decideWorkflow('prepareWorkflowSuppressionJson');
+export const assessWorkflowEvidence = decideWorkflow('assessWorkflowEvidenceJson');
+
+export function createWorkflowEngine() {
+  return {
+    inspectWorkflow, compileWorkflow, parseElapsedDuration,
+    admitWorkflow,
+    initialWorkflowRunState,
+    snapshotWorkflowRunState,
+    matchWorkflowGuard,
+    selectWorkflowBranch,
+    prepareWorkflowSet,
+    prepareWorkflowEffect,
+    compareWorkflowEffect,
+    observeWorkflowEffect,
+    resolveWorkflowWait,
+    prepareWorkflowSuppression,
+    assessWorkflowEvidence,
+  };
+}

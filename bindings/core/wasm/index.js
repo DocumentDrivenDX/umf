@@ -2330,12 +2330,25 @@ export function createSecurityAuthorityGuardEngine(module) {
 }
 
 export function createWorkflowEngine(module) {
-  if (typeof module?.compileWorkflowJson !== 'function') {
+  if (typeof module?.compileWorkflowJson !== 'function' || typeof module?.admitWorkflowJson !== 'function') {
     throw new Error('RUST_WORKFLOW_PROFILE_MISSING');
   }
+  const decide = name => (source, profile, request) => JSON.parse(module[name](source, profile, JSON.stringify(request ?? {})));
   return {
     inspectWorkflow: source => JSON.parse(module.inspectWorkflowJson(source)),
     compileWorkflow: (source, profile) => JSON.parse(module.compileWorkflowJson(source, profile)),
     parseElapsedDuration: token => JSON.parse(module.parseElapsedDurationJson(token)),
+    admitWorkflow: decide('admitWorkflowJson'),
+    initialWorkflowRunState: decide('initialWorkflowRunStateJson'),
+    snapshotWorkflowRunState: decide('snapshotWorkflowRunStateJson'),
+    matchWorkflowGuard: decide('matchWorkflowGuardJson'),
+    selectWorkflowBranch: decide('selectWorkflowBranchJson'),
+    prepareWorkflowSet: decide('prepareWorkflowSetJson'),
+    prepareWorkflowEffect: decide('prepareWorkflowEffectJson'),
+    compareWorkflowEffect: decide('compareWorkflowEffectJson'),
+    observeWorkflowEffect: decide('observeWorkflowEffectJson'),
+    resolveWorkflowWait: decide('resolveWorkflowWaitJson'),
+    prepareWorkflowSuppression: decide('prepareWorkflowSuppressionJson'),
+    assessWorkflowEvidence: decide('assessWorkflowEvidenceJson'),
   };
 }

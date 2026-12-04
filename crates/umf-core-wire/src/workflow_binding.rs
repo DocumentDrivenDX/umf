@@ -3,6 +3,8 @@
 use serde_json::{json, Value};
 use umf_core::{exact_duration, workflow, Context};
 
+mod decisions;
+
 pub fn inspect(source: &[u8]) -> String {
     let result = workflow::inspect(source, &mut Context::ordinary()).map(|inspection| {
         json!({
@@ -46,6 +48,12 @@ pub fn elapsed_duration(token: &str) -> String {
         .to_string(),
     }
 }
+
+pub use decisions::{
+    admit, assess_evidence, branch_destination, compare_effect, initial_run_state, matching_guard,
+    observe_effect, prepare_effect, prepare_set, resolve_wait, snapshot_with_run_state,
+    suppression_write,
+};
 
 fn result_json(result: Result<Value, workflow::WorkflowError>) -> String {
     match result {
