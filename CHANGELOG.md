@@ -9,13 +9,17 @@ Earlier detail is in git history and on the GitHub Releases page.
 - Python gains `umf.workflow`: `inspect_workflow`, `compile_workflow` and `parse_elapsed_duration` (and
   `create_workflow_engine`) over the Rust core, with the Node and WASM result shapes. Closes #190.
 - The pure workflow decision functions now reach every binding: admission, run state, guards and branches, set
-  steps, effect intent, replay and retry admission, effect outcomes, wait and event resolution (including the
-  correlated profile), suppression writes and evidence assessment. They are JSON-in/JSON-out functions of
-  explicit state through `umf-core-wire::workflow_binding`, exposed as `umf.workflow` (`admit_workflow`,
-  `prepare_workflow_effect`, ...), `createWorkflowEngine()` in the Node addon and in the browser WASM package,
-  and the matching top-level Node exports. The Rust effect await window and wait registration are replayed from
-  an observation or call log instead of held between calls. Rust, Python, Node and Chromium run the same vectors
-  (`crates/umf-core/tests/fixtures/workflow/decisions.json`). `prepare_intervention` stays Rust-only.
+  steps, effect intent, replay and retry admission, effect outcomes, wait registration and resolution (including
+  the correlated profile), suppression writes and evidence assessment (13 functions). They are JSON-in/JSON-out
+  functions of explicit state through `umf-core-wire::workflow_binding`, exposed as `umf.workflow`
+  (`admit_workflow`, `prepare_workflow_effect`, ...), `createWorkflowEngine()` in the Node addon and the browser
+  WASM package, and matching top-level Node exports. Guards are decided once when an intent or wait is prepared;
+  later calls take the durable intent or registration, and the effect await window and wait registration are
+  replayed from an observation or call log. The core gains `DurableIntent`, `resume_effect`, `resume_wait`,
+  `EffectAwait::deadline` and `WaitRegistration::correlation_key` for this, and `workflow::duration` is public.
+  Request shapes are closed and finding paths point into the request. Rust, Python, the Node addon and Chromium
+  run the same 165 decision vectors (`crates/umf-core/tests/fixtures/workflow/decisions.json`).
+  `prepare_intervention` stays Rust-only.
 - `PreparedWorkflow.effectRevisions` is typed `list[list[str]]` in Python (it decoded as lists, not tuples).
 
 ## [0.10.15] - 2026-11-30

@@ -85,3 +85,8 @@ pub fn prepare_workflow_suppression_json(
 pub fn assess_workflow_evidence_json(source: Buffer, profile: String, request: String) -> String {
     workflow_binding::assess_evidence(&source, &profile, &request)
 }
+
+#[napi(js_name = "registerWorkflowWaitJson")]
+pub fn register_workflow_wait_json(source: Buffer, profile: String, request: String) -> String {
+    workflow_binding::register_wait(&source, &profile, &request)
+}

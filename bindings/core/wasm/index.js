@@ -2329,11 +2329,25 @@ export function createSecurityAuthorityGuardEngine(module) {
   }, NativeCoreErrorType);
 }
 
+const encodeWorkflowRequest = request => {
+  try {
+    return {text: JSON.stringify(request ?? {}) ?? '{}'};
+  } catch (error) {
+    return {refusal: {ok: false, findings: [{code: 'REQUEST', path: '', message: `request cannot be encoded as JSON: ${error.message}`}]}};
+  }
+};
+
 export function createWorkflowEngine(module) {
-  if (typeof module?.compileWorkflowJson !== 'function' || typeof module?.admitWorkflowJson !== 'function') {
+  if (typeof module?.compileWorkflowJson !== 'function') {
     throw new Error('RUST_WORKFLOW_PROFILE_MISSING');
   }
-  const decide = name => (source, profile, request) => JSON.parse(module[name](source, profile, JSON.stringify(request ?? {})));
+  // Modules built before the decision functions still serve inspect and compile; the
+  // decision functions then fail when called, not when the engine is created.
+  const decide = name => (source, profile, request) => {
+    if (typeof module[name] !== 'function') throw new Error('RUST_WORKFLOW_DECISIONS_MISSING');
+    const encoded = encodeWorkflowRequest(request);
+    return encoded.refusal ?? JSON.parse(module[name](source, profile, encoded.text));
+  };
   return {
     inspectWorkflow: source => JSON.parse(module.inspectWorkflowJson(source)),
     compileWorkflow: (source, profile) => JSON.parse(module.compileWorkflowJson(source, profile)),
@@ -2347,6 +2361,7 @@ export function createWorkflowEngine(module) {
     prepareWorkflowEffect: decide('prepareWorkflowEffectJson'),
     compareWorkflowEffect: decide('compareWorkflowEffectJson'),
     observeWorkflowEffect: decide('observeWorkflowEffectJson'),
+    registerWorkflowWait: decide('registerWorkflowWaitJson'),
     resolveWorkflowWait: decide('resolveWorkflowWaitJson'),
     prepareWorkflowSuppression: decide('prepareWorkflowSuppressionJson'),
     assessWorkflowEvidence: decide('assessWorkflowEvidenceJson'),

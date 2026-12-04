@@ -13,9 +13,10 @@ pub use evidence::{
 pub use predicates::{GuardMatch, Record, Scalar};
 pub use run_state::SetDecision;
 pub use transitions::{
-    Admission, Candidate, EffectAwait, EffectDecision, EffectInvocation, EffectObservation,
-    EffectResolution, Enrollment, Event, History, Intervention, InterventionKind, RegisterWait,
-    Replay, RetryIdentity, SuppressionWrite, WaitDecision, WaitRegistration,
+    Admission, Candidate, DurableIntent, EffectAwait, EffectDecision, EffectInvocation,
+    EffectObservation, EffectResolution, Enrollment, Event, History, Intervention,
+    InterventionKind, RegisterWait, Replay, RetryIdentity, SuppressionWrite, WaitDecision,
+    WaitRegistration,
 };
 
 use std::{error::Error, fmt, sync::OnceLock};
@@ -310,7 +311,9 @@ fn find<'a>(values: &'a Json, id: &str) -> Option<&'a Json> {
     items(values).iter().find(|value| text(&value["id"]) == id)
 }
 
-fn duration(value: &Json, path: &str) -> Result<ExactDuration, WorkflowError> {
+/// Parse a workflow duration object (`elapsed` or `count`), with the grammar's
+/// restrictions on elapsed day and week spellings. The object must be well formed.
+pub fn duration(value: &Json, path: &str) -> Result<ExactDuration, WorkflowError> {
     let result = if value["kind"] == "elapsed" {
         let token = text(&value["text"]);
         let unsigned = token.strip_prefix('-').unwrap_or(token);

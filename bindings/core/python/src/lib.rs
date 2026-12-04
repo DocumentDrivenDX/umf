@@ -6504,6 +6504,7 @@ fn _rust_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(workflow::prepare_workflow_effect_json, module)?)?;
     module.add_function(wrap_pyfunction!(workflow::compare_workflow_effect_json, module)?)?;
     module.add_function(wrap_pyfunction!(workflow::observe_workflow_effect_json, module)?)?;
+    module.add_function(wrap_pyfunction!(workflow::register_workflow_wait_json, module)?)?;
     module.add_function(wrap_pyfunction!(workflow::resolve_workflow_wait_json, module)?)?;
     module.add_function(wrap_pyfunction!(workflow::prepare_workflow_suppression_json, module)?)?;
     module.add_function(wrap_pyfunction!(workflow::assess_workflow_evidence_json, module)?)?;

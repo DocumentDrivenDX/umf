@@ -19,7 +19,6 @@ through the observation or call log the request supplies.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
 from typing import (
     Final,
     Generic,
@@ -230,7 +229,8 @@ class EffectRequest(TypedDict):
     step: str
     entering: bool
     record: WorkflowRecord
-    fresh: WorkflowRecord
+    # The effect facts the definition declares; omit when it declares none.
+    fresh: NotRequired[WorkflowRecord]
     enrollment: WorkflowEnrollment
 
 
@@ -239,8 +239,8 @@ class EffectInvocation(TypedDict):
     effect: str
     action: str
     actionRevision: str
-    awaitMode: str
-    idempotencyEnforcement: str
+    awaitMode: Literal["none", "accepted", "result"]
+    idempotencyEnforcement: Literal["provider", "ledger", "provider-and-ledger"]
     identity: str
     body: WorkflowRecord
     bodyDigest: str
@@ -257,9 +257,18 @@ class RetryQuestion(TypedDict):
     wasAccepted: bool
 
 
+class DurableIntent(TypedDict):
+    """What ``prepare_workflow_effect`` returned for the original intent; store it."""
+
+    identity: str
+    bodyDigest: str
+    action: str
+    actionRevision: str
+
+
 class CompareEffectRequest(TypedDict):
     current: EffectRequest
-    original: EffectRequest
+    original: DurableIntent
     retry: NotRequired[RetryQuestion]
 
 
@@ -268,19 +277,32 @@ class EffectComparison(TypedDict):
     permitsRetry: bool | None
 
 
-class EffectObservation(TypedDict):
-    """``kind`` outcome requires ``id`` and ``output``; the others carry neither."""
-
+class OutcomeObservation(TypedDict):
     at: str
-    kind: Literal["acceptance", "outcome", "watermark"]
-    id: NotRequired[str]
-    output: NotRequired[WorkflowScalar]
+    kind: Literal["outcome"]
+    id: str
+    output: WorkflowScalar
+
+
+class SignalObservation(TypedDict):
+    at: str
+    kind: Literal["acceptance", "watermark"]
+
+
+EffectObservation: TypeAlias = OutcomeObservation | SignalObservation
 
 
 class ObserveEffectRequest(TypedDict):
-    effect: EffectRequest
+    """``at`` is the durable intent time. No guard is re-evaluated."""
+
+    step: str
     at: str
     observations: list[EffectObservation]
+
+
+class WaitDeadline(TypedDict):
+    utcSeconds: str
+    fractionalDigits: str
 
 
 class PendingEffect(TypedDict):
@@ -298,6 +320,7 @@ EffectResolution: TypeAlias = PendingEffect | ResolvedEffect
 
 
 class ObservedEffect(TypedDict):
+    deadline: WaitDeadline
     resolutions: list[EffectResolution]
 
 
@@ -315,7 +338,7 @@ class WaitCall(TypedDict):
     events: list[WaitEvent]
 
 
-class ResolveWaitRequest(TypedDict):
+class RegisterWaitRequest(TypedDict):
     step: str
     entering: bool
     record: WorkflowRecord
@@ -323,12 +346,31 @@ class ResolveWaitRequest(TypedDict):
     ordinal: int
     previous: str
     registered: str
+
+
+class WaitRegistration(TypedDict):
+    """The durable record of a registered wait; send it back to ``resolve_workflow_wait``."""
+
+    step: str
+    enrollment: WorkflowEnrollment
+    ordinal: int
+    previous: str
+    registered: str
+    key: WorkflowScalar | None
+
+
+class RegisteredWaitValue(TypedDict):
+    kind: Literal["registered"]
+    deadline: WaitDeadline
+    registration: WaitRegistration
+
+
+RegisteredWait: TypeAlias = SuppressedStep | RegisteredWaitValue
+
+
+class ResolveWaitRequest(TypedDict):
+    registration: WaitRegistration
     calls: list[WaitCall]
-
-
-class WaitDeadline(TypedDict):
-    utcSeconds: str
-    fractionalDigits: str
 
 
 class PendingWait(TypedDict):
@@ -349,14 +391,10 @@ class DeadlineWait(TypedDict):
 WaitDecision: TypeAlias = PendingWait | EventWait | DeadlineWait
 
 
-class RegisteredWait(TypedDict):
-    kind: Literal["registered"]
+class ResolvedWait(TypedDict):
     deadline: WaitDeadline
     decisions: list[WaitDecision]
     conflictingEventIds: list[str]
-
-
-ResolvedWait: TypeAlias = SuppressedStep | RegisteredWait
 
 
 class SuppressionRequest(TypedDict):
@@ -441,10 +479,22 @@ def parse_elapsed_duration(token: str) -> WorkflowResult[ElapsedDuration]:
     )
 
 
-def _decide(
-    function: Callable[[bytes, str, str], str], source: bytes, profile: str, request: object
-) -> str:
-    return function(bytes(source), profile, json.dumps(request, allow_nan=False))
+def _decide(name: str, source: bytes, profile: str, request: object) -> str:
+    function = getattr(_rust._rust_core, name, None)
+    if function is None:
+        raise ImportError("RUST_WORKFLOW_DECISIONS_MISSING")
+    try:
+        encoded = json.dumps(request, allow_nan=False)
+    except (TypeError, ValueError) as error:
+        findings = [
+            {
+                "code": "REQUEST",
+                "path": "",
+                "message": f"request cannot be encoded as JSON: {error}",
+            }
+        ]
+        return json.dumps({"ok": False, "findings": findings})
+    return cast("str", function(bytes(source), profile, encoded))
 
 
 def admit_workflow(
@@ -453,7 +503,7 @@ def admit_workflow(
     """Decide admission for candidates from the complete history of this workflow."""
     return cast(
         "WorkflowResult[AdmitResult]",
-        json.loads(_decide(_rust._rust_core.admit_workflow_json, source, profile, request)),
+        json.loads(_decide("admit_workflow_json", source, profile, request)),
     )
 
 
@@ -464,7 +514,7 @@ def initial_workflow_run_state(
     return cast(
         "WorkflowResult[InitialRunState]",
         json.loads(
-            _decide(_rust._rust_core.initial_workflow_run_state_json, source, profile, {})
+            _decide("initial_workflow_run_state_json", source, profile, {})
         ),
     )
 
@@ -476,7 +526,7 @@ def snapshot_workflow_run_state(
     return cast(
         "WorkflowResult[RunStateSnapshot]",
         json.loads(
-            _decide(_rust._rust_core.snapshot_workflow_run_state_json, source, profile, request)
+            _decide("snapshot_workflow_run_state_json", source, profile, request)
         ),
     )
 
@@ -487,7 +537,7 @@ def match_workflow_guard(
     """The first due guard that matches the snapshot, or ``None``."""
     return cast(
         "WorkflowResult[GuardResult]",
-        json.loads(_decide(_rust._rust_core.match_workflow_guard_json, source, profile, request)),
+        json.loads(_decide("match_workflow_guard_json", source, profile, request)),
     )
 
 
@@ -498,7 +548,7 @@ def select_workflow_branch(
     return cast(
         "WorkflowResult[BranchResult]",
         json.loads(
-            _decide(_rust._rust_core.select_workflow_branch_json, source, profile, request)
+            _decide("select_workflow_branch_json", source, profile, request)
         ),
     )
 
@@ -509,7 +559,7 @@ def prepare_workflow_set(
     """The checked run-state update and successor of a set step."""
     return cast(
         "WorkflowResult[SetResult]",
-        json.loads(_decide(_rust._rust_core.prepare_workflow_set_json, source, profile, request)),
+        json.loads(_decide("prepare_workflow_set_json", source, profile, request)),
     )
 
 
@@ -520,7 +570,7 @@ def prepare_workflow_effect(
     return cast(
         "WorkflowResult[EffectIntent]",
         json.loads(
-            _decide(_rust._rust_core.prepare_workflow_effect_json, source, profile, request)
+            _decide("prepare_workflow_effect_json", source, profile, request)
         ),
     )
 
@@ -532,7 +582,7 @@ def compare_workflow_effect(
     return cast(
         "WorkflowResult[EffectComparison]",
         json.loads(
-            _decide(_rust._rust_core.compare_workflow_effect_json, source, profile, request)
+            _decide("compare_workflow_effect_json", source, profile, request)
         ),
     )
 
@@ -544,19 +594,29 @@ def observe_workflow_effect(
     return cast(
         "WorkflowResult[ObservedEffect]",
         json.loads(
-            _decide(_rust._rust_core.observe_workflow_effect_json, source, profile, request)
+            _decide("observe_workflow_effect_json", source, profile, request)
         ),
+    )
+
+
+def register_workflow_wait(
+    source: bytes, profile: WorkflowProfile, request: RegisterWaitRequest
+) -> WorkflowResult[RegisteredWait]:
+    """Register a wait: guards are decided once and the durable registration is returned."""
+    return cast(
+        "WorkflowResult[RegisteredWait]",
+        json.loads(_decide("register_workflow_wait_json", source, profile, request)),
     )
 
 
 def resolve_workflow_wait(
     source: bytes, profile: WorkflowProfile, request: ResolveWaitRequest
 ) -> WorkflowResult[ResolvedWait]:
-    """Register a wait and replay its resolution calls; one decision per call."""
+    """Replay a registered wait's resolution calls; one decision per call."""
     return cast(
         "WorkflowResult[ResolvedWait]",
         json.loads(
-            _decide(_rust._rust_core.resolve_workflow_wait_json, source, profile, request)
+            _decide("resolve_workflow_wait_json", source, profile, request)
         ),
     )
 
@@ -568,7 +628,7 @@ def prepare_workflow_suppression(
     return cast(
         "WorkflowResult[SuppressionResult]",
         json.loads(
-            _decide(_rust._rust_core.prepare_workflow_suppression_json, source, profile, request)
+            _decide("prepare_workflow_suppression_json", source, profile, request)
         ),
     )
 
@@ -580,7 +640,7 @@ def assess_workflow_evidence(
     return cast(
         "WorkflowResult[EvidenceAssessment]",
         json.loads(
-            _decide(_rust._rust_core.assess_workflow_evidence_json, source, profile, request)
+            _decide("assess_workflow_evidence_json", source, profile, request)
         ),
     )
 
@@ -600,6 +660,7 @@ class WorkflowEngine:
     prepare_workflow_effect = staticmethod(prepare_workflow_effect)
     compare_workflow_effect = staticmethod(compare_workflow_effect)
     observe_workflow_effect = staticmethod(observe_workflow_effect)
+    register_workflow_wait = staticmethod(register_workflow_wait)
     resolve_workflow_wait = staticmethod(resolve_workflow_wait)
     prepare_workflow_suppression = staticmethod(prepare_workflow_suppression)
     assess_workflow_evidence = staticmethod(assess_workflow_evidence)
@@ -607,10 +668,9 @@ class WorkflowEngine:
 
 def create_workflow_engine() -> WorkflowEngine:
     """Return the engine after proving the installed Rust extension carries the workflow profile."""
-    if not all(
-        hasattr(_rust._rust_core, name)
-        for name in ("compile_workflow_json", "admit_workflow_json", "assess_workflow_evidence_json")
-    ):
+    # Extensions built before the decision functions still serve inspect and compile;
+    # the decision functions then raise ImportError when called.
+    if not hasattr(_rust._rust_core, "compile_workflow_json"):
         raise ImportError("RUST_WORKFLOW_PROFILE_MISSING")
     return WorkflowEngine()
 
@@ -629,6 +689,7 @@ __all__ = [
     "CompareEffectRequest",
     "CountDurationValue",
     "DeadlineWait",
+    "DurableIntent",
     "DurationScalar",
     "EffectComparison",
     "EffectIntent",
@@ -649,11 +710,14 @@ __all__ = [
     "IntegerScalar",
     "ObserveEffectRequest",
     "ObservedEffect",
+    "OutcomeObservation",
     "PendingEffect",
     "PendingWait",
     "PlainAdmission",
     "PreparedWorkflow",
+    "RegisterWaitRequest",
     "RegisteredWait",
+    "RegisteredWaitValue",
     "ReplaceAdmission",
     "ResolveWaitRequest",
     "ResolvedEffect",
@@ -664,6 +728,7 @@ __all__ = [
     "RunStateSnapshot",
     "SetResult",
     "SetUpdate",
+    "SignalObservation",
     "StepRequest",
     "SuppressedStep",
     "SuppressionRequest",
@@ -674,6 +739,7 @@ __all__ = [
     "WaitDeadline",
     "WaitDecision",
     "WaitEvent",
+    "WaitRegistration",
     "WorkflowAdmission",
     "WorkflowEngine",
     "WorkflowEnrollment",
@@ -697,6 +763,7 @@ __all__ = [
     "prepare_workflow_effect",
     "prepare_workflow_set",
     "prepare_workflow_suppression",
+    "register_workflow_wait",
     "resolve_workflow_wait",
     "select_workflow_branch",
     "snapshot_workflow_run_state",
