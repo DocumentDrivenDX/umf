@@ -114,16 +114,13 @@ def case_source_digests(case: dict[str, Any]) -> set[str]:
     for node in walk(case.get("request")):
         if isinstance(node, dict) and isinstance(node.get("target"), dict) and "source" in node["target"]:
             allowed.add(hashlib.sha256(node["target"]["source"].encode()).hexdigest())
-        # Admission reports the pins of its history (other versions) as it received them.
-        if case["function"] == "admitWorkflow" and isinstance(node, dict) and "sourceDigest" in node:
-            allowed.add(node["sourceDigest"])
     return allowed
 
 
 def test_expected_pins_name_the_cases_own_source_by_its_digest() -> None:
     checked = 0
     for case in VECTORS["cases"]:
-        if case["function"] == "compileWorkflow":
+        if case["function"] in ("compileWorkflow", "admitWorkflow"):
             continue
         allowed = case_source_digests(case)
         for node in walk(case.get("expect")):
@@ -131,7 +128,30 @@ def test_expected_pins_name_the_cases_own_source_by_its_digest() -> None:
                 assert "definitionDigest" not in node, case["name"]
                 assert node["sourceDigest"] in allowed, case["name"]
                 checked += 1
-    assert checked >= 15
+    assert checked >= 13
+
+
+def test_admission_pins_are_the_cases_own_source_or_the_history_it_was_given() -> None:
+    """A new enrollment (`enrollment`, `next`) pins the case's own source; `previous` and the retained
+    versions echo the request's history, whose digests the request itself carries."""
+    checked = 0
+    for case in VECTORS["cases"]:
+        value = (case.get("expect") or {}).get("value")
+        if case["function"] != "admitWorkflow" or not value:
+            continue
+        own = hashlib.sha256(SOURCES[case["source"]]).hexdigest()
+        history = {row["enrollment"]["sourceDigest"] for row in case["request"]["history"]}
+        for admission in value["admissions"]:
+            for key, allowed in (("enrollment", {own}), ("next", {own}), ("previous", history)):
+                if key in admission:
+                    assert "definitionDigest" not in admission[key], case["name"]
+                    assert admission[key]["sourceDigest"] in allowed, case["name"]
+                    checked += 1
+        for retained in value["retainedVersions"]:
+            assert "definitionDigest" not in retained, case["name"]
+            assert retained["sourceDigest"] in history, case["name"]
+            checked += 1
+    assert checked >= 8
 
 
 def test_expected_intents_carry_the_identity_and_body_digest_of_their_inputs() -> None:
@@ -152,12 +172,16 @@ def test_expected_intents_carry_the_identity_and_body_digest_of_their_inputs() -
         }
         parts = [[part["source"], values[part["source"]]] for part in effect["idempotency"]["parts"]]
         assert value["identity"] == json.dumps(parts, separators=(",", ":"), ensure_ascii=False), case["name"]
-        body = {name: [item["type"], item["value"]] for name, item in value["body"].items()}
+        # The body is the request's own record inputs for the effect's declared body fields, in the
+        # order the digest sorts them; compare that, not the engine's echo of it.
+        fields = [item["id"] for item in effect["inputs"]]
+        body = {name: [request["record"][name]["type"], request["record"][name]["value"]] for name in fields}
+        assert body == {name: [item["type"], item["value"]] for name, item in value["body"].items()}, case["name"]
         encoded = json.dumps(body, separators=(",", ":"), ensure_ascii=False, sort_keys=True)
         assert value["bodyDigest"] == hashlib.sha256(encoded.encode()).hexdigest(), case["name"]
         assert value["durable"]["identity"] == value["identity"], case["name"]
         checked += 1
-    assert checked >= 3
+    assert checked == 5
 
 
 def test_compile_results_name_the_source_digest_and_the_steps_of_the_definition() -> None:

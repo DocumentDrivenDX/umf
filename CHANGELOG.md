@@ -52,8 +52,8 @@ Earlier detail is in git history and on the GitHub Releases page.
   - `checkWorkflowEffectOutcome` refuses the engine-timeout outcome like `observeWorkflowEffect` (`OUTCOME` at `/outcome`); a cancel for a
     definition that does not declare it is an `INTERVENTION` finding at `/target` (it was at the request root). Python's
     `WorkflowEnrollment.sourceDigest` is required, as in both `.d.ts` files.
-  - Rust API: `EffectInvocation::outcome_destination` is private; a host-reported outcome goes through
-    `reported_destination`, which refuses the engine timeout. `Enrollment.definition_digest` is renamed `source_digest`, and
+  - Rust API, breaking for crate users: `EffectInvocation::outcome_destination` is now private; a host-reported outcome goes through
+    `reported_destination`, which refuses the engine timeout. The public field `Enrollment.definition_digest` is renamed `source_digest` (struct literals and field reads must change), and
     a pin carrying the lowered digest is a `PIN` finding that says so.
   - The Chromium vectors (`bun scripts/workflow-browser.ts`) run only in the nightly `Browser suites` step of CI, not on
     pull requests; run them locally when a change touches the workflow bindings.

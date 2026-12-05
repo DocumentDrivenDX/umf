@@ -21,6 +21,8 @@ export function checkVectors(engine, vectors, sourceBytes) {
       const actual = result.ok ? null : result.findings.map(({ code, path }) => ({ code, path }));
       if (JSON.stringify(actual) !== JSON.stringify(vector.expectError)) {
         failures.push(`${vector.name}: expected findings ${JSON.stringify(vector.expectError)}, got ${JSON.stringify(result)}`);
+      } else if (vector.expectMessage && !vector.expectMessage.every((part, i) => result.findings[i].message.includes(part))) {
+        failures.push(`${vector.name}: expected messages containing ${JSON.stringify(vector.expectMessage)}, got ${JSON.stringify(result)}`);
       }
     } else if (canonical(result) !== canonical(vector.expect)) {
       failures.push(`${vector.name}: expected ${JSON.stringify(vector.expect)}, got ${JSON.stringify(result)}`);
