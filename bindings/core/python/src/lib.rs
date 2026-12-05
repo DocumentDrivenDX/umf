@@ -6508,6 +6508,9 @@ fn _rust_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(workflow::resolve_workflow_wait_json, module)?)?;
     module.add_function(wrap_pyfunction!(workflow::prepare_workflow_suppression_json, module)?)?;
     module.add_function(wrap_pyfunction!(workflow::assess_workflow_evidence_json, module)?)?;
+    module.add_function(wrap_pyfunction!(workflow::prepare_workflow_intervention_json, module)?)?;
+    module.add_function(wrap_pyfunction!(workflow::compare_workflow_intervention_json, module)?)?;
+    module.add_function(wrap_pyfunction!(workflow::check_workflow_effect_outcome_json, module)?)?;
     module.add_function(wrap_pyfunction!(project_sec_submissions, module)?)?;
     module.add_function(wrap_pyfunction!(project_sec_company_facts, module)?)?;
     module.add_function(wrap_pyfunction!(access_target_pin_profile_version, module)?)?;

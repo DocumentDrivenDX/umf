@@ -13,9 +13,70 @@
           ],
           "entry": "send",
           "id": "follow-up",
+          "loweredDigest": "0ac6acef4cf04a4f6f5e786d5441e10bd9da76b2dc51f6ef7f094eb70cb52ae0",
           "loweredSource": "{\"effectFacts\":[{\"id\":\"blocked\",\"optional\":false,\"type\":\"boolean\"}],\"effects\":[{\"await\":\"accepted\",\"binding\":{\"action\":\"mail.send\",\"kind\":\"external\",\"profile\":\"umf.workflow.external-effect/1\",\"revision\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"emits\":[\"replied\",\"hardBounce\"],\"id\":\"sendMessage\",\"idempotency\":{\"enforcement\":\"ledger\",\"parts\":[{\"source\":\"workflow\"},{\"source\":\"record\"},{\"source\":\"enrollment\"},{\"source\":\"step\"},{\"source\":\"effect\"}],\"scope\":\"enrollment\"},\"inputs\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"}],\"outcomes\":[{\"class\":\"success\",\"id\":\"accepted\",\"type\":\"text\"},{\"class\":\"definitive-failure\",\"id\":\"rejected\",\"type\":\"text\"},{\"class\":\"unknown\",\"id\":\"unknown\",\"type\":\"text\"},{\"class\":\"engine-timeout\",\"id\":\"timeout\",\"type\":\"text\"}],\"retry\":{\"class\":\"reconcile-first\",\"maxRetries\":\"2\"},\"timeout\":{\"count\":\"5000000000\",\"kind\":\"count\",\"unit\":\"ns\"}}],\"entry\":\"send\",\"events\":[{\"disposition\":{\"kind\":\"none\"},\"id\":\"replied\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"hardBounce\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"stop\",\"keyType\":\"text\"}],\"guards\":[{\"exit\":\"suppressed\",\"scope\":\"effect\",\"when\":{\"op\":\"eq\",\"terms\":[{\"id\":\"blocked\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"boolean\",\"value\":true}]}}],\"id\":\"follow-up\",\"inFlight\":\"bounce\",\"interventions\":{\"dispositions\":[\"cancel\",\"repin\"],\"idFormat\":\"id@key\",\"idScope\":\"record\"},\"predicateProfile\":\"umf.workflow.predicates/1\",\"profile\":\"umf.workflow.correlated/1\",\"record\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"},{\"id\":\"response\",\"optional\":true,\"type\":\"text\"}],\"reentry\":{\"minimum\":{\"count\":\"86400000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"mode\":\"after\"},\"steps\":[{\"effect\":\"sendMessage\",\"id\":\"send\",\"input\":[{\"field\":\"recipient\",\"parameter\":\"recipient\"},{\"field\":\"body\",\"parameter\":\"body\"}],\"kind\":\"effect\",\"routes\":[{\"next\":\"pause\",\"outcome\":\"accepted\"},{\"next\":\"failed\",\"outcome\":\"rejected\"},{\"next\":\"held\",\"outcome\":\"unknown\"},{\"next\":\"held\",\"outcome\":\"timeout\"}]},{\"event\":{\"event\":\"replied\",\"keyField\":\"recipient\",\"next\":\"check\"},\"for\":{\"count\":\"7776000000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"id\":\"pause\",\"kind\":\"wait\",\"timeout\":\"expired\"},{\"cases\":[{\"next\":\"complete\",\"when\":{\"clauses\":[{\"field\":\"response\",\"op\":\"present\"},{\"op\":\"eq\",\"terms\":[{\"id\":\"response\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"text\",\"value\":\"yes\"}]}],\"op\":\"and\"}}],\"else\":\"held\",\"id\":\"check\",\"kind\":\"branch\"},{\"disposition\":\"complete\",\"id\":\"complete\",\"kind\":\"exit\"},{\"disposition\":\"complete\",\"id\":\"expired\",\"kind\":\"exit\"},{\"disposition\":\"failed\",\"id\":\"held\",\"kind\":\"exit\"},{\"disposition\":\"failed\",\"id\":\"failed\",\"kind\":\"exit\"},{\"disposition\":\"suppressed\",\"id\":\"suppressed\",\"kind\":\"exit\"}],\"suppressionStores\":[{\"fact\":\"blocked\",\"id\":\"account-suppression\",\"keyType\":\"text\",\"maxStaleness\":{\"count\":\"2000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"scope\":\"account\"}],\"version\":\"1.0.0\",\"versionPolicy\":\"drain\"}",
           "profile": "umf.workflow.correlated/1",
           "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "steps": [
+            {
+              "disposition": null,
+              "id": "send",
+              "kind": "effect",
+              "successors": [
+                "pause",
+                "failed",
+                "held"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "pause",
+              "kind": "wait",
+              "successors": [
+                "expired",
+                "check"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "check",
+              "kind": "branch",
+              "successors": [
+                "complete",
+                "held"
+              ]
+            },
+            {
+              "disposition": "complete",
+              "id": "complete",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "complete",
+              "id": "expired",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "failed",
+              "id": "held",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "failed",
+              "id": "failed",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "suppressed",
+              "id": "suppressed",
+              "kind": "exit",
+              "successors": []
+            }
+          ],
           "version": "1.0.0"
         }
       },
@@ -36,9 +97,70 @@
           ],
           "entry": "send",
           "id": "follow-up",
+          "loweredDigest": "bd78bc366751977cb8b4da158a2b4f31c1a30fbe7a7ac13b1f6b6f4dc43229cc",
           "loweredSource": "{\"effectFacts\":[{\"id\":\"blocked\",\"optional\":false,\"type\":\"boolean\"}],\"effects\":[{\"await\":\"result\",\"binding\":{\"action\":\"mail.send\",\"kind\":\"external\",\"profile\":\"umf.workflow.external-effect/1\",\"revision\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"emits\":[\"replied\",\"hardBounce\"],\"id\":\"sendMessage\",\"idempotency\":{\"enforcement\":\"ledger\",\"parts\":[{\"source\":\"workflow\"},{\"source\":\"record\"},{\"source\":\"enrollment\"},{\"source\":\"step\"},{\"source\":\"effect\"}],\"scope\":\"enrollment\"},\"inputs\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"}],\"outcomes\":[{\"class\":\"success\",\"id\":\"finished\",\"type\":\"text\"},{\"class\":\"definitive-failure\",\"id\":\"rejected\",\"type\":\"text\"},{\"class\":\"unknown\",\"id\":\"unknown\",\"type\":\"text\"},{\"class\":\"engine-timeout\",\"id\":\"timeout\",\"type\":\"text\"}],\"retry\":{\"class\":\"reconcile-first\",\"maxRetries\":\"2\"},\"timeout\":{\"count\":\"5000000000\",\"kind\":\"count\",\"unit\":\"ns\"}}],\"entry\":\"send\",\"events\":[{\"disposition\":{\"kind\":\"none\"},\"id\":\"replied\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"hardBounce\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"stop\",\"keyType\":\"text\"}],\"guards\":[{\"exit\":\"suppressed\",\"scope\":\"effect\",\"when\":{\"op\":\"eq\",\"terms\":[{\"id\":\"blocked\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"boolean\",\"value\":true}]}}],\"id\":\"follow-up\",\"inFlight\":\"bounce\",\"interventions\":{\"dispositions\":[\"cancel\",\"repin\"],\"idFormat\":\"id@key\",\"idScope\":\"record\"},\"predicateProfile\":\"umf.workflow.predicates/1\",\"profile\":\"umf.workflow.correlated/1\",\"record\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"},{\"id\":\"response\",\"optional\":true,\"type\":\"text\"}],\"reentry\":{\"minimum\":{\"count\":\"86400000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"mode\":\"after\"},\"steps\":[{\"effect\":\"sendMessage\",\"id\":\"send\",\"input\":[{\"field\":\"recipient\",\"parameter\":\"recipient\"},{\"field\":\"body\",\"parameter\":\"body\"}],\"kind\":\"effect\",\"routes\":[{\"next\":\"pause\",\"outcome\":\"finished\"},{\"next\":\"failed\",\"outcome\":\"rejected\"},{\"next\":\"held\",\"outcome\":\"unknown\"},{\"next\":\"held\",\"outcome\":\"timeout\"}]},{\"event\":{\"event\":\"replied\",\"keyField\":\"recipient\",\"next\":\"check\"},\"for\":{\"count\":\"7776000000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"id\":\"pause\",\"kind\":\"wait\",\"timeout\":\"expired\"},{\"cases\":[{\"next\":\"complete\",\"when\":{\"clauses\":[{\"field\":\"response\",\"op\":\"present\"},{\"op\":\"eq\",\"terms\":[{\"id\":\"response\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"text\",\"value\":\"yes\"}]}],\"op\":\"and\"}}],\"else\":\"held\",\"id\":\"check\",\"kind\":\"branch\"},{\"disposition\":\"complete\",\"id\":\"complete\",\"kind\":\"exit\"},{\"disposition\":\"complete\",\"id\":\"expired\",\"kind\":\"exit\"},{\"disposition\":\"failed\",\"id\":\"held\",\"kind\":\"exit\"},{\"disposition\":\"failed\",\"id\":\"failed\",\"kind\":\"exit\"},{\"disposition\":\"suppressed\",\"id\":\"suppressed\",\"kind\":\"exit\"}],\"suppressionStores\":[{\"fact\":\"blocked\",\"id\":\"account-suppression\",\"keyType\":\"text\",\"maxStaleness\":{\"count\":\"2000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"scope\":\"account\"}],\"version\":\"1.0.0\",\"versionPolicy\":\"drain\"}",
           "profile": "umf.workflow.correlated/1",
           "sourceDigest": "99bfc07cb73b27bfcdb948d5ab7b00b87eefcea27a4ee51b2f72652be98e3d69",
+          "steps": [
+            {
+              "disposition": null,
+              "id": "send",
+              "kind": "effect",
+              "successors": [
+                "pause",
+                "failed",
+                "held"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "pause",
+              "kind": "wait",
+              "successors": [
+                "expired",
+                "check"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "check",
+              "kind": "branch",
+              "successors": [
+                "complete",
+                "held"
+              ]
+            },
+            {
+              "disposition": "complete",
+              "id": "complete",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "complete",
+              "id": "expired",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "failed",
+              "id": "held",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "failed",
+              "id": "failed",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "suppressed",
+              "id": "suppressed",
+              "kind": "exit",
+              "successors": []
+            }
+          ],
           "version": "1.0.0"
         }
       },
@@ -59,9 +181,62 @@
           ],
           "entry": "send",
           "id": "follow-up",
+          "loweredDigest": "11fc32eabe6d18a7559534083cdc01ba9582b6fa16ad8ae6d5c26d797d452e08",
           "loweredSource": "{\"effectFacts\":[{\"id\":\"blocked\",\"optional\":false,\"type\":\"boolean\"}],\"effects\":[{\"await\":\"none\",\"binding\":{\"action\":\"mail.send\",\"kind\":\"external\",\"profile\":\"umf.workflow.external-effect/1\",\"revision\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"emits\":[\"replied\",\"hardBounce\"],\"id\":\"sendMessage\",\"idempotency\":{\"enforcement\":\"ledger\",\"parts\":[{\"source\":\"workflow\"},{\"source\":\"record\"},{\"source\":\"enrollment\"},{\"source\":\"step\"},{\"source\":\"effect\"}],\"scope\":\"enrollment\"},\"inputs\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"}],\"outcomes\":[{\"class\":\"success\",\"id\":\"finished\",\"type\":\"text\"},{\"class\":\"definitive-failure\",\"id\":\"rejected\",\"type\":\"text\"},{\"class\":\"unknown\",\"id\":\"unknown\",\"type\":\"text\"}],\"retry\":{\"class\":\"reconcile-first\",\"maxRetries\":\"2\"}}],\"entry\":\"send\",\"events\":[{\"disposition\":{\"kind\":\"none\"},\"id\":\"replied\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"hardBounce\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"stop\",\"keyType\":\"text\"}],\"guards\":[{\"exit\":\"suppressed\",\"scope\":\"effect\",\"when\":{\"op\":\"eq\",\"terms\":[{\"id\":\"blocked\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"boolean\",\"value\":true}]}}],\"id\":\"follow-up\",\"inFlight\":\"bounce\",\"interventions\":{\"dispositions\":[\"cancel\",\"repin\"],\"idFormat\":\"id@key\",\"idScope\":\"record\"},\"predicateProfile\":\"umf.workflow.predicates/1\",\"profile\":\"umf.workflow.correlated/1\",\"record\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"},{\"id\":\"response\",\"optional\":true,\"type\":\"text\"}],\"reentry\":{\"minimum\":{\"count\":\"86400000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"mode\":\"after\"},\"steps\":[{\"effect\":\"sendMessage\",\"id\":\"send\",\"input\":[{\"field\":\"recipient\",\"parameter\":\"recipient\"},{\"field\":\"body\",\"parameter\":\"body\"}],\"kind\":\"effect\",\"next\":\"pause\"},{\"event\":{\"event\":\"replied\",\"keyField\":\"recipient\",\"next\":\"check\"},\"for\":{\"count\":\"7776000000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"id\":\"pause\",\"kind\":\"wait\",\"timeout\":\"expired\"},{\"cases\":[{\"next\":\"complete\",\"when\":{\"clauses\":[{\"field\":\"response\",\"op\":\"present\"},{\"op\":\"eq\",\"terms\":[{\"id\":\"response\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"text\",\"value\":\"yes\"}]}],\"op\":\"and\"}}],\"else\":\"held\",\"id\":\"check\",\"kind\":\"branch\"},{\"disposition\":\"complete\",\"id\":\"complete\",\"kind\":\"exit\"},{\"disposition\":\"complete\",\"id\":\"expired\",\"kind\":\"exit\"},{\"disposition\":\"failed\",\"id\":\"held\",\"kind\":\"exit\"},{\"disposition\":\"suppressed\",\"id\":\"suppressed\",\"kind\":\"exit\"}],\"suppressionStores\":[{\"fact\":\"blocked\",\"id\":\"account-suppression\",\"keyType\":\"text\",\"maxStaleness\":{\"count\":\"2000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"scope\":\"account\"}],\"version\":\"1.0.0\",\"versionPolicy\":\"drain\"}",
           "profile": "umf.workflow.correlated/1",
           "sourceDigest": "396853b1dd2d3677f2502f464f06c8fccba836c2547fc38c81392e1607e758c4",
+          "steps": [
+            {
+              "disposition": null,
+              "id": "send",
+              "kind": "effect",
+              "successors": [
+                "pause"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "pause",
+              "kind": "wait",
+              "successors": [
+                "expired",
+                "check"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "check",
+              "kind": "branch",
+              "successors": [
+                "complete",
+                "held"
+              ]
+            },
+            {
+              "disposition": "complete",
+              "id": "complete",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "complete",
+              "id": "expired",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "failed",
+              "id": "held",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "suppressed",
+              "id": "suppressed",
+              "kind": "exit",
+              "successors": []
+            }
+          ],
           "version": "1.0.0"
         }
       },
@@ -82,9 +257,78 @@
           ],
           "entry": "count",
           "id": "follow-up",
+          "loweredDigest": "3d7aad171eda2f41f3c719d43ec44a75045d9dad3def05b17b73f2dcfe0465cb",
           "loweredSource": "{\"effectFacts\":[{\"id\":\"blocked\",\"optional\":false,\"type\":\"boolean\"}],\"effects\":[{\"await\":\"accepted\",\"binding\":{\"action\":\"mail.send\",\"kind\":\"external\",\"profile\":\"umf.workflow.external-effect/1\",\"revision\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"emits\":[\"replied\",\"hardBounce\"],\"id\":\"sendMessage\",\"idempotency\":{\"enforcement\":\"ledger\",\"parts\":[{\"source\":\"workflow\"},{\"source\":\"record\"},{\"source\":\"enrollment\"},{\"source\":\"step\"},{\"source\":\"effect\"}],\"scope\":\"enrollment\"},\"inputs\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"}],\"outcomes\":[{\"class\":\"success\",\"id\":\"accepted\",\"type\":\"text\"},{\"class\":\"definitive-failure\",\"id\":\"rejected\",\"type\":\"text\"},{\"class\":\"unknown\",\"id\":\"unknown\",\"type\":\"text\"},{\"class\":\"engine-timeout\",\"id\":\"timeout\",\"type\":\"text\"}],\"retry\":{\"class\":\"reconcile-first\",\"maxRetries\":\"2\"},\"timeout\":{\"count\":\"5000000000\",\"kind\":\"count\",\"unit\":\"ns\"}}],\"entry\":\"count\",\"events\":[{\"disposition\":{\"kind\":\"none\"},\"id\":\"replied\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"hardBounce\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"stop\",\"keyType\":\"text\"}],\"guards\":[{\"exit\":\"suppressed\",\"scope\":\"effect\",\"when\":{\"op\":\"eq\",\"terms\":[{\"id\":\"blocked\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"boolean\",\"value\":true}]}}],\"id\":\"follow-up\",\"inFlight\":\"bounce\",\"interventions\":{\"dispositions\":[\"cancel\",\"repin\"],\"idFormat\":\"id@key\",\"idScope\":\"record\"},\"predicateProfile\":\"umf.workflow.predicates/1\",\"profile\":\"umf.workflow.correlated/1\",\"record\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"},{\"id\":\"response\",\"optional\":true,\"type\":\"text\"}],\"reentry\":{\"minimum\":{\"count\":\"86400000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"mode\":\"after\"},\"runState\":[{\"id\":\"attempts\",\"initial\":{\"kind\":\"literal\",\"type\":\"integer\",\"value\":\"0\"}}],\"steps\":[{\"effect\":\"sendMessage\",\"id\":\"send\",\"input\":[{\"field\":\"recipient\",\"parameter\":\"recipient\"},{\"field\":\"body\",\"parameter\":\"body\"}],\"kind\":\"effect\",\"routes\":[{\"next\":\"pause\",\"outcome\":\"accepted\"},{\"next\":\"failed\",\"outcome\":\"rejected\"},{\"next\":\"held\",\"outcome\":\"unknown\"},{\"next\":\"held\",\"outcome\":\"timeout\"}]},{\"event\":{\"event\":\"replied\",\"keyField\":\"recipient\",\"next\":\"check\"},\"for\":{\"count\":\"7776000000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"id\":\"pause\",\"kind\":\"wait\",\"timeout\":\"expired\"},{\"cases\":[{\"next\":\"complete\",\"when\":{\"op\":\"eq\",\"terms\":[{\"id\":\"attempts\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"integer\",\"value\":\"1\"}]}}],\"else\":\"held\",\"id\":\"check\",\"kind\":\"branch\"},{\"disposition\":\"complete\",\"id\":\"complete\",\"kind\":\"exit\"},{\"disposition\":\"complete\",\"id\":\"expired\",\"kind\":\"exit\"},{\"disposition\":\"failed\",\"id\":\"held\",\"kind\":\"exit\"},{\"disposition\":\"failed\",\"id\":\"failed\",\"kind\":\"exit\"},{\"disposition\":\"suppressed\",\"id\":\"suppressed\",\"kind\":\"exit\"},{\"id\":\"count\",\"kind\":\"set\",\"next\":\"send\",\"operation\":\"increment\",\"target\":\"attempts\",\"value\":{\"kind\":\"literal\",\"type\":\"integer\",\"value\":\"1\"}}],\"suppressionStores\":[{\"fact\":\"blocked\",\"id\":\"account-suppression\",\"keyType\":\"text\",\"maxStaleness\":{\"count\":\"2000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"scope\":\"account\"}],\"version\":\"1.0.0\",\"versionPolicy\":\"drain\"}",
           "profile": "umf.workflow.correlated/1",
           "sourceDigest": "621b07fbf122bc82215b2f466f25c4c5c5ee6bb3d71dc6fe458d74cfc62a028a",
+          "steps": [
+            {
+              "disposition": null,
+              "id": "send",
+              "kind": "effect",
+              "successors": [
+                "pause",
+                "failed",
+                "held"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "pause",
+              "kind": "wait",
+              "successors": [
+                "expired",
+                "check"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "check",
+              "kind": "branch",
+              "successors": [
+                "complete",
+                "held"
+              ]
+            },
+            {
+              "disposition": "complete",
+              "id": "complete",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "complete",
+              "id": "expired",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "failed",
+              "id": "held",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "failed",
+              "id": "failed",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "suppressed",
+              "id": "suppressed",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": null,
+              "id": "count",
+              "kind": "set",
+              "successors": [
+                "send"
+              ]
+            }
+          ],
           "version": "1.0.0"
         }
       },
@@ -105,9 +349,63 @@
           ],
           "entry": "send",
           "id": "follow-up",
+          "loweredDigest": "3faee15215548d64935a6f38f0c9ecd2cf3c0c37c72154d6a2abc2e85031ad41",
           "loweredSource": "{\"effectFacts\":[{\"id\":\"blocked\",\"optional\":false,\"type\":\"boolean\"}],\"effects\":[{\"await\":\"accepted\",\"binding\":{\"action\":\"mail.send\",\"kind\":\"external\",\"profile\":\"umf.workflow.external-effect/1\",\"revision\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"emits\":[\"replied\",\"hardBounce\"],\"id\":\"sendMessage\",\"idempotency\":{\"enforcement\":\"ledger\",\"parts\":[{\"source\":\"workflow\"},{\"source\":\"record\"},{\"source\":\"enrollment\"},{\"source\":\"step\"},{\"source\":\"effect\"}],\"scope\":\"enrollment\"},\"inputs\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"}],\"outcomes\":[{\"class\":\"success\",\"id\":\"accepted\",\"type\":\"text\"},{\"class\":\"definitive-failure\",\"id\":\"rejected\",\"type\":\"text\"},{\"class\":\"unknown\",\"id\":\"unknown\",\"type\":\"text\"},{\"class\":\"engine-timeout\",\"id\":\"timeout\",\"type\":\"text\"}],\"retry\":{\"class\":\"reconcile-first\",\"maxRetries\":\"2\"},\"timeout\":{\"count\":\"5000000000\",\"kind\":\"count\",\"unit\":\"ns\"}}],\"entry\":\"send\",\"events\":[{\"disposition\":{\"kind\":\"none\"},\"id\":\"replied\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"hardBounce\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"stop\",\"keyType\":\"text\"}],\"guards\":[{\"exit\":\"suppressed\",\"scope\":\"effect\",\"when\":{\"op\":\"eq\",\"terms\":[{\"id\":\"blocked\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"boolean\",\"value\":true}]}}],\"id\":\"follow-up\",\"inFlight\":\"bounce\",\"interventions\":{\"dispositions\":[\"cancel\",\"repin\"],\"idFormat\":\"id@key\",\"idScope\":\"record\"},\"predicateProfile\":\"umf.workflow.predicates/1\",\"profile\":\"umf.workflow/1\",\"record\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"},{\"id\":\"response\",\"optional\":true,\"type\":\"text\"}],\"steps\":[{\"effect\":\"sendMessage\",\"id\":\"send\",\"input\":[{\"field\":\"recipient\",\"parameter\":\"recipient\"},{\"field\":\"body\",\"parameter\":\"body\"}],\"kind\":\"effect\",\"routes\":[{\"next\":\"pause\",\"outcome\":\"accepted\"},{\"next\":\"failed\",\"outcome\":\"rejected\"},{\"next\":\"held\",\"outcome\":\"unknown\"},{\"next\":\"held\",\"outcome\":\"timeout\"}]},{\"id\":\"pause\",\"kind\":\"wait\",\"timeout\":\"check\",\"until\":\"2026-05-01T00:00:00Z\"},{\"cases\":[{\"next\":\"complete\",\"when\":{\"clauses\":[{\"field\":\"response\",\"op\":\"present\"},{\"op\":\"eq\",\"terms\":[{\"id\":\"response\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"text\",\"value\":\"yes\"}]}],\"op\":\"and\"}}],\"else\":\"held\",\"id\":\"check\",\"kind\":\"branch\"},{\"disposition\":\"complete\",\"id\":\"complete\",\"kind\":\"exit\"},{\"disposition\":\"failed\",\"id\":\"held\",\"kind\":\"exit\"},{\"disposition\":\"failed\",\"id\":\"failed\",\"kind\":\"exit\"},{\"disposition\":\"suppressed\",\"id\":\"suppressed\",\"kind\":\"exit\"}],\"suppressionStores\":[{\"fact\":\"blocked\",\"id\":\"account-suppression\",\"keyType\":\"text\",\"maxStaleness\":{\"count\":\"2000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"scope\":\"account\"}],\"version\":\"1.0.0\",\"versionPolicy\":\"drain\"}",
           "profile": "umf.workflow/1",
           "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+          "steps": [
+            {
+              "disposition": null,
+              "id": "send",
+              "kind": "effect",
+              "successors": [
+                "pause",
+                "failed",
+                "held"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "pause",
+              "kind": "wait",
+              "successors": [
+                "check"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "check",
+              "kind": "branch",
+              "successors": [
+                "complete",
+                "held"
+              ]
+            },
+            {
+              "disposition": "complete",
+              "id": "complete",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "failed",
+              "id": "held",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "failed",
+              "id": "failed",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "suppressed",
+              "id": "suppressed",
+              "kind": "exit",
+              "successors": []
+            }
+          ],
           "version": "1.0.0"
         }
       },
@@ -128,9 +426,63 @@
           ],
           "entry": "send",
           "id": "follow-up",
+          "loweredDigest": "55bdfed8a70b8f13bc94c1551130d495a02352ab6bf4c3e15f6b060530ea56de",
           "loweredSource": "{\"effectFacts\":[{\"id\":\"blocked\",\"optional\":false,\"type\":\"boolean\"}],\"effects\":[{\"await\":\"accepted\",\"binding\":{\"action\":\"mail.send\",\"kind\":\"external\",\"profile\":\"umf.workflow.external-effect/1\",\"revision\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"emits\":[\"replied\",\"hardBounce\"],\"id\":\"sendMessage\",\"idempotency\":{\"enforcement\":\"ledger\",\"parts\":[{\"source\":\"workflow\"},{\"source\":\"record\"},{\"source\":\"enrollment\"},{\"source\":\"step\"},{\"source\":\"effect\"}],\"scope\":\"enrollment\"},\"inputs\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"}],\"outcomes\":[{\"class\":\"success\",\"id\":\"accepted\",\"type\":\"text\"},{\"class\":\"definitive-failure\",\"id\":\"rejected\",\"type\":\"text\"},{\"class\":\"unknown\",\"id\":\"unknown\",\"type\":\"text\"},{\"class\":\"engine-timeout\",\"id\":\"timeout\",\"type\":\"text\"}],\"retry\":{\"class\":\"reconcile-first\",\"maxRetries\":\"2\"},\"timeout\":{\"count\":\"5000000000\",\"kind\":\"count\",\"unit\":\"ns\"}}],\"entry\":\"send\",\"events\":[{\"disposition\":{\"kind\":\"none\"},\"id\":\"replied\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"hardBounce\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"stop\",\"keyType\":\"text\"}],\"guards\":[{\"exit\":\"suppressed\",\"scope\":\"effect\",\"when\":{\"op\":\"eq\",\"terms\":[{\"id\":\"blocked\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"boolean\",\"value\":true}]}}],\"id\":\"follow-up\",\"inFlight\":\"reenroll\",\"interventions\":{\"dispositions\":[\"cancel\",\"repin\"],\"idFormat\":\"id@key\",\"idScope\":\"record\"},\"predicateProfile\":\"umf.workflow.predicates/1\",\"profile\":\"umf.workflow/1\",\"record\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"},{\"id\":\"response\",\"optional\":true,\"type\":\"text\"}],\"steps\":[{\"effect\":\"sendMessage\",\"id\":\"send\",\"input\":[{\"field\":\"recipient\",\"parameter\":\"recipient\"},{\"field\":\"body\",\"parameter\":\"body\"}],\"kind\":\"effect\",\"routes\":[{\"next\":\"pause\",\"outcome\":\"accepted\"},{\"next\":\"failed\",\"outcome\":\"rejected\"},{\"next\":\"held\",\"outcome\":\"unknown\"},{\"next\":\"held\",\"outcome\":\"timeout\"}]},{\"id\":\"pause\",\"kind\":\"wait\",\"timeout\":\"check\",\"until\":\"2026-05-01T00:00:00Z\"},{\"cases\":[{\"next\":\"complete\",\"when\":{\"clauses\":[{\"field\":\"response\",\"op\":\"present\"},{\"op\":\"eq\",\"terms\":[{\"id\":\"response\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"text\",\"value\":\"yes\"}]}],\"op\":\"and\"}}],\"else\":\"held\",\"id\":\"check\",\"kind\":\"branch\"},{\"disposition\":\"complete\",\"id\":\"complete\",\"kind\":\"exit\"},{\"disposition\":\"failed\",\"id\":\"held\",\"kind\":\"exit\"},{\"disposition\":\"failed\",\"id\":\"failed\",\"kind\":\"exit\"},{\"disposition\":\"suppressed\",\"id\":\"suppressed\",\"kind\":\"exit\"}],\"suppressionStores\":[{\"fact\":\"blocked\",\"id\":\"account-suppression\",\"keyType\":\"text\",\"maxStaleness\":{\"count\":\"2000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"scope\":\"account\"}],\"version\":\"2.0.0\",\"versionPolicy\":\"drain\"}",
           "profile": "umf.workflow/1",
           "sourceDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
+          "steps": [
+            {
+              "disposition": null,
+              "id": "send",
+              "kind": "effect",
+              "successors": [
+                "pause",
+                "failed",
+                "held"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "pause",
+              "kind": "wait",
+              "successors": [
+                "check"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "check",
+              "kind": "branch",
+              "successors": [
+                "complete",
+                "held"
+              ]
+            },
+            {
+              "disposition": "complete",
+              "id": "complete",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "failed",
+              "id": "held",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "failed",
+              "id": "failed",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "suppressed",
+              "id": "suppressed",
+              "kind": "exit",
+              "successors": []
+            }
+          ],
           "version": "2.0.0"
         }
       },
@@ -151,9 +503,70 @@
           ],
           "entry": "send",
           "id": "follow-up",
+          "loweredDigest": "19563269905cfce6d6a9d6fa0ee38356db936352e0a86f7fe9189346f124ac14",
           "loweredSource": "{\"effectFacts\":[{\"id\":\"blocked\",\"optional\":false,\"type\":\"boolean\"}],\"effects\":[{\"await\":\"accepted\",\"binding\":{\"action\":\"mail.send\",\"kind\":\"external\",\"profile\":\"umf.workflow.external-effect/1\",\"revision\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"emits\":[\"replied\",\"hardBounce\"],\"id\":\"sendMessage\",\"idempotency\":{\"enforcement\":\"ledger\",\"parts\":[{\"source\":\"workflow\"},{\"source\":\"record\"},{\"source\":\"enrollment\"},{\"source\":\"step\"},{\"source\":\"effect\"}],\"scope\":\"enrollment\"},\"inputs\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"}],\"outcomes\":[{\"class\":\"success\",\"id\":\"accepted\",\"type\":\"text\"},{\"class\":\"definitive-failure\",\"id\":\"rejected\",\"type\":\"text\"},{\"class\":\"unknown\",\"id\":\"unknown\",\"type\":\"text\"},{\"class\":\"engine-timeout\",\"id\":\"timeout\",\"type\":\"text\"}],\"retry\":{\"class\":\"reconcile-first\",\"maxRetries\":\"2\"},\"timeout\":{\"count\":\"5000000000\",\"kind\":\"count\",\"unit\":\"ns\"}}],\"entry\":\"send\",\"events\":[{\"disposition\":{\"kind\":\"none\"},\"id\":\"replied\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"hardBounce\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"stop\",\"keyType\":\"text\"}],\"guards\":[{\"exit\":\"suppressed\",\"scope\":\"effect\",\"when\":{\"op\":\"eq\",\"terms\":[{\"id\":\"blocked\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"boolean\",\"value\":true}]}}],\"id\":\"follow-up\",\"inFlight\":\"bounce\",\"interventions\":{\"dispositions\":[\"cancel\",\"repin\"],\"idFormat\":\"id@key\",\"idScope\":\"record\"},\"predicateProfile\":\"umf.workflow.predicates/1\",\"profile\":\"umf.workflow.correlated/1\",\"record\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"},{\"id\":\"response\",\"optional\":true,\"type\":\"text\"},{\"id\":\"seen\",\"optional\":false,\"type\":\"instant\"},{\"id\":\"span\",\"optional\":false,\"type\":\"duration\"}],\"reentry\":{\"minimum\":{\"count\":\"86400000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"mode\":\"after\"},\"steps\":[{\"effect\":\"sendMessage\",\"id\":\"send\",\"input\":[{\"field\":\"recipient\",\"parameter\":\"recipient\"},{\"field\":\"body\",\"parameter\":\"body\"}],\"kind\":\"effect\",\"routes\":[{\"next\":\"pause\",\"outcome\":\"accepted\"},{\"next\":\"failed\",\"outcome\":\"rejected\"},{\"next\":\"held\",\"outcome\":\"unknown\"},{\"next\":\"held\",\"outcome\":\"timeout\"}]},{\"event\":{\"event\":\"replied\",\"keyField\":\"recipient\",\"next\":\"check\"},\"for\":{\"count\":\"7776000000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"id\":\"pause\",\"kind\":\"wait\",\"timeout\":\"expired\"},{\"cases\":[{\"next\":\"complete\",\"when\":{\"clauses\":[{\"op\":\"eq\",\"terms\":[{\"id\":\"seen\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"instant\",\"value\":\"2026-01-01T00:00:00.0000000001Z\"}]},{\"op\":\"lt\",\"terms\":[{\"id\":\"span\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"duration\",\"value\":{\"count\":\"1000000001\",\"kind\":\"count\",\"unit\":\"ns\"}}]}],\"op\":\"and\"}}],\"else\":\"held\",\"id\":\"check\",\"kind\":\"branch\"},{\"disposition\":\"complete\",\"id\":\"complete\",\"kind\":\"exit\"},{\"disposition\":\"complete\",\"id\":\"expired\",\"kind\":\"exit\"},{\"disposition\":\"failed\",\"id\":\"held\",\"kind\":\"exit\"},{\"disposition\":\"failed\",\"id\":\"failed\",\"kind\":\"exit\"},{\"disposition\":\"suppressed\",\"id\":\"suppressed\",\"kind\":\"exit\"}],\"suppressionStores\":[{\"fact\":\"blocked\",\"id\":\"account-suppression\",\"keyType\":\"text\",\"maxStaleness\":{\"count\":\"2000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"scope\":\"account\"}],\"version\":\"1.0.0\",\"versionPolicy\":\"drain\"}",
           "profile": "umf.workflow.correlated/1",
           "sourceDigest": "1248d76053563beabc5c41ca96271214bbc15b3587f1eb8c92076c6e6430d0e1",
+          "steps": [
+            {
+              "disposition": null,
+              "id": "send",
+              "kind": "effect",
+              "successors": [
+                "pause",
+                "failed",
+                "held"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "pause",
+              "kind": "wait",
+              "successors": [
+                "expired",
+                "check"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "check",
+              "kind": "branch",
+              "successors": [
+                "complete",
+                "held"
+              ]
+            },
+            {
+              "disposition": "complete",
+              "id": "complete",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "complete",
+              "id": "expired",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "failed",
+              "id": "held",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "failed",
+              "id": "failed",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "suppressed",
+              "id": "suppressed",
+              "kind": "exit",
+              "successors": []
+            }
+          ],
           "version": "1.0.0"
         }
       },
@@ -174,9 +587,70 @@
           ],
           "entry": "send",
           "id": "follow-up",
+          "loweredDigest": "054fdd61a3131d4010e3288f89c9500993c4abbc80380232f33b46d9b6630f03",
           "loweredSource": "{\"effectFacts\":[{\"id\":\"blocked\",\"optional\":false,\"type\":\"boolean\"}],\"effects\":[{\"await\":\"accepted\",\"binding\":{\"action\":\"mail.send\",\"kind\":\"external\",\"profile\":\"umf.workflow.external-effect/1\",\"revision\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"emits\":[\"replied\",\"hardBounce\"],\"id\":\"sendMessage\",\"idempotency\":{\"enforcement\":\"ledger\",\"parts\":[{\"source\":\"workflow\"},{\"source\":\"record\"},{\"source\":\"enrollment\"},{\"source\":\"step\"},{\"source\":\"effect\"}],\"scope\":\"enrollment\"},\"inputs\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"}],\"outcomes\":[{\"class\":\"success\",\"id\":\"accepted\",\"type\":\"text\"},{\"class\":\"definitive-failure\",\"id\":\"rejected\",\"type\":\"text\"},{\"class\":\"unknown\",\"id\":\"unknown\",\"type\":\"text\"},{\"class\":\"engine-timeout\",\"id\":\"timeout\",\"type\":\"text\"}],\"retry\":{\"class\":\"reconcile-first\",\"maxRetries\":\"2\"},\"timeout\":{\"count\":\"5000000000\",\"kind\":\"count\",\"unit\":\"ns\"}}],\"entry\":\"send\",\"events\":[{\"disposition\":{\"kind\":\"none\"},\"id\":\"replied\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"hardBounce\",\"keyType\":\"text\"},{\"disposition\":{\"kind\":\"suppresses\",\"store\":\"account-suppression\"},\"id\":\"stop\",\"keyType\":\"text\"}],\"guards\":[{\"exit\":\"suppressed\",\"scope\":\"effect\",\"when\":{\"op\":\"eq\",\"terms\":[{\"id\":\"blocked\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"boolean\",\"value\":true}]}},{\"exit\":\"suppressed\",\"scope\":\"step\",\"when\":{\"field\":\"response\",\"op\":\"present\"}}],\"id\":\"follow-up\",\"inFlight\":\"bounce\",\"interventions\":{\"dispositions\":[\"cancel\",\"repin\"],\"idFormat\":\"id@key\",\"idScope\":\"record\"},\"predicateProfile\":\"umf.workflow.predicates/1\",\"profile\":\"umf.workflow.correlated/1\",\"record\":[{\"id\":\"recipient\",\"optional\":false,\"type\":\"text\"},{\"id\":\"body\",\"optional\":false,\"type\":\"text\"},{\"id\":\"response\",\"optional\":true,\"type\":\"text\"}],\"reentry\":{\"minimum\":{\"count\":\"86400000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"mode\":\"after\"},\"steps\":[{\"effect\":\"sendMessage\",\"id\":\"send\",\"input\":[{\"field\":\"recipient\",\"parameter\":\"recipient\"},{\"field\":\"body\",\"parameter\":\"body\"}],\"kind\":\"effect\",\"routes\":[{\"next\":\"pause\",\"outcome\":\"accepted\"},{\"next\":\"failed\",\"outcome\":\"rejected\"},{\"next\":\"held\",\"outcome\":\"unknown\"},{\"next\":\"held\",\"outcome\":\"timeout\"}]},{\"event\":{\"event\":\"replied\",\"keyField\":\"recipient\",\"next\":\"check\"},\"for\":{\"count\":\"7776000000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"id\":\"pause\",\"kind\":\"wait\",\"timeout\":\"expired\"},{\"cases\":[{\"next\":\"complete\",\"when\":{\"clauses\":[{\"field\":\"response\",\"op\":\"present\"},{\"op\":\"eq\",\"terms\":[{\"id\":\"response\",\"kind\":\"field\"},{\"kind\":\"literal\",\"type\":\"text\",\"value\":\"yes\"}]}],\"op\":\"and\"}}],\"else\":\"held\",\"id\":\"check\",\"kind\":\"branch\"},{\"disposition\":\"complete\",\"id\":\"complete\",\"kind\":\"exit\"},{\"disposition\":\"complete\",\"id\":\"expired\",\"kind\":\"exit\"},{\"disposition\":\"failed\",\"id\":\"held\",\"kind\":\"exit\"},{\"disposition\":\"failed\",\"id\":\"failed\",\"kind\":\"exit\"},{\"disposition\":\"suppressed\",\"id\":\"suppressed\",\"kind\":\"exit\"}],\"suppressionStores\":[{\"fact\":\"blocked\",\"id\":\"account-suppression\",\"keyType\":\"text\",\"maxStaleness\":{\"count\":\"2000000000\",\"kind\":\"count\",\"unit\":\"ns\"},\"scope\":\"account\"}],\"version\":\"1.0.0\",\"versionPolicy\":\"drain\"}",
           "profile": "umf.workflow.correlated/1",
           "sourceDigest": "8d4c00c3615750106f77ae4486b85432eb6b9f0124351528ed53a4fe615c701a",
+          "steps": [
+            {
+              "disposition": null,
+              "id": "send",
+              "kind": "effect",
+              "successors": [
+                "pause",
+                "failed",
+                "held"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "pause",
+              "kind": "wait",
+              "successors": [
+                "expired",
+                "check"
+              ]
+            },
+            {
+              "disposition": null,
+              "id": "check",
+              "kind": "branch",
+              "successors": [
+                "complete",
+                "held"
+              ]
+            },
+            {
+              "disposition": "complete",
+              "id": "complete",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "complete",
+              "id": "expired",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "failed",
+              "id": "held",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "failed",
+              "id": "failed",
+              "kind": "exit",
+              "successors": []
+            },
+            {
+              "disposition": "suppressed",
+              "id": "suppressed",
+              "kind": "exit",
+              "successors": []
+            }
+          ],
           "version": "1.0.0"
         }
       },
@@ -194,6 +668,7 @@
                 "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                 "id": "one",
                 "record": "record-a",
+                "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                 "version": "1.0.0",
                 "workflow": "follow-up"
               },
@@ -262,6 +737,7 @@
           "retainedVersions": [
             {
               "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+              "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "version": "1.0.0"
             }
           ]
@@ -339,6 +815,7 @@
                 "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                 "id": "new",
                 "record": "record-a",
+                "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                 "version": "1.0.0",
                 "workflow": "follow-up"
               },
@@ -349,6 +826,7 @@
                 "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                 "id": "other",
                 "record": "record-b",
+                "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                 "version": "1.0.0",
                 "workflow": "follow-up"
               },
@@ -467,6 +945,7 @@
                 "definitionDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
                 "id": "new",
                 "record": "record-a",
+                "sourceDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
                 "version": "2.0.0",
                 "workflow": "follow-up"
               },
@@ -474,6 +953,7 @@
                 "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
                 "id": "old",
                 "record": "record-a",
+                "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
                 "version": "1.0.0",
                 "workflow": "follow-up"
               }
@@ -482,6 +962,7 @@
           "retainedVersions": [
             {
               "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+              "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
               "version": "1.0.0"
             }
           ]
@@ -1429,6 +1910,14 @@
           },
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
           "dispatchDestination": null,
+          "durable": {
+            "action": "mail.send",
+            "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+            "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+            "format": "umf.workflow.intent/1",
+            "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
+          },
           "effect": "sendMessage",
           "idempotencyEnforcement": "ledger",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]",
@@ -1485,6 +1974,14 @@
           },
           "bodyDigest": "1966a2cddfb4bcc8dbfd55dab4b467e44957e1a27328e7697ed2d3ff7bb8aa55",
           "dispatchDestination": null,
+          "durable": {
+            "action": "mail.send",
+            "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bodyDigest": "1966a2cddfb4bcc8dbfd55dab4b467e44957e1a27328e7697ed2d3ff7bb8aa55",
+            "digest": "deffa702fcc8ad437ff2c8664092381fe1e5eedd2f40c35fa2f8051eea8cf96d",
+            "format": "umf.workflow.intent/1",
+            "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
+          },
           "effect": "sendMessage",
           "idempotencyEnforcement": "ledger",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]",
@@ -1541,6 +2038,14 @@
           },
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
           "dispatchDestination": "pause",
+          "durable": {
+            "action": "mail.send",
+            "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+            "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+            "format": "umf.workflow.intent/1",
+            "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
+          },
           "effect": "sendMessage",
           "idempotencyEnforcement": "ledger",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]",
@@ -1716,6 +2221,8 @@
           "action": "mail.send",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         }
       },
@@ -1763,6 +2270,8 @@
           "action": "mail.send",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         }
       },
@@ -1810,6 +2319,8 @@
           "action": "mail.send",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         }
       },
@@ -1857,6 +2368,8 @@
           "action": "mail.send",
           "actionRevision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "73b117f4d1b930cb8a3167123538eaad77ffa78c3cec1b4188bc06c7d39f059a",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         }
       },
@@ -1904,6 +2417,8 @@
           "action": "mail.send2",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "c6c251a1cbce5947ab3c9c16a179fc774626da3bc4a4e8166f09e35eeaad3084",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         }
       },
@@ -1951,6 +2466,8 @@
           "action": "mail.send",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         },
         "retry": {
@@ -2004,6 +2521,8 @@
           "action": "mail.send",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         },
         "retry": {
@@ -2057,6 +2576,8 @@
           "action": "mail.send",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         },
         "retry": {
@@ -2110,6 +2631,8 @@
           "action": "mail.send",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         },
         "retry": {
@@ -2163,6 +2686,8 @@
           "action": "mail.send",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         },
         "retry": {
@@ -2216,6 +2741,8 @@
           "action": "mail.send",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         },
         "retry": {
@@ -2269,6 +2796,8 @@
           "action": "mail.send",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         },
         "retry": {
@@ -2322,6 +2851,8 @@
           "action": "mail.send",
           "actionRevision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "73b117f4d1b930cb8a3167123538eaad77ffa78c3cec1b4188bc06c7d39f059a",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         },
         "retry": {
@@ -2374,6 +2905,8 @@
           "action": "mail.send",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         },
         "retry": {
@@ -2426,6 +2959,8 @@
           "action": "mail.send",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         },
         "retry": {
@@ -2478,6 +3013,8 @@
           "action": "mail.send",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         },
         "retry": {
@@ -2530,6 +3067,8 @@
           "action": "mail.send",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         }
       },
@@ -2571,6 +3110,8 @@
           "action": "mail.send",
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         }
       },
@@ -2614,6 +3155,7 @@
           "step": "send"
         },
         "original": {
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         }
       },
@@ -2661,6 +3203,7 @@
           "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
           "extra": "x",
+          "format": "umf.workflow.intent/1",
           "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
         }
       },
@@ -2681,6 +3224,13 @@
       "name": "an empty log reports only the window deadline",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [],
         "step": "send"
       },
@@ -2708,6 +3258,13 @@
       "name": "accepted outcome resolves to the pause",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:01Z",
@@ -2745,6 +3302,13 @@
       "name": "unknown outcome resolves to held",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:01Z",
@@ -2782,6 +3346,13 @@
       "name": "rejected outcome resolves to failed",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:01Z",
@@ -2822,6 +3393,13 @@
       "name": "an outcome at the deadline loses to the timeout and later ones are late",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:05Z",
@@ -2868,6 +3446,13 @@
       "name": "an outcome one tick before the deadline still resolves",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:04.999999999Z",
@@ -2902,6 +3487,13 @@
       "name": "a watermark alone does not resolve before the deadline",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:04Z",
@@ -2927,6 +3519,13 @@
       "name": "fractional intent time carries into the deadline",
       "request": {
         "at": "2026-01-01T00:00:00.25Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [],
         "step": "send"
       },
@@ -2943,6 +3542,13 @@
       "name": "undeclared outcome is refused under the observation id",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:01Z",
@@ -2969,6 +3575,13 @@
       "name": "engine timeout cannot be observed",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:01Z",
@@ -2995,6 +3608,13 @@
       "name": "a typed outcome of the wrong type is refused",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:01Z",
@@ -3021,6 +3641,13 @@
       "name": "observations may not move back in time",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:02Z",
@@ -3039,13 +3666,20 @@
       "expectError": [
         {
           "code": "OUTCOME",
-          "path": "/observations/0/id"
+          "path": "/observations/0/kind"
         }
       ],
       "function": "observeWorkflowEffect",
       "name": "acceptance needs a result-mode effect",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:01Z",
@@ -3081,6 +3715,13 @@
       "name": "a result-mode effect keeps acceptance through the timeout",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "99bfc07cb73b27bfcdb948d5ab7b00b87eefcea27a4ee51b2f72652be98e3d69",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:03Z",
@@ -3106,6 +3747,13 @@
       "name": "acceptance cannot be downgraded to rejection",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "99bfc07cb73b27bfcdb948d5ab7b00b87eefcea27a4ee51b2f72652be98e3d69",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:03Z",
@@ -3136,6 +3784,13 @@
       "name": "acceptance before the intent time is refused",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "99bfc07cb73b27bfcdb948d5ab7b00b87eefcea27a4ee51b2f72652be98e3d69",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2025-12-31T23:59:59Z",
@@ -3157,6 +3812,13 @@
       "name": "an unawaited effect has no resolution window",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "396853b1dd2d3677f2502f464f06c8fccba836c2547fc38c81392e1607e758c4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:01Z",
@@ -3178,6 +3840,13 @@
       "name": "observing an unknown step is refused",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [],
         "step": "nowhere"
       },
@@ -3194,6 +3863,13 @@
       "name": "observing a wait step is refused",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [],
         "step": "pause"
       },
@@ -3210,6 +3886,13 @@
       "name": "a timeout beyond the last observable instant is refused at the anchor",
       "request": {
         "at": "9999-12-31T23:59:59-23:59",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [],
         "step": "send"
       },
@@ -3237,6 +3920,13 @@
       "name": "the last observable second still times out",
       "request": {
         "at": "9999-12-31T23:59:54-23:59",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "9999-12-31T23:59:59-23:59",
@@ -3258,6 +3948,13 @@
       "name": "an unknown observation kind is refused",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:00Z",
@@ -3279,6 +3976,13 @@
       "name": "an outcome without output is refused",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:00Z",
@@ -3301,6 +4005,13 @@
       "name": "an outcome without an id is refused",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:00Z",
@@ -3326,6 +4037,13 @@
       "name": "a watermark may not carry an id",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:00Z",
@@ -3348,6 +4066,13 @@
       "name": "a misspelled observation member is refused",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:00Z",
@@ -3381,6 +4106,13 @@
       "name": "observation does not depend on the effect facts",
       "request": {
         "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "8d4c00c3615750106f77ae4486b85432eb6b9f0124351528ed53a4fe615c701a",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
         "observations": [
           {
             "at": "2026-01-01T00:00:01Z",
@@ -3406,13 +4138,16 @@
           },
           "kind": "registered",
           "registration": {
+            "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
             "enrollment": {
               "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "id": "current",
               "record": "record-a",
+              "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "version": "1.0.0",
               "workflow": "follow-up"
             },
+            "format": "umf.workflow.wait-registration/1",
             "key": {
               "type": "text",
               "value": "sample"
@@ -3462,13 +4197,16 @@
           },
           "kind": "registered",
           "registration": {
+            "digest": "5d1cd5b84ab79663bbd67f66823239a673e681f4d580200664c8a401268a2b73",
             "enrollment": {
               "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "id": "current",
               "record": "record-a",
+              "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "version": "1.0.0",
               "workflow": "follow-up"
             },
+            "format": "umf.workflow.wait-registration/1",
             "key": {
               "type": "text",
               "value": "sample"
@@ -3558,13 +4296,16 @@
           },
           "kind": "registered",
           "registration": {
+            "digest": "7d8bc81930f4f5b07722979efbc64bfc2042392d42ac0616b9a212807dd75454",
             "enrollment": {
               "definitionDigest": "8d4c00c3615750106f77ae4486b85432eb6b9f0124351528ed53a4fe615c701a",
               "id": "current",
               "record": "record-a",
+              "sourceDigest": "8d4c00c3615750106f77ae4486b85432eb6b9f0124351528ed53a4fe615c701a",
               "version": "1.0.0",
               "workflow": "follow-up"
             },
+            "format": "umf.workflow.wait-registration/1",
             "key": {
               "type": "text",
               "value": "sample"
@@ -3614,13 +4355,16 @@
           },
           "kind": "registered",
           "registration": {
+            "digest": "039638eb156cfa9258c218ed41ad2a05e48de362c06cce6767f42bf7fe76f034",
             "enrollment": {
               "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
               "id": "current",
               "record": "record-a",
+              "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
               "version": "1.0.0",
               "workflow": "follow-up"
             },
+            "format": "umf.workflow.wait-registration/1",
             "key": null,
             "ordinal": 10,
             "previous": "2026-01-01T00:00:01Z",
@@ -3772,13 +4516,16 @@
           },
           "kind": "registered",
           "registration": {
+            "digest": "7f031081f6786b8f7e6049ee89e54c68954e55dfa686cd49a2bea107e73b4e39",
             "enrollment": {
               "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "id": "current",
               "record": "record-a",
+              "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "version": "1.0.0",
               "workflow": "follow-up"
             },
+            "format": "umf.workflow.wait-registration/1",
             "key": {
               "type": "text",
               "value": "r"
@@ -3933,13 +4680,16 @@
           },
           "kind": "registered",
           "registration": {
+            "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
             "enrollment": {
               "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "id": "current",
               "record": "record-a",
+              "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "version": "1.0.0",
               "workflow": "follow-up"
             },
+            "format": "umf.workflow.wait-registration/1",
             "key": {
               "type": "text",
               "value": "sample"
@@ -4076,6 +4826,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -4083,6 +4834,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -4151,6 +4903,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -4158,6 +4911,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -4250,6 +5004,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -4257,6 +5012,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -4351,6 +5107,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -4358,6 +5115,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -4452,6 +5210,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -4459,6 +5218,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -4612,6 +5372,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -4619,6 +5380,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -4693,6 +5455,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -4700,6 +5463,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -4775,6 +5539,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -4782,6 +5547,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -4857,6 +5623,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -4864,6 +5631,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -4939,6 +5707,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -4946,6 +5715,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -5011,6 +5781,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -5018,6 +5789,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -5074,6 +5846,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -5081,6 +5854,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -5110,6 +5884,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -5117,6 +5892,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -5133,7 +5909,7 @@
       "expectError": [
         {
           "code": "EVENT_ID",
-          "path": "/calls/0/events"
+          "path": "/calls/0/events/0/id"
         }
       ],
       "function": "resolveWorkflowWait",
@@ -5164,6 +5940,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -5171,6 +5948,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -5209,6 +5987,7 @@
           }
         ],
         "registration": {
+          "digest": "039638eb156cfa9258c218ed41ad2a05e48de362c06cce6767f42bf7fe76f034",
           "enrollment": {
             "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "current",
@@ -5216,6 +5995,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": null,
           "ordinal": 10,
           "previous": "2026-01-01T00:00:01Z",
@@ -5252,6 +6032,7 @@
           }
         ],
         "registration": {
+          "digest": "039638eb156cfa9258c218ed41ad2a05e48de362c06cce6767f42bf7fe76f034",
           "enrollment": {
             "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "current",
@@ -5259,6 +6040,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": null,
           "ordinal": 10,
           "previous": "2026-01-01T00:00:01Z",
@@ -5285,6 +6067,7 @@
           }
         ],
         "registration": {
+          "digest": "78c2e475b0e60c993800a1ba7a6ed258b00da77b2ed9611d3bf2b1746e77b475",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -5292,6 +6075,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": null,
           "ordinal": 10,
           "previous": "2026-01-01T00:00:01Z",
@@ -5313,6 +6097,7 @@
       "request": {
         "calls": [],
         "registration": {
+          "digest": "2c52bb04aeaf5c3fc37f869320acca11fc4b2294fd400317ce66e1bac28d8c61",
           "enrollment": {
             "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "current",
@@ -5320,6 +6105,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -5344,6 +6130,7 @@
       "request": {
         "calls": [],
         "registration": {
+          "digest": "b746cf2d0e1f6219906b74242d8b47e7997bf3c045622b4316a2f05504921cd0",
           "enrollment": {
             "definitionDigest": "0000000000000000000000000000000000000000000000000000000000000000",
             "id": "current",
@@ -5351,6 +6138,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -5375,6 +6163,7 @@
       "request": {
         "calls": [],
         "registration": {
+          "digest": "61b5e473d39946245652a05f2242c35da602b9bf0eea00e813e9990941526559",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -5382,6 +6171,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -5413,6 +6203,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -5461,6 +6252,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -5468,6 +6260,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -5498,6 +6291,7 @@
           }
         ],
         "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
             "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
@@ -5505,6 +6299,7 @@
             "version": "1.0.0",
             "workflow": "follow-up"
           },
+          "format": "umf.workflow.wait-registration/1",
           "key": {
             "type": "text",
             "value": "sample"
@@ -6494,6 +7289,2263 @@
         "toolVersion": "1"
       },
       "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "STATE",
+          "path": "/record/attempts"
+        }
+      ],
+      "function": "prepareWorkflowEffect",
+      "name": "run-state effect: the missing state value is reported inside record",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "621b07fbf122bc82215b2f466f25c4c5c5ee6bb3d71dc6fe458d74cfc62a028a",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "entering": false,
+        "fresh": {
+          "blocked": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        "record": {
+          "body": {
+            "type": "text",
+            "value": "first"
+          },
+          "recipient": {
+            "type": "text",
+            "value": "sample"
+          }
+        },
+        "step": "send"
+      },
+      "source": "runState"
+    },
+    {
+      "expectError": [
+        {
+          "code": "STATE",
+          "path": "/record/attempts"
+        }
+      ],
+      "function": "prepareWorkflowEffect",
+      "name": "run-state effect: a mistyped state value is reported inside record",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "621b07fbf122bc82215b2f466f25c4c5c5ee6bb3d71dc6fe458d74cfc62a028a",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "entering": false,
+        "fresh": {
+          "blocked": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        "record": {
+          "attempts": {
+            "type": "text",
+            "value": "0"
+          },
+          "body": {
+            "type": "text",
+            "value": "first"
+          },
+          "recipient": {
+            "type": "text",
+            "value": "sample"
+          }
+        },
+        "step": "send"
+      },
+      "source": "runState"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "action": "mail.send",
+          "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "awaitMode": "accepted",
+          "body": {
+            "body": {
+              "type": "text",
+              "value": "first"
+            },
+            "recipient": {
+              "type": "text",
+              "value": "sample"
+            }
+          },
+          "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "dispatchDestination": null,
+          "durable": {
+            "action": "mail.send",
+            "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+            "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+            "format": "umf.workflow.intent/1",
+            "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
+          },
+          "effect": "sendMessage",
+          "idempotencyEnforcement": "ledger",
+          "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]",
+          "kind": "invocation"
+        }
+      },
+      "function": "prepareWorkflowEffect",
+      "name": "run-state effect: a merged snapshot as record prepares the intent",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "621b07fbf122bc82215b2f466f25c4c5c5ee6bb3d71dc6fe458d74cfc62a028a",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "entering": false,
+        "fresh": {
+          "blocked": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        "record": {
+          "attempts": {
+            "type": "integer",
+            "value": "0"
+          },
+          "body": {
+            "type": "text",
+            "value": "first"
+          },
+          "recipient": {
+            "type": "text",
+            "value": "sample"
+          }
+        },
+        "step": "send"
+      },
+      "source": "runState"
+    },
+    {
+      "expectError": [
+        {
+          "code": "STATE",
+          "path": "/current/record/attempts"
+        }
+      ],
+      "function": "compareWorkflowEffect",
+      "name": "run-state compare: the missing state value is reported inside current.record",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "621b07fbf122bc82215b2f466f25c4c5c5ee6bb3d71dc6fe458d74cfc62a028a",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "entering": false,
+          "fresh": {
+            "blocked": {
+              "type": "boolean",
+              "value": false
+            }
+          },
+          "record": {
+            "body": {
+              "type": "text",
+              "value": "first"
+            },
+            "recipient": {
+              "type": "text",
+              "value": "sample"
+            }
+          },
+          "step": "send"
+        },
+        "original": {
+          "action": "mail.send",
+          "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
+          "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
+        }
+      },
+      "source": "runState"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "permitsRetry": null,
+          "replay": "sameBody"
+        }
+      },
+      "function": "compareWorkflowEffect",
+      "name": "run-state compare: a merged snapshot compares as the same body",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "621b07fbf122bc82215b2f466f25c4c5c5ee6bb3d71dc6fe458d74cfc62a028a",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "entering": false,
+          "fresh": {
+            "blocked": {
+              "type": "boolean",
+              "value": false
+            }
+          },
+          "record": {
+            "attempts": {
+              "type": "integer",
+              "value": "0"
+            },
+            "body": {
+              "type": "text",
+              "value": "first"
+            },
+            "recipient": {
+              "type": "text",
+              "value": "sample"
+            }
+          },
+          "step": "send"
+        },
+        "original": {
+          "action": "mail.send",
+          "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
+          "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
+        }
+      },
+      "source": "runState"
+    },
+    {
+      "expectError": [
+        {
+          "code": "STATE",
+          "path": "/record/attempts"
+        }
+      ],
+      "function": "registerWorkflowWait",
+      "name": "run-state wait: the missing state value is reported inside record",
+      "request": {
+        "enrollment": {
+          "id": "current",
+          "record": "record-a",
+          "sourceDigest": "621b07fbf122bc82215b2f466f25c4c5c5ee6bb3d71dc6fe458d74cfc62a028a",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "entering": false,
+        "ordinal": 10,
+        "previous": "2026-01-01T00:00:01Z",
+        "record": {
+          "body": {
+            "type": "text",
+            "value": "first"
+          },
+          "recipient": {
+            "type": "text",
+            "value": "sample"
+          }
+        },
+        "registered": "2026-01-02T00:00:00Z",
+        "step": "pause"
+      },
+      "source": "runState"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "deadline": {
+            "fractionalDigits": "",
+            "utcSeconds": "1775001601"
+          },
+          "kind": "registered",
+          "registration": {
+            "digest": "4174d2a33c3b4bc0814c2c2bb72ae24e6c9096f5ebad46b9ee71d6c64e909c12",
+            "enrollment": {
+              "definitionDigest": "621b07fbf122bc82215b2f466f25c4c5c5ee6bb3d71dc6fe458d74cfc62a028a",
+              "id": "current",
+              "record": "record-a",
+              "sourceDigest": "621b07fbf122bc82215b2f466f25c4c5c5ee6bb3d71dc6fe458d74cfc62a028a",
+              "version": "1.0.0",
+              "workflow": "follow-up"
+            },
+            "format": "umf.workflow.wait-registration/1",
+            "key": {
+              "type": "text",
+              "value": "sample"
+            },
+            "ordinal": 10,
+            "previous": "2026-01-01T00:00:01Z",
+            "registered": "2026-01-02T00:00:00Z",
+            "step": "pause"
+          }
+        }
+      },
+      "function": "registerWorkflowWait",
+      "name": "run-state wait: a merged snapshot registers the wait",
+      "request": {
+        "enrollment": {
+          "id": "current",
+          "record": "record-a",
+          "sourceDigest": "621b07fbf122bc82215b2f466f25c4c5c5ee6bb3d71dc6fe458d74cfc62a028a",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "entering": false,
+        "ordinal": 10,
+        "previous": "2026-01-01T00:00:01Z",
+        "record": {
+          "attempts": {
+            "type": "integer",
+            "value": "0"
+          },
+          "body": {
+            "type": "text",
+            "value": "first"
+          },
+          "recipient": {
+            "type": "text",
+            "value": "sample"
+          }
+        },
+        "registered": "2026-01-02T00:00:00Z",
+        "step": "pause"
+      },
+      "source": "runState"
+    },
+    {
+      "expectError": [
+        {
+          "code": "PIN",
+          "path": "/enrollment"
+        }
+      ],
+      "function": "observeWorkflowEffect",
+      "name": "observe refuses an intent pinned to another version of the workflow",
+      "request": {
+        "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "observations": [],
+        "step": "send"
+      },
+      "source": "baseProfileV2"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "deadline": {
+            "fractionalDigits": "",
+            "utcSeconds": "1767225605"
+          },
+          "resolutions": []
+        }
+      },
+      "function": "observeWorkflowEffect",
+      "name": "observe accepts the pin of the supplied version",
+      "request": {
+        "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "observations": [],
+        "step": "send"
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expectError": [
+        {
+          "code": "PIN",
+          "path": "/enrollment"
+        }
+      ],
+      "function": "observeWorkflowEffect",
+      "name": "observe refuses a pin whose digest is not the source digest",
+      "request": {
+        "at": "2026-01-01T00:00:00Z",
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "observations": [],
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "REQUEST",
+          "path": "/enrollment"
+        }
+      ],
+      "function": "observeWorkflowEffect",
+      "name": "observe requires the enrollment",
+      "request": {
+        "at": "2026-01-01T00:00:00Z",
+        "observations": [],
+        "step": "send"
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "deadline": {
+            "fractionalDigits": "",
+            "utcSeconds": "1775001601"
+          },
+          "kind": "registered",
+          "registration": {
+            "digest": "a94755e1cf1aa4f7da350bdf4864b17ca0ffa0adb39908a7adfe179f90750323",
+            "enrollment": {
+              "definitionDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
+              "id": "current",
+              "record": "record-a",
+              "sourceDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
+              "version": "1.0.0",
+              "workflow": "follow-up"
+            },
+            "format": "umf.workflow.wait-registration/1",
+            "key": {
+              "type": "integer",
+              "value": "42"
+            },
+            "ordinal": 10,
+            "previous": "2026-01-01T00:00:01Z",
+            "registered": "2026-01-02T00:00:00Z",
+            "step": "pause"
+          }
+        }
+      },
+      "function": "registerWorkflowWait",
+      "name": "register captures an integer key for an integer event",
+      "request": {
+        "enrollment": {
+          "id": "current",
+          "record": "record-a",
+          "sourceDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "entering": false,
+        "ordinal": 10,
+        "previous": "2026-01-01T00:00:01Z",
+        "record": {
+          "body": {
+            "type": "text",
+            "value": "first"
+          },
+          "recipient": {
+            "type": "text",
+            "value": "sample"
+          },
+          "ticket": {
+            "type": "integer",
+            "value": "42"
+          }
+        },
+        "registered": "2026-01-02T00:00:00Z",
+        "step": "pause"
+      },
+      "source": "integerKey"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "conflictingEventIds": [],
+          "deadline": {
+            "fractionalDigits": "",
+            "utcSeconds": "1775001601"
+          },
+          "decisions": [
+            {
+              "id": "first",
+              "next": "check",
+              "status": "event"
+            }
+          ]
+        }
+      },
+      "function": "resolveWorkflowWait",
+      "name": "an integer-keyed wait resolves on the matching integer event",
+      "request": {
+        "calls": [
+          {
+            "events": [
+              {
+                "at": "2026-01-03T00:00:00Z",
+                "enrollment": {
+                  "definitionDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
+                  "id": "current",
+                  "record": "record-a",
+                  "sourceDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "first",
+                "key": {
+                  "type": "integer",
+                  "value": "42"
+                },
+                "kind": "replied",
+                "ordinal": 11
+              }
+            ],
+            "watermark": "2026-01-03T00:00:00Z"
+          }
+        ],
+        "registration": {
+          "digest": "a94755e1cf1aa4f7da350bdf4864b17ca0ffa0adb39908a7adfe179f90750323",
+          "enrollment": {
+            "definitionDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
+            "id": "current",
+            "record": "record-a",
+            "sourceDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "format": "umf.workflow.wait-registration/1",
+          "key": {
+            "type": "integer",
+            "value": "42"
+          },
+          "ordinal": 10,
+          "previous": "2026-01-01T00:00:01Z",
+          "registered": "2026-01-02T00:00:00Z",
+          "step": "pause"
+        }
+      },
+      "source": "integerKey"
+    },
+    {
+      "expectError": [
+        {
+          "code": "KEY",
+          "path": "/registration/key"
+        }
+      ],
+      "function": "resolveWorkflowWait",
+      "name": "a stored key of the wrong type is refused against the declared event key type",
+      "request": {
+        "calls": [
+          {
+            "events": [
+              {
+                "at": "2026-01-03T00:00:00Z",
+                "enrollment": {
+                  "definitionDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
+                  "id": "current",
+                  "record": "record-a",
+                  "sourceDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "first",
+                "key": {
+                  "type": "integer",
+                  "value": "42"
+                },
+                "kind": "replied",
+                "ordinal": 11
+              }
+            ],
+            "watermark": "2026-01-03T00:00:00Z"
+          }
+        ],
+        "registration": {
+          "digest": "9e691e369d1151678e7b6240a4831ea45fb4c0ce58969570bfd1649cc514adc0",
+          "enrollment": {
+            "definitionDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
+            "id": "current",
+            "record": "record-a",
+            "sourceDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "format": "umf.workflow.wait-registration/1",
+          "key": {
+            "type": "text",
+            "value": "42"
+          },
+          "ordinal": 10,
+          "previous": "2026-01-01T00:00:01Z",
+          "registered": "2026-01-02T00:00:00Z",
+          "step": "pause"
+        }
+      },
+      "source": "integerKey"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "action": "mail.send",
+          "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "awaitMode": "accepted",
+          "body": {
+            "body": {
+              "type": "text",
+              "value": "first"
+            },
+            "recipient": {
+              "type": "text",
+              "value": "sample"
+            }
+          },
+          "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "dispatchDestination": null,
+          "durable": {
+            "action": "mail.send",
+            "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+            "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+            "format": "umf.workflow.intent/1",
+            "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
+          },
+          "effect": "sendMessage",
+          "idempotencyEnforcement": "ledger",
+          "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]",
+          "kind": "invocation"
+        }
+      },
+      "function": "prepareWorkflowEffect",
+      "name": "a pin may name its digest sourceDigest",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "entering": true,
+        "fresh": {
+          "blocked": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        "record": {
+          "body": {
+            "type": "text",
+            "value": "first"
+          },
+          "recipient": {
+            "type": "text",
+            "value": "sample"
+          }
+        },
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "action": "mail.send",
+          "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "awaitMode": "accepted",
+          "body": {
+            "body": {
+              "type": "text",
+              "value": "first"
+            },
+            "recipient": {
+              "type": "text",
+              "value": "sample"
+            }
+          },
+          "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "dispatchDestination": null,
+          "durable": {
+            "action": "mail.send",
+            "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+            "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+            "format": "umf.workflow.intent/1",
+            "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
+          },
+          "effect": "sendMessage",
+          "idempotencyEnforcement": "ledger",
+          "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]",
+          "kind": "invocation"
+        }
+      },
+      "function": "prepareWorkflowEffect",
+      "name": "a pin may carry both names when they agree",
+      "request": {
+        "enrollment": {
+          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "entering": true,
+        "fresh": {
+          "blocked": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        "record": {
+          "body": {
+            "type": "text",
+            "value": "first"
+          },
+          "recipient": {
+            "type": "text",
+            "value": "sample"
+          }
+        },
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "REQUEST",
+          "path": "/enrollment/definitionDigest"
+        }
+      ],
+      "function": "prepareWorkflowEffect",
+      "name": "a pin whose two digest names differ is refused",
+      "request": {
+        "enrollment": {
+          "definitionDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "entering": true,
+        "fresh": {
+          "blocked": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        "record": {
+          "body": {
+            "type": "text",
+            "value": "first"
+          },
+          "recipient": {
+            "type": "text",
+            "value": "sample"
+          }
+        },
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "REQUEST",
+          "path": "/enrollment/sourceDigest"
+        }
+      ],
+      "function": "prepareWorkflowEffect",
+      "name": "a pin needs a digest",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "entering": true,
+        "fresh": {
+          "blocked": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        "record": {
+          "body": {
+            "type": "text",
+            "value": "first"
+          },
+          "recipient": {
+            "type": "text",
+            "value": "sample"
+          }
+        },
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "PIN",
+          "path": "/enrollment"
+        }
+      ],
+      "function": "prepareWorkflowEffect",
+      "name": "a pin built from compile's definitionDigest (the lowered digest) is refused",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "0ac6acef4cf04a4f6f5e786d5441e10bd9da76b2dc51f6ef7f094eb70cb52ae0",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "entering": true,
+        "fresh": {
+          "blocked": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        "record": {
+          "body": {
+            "type": "text",
+            "value": "first"
+          },
+          "recipient": {
+            "type": "text",
+            "value": "sample"
+          }
+        },
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "admissions": [
+            {
+              "enrollment": {
+                "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                "id": "one",
+                "record": "record-a",
+                "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                "version": "1.0.0",
+                "workflow": "follow-up"
+              },
+              "kind": "admitted"
+            }
+          ],
+          "retainedVersions": [
+            {
+              "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+              "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      },
+      "function": "admitWorkflow",
+      "name": "admission reports the pinned digest under both names",
+      "request": {
+        "candidates": [
+          {
+            "enrollmentId": "one",
+            "record": "record-a"
+          }
+        ],
+        "history": [
+          {
+            "enrollment": {
+              "id": "old",
+              "record": "record-b",
+              "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+              "version": "1.0.0",
+              "workflow": "follow-up"
+            },
+            "terminalAt": null
+          }
+        ],
+        "now": "2026-01-01T00:00:00Z"
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "FORMAT",
+          "path": "/original/format"
+        }
+      ],
+      "function": "compareWorkflowEffect",
+      "name": "a stored intent in an unknown format is refused",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "entering": true,
+          "fresh": {
+            "blocked": {
+              "type": "boolean",
+              "value": false
+            }
+          },
+          "record": {
+            "body": {
+              "type": "text",
+              "value": "first"
+            },
+            "recipient": {
+              "type": "text",
+              "value": "sample"
+            }
+          },
+          "step": "send"
+        },
+        "original": {
+          "action": "mail.send",
+          "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/2",
+          "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "INTEGRITY",
+          "path": "/original/digest"
+        }
+      ],
+      "function": "compareWorkflowEffect",
+      "name": "a stored intent whose members changed under its digest is refused",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "entering": true,
+          "fresh": {
+            "blocked": {
+              "type": "boolean",
+              "value": false
+            }
+          },
+          "record": {
+            "body": {
+              "type": "text",
+              "value": "first"
+            },
+            "recipient": {
+              "type": "text",
+              "value": "sample"
+            }
+          },
+          "step": "send"
+        },
+        "original": {
+          "action": "mail.send",
+          "actionRevision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
+          "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "REQUEST",
+          "path": "/original/digest"
+        }
+      ],
+      "function": "compareWorkflowEffect",
+      "name": "a stored intent without its digest is refused",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "entering": true,
+          "fresh": {
+            "blocked": {
+              "type": "boolean",
+              "value": false
+            }
+          },
+          "record": {
+            "body": {
+              "type": "text",
+              "value": "first"
+            },
+            "recipient": {
+              "type": "text",
+              "value": "sample"
+            }
+          },
+          "step": "send"
+        },
+        "original": {
+          "action": "mail.send",
+          "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "format": "umf.workflow.intent/1",
+          "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "INTEGRITY",
+          "path": "/original/digest"
+        }
+      ],
+      "function": "compareWorkflowEffect",
+      "name": "a stored intent with a re-encoded identity is refused as tampered, not read as a new effect",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "entering": true,
+          "fresh": {
+            "blocked": {
+              "type": "boolean",
+              "value": false
+            }
+          },
+          "record": {
+            "body": {
+              "type": "text",
+              "value": "first"
+            },
+            "recipient": {
+              "type": "text",
+              "value": "sample"
+            }
+          },
+          "step": "send"
+        },
+        "original": {
+          "action": "mail.send",
+          "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
+          "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
+          "format": "umf.workflow.intent/1",
+          "identity": "[]"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "FORMAT",
+          "path": "/registration/format"
+        }
+      ],
+      "function": "resolveWorkflowWait",
+      "name": "a registration in an unknown format is refused",
+      "request": {
+        "calls": [
+          {
+            "events": [],
+            "watermark": "2026-01-03T00:00:00Z"
+          }
+        ],
+        "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
+          "enrollment": {
+            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "id": "current",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "format": "umf.workflow.wait-registration/2",
+          "key": {
+            "type": "text",
+            "value": "sample"
+          },
+          "ordinal": 10,
+          "previous": "2026-01-01T00:00:01Z",
+          "registered": "2026-01-02T00:00:00Z",
+          "step": "pause"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "INTEGRITY",
+          "path": "/registration/digest"
+        }
+      ],
+      "function": "resolveWorkflowWait",
+      "name": "a registration whose ordinal was changed is refused",
+      "request": {
+        "calls": [
+          {
+            "events": [],
+            "watermark": "2026-01-03T00:00:00Z"
+          }
+        ],
+        "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
+          "enrollment": {
+            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "id": "current",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "format": "umf.workflow.wait-registration/1",
+          "key": {
+            "type": "text",
+            "value": "sample"
+          },
+          "ordinal": 11,
+          "previous": "2026-01-01T00:00:01Z",
+          "registered": "2026-01-02T00:00:00Z",
+          "step": "pause"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "INTEGRITY",
+          "path": "/registration/digest"
+        }
+      ],
+      "function": "resolveWorkflowWait",
+      "name": "a registration whose registered instant was changed is refused",
+      "request": {
+        "calls": [
+          {
+            "events": [],
+            "watermark": "2026-01-03T00:00:00Z"
+          }
+        ],
+        "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
+          "enrollment": {
+            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "id": "current",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "format": "umf.workflow.wait-registration/1",
+          "key": {
+            "type": "text",
+            "value": "sample"
+          },
+          "ordinal": 10,
+          "previous": "2026-01-01T00:00:01Z",
+          "registered": "2026-01-02T00:00:01Z",
+          "step": "pause"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "REQUEST",
+          "path": "/registration/digest"
+        }
+      ],
+      "function": "resolveWorkflowWait",
+      "name": "a registration without its digest is refused",
+      "request": {
+        "calls": [
+          {
+            "events": [],
+            "watermark": "2026-01-03T00:00:00Z"
+          }
+        ],
+        "registration": {
+          "enrollment": {
+            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "id": "current",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "format": "umf.workflow.wait-registration/1",
+          "key": {
+            "type": "text",
+            "value": "sample"
+          },
+          "ordinal": 10,
+          "previous": "2026-01-01T00:00:01Z",
+          "registered": "2026-01-02T00:00:00Z",
+          "step": "pause"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "conflictingEventIds": [],
+          "deadline": {
+            "fractionalDigits": "",
+            "utcSeconds": "1775001601"
+          },
+          "decisions": [
+            {
+              "status": "pending"
+            }
+          ]
+        }
+      },
+      "function": "resolveWorkflowWait",
+      "name": "an untampered registration resolves",
+      "request": {
+        "calls": [
+          {
+            "events": [],
+            "watermark": "2026-01-03T00:00:00Z"
+          }
+        ],
+        "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
+          "enrollment": {
+            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "id": "current",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "format": "umf.workflow.wait-registration/1",
+          "key": {
+            "type": "text",
+            "value": "sample"
+          },
+          "ordinal": 10,
+          "previous": "2026-01-01T00:00:01Z",
+          "registered": "2026-01-02T00:00:00Z",
+          "step": "pause"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "digest": "41c586141253be5ca1964a7584bea8ca567037cd9a2dc6ccbda7a89db8b07af6",
+          "format": "umf.workflow.intervention/1",
+          "id": "stop-1@record-a",
+          "kind": "cancel",
+          "original": {
+            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "target": null
+        }
+      },
+      "function": "prepareWorkflowIntervention",
+      "name": "an intervention without a target is a cancel",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "id": "stop-1@record-a",
+        "queued": false
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "digest": "d96e3e8fcc53b857b260ddd800577cf512e06b9800fc39949d3d49684390b47f",
+          "format": "umf.workflow.intervention/1",
+          "id": "stop-1@record-a",
+          "kind": "repin",
+          "original": {
+            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "target": {
+            "definitionDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
+            "version": "2.0.0",
+            "workflow": "follow-up"
+          }
+        }
+      },
+      "function": "prepareWorkflowIntervention",
+      "name": "a queued enrollment may be repinned to another version of the workflow",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "id": "stop-1@record-a",
+        "queued": true,
+        "target": {
+          "profile": "umf.workflow/1",
+          "source": "{\n  \"profile\": \"umf.workflow/1\",\n  \"predicateProfile\": \"umf.workflow.predicates/1\",\n  \"id\": \"follow-up\",\n  \"version\": \"2.0.0\",\n  \"versionPolicy\": \"drain\",\n  \"inFlight\": \"reenroll\",\n  \"entry\": \"send\",\n  \"record\": [\n    {\n      \"id\": \"recipient\",\n      \"type\": \"text\",\n      \"optional\": false\n    },\n    {\n      \"id\": \"body\",\n      \"type\": \"text\",\n      \"optional\": false\n    },\n    {\n      \"id\": \"response\",\n      \"type\": \"text\",\n      \"optional\": true\n    }\n  ],\n  \"effectFacts\": [\n    {\n      \"id\": \"blocked\",\n      \"type\": \"boolean\",\n      \"optional\": false\n    }\n  ],\n  \"effects\": [\n    {\n      \"id\": \"sendMessage\",\n      \"binding\": {\n        \"kind\": \"external\",\n        \"profile\": \"umf.workflow.external-effect/1\",\n        \"action\": \"mail.send\",\n        \"revision\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      },\n      \"inputs\": [\n        {\n          \"id\": \"recipient\",\n          \"type\": \"text\",\n          \"optional\": false\n        },\n        {\n          \"id\": \"body\",\n          \"type\": \"text\",\n          \"optional\": false\n        }\n      ],\n      \"await\": \"accepted\",\n      \"timeout\": {\n        \"kind\": \"elapsed\",\n        \"text\": \"PT5S\"\n      },\n      \"retry\": {\n        \"class\": \"reconcile-first\",\n        \"maxRetries\": \"2\"\n      },\n      \"idempotency\": {\n        \"scope\": \"enrollment\",\n        \"enforcement\": \"ledger\",\n        \"parts\": [\n          {\n            \"source\": \"workflow\"\n          },\n          {\n            \"source\": \"record\"\n          },\n          {\n            \"source\": \"enrollment\"\n          },\n          {\n            \"source\": \"step\"\n          },\n          {\n            \"source\": \"effect\"\n          }\n        ]\n      },\n      \"outcomes\": [\n        {\n          \"id\": \"accepted\",\n          \"type\": \"text\",\n          \"class\": \"success\"\n        },\n        {\n          \"id\": \"rejected\",\n          \"type\": \"text\",\n          \"class\": \"definitive-failure\"\n        },\n        {\n          \"id\": \"unknown\",\n          \"type\": \"text\",\n          \"class\": \"unknown\"\n        },\n        {\n          \"id\": \"timeout\",\n          \"type\": \"text\",\n          \"class\": \"engine-timeout\"\n        }\n      ],\n      \"emits\": [\n        \"replied\",\n        \"hardBounce\"\n      ]\n    }\n  ],\n  \"events\": [\n    {\n      \"id\": \"replied\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"none\"\n      }\n    },\n    {\n      \"id\": \"hardBounce\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"suppresses\",\n        \"store\": \"account-suppression\"\n      }\n    },\n    {\n      \"id\": \"stop\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"suppresses\",\n        \"store\": \"account-suppression\"\n      }\n    }\n  ],\n  \"suppressionStores\": [\n    {\n      \"id\": \"account-suppression\",\n      \"scope\": \"account\",\n      \"keyType\": \"text\",\n      \"fact\": \"blocked\",\n      \"maxStaleness\": {\n        \"kind\": \"elapsed\",\n        \"text\": \"PT2S\"\n      }\n    }\n  ],\n  \"interventions\": {\n    \"idScope\": \"record\",\n    \"idFormat\": \"id@key\",\n    \"dispositions\": [\n      \"cancel\",\n      \"repin\"\n    ]\n  },\n  \"guards\": [\n    {\n      \"scope\": \"effect\",\n      \"when\": {\n        \"op\": \"eq\",\n        \"terms\": [\n          {\n            \"kind\": \"field\",\n            \"id\": \"blocked\"\n          },\n          {\n            \"kind\": \"literal\",\n            \"type\": \"boolean\",\n            \"value\": true\n          }\n        ]\n      },\n      \"exit\": \"suppressed\"\n    }\n  ],\n  \"steps\": [\n    {\n      \"id\": \"send\",\n      \"kind\": \"effect\",\n      \"effect\": \"sendMessage\",\n      \"input\": [\n        {\n          \"parameter\": \"recipient\",\n          \"field\": \"recipient\"\n        },\n        {\n          \"parameter\": \"body\",\n          \"field\": \"body\"\n        }\n      ],\n      \"routes\": [\n        {\n          \"outcome\": \"accepted\",\n          \"next\": \"pause\"\n        },\n        {\n          \"outcome\": \"rejected\",\n          \"next\": \"failed\"\n        },\n        {\n          \"outcome\": \"unknown\",\n          \"next\": \"held\"\n        },\n        {\n          \"outcome\": \"timeout\",\n          \"next\": \"held\"\n        }\n      ]\n    },\n    {\n      \"id\": \"pause\",\n      \"kind\": \"wait\",\n      \"timeout\": \"check\",\n      \"until\": \"2026-05-01T00:00:00Z\"\n    },\n    {\n      \"id\": \"check\",\n      \"kind\": \"branch\",\n      \"cases\": [\n        {\n          \"next\": \"complete\",\n          \"when\": {\n            \"op\": \"and\",\n            \"clauses\": [\n              {\n                \"op\": \"present\",\n                \"field\": \"response\"\n              },\n              {\n                \"op\": \"eq\",\n                \"terms\": [\n                  {\n                    \"kind\": \"field\",\n                    \"id\": \"response\"\n                  },\n                  {\n                    \"kind\": \"literal\",\n                    \"type\": \"text\",\n                    \"value\": \"yes\"\n                  }\n                ]\n              }\n            ]\n          }\n        }\n      ],\n      \"else\": \"held\"\n    },\n    {\n      \"id\": \"complete\",\n      \"kind\": \"exit\",\n      \"disposition\": \"complete\"\n    },\n    {\n      \"id\": \"held\",\n      \"kind\": \"exit\",\n      \"disposition\": \"failed\"\n    },\n    {\n      \"id\": \"failed\",\n      \"kind\": \"exit\",\n      \"disposition\": \"failed\"\n    },\n    {\n      \"id\": \"suppressed\",\n      \"kind\": \"exit\",\n      \"disposition\": \"suppressed\"\n    }\n  ]\n}\n"
+        }
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expectError": [
+        {
+          "code": "INTERVENTION",
+          "path": "/target"
+        }
+      ],
+      "function": "prepareWorkflowIntervention",
+      "name": "a started enrollment may not be repinned",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "id": "stop-1@record-a",
+        "queued": false,
+        "target": {
+          "profile": "umf.workflow/1",
+          "source": "{\n  \"profile\": \"umf.workflow/1\",\n  \"predicateProfile\": \"umf.workflow.predicates/1\",\n  \"id\": \"follow-up\",\n  \"version\": \"2.0.0\",\n  \"versionPolicy\": \"drain\",\n  \"inFlight\": \"reenroll\",\n  \"entry\": \"send\",\n  \"record\": [\n    {\n      \"id\": \"recipient\",\n      \"type\": \"text\",\n      \"optional\": false\n    },\n    {\n      \"id\": \"body\",\n      \"type\": \"text\",\n      \"optional\": false\n    },\n    {\n      \"id\": \"response\",\n      \"type\": \"text\",\n      \"optional\": true\n    }\n  ],\n  \"effectFacts\": [\n    {\n      \"id\": \"blocked\",\n      \"type\": \"boolean\",\n      \"optional\": false\n    }\n  ],\n  \"effects\": [\n    {\n      \"id\": \"sendMessage\",\n      \"binding\": {\n        \"kind\": \"external\",\n        \"profile\": \"umf.workflow.external-effect/1\",\n        \"action\": \"mail.send\",\n        \"revision\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      },\n      \"inputs\": [\n        {\n          \"id\": \"recipient\",\n          \"type\": \"text\",\n          \"optional\": false\n        },\n        {\n          \"id\": \"body\",\n          \"type\": \"text\",\n          \"optional\": false\n        }\n      ],\n      \"await\": \"accepted\",\n      \"timeout\": {\n        \"kind\": \"elapsed\",\n        \"text\": \"PT5S\"\n      },\n      \"retry\": {\n        \"class\": \"reconcile-first\",\n        \"maxRetries\": \"2\"\n      },\n      \"idempotency\": {\n        \"scope\": \"enrollment\",\n        \"enforcement\": \"ledger\",\n        \"parts\": [\n          {\n            \"source\": \"workflow\"\n          },\n          {\n            \"source\": \"record\"\n          },\n          {\n            \"source\": \"enrollment\"\n          },\n          {\n            \"source\": \"step\"\n          },\n          {\n            \"source\": \"effect\"\n          }\n        ]\n      },\n      \"outcomes\": [\n        {\n          \"id\": \"accepted\",\n          \"type\": \"text\",\n          \"class\": \"success\"\n        },\n        {\n          \"id\": \"rejected\",\n          \"type\": \"text\",\n          \"class\": \"definitive-failure\"\n        },\n        {\n          \"id\": \"unknown\",\n          \"type\": \"text\",\n          \"class\": \"unknown\"\n        },\n        {\n          \"id\": \"timeout\",\n          \"type\": \"text\",\n          \"class\": \"engine-timeout\"\n        }\n      ],\n      \"emits\": [\n        \"replied\",\n        \"hardBounce\"\n      ]\n    }\n  ],\n  \"events\": [\n    {\n      \"id\": \"replied\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"none\"\n      }\n    },\n    {\n      \"id\": \"hardBounce\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"suppresses\",\n        \"store\": \"account-suppression\"\n      }\n    },\n    {\n      \"id\": \"stop\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"suppresses\",\n        \"store\": \"account-suppression\"\n      }\n    }\n  ],\n  \"suppressionStores\": [\n    {\n      \"id\": \"account-suppression\",\n      \"scope\": \"account\",\n      \"keyType\": \"text\",\n      \"fact\": \"blocked\",\n      \"maxStaleness\": {\n        \"kind\": \"elapsed\",\n        \"text\": \"PT2S\"\n      }\n    }\n  ],\n  \"interventions\": {\n    \"idScope\": \"record\",\n    \"idFormat\": \"id@key\",\n    \"dispositions\": [\n      \"cancel\",\n      \"repin\"\n    ]\n  },\n  \"guards\": [\n    {\n      \"scope\": \"effect\",\n      \"when\": {\n        \"op\": \"eq\",\n        \"terms\": [\n          {\n            \"kind\": \"field\",\n            \"id\": \"blocked\"\n          },\n          {\n            \"kind\": \"literal\",\n            \"type\": \"boolean\",\n            \"value\": true\n          }\n        ]\n      },\n      \"exit\": \"suppressed\"\n    }\n  ],\n  \"steps\": [\n    {\n      \"id\": \"send\",\n      \"kind\": \"effect\",\n      \"effect\": \"sendMessage\",\n      \"input\": [\n        {\n          \"parameter\": \"recipient\",\n          \"field\": \"recipient\"\n        },\n        {\n          \"parameter\": \"body\",\n          \"field\": \"body\"\n        }\n      ],\n      \"routes\": [\n        {\n          \"outcome\": \"accepted\",\n          \"next\": \"pause\"\n        },\n        {\n          \"outcome\": \"rejected\",\n          \"next\": \"failed\"\n        },\n        {\n          \"outcome\": \"unknown\",\n          \"next\": \"held\"\n        },\n        {\n          \"outcome\": \"timeout\",\n          \"next\": \"held\"\n        }\n      ]\n    },\n    {\n      \"id\": \"pause\",\n      \"kind\": \"wait\",\n      \"timeout\": \"check\",\n      \"until\": \"2026-05-01T00:00:00Z\"\n    },\n    {\n      \"id\": \"check\",\n      \"kind\": \"branch\",\n      \"cases\": [\n        {\n          \"next\": \"complete\",\n          \"when\": {\n            \"op\": \"and\",\n            \"clauses\": [\n              {\n                \"op\": \"present\",\n                \"field\": \"response\"\n              },\n              {\n                \"op\": \"eq\",\n                \"terms\": [\n                  {\n                    \"kind\": \"field\",\n                    \"id\": \"response\"\n                  },\n                  {\n                    \"kind\": \"literal\",\n                    \"type\": \"text\",\n                    \"value\": \"yes\"\n                  }\n                ]\n              }\n            ]\n          }\n        }\n      ],\n      \"else\": \"held\"\n    },\n    {\n      \"id\": \"complete\",\n      \"kind\": \"exit\",\n      \"disposition\": \"complete\"\n    },\n    {\n      \"id\": \"held\",\n      \"kind\": \"exit\",\n      \"disposition\": \"failed\"\n    },\n    {\n      \"id\": \"failed\",\n      \"kind\": \"exit\",\n      \"disposition\": \"failed\"\n    },\n    {\n      \"id\": \"suppressed\",\n      \"kind\": \"exit\",\n      \"disposition\": \"suppressed\"\n    }\n  ]\n}\n"
+        }
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expectError": [
+        {
+          "code": "INTERVENTION",
+          "path": "/target"
+        }
+      ],
+      "function": "prepareWorkflowIntervention",
+      "name": "a repin to the same version is refused",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "id": "stop-1@record-a",
+        "queued": true,
+        "target": {
+          "profile": "umf.workflow/1",
+          "source": "{\n  \"profile\": \"umf.workflow/1\",\n  \"predicateProfile\": \"umf.workflow.predicates/1\",\n  \"id\": \"follow-up\",\n  \"version\": \"1.0.0\",\n  \"versionPolicy\": \"drain\",\n  \"inFlight\": \"bounce\",\n  \"entry\": \"send\",\n  \"record\": [\n    {\n      \"id\": \"recipient\",\n      \"type\": \"text\",\n      \"optional\": false\n    },\n    {\n      \"id\": \"body\",\n      \"type\": \"text\",\n      \"optional\": false\n    },\n    {\n      \"id\": \"response\",\n      \"type\": \"text\",\n      \"optional\": true\n    }\n  ],\n  \"effectFacts\": [\n    {\n      \"id\": \"blocked\",\n      \"type\": \"boolean\",\n      \"optional\": false\n    }\n  ],\n  \"effects\": [\n    {\n      \"id\": \"sendMessage\",\n      \"binding\": {\n        \"kind\": \"external\",\n        \"profile\": \"umf.workflow.external-effect/1\",\n        \"action\": \"mail.send\",\n        \"revision\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      },\n      \"inputs\": [\n        {\n          \"id\": \"recipient\",\n          \"type\": \"text\",\n          \"optional\": false\n        },\n        {\n          \"id\": \"body\",\n          \"type\": \"text\",\n          \"optional\": false\n        }\n      ],\n      \"await\": \"accepted\",\n      \"timeout\": {\n        \"kind\": \"elapsed\",\n        \"text\": \"PT5S\"\n      },\n      \"retry\": {\n        \"class\": \"reconcile-first\",\n        \"maxRetries\": \"2\"\n      },\n      \"idempotency\": {\n        \"scope\": \"enrollment\",\n        \"enforcement\": \"ledger\",\n        \"parts\": [\n          {\n            \"source\": \"workflow\"\n          },\n          {\n            \"source\": \"record\"\n          },\n          {\n            \"source\": \"enrollment\"\n          },\n          {\n            \"source\": \"step\"\n          },\n          {\n            \"source\": \"effect\"\n          }\n        ]\n      },\n      \"outcomes\": [\n        {\n          \"id\": \"accepted\",\n          \"type\": \"text\",\n          \"class\": \"success\"\n        },\n        {\n          \"id\": \"rejected\",\n          \"type\": \"text\",\n          \"class\": \"definitive-failure\"\n        },\n        {\n          \"id\": \"unknown\",\n          \"type\": \"text\",\n          \"class\": \"unknown\"\n        },\n        {\n          \"id\": \"timeout\",\n          \"type\": \"text\",\n          \"class\": \"engine-timeout\"\n        }\n      ],\n      \"emits\": [\n        \"replied\",\n        \"hardBounce\"\n      ]\n    }\n  ],\n  \"events\": [\n    {\n      \"id\": \"replied\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"none\"\n      }\n    },\n    {\n      \"id\": \"hardBounce\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"suppresses\",\n        \"store\": \"account-suppression\"\n      }\n    },\n    {\n      \"id\": \"stop\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"suppresses\",\n        \"store\": \"account-suppression\"\n      }\n    }\n  ],\n  \"suppressionStores\": [\n    {\n      \"id\": \"account-suppression\",\n      \"scope\": \"account\",\n      \"keyType\": \"text\",\n      \"fact\": \"blocked\",\n      \"maxStaleness\": {\n        \"kind\": \"elapsed\",\n        \"text\": \"PT2S\"\n      }\n    }\n  ],\n  \"interventions\": {\n    \"idScope\": \"record\",\n    \"idFormat\": \"id@key\",\n    \"dispositions\": [\n      \"cancel\",\n      \"repin\"\n    ]\n  },\n  \"guards\": [\n    {\n      \"scope\": \"effect\",\n      \"when\": {\n        \"op\": \"eq\",\n        \"terms\": [\n          {\n            \"kind\": \"field\",\n            \"id\": \"blocked\"\n          },\n          {\n            \"kind\": \"literal\",\n            \"type\": \"boolean\",\n            \"value\": true\n          }\n        ]\n      },\n      \"exit\": \"suppressed\"\n    }\n  ],\n  \"steps\": [\n    {\n      \"id\": \"send\",\n      \"kind\": \"effect\",\n      \"effect\": \"sendMessage\",\n      \"input\": [\n        {\n          \"parameter\": \"recipient\",\n          \"field\": \"recipient\"\n        },\n        {\n          \"parameter\": \"body\",\n          \"field\": \"body\"\n        }\n      ],\n      \"routes\": [\n        {\n          \"outcome\": \"accepted\",\n          \"next\": \"pause\"\n        },\n        {\n          \"outcome\": \"rejected\",\n          \"next\": \"failed\"\n        },\n        {\n          \"outcome\": \"unknown\",\n          \"next\": \"held\"\n        },\n        {\n          \"outcome\": \"timeout\",\n          \"next\": \"held\"\n        }\n      ]\n    },\n    {\n      \"id\": \"pause\",\n      \"kind\": \"wait\",\n      \"timeout\": \"check\",\n      \"until\": \"2026-05-01T00:00:00Z\"\n    },\n    {\n      \"id\": \"check\",\n      \"kind\": \"branch\",\n      \"cases\": [\n        {\n          \"next\": \"complete\",\n          \"when\": {\n            \"op\": \"and\",\n            \"clauses\": [\n              {\n                \"op\": \"present\",\n                \"field\": \"response\"\n              },\n              {\n                \"op\": \"eq\",\n                \"terms\": [\n                  {\n                    \"kind\": \"field\",\n                    \"id\": \"response\"\n                  },\n                  {\n                    \"kind\": \"literal\",\n                    \"type\": \"text\",\n                    \"value\": \"yes\"\n                  }\n                ]\n              }\n            ]\n          }\n        }\n      ],\n      \"else\": \"held\"\n    },\n    {\n      \"id\": \"complete\",\n      \"kind\": \"exit\",\n      \"disposition\": \"complete\"\n    },\n    {\n      \"id\": \"held\",\n      \"kind\": \"exit\",\n      \"disposition\": \"failed\"\n    },\n    {\n      \"id\": \"failed\",\n      \"kind\": \"exit\",\n      \"disposition\": \"failed\"\n    },\n    {\n      \"id\": \"suppressed\",\n      \"kind\": \"exit\",\n      \"disposition\": \"suppressed\"\n    }\n  ]\n}\n"
+        }
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expectError": [
+        {
+          "code": "INTERVENTION",
+          "path": "/id"
+        }
+      ],
+      "function": "prepareWorkflowIntervention",
+      "name": "an intervention id must end with the enrollment's record key",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "id": "stop-1@record-b",
+        "queued": false
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expectError": [
+        {
+          "code": "INTERVENTION",
+          "path": "/id"
+        }
+      ],
+      "function": "prepareWorkflowIntervention",
+      "name": "an intervention id needs a name before the key",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "id": "@record-a",
+        "queued": false
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expectError": [
+        {
+          "code": "PIN",
+          "path": "/enrollment"
+        }
+      ],
+      "function": "prepareWorkflowIntervention",
+      "name": "an intervention for an enrollment pinned elsewhere is refused",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "id": "stop-1@record-a",
+        "queued": false
+      },
+      "source": "baseProfileV2"
+    },
+    {
+      "expectError": [
+        {
+          "code": "PROFILE",
+          "path": "/target/source"
+        }
+      ],
+      "function": "prepareWorkflowIntervention",
+      "name": "a repin target that does not compile is reported at the target source",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "id": "stop-1@record-a",
+        "queued": true,
+        "target": {
+          "profile": "umf.workflow.correlated/1",
+          "source": "{\n  \"profile\": \"umf.workflow/1\",\n  \"predicateProfile\": \"umf.workflow.predicates/1\",\n  \"id\": \"follow-up\",\n  \"version\": \"2.0.0\",\n  \"versionPolicy\": \"drain\",\n  \"inFlight\": \"reenroll\",\n  \"entry\": \"send\",\n  \"record\": [\n    {\n      \"id\": \"recipient\",\n      \"type\": \"text\",\n      \"optional\": false\n    },\n    {\n      \"id\": \"body\",\n      \"type\": \"text\",\n      \"optional\": false\n    },\n    {\n      \"id\": \"response\",\n      \"type\": \"text\",\n      \"optional\": true\n    }\n  ],\n  \"effectFacts\": [\n    {\n      \"id\": \"blocked\",\n      \"type\": \"boolean\",\n      \"optional\": false\n    }\n  ],\n  \"effects\": [\n    {\n      \"id\": \"sendMessage\",\n      \"binding\": {\n        \"kind\": \"external\",\n        \"profile\": \"umf.workflow.external-effect/1\",\n        \"action\": \"mail.send\",\n        \"revision\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      },\n      \"inputs\": [\n        {\n          \"id\": \"recipient\",\n          \"type\": \"text\",\n          \"optional\": false\n        },\n        {\n          \"id\": \"body\",\n          \"type\": \"text\",\n          \"optional\": false\n        }\n      ],\n      \"await\": \"accepted\",\n      \"timeout\": {\n        \"kind\": \"elapsed\",\n        \"text\": \"PT5S\"\n      },\n      \"retry\": {\n        \"class\": \"reconcile-first\",\n        \"maxRetries\": \"2\"\n      },\n      \"idempotency\": {\n        \"scope\": \"enrollment\",\n        \"enforcement\": \"ledger\",\n        \"parts\": [\n          {\n            \"source\": \"workflow\"\n          },\n          {\n            \"source\": \"record\"\n          },\n          {\n            \"source\": \"enrollment\"\n          },\n          {\n            \"source\": \"step\"\n          },\n          {\n            \"source\": \"effect\"\n          }\n        ]\n      },\n      \"outcomes\": [\n        {\n          \"id\": \"accepted\",\n          \"type\": \"text\",\n          \"class\": \"success\"\n        },\n        {\n          \"id\": \"rejected\",\n          \"type\": \"text\",\n          \"class\": \"definitive-failure\"\n        },\n        {\n          \"id\": \"unknown\",\n          \"type\": \"text\",\n          \"class\": \"unknown\"\n        },\n        {\n          \"id\": \"timeout\",\n          \"type\": \"text\",\n          \"class\": \"engine-timeout\"\n        }\n      ],\n      \"emits\": [\n        \"replied\",\n        \"hardBounce\"\n      ]\n    }\n  ],\n  \"events\": [\n    {\n      \"id\": \"replied\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"none\"\n      }\n    },\n    {\n      \"id\": \"hardBounce\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"suppresses\",\n        \"store\": \"account-suppression\"\n      }\n    },\n    {\n      \"id\": \"stop\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"suppresses\",\n        \"store\": \"account-suppression\"\n      }\n    }\n  ],\n  \"suppressionStores\": [\n    {\n      \"id\": \"account-suppression\",\n      \"scope\": \"account\",\n      \"keyType\": \"text\",\n      \"fact\": \"blocked\",\n      \"maxStaleness\": {\n        \"kind\": \"elapsed\",\n        \"text\": \"PT2S\"\n      }\n    }\n  ],\n  \"interventions\": {\n    \"idScope\": \"record\",\n    \"idFormat\": \"id@key\",\n    \"dispositions\": [\n      \"cancel\",\n      \"repin\"\n    ]\n  },\n  \"guards\": [\n    {\n      \"scope\": \"effect\",\n      \"when\": {\n        \"op\": \"eq\",\n        \"terms\": [\n          {\n            \"kind\": \"field\",\n            \"id\": \"blocked\"\n          },\n          {\n            \"kind\": \"literal\",\n            \"type\": \"boolean\",\n            \"value\": true\n          }\n        ]\n      },\n      \"exit\": \"suppressed\"\n    }\n  ],\n  \"steps\": [\n    {\n      \"id\": \"send\",\n      \"kind\": \"effect\",\n      \"effect\": \"sendMessage\",\n      \"input\": [\n        {\n          \"parameter\": \"recipient\",\n          \"field\": \"recipient\"\n        },\n        {\n          \"parameter\": \"body\",\n          \"field\": \"body\"\n        }\n      ],\n      \"routes\": [\n        {\n          \"outcome\": \"accepted\",\n          \"next\": \"pause\"\n        },\n        {\n          \"outcome\": \"rejected\",\n          \"next\": \"failed\"\n        },\n        {\n          \"outcome\": \"unknown\",\n          \"next\": \"held\"\n        },\n        {\n          \"outcome\": \"timeout\",\n          \"next\": \"held\"\n        }\n      ]\n    },\n    {\n      \"id\": \"pause\",\n      \"kind\": \"wait\",\n      \"timeout\": \"check\",\n      \"until\": \"2026-05-01T00:00:00Z\"\n    },\n    {\n      \"id\": \"check\",\n      \"kind\": \"branch\",\n      \"cases\": [\n        {\n          \"next\": \"complete\",\n          \"when\": {\n            \"op\": \"and\",\n            \"clauses\": [\n              {\n                \"op\": \"present\",\n                \"field\": \"response\"\n              },\n              {\n                \"op\": \"eq\",\n                \"terms\": [\n                  {\n                    \"kind\": \"field\",\n                    \"id\": \"response\"\n                  },\n                  {\n                    \"kind\": \"literal\",\n                    \"type\": \"text\",\n                    \"value\": \"yes\"\n                  }\n                ]\n              }\n            ]\n          }\n        }\n      ],\n      \"else\": \"held\"\n    },\n    {\n      \"id\": \"complete\",\n      \"kind\": \"exit\",\n      \"disposition\": \"complete\"\n    },\n    {\n      \"id\": \"held\",\n      \"kind\": \"exit\",\n      \"disposition\": \"failed\"\n    },\n    {\n      \"id\": \"failed\",\n      \"kind\": \"exit\",\n      \"disposition\": \"failed\"\n    },\n    {\n      \"id\": \"suppressed\",\n      \"kind\": \"exit\",\n      \"disposition\": \"suppressed\"\n    }\n  ]\n}\n"
+        }
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expectError": [
+        {
+          "code": "REQUEST",
+          "path": "/queue"
+        }
+      ],
+      "function": "prepareWorkflowIntervention",
+      "name": "an intervention request is closed",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "id": "stop-1@record-a",
+        "queue": true,
+        "queued": false
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expectError": [
+        {
+          "code": "REQUEST",
+          "path": "/queued"
+        }
+      ],
+      "function": "prepareWorkflowIntervention",
+      "name": "an intervention needs the queued flag",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "id": "stop-1@record-a"
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "replay": "sameBody"
+        }
+      },
+      "function": "compareWorkflowIntervention",
+      "name": "replaying the same cancel is idempotent",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "id": "stop-1@record-a",
+          "queued": false
+        },
+        "original": {
+          "digest": "41c586141253be5ca1964a7584bea8ca567037cd9a2dc6ccbda7a89db8b07af6",
+          "format": "umf.workflow.intervention/1",
+          "id": "stop-1@record-a",
+          "kind": "cancel",
+          "original": {
+            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "target": null
+        }
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "replay": "sameBody"
+        }
+      },
+      "function": "compareWorkflowIntervention",
+      "name": "replaying the same repin is idempotent",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "id": "stop-1@record-a",
+          "queued": true,
+          "target": {
+            "profile": "umf.workflow/1",
+            "source": "{\n  \"profile\": \"umf.workflow/1\",\n  \"predicateProfile\": \"umf.workflow.predicates/1\",\n  \"id\": \"follow-up\",\n  \"version\": \"2.0.0\",\n  \"versionPolicy\": \"drain\",\n  \"inFlight\": \"reenroll\",\n  \"entry\": \"send\",\n  \"record\": [\n    {\n      \"id\": \"recipient\",\n      \"type\": \"text\",\n      \"optional\": false\n    },\n    {\n      \"id\": \"body\",\n      \"type\": \"text\",\n      \"optional\": false\n    },\n    {\n      \"id\": \"response\",\n      \"type\": \"text\",\n      \"optional\": true\n    }\n  ],\n  \"effectFacts\": [\n    {\n      \"id\": \"blocked\",\n      \"type\": \"boolean\",\n      \"optional\": false\n    }\n  ],\n  \"effects\": [\n    {\n      \"id\": \"sendMessage\",\n      \"binding\": {\n        \"kind\": \"external\",\n        \"profile\": \"umf.workflow.external-effect/1\",\n        \"action\": \"mail.send\",\n        \"revision\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      },\n      \"inputs\": [\n        {\n          \"id\": \"recipient\",\n          \"type\": \"text\",\n          \"optional\": false\n        },\n        {\n          \"id\": \"body\",\n          \"type\": \"text\",\n          \"optional\": false\n        }\n      ],\n      \"await\": \"accepted\",\n      \"timeout\": {\n        \"kind\": \"elapsed\",\n        \"text\": \"PT5S\"\n      },\n      \"retry\": {\n        \"class\": \"reconcile-first\",\n        \"maxRetries\": \"2\"\n      },\n      \"idempotency\": {\n        \"scope\": \"enrollment\",\n        \"enforcement\": \"ledger\",\n        \"parts\": [\n          {\n            \"source\": \"workflow\"\n          },\n          {\n            \"source\": \"record\"\n          },\n          {\n            \"source\": \"enrollment\"\n          },\n          {\n            \"source\": \"step\"\n          },\n          {\n            \"source\": \"effect\"\n          }\n        ]\n      },\n      \"outcomes\": [\n        {\n          \"id\": \"accepted\",\n          \"type\": \"text\",\n          \"class\": \"success\"\n        },\n        {\n          \"id\": \"rejected\",\n          \"type\": \"text\",\n          \"class\": \"definitive-failure\"\n        },\n        {\n          \"id\": \"unknown\",\n          \"type\": \"text\",\n          \"class\": \"unknown\"\n        },\n        {\n          \"id\": \"timeout\",\n          \"type\": \"text\",\n          \"class\": \"engine-timeout\"\n        }\n      ],\n      \"emits\": [\n        \"replied\",\n        \"hardBounce\"\n      ]\n    }\n  ],\n  \"events\": [\n    {\n      \"id\": \"replied\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"none\"\n      }\n    },\n    {\n      \"id\": \"hardBounce\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"suppresses\",\n        \"store\": \"account-suppression\"\n      }\n    },\n    {\n      \"id\": \"stop\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"suppresses\",\n        \"store\": \"account-suppression\"\n      }\n    }\n  ],\n  \"suppressionStores\": [\n    {\n      \"id\": \"account-suppression\",\n      \"scope\": \"account\",\n      \"keyType\": \"text\",\n      \"fact\": \"blocked\",\n      \"maxStaleness\": {\n        \"kind\": \"elapsed\",\n        \"text\": \"PT2S\"\n      }\n    }\n  ],\n  \"interventions\": {\n    \"idScope\": \"record\",\n    \"idFormat\": \"id@key\",\n    \"dispositions\": [\n      \"cancel\",\n      \"repin\"\n    ]\n  },\n  \"guards\": [\n    {\n      \"scope\": \"effect\",\n      \"when\": {\n        \"op\": \"eq\",\n        \"terms\": [\n          {\n            \"kind\": \"field\",\n            \"id\": \"blocked\"\n          },\n          {\n            \"kind\": \"literal\",\n            \"type\": \"boolean\",\n            \"value\": true\n          }\n        ]\n      },\n      \"exit\": \"suppressed\"\n    }\n  ],\n  \"steps\": [\n    {\n      \"id\": \"send\",\n      \"kind\": \"effect\",\n      \"effect\": \"sendMessage\",\n      \"input\": [\n        {\n          \"parameter\": \"recipient\",\n          \"field\": \"recipient\"\n        },\n        {\n          \"parameter\": \"body\",\n          \"field\": \"body\"\n        }\n      ],\n      \"routes\": [\n        {\n          \"outcome\": \"accepted\",\n          \"next\": \"pause\"\n        },\n        {\n          \"outcome\": \"rejected\",\n          \"next\": \"failed\"\n        },\n        {\n          \"outcome\": \"unknown\",\n          \"next\": \"held\"\n        },\n        {\n          \"outcome\": \"timeout\",\n          \"next\": \"held\"\n        }\n      ]\n    },\n    {\n      \"id\": \"pause\",\n      \"kind\": \"wait\",\n      \"timeout\": \"check\",\n      \"until\": \"2026-05-01T00:00:00Z\"\n    },\n    {\n      \"id\": \"check\",\n      \"kind\": \"branch\",\n      \"cases\": [\n        {\n          \"next\": \"complete\",\n          \"when\": {\n            \"op\": \"and\",\n            \"clauses\": [\n              {\n                \"op\": \"present\",\n                \"field\": \"response\"\n              },\n              {\n                \"op\": \"eq\",\n                \"terms\": [\n                  {\n                    \"kind\": \"field\",\n                    \"id\": \"response\"\n                  },\n                  {\n                    \"kind\": \"literal\",\n                    \"type\": \"text\",\n                    \"value\": \"yes\"\n                  }\n                ]\n              }\n            ]\n          }\n        }\n      ],\n      \"else\": \"held\"\n    },\n    {\n      \"id\": \"complete\",\n      \"kind\": \"exit\",\n      \"disposition\": \"complete\"\n    },\n    {\n      \"id\": \"held\",\n      \"kind\": \"exit\",\n      \"disposition\": \"failed\"\n    },\n    {\n      \"id\": \"failed\",\n      \"kind\": \"exit\",\n      \"disposition\": \"failed\"\n    },\n    {\n      \"id\": \"suppressed\",\n      \"kind\": \"exit\",\n      \"disposition\": \"suppressed\"\n    }\n  ]\n}\n"
+          }
+        },
+        "original": {
+          "digest": "d96e3e8fcc53b857b260ddd800577cf512e06b9800fc39949d3d49684390b47f",
+          "format": "umf.workflow.intervention/1",
+          "id": "stop-1@record-a",
+          "kind": "repin",
+          "original": {
+            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "target": {
+            "definitionDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
+            "version": "2.0.0",
+            "workflow": "follow-up"
+          }
+        }
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "replay": "conflictingBody"
+        }
+      },
+      "function": "compareWorkflowIntervention",
+      "name": "the same intervention id with another disposition conflicts",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "id": "stop-1@record-a",
+          "queued": true,
+          "target": {
+            "profile": "umf.workflow/1",
+            "source": "{\n  \"profile\": \"umf.workflow/1\",\n  \"predicateProfile\": \"umf.workflow.predicates/1\",\n  \"id\": \"follow-up\",\n  \"version\": \"2.0.0\",\n  \"versionPolicy\": \"drain\",\n  \"inFlight\": \"reenroll\",\n  \"entry\": \"send\",\n  \"record\": [\n    {\n      \"id\": \"recipient\",\n      \"type\": \"text\",\n      \"optional\": false\n    },\n    {\n      \"id\": \"body\",\n      \"type\": \"text\",\n      \"optional\": false\n    },\n    {\n      \"id\": \"response\",\n      \"type\": \"text\",\n      \"optional\": true\n    }\n  ],\n  \"effectFacts\": [\n    {\n      \"id\": \"blocked\",\n      \"type\": \"boolean\",\n      \"optional\": false\n    }\n  ],\n  \"effects\": [\n    {\n      \"id\": \"sendMessage\",\n      \"binding\": {\n        \"kind\": \"external\",\n        \"profile\": \"umf.workflow.external-effect/1\",\n        \"action\": \"mail.send\",\n        \"revision\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      },\n      \"inputs\": [\n        {\n          \"id\": \"recipient\",\n          \"type\": \"text\",\n          \"optional\": false\n        },\n        {\n          \"id\": \"body\",\n          \"type\": \"text\",\n          \"optional\": false\n        }\n      ],\n      \"await\": \"accepted\",\n      \"timeout\": {\n        \"kind\": \"elapsed\",\n        \"text\": \"PT5S\"\n      },\n      \"retry\": {\n        \"class\": \"reconcile-first\",\n        \"maxRetries\": \"2\"\n      },\n      \"idempotency\": {\n        \"scope\": \"enrollment\",\n        \"enforcement\": \"ledger\",\n        \"parts\": [\n          {\n            \"source\": \"workflow\"\n          },\n          {\n            \"source\": \"record\"\n          },\n          {\n            \"source\": \"enrollment\"\n          },\n          {\n            \"source\": \"step\"\n          },\n          {\n            \"source\": \"effect\"\n          }\n        ]\n      },\n      \"outcomes\": [\n        {\n          \"id\": \"accepted\",\n          \"type\": \"text\",\n          \"class\": \"success\"\n        },\n        {\n          \"id\": \"rejected\",\n          \"type\": \"text\",\n          \"class\": \"definitive-failure\"\n        },\n        {\n          \"id\": \"unknown\",\n          \"type\": \"text\",\n          \"class\": \"unknown\"\n        },\n        {\n          \"id\": \"timeout\",\n          \"type\": \"text\",\n          \"class\": \"engine-timeout\"\n        }\n      ],\n      \"emits\": [\n        \"replied\",\n        \"hardBounce\"\n      ]\n    }\n  ],\n  \"events\": [\n    {\n      \"id\": \"replied\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"none\"\n      }\n    },\n    {\n      \"id\": \"hardBounce\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"suppresses\",\n        \"store\": \"account-suppression\"\n      }\n    },\n    {\n      \"id\": \"stop\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"suppresses\",\n        \"store\": \"account-suppression\"\n      }\n    }\n  ],\n  \"suppressionStores\": [\n    {\n      \"id\": \"account-suppression\",\n      \"scope\": \"account\",\n      \"keyType\": \"text\",\n      \"fact\": \"blocked\",\n      \"maxStaleness\": {\n        \"kind\": \"elapsed\",\n        \"text\": \"PT2S\"\n      }\n    }\n  ],\n  \"interventions\": {\n    \"idScope\": \"record\",\n    \"idFormat\": \"id@key\",\n    \"dispositions\": [\n      \"cancel\",\n      \"repin\"\n    ]\n  },\n  \"guards\": [\n    {\n      \"scope\": \"effect\",\n      \"when\": {\n        \"op\": \"eq\",\n        \"terms\": [\n          {\n            \"kind\": \"field\",\n            \"id\": \"blocked\"\n          },\n          {\n            \"kind\": \"literal\",\n            \"type\": \"boolean\",\n            \"value\": true\n          }\n        ]\n      },\n      \"exit\": \"suppressed\"\n    }\n  ],\n  \"steps\": [\n    {\n      \"id\": \"send\",\n      \"kind\": \"effect\",\n      \"effect\": \"sendMessage\",\n      \"input\": [\n        {\n          \"parameter\": \"recipient\",\n          \"field\": \"recipient\"\n        },\n        {\n          \"parameter\": \"body\",\n          \"field\": \"body\"\n        }\n      ],\n      \"routes\": [\n        {\n          \"outcome\": \"accepted\",\n          \"next\": \"pause\"\n        },\n        {\n          \"outcome\": \"rejected\",\n          \"next\": \"failed\"\n        },\n        {\n          \"outcome\": \"unknown\",\n          \"next\": \"held\"\n        },\n        {\n          \"outcome\": \"timeout\",\n          \"next\": \"held\"\n        }\n      ]\n    },\n    {\n      \"id\": \"pause\",\n      \"kind\": \"wait\",\n      \"timeout\": \"check\",\n      \"until\": \"2026-05-01T00:00:00Z\"\n    },\n    {\n      \"id\": \"check\",\n      \"kind\": \"branch\",\n      \"cases\": [\n        {\n          \"next\": \"complete\",\n          \"when\": {\n            \"op\": \"and\",\n            \"clauses\": [\n              {\n                \"op\": \"present\",\n                \"field\": \"response\"\n              },\n              {\n                \"op\": \"eq\",\n                \"terms\": [\n                  {\n                    \"kind\": \"field\",\n                    \"id\": \"response\"\n                  },\n                  {\n                    \"kind\": \"literal\",\n                    \"type\": \"text\",\n                    \"value\": \"yes\"\n                  }\n                ]\n              }\n            ]\n          }\n        }\n      ],\n      \"else\": \"held\"\n    },\n    {\n      \"id\": \"complete\",\n      \"kind\": \"exit\",\n      \"disposition\": \"complete\"\n    },\n    {\n      \"id\": \"held\",\n      \"kind\": \"exit\",\n      \"disposition\": \"failed\"\n    },\n    {\n      \"id\": \"failed\",\n      \"kind\": \"exit\",\n      \"disposition\": \"failed\"\n    },\n    {\n      \"id\": \"suppressed\",\n      \"kind\": \"exit\",\n      \"disposition\": \"suppressed\"\n    }\n  ]\n}\n"
+          }
+        },
+        "original": {
+          "digest": "41c586141253be5ca1964a7584bea8ca567037cd9a2dc6ccbda7a89db8b07af6",
+          "format": "umf.workflow.intervention/1",
+          "id": "stop-1@record-a",
+          "kind": "cancel",
+          "original": {
+            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "target": null
+        }
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "replay": "differentIdentity"
+        }
+      },
+      "function": "compareWorkflowIntervention",
+      "name": "a different intervention id is a different intervention",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "id": "stop-2@record-a",
+          "queued": false
+        },
+        "original": {
+          "digest": "41c586141253be5ca1964a7584bea8ca567037cd9a2dc6ccbda7a89db8b07af6",
+          "format": "umf.workflow.intervention/1",
+          "id": "stop-1@record-a",
+          "kind": "cancel",
+          "original": {
+            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "target": null
+        }
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "replay": "conflictingBody"
+        }
+      },
+      "function": "compareWorkflowIntervention",
+      "name": "the same id for another enrollment of the record conflicts",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "two",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "id": "stop-1@record-a",
+          "queued": false
+        },
+        "original": {
+          "digest": "41c586141253be5ca1964a7584bea8ca567037cd9a2dc6ccbda7a89db8b07af6",
+          "format": "umf.workflow.intervention/1",
+          "id": "stop-1@record-a",
+          "kind": "cancel",
+          "original": {
+            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "target": null
+        }
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expectError": [
+        {
+          "code": "FORMAT",
+          "path": "/original/format"
+        }
+      ],
+      "function": "compareWorkflowIntervention",
+      "name": "a stored intervention in an unknown format is refused",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "id": "stop-1@record-a",
+          "queued": false
+        },
+        "original": {
+          "digest": "41c586141253be5ca1964a7584bea8ca567037cd9a2dc6ccbda7a89db8b07af6",
+          "format": "umf.workflow.intervention/2",
+          "id": "stop-1@record-a",
+          "kind": "cancel",
+          "original": {
+            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "target": null
+        }
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expectError": [
+        {
+          "code": "INTEGRITY",
+          "path": "/original/digest"
+        }
+      ],
+      "function": "compareWorkflowIntervention",
+      "name": "a stored intervention whose members changed under its digest is refused",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "id": "stop-1@record-a",
+          "queued": false
+        },
+        "original": {
+          "digest": "41c586141253be5ca1964a7584bea8ca567037cd9a2dc6ccbda7a89db8b07af6",
+          "format": "umf.workflow.intervention/1",
+          "id": "stop-9@record-a",
+          "kind": "cancel",
+          "original": {
+            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "target": null
+        }
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expectError": [
+        {
+          "code": "REQUEST",
+          "path": "/original/kind"
+        }
+      ],
+      "function": "compareWorkflowIntervention",
+      "name": "a stored cancel may not carry a target",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "id": "stop-1@record-a",
+          "queued": false
+        },
+        "original": {
+          "digest": "41c586141253be5ca1964a7584bea8ca567037cd9a2dc6ccbda7a89db8b07af6",
+          "format": "umf.workflow.intervention/1",
+          "id": "stop-1@record-a",
+          "kind": "cancel",
+          "original": {
+            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "target": {
+            "definitionDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
+            "version": "2.0.0",
+            "workflow": "follow-up"
+          }
+        }
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "next": "pause"
+        }
+      },
+      "function": "checkWorkflowEffectOutcome",
+      "name": "an accepted outcome routes to its successor",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "outcome": "accepted",
+        "output": {
+          "type": "text",
+          "value": "receipt"
+        },
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "next": "failed"
+        }
+      },
+      "function": "checkWorkflowEffectOutcome",
+      "name": "a rejected outcome routes to its successor",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "outcome": "rejected",
+        "output": {
+          "type": "text",
+          "value": "receipt"
+        },
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "next": "held"
+        }
+      },
+      "function": "checkWorkflowEffectOutcome",
+      "name": "an unknown outcome routes to held",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "outcome": "unknown",
+        "output": {
+          "type": "text",
+          "value": "receipt"
+        },
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "OUTCOME",
+          "path": "/outcome"
+        }
+      ],
+      "function": "checkWorkflowEffectOutcome",
+      "name": "an undeclared outcome is refused",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "outcome": "bogus",
+        "output": {
+          "type": "text",
+          "value": "receipt"
+        },
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "OUTCOME",
+          "path": "/output"
+        }
+      ],
+      "function": "checkWorkflowEffectOutcome",
+      "name": "an outcome of the wrong type is refused",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "outcome": "accepted",
+        "output": {
+          "type": "integer",
+          "value": "1"
+        },
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "PIN",
+          "path": "/enrollment"
+        }
+      ],
+      "function": "checkWorkflowEffectOutcome",
+      "name": "an outcome for an enrollment pinned elsewhere is refused",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "outcome": "accepted",
+        "output": {
+          "type": "text",
+          "value": "receipt"
+        },
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "STEP_KIND",
+          "path": "/step"
+        }
+      ],
+      "function": "checkWorkflowEffectOutcome",
+      "name": "an outcome for a wait step is refused",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "outcome": "accepted",
+        "output": {
+          "type": "text",
+          "value": "receipt"
+        },
+        "step": "pause"
+      },
+      "source": "reply"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "next": null
+        }
+      },
+      "function": "checkWorkflowEffectOutcome",
+      "name": "an unawaited effect's outcome type-checks and has no route",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "396853b1dd2d3677f2502f464f06c8fccba836c2547fc38c81392e1607e758c4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "outcome": "finished",
+        "output": {
+          "type": "text",
+          "value": "receipt"
+        },
+        "step": "send"
+      },
+      "source": "unawaited"
+    },
+    {
+      "expectError": [
+        {
+          "code": "OUTCOME",
+          "path": "/output"
+        }
+      ],
+      "function": "checkWorkflowEffectOutcome",
+      "name": "an unawaited effect's outcome is still type-checked",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "396853b1dd2d3677f2502f464f06c8fccba836c2547fc38c81392e1607e758c4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "outcome": "finished",
+        "output": {
+          "type": "boolean",
+          "value": true
+        },
+        "step": "send"
+      },
+      "source": "unawaited"
+    },
+    {
+      "expectError": [
+        {
+          "code": "REQUEST",
+          "path": "/kind"
+        }
+      ],
+      "function": "checkWorkflowEffectOutcome",
+      "name": "an outcome request is closed",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "kind": "x",
+        "outcome": "accepted",
+        "output": {
+          "type": "text",
+          "value": "receipt"
+        },
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "conflictingEventIds": [],
+          "deadline": {
+            "fractionalDigits": "",
+            "utcSeconds": "1775001601"
+          },
+          "decisions": [
+            {
+              "id": "first",
+              "next": "check",
+              "status": "event"
+            }
+          ]
+        }
+      },
+      "function": "resolveWorkflowWait",
+      "name": "sending only the latest call with every event so far gives the log's last decision",
+      "request": {
+        "calls": [
+          {
+            "events": [
+              {
+                "at": "2026-01-03T00:00:00Z",
+                "enrollment": {
+                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                  "id": "current",
+                  "record": "record-a",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "first",
+                "key": {
+                  "type": "text",
+                  "value": "sample"
+                },
+                "kind": "replied",
+                "ordinal": 11
+              }
+            ],
+            "watermark": "2026-04-01T00:00:01Z"
+          }
+        ],
+        "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
+          "enrollment": {
+            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "id": "current",
+            "record": "record-a",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "format": "umf.workflow.wait-registration/1",
+          "key": {
+            "type": "text",
+            "value": "sample"
+          },
+          "ordinal": 10,
+          "previous": "2026-01-01T00:00:01Z",
+          "registered": "2026-01-02T00:00:00Z",
+          "step": "pause"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "REQUEST",
+          "path": "/extra"
+        }
+      ],
+      "function": "initialWorkflowRunState",
+      "name": "the run-state request is empty",
+      "request": {
+        "extra": 1
+      },
+      "source": "runState"
     }
   ],
   "sources": {
@@ -6504,6 +9556,10 @@
     "baseProfileV2": {
       "file": "base-profile-v2.json",
       "profile": "umf.workflow/1"
+    },
+    "integerKey": {
+      "file": "integer-key.json",
+      "profile": "umf.workflow.correlated/1"
     },
     "reply": {
       "file": "reply.json",

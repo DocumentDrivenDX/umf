@@ -983,7 +983,7 @@ fn durable_intents_and_resumed_windows_do_not_re_evaluate_guards() {
             .unwrap(),
         EffectDecision::Suppressed(_)
     ));
-    let resumed = workflow.resume_effect("send").unwrap();
+    let resumed = workflow.resume_effect("send", &enrollment).unwrap();
     let mut window = resumed.begin_await(&at("2026-01-01T00:00:00Z")).unwrap();
     assert_eq!(window.deadline().utc_seconds(), 1_767_225_605);
     assert_eq!(
@@ -1002,7 +1002,13 @@ fn durable_intents_and_resumed_windows_do_not_re_evaluate_guards() {
             was_accepted: true
         }
     );
-    assert!(workflow.resume_effect("pause").is_err());
+    assert!(workflow.resume_effect("pause", &enrollment).is_err());
+    let mut moved = enrollment.clone();
+    moved.definition_digest = "0".repeat(64);
+    assert_eq!(
+        workflow.resume_effect("send", &moved).err().unwrap().0[0].code,
+        "PIN"
+    );
 }
 
 #[test]

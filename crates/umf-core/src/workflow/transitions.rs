@@ -322,7 +322,7 @@ impl EffectAwait<'_, '_> {
             }
             EffectObservation::Acceptance => Err(fail(
                 "OUTCOME",
-                "/outcome",
+                "/kind",
                 "accepted await requires a typed acceptance outcome",
             )),
         }
@@ -405,9 +405,10 @@ impl<'a> WaitRegistration<'a> {
         if let Some(rule) = &self.event {
             let mut seen = BTreeMap::new();
             let mut conflicts = BTreeSet::new();
-            for event in events
+            for (index, event) in events
                 .iter()
-                .filter(|event| event.enrollment == Some(self.enrollment))
+                .enumerate()
+                .filter(|(_, event)| event.enrollment == Some(self.enrollment))
             {
                 let at = instant_key(event.at);
                 if at > through {
@@ -416,7 +417,7 @@ impl<'a> WaitRegistration<'a> {
                 if event.id.is_empty() {
                     return Err(fail(
                         "EVENT_ID",
-                        "/events",
+                        format!("/events/{index}/id"),
                         "a correlated observation requires an event ID",
                     ));
                 }
@@ -525,6 +526,11 @@ pub enum Admission {
 }
 
 impl CompiledWorkflow {
+    /// The declared steps with their kinds, ordinary successors and exit dispositions.
+    pub fn step_summaries(&self) -> Vec<routing::StepSummary<'_>> {
+        routing::summaries(&self.definition)
+    }
+
     fn verify_enrollment(&self, enrollment: &Enrollment) -> Result<(), WorkflowError> {
         if enrollment.workflow != self.id()
             || enrollment.version != self.version()
@@ -651,10 +657,17 @@ impl CompiledWorkflow {
     }
 
     /// Resume observing a durably recorded effect intent without re-evaluating guards,
-    /// which were decided once when the intent was prepared. The returned value only
-    /// supports `begin_await`, `outcome_destination` and the declaration accessors; its
-    /// identity and body are empty and must not be compared.
-    pub fn resume_effect(&self, step_id: &str) -> Result<EffectInvocation<'_>, WorkflowError> {
+    /// which were decided once when the intent was prepared. The enrollment's pin is
+    /// verified, so an intent prepared under one definition is never resumed under
+    /// another. The returned value only supports `begin_await`, `outcome_destination`
+    /// and the declaration accessors; its identity and body are empty and must not be
+    /// compared.
+    pub fn resume_effect(
+        &self,
+        step_id: &str,
+        enrollment: &Enrollment,
+    ) -> Result<EffectInvocation<'_>, WorkflowError> {
+        self.verify_enrollment(enrollment)?;
         let step = checked_step(&self.definition, step_id, "effect")?;
         let declaration = find(&self.definition["effects"], text(&step["effect"]))
             .expect("compiled effect reference");
@@ -760,13 +773,24 @@ impl CompiledWorkflow {
             None => instant_key(&instant(text(&step["until"]), "/until")?),
         };
         let event = match (step.get("event"), key) {
-            (Some(rule), Some(key)) => Some(WaitEvent {
-                kind: text(&rule["event"]),
-                value: key.clone(),
-                key: key.canonical(),
-                next: text(&rule["next"]),
-                domain: key.domain(),
-            }),
+            (Some(rule), Some(key)) => {
+                let declared = find(&self.definition["events"], text(&rule["event"]))
+                    .expect("compiled event reference");
+                if declared["keyType"] != key.domain() {
+                    return Err(fail(
+                        "KEY",
+                        "/key",
+                        "correlation key type differs from the declared event key type",
+                    ));
+                }
+                Some(WaitEvent {
+                    kind: text(&rule["event"]),
+                    value: key.clone(),
+                    key: key.canonical(),
+                    next: text(&rule["next"]),
+                    domain: key.domain(),
+                })
+            }
             (None, None) => None,
             _ => {
                 return Err(fail(
