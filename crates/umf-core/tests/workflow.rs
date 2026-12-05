@@ -588,7 +588,7 @@ fn result_mode_keeps_acceptance_and_unawaited_effects_use_only_next() {
     assert!(intent.begin_await(&start).is_err());
     assert_eq!(
         intent
-            .outcome_destination("finished", &Scalar::Text("result".into()))
+            .reported_destination("finished", &Scalar::Text("result".into()))
             .unwrap(),
         None
     );
@@ -996,8 +996,6 @@ fn durable_intents_and_resumed_windows_do_not_re_evaluate_guards() {
         (timeout.0[0].code, timeout.0[0].path.as_str()),
         ("OUTCOME", "/outcome")
     );
-    // the deadline itself still routes through the timeout outcome
-    assert!(resumed.outcome_destination("timeout", &text).is_ok());
     assert_eq!(
         window
             .observe(
@@ -1016,11 +1014,17 @@ fn durable_intents_and_resumed_windows_do_not_re_evaluate_guards() {
     );
     assert!(workflow.resume_effect("pause", &enrollment).is_err());
     let mut moved = enrollment.clone();
-    moved.definition_digest = "0".repeat(64);
+    moved.source_digest = "0".repeat(64);
     assert_eq!(
         workflow.resume_effect("send", &moved).err().unwrap().0[0].code,
         "PIN"
     );
+    let mut lowered = enrollment.clone();
+    lowered.source_digest = workflow.lowered_digest().into();
+    assert_ne!(lowered.source_digest, workflow.digest());
+    let refused = workflow.resume_effect("send", &lowered).err().unwrap();
+    assert_eq!(refused.0[0].code, "PIN");
+    assert!(refused.0[0].message.contains("lowered digest"));
 }
 
 #[test]

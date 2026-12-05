@@ -17,7 +17,8 @@ use super::{
 pub struct Enrollment {
     pub workflow: String,
     pub version: String,
-    pub definition_digest: String,
+    /// SHA-256 of the exact source bytes (`CompiledWorkflow::digest`), not the lowered digest.
+    pub source_digest: String,
     pub record: String,
     pub id: String,
 }
@@ -192,13 +193,18 @@ impl EffectInvocation<'_> {
         self.step["next"].as_str()
     }
 
-    /// Check an outcome a host reports: like `outcome_destination`, but the engine timeout is
-    /// refused because only the deadline produces it.
+    /// Check an outcome a host reports and name its route (none for an unawaited effect). The
+    /// engine timeout is refused (`OUTCOME`): only the deadline produces it.
     pub fn reported_destination(
         &self,
         outcome: &str,
         output: &Scalar,
     ) -> Result<Option<&str>, WorkflowError> {
+        self.refuse_engine_timeout(outcome)?;
+        self.outcome_destination(outcome, output)
+    }
+
+    fn refuse_engine_timeout(&self, outcome: &str) -> Result<(), WorkflowError> {
         if self.declared_outcome(outcome)?["class"] == "engine-timeout" {
             return Err(fail(
                 "OUTCOME",
@@ -206,11 +212,13 @@ impl EffectInvocation<'_> {
                 "engine timeout is produced only by the deadline",
             ));
         }
-        self.outcome_destination(outcome, output)
+        Ok(())
     }
 
-    /// Check one observed, typed outcome. Unawaited outcomes have no route.
-    pub fn outcome_destination(
+    /// Check one typed outcome, including the engine timeout the deadline produces. Unawaited
+    /// outcomes have no route. Private: a host-reported outcome goes through
+    /// `reported_destination`, which refuses the timeout.
+    fn outcome_destination(
         &self,
         outcome: &str,
         output: &Scalar,
@@ -307,6 +315,8 @@ impl EffectAwait<'_, '_> {
             }
             EffectObservation::Outcome { id, output } => {
                 let outcome = self.invocation.declared_outcome(id)?;
+                // First, so the refusal does not depend on what the timeout outcome is named.
+                self.invocation.refuse_engine_timeout(id)?;
                 if self.accepted && id == "rejected" {
                     return Err(fail(
                         "OUTCOME",
@@ -542,9 +552,20 @@ impl CompiledWorkflow {
     }
 
     fn verify_enrollment(&self, enrollment: &Enrollment) -> Result<(), WorkflowError> {
+        if enrollment.source_digest != self.digest()
+            && enrollment.source_digest == self.lowered_digest()
+            && enrollment.workflow == self.id()
+            && enrollment.version == self.version()
+        {
+            return Err(fail(
+                "PIN",
+                "/enrollment",
+                "the pinned digest is the lowered digest; an enrollment pins the source digest (sourceDigest)",
+            ));
+        }
         if enrollment.workflow != self.id()
             || enrollment.version != self.version()
-            || enrollment.definition_digest != self.digest()
+            || enrollment.source_digest != self.digest()
             || enrollment.record.is_empty()
             || enrollment.id.is_empty()
         {
@@ -599,7 +620,7 @@ impl CompiledWorkflow {
             {
                 InterventionKind::Repin(Enrollment {
                     version: target.version().into(),
-                    definition_digest: target.digest().into(),
+                    source_digest: target.digest().into(),
                     ..enrollment.clone()
                 })
             }
@@ -669,7 +690,7 @@ impl CompiledWorkflow {
     /// Resume observing a durably recorded effect intent without re-evaluating guards,
     /// which were decided once when the intent was prepared. The enrollment's pin is
     /// verified, so an intent prepared under one definition is never resumed under
-    /// another. The returned value only supports `begin_await`, `outcome_destination`
+    /// another. The returned value only supports `begin_await`, `reported_destination`
     /// and the declaration accessors; its identity and body are empty and must not be
     /// compared.
     pub fn resume_effect(
@@ -854,7 +875,7 @@ impl CompiledWorkflow {
             if pin.record.is_empty()
                 || pin.id.is_empty()
                 || pin.version.is_empty()
-                || pin.definition_digest.is_empty()
+                || pin.source_digest.is_empty()
                 || !unique.insert((pin.record.as_str(), pin.id.as_str()))
                 || row
                     .terminal_at
@@ -867,8 +888,8 @@ impl CompiledWorkflow {
                 ));
             }
             if versions
-                .insert(&pin.version, &pin.definition_digest)
-                .is_some_and(|old| old != pin.definition_digest)
+                .insert(&pin.version, &pin.source_digest)
+                .is_some_and(|old| old != pin.source_digest)
             {
                 return Err(fail(
                     "HISTORY",
@@ -894,7 +915,7 @@ impl CompiledWorkflow {
                 let next = Enrollment {
                     workflow: self.id().into(),
                     version: self.version().into(),
-                    definition_digest: self.digest().into(),
+                    source_digest: self.digest().into(),
                     record: candidate.record.into(),
                     id: candidate.enrollment_id.into(),
                 };
@@ -962,7 +983,7 @@ impl CompiledWorkflow {
             .map(|row| {
                 (
                     row.enrollment.version.as_str(),
-                    row.enrollment.definition_digest.as_str(),
+                    row.enrollment.source_digest.as_str(),
                 )
             })
             .collect()

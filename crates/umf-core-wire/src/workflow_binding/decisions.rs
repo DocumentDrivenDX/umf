@@ -324,7 +324,7 @@ fn enrollment(at: &At<'_>) -> Outcome<Enrollment> {
     Ok(Enrollment {
         workflow: at.child("workflow")?.text()?.to_owned(),
         version: at.child("version")?.text()?.to_owned(),
-        definition_digest: digest.text()?.to_owned(),
+        source_digest: digest.text()?.to_owned(),
         record: at.child("record")?.text()?.to_owned(),
         id: at.child("id")?.text()?.to_owned(),
     })
@@ -334,7 +334,7 @@ fn enrollment_json(value: &Enrollment) -> Value {
     json!({
         "workflow": value.workflow,
         "version": value.version,
-        "sourceDigest": value.definition_digest,
+        "sourceDigest": value.source_digest,
         "record": value.record,
         "id": value.id,
     })
@@ -640,7 +640,7 @@ fn pin_parts(value: &Enrollment) -> Value {
     json!([
         value.workflow,
         value.version,
-        value.definition_digest,
+        value.source_digest,
         value.record,
         value.id
     ])
