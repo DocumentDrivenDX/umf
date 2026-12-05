@@ -9,6 +9,58 @@ pub(crate) fn step<'a>(definition: &'a Json, id: &str) -> Result<&'a Json, Workf
     find(&definition["steps"], id).ok_or_else(|| fail("STEP", "/steps", "unknown step"))
 }
 
+/// One declared step as hosts need it to walk the graph: its kind, the ordinary routing
+/// successors in declaration order (outcome routes, branch cases then `else`, a wait's
+/// timeout then its event successor, a set's or unawaited effect's `next`) and, for an
+/// exit, its disposition. Guard exits are not listed: a due guard can additionally send
+/// any non-suppressed step to a `suppressed` exit.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StepSummary<'a> {
+    pub id: &'a str,
+    pub kind: &'a str,
+    pub successors: Vec<&'a str>,
+    pub disposition: Option<&'a str>,
+}
+
+pub(crate) fn summaries(definition: &Json) -> Vec<StepSummary<'_>> {
+    items(&definition["steps"])
+        .iter()
+        .map(|step| {
+            let mut successors: Vec<&str> = Vec::new();
+            match text(&step["kind"]) {
+                "set" => successors.push(text(&step["next"])),
+                "effect" => match step["next"].as_str() {
+                    Some(next) => successors.push(next),
+                    None => successors.extend(
+                        items(&step["routes"])
+                            .iter()
+                            .map(|route| text(&route["next"])),
+                    ),
+                },
+                "branch" => {
+                    successors.extend(items(&step["cases"]).iter().map(|case| text(&case["next"])));
+                    successors.push(text(&step["else"]));
+                }
+                "wait" => {
+                    successors.push(text(&step["timeout"]));
+                    if let Some(event) = step.get("event") {
+                        successors.push(text(&event["next"]));
+                    }
+                }
+                _ => {}
+            }
+            let mut seen = BTreeSet::new();
+            successors.retain(|id| seen.insert(*id));
+            StepSummary {
+                id: text(&step["id"]),
+                kind: text(&step["kind"]),
+                successors,
+                disposition: step["disposition"].as_str(),
+            }
+        })
+        .collect()
+}
+
 pub(crate) fn validate(definition: &Json) -> Result<(), WorkflowError> {
     for member in ["record", "effects", "events", "steps"] {
         unique(&definition[member], "id", &format!("/{member}"))?;

@@ -7,7 +7,6 @@
 export function runVector(engine, profile, source, vector) {
   const { function: name, request } = vector;
   if (name === 'compileWorkflow') return engine.compileWorkflow(source, profile);
-  if (name === 'initialWorkflowRunState') return engine.initialWorkflowRunState(source, profile);
   if (typeof engine[name] !== 'function') throw new Error(`engine lacks ${name}`);
   return engine[name](source, profile, request);
 }

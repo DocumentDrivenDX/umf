@@ -1009,8 +1009,19 @@ export type WorkflowResult<T> = { ok: true; value: T } | { ok: false; findings: 
 export interface WorkflowInspection { source: string; complete: boolean; findings: WorkflowFinding[] }
 export interface PreparedWorkflow {
   id: string; version: string; profile: WorkflowProfile; entry: string;
-  sourceDigest: string; definitionDigest: string; loweredSource: string; effectRevisions: [action: string, revision: string][];
+  /** SHA-256 of the exact source bytes: the digest an enrollment pins. */
+  sourceDigest: string;
+  /** SHA-256 of the lowered canonical definition, which evidence names. `loweredDigest` is the unambiguous name; do not put either in an enrollment pin. */
+  definitionDigest: string; loweredDigest: string;
+  loweredSource: string; effectRevisions: [action: string, revision: string][];
+  steps: WorkflowStep[];
 }
+/**
+ * One declared step. `successors` lists outcome routes, branch cases then `else`, a wait's timeout then its event
+ * successor, or a set's or unawaited effect's `next`, in declaration order without repeats. Guard exits are not listed:
+ * a due guard can additionally send any non-suppressed step to a `suppressed` exit.
+ */
+export interface WorkflowStep { id: string; kind: 'effect' | 'wait' | 'branch' | 'set' | 'exit'; successors: string[]; disposition: string | null }
 export interface ElapsedDuration {
   profile: 'umf.exact-duration/1'; originalText: string; nanoseconds: string;
 }
@@ -1023,8 +1034,12 @@ export type WorkflowScalar =
   /** RFC 3339 text; results return the original spelling. */
   | { type: 'instant'; value: string };
 export type WorkflowRecord = Record<string, WorkflowScalar>;
-/** The exact pinned definition and identity of one enrollment. */
-export interface WorkflowEnrollment { workflow: string; version: string; definitionDigest: string; record: string; id: string }
+/**
+ * The exact pinned definition and identity of one enrollment. `sourceDigest` is the digest of the exact source bytes
+ * (`PreparedWorkflow.sourceDigest`). `definitionDigest` is its original name, not the lowered digest compile returns under
+ * that name: results carry both with equal values and a request may carry either or both (equal).
+ */
+export interface WorkflowEnrollment { workflow: string; version: string; sourceDigest?: string; definitionDigest?: string; record: string; id: string }
 export interface AdmitRequest {
   candidates: { record: string; enrollmentId: string }[];
   /** `terminalAt` absent or null denotes an active enrollment. */
@@ -1035,8 +1050,10 @@ export type WorkflowAdmission =
   | { kind: 'admitted'; enrollment: WorkflowEnrollment }
   | { kind: 'replace'; previous: WorkflowEnrollment; next: WorkflowEnrollment }
   | { kind: 'duplicateRecord' | 'duplicateEnrollment' | 'active' | 'reentryDenied' };
-export interface AdmitResult { admissions: WorkflowAdmission[]; retainedVersions: { version: string; definitionDigest: string }[] }
+export interface AdmitResult { admissions: WorkflowAdmission[]; retainedVersions: { version: string; sourceDigest: string; definitionDigest: string }[] }
 export interface RunStateRequest { record: WorkflowRecord; runState?: WorkflowRecord }
+/** Empty: any member is a `REQUEST` finding. */
+export type InitialRunStateRequest = Record<string, never>;
 export interface InitialRunState { runState: WorkflowRecord }
 export interface RunStateSnapshot { snapshot: WorkflowRecord }
 /** `fresh` carries the effect facts and is read only at effect steps. */
@@ -1045,16 +1062,26 @@ export interface GuardResult { match: { index: number; exit: string } | null }
 export interface StepRequest { step: string; entering: boolean; snapshot: WorkflowRecord }
 export interface BranchResult { next: string }
 export type SetResult = { kind: 'suppressed'; exit: string } | { kind: 'update'; target: string; value: WorkflowScalar; next: string };
-/** `fresh` carries the effect facts the definition declares; omit it when it declares none. */
+/**
+ * `fresh` carries the effect facts the definition declares; omit it when it declares none. `record` is the record snapshot;
+ * for a workflow with run state it is the merged snapshot (record fields plus every run-state value, as
+ * `snapshotWorkflowRunState` returns it), and run-state findings point into it (`/record/<id>`).
+ */
 export interface EffectRequest { step: string; entering: boolean; record: WorkflowRecord; fresh?: WorkflowRecord; enrollment: WorkflowEnrollment }
 export type EffectIntent =
   | { kind: 'suppressed'; exit: string }
   | {
     kind: 'invocation'; effect: string; action: string; actionRevision: string; awaitMode: 'none' | 'accepted' | 'result';
     idempotencyEnforcement: 'provider' | 'ledger' | 'provider-and-ledger'; identity: string; body: WorkflowRecord; bodyDigest: string; dispatchDestination: string | null;
+    /** The record to store: send it back as `original` to `compareWorkflowEffect`. */
+    durable: DurableIntent;
   };
-/** What `prepareWorkflowEffect` returned for the original intent; store it durably. */
-export interface DurableIntent { identity: string; bodyDigest: string; action: string; actionRevision: string }
+/**
+ * The `durable` record `prepareWorkflowEffect` returned; store it verbatim. `digest` is the SHA-256 of
+ * `[format, identity, bodyDigest, action, actionRevision]` as compact JSON. An unknown `format` is a `FORMAT` finding and a
+ * mismatched `digest` an `INTEGRITY` finding; the digest detects corruption, it does not authenticate storage.
+ */
+export interface DurableIntent { format: 'umf.workflow.intent/1'; identity: string; bodyDigest: string; action: string; actionRevision: string; digest: string }
 export interface CompareEffectRequest {
   current: EffectRequest;
   original: DurableIntent;
@@ -1065,22 +1092,31 @@ export interface EffectComparison { replay: 'differentIdentity' | 'sameBody' | '
 export type EffectObservation =
   | { at: string; kind: 'acceptance' | 'watermark' }
   | { at: string; kind: 'outcome'; id: string; output: WorkflowScalar };
-/** `at` is the durable intent time. No guard is re-evaluated: guards were decided by `prepareWorkflowEffect`. */
-export interface ObserveEffectRequest { step: string; at: string; observations: EffectObservation[] }
+/**
+ * `at` is the durable intent time and `enrollment` the pin the intent was prepared under (a pin of another definition is a
+ * `PIN` finding). No guard is re-evaluated: guards were decided by `prepareWorkflowEffect`.
+ */
+export interface ObserveEffectRequest { step: string; at: string; enrollment: WorkflowEnrollment; observations: EffectObservation[] }
 export interface WorkflowDeadline { utcSeconds: string; fractionalDigits: string }
 export type EffectResolution =
   | { status: 'pending' | 'late' }
   | { status: 'resolved'; outcome: string; next: string; wasAccepted: boolean };
 export interface ObservedEffect { deadline: WorkflowDeadline; resolutions: EffectResolution[] }
-export interface WaitEvent { kind: string; id: string; key: WorkflowScalar; enrollment: WorkflowEnrollment | null; at: string; ordinal: number }
 export interface RegisterWaitRequest {
+  /** For a workflow with run state, `record` is the merged snapshot. */
   step: string; entering: boolean; record: WorkflowRecord; enrollment: WorkflowEnrollment;
   ordinal: number; previous: string; registered: string;
 }
-/** The durable record of a registered wait; store it and send it back to `resolveWorkflowWait`. */
+/**
+ * The durable record of a registered wait; store it verbatim and send it back to `resolveWorkflowWait`. `digest` is the
+ * SHA-256 of `[format, step, [workflow, version, sourceDigest, record, id], ordinal, previous, registered, key]` as compact
+ * JSON, where `key` is null or `[type, canonical]`. An unknown `format` is a `FORMAT` finding and a mismatched `digest` an
+ * `INTEGRITY` finding.
+ */
 export interface WaitRegistration {
+  format: 'umf.workflow.wait-registration/1';
   step: string; enrollment: WorkflowEnrollment; ordinal: number; previous: string; registered: string;
-  key: WorkflowScalar | null;
+  key: WorkflowScalar | null; digest: string;
 }
 export type RegisteredWait =
   | { kind: 'suppressed'; exit: string }
@@ -1092,6 +1128,25 @@ export interface ResolveWaitRequest {
 }
 export type WaitDecision = { status: 'pending' } | { status: 'event'; id: string; next: string } | { status: 'deadline'; next: string };
 export interface ResolvedWait { deadline: WorkflowDeadline; decisions: WaitDecision[]; conflictingEventIds: string[] }
+/** The reported `outcome` of an effect and its typed `output`. */
+export interface EffectOutcomeRequest { step: string; enrollment: WorkflowEnrollment; outcome: string; output: WorkflowScalar }
+/** `next` is null for an unawaited effect, which has no outcome routes. */
+export interface EffectOutcomeRoute { next: string | null }
+/** The other version's exact definition text and its compile profile. */
+export interface InterventionTarget { source: string; profile: WorkflowProfile }
+/** `id` is `name@record`; `queued` is true only before entry has started. With a `target` the request is a repin, otherwise a cancel. */
+export interface InterventionRequest { id: string; enrollment: WorkflowEnrollment; queued: boolean; target?: InterventionTarget | null }
+/**
+ * The durable intervention record; store it verbatim. `digest` is the SHA-256 of
+ * `[format, id, kind, [workflow, version, sourceDigest, record, id], target]` as compact JSON, with `target` null or the same
+ * five-part array.
+ */
+export interface Intervention {
+  format: 'umf.workflow.intervention/1'; id: string; kind: 'cancel' | 'repin';
+  original: WorkflowEnrollment; target: WorkflowEnrollment | null; digest: string;
+}
+export interface CompareInterventionRequest { current: InterventionRequest; original: Intervention }
+export interface InterventionComparison { replay: 'differentIdentity' | 'sameBody' | 'conflictingBody' }
 export interface SuppressionRequest { event: string; key: WorkflowScalar }
 export interface SuppressionResult {
   write: {
@@ -1113,7 +1168,7 @@ export interface WorkflowEngine {
   compileWorkflow(source: Uint8Array, profile: WorkflowProfile): WorkflowResult<PreparedWorkflow>;
   parseElapsedDuration(token: string): WorkflowResult<ElapsedDuration>;
   admitWorkflow(source: Uint8Array, profile: WorkflowProfile, request: AdmitRequest): WorkflowResult<AdmitResult>;
-  initialWorkflowRunState(source: Uint8Array, profile: WorkflowProfile): WorkflowResult<InitialRunState>;
+  initialWorkflowRunState(source: Uint8Array, profile: WorkflowProfile, request?: InitialRunStateRequest): WorkflowResult<InitialRunState>;
   snapshotWorkflowRunState(source: Uint8Array, profile: WorkflowProfile, request: RunStateRequest): WorkflowResult<RunStateSnapshot>;
   matchWorkflowGuard(source: Uint8Array, profile: WorkflowProfile, request: GuardRequest): WorkflowResult<GuardResult>;
   selectWorkflowBranch(source: Uint8Array, profile: WorkflowProfile, request: StepRequest): WorkflowResult<BranchResult>;
@@ -1125,13 +1180,16 @@ export interface WorkflowEngine {
   resolveWorkflowWait(source: Uint8Array, profile: WorkflowProfile, request: ResolveWaitRequest): WorkflowResult<ResolvedWait>;
   prepareWorkflowSuppression(source: Uint8Array, profile: WorkflowProfile, request: SuppressionRequest): WorkflowResult<SuppressionResult>;
   assessWorkflowEvidence(source: Uint8Array, profile: WorkflowProfile, request: WorkflowEvidence): WorkflowResult<EvidenceAssessment>;
+  checkWorkflowEffectOutcome(source: Uint8Array, profile: WorkflowProfile, request: EffectOutcomeRequest): WorkflowResult<EffectOutcomeRoute>;
+  prepareWorkflowIntervention(source: Uint8Array, profile: WorkflowProfile, request: InterventionRequest): WorkflowResult<Intervention>;
+  compareWorkflowIntervention(source: Uint8Array, profile: WorkflowProfile, request: CompareInterventionRequest): WorkflowResult<InterventionComparison>;
 }
 export declare function createWorkflowEngine(): WorkflowEngine;
 export function inspectWorkflow(source: Uint8Array): WorkflowResult<WorkflowInspection>;
 export function compileWorkflow(source: Uint8Array, profile: WorkflowProfile): WorkflowResult<PreparedWorkflow>;
 export function parseElapsedDuration(token: string): WorkflowResult<ElapsedDuration>;
 export function admitWorkflow(source: Uint8Array, profile: WorkflowProfile, request: AdmitRequest): WorkflowResult<AdmitResult>;
-export function initialWorkflowRunState(source: Uint8Array, profile: WorkflowProfile): WorkflowResult<InitialRunState>;
+export function initialWorkflowRunState(source: Uint8Array, profile: WorkflowProfile, request?: InitialRunStateRequest): WorkflowResult<InitialRunState>;
 export function snapshotWorkflowRunState(source: Uint8Array, profile: WorkflowProfile, request: RunStateRequest): WorkflowResult<RunStateSnapshot>;
 export function matchWorkflowGuard(source: Uint8Array, profile: WorkflowProfile, request: GuardRequest): WorkflowResult<GuardResult>;
 export function selectWorkflowBranch(source: Uint8Array, profile: WorkflowProfile, request: StepRequest): WorkflowResult<BranchResult>;
@@ -1143,3 +1201,6 @@ export function registerWorkflowWait(source: Uint8Array, profile: WorkflowProfil
 export function resolveWorkflowWait(source: Uint8Array, profile: WorkflowProfile, request: ResolveWaitRequest): WorkflowResult<ResolvedWait>;
 export function prepareWorkflowSuppression(source: Uint8Array, profile: WorkflowProfile, request: SuppressionRequest): WorkflowResult<SuppressionResult>;
 export function assessWorkflowEvidence(source: Uint8Array, profile: WorkflowProfile, request: WorkflowEvidence): WorkflowResult<EvidenceAssessment>;
+export function checkWorkflowEffectOutcome(source: Uint8Array, profile: WorkflowProfile, request: EffectOutcomeRequest): WorkflowResult<EffectOutcomeRoute>;
+export function prepareWorkflowIntervention(source: Uint8Array, profile: WorkflowProfile, request: InterventionRequest): WorkflowResult<Intervention>;
+export function compareWorkflowIntervention(source: Uint8Array, profile: WorkflowProfile, request: CompareInterventionRequest): WorkflowResult<InterventionComparison>;

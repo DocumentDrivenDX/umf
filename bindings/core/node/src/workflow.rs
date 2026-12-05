@@ -90,3 +90,30 @@ pub fn assess_workflow_evidence_json(source: Buffer, profile: String, request: S
 pub fn register_workflow_wait_json(source: Buffer, profile: String, request: String) -> String {
     workflow_binding::register_wait(&source, &profile, &request)
 }
+
+#[napi(js_name = "prepareWorkflowInterventionJson")]
+pub fn prepare_workflow_intervention_json(
+    source: Buffer,
+    profile: String,
+    request: String,
+) -> String {
+    workflow_binding::prepare_intervention(&source, &profile, &request)
+}
+
+#[napi(js_name = "compareWorkflowInterventionJson")]
+pub fn compare_workflow_intervention_json(
+    source: Buffer,
+    profile: String,
+    request: String,
+) -> String {
+    workflow_binding::compare_intervention(&source, &profile, &request)
+}
+
+#[napi(js_name = "checkWorkflowEffectOutcomeJson")]
+pub fn check_workflow_effect_outcome_json(
+    source: Buffer,
+    profile: String,
+    request: String,
+) -> String {
+    workflow_binding::effect_outcome(&source, &profile, &request)
+}
