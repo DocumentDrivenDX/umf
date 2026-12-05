@@ -52,9 +52,15 @@ Earlier detail is in git history and on the GitHub Releases page.
   - `checkWorkflowEffectOutcome` refuses the engine-timeout outcome like `observeWorkflowEffect` (`OUTCOME` at `/outcome`); a cancel for a
     definition that does not declare it is an `INTERVENTION` finding at `/target` (it was at the request root). Python's
     `WorkflowEnrollment.sourceDigest` is required, as in both `.d.ts` files.
+  - Rust API: `EffectInvocation::outcome_destination` is private; a host-reported outcome goes through
+    `reported_destination`, which refuses the engine timeout. `Enrollment.definition_digest` is renamed `source_digest`, and
+    a pin carrying the lowered digest is a `PIN` finding that says so.
+  - The Chromium vectors (`bun scripts/workflow-browser.ts`) run only in the nightly `Browser suites` step of CI, not on
+    pull requests; run them locally when a change touches the workflow bindings.
   - New required members, for callers of #193's build: `observeWorkflowEffect` `enrollment`, `original.format`/`digest` on
     `compareWorkflowEffect`, `registration.format`/`digest` on `resolveWorkflowWait`, and an empty `initialWorkflowRunState` request.
-  - The shared vectors grow from 165 to 239 decision cases (224 in #193, 15 here), including `integer-key.json`; the duplicate
+  - The shared vectors grow from 165 to 239 decision vectors (the file has 247 cases including 8 compile checks; this
+    follow-up adds 15 net, some replacing renamed ones), including `integer-key.json`; the duplicate
     `interface WaitEvent` in both `index.d.ts` files is merged.
 
 ## [0.10.15] - 2026-11-30
