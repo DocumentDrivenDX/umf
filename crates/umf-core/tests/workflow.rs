@@ -986,6 +986,18 @@ fn durable_intents_and_resumed_windows_do_not_re_evaluate_guards() {
     let resumed = workflow.resume_effect("send", &enrollment).unwrap();
     let mut window = resumed.begin_await(&at("2026-01-01T00:00:00Z")).unwrap();
     assert_eq!(window.deadline().utc_seconds(), 1_767_225_605);
+    let text = Scalar::Text("receipt".into());
+    assert_eq!(
+        resumed.reported_destination("accepted", &text).unwrap(),
+        Some("pause")
+    );
+    let timeout = resumed.reported_destination("timeout", &text).unwrap_err();
+    assert_eq!(
+        (timeout.0[0].code, timeout.0[0].path.as_str()),
+        ("OUTCOME", "/outcome")
+    );
+    // the deadline itself still routes through the timeout outcome
+    assert!(resumed.outcome_destination("timeout", &text).is_ok());
     assert_eq!(
         window
             .observe(

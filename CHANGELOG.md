@@ -29,17 +29,18 @@ Earlier detail is in git history and on the GitHub Releases page.
     finding); the member is required, so existing callers add it. The core's `resume_effect` takes the enrollment too.
   - A resumed wait refuses a stored key whose type differs from the declared event `keyType` (`KEY` at
     `/registration/key`) instead of never matching.
-  - Digest names: an enrollment pins the source digest, now named `sourceDigest` in pins and `retainedVersions`;
-    compile also returns `loweredDigest`. `definitionDigest` keeps working as the old name of the source digest in
-    pins and retained versions (requests accept it, results carry both with equal values), and stays the lowered
-    digest in compile results, which evidence names. A request carrying both pin names with different values is a
-    `REQUEST` finding. Compatibility rule: no existing request or result member is removed or changes value;
-    `definitionDigest` in pins and retained versions is deprecated and will be dropped from results in a later minor
-    release.
+  - Digest names: an enrollment pins the source digest, named `sourceDigest` in pins and in `retainedVersions`, which
+    carry no other digest. `definitionDigest` keeps the one meaning it had in released versions: the lowered digest in
+    compile results (also returned as `loweredDigest`, the unambiguous spelling) and in evidence. A pin that carries
+    `definitionDigest` is a `REQUEST` finding that says so, and a pin built from compile's lowered digest is a `PIN`
+    finding. Compatibility: this follow-up changes only members that had not shipped in a release (the enrollment pin
+    and retained-version digest members, and the functions and record shapes below); compile results and evidence
+    keep every released member and value. Consumers of an earlier unreleased build must rename a stored pin's
+    `definitionDigest` to `sourceDigest` (the value is the same).
   - Durable records carry `format` (`umf.workflow.intent/1`, `umf.workflow.wait-registration/1`,
     `umf.workflow.intervention/1`) and an integrity `digest`; `prepareWorkflowEffect` returns the intent as `durable`
     (the flat members remain), and `compareWorkflowEffect`'s `original` and `resolveWorkflowWait`'s `registration`
-    now require both (`FORMAT` and `INTEGRITY` findings). Records stored from the earlier unreleased build lack them
+    now require both (`FORMAT` and `INTEGRITY` findings; `compareWorkflowEffect` and `compareWorkflowIntervention` decode the stored `original` first). Records stored from the earlier unreleased build lack them
     and are refused: re-prepare the intent or registration.
   - New functions in every binding: `prepareWorkflowIntervention` and `compareWorkflowIntervention` (operator cancel
     and queued-only repin, with the target version passed as source text, and idempotent replay versus conflict) and
@@ -48,7 +49,12 @@ Earlier detail is in git history and on the GitHub Releases page.
   - An `acceptance` observation under an `accepted`-mode effect is a finding at `/observations/N/kind`; `EVENT_ID` names
     the event (`/calls/N/events/M/id`); `initialWorkflowRunState` rejects any request member. The guide documents
     sending only the latest wait call instead of the whole log.
-  - The shared vectors grow from 165 to 224 decision cases, including `integer-key.json`; the duplicate
+  - `checkWorkflowEffectOutcome` refuses the engine-timeout outcome like `observeWorkflowEffect` (`OUTCOME` at `/outcome`); a cancel for a
+    definition that does not declare it is an `INTERVENTION` finding at `/target` (it was at the request root). Python's
+    `WorkflowEnrollment.sourceDigest` is required, as in both `.d.ts` files.
+  - New required members, for callers of #193's build: `observeWorkflowEffect` `enrollment`, `original.format`/`digest` on
+    `compareWorkflowEffect`, `registration.format`/`digest` on `resolveWorkflowWait`, and an empty `initialWorkflowRunState` request.
+  - The shared vectors grow from 165 to 239 decision cases (224 in #193, 15 here), including `integer-key.json`; the duplicate
     `interface WaitEvent` in both `index.d.ts` files is merged.
 
 ## [0.10.15] - 2026-11-30

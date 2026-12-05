@@ -192,6 +192,23 @@ impl EffectInvocation<'_> {
         self.step["next"].as_str()
     }
 
+    /// Check an outcome a host reports: like `outcome_destination`, but the engine timeout is
+    /// refused because only the deadline produces it.
+    pub fn reported_destination(
+        &self,
+        outcome: &str,
+        output: &Scalar,
+    ) -> Result<Option<&str>, WorkflowError> {
+        if self.declared_outcome(outcome)?["class"] == "engine-timeout" {
+            return Err(fail(
+                "OUTCOME",
+                "/outcome",
+                "engine timeout is produced only by the deadline",
+            ));
+        }
+        self.outcome_destination(outcome, output)
+    }
+
     /// Check one observed, typed outcome. Unawaited outcomes have no route.
     pub fn outcome_destination(
         &self,
@@ -290,13 +307,6 @@ impl EffectAwait<'_, '_> {
             }
             EffectObservation::Outcome { id, output } => {
                 let outcome = self.invocation.declared_outcome(id)?;
-                if outcome["class"] == "engine-timeout" {
-                    return Err(fail(
-                        "OUTCOME",
-                        "/outcome",
-                        "engine timeout is produced only by the deadline",
-                    ));
-                }
                 if self.accepted && id == "rejected" {
                     return Err(fail(
                         "OUTCOME",
@@ -306,7 +316,7 @@ impl EffectAwait<'_, '_> {
                 }
                 let next = self
                     .invocation
-                    .outcome_destination(id, output)?
+                    .reported_destination(id, output)?
                     .expect("compiled outcome route");
                 self.last = at;
                 self.resolved = true;
