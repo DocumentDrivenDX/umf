@@ -78,7 +78,7 @@ class PreparedWorkflow(TypedDict):
     sourceDigest: str
     # SHA-256 of the lowered canonical definition. Evidence names this digest.
     # ``loweredDigest`` is the unambiguous name; ``definitionDigest`` is the same value
-    # under its original name. Do not put either in an enrollment pin.
+    # under the name released versions use. Neither goes in an enrollment pin.
     definitionDigest: str
     loweredDigest: str
     loweredSource: str
@@ -142,15 +142,13 @@ class WorkflowEnrollment(TypedDict):
     """The exact pinned definition and identity of one enrollment.
 
     ``sourceDigest`` is the digest of the exact source bytes (``PreparedWorkflow``
-    ``sourceDigest``). ``definitionDigest`` is its original name, not the lowered digest
-    that compile returns under that name; results carry both with equal values, and a
-    request may carry either or both (equal).
+    ``sourceDigest``). A pin has no ``definitionDigest``: that name is the lowered digest
+    in compile results and evidence, and a request pin carrying it is refused.
     """
 
     workflow: str
     version: str
     sourceDigest: str
-    definitionDigest: NotRequired[str]
     record: str
     id: str
 
@@ -193,8 +191,6 @@ WorkflowAdmission: TypeAlias = AdmittedAdmission | ReplaceAdmission | PlainAdmis
 class RetainedVersion(TypedDict):
     version: str
     sourceDigest: str
-    # The same value, under its original name.
-    definitionDigest: str
 
 
 class AdmitResult(TypedDict):

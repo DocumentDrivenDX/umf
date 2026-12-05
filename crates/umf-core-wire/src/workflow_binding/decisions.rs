@@ -308,38 +308,19 @@ fn record_json<'a>(record: impl IntoIterator<Item = (&'a String, &'a Scalar)>) -
 }
 
 /// An enrollment pin. The pinned digest is the digest of the exact source bytes,
-/// `sourceDigest`; `definitionDigest` is its original name (not the lowered digest that
-/// compile returns under that name) and is accepted as a synonym. A pin carrying both
-/// must carry equal values.
+/// `sourceDigest`. `definitionDigest` is not a pin member: it names the digest of the
+/// lowered definition in compile results and evidence, and a pin built from it would
+/// never match, so it is refused with that explanation.
 fn enrollment(at: &At<'_>) -> Outcome<Enrollment> {
-    at.only(&[
-        "workflow",
-        "version",
-        "sourceDigest",
-        "definitionDigest",
-        "record",
-        "id",
-    ])?;
-    let digest = match (at.optional("sourceDigest"), at.optional("definitionDigest")) {
-        (Some(source), Some(legacy)) => {
-            if source.text()? != legacy.text()? {
-                return fail(
-                    "REQUEST",
-                    &legacy.path,
-                    "definitionDigest is the deprecated name of sourceDigest and must equal it",
-                );
-            }
-            source
-        }
-        (Some(digest), None) | (None, Some(digest)) => digest,
-        (None, None) => {
-            return fail(
-                "REQUEST",
-                &at.member_path("sourceDigest"),
-                "required member is missing",
-            )
-        }
-    };
+    if let Some(legacy) = at.optional("definitionDigest") {
+        return fail(
+            "REQUEST",
+            &legacy.path,
+            "a pin carries sourceDigest; definitionDigest names the lowered digest in compile results and evidence",
+        );
+    }
+    at.only(&["workflow", "version", "sourceDigest", "record", "id"])?;
+    let digest = at.child("sourceDigest")?;
     Ok(Enrollment {
         workflow: at.child("workflow")?.text()?.to_owned(),
         version: at.child("version")?.text()?.to_owned(),
@@ -354,7 +335,6 @@ fn enrollment_json(value: &Enrollment) -> Value {
         "workflow": value.workflow,
         "version": value.version,
         "sourceDigest": value.definition_digest,
-        "definitionDigest": value.definition_digest,
         "record": value.record,
         "id": value.id,
     })
@@ -474,9 +454,7 @@ pub fn admit(source: &[u8], profile: &str, request: &str) -> String {
         let retained = workflow
             .retained_versions(&rows)
             .into_iter()
-            .map(|(version, digest)| {
-                json!({"version": version, "sourceDigest": digest, "definitionDigest": digest})
-            })
+            .map(|(version, digest)| json!({"version": version, "sourceDigest": digest}))
             .collect::<Vec<_>>();
         Ok(json!({"admissions": admissions, "retainedVersions": retained}))
     })
@@ -749,8 +727,10 @@ fn durable_intent(at: &At<'_>) -> Outcome<DurableIntent> {
 pub fn compare_effect(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         request.only(&["current", "original", "retry"])?;
-        let current = effect_request(&request.child("current")?)?;
+        // The stored record is checked first, so a record in an unknown format is reported
+        // as such before any problem with the proposed effect.
         let original = durable_intent(&request.child("original")?)?;
+        let current = effect_request(&request.child("current")?)?;
         let retry = match request.optional("retry") {
             None => None,
             Some(retry) => {
@@ -1145,7 +1125,7 @@ pub fn effect_outcome(source: &[u8], profile: &str, request: &str) -> String {
         let output = scalar(&request.child("output")?)?;
         let intent = core(workflow.resume_effect(step.text()?, &pin), STEP_RULES, "")?;
         let next = core(
-            intent.outcome_destination(outcome.text()?, &output),
+            intent.reported_destination(outcome.text()?, &output),
             &[],
             "",
         )?;
@@ -1205,12 +1185,9 @@ fn intervention(
     request: &InterventionRequest,
     prefix: &str,
 ) -> Outcome<Intervention> {
-    let target = if request.target.is_some() {
-        "/target"
-    } else {
-        ""
-    };
-    let rules: Rules<'_> = &[("/disposition", target)];
+    // The disposition is chosen by the target: a repin names one, a cancel is the
+    // request without one, so both point at `/target`.
+    let rules: Rules<'_> = &[("/disposition", "/target")];
     core(
         workflow.prepare_intervention(
             &request.id,
@@ -1285,7 +1262,6 @@ pub fn prepare_intervention(source: &[u8], profile: &str, request: &str) -> Stri
 pub fn compare_intervention(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         request.only(&["current", "original"])?;
-        let current = intervention_request(&request.child("current")?)?;
         let original = request.child("original")?;
         format_tag(&original, INTERVENTION_FORMAT)?;
         original.only(&["format", "id", "kind", "original", "target", "digest"])?;
@@ -1310,6 +1286,7 @@ pub fn compare_intervention(source: &[u8], profile: &str, request: &str) -> Stri
             },
         };
         verified(&original, || intervention_digest(&stored))?;
+        let current = intervention_request(&request.child("current")?)?;
         let proposed = intervention(workflow, &current, "/current")?;
         Ok(json!({"replay": match proposed.against(&stored) {
             Replay::DifferentIdentity => "differentIdentity",

@@ -665,7 +665,6 @@
           "admissions": [
             {
               "enrollment": {
-                "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                 "id": "one",
                 "record": "record-a",
                 "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
@@ -736,7 +735,6 @@
           ],
           "retainedVersions": [
             {
-              "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "version": "1.0.0"
             }
@@ -755,9 +753,9 @@
         "history": [
           {
             "enrollment": {
-              "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "id": "old",
               "record": "record-a",
+              "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "version": "1.0.0",
               "workflow": "follow-up"
             },
@@ -792,9 +790,9 @@
         "history": [
           {
             "enrollment": {
-              "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "id": "old",
               "record": "record-a",
+              "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "version": "1.0.0",
               "workflow": "follow-up"
             },
@@ -812,7 +810,6 @@
           "admissions": [
             {
               "enrollment": {
-                "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                 "id": "new",
                 "record": "record-a",
                 "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
@@ -823,7 +820,6 @@
             },
             {
               "enrollment": {
-                "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                 "id": "other",
                 "record": "record-b",
                 "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
@@ -852,9 +848,9 @@
         "history": [
           {
             "enrollment": {
-              "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "id": "old",
               "record": "record-a",
+              "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "version": "1.0.0",
               "workflow": "follow-up"
             },
@@ -889,9 +885,9 @@
         "history": [
           {
             "enrollment": {
-              "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "id": "old",
               "record": "record-a",
+              "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "version": "1.0.0",
               "workflow": "follow-up"
             },
@@ -921,9 +917,9 @@
         "history": [
           {
             "enrollment": {
-              "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "id": "old",
               "record": "record-a",
+              "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "version": "1.0.0",
               "workflow": "follow-up"
             },
@@ -942,7 +938,6 @@
             {
               "kind": "replace",
               "next": {
-                "definitionDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
                 "id": "new",
                 "record": "record-a",
                 "sourceDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
@@ -950,7 +945,6 @@
                 "workflow": "follow-up"
               },
               "previous": {
-                "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
                 "id": "old",
                 "record": "record-a",
                 "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
@@ -961,7 +955,6 @@
           ],
           "retainedVersions": [
             {
-              "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
               "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
               "version": "1.0.0"
             }
@@ -980,9 +973,9 @@
         "history": [
           {
             "enrollment": {
-              "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
               "id": "old",
               "record": "record-a",
+              "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
               "version": "1.0.0",
               "workflow": "follow-up"
             },
@@ -1017,9 +1010,9 @@
         "history": [
           {
             "enrollment": {
-              "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
               "id": "old",
               "record": "record-a",
+              "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
               "version": "1.0.0",
               "workflow": "follow-up"
             },
@@ -1049,9 +1042,9 @@
         "history": [
           {
             "enrollment": {
-              "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
               "id": "old",
               "record": "record-a",
+              "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
               "version": "2.0.0",
               "workflow": "follow-up"
             },
@@ -1081,9 +1074,9 @@
         "history": [
           {
             "enrollment": {
-              "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "id": "old",
               "record": "record-a",
+              "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "version": "1.0.0",
               "workflow": "follow-up"
             },
@@ -1793,9 +1786,9 @@
       "name": "effect is suppressed by a blocked fact",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "one",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -1831,9 +1824,9 @@
       "name": "effect requires the fresh facts under fresh",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "one",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -1864,9 +1857,9 @@
       "name": "effect refuses an enrollment pinned to another definition",
       "request": {
         "enrollment": {
-          "definitionDigest": "0000000000000000000000000000000000000000000000000000000000000000",
           "id": "x",
           "record": "record-a",
+          "sourceDigest": "0000000000000000000000000000000000000000000000000000000000000000",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -1928,9 +1921,9 @@
       "name": "effect intent carries identity, body and route",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "one",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -1992,9 +1985,9 @@
       "name": "effect intent keeps non-ASCII text exactly",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "one",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -2056,9 +2049,9 @@
       "name": "effect intent of an unawaited effect names only the dispatch destination",
       "request": {
         "enrollment": {
-          "definitionDigest": "396853b1dd2d3677f2502f464f06c8fccba836c2547fc38c81392e1607e758c4",
           "id": "one",
           "record": "record-a",
+          "sourceDigest": "396853b1dd2d3677f2502f464f06c8fccba836c2547fc38c81392e1607e758c4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -2094,9 +2087,9 @@
       "name": "an unknown effect member is refused",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "one",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -2152,9 +2145,9 @@
       "name": "an effect step of the wrong kind is refused",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "one",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -2192,9 +2185,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -2241,9 +2234,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -2290,9 +2283,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "two",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -2339,9 +2332,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -2388,9 +2381,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -2437,9 +2430,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -2492,9 +2485,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -2547,9 +2540,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -2602,9 +2595,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -2657,9 +2650,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -2712,9 +2705,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -2767,9 +2760,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -2822,9 +2815,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -2876,9 +2869,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -2930,9 +2923,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -2984,9 +2977,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -3038,9 +3031,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -3086,9 +3079,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -3129,9 +3122,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -3173,9 +3166,9 @@
       "request": {
         "current": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "one",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -4140,7 +4133,6 @@
           "registration": {
             "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
             "enrollment": {
-              "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "id": "current",
               "record": "record-a",
               "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
@@ -4163,9 +4155,9 @@
       "name": "register a correlated wait captures the key and the deadline",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "current",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -4199,7 +4191,6 @@
           "registration": {
             "digest": "5d1cd5b84ab79663bbd67f66823239a673e681f4d580200664c8a401268a2b73",
             "enrollment": {
-              "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "id": "current",
               "record": "record-a",
               "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
@@ -4222,9 +4213,9 @@
       "name": "registration keeps the original instant spellings",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "current",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -4258,9 +4249,9 @@
       "name": "a step-scope guard suppresses the wait at registration",
       "request": {
         "enrollment": {
-          "definitionDigest": "8d4c00c3615750106f77ae4486b85432eb6b9f0124351528ed53a4fe615c701a",
           "id": "current",
           "record": "record-a",
+          "sourceDigest": "8d4c00c3615750106f77ae4486b85432eb6b9f0124351528ed53a4fe615c701a",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -4298,7 +4289,6 @@
           "registration": {
             "digest": "7d8bc81930f4f5b07722979efbc64bfc2042392d42ac0616b9a212807dd75454",
             "enrollment": {
-              "definitionDigest": "8d4c00c3615750106f77ae4486b85432eb6b9f0124351528ed53a4fe615c701a",
               "id": "current",
               "record": "record-a",
               "sourceDigest": "8d4c00c3615750106f77ae4486b85432eb6b9f0124351528ed53a4fe615c701a",
@@ -4321,9 +4311,9 @@
       "name": "without the guarded field the same wait registers",
       "request": {
         "enrollment": {
-          "definitionDigest": "8d4c00c3615750106f77ae4486b85432eb6b9f0124351528ed53a4fe615c701a",
           "id": "current",
           "record": "record-a",
+          "sourceDigest": "8d4c00c3615750106f77ae4486b85432eb6b9f0124351528ed53a4fe615c701a",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -4357,7 +4347,6 @@
           "registration": {
             "digest": "039638eb156cfa9258c218ed41ad2a05e48de362c06cce6767f42bf7fe76f034",
             "enrollment": {
-              "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
               "id": "current",
               "record": "record-a",
               "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
@@ -4377,9 +4366,9 @@
       "name": "an absolute wait has a fixed deadline and no key",
       "request": {
         "enrollment": {
-          "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
           "id": "current",
           "record": "record-a",
+          "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -4412,9 +4401,9 @@
       "name": "registration before the previous completion is refused",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "current",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -4447,9 +4436,9 @@
       "name": "a relative wait beyond the last observable instant is refused at its anchor",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "current",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -4482,9 +4471,9 @@
       "name": "registering a non-wait step is refused",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "current",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -4518,7 +4507,6 @@
           "registration": {
             "digest": "7f031081f6786b8f7e6049ee89e54c68954e55dfa686cd49a2bea107e73b4e39",
             "enrollment": {
-              "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "id": "current",
               "record": "record-a",
               "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
@@ -4541,9 +4529,9 @@
       "name": "the correlation key is the record's recipient value",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "current",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -4576,9 +4564,9 @@
       "name": "an ordinal above 2^53-1 is refused",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "current",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -4611,9 +4599,9 @@
       "name": "a fractional ordinal is refused",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "current",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -4646,9 +4634,9 @@
       "name": "a negative ordinal is refused",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "current",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -4682,7 +4670,6 @@
           "registration": {
             "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
             "enrollment": {
-              "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "id": "current",
               "record": "record-a",
               "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
@@ -4705,9 +4692,9 @@
       "name": "an integral float ordinal is accepted like the integer",
       "request": {
         "enrollment": {
-          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "id": "current",
           "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
           "version": "1.0.0",
           "workflow": "follow-up"
         },
@@ -4756,9 +4743,9 @@
               {
                 "at": "2026-01-04T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -4773,9 +4760,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -4790,9 +4777,9 @@
               {
                 "at": "2026-01-04T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -4807,9 +4794,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -4828,9 +4815,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -4863,9 +4850,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -4880,9 +4867,9 @@
               {
                 "at": "2026-01-04T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -4905,9 +4892,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -4951,9 +4938,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -4968,9 +4955,9 @@
               {
                 "at": "2026-01-04T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -4985,9 +4972,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5006,9 +4993,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -5054,9 +5041,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5071,9 +5058,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5088,9 +5075,9 @@
               {
                 "at": "2026-01-04T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5109,9 +5096,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -5157,9 +5144,9 @@
               {
                 "at": "2026-01-04T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5174,9 +5161,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5191,9 +5178,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5212,9 +5199,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -5257,9 +5244,9 @@
               {
                 "at": "2026-04-01T00:00:01Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5274,9 +5261,9 @@
               {
                 "at": "2026-01-01T12:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5291,9 +5278,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "previous",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5319,9 +5306,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5336,9 +5323,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5353,9 +5340,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5374,9 +5361,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -5419,9 +5406,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5436,9 +5423,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5457,9 +5444,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -5503,9 +5490,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5520,9 +5507,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5541,9 +5528,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -5587,9 +5574,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5604,9 +5591,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5625,9 +5612,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -5671,9 +5658,9 @@
               {
                 "at": "2026-01-04T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5688,9 +5675,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5709,9 +5696,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -5762,9 +5749,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5783,9 +5770,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -5827,9 +5814,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5848,9 +5835,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -5886,9 +5873,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -5921,9 +5908,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -5942,9 +5929,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -5989,9 +5976,9 @@
         "registration": {
           "digest": "039638eb156cfa9258c218ed41ad2a05e48de362c06cce6767f42bf7fe76f034",
           "enrollment": {
-            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -6034,9 +6021,9 @@
         "registration": {
           "digest": "039638eb156cfa9258c218ed41ad2a05e48de362c06cce6767f42bf7fe76f034",
           "enrollment": {
-            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -6069,9 +6056,9 @@
         "registration": {
           "digest": "78c2e475b0e60c993800a1ba7a6ed258b00da77b2ed9611d3bf2b1746e77b475",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -6099,9 +6086,9 @@
         "registration": {
           "digest": "2c52bb04aeaf5c3fc37f869320acca11fc4b2294fd400317ce66e1bac28d8c61",
           "enrollment": {
-            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -6132,9 +6119,9 @@
         "registration": {
           "digest": "b746cf2d0e1f6219906b74242d8b47e7997bf3c045622b4316a2f05504921cd0",
           "enrollment": {
-            "definitionDigest": "0000000000000000000000000000000000000000000000000000000000000000",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "0000000000000000000000000000000000000000000000000000000000000000",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -6165,9 +6152,9 @@
         "registration": {
           "digest": "61b5e473d39946245652a05f2242c35da602b9bf0eea00e813e9990941526559",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -6197,9 +6184,9 @@
         "calls": [],
         "registration": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -6233,9 +6220,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrolment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -6254,9 +6241,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -6293,9 +6280,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -7586,7 +7573,6 @@
           "registration": {
             "digest": "4174d2a33c3b4bc0814c2c2bb72ae24e6c9096f5ebad46b9ee71d6c64e909c12",
             "enrollment": {
-              "definitionDigest": "621b07fbf122bc82215b2f466f25c4c5c5ee6bb3d71dc6fe458d74cfc62a028a",
               "id": "current",
               "record": "record-a",
               "sourceDigest": "621b07fbf122bc82215b2f466f25c4c5c5ee6bb3d71dc6fe458d74cfc62a028a",
@@ -7738,7 +7724,6 @@
           "registration": {
             "digest": "a94755e1cf1aa4f7da350bdf4864b17ca0ffa0adb39908a7adfe179f90750323",
             "enrollment": {
-              "definitionDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
               "id": "current",
               "record": "record-a",
               "sourceDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
@@ -7816,7 +7801,6 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
                   "id": "current",
                   "record": "record-a",
                   "sourceDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
@@ -7838,7 +7822,6 @@
         "registration": {
           "digest": "a94755e1cf1aa4f7da350bdf4864b17ca0ffa0adb39908a7adfe179f90750323",
           "enrollment": {
-            "definitionDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
             "id": "current",
             "record": "record-a",
             "sourceDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
@@ -7874,7 +7857,6 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
                   "id": "current",
                   "record": "record-a",
                   "sourceDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
@@ -7896,7 +7878,6 @@
         "registration": {
           "digest": "9e691e369d1151678e7b6240a4831ea45fb4c0ce58969570bfd1649cc514adc0",
           "enrollment": {
-            "definitionDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
             "id": "current",
             "record": "record-a",
             "sourceDigest": "71c5bd854fc28bac4d78f8c73864439951b72a4c2d6d3b6a1d171db74d9cce34",
@@ -7981,40 +7962,14 @@
       "source": "reply"
     },
     {
-      "expect": {
-        "ok": true,
-        "value": {
-          "action": "mail.send",
-          "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "awaitMode": "accepted",
-          "body": {
-            "body": {
-              "type": "text",
-              "value": "first"
-            },
-            "recipient": {
-              "type": "text",
-              "value": "sample"
-            }
-          },
-          "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
-          "dispatchDestination": null,
-          "durable": {
-            "action": "mail.send",
-            "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            "bodyDigest": "3a4f5123e009c8a3ee691bf9459388f14a6a36450f3610c79aec17fe9465c2a5",
-            "digest": "b1e7a5a0652da5fe8de0485de4b1d9c23b473b99dc5e34a556d993f056ab0f34",
-            "format": "umf.workflow.intent/1",
-            "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]"
-          },
-          "effect": "sendMessage",
-          "idempotencyEnforcement": "ledger",
-          "identity": "[[\"workflow\",\"follow-up\"],[\"record\",\"record-a\"],[\"enrollment\",\"one\"],[\"step\",\"send\"],[\"effect\",\"sendMessage\"]]",
-          "kind": "invocation"
+      "expectError": [
+        {
+          "code": "REQUEST",
+          "path": "/enrollment/definitionDigest"
         }
-      },
+      ],
       "function": "prepareWorkflowEffect",
-      "name": "a pin may carry both names when they agree",
+      "name": "a pin's definitionDigest member is refused even when it equals sourceDigest",
       "request": {
         "enrollment": {
           "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
@@ -8053,7 +8008,7 @@
         }
       ],
       "function": "prepareWorkflowEffect",
-      "name": "a pin whose two digest names differ is refused",
+      "name": "a pin's definitionDigest member is refused when it differs from sourceDigest",
       "request": {
         "enrollment": {
           "definitionDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
@@ -8166,7 +8121,6 @@
           "admissions": [
             {
               "enrollment": {
-                "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                 "id": "one",
                 "record": "record-a",
                 "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
@@ -8178,7 +8132,6 @@
           ],
           "retainedVersions": [
             {
-              "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
               "version": "1.0.0"
             }
@@ -8186,7 +8139,7 @@
         }
       },
       "function": "admitWorkflow",
-      "name": "admission reports the pinned digest under both names",
+      "name": "admission reports the pinned digest as sourceDigest alone",
       "request": {
         "candidates": [
           {
@@ -8420,7 +8373,6 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
             "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
@@ -8459,7 +8411,6 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
             "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
@@ -8498,7 +8449,6 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
             "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
@@ -8536,7 +8486,6 @@
         ],
         "registration": {
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
             "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
@@ -8584,7 +8533,6 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
             "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
@@ -8613,7 +8561,6 @@
           "id": "stop-1@record-a",
           "kind": "cancel",
           "original": {
-            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "one",
             "record": "record-a",
             "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
@@ -8647,7 +8594,6 @@
           "id": "stop-1@record-a",
           "kind": "repin",
           "original": {
-            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "one",
             "record": "record-a",
             "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
@@ -8655,7 +8601,6 @@
             "workflow": "follow-up"
           },
           "target": {
-            "definitionDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
             "id": "one",
             "record": "record-a",
             "sourceDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
@@ -8898,7 +8843,6 @@
           "id": "stop-1@record-a",
           "kind": "cancel",
           "original": {
-            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "one",
             "record": "record-a",
             "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
@@ -8941,7 +8885,6 @@
           "id": "stop-1@record-a",
           "kind": "repin",
           "original": {
-            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "one",
             "record": "record-a",
             "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
@@ -8949,7 +8892,6 @@
             "workflow": "follow-up"
           },
           "target": {
-            "definitionDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
             "id": "one",
             "record": "record-a",
             "sourceDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
@@ -8991,7 +8933,6 @@
           "id": "stop-1@record-a",
           "kind": "cancel",
           "original": {
-            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "one",
             "record": "record-a",
             "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
@@ -9030,7 +8971,6 @@
           "id": "stop-1@record-a",
           "kind": "cancel",
           "original": {
-            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "one",
             "record": "record-a",
             "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
@@ -9069,7 +9009,6 @@
           "id": "stop-1@record-a",
           "kind": "cancel",
           "original": {
-            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "one",
             "record": "record-a",
             "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
@@ -9108,7 +9047,6 @@
           "id": "stop-1@record-a",
           "kind": "cancel",
           "original": {
-            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "one",
             "record": "record-a",
             "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
@@ -9147,7 +9085,6 @@
           "id": "stop-9@record-a",
           "kind": "cancel",
           "original": {
-            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "one",
             "record": "record-a",
             "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
@@ -9186,7 +9123,6 @@
           "id": "stop-1@record-a",
           "kind": "cancel",
           "original": {
-            "definitionDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
             "id": "one",
             "record": "record-a",
             "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
@@ -9194,7 +9130,6 @@
             "workflow": "follow-up"
           },
           "target": {
-            "definitionDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
             "id": "one",
             "record": "record-a",
             "sourceDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
@@ -9493,9 +9428,9 @@
               {
                 "at": "2026-01-03T00:00:00Z",
                 "enrollment": {
-                  "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "id": "current",
                   "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
                   "version": "1.0.0",
                   "workflow": "follow-up"
                 },
@@ -9514,9 +9449,9 @@
         "registration": {
           "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
           "enrollment": {
-            "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "id": "current",
             "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
             "version": "1.0.0",
             "workflow": "follow-up"
           },
@@ -9546,6 +9481,865 @@
         "extra": 1
       },
       "source": "runState"
+    },
+    {
+      "expectError": [
+        {
+          "code": "REQUEST",
+          "path": "/enrollment/definitionDigest"
+        }
+      ],
+      "function": "prepareWorkflowEffect",
+      "name": "a pin carrying only definitionDigest is refused, not read as the source digest",
+      "request": {
+        "enrollment": {
+          "definitionDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "id": "one",
+          "record": "record-a",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "entering": true,
+        "fresh": {
+          "blocked": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        "record": {
+          "body": {
+            "type": "text",
+            "value": "first"
+          },
+          "recipient": {
+            "type": "text",
+            "value": "sample"
+          }
+        },
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "OUTCOME",
+          "path": "/outcome"
+        }
+      ],
+      "function": "checkWorkflowEffectOutcome",
+      "name": "a reported engine timeout is refused like an observed one",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "outcome": "timeout",
+        "output": {
+          "type": "text",
+          "value": "deadline"
+        },
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "OUTCOME",
+          "path": "/outcome"
+        }
+      ],
+      "function": "checkWorkflowEffectOutcome",
+      "name": "a reported engine timeout is refused for a result-mode effect",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "99bfc07cb73b27bfcdb948d5ab7b00b87eefcea27a4ee51b2f72652be98e3d69",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "outcome": "timeout",
+        "output": {
+          "type": "text",
+          "value": "deadline"
+        },
+        "step": "send"
+      },
+      "source": "resultMode"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "next": "held"
+        }
+      },
+      "function": "checkWorkflowEffectOutcome",
+      "name": "an outcome that is not the timeout still routes (unknown reaches held)",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "outcome": "unknown",
+        "output": {
+          "type": "text",
+          "value": "deadline"
+        },
+        "step": "send"
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "INTERVENTION",
+          "path": "/target"
+        }
+      ],
+      "function": "prepareWorkflowIntervention",
+      "name": "a cancel is refused at /target when the definition does not declare cancel",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "361844b61fe368747e2d71d172800fddffd5cdbfce9477199cf0c0b546c5c715",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "id": "stop-1@record-a",
+        "queued": false
+      },
+      "source": "repinOnly"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "digest": "1e70779025841a5d299f65e0e4a7e2fa7d6ab1a776b325de6a7c04621512da38",
+          "format": "umf.workflow.intervention/1",
+          "id": "stop-1@record-a",
+          "kind": "repin",
+          "original": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "361844b61fe368747e2d71d172800fddffd5cdbfce9477199cf0c0b546c5c715",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "target": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
+            "version": "2.0.0",
+            "workflow": "follow-up"
+          }
+        }
+      },
+      "function": "prepareWorkflowIntervention",
+      "name": "a repin still succeeds when only repin is declared",
+      "request": {
+        "enrollment": {
+          "id": "one",
+          "record": "record-a",
+          "sourceDigest": "361844b61fe368747e2d71d172800fddffd5cdbfce9477199cf0c0b546c5c715",
+          "version": "1.0.0",
+          "workflow": "follow-up"
+        },
+        "id": "stop-1@record-a",
+        "queued": true,
+        "target": {
+          "profile": "umf.workflow/1",
+          "source": "{\n  \"profile\": \"umf.workflow/1\",\n  \"predicateProfile\": \"umf.workflow.predicates/1\",\n  \"id\": \"follow-up\",\n  \"version\": \"2.0.0\",\n  \"versionPolicy\": \"drain\",\n  \"inFlight\": \"reenroll\",\n  \"entry\": \"send\",\n  \"record\": [\n    {\n      \"id\": \"recipient\",\n      \"type\": \"text\",\n      \"optional\": false\n    },\n    {\n      \"id\": \"body\",\n      \"type\": \"text\",\n      \"optional\": false\n    },\n    {\n      \"id\": \"response\",\n      \"type\": \"text\",\n      \"optional\": true\n    }\n  ],\n  \"effectFacts\": [\n    {\n      \"id\": \"blocked\",\n      \"type\": \"boolean\",\n      \"optional\": false\n    }\n  ],\n  \"effects\": [\n    {\n      \"id\": \"sendMessage\",\n      \"binding\": {\n        \"kind\": \"external\",\n        \"profile\": \"umf.workflow.external-effect/1\",\n        \"action\": \"mail.send\",\n        \"revision\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      },\n      \"inputs\": [\n        {\n          \"id\": \"recipient\",\n          \"type\": \"text\",\n          \"optional\": false\n        },\n        {\n          \"id\": \"body\",\n          \"type\": \"text\",\n          \"optional\": false\n        }\n      ],\n      \"await\": \"accepted\",\n      \"timeout\": {\n        \"kind\": \"elapsed\",\n        \"text\": \"PT5S\"\n      },\n      \"retry\": {\n        \"class\": \"reconcile-first\",\n        \"maxRetries\": \"2\"\n      },\n      \"idempotency\": {\n        \"scope\": \"enrollment\",\n        \"enforcement\": \"ledger\",\n        \"parts\": [\n          {\n            \"source\": \"workflow\"\n          },\n          {\n            \"source\": \"record\"\n          },\n          {\n            \"source\": \"enrollment\"\n          },\n          {\n            \"source\": \"step\"\n          },\n          {\n            \"source\": \"effect\"\n          }\n        ]\n      },\n      \"outcomes\": [\n        {\n          \"id\": \"accepted\",\n          \"type\": \"text\",\n          \"class\": \"success\"\n        },\n        {\n          \"id\": \"rejected\",\n          \"type\": \"text\",\n          \"class\": \"definitive-failure\"\n        },\n        {\n          \"id\": \"unknown\",\n          \"type\": \"text\",\n          \"class\": \"unknown\"\n        },\n        {\n          \"id\": \"timeout\",\n          \"type\": \"text\",\n          \"class\": \"engine-timeout\"\n        }\n      ],\n      \"emits\": [\n        \"replied\",\n        \"hardBounce\"\n      ]\n    }\n  ],\n  \"events\": [\n    {\n      \"id\": \"replied\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"none\"\n      }\n    },\n    {\n      \"id\": \"hardBounce\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"suppresses\",\n        \"store\": \"account-suppression\"\n      }\n    },\n    {\n      \"id\": \"stop\",\n      \"keyType\": \"text\",\n      \"disposition\": {\n        \"kind\": \"suppresses\",\n        \"store\": \"account-suppression\"\n      }\n    }\n  ],\n  \"suppressionStores\": [\n    {\n      \"id\": \"account-suppression\",\n      \"scope\": \"account\",\n      \"keyType\": \"text\",\n      \"fact\": \"blocked\",\n      \"maxStaleness\": {\n        \"kind\": \"elapsed\",\n        \"text\": \"PT2S\"\n      }\n    }\n  ],\n  \"interventions\": {\n    \"idScope\": \"record\",\n    \"idFormat\": \"id@key\",\n    \"dispositions\": [\n      \"cancel\",\n      \"repin\"\n    ]\n  },\n  \"guards\": [\n    {\n      \"scope\": \"effect\",\n      \"when\": {\n        \"op\": \"eq\",\n        \"terms\": [\n          {\n            \"kind\": \"field\",\n            \"id\": \"blocked\"\n          },\n          {\n            \"kind\": \"literal\",\n            \"type\": \"boolean\",\n            \"value\": true\n          }\n        ]\n      },\n      \"exit\": \"suppressed\"\n    }\n  ],\n  \"steps\": [\n    {\n      \"id\": \"send\",\n      \"kind\": \"effect\",\n      \"effect\": \"sendMessage\",\n      \"input\": [\n        {\n          \"parameter\": \"recipient\",\n          \"field\": \"recipient\"\n        },\n        {\n          \"parameter\": \"body\",\n          \"field\": \"body\"\n        }\n      ],\n      \"routes\": [\n        {\n          \"outcome\": \"accepted\",\n          \"next\": \"pause\"\n        },\n        {\n          \"outcome\": \"rejected\",\n          \"next\": \"failed\"\n        },\n        {\n          \"outcome\": \"unknown\",\n          \"next\": \"held\"\n        },\n        {\n          \"outcome\": \"timeout\",\n          \"next\": \"held\"\n        }\n      ]\n    },\n    {\n      \"id\": \"pause\",\n      \"kind\": \"wait\",\n      \"timeout\": \"check\",\n      \"until\": \"2026-05-01T00:00:00Z\"\n    },\n    {\n      \"id\": \"check\",\n      \"kind\": \"branch\",\n      \"cases\": [\n        {\n          \"next\": \"complete\",\n          \"when\": {\n            \"op\": \"and\",\n            \"clauses\": [\n              {\n                \"op\": \"present\",\n                \"field\": \"response\"\n              },\n              {\n                \"op\": \"eq\",\n                \"terms\": [\n                  {\n                    \"kind\": \"field\",\n                    \"id\": \"response\"\n                  },\n                  {\n                    \"kind\": \"literal\",\n                    \"type\": \"text\",\n                    \"value\": \"yes\"\n                  }\n                ]\n              }\n            ]\n          }\n        }\n      ],\n      \"else\": \"held\"\n    },\n    {\n      \"id\": \"complete\",\n      \"kind\": \"exit\",\n      \"disposition\": \"complete\"\n    },\n    {\n      \"id\": \"held\",\n      \"kind\": \"exit\",\n      \"disposition\": \"failed\"\n    },\n    {\n      \"id\": \"failed\",\n      \"kind\": \"exit\",\n      \"disposition\": \"failed\"\n    },\n    {\n      \"id\": \"suppressed\",\n      \"kind\": \"exit\",\n      \"disposition\": \"suppressed\"\n    }\n  ]\n}\n"
+        }
+      },
+      "source": "repinOnly"
+    },
+    {
+      "expectError": [
+        {
+          "code": "INTERVENTION",
+          "path": "/current/target"
+        }
+      ],
+      "function": "compareWorkflowIntervention",
+      "name": "a replayed cancel is refused at /current/target when cancel is not declared",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "361844b61fe368747e2d71d172800fddffd5cdbfce9477199cf0c0b546c5c715",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "id": "stop-1@record-a",
+          "queued": false
+        },
+        "original": {
+          "digest": "1e70779025841a5d299f65e0e4a7e2fa7d6ab1a776b325de6a7c04621512da38",
+          "format": "umf.workflow.intervention/1",
+          "id": "stop-1@record-a",
+          "kind": "repin",
+          "original": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "361844b61fe368747e2d71d172800fddffd5cdbfce9477199cf0c0b546c5c715",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "target": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "cea9d2a0a98c36e2bd30ab25c278c1f7cdb648c05e9869a7b539bfa845010613",
+            "version": "2.0.0",
+            "workflow": "follow-up"
+          }
+        }
+      },
+      "source": "repinOnly"
+    },
+    {
+      "expectError": [
+        {
+          "code": "REQUEST",
+          "path": "/original/format"
+        }
+      ],
+      "function": "compareWorkflowEffect",
+      "name": "a legacy stored intent is reported before a bad current effect",
+      "request": {
+        "current": {
+          "bogus": 1,
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "entering": true,
+          "fresh": {
+            "blocked": {
+              "type": "boolean",
+              "value": false
+            }
+          },
+          "record": {
+            "body": {
+              "type": "text",
+              "value": "first"
+            },
+            "recipient": {
+              "type": "text",
+              "value": "sample"
+            }
+          },
+          "step": "send"
+        },
+        "original": {
+          "action": "mail.send",
+          "actionRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bodyDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "identity": "[]"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expectError": [
+        {
+          "code": "REQUEST",
+          "path": "/original/format"
+        }
+      ],
+      "function": "compareWorkflowIntervention",
+      "name": "a legacy stored intervention is reported before a bad current request",
+      "request": {
+        "current": {
+          "enrollment": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "id": "stop-1@record-a"
+        },
+        "original": {
+          "id": "stop-1@record-a",
+          "kind": "cancel",
+          "original": {
+            "id": "one",
+            "record": "record-a",
+            "sourceDigest": "6f97a28a189c9c770bf41404442ffbe3af3eccd28097c705d57fa898ccfc8237",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "target": null
+        }
+      },
+      "source": "baseProfile"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "conflictingEventIds": [
+            "dup"
+          ],
+          "deadline": {
+            "fractionalDigits": "",
+            "utcSeconds": "1775001601"
+          },
+          "decisions": [
+            {
+              "status": "pending"
+            },
+            {
+              "status": "pending"
+            },
+            {
+              "id": "good",
+              "next": "check",
+              "status": "event"
+            }
+          ]
+        }
+      },
+      "function": "resolveWorkflowWait",
+      "name": "a three-call log with a conflict in the second call resolves on the third",
+      "request": {
+        "calls": [
+          {
+            "events": [
+              {
+                "at": "2026-01-03T00:00:00Z",
+                "enrollment": {
+                  "id": "current",
+                  "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "dup",
+                "key": {
+                  "type": "text",
+                  "value": "other"
+                },
+                "kind": "replied",
+                "ordinal": 11
+              }
+            ],
+            "watermark": "2026-01-10T00:00:00Z"
+          },
+          {
+            "events": [
+              {
+                "at": "2026-01-03T00:00:00Z",
+                "enrollment": {
+                  "id": "current",
+                  "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "dup",
+                "key": {
+                  "type": "text",
+                  "value": "other"
+                },
+                "kind": "replied",
+                "ordinal": 11
+              },
+              {
+                "at": "2026-02-01T00:00:00Z",
+                "enrollment": {
+                  "id": "current",
+                  "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "dup",
+                "key": {
+                  "type": "text",
+                  "value": "other"
+                },
+                "kind": "replied",
+                "ordinal": 12
+              }
+            ],
+            "watermark": "2026-02-15T00:00:00Z"
+          },
+          {
+            "events": [
+              {
+                "at": "2026-01-03T00:00:00Z",
+                "enrollment": {
+                  "id": "current",
+                  "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "dup",
+                "key": {
+                  "type": "text",
+                  "value": "other"
+                },
+                "kind": "replied",
+                "ordinal": 11
+              },
+              {
+                "at": "2026-02-01T00:00:00Z",
+                "enrollment": {
+                  "id": "current",
+                  "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "dup",
+                "key": {
+                  "type": "text",
+                  "value": "other"
+                },
+                "kind": "replied",
+                "ordinal": 12
+              },
+              {
+                "at": "2026-03-01T00:00:00Z",
+                "enrollment": {
+                  "id": "current",
+                  "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "good",
+                "key": {
+                  "type": "text",
+                  "value": "sample"
+                },
+                "kind": "replied",
+                "ordinal": 13
+              }
+            ],
+            "watermark": "2026-03-15T00:00:00Z"
+          }
+        ],
+        "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
+          "enrollment": {
+            "id": "current",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "format": "umf.workflow.wait-registration/1",
+          "key": {
+            "type": "text",
+            "value": "sample"
+          },
+          "ordinal": 10,
+          "previous": "2026-01-01T00:00:01Z",
+          "registered": "2026-01-02T00:00:00Z",
+          "step": "pause"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "conflictingEventIds": [
+            "dup"
+          ],
+          "deadline": {
+            "fractionalDigits": "",
+            "utcSeconds": "1775001601"
+          },
+          "decisions": [
+            {
+              "id": "good",
+              "next": "check",
+              "status": "event"
+            }
+          ]
+        }
+      },
+      "function": "resolveWorkflowWait",
+      "name": "sending only the third call of that log gives the same last decision and conflicts",
+      "request": {
+        "calls": [
+          {
+            "events": [
+              {
+                "at": "2026-01-03T00:00:00Z",
+                "enrollment": {
+                  "id": "current",
+                  "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "dup",
+                "key": {
+                  "type": "text",
+                  "value": "other"
+                },
+                "kind": "replied",
+                "ordinal": 11
+              },
+              {
+                "at": "2026-02-01T00:00:00Z",
+                "enrollment": {
+                  "id": "current",
+                  "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "dup",
+                "key": {
+                  "type": "text",
+                  "value": "other"
+                },
+                "kind": "replied",
+                "ordinal": 12
+              },
+              {
+                "at": "2026-03-01T00:00:00Z",
+                "enrollment": {
+                  "id": "current",
+                  "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "good",
+                "key": {
+                  "type": "text",
+                  "value": "sample"
+                },
+                "kind": "replied",
+                "ordinal": 13
+              }
+            ],
+            "watermark": "2026-03-15T00:00:00Z"
+          }
+        ],
+        "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
+          "enrollment": {
+            "id": "current",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "format": "umf.workflow.wait-registration/1",
+          "key": {
+            "type": "text",
+            "value": "sample"
+          },
+          "ordinal": 10,
+          "previous": "2026-01-01T00:00:01Z",
+          "registered": "2026-01-02T00:00:00Z",
+          "step": "pause"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "conflictingEventIds": [],
+          "deadline": {
+            "fractionalDigits": "",
+            "utcSeconds": "1775001601"
+          },
+          "decisions": [
+            {
+              "status": "pending"
+            },
+            {
+              "next": "expired",
+              "status": "deadline"
+            }
+          ]
+        }
+      },
+      "function": "resolveWorkflowWait",
+      "name": "a two-call log reaches the deadline on the second call",
+      "request": {
+        "calls": [
+          {
+            "events": [],
+            "watermark": "2026-02-01T00:00:00Z"
+          },
+          {
+            "events": [],
+            "watermark": "2026-04-01T00:00:01Z"
+          }
+        ],
+        "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
+          "enrollment": {
+            "id": "current",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "format": "umf.workflow.wait-registration/1",
+          "key": {
+            "type": "text",
+            "value": "sample"
+          },
+          "ordinal": 10,
+          "previous": "2026-01-01T00:00:01Z",
+          "registered": "2026-01-02T00:00:00Z",
+          "step": "pause"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "conflictingEventIds": [],
+          "deadline": {
+            "fractionalDigits": "",
+            "utcSeconds": "1775001601"
+          },
+          "decisions": [
+            {
+              "next": "expired",
+              "status": "deadline"
+            }
+          ]
+        }
+      },
+      "function": "resolveWorkflowWait",
+      "name": "sending only the deadline call gives the same last decision",
+      "request": {
+        "calls": [
+          {
+            "events": [],
+            "watermark": "2026-04-01T00:00:01Z"
+          }
+        ],
+        "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
+          "enrollment": {
+            "id": "current",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "format": "umf.workflow.wait-registration/1",
+          "key": {
+            "type": "text",
+            "value": "sample"
+          },
+          "ordinal": 10,
+          "previous": "2026-01-01T00:00:01Z",
+          "registered": "2026-01-02T00:00:00Z",
+          "step": "pause"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "conflictingEventIds": [
+            "dup"
+          ],
+          "deadline": {
+            "fractionalDigits": "",
+            "utcSeconds": "1775001601"
+          },
+          "decisions": [
+            {
+              "status": "pending"
+            },
+            {
+              "status": "pending"
+            }
+          ]
+        }
+      },
+      "function": "resolveWorkflowWait",
+      "name": "a log whose later call omits an earlier event remembers the conflict",
+      "request": {
+        "calls": [
+          {
+            "events": [
+              {
+                "at": "2026-01-03T00:00:00Z",
+                "enrollment": {
+                  "id": "current",
+                  "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "dup",
+                "key": {
+                  "type": "text",
+                  "value": "sample"
+                },
+                "kind": "replied",
+                "ordinal": 11
+              },
+              {
+                "at": "2026-02-01T00:00:00Z",
+                "enrollment": {
+                  "id": "current",
+                  "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "dup",
+                "key": {
+                  "type": "text",
+                  "value": "sample"
+                },
+                "kind": "replied",
+                "ordinal": 12
+              }
+            ],
+            "watermark": "2026-02-15T00:00:00Z"
+          },
+          {
+            "events": [
+              {
+                "at": "2026-02-01T00:00:00Z",
+                "enrollment": {
+                  "id": "current",
+                  "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "dup",
+                "key": {
+                  "type": "text",
+                  "value": "sample"
+                },
+                "kind": "replied",
+                "ordinal": 12
+              }
+            ],
+            "watermark": "2026-03-15T00:00:00Z"
+          }
+        ],
+        "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
+          "enrollment": {
+            "id": "current",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "format": "umf.workflow.wait-registration/1",
+          "key": {
+            "type": "text",
+            "value": "sample"
+          },
+          "ordinal": 10,
+          "previous": "2026-01-01T00:00:01Z",
+          "registered": "2026-01-02T00:00:00Z",
+          "step": "pause"
+        }
+      },
+      "source": "reply"
+    },
+    {
+      "expect": {
+        "ok": true,
+        "value": {
+          "conflictingEventIds": [],
+          "deadline": {
+            "fractionalDigits": "",
+            "utcSeconds": "1775001601"
+          },
+          "decisions": [
+            {
+              "id": "dup",
+              "next": "check",
+              "status": "event"
+            }
+          ]
+        }
+      },
+      "function": "resolveWorkflowWait",
+      "name": "the same latest call alone has lost the conflict, so the shortcut needs complete event sets",
+      "request": {
+        "calls": [
+          {
+            "events": [
+              {
+                "at": "2026-02-01T00:00:00Z",
+                "enrollment": {
+                  "id": "current",
+                  "record": "record-a",
+                  "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+                  "version": "1.0.0",
+                  "workflow": "follow-up"
+                },
+                "id": "dup",
+                "key": {
+                  "type": "text",
+                  "value": "sample"
+                },
+                "kind": "replied",
+                "ordinal": 12
+              }
+            ],
+            "watermark": "2026-03-15T00:00:00Z"
+          }
+        ],
+        "registration": {
+          "digest": "07a959b42069e1b60f95b79995d70db49d6c20626d741828c72eb114d6109576",
+          "enrollment": {
+            "id": "current",
+            "record": "record-a",
+            "sourceDigest": "e905ffe1a818e0f06149be58e425cad481b461aad440196863d88ee7a33b11f4",
+            "version": "1.0.0",
+            "workflow": "follow-up"
+          },
+          "format": "umf.workflow.wait-registration/1",
+          "key": {
+            "type": "text",
+            "value": "sample"
+          },
+          "ordinal": 10,
+          "previous": "2026-01-01T00:00:01Z",
+          "registered": "2026-01-02T00:00:00Z",
+          "step": "pause"
+        }
+      },
+      "source": "reply"
     }
   ],
   "sources": {
@@ -9560,6 +10354,10 @@
     "integerKey": {
       "file": "integer-key.json",
       "profile": "umf.workflow.correlated/1"
+    },
+    "repinOnly": {
+      "file": "repin-only.json",
+      "profile": "umf.workflow/1"
     },
     "reply": {
       "file": "reply.json",
