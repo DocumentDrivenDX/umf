@@ -8083,6 +8083,9 @@
           "path": "/enrollment"
         }
       ],
+      "expectMessage": [
+        "lowered digest"
+      ],
       "function": "prepareWorkflowEffect",
       "name": "a pin built from compile's definitionDigest (the lowered digest) is refused",
       "request": {

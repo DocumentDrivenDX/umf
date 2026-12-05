@@ -210,6 +210,8 @@ def test_shared_decision_vectors(case: dict[str, Any]) -> None:
         assert [
             {"code": finding["code"], "path": finding["path"]} for finding in result["findings"]
         ] == case["expectError"]
+        for part, finding in zip(case.get("expectMessage", []), result["findings"], strict=False):
+            assert part in finding["message"]
     else:
         assert result == case["expect"]
 

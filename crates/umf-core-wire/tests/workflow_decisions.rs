@@ -88,6 +88,17 @@ fn shared_decision_vectors_hold_in_rust() {
             if result["ok"] != json!(false) || findings(&result) != expected {
                 failures.push(format!("{name}: expected {expected:?}, got {result}"));
             }
+            for (part, finding) in case["expectMessage"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .zip(result["findings"].as_array().into_iter().flatten())
+            {
+                let part = part.as_str().unwrap();
+                if !finding["message"].as_str().unwrap_or_default().contains(part) {
+                    failures.push(format!("{name}: expected a message containing {part:?}, got {result}"));
+                }
+            }
         } else if bless && case.get("expect").is_none() {
             assert_eq!(result["ok"], json!(true), "{name}: {result}");
             case["expect"] = result;
