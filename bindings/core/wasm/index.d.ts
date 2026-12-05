@@ -955,7 +955,7 @@ export interface PreparedWorkflow {
   id: string; version: string; profile: WorkflowProfile; entry: string;
   /** SHA-256 of the exact source bytes: the digest an enrollment pins. */
   sourceDigest: string;
-  /** SHA-256 of the lowered canonical definition, which evidence names. `loweredDigest` is the unambiguous name; do not put either in an enrollment pin. */
+  /** SHA-256 of the lowered canonical definition, which evidence names. `loweredDigest` is the unambiguous name and `definitionDigest` the name released versions use; neither goes in an enrollment pin. */
   definitionDigest: string; loweredDigest: string;
   loweredSource: string; effectRevisions: [action: string, revision: string][];
   steps: WorkflowStep[];
@@ -980,10 +980,10 @@ export type WorkflowScalar =
 export type WorkflowRecord = Record<string, WorkflowScalar>;
 /**
  * The exact pinned definition and identity of one enrollment. `sourceDigest` is the digest of the exact source bytes
- * (`PreparedWorkflow.sourceDigest`). `definitionDigest` is its original name, not the lowered digest compile returns under
- * that name: results carry both with equal values and a request may carry either or both (equal).
+ * (`PreparedWorkflow.sourceDigest`). A pin has no `definitionDigest`: that name is the lowered digest in compile results and
+ * evidence, and a request pin carrying it is refused.
  */
-export interface WorkflowEnrollment { workflow: string; version: string; sourceDigest?: string; definitionDigest?: string; record: string; id: string }
+export interface WorkflowEnrollment { workflow: string; version: string; sourceDigest: string; record: string; id: string }
 export interface AdmitRequest {
   candidates: { record: string; enrollmentId: string }[];
   /** `terminalAt` absent or null denotes an active enrollment. */
@@ -994,7 +994,7 @@ export type WorkflowAdmission =
   | { kind: 'admitted'; enrollment: WorkflowEnrollment }
   | { kind: 'replace'; previous: WorkflowEnrollment; next: WorkflowEnrollment }
   | { kind: 'duplicateRecord' | 'duplicateEnrollment' | 'active' | 'reentryDenied' };
-export interface AdmitResult { admissions: WorkflowAdmission[]; retainedVersions: { version: string; sourceDigest: string; definitionDigest: string }[] }
+export interface AdmitResult { admissions: WorkflowAdmission[]; retainedVersions: { version: string; sourceDigest: string }[] }
 export interface RunStateRequest { record: WorkflowRecord; runState?: WorkflowRecord }
 /** Empty: any member is a `REQUEST` finding. */
 export type InitialRunStateRequest = Record<string, never>;

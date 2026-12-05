@@ -25,9 +25,9 @@ pub fn compile(source: &[u8], profile: &str) -> String {
             "entry": prepared.entry(),
             "sourceDigest": prepared.digest(),
             // The digest of the lowered canonical definition, which evidence names.
-            // `loweredDigest` is the unambiguous spelling; `definitionDigest` is its
-            // original name and stays equal to it. An enrollment pin carries the source
-            // digest instead (`sourceDigest`).
+            // `loweredDigest` is the unambiguous spelling; `definitionDigest` is the
+            // released name and stays equal to it. An enrollment pin carries
+            // `sourceDigest` and never this one.
             "definitionDigest": prepared.lowered_digest(),
             "loweredDigest": prepared.lowered_digest(),
             "loweredSource": std::str::from_utf8(prepared.lowered_source()).expect("canonical UTF-8"),
