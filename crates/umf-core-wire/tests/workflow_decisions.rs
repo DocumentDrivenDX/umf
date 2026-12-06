@@ -88,6 +88,29 @@ fn shared_decision_vectors_hold_in_rust() {
             if result["ok"] != json!(false) || findings(&result) != expected {
                 failures.push(format!("{name}: expected {expected:?}, got {result}"));
             }
+            if let Some(messages) = case.get("expectMessage") {
+                let parts: Option<Vec<&str>> = messages
+                    .as_array()
+                    .and_then(|rows| rows.iter().map(Value::as_str).collect());
+                match parts {
+                    Some(parts) if parts.len() == expected.len() => {
+                        let got = result["findings"].as_array().cloned().unwrap_or_default();
+                        for (part, finding) in parts.iter().zip(&got) {
+                            if !finding["message"].as_str().unwrap_or_default().contains(part) {
+                                failures.push(format!(
+                                    "{name}: expected a message containing {part:?}, got {result}"
+                                ));
+                            }
+                        }
+                    }
+                    _ => failures.push(format!(
+                        "{name}: expectMessage must be one string per expectError finding ({})",
+                        expected.len()
+                    )),
+                }
+            }
+        } else if case.get("expectMessage").is_some() {
+            failures.push(format!("{name}: expectMessage needs expectError"));
         } else if bless && case.get("expect").is_none() {
             assert_eq!(result["ok"], json!(true), "{name}: {result}");
             case["expect"] = result;
