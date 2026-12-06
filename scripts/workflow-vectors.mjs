@@ -17,12 +17,24 @@ export function checkVectors(engine, vectors, sourceBytes) {
   for (const vector of vectors.cases) {
     const { file, profile } = vectors.sources[vector.source];
     const result = runVector(engine, profile, sourceBytes(file), vector);
+    if (vector.expectMessage !== undefined) {
+      const messages = vector.expectMessage;
+      if (!vector.expectError) {
+        failures.push(`${vector.name}: expectMessage needs expectError`);
+      } else if (!Array.isArray(messages) || messages.some(part => typeof part !== 'string') || messages.length !== vector.expectError.length) {
+        failures.push(`${vector.name}: expectMessage must be one string per expectError finding (${vector.expectError.length})`);
+      } else if (!result.ok) {
+        messages.forEach((part, i) => {
+          if (!String(result.findings[i]?.message ?? '').includes(part)) {
+            failures.push(`${vector.name}: expected a message containing ${JSON.stringify(part)}, got ${JSON.stringify(result)}`);
+          }
+        });
+      }
+    }
     if (vector.expectError) {
       const actual = result.ok ? null : result.findings.map(({ code, path }) => ({ code, path }));
       if (JSON.stringify(actual) !== JSON.stringify(vector.expectError)) {
         failures.push(`${vector.name}: expected findings ${JSON.stringify(vector.expectError)}, got ${JSON.stringify(result)}`);
-      } else if (vector.expectMessage && !vector.expectMessage.every((part, i) => result.findings[i].message.includes(part))) {
-        failures.push(`${vector.name}: expected messages containing ${JSON.stringify(vector.expectMessage)}, got ${JSON.stringify(result)}`);
       }
     } else if (canonical(result) !== canonical(vector.expect)) {
       failures.push(`${vector.name}: expected ${JSON.stringify(vector.expect)}, got ${JSON.stringify(result)}`);
