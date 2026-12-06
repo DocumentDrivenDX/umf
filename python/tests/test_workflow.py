@@ -205,11 +205,18 @@ def test_shared_decision_vectors(case: dict[str, Any]) -> None:
     entry = VECTORS["sources"][case["source"]]
     source_bytes = (FIXTURE.parent / entry["file"]).read_bytes()
     result = _decision(case["function"], source_bytes, entry["profile"], case.get("request"))
+    if "expectMessage" in case:
+        messages = case["expectMessage"]
+        assert "expectError" in case, "expectMessage needs expectError"
+        assert isinstance(messages, list) and all(isinstance(part, str) for part in messages)
+        assert len(messages) == len(case["expectError"]), "expectMessage needs one string per finding"
     if "expectError" in case:
         assert result["ok"] is False
-        assert [
-            {"code": finding["code"], "path": finding["path"]} for finding in result["findings"]
-        ] == case["expectError"]
+        findings = result["findings"]
+        assert [{"code": f["code"], "path": f["path"]} for f in findings] == case["expectError"]
+        if "expectMessage" in case:
+            for part, finding in zip(case["expectMessage"], findings, strict=True):
+                assert part in finding["message"]
     else:
         assert result == case["expect"]
 

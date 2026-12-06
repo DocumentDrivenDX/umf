@@ -588,7 +588,7 @@ fn result_mode_keeps_acceptance_and_unawaited_effects_use_only_next() {
     assert!(intent.begin_await(&start).is_err());
     assert_eq!(
         intent
-            .outcome_destination("finished", &Scalar::Text("result".into()))
+            .reported_destination("finished", &Scalar::Text("result".into()))
             .unwrap(),
         None
     );
@@ -986,6 +986,16 @@ fn durable_intents_and_resumed_windows_do_not_re_evaluate_guards() {
     let resumed = workflow.resume_effect("send", &enrollment).unwrap();
     let mut window = resumed.begin_await(&at("2026-01-01T00:00:00Z")).unwrap();
     assert_eq!(window.deadline().utc_seconds(), 1_767_225_605);
+    let text = Scalar::Text("receipt".into());
+    assert_eq!(
+        resumed.reported_destination("accepted", &text).unwrap(),
+        Some("pause")
+    );
+    let timeout = resumed.reported_destination("timeout", &text).unwrap_err();
+    assert_eq!(
+        (timeout.0[0].code, timeout.0[0].path.as_str()),
+        ("OUTCOME", "/outcome")
+    );
     assert_eq!(
         window
             .observe(
@@ -1004,11 +1014,17 @@ fn durable_intents_and_resumed_windows_do_not_re_evaluate_guards() {
     );
     assert!(workflow.resume_effect("pause", &enrollment).is_err());
     let mut moved = enrollment.clone();
-    moved.definition_digest = "0".repeat(64);
+    moved.source_digest = "0".repeat(64);
     assert_eq!(
         workflow.resume_effect("send", &moved).err().unwrap().0[0].code,
         "PIN"
     );
+    let mut lowered = enrollment.clone();
+    lowered.source_digest = workflow.lowered_digest().into();
+    assert_ne!(lowered.source_digest, workflow.digest());
+    let refused = workflow.resume_effect("send", &lowered).err().unwrap();
+    assert_eq!(refused.0[0].code, "PIN");
+    assert!(refused.0[0].message.contains("lowered digest"));
 }
 
 #[test]
