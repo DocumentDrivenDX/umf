@@ -6,6 +6,8 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+## [0.10.16] - 2026-12-05
+
 - Python gains `umf.workflow`: `inspect_workflow`, `compile_workflow` and `parse_elapsed_duration` (and
   `create_workflow_engine`) over the Rust core, with the Node and WASM result shapes. Closes #190.
 - The pure workflow decision functions now reach every binding: admission, run state, guards and branches, set
