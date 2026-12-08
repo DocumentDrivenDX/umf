@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:umf:actions:tx:2",
+  "title": "UMF Transactional Action Profile v2 (CONTRACT-911)",
+  "type": "object",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "utcTimestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "isolation": {
+      "enum": ["serializable", "read_committed"]
+    },
+    "evaluationMode": {
+      "enum": ["external-snapshot", "in-database"]
+    },
+    "predicateProtection": {
+      "enum": ["none", "matched_rows", "predicate"]
+    },
+    "callerKeyPolicy": {
+      "enum": ["required", "optional"]
+    },
+    "executorCapabilities": {
+      "type": "object",
+      "required": [
+        "protocol",
+        "isolation",
+        "evaluation",
+        "predicate_protection",
+        "profiles",
+        "retention_ms",
+        "future_skew_ms"
+      ],
+      "properties": {
+        "protocol": { "const": "umf.actions.tx/2" },
+        "isolation": { "$ref": "#/$defs/isolation" },
+        "evaluation": { "$ref": "#/$defs/evaluationMode" },
+        "predicate_protection": { "$ref": "#/$defs/predicateProtection" },
+        "profiles": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "capabilities": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "retention_ms": { "type": "integer", "minimum": 1 },
+        "future_skew_ms": { "type": "integer", "minimum": 0 },
+        "supports_step": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "actionRequirements": {
+      "type": "object",
+      "required": ["profiles"],
+      "properties": {
+        "profiles": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "min_isolation": { "$ref": "#/$defs/isolation" },
+        "required_evaluation": { "$ref": "#/$defs/evaluationMode" },
+        "min_predicate_protection": { "$ref": "#/$defs/predicateProtection" },
+        "caller_key": { "$ref": "#/$defs/callerKeyPolicy" },
+        "required_capabilities": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "invokeRequest": {
+      "type": "object",
+      "required": ["inputs"],
+      "properties": {
+        "key": { "$ref": "#/$defs/id" },
+        "issued_at": { "$ref": "#/$defs/utcTimestamp" },
+        "inputs": { "type": "object" },
+        "cursor": { "oneOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["key"] },
+          "then": { "required": ["issued_at"] },
+          "else": { "not": { "required": ["issued_at"] } }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "lookupRequest": {
+      "type": "object",
+      "required": ["key", "issued_at"],
+      "properties": {
+        "key": { "$ref": "#/$defs/id" },
+        "issued_at": { "$ref": "#/$defs/utcTimestamp" }
+      },
+      "additionalProperties": false
+    },
+    "publicationReceipt": {
+      "type": "object",
+      "required": ["channel", "message_id"],
+      "properties": {
+        "channel": { "$ref": "#/$defs/id" },
+        "message_id": { "$ref": "#/$defs/id" }
+      },
+      "additionalProperties": false
+    },
+    "stepResult": {
+      "type": "object",
+      "required": ["matched", "more", "last"],
+      "properties": {
+        "matched": { "type": "integer", "minimum": 0 },
+        "more": { "type": "boolean" },
+        "last": { "oneOf": [{ "type": "string" }, { "type": "integer" }, { "type": "null" }] }
+      },
+      "additionalProperties": false
+    },
+    "outcome": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["status", "replayed"],
+          "properties": {
+            "status": { "const": "committed" },
+            "replayed": { "type": "boolean" },
+            "publications": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/publicationReceipt" }
+            },
+            "step": { "$ref": "#/$defs/stepResult" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["status", "code", "replayed"],
+          "properties": {
+            "status": { "const": "rejected" },
+            "code": { "type": "string", "minLength": 1 },
+            "effect": { "$ref": "#/$defs/id" },
+            "index": { "type": "integer", "minimum": 0 },
+            "phase": { "enum": ["precondition", "effect", "constraint-check"] },
+            "replayed": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["status", "code"],
+          "properties": {
+            "status": { "const": "error" },
+            "code": {
+              "enum": [
+                "invalid",
+                "denied",
+                "permission_denied",
+                "permission_revoked",
+                "permission_expired",
+                "ledger_unavailable",
+                "receipt_expired",
+                "invocation_conflict",
+                "backpressure",
+                "effects_rejected",
+                "unavailable",
+                "unsupported"
+              ]
+            },
+            "effect": { "$ref": "#/$defs/id" },
+            "index": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["status"],
+          "properties": {
+            "status": { "const": "indeterminate" },
+            "code": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}
