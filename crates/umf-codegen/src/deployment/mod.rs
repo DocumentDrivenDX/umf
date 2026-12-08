@@ -280,14 +280,23 @@ impl CodegenEngine<'_> {
         let inspection = self
             .inspect_table_lifecycle_host(&document, host, ctx)
             .map_err(Refusal::terminal)?;
-        if member(&inspection, "valid") != Some(&Value::Bool(true))
-            || member(&inspection, "complete") != Some(&Value::Bool(true))
-        {
+        if member(&inspection, "valid") != Some(&Value::Bool(true)) {
             return Err(Refusal::Diagnostics(blocked_inspection(&inspection)));
         }
         let module = string_member(&config, "module").ok_or_else(|| {
             Refusal::unsupported("/configuration/module", "Expected exact module identity")
         })?;
+        let module_index = array_items(member(&document, "modules").unwrap_or(&Value::Null))
+            .unwrap_or(&[])
+            .iter()
+            .position(|m| string_member(m, "id") == Some(module));
+        if member(&inspection, "complete") != Some(&Value::Bool(true))
+            && !module_index.is_some_and(|index| {
+                only_independent_access_warning(&inspection, &config, index)
+            })
+        {
+            return Err(Refusal::Diagnostics(blocked_inspection(&inspection)));
+        }
         let modules =
             array_items(member(&inspection, "modules").unwrap_or(&Value::Null)).unwrap_or(&[]);
         let selected = modules
@@ -300,13 +309,9 @@ impl CodegenEngine<'_> {
                     "Configured module has no table lifecycle declaration",
                 )
             })?;
-        let module_index = array_items(member(&document, "modules").unwrap_or(&Value::Null))
-            .unwrap_or(&[])
-            .iter()
-            .position(|m| string_member(m, "id") == Some(&module))
-            .ok_or_else(|| {
-                Refusal::unsupported("/configuration/module", "Configured module is missing")
-            })?;
+        let module_index = module_index.ok_or_else(|| {
+            Refusal::unsupported("/configuration/module", "Configured module is missing")
+        })?;
         build_deployment_bundle(
             &document,
             selected,
@@ -453,6 +458,34 @@ fn blocked_diagnostics(diagnostics: Vec<umf_core::Diagnostic>) -> Value {
         ),
     ])
 }
+/// The Access schema can accompany table DDL with an explicit operator
+/// assertion. Keep the unchecked semantics diagnostic in lifecycle inspection.
+fn only_independent_access_warning(
+    inspection: &Value,
+    configuration: &Value,
+    module_index: usize,
+) -> bool {
+    let path = Utf16::from(format!("/modules/{module_index}/extensions/umf.access"));
+    let access = Utf16::from("umf.access");
+    let version = Utf16::from("0.1.0");
+    let semantically_unchecked = array_items(
+        member(inspection, "diagnostics").unwrap_or(&Value::Null),
+    ).is_some_and(|diagnostics| {
+        matches!(diagnostics, [diagnostic]
+            if string_member(diagnostic, "code") == Some(&Utf16::from("SEMANTICS_UNCHECKED"))
+                && string_member(diagnostic, "severity") == Some(&Utf16::from("warning"))
+                && string_member(diagnostic, "path") == Some(&path))
+    });
+    semantically_unchecked
+        && array_items(member(configuration, "independentExtensions").unwrap_or(&Value::Null))
+            .unwrap_or(&[])
+            .iter()
+            .any(|entry| {
+                string_member(entry, "id") == Some(&access)
+                    && string_member(entry, "version") == Some(&version)
+            })
+}
+
 fn blocked_inspection(inspection: &Value) -> Value {
     object(vec![
         ("status", s("blocked")),

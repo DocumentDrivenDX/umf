@@ -2,7 +2,7 @@
 """Generate the same typed Python client as UMF's portable TypeScript API."""
 from __future__ import annotations
 
-from typing import Literal, TypedDict, cast
+from typing import Literal, NotRequired, TypedDict, cast
 
 from ._native import GenerationError, execute
 
@@ -31,6 +31,11 @@ class PythonClientResult(TypedDict):
     files: list[GeneratedFile]
 
 
+class IndependentTableExtension(TypedDict):
+    id: str
+    version: str
+
+
 class TableDeploymentConfiguration(TypedDict):
     module: str
     schema: str
@@ -38,6 +43,7 @@ class TableDeploymentConfiguration(TypedDict):
     personRole: str
     batchRole: str
     groupRoles: dict[str, str]
+    independentExtensions: NotRequired[list[IndependentTableExtension]]
 
 
 class TableDeploymentDiagnostic(TypedDict):
@@ -187,6 +193,7 @@ __all__ = [
     "PythonClientResult",
     "RecordSelection",
     "ReviewedChangeCandidate",
+    "IndependentTableExtension",
     "TableDeploymentConfiguration",
     "TableDeploymentDiagnostic",
     "TableMigrationDiscoveryOptions",

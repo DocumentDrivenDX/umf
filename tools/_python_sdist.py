@@ -20,6 +20,7 @@ _MAX_TOTAL_BYTES = 512 * 1024 * 1024
 _MAX_MANIFEST_BYTES = 1024 * 1024
 _VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+\Z")
 _EXPECTED_ROOT_FILES = {
+    "spec/extensions/access/package.json",
     'spec/core/nullability-postgresql-projection.schema.json',
     'spec/core/cardinality-postgresql-projection.schema.json',
     'spec/core/cardinality-parquet-projection.schema.json',
