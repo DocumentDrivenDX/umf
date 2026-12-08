@@ -48,7 +48,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: bindings/core/node/umf_core_node.node
-          key: umf-core-node-addon-${{ runner.os }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/**/*.rs', 'crates/**/Cargo.toml', 'bindings/core/node/Cargo.toml', 'bindings/core/node/build.rs', 'bindings/core/node/src/**/*.rs', 'spec/extensions/workflow/*.schema.json') }}
+          key: umf-core-node-addon-${{ runner.os }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/**/*.rs', 'crates/**/Cargo.toml', 'bindings/core/node/Cargo.toml', 'bindings/core/node/build.rs', 'bindings/core/node/src/**/*.rs', 'spec/extensions/access/package.json', 'spec/extensions/workflow/*.schema.json') }}
       - if: steps.addon.outputs.cache-hit != 'true'
         uses: dtolnay/rust-toolchain@master
         with:
@@ -182,7 +182,7 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: bindings/core/node/umf_core_node.node
-          key: umf-core-node-addon-${{ runner.os }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/**/*.rs', 'crates/**/Cargo.toml', 'bindings/core/node/Cargo.toml', 'bindings/core/node/build.rs', 'bindings/core/node/src/**/*.rs', 'spec/extensions/workflow/*.schema.json') }}
+          key: umf-core-node-addon-${{ runner.os }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/**/*.rs', 'crates/**/Cargo.toml', 'bindings/core/node/Cargo.toml', 'bindings/core/node/build.rs', 'bindings/core/node/src/**/*.rs', 'spec/extensions/access/package.json', 'spec/extensions/workflow/*.schema.json') }}
           fail-on-cache-miss: true
       - name: Coupled release versions
         if: matrix.shard == 1
@@ -271,7 +271,7 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: bindings/core/node/umf_core_node.node
-          key: umf-core-node-addon-${{ runner.os }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/**/*.rs', 'crates/**/Cargo.toml', 'bindings/core/node/Cargo.toml', 'bindings/core/node/build.rs', 'bindings/core/node/src/**/*.rs', 'spec/extensions/workflow/*.schema.json') }}
+          key: umf-core-node-addon-${{ runner.os }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/**/*.rs', 'crates/**/Cargo.toml', 'bindings/core/node/Cargo.toml', 'bindings/core/node/build.rs', 'bindings/core/node/src/**/*.rs', 'spec/extensions/access/package.json', 'spec/extensions/workflow/*.schema.json') }}
           fail-on-cache-miss: true
       - name: Quarantined Bun test files (shard ${{ matrix.shard }} of 4)
         continue-on-error: true
