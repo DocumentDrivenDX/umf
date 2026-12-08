@@ -637,6 +637,29 @@ replay reports `already-applied` and the verified current generation. Inspection
 requires the caller's expected current bundle and returns IDs/digests, not source
 or seed contents. Every outcome still reports `lifecycleAdmission:false`.
 
+The prepared PostgreSQL candidate places source verification and authorization
+of new migration effects in `umf_access.build.migrations.prepare_table_migrations`.
+It emits `umf.prepared-table-migrations/2` with the complete ordered plan chain.
+Deploy the `umf-migration-runtime` wheel and Psycopg in the administrative
+environment. The wheel contains the shared native lifecycle verifier. The build
+environment installs the authoring package and compiler. Generated application
+readers can keep their own runtime dependencies and privileges.
+
+The deployment operator separately approves the artifact SHA-256 and the final
+plan digest. The runtime verifies the artifact bytes and compares the native
+ledger payloads with the exact approved plans. It also accepts independently
+approved historical `umf.prepared-table-migrations/1` envelopes when every plan
+fits the transactional profile and every seed program is null.
+
+`apply_prepared_table_migration` and `inspect_prepared_table_history` use the
+same native owner, catalog, privilege, witness, and transaction checks as the
+source-based entry points. Prepared replay requires both the predecessor head
+and the expected committed head. The caller retains the pending receipt before
+commit and can verify its head from a fresh transaction after a lost response.
+The current prepared apply profile admits transactional `umf.table-migration/0.1`
+plans without seed execution or backfills. Phased, concurrent, and durable
+approval profiles require their existing administrative entry points.
+
 This initial ledger profile bounds history to128 entries and32MiB of native JSON
 text before payload loading, refusing rather than rewriting history at capacity.
 Witness hashing accepts only fixed ASCII object keys and native strings,
