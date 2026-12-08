@@ -1918,5 +1918,5 @@
       "additionalProperties": false
     }
   },
-  "$comment": "Generated from spec/metamodel/umf.yaml; model 394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf; compiler a525db79db35f8e47cb4af96f44c4fd6b168ac4510ffa7217e966eae10715959"
+  "$comment": "Generated from spec/metamodel/umf.yaml; model 394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf; compiler 74af743855fba54e412275e3b12f32531a86879ad01293e906a01db29108fe65"
 }

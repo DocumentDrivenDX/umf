@@ -6,6 +6,15 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+## [0.10.17] - 2026-12-08
+
+- Declarative medallion transform and data-quality extension specs (#197): added Draft 2020-12 extension
+  packages `umf.transform` `0.1.0` (`CONTRACT-084`, `spec/extensions/transform/`) and `umf.quality` `0.1.0`
+  (`CONTRACT-085`, `spec/extensions/quality/`) with registry and schema validation tests, paired with the
+  runtime implementation workspace in `DocumentDrivenDX/umf-transform`; cross-referenced `CONTRACT-030`
+  (`umf.tablespec`) as the legacy TableSpec v1.0 bridge.
+- Refreshed generated metamodel and action-plan identity digests for release qualification.
+
 ## [0.10.16] - 2026-12-08
 
 - Transactional actions v2, bounded set effects, and transactional `emit` (#199, refs #198): added proposed
