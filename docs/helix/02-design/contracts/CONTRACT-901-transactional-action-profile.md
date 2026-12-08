@@ -32,6 +32,8 @@ Qualification of changed integrated sources and production/downstream executors
 remains separate; see the
 documentation delivery record.
 
+See [CONTRACT-911](CONTRACT-911-transactional-action-profile-v2.md) for the proposed separate `umf.actions.tx/2` protocol.
+
 ## Purpose
 
 Define the first independently implementable consumer execution subset of

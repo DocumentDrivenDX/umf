@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:umf:actions:emit:1",
+  "title": "UMF Transactional Action Emit Effect (CONTRACT-913)",
+  "type": "object",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "emitEffect": {
+      "type": "object",
+      "required": ["id", "kind", "channel", "payload"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "const": "emit" },
+        "channel": { "$ref": "#/$defs/id" },
+        "payload": {
+          "type": "object",
+          "minProperties": 1
+        },
+        "headers": {
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": { "type": "string" }
+        },
+        "correlation_id": {
+          "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }]
+        }
+      },
+      "not": {
+        "anyOf": [
+          { "required": ["message_id"] },
+          { "required": ["causation_id"] }
+        ]
+      },
+      "additionalProperties": false
+    },
+    "stagedPublication": {
+      "type": "object",
+      "required": ["message_id"],
+      "properties": {
+        "message_id": { "$ref": "#/$defs/id" }
+      },
+      "additionalProperties": false
+    },
+    "committedPublication": {
+      "type": "object",
+      "required": ["channel", "message_id"],
+      "properties": {
+        "channel": { "$ref": "#/$defs/id" },
+        "message_id": { "$ref": "#/$defs/id" }
+      },
+      "additionalProperties": false
+    }
+  }
+}
