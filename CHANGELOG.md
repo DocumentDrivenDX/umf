@@ -6,8 +6,15 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
-## [0.10.16] - 2026-12-05
+## [0.10.16] - 2026-12-08
 
+- Transactional actions v2, bounded set effects, and transactional `emit` (#199, refs #198): added proposed
+  contracts `CONTRACT-911` (`umf.actions.tx/2`), `CONTRACT-912` (`umf.actions.sets/1`), and `CONTRACT-913`
+  (`umf.actions.emit/1`); additive Draft 2020-12 schemas under `spec/extensions/actions/` (`tx-v2`, `sets`,
+  `emit`, `fixture-tx-v2`); language-neutral conformance fixtures under `fixtures/actions-tx/` (`submit-week`,
+  `horizon-and-binding`, `sets-index-and-limits`, `emit-rollback`); portable Rust validation and reference
+  conformance tests in `umf_codegen::actions::tx_v2` (compatible with `--no-default-features`); and Python
+  schema/fixture validation tests (`python/tests/test_actions_tx_v2.py`).
 - Python gains `umf.workflow`: `inspect_workflow`, `compile_workflow` and `parse_elapsed_duration` (and
   `create_workflow_engine`) over the Rust core, with the Node and WASM result shapes. Closes #190.
 - The pure workflow decision functions now reach every binding: admission, run state, guards and branches, set
