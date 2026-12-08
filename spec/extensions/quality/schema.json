@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:umf:quality:0.1.0",
+  "title": "UMF declarative data-quality extension 0.1.0",
+  "type": "object",
+  "anyOf": [
+    {
+      "required": [
+        "expectations"
+      ]
+    },
+    {
+      "required": [
+        "contextualNullability"
+      ]
+    },
+    {
+      "required": [
+        "baseline"
+      ]
+    }
+  ],
+  "properties": {
+    "expectations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/expectation"
+      }
+    },
+    "contextualNullability": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "baseline": {
+      "type": "object",
+      "properties": {
+        "generatedBy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "profileVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generatedAt": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "expectation": {
+      "type": "object",
+      "required": [
+        "id",
+        "expectationType",
+        "kwargs"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expectationType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kwargs": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "stage": {
+          "enum": [
+            "raw",
+            "ingested",
+            "curated",
+            "any"
+          ]
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "warning",
+            "error",
+            "critical"
+          ]
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "description": {
+          "type": "string"
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}
