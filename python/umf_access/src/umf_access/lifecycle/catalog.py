@@ -199,20 +199,34 @@ def _verify_policies(connection: Any, bundle: dict[str, Any]) -> None:
             raise CatalogError("catalog-mismatch")
 
 
+def _check_timeouts(statement_timeout_ms: int, lock_timeout_ms: int) -> None:
+    for timeout in (statement_timeout_ms, lock_timeout_ms):
+        if type(timeout) is not int or not 1 <= timeout <= 300_000:
+            raise ValueError("administrative timeouts must be 1..300000 milliseconds")
+
+
 @contextmanager
 def _installation(connection: Any, bundle: dict[str, object], *,
                   statement_timeout_ms: int, lock_timeout_ms: int) -> Iterator[dict[str, Any]]:
     """Shared source, install authority, lock, deadline and savepoint boundary."""
-    for timeout in (statement_timeout_ms, lock_timeout_ms):
-        if type(timeout) is not int or not 1 <= timeout <= 300_000:
-            raise ValueError("administrative timeouts must be 1..300000 milliseconds")
-    from psycopg import Error as NativeError
+    _check_timeouts(statement_timeout_ms, lock_timeout_ms)
     from umf_codegen import verify_table_deployment
 
     try:
         source = cast(dict[str, Any], verify_table_deployment(bundle))
     except (ValueError, TypeError):
         raise CatalogError("source-mismatch") from None
+    with _installation_verified(connection, source, statement_timeout_ms=statement_timeout_ms,
+                                lock_timeout_ms=lock_timeout_ms):
+        yield source
+
+
+@contextmanager
+def _installation_verified(connection: Any, source: dict[str, Any], *,
+                           statement_timeout_ms: int, lock_timeout_ms: int) -> Iterator[dict[str, Any]]:
+    """Enter the native authority boundary for an already verified source."""
+    _check_timeouts(statement_timeout_ms, lock_timeout_ms)
+    from psycopg import Error as NativeError
     if int(connection.info.transaction_status) != 2:
         raise CatalogError("transaction-required")
     configuration = source["configuration"]
@@ -247,7 +261,13 @@ def verify_native_catalog(connection: Any, bundle: dict[str, object], *,
     failure rolls back this function's savepoint. Full lifecycle admission remains
     false until grants and transitive role closure also qualify.
     """
-    with _installation(connection, bundle, statement_timeout_ms=statement_timeout_ms,
+    return _verify_native_catalog(connection, bundle, statement_timeout_ms=statement_timeout_ms,
+                                  lock_timeout_ms=lock_timeout_ms)
+
+
+def _verify_native_catalog(connection, bundle, *, statement_timeout_ms,
+                           lock_timeout_ms, installation=_installation):
+    with installation(connection, bundle, statement_timeout_ms=statement_timeout_ms,
                        lock_timeout_ms=lock_timeout_ms) as source:
         schema, owner = source["configuration"]["schema"], source["configuration"]["ownerRole"]
         heap = _one(connection,"SELECT oid FROM pg_catalog.pg_am WHERE amname='heap'")[0]
