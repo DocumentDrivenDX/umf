@@ -256,6 +256,104 @@ fn bundle(
 }
 
 #[test]
+fn table_lifecycle_preserves_structurally_valid_independent_access_metadata() {
+    let resources = resources();
+    let engine = CodegenEngine::new(&resources);
+    let mut source = load("tests/binding/fixtures/table-lifecycle-note.json");
+    let declaration = obj(vec![("version", Value::string_utf8("0.1.0"))]);
+    set(
+        child_mut(&mut source, "vocabularies"),
+        "umf.access",
+        declaration,
+    );
+    let extensions = child_mut(&mut arr(&mut source, "modules")[0], "extensions");
+    set(
+        extensions,
+        "umf.access",
+        obj(["views", "columns", "search", "searchBindings"]
+            .into_iter()
+            .map(|name| (name, Value::Array(vec![])))
+            .collect()),
+    );
+
+    let mut configuration = obj(vec![
+        ("module", Value::string_utf8("demo")),
+        ("schema", Value::string_utf8("test_demo")),
+        ("ownerRole", Value::string_utf8("test_owner")),
+        ("personRole", Value::string_utf8("test_person")),
+        ("batchRole", Value::string_utf8("test_batch")),
+        (
+            "groupRoles",
+            obj(vec![("readers", Value::string_utf8("test_readers"))]),
+        ),
+    ]);
+    let compile = |source: &Value, configuration: &Value| {
+        let text = write_json_value(source, Format::Json, &mut Context::ordinary()).unwrap();
+        let request = obj(vec![
+            ("text", Value::String(text.clone())),
+            ("configuration", configuration.clone()),
+        ]);
+        let result = engine
+            .compile_table_deployment(&request, &mut Context::ordinary())
+            .unwrap();
+        (result, text)
+    };
+
+    let inspection = engine
+        .inspect_table_lifecycle(&source, &mut Context::ordinary())
+        .unwrap();
+    assert_eq!(member(&inspection, "valid"), Some(&Value::Bool(true)));
+    assert_eq!(member(&inspection, "complete"), Some(&Value::Bool(false)));
+    let diagnostics = umf_codegen::value::array_items(member(&inspection, "diagnostics").unwrap())
+        .unwrap();
+    assert_eq!(
+        member(&diagnostics[0], "code"),
+        Some(&Value::string_utf8("SEMANTICS_UNCHECKED"))
+    );
+
+    let (unapproved, _) = compile(&source, &configuration);
+    assert_eq!(
+        member(&unapproved, "status"),
+        Some(&Value::string_utf8("blocked"))
+    );
+    let declaration = obj(vec![
+        ("id", Value::string_utf8("umf.access")),
+        ("version", Value::string_utf8("0.1.0")),
+    ]);
+    set(
+        &mut configuration,
+        "independentExtensions",
+        Value::Array(vec![declaration]),
+    );
+    let (result, text) = compile(&source, &configuration);
+    assert_eq!(
+        member(&result, "status"),
+        Some(&Value::string_utf8("compiled")),
+        "{result:?}"
+    );
+    let bundle = member(&result, "bundle").unwrap();
+    assert_eq!(
+        member(member(bundle, "source").unwrap(), "utf8"),
+        Some(&Value::String(text))
+    );
+    engine
+        .verify_table_deployment(bundle, &mut Context::ordinary())
+        .unwrap();
+
+    let extensions = child_mut(&mut arr(&mut source, "modules")[0], "extensions");
+    set(
+        child_mut(extensions, "umf.access"),
+        "views",
+        Value::Bool(false),
+    );
+    let (malformed, _) = compile(&source, &configuration);
+    assert_eq!(
+        member(&malformed, "status"),
+        Some(&Value::string_utf8("blocked"))
+    );
+}
+
+#[test]
 fn g01_options_03_compiles_and_reverifies_reviewed_existing_field_fill() {
     let resources = resources();
     let engine = CodegenEngine::new(&resources);

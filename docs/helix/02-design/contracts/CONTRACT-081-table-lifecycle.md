@@ -320,6 +320,12 @@ constraint, index, policy or grant. It is part of the retained configuration
 and its digest, so verification recompiles under the same assertion. Array/set
 item Fields still refuse every extension.
 
+The table lifecycle compiler validates module-level `umf.access` 0.1.0 against
+its shipped structural schema. Compilation of a selected module carrying that
+payload still requires its exact identity in `independentExtensions`. The
+compiled bundle retains all source bytes, including the Access metadata.
+CONTRACT-070 assigns contextual view and column validation to the Access compiler.
+
 The Rust API in the published `umf-codegen` crate:
 
 ```rust
