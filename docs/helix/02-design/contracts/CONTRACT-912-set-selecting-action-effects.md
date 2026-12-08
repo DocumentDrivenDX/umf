@@ -13,6 +13,12 @@ ddx:
       kind: references
     - id: CONTRACT-911
       kind: references
+  schemas:
+    - id: urn:umf:actions:sets:1
+      version: "1"
+      title: Set-selecting action effects schema
+      path: spec/extensions/actions/sets.schema.json
+      schemaFormat: json-schema
 ---
 
 # CONTRACT-912: Set-selecting action effects
@@ -92,8 +98,14 @@ atomicity. Frozen-manifest coordination is described in
 
 ## Shared conformance
 
-The [submit-week fixture](../../../../fixtures/actions-tx/submit-week.json)
-checks effect-time visibility, rollback, rejection replay after state changes,
-and successful outbox replay. Run it through each executor's adapter with
-`tx/2`, `sets/1`, and a qualified `emit` profile. Native witnesses cover
-phantoms, authorization revocation, and ambiguous commit.
+The [actions-tx conformance fixtures](../../../../fixtures/actions-tx/README.md)
+([submit-week](../../../../fixtures/actions-tx/submit-week.json),
+[horizon-and-binding](../../../../fixtures/actions-tx/horizon-and-binding.json),
+[sets-index-and-limits](../../../../fixtures/actions-tx/sets-index-and-limits.json),
+and [emit-rollback](../../../../fixtures/actions-tx/emit-rollback.json)) check
+effect-time visibility, rollback, rejection replay after state changes, horizon
+expiry, stepping, and successful outbox replay. Run them through each executor's
+adapter with `tx/2`, `sets/1`, and `emit/1`
+([CONTRACT-913](CONTRACT-913-action-emit-effect.md)). Schema definitions live in
+[sets.schema.json](../../../../spec/extensions/actions/sets.schema.json).
+Native witnesses cover phantoms, authorization revocation, and ambiguous commit.

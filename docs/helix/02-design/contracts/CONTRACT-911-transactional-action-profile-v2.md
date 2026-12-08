@@ -13,6 +13,14 @@ ddx:
       kind: references
     - id: CONTRACT-907
       kind: references
+    - id: CONTRACT-913
+      kind: references
+  schemas:
+    - id: urn:umf:actions:tx:2
+      version: "2"
+      title: Transactional action profile v2 schema
+      path: spec/extensions/actions/tx-v2.schema.json
+      schemaFormat: json-schema
 ---
 
 # CONTRACT-911: Transactional action profile v2
@@ -60,12 +68,15 @@ typed inputs, current authorization, and single-store atomicity still apply.
 | Committed | Commit all business changes and declared outbox facts together with the keyed terminal receipt. |
 | Admitted business rejection | Roll back business changes and staged publications. Commit the keyed rejection receipt, including the original rejection code. |
 | Admission, validation, authorization, or binding failure | Preserve existing receipts and create no terminal receipt for the failed request. |
-| Confirmed transient abort | Roll back the attempt and create no terminal receipt. A retry may use the same binding. |
+| Confirmed transient abort or capacity backpressure | Roll back the attempt and create no terminal receipt. A retry may use the same binding. |
 | Indeterminate commit | Reconcile a keyed request by its original key and `issued_at`. The terminal receipt may already have committed. |
 
 Business rejections include declared worker refusals, failed guards, and
 native constraint failures explicitly mapped by the qualified profile to stable
-business codes, such as duplicate-key and foreign-key violations. The executor
+business codes, such as duplicate-key, foreign-key, and deterministic per-action
+limit violations. Transient store pressure (such as queue `max_pending_bytes`
+backpressure, serialization failures, or lock timeouts) is an unrecorded error,
+not a recorded business rejection. The executor
 MUST isolate business work so a recognized rejection can be rolled back
 before the receipt commits. It MUST verify any constraints mapped this way
 before acknowledging a terminal outcome. A rejection attributable to an
@@ -96,13 +107,16 @@ required guarantees and admission MUST refuse a mismatch. Qualification MUST
 cover all relevant dependencies of an external snapshot, including absent
 identities and set membership when an action requires them.
 
-An action profile that supports a nested `emit` effect MUST define how
-`umf.actions` recognizes the effect and validates channel identity, payload,
-and headers. CONTRACT-907 catalog registration covers extension attachments.
-The effect profile defines nested effect semantics. The executor MUST order
-permission revocation against commit as specified by the admitted profile.
-It MUST stage the message in the action's transaction and record a stable
-message ID in the successful outcome. Delivery begins after commit.
+An action profile that supports a nested `emit` effect follows
+[CONTRACT-913](CONTRACT-913-action-emit-effect.md) to recognize the effect and
+validate channel identity, payload, and headers. CONTRACT-907 catalog
+registration covers extension attachments. The effect profile defines nested
+effect semantics. The executor MUST order permission revocation against commit
+as specified by the admitted profile. It MUST stage the message in the action's
+transaction and record a stable message ID in the successful outcome. Delivery
+begins after commit.
 
 The optional [set-selection profile](CONTRACT-912-set-selecting-action-effects.md)
-defines bounded, ordered set operations on this transaction contract.
+defines bounded, ordered set operations on this transaction contract. Schema
+definitions live in
+[tx-v2.schema.json](../../../../spec/extensions/actions/tx-v2.schema.json).
