@@ -652,10 +652,14 @@ environment installs the authoring package and compiler. Generated application
 readers can keep their own runtime dependencies and privileges.
 
 The deployment operator separately approves the artifact SHA-256 and the final
-plan digest. The runtime verifies the artifact bytes and compares the native
-ledger payloads with the exact approved plans. It also accepts independently
-approved historical `umf.prepared-table-migrations/1` envelopes when every plan
-fits the transactional profile and every seed program is null.
+plan digest. The runtime verifies the artifact bytes, recomputes each plan
+digest and each deployment `bundleDigest` as SHA-256 over the RFC8785 body with
+that digest member removed, and refuses the artifact when either stored digest
+differs. It then compares the native ledger payloads with those same plans.
+`apply_prepared_table_migration` accepts the same optional `file_digest` the
+source entry point records, so a replay of a migration first applied from a
+source file keeps that pin. Historical `umf.prepared-table-migrations/1`
+envelopes are refused.
 
 `apply_prepared_table_migration` and `inspect_prepared_table_history` use the
 same native owner, catalog, privilege, witness, and transaction checks as the

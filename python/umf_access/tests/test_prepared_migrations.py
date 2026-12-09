@@ -3,27 +3,41 @@
 
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 from umf_access.lifecycle import CatalogError, apply_prepared_table_migration
 from umf_access.lifecycle.ledger import _plan_verifier
-from umf_access.lifecycle.prepared import describe_prepared_table_migration
+from umf_access.lifecycle.prepared import _content_digest, describe_prepared_table_migration
+
+
+def _pin(value):
+    return _content_digest(value)
 
 
 def artifact(**changes):
     plan = {
         "id": "first",
         "version": "umf.table-migration/0.1",
-        "digest": "a" * 64,
+        "canonicalization": "RFC8785",
+        "digest": "0" * 64,
         "previous": None,
         "predecessor": None,
         "fromBundleDigest": None,
-        "next": {"bundleDigest": "b" * 64, "configuration": {}},
-        "toBundleDigest": "b" * 64,
+        "next": {
+            "canonicalization": "RFC8785",
+            "bundleDigest": "0" * 64,
+            "configuration": {},
+        },
+        "toBundleDigest": "0" * 64,
         "seedExecution": "none",
         "steps": [{"kind": "index", "transaction": "required", "sql": "test statement"}],
         **changes,
     }
+    bundle = plan["next"]
+    bundle["bundleDigest"] = _pin({key: item for key, item in bundle.items() if key != "bundleDigest"})
+    plan["toBundleDigest"] = bundle["bundleDigest"]
+    plan["digest"] = _pin({key: item for key, item in plan.items() if key != "digest"})
     return json.dumps({
         "version": "umf.prepared-table-migrations/2",
         "issuer": "umf-access-build",
@@ -48,7 +62,7 @@ def test_prepared_artifact_refuses_before_connection(changes, trust_bytes, reaso
     digest = hashlib.sha256(body).hexdigest() if trust_bytes else "0" * 64
     with pytest.raises(CatalogError, match=reason):
         apply_prepared_table_migration(
-            None, body, trusted_artifact_digest=digest, approved_digest="a" * 64,
+            None, body, trusted_artifact_digest=digest, approved_digest=json.loads(body)["plans"][0]["digest"],
             expected_head=None, person_roles=(),
         )
 
@@ -62,29 +76,60 @@ def test_prepared_history_requires_the_same_json_values():
         verify({**approved, "nativeQualified": 0})
 
 
-@pytest.mark.parametrize("seeds", [[], [{}], [False], [None, None]])
-def test_historical_artifact_refuses_seed_programs(seeds):
+def test_historical_v1_artifact_is_refused():
     old = json.loads(artifact())
-    old.update(version="umf.prepared-table-migrations/1", seedPrograms=seeds)
+    old["version"] = "umf.prepared-table-migrations/1"
+    old["seedPrograms"] = [None]
     body = json.dumps(old).encode()
     with pytest.raises(CatalogError, match="migration-artifact-refused"):
         apply_prepared_table_migration(
             None, body, trusted_artifact_digest=hashlib.sha256(body).hexdigest(),
-            approved_digest="a" * 64, expected_head=None, person_roles=(),
+            approved_digest=old["plans"][0]["digest"], expected_head=None, person_roles=(),
+        )
+
+
+def test_edited_sql_cannot_keep_a_stale_plan_digest():
+    body = json.loads(artifact())
+    approved = body["plans"][0]["digest"]
+    body["plans"][0]["steps"][0]["sql"] = "DROP SCHEMA public"
+    payload = json.dumps(body).encode()
+    with pytest.raises(CatalogError, match="migration-artifact-refused"):
+        describe_prepared_table_migration(
+            payload, trusted_artifact_digest=hashlib.sha256(payload).hexdigest(), approved_digest=approved,
         )
 
 
 def test_prepared_description_requires_original_artifact_and_plan_pins():
     body = artifact()
     digest = hashlib.sha256(body).hexdigest()
+    plan = json.loads(body)["plans"][0]
     with pytest.raises(CatalogError, match="migration-artifact-refused"):
-        describe_prepared_table_migration(body, trusted_artifact_digest="0" * 64, approved_digest="a" * 64)
+        describe_prepared_table_migration(body, trusted_artifact_digest="0" * 64, approved_digest=plan["digest"])
     with pytest.raises(CatalogError, match="approval-digest-mismatch"):
         describe_prepared_table_migration(body, trusted_artifact_digest=digest, approved_digest="0" * 64)
-    described = describe_prepared_table_migration(body, trusted_artifact_digest=digest, approved_digest="a" * 64)
+    described = describe_prepared_table_migration(body, trusted_artifact_digest=digest, approved_digest=plan["digest"])
     assert described == {
         "migrationId": "first",
-        "planDigest": "a" * 64,
+        "planDigest": plan["digest"],
         "fromBundleDigest": None,
-        "bundle": json.loads(body)["plans"][0]["next"],
+        "bundle": plan["next"],
     }
+
+
+def test_prepared_apply_rejects_a_malformed_file_digest_before_connection():
+    body = artifact()
+    plan = json.loads(body)["plans"][0]
+    with pytest.raises(CatalogError, match="migration-file-digest-conflict"):
+        apply_prepared_table_migration(
+            None, body, trusted_artifact_digest=hashlib.sha256(body).hexdigest(),
+            approved_digest=plan["digest"], expected_head=None, person_roles=(), file_digest="nope",
+        )
+
+
+def test_recomputed_digest_matches_a_frozen_compiler_plan():
+    plan = json.loads(
+        Path("tests/binding/fixtures/legacy-policy-migration-v0.1.json").read_text()
+    )["plan"]
+    assert _content_digest({key: item for key, item in plan.items() if key != "digest"}) == plan["digest"]
+    bundle = plan["next"]
+    assert _content_digest({key: item for key, item in bundle.items() if key != "bundleDigest"}) == bundle["bundleDigest"]

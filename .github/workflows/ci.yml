@@ -239,6 +239,19 @@ jobs:
       fail-fast: false
       matrix:
         python: ['3.11', '3.14']
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_USER: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -259,6 +272,8 @@ jobs:
           python -m pip install pytest pytest-xdist 'ruff==0.17.1' packaging 'hatchling>=1.27,<2' 'psycopg[binary]' 'cryptography==50.0.2'
           python -m pip install ./python ./python/umf_codegen ./python/umf_access
           python -m pip install --no-deps ./python/umf_access_generated_executor
+      - name: Prepared migration applies and replays on PostgreSQL 18
+        run: python tests/lifecycle/prepared-native.py --dsn "host=127.0.0.1 port=5432 user=postgres dbname=postgres" --report "$RUNNER_TEMP/prepared-native.json"
       - name: Verify the prepared migration runtime installs without UMF authoring
         run: |
           python -m pip wheel --no-deps \
