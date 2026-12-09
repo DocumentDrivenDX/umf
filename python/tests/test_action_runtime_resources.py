@@ -7,6 +7,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import platform
 import shutil
 import struct
 from pathlib import Path
@@ -355,6 +356,7 @@ def test_full_wheel_hook_initialization_keeps_resource_targets_disjoint(
     target = tmp_path / "cargo-target"
     monkeypatch.setenv("CARGO_TARGET_DIR", str(target))
     monkeypatch.setenv("CARGO", "fake-cargo")
+    monkeypatch.delenv("UMF_NATIVE_PREBUILT_DIR", raising=False)
 
     def fake_cargo(command, *, cwd, env, check):
         assert command[0] == "fake-cargo"
@@ -412,6 +414,37 @@ def test_full_wheel_hook_initialization_keeps_resource_targets_disjoint(
         )
         assert source.parent == Path(hook._action_runtime_staging.name)
         assert source.read_bytes() == (repository / source_name).read_bytes()
+    hook.finalize(None, build_data, tmp_path / "unused-wheel.whl")
+
+
+def test_wheel_hook_uses_a_prebuilt_extension_and_cli_without_cargo(monkeypatch, tmp_path):
+    build_hook = _load_build_hook_module()
+    repository = _repository_root()
+    prebuilt = tmp_path / "python-native"
+    prebuilt.mkdir()
+    cpu_type = {"arm64": 0x0100000C, "aarch64": 0x0100000C, "x86_64": 0x01000007}.get(
+        platform.machine().lower(), 0x0100000C
+    )
+    minimum_os = 11 << 16
+    version_command = struct.pack("<IIIIII", 0x32, 24, 1, minimum_os, minimum_os, 0)
+    header = struct.pack("<IiiIIIII", 0xFEEDFACF, cpu_type, 0, 2, 1, len(version_command), 0, 0)
+    (prebuilt / "lib_rust_core.dylib").write_bytes(header + version_command)
+    (prebuilt / "umf").write_bytes(header + version_command)
+    monkeypatch.setenv("UMF_NATIVE_PREBUILT_DIR", str(prebuilt))
+    monkeypatch.delenv("CARGO", raising=False)
+    monkeypatch.setattr(build_hook.shutil, "which", lambda name: None)
+
+    def no_cargo(*args, **kwargs):
+        raise AssertionError("a prebuilt extension must not run cargo")
+
+    monkeypatch.setattr(build_hook.subprocess, "run", no_cargo)
+    hook = build_hook.CustomBuildHook(str(repository / "python"), {}, None, None, "", "wheel")
+    build_data = {"force_include": {}}
+    hook.initialize(None, build_data)
+
+    targets = build_data["force_include"]
+    assert targets[str(prebuilt / "lib_rust_core.dylib")] == "umf/_rust_core.abi3.so"
+    assert targets[str(prebuilt / "umf")] == "umf/_bin/umf"
     hook.finalize(None, build_data, tmp_path / "unused-wheel.whl")
 
 
