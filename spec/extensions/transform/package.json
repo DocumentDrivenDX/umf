@@ -901,7 +901,7 @@
       }
     }
   },
-  "semantics": "docs/helix/02-design/contracts/CONTRACT-084-transform.md",
+  "semantics": "docs/helix/02-design/contracts/CONTRACT-086-transform.md",
   "scopes": [
     "module",
     "element"
