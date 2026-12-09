@@ -10,6 +10,15 @@ Earlier detail is in git history and on the GitHub Releases page.
   `umf.prepared-table-migrations/2` artifact without the compiler. The runtime recomputes each plan
   digest and deployment bundle digest from the RFC8785 body, refuses `umf.prepared-table-migrations/1`,
   and threads `file_digest` through so a source-applied migration can be replayed.
+
+## [0.10.18] - 2026-12-09
+
+- Portable transactional action profiles (`umf.actions.insert/1`, `umf.actions.read/1`, `umf.actions.patch/1`,
+  `umf.actions.merge/1`) and typed Rust serde IR (#204): added `CONTRACT-914`–`917`, Draft 2020-12 schemas
+  (`insert`, `read`, `patch`, `merge`), backward-compatible `tx/2` & `sets/1` updates (`expect.on_unmet: report`,
+  `not`/`is_null`/`not_null`/`exists` predicates, composite-key `cursor`/`last`, fixture `records`/`reads`),
+  typed Rust IR in `umf_codegen::actions::ir`, extended validators/admission in `umf_codegen::actions::tx_v2`,
+  and canonical conformance fixtures (`insert-and-merge`, `read-and-exists`, `json-patch`).
 - `umf.transform` `0.2.0` (`CONTRACT-084`): documents and validates the members the `umf-transform` compiler
   already read through `additionalProperties`. Module scope gains optional `nodeId`, `baseTable`, `baseAlias`,
   `joins` (`table`, `alias`, `joinType`, `on`; `on` is required unless `joinType` is `CROSS`), `where`, `groupBy`,
