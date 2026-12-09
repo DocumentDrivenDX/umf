@@ -34,21 +34,26 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/check-repo-size.py
 
-  # The Node addon is handed to the ts shards through the Actions cache (keyed on the sources that
-  # produce it), not as an artifact: 16 shards downloading one artifact were flaky, and an unchanged
-  # addon is not rebuilt.
+  # The Node addon is handed to the ts shards through the Actions cache, not as an artifact: 16 shards
+  # downloading one artifact were flaky, and an unchanged addon is not rebuilt. The key hashes every
+  # tracked file in scripts/ci/native-addon-inputs.txt, and each fresh build checks that cargo read
+  # nothing outside that list, so a stale addon cannot be restored after an embedded file changes.
   native-addon:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      key: ${{ steps.key.outputs.key }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - id: key
+        run: echo "key=$(python3 scripts/ci/native-addon-key.py key umf-core-node-addon-${{ runner.os }})" >> "$GITHUB_OUTPUT"
       - id: addon
         uses: actions/cache@v4
         with:
           path: bindings/core/node/umf_core_node.node
-          key: umf-core-node-addon-${{ runner.os }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/**/*.rs', 'crates/**/Cargo.toml', 'bindings/core/node/Cargo.toml', 'bindings/core/node/build.rs', 'bindings/core/node/src/**/*.rs', 'spec/extensions/access/package.json', 'spec/extensions/workflow/*.schema.json') }}
+          key: ${{ steps.key.outputs.key }}
       - if: steps.addon.outputs.cache-hit != 'true'
         uses: dtolnay/rust-toolchain@master
         with:
@@ -66,6 +71,9 @@ jobs:
         env:
           CARGO_PROFILE_DEV_OPT_LEVEL: '2'
           CARGO_PROFILE_DEV_DEBUG: '0'
+      - if: steps.addon.outputs.cache-hit != 'true'
+        name: The cache key covers every input the build read
+        run: python3 scripts/ci/native-addon-key.py check target/debug/libumf_core_node.d
 
   # Build every Rust test binary once; the partitions below only run them.
   rust-build:
@@ -166,7 +174,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.3
-      # Some tests spawn `python3.11` and `protoc` and drive Chromium through Playwright.
+      # Some tests spawn `python3.11` and `protoc`. None of these files drives Chromium: the ones that
+      # do are in scripts/slow-tests.txt, and the nightly job installs Chromium for them.
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -178,11 +187,10 @@ jobs:
           python3 -m venv .venv
           .venv/bin/python -m pip install protobuf==7.36.2 jsonschema==4.26.0 -r native/rdf/oracle-requirements.txt
       - run: bun install --frozen-lockfile
-      - run: bunx playwright install --with-deps chromium
       - uses: actions/cache/restore@v4
         with:
           path: bindings/core/node/umf_core_node.node
-          key: umf-core-node-addon-${{ runner.os }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/**/*.rs', 'crates/**/Cargo.toml', 'bindings/core/node/Cargo.toml', 'bindings/core/node/build.rs', 'bindings/core/node/src/**/*.rs', 'spec/extensions/access/package.json', 'spec/extensions/workflow/*.schema.json') }}
+          key: ${{ needs.native-addon.outputs.key }}
           fail-on-cache-miss: true
       - name: Coupled release versions
         if: matrix.shard == 1
@@ -194,7 +202,37 @@ jobs:
       - name: Tests (shard ${{ matrix.shard }} of 24)
         run: bun scripts/run-tests.ts --jobs 2 --keep-going --exclude-file scripts/slow-tests.txt --exclude-file scripts/known-failures.txt --shard ${{ matrix.shard }}/24
 
+  # The Python extension and CLI, compiled once per run with the cargo command python/hatch_build.py
+  # runs and handed to both python jobs as an artifact. The extension is abi3, so one build serves
+  # every Python version. An artifact rather than a cache: the Rust code embeds files from spec/,
+  # fixtures/ and elsewhere, so a cache keyed on a source list could hand out a stale build.
+  python-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.90.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: python-native
+      - run: >-
+          cargo build --locked --release -p umf-core-python -p umf-cli
+          --features umf-core-python/native-postgresql,umf-cli/native-postgresql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-native
+          path: |
+            target/release/lib_rust_core.so
+            target/release/umf
+          if-no-files-found: error
+          retention-days: 1
+
   python:
+    needs: python-native
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -208,14 +246,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - uses: dtolnay/rust-toolchain@master
+      - uses: actions/download-artifact@v4
         with:
-          toolchain: 1.90.0
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: python-${{ matrix.python }}
+          name: python-native
+          path: ${{ runner.temp }}/python-native
       - name: Install the three Python packages from source
+        env:
+          UMF_NATIVE_PREBUILT_DIR: ${{ runner.temp }}/python-native
         run: |
+          chmod +x "$UMF_NATIVE_PREBUILT_DIR/umf"
           python -m pip install --upgrade pip
           python -m pip install pytest pytest-xdist 'ruff==0.17.1' packaging 'hatchling>=1.27,<2' 'psycopg[binary]' 'cryptography==50.0.2'
           python -m pip install ./python ./python/umf_codegen ./python/umf_access
@@ -271,7 +310,7 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: bindings/core/node/umf_core_node.node
-          key: umf-core-node-addon-${{ runner.os }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/**/*.rs', 'crates/**/Cargo.toml', 'bindings/core/node/Cargo.toml', 'bindings/core/node/build.rs', 'bindings/core/node/src/**/*.rs', 'spec/extensions/access/package.json', 'spec/extensions/workflow/*.schema.json') }}
+          key: ${{ needs.native-addon.outputs.key }}
           fail-on-cache-miss: true
       - name: Quarantined Bun test files (shard ${{ matrix.shard }} of 4)
         continue-on-error: true

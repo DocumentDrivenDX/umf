@@ -120,3 +120,9 @@ contextual-map and absent nullability. Its checked-in JSON Schema omits booleans
 the actual model-generated schema and native probes record the distinction. We do
 not replace source input with Pydantic's normalized output or discard extra content
 that Pydantic may ignore.
+
+> **Relationship to UMF 0.10+ extensions:** `umf.tablespec` serves as the legacy
+> TableSpec v1.0 import/interchange adapter. New medallion transform and data-quality
+> specifications use canonical UMF `0.10.0` with `umf.transform`
+> ([CONTRACT-084](CONTRACT-084-transform.md)) and `umf.quality`
+> ([CONTRACT-085](CONTRACT-085-quality.md)).
