@@ -33,12 +33,13 @@ catalog statements on a host's native SQL connection.
 
 ## Scope and Boundaries
 
-`umf_access` is one Python distribution maintained in the UMF repository with
-optional extras: `build` (requires Weft's Python binding), `bulk` (requires the
-same pinned Weft binding at runtime, used only to instantiate bulk plans until
-Weft offers plan templates), `postgresql` (psycopg 3), `databricks` (Databricks
-SQL connector) and `spark` (PySpark). Reads and actions never import Weft. Generated
-packages depend on it; it never imports generated packages by name. Hosts own
+The execution distribution and its generated companions MUST exclude Weft/UMF
+compiler and generator dependencies, including transitive or embedded compiler engines.
+Build/authoring tooling owns those packages. Optional target adapters supply
+PostgreSQL, Databricks SQL or Spark drivers only when selected. Bulk instantiation
+uses generated plan binding with no compiler exception. The current stdlib-only
+client profile under ADR-004/CONTRACT-079 does not import `umf_access`; execution
+bindings consume generated artifacts without importing generated packages by name. Hosts own
 connections, pools, credentials, configuration and deployment. Engine adapters
 for Truss and Ashlar implement these protocols in their own repositories
 (CONTRACT-069). Native SQL action semantics for raw tables are CONTRACT-073.
@@ -463,3 +464,32 @@ completion follow positive native cleanup. Reaching `max_rows` is a bound, not a
 claim of natural exhaustion. An already-active transaction refuses unless the host supplies a separately qualified compatible snapshot wrapper with explicit cleanup ownership; the SDK never commits/rolls back unrelated host work. Stream memory is bounded by page size, not max_rows.
 
 A pooled connection with unresolved cancellation/transaction cleanup is quarantined by the host and cannot be returned for reuse until original native settlement establishes a safe state; no new transaction is opened to mask that uncertainty.
+
+## Generated artifact admission and host portability
+
+Targets MUST accept only trusted build-admitted generated execution artifacts with
+matching source/binding/target and execution ABI pins. Admission checks integrity
+and provenance without source recompilation; current native schema/head, actor,
+policy and transaction checks remain mandatory. A new model or incompatible ABI
+requires rebuild/readmission. Missing compilation support is not a runtime retry.
+
+A runtime MAY execute generated parameter, codec and closed query-composition
+programs. It MUST NOT resolve arbitrary UMF source, generate new semantics, invoke
+a compiler service, or carry a general compiler as a purported binder. Preserve
+exact numeric/UUID/temporal tokens and the same outcomes across native and Workers
+bindings. Native per-call leases remain host-owned; caches hold immutable source
+and generated material only, never current authority or database handles.
+
+Explicit upload/authoring compilation is separately declared and admitted. It
+produces new artifacts through build verification before this execution protocol
+can use them. It has no implicit activation path from a normal ORM operation.
+
+### D1 target runtime boundary
+
+The D1 read candidate uses the same UMF model and an explicitly issued
+`umf.d1-read/1` target artifact. Its Worker executes fixed SQL with bound
+values. Source validation, physical lowering and initial migration assembly
+happen before deployment. The runtime verifies the pinned artifact and checks
+the installed catalog and head in the same D1 batch as each admitted read.
+See [the D1 lifecycle profile](CONTRACT-081-table-lifecycle.md#sqlite-and-cloudflare-d1-read-target)
+for the authorization placement, supported carriers and migration scope.

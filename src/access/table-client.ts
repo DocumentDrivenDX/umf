@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document} from '../model/types';
 import {inspectTableLifecycle,type TableOperation} from '../extensions/tables';
+import {inspectAccessViews} from '../compilation/admission/access/index';
+import {inspectCoreKeys} from '../model/keys';
 import type {FieldInfo,Ref} from './types';
 
 interface Tools {
@@ -13,16 +15,32 @@ export function tableClients(doc:Document,wanted:Set<string>|undefined,t:Tools){
  const selected=doc.modules.filter(m=>Object.hasOwn(m.extensions??{},'umf.tables')&&m.elements.some(e=>e.kind==='record'&&(!wanted||wanted.has(m.id+'.'+e.id))));
  if(!selected.length)return {ids,modules,lines};
  const inspected=inspectTableLifecycle(doc);
- if(!inspected.valid||!inspected.complete)t.fail('/modules','Native table lifecycle client requires complete declared table/operation meaning');
+ const deferredAccessWarnings=inspected.diagnostics.filter(d=>d.code==='UNKNOWN_EXTENSION'&&(d.path==='/vocabularies/umf.access'||/^\/modules\/\d+\/extensions\/umf\.access$/.test(d.path)));
+ if(!inspected.valid||inspected.diagnostics.some(d=>!deferredAccessWarnings.includes(d)))t.fail('/modules','Native table lifecycle client requires complete declared table/operation meaning');
  for(const m of selected){
-  if(Object.keys(m.extensions??{}).some(k=>k!=='umf.tables'))t.fail(m.id,'Native table module extensions require a qualified combined interpretation');
+  if(Object.keys(m.extensions??{}).some(k=>k!=='umf.tables'&&k!=='umf.access'))t.fail(m.id,'Native table module extensions require a qualified combined interpretation');
   const payload=inspected.modules.find(x=>x.module===m.id)!.payload;
   const tables=payload.tables.filter(table=>!wanted||wanted.has(m.id+'.'+table.record.element));
   for(const table of tables)ids.add(m.id+'.'+table.record.element);
+  const access=m.extensions?.['umf.access'];
+  if(access!==undefined){
+   const version=doc.vocabularies?.['umf.access'];
+   if(!version||Object.keys(version).length!==1||version.version!=='0.1.0')t.fail(m.id,'Selected umf.access vocabulary must be exactly0.1.0');
+   if(!access||typeof access!=='object'||Array.isArray(access)||Object.keys(access).some(k=>!['views','columns','search','searchBindings'].includes(k)))t.fail(m.id,'Selected umf.access payload has unsupported members');
+   const profile=access as Record<string,unknown>;
+   if(!Array.isArray(profile.views)||!Array.isArray(profile.columns)||!Array.isArray(profile.search)||!Array.isArray(profile.searchBindings)||profile.columns.length||profile.search.length||profile.searchBindings.length)t.fail(m.id,'Selected umf.access payload is outside the generated table Record profile');
+   const refs=tables.map(table=>table.record),checked=inspectAccessViews(doc,refs);
+   if(checked.diagnostics.length)t.fail(checked.diagnostics[0]!.pointer,'Selected umf.access declaration was refused by the original access validator: '+checked.diagnostics[0]!.code);
+   for(const ref of refs){
+    const admitted=checked.records.find(record=>record.ref.module===ref.module&&record.ref.element===ref.element),meaning=inspectCoreKeys(doc,ref).meaning;
+    const primary=meaning.state==='known'?meaning.keys.filter(key=>key.primary===true):[];
+    if(!admitted||primary.length!==1||admitted.keys[0]?.id!==primary[0]!.id)t.fail(m.id,'Generated table Record profile requires its original access view to select the primary Key');
+   }
+  }
+  if(deferredAccessWarnings.length&&!access)t.fail(m.id,'Unregistered umf.access warning was not discharged by selected access validation');
   const selectedTables=new Set(tables.map(table=>table.id));
   const columns=new Map(payload.tables.flatMap(table=>table.columns.map(column=>[JSON.stringify([column.field.module,column.field.element]),column] as const)));
   const operations=(payload.commands as TableOperation[]).filter(op=>op.body.kind==='query'?tables.length===payload.tables.length:selectedTables.has(op.body.table));
-  if(!operations.length)t.fail(m.id,'Native table lifecycle client requires declared operations');
   const python=t.name(m.id,'field',m.id),prefix=t.name(m.id,'class',m.id),cls=prefix+'Module';
   const reserve=(symbol:string)=>{if(t.used.has(symbol))t.fail(m.id,'Generated native type collision');t.used.add(symbol);};
   if(modules.some(module=>module.python===python))t.fail(m.id,'Generated module attribute collision');

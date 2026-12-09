@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict
 from .generated_core import CURRENT_CORE_VERSION, CoreVersion
 
 RUNTIME_ABI = "umf-access-runtime/0.1"
-RUNTIME_IDENTITY = ("umf_access", "0.1.0.dev0", "umf-access-runtime/0.1")
+RUNTIME_IDENTITY = ("umf_access", "0.1.0.dev21", RUNTIME_ABI)
 
 Vector: TypeAlias = tuple[float, ...]
 

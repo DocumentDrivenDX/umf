@@ -352,7 +352,9 @@ UMF owns model semantics, interchange, and generated artifacts and bindings.
 Consumers own application execution: supplying connections, authorizing calls,
 running effects and transactions, and operating storage, workflow and inference
 services. Generated execution may validate values, compose admitted fragments
-and check live native metadata through explicit host capabilities.
+and check live native metadata through explicit host capabilities. The
+[compiler-free execution constraints](#compiler-free-generated-execution)
+govern that deployment profile.
 
 ## Verification Sketches
 
@@ -451,3 +453,18 @@ remain unresolved. Feature/story allocation,
 formal conformance rules, security test cases, and executable evidence remain
 downstream work. [Project Concerns](concerns.md) carries these constraints into
 that work without duplicating their normative text.
+
+## Compiler-free generated execution
+
+Generated ORM applications MUST deploy without UMF/Weft compiler or generator
+packages, embedded compiler engines, compiler binaries or compiler services.
+Runtime validation, exact value binding, generated query composition, native
+head/policy checks and recovery MUST remain available without source compilation.
+Build provenance and runtime/target ABI checks MUST fail closed on drift while
+preserving current authorization, transaction and original-outcome custody.
+
+A workflow receiving new UMF only at runtime MAY declare a separate bounded
+model-ingestion/authoring compiler capability. Its output MUST be verified and
+explicitly admitted before execution. Normal ORM requests MUST NOT invoke it as
+an implicit fallback. Qualification reports the two dependency/evidence closures
+separately, including when one hosted product supplies both.

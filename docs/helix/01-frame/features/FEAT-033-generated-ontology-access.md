@@ -173,3 +173,17 @@ is retained; the owner's latest-UMF direction supersedes its old-version scope.
 
 Production transport, execution, authorization/grants, storage, audit, plugin
 loading, ORM sessions/change tracking and generic save paths. The fake is for tests.
+
+## Generated execution delivery
+
+OA-06/13/16 and FR-52–FR-56 require compiler-free generated ORM deployment. The
+build toolchain emits the supported expression machinery, target programs and
+exact codecs. Preserve composable filters, ordering, traversal, projections,
+search, paging and actions without requiring decorated/captured application queries.
+The host uses verified generated artifacts and explicit native services; no Weft
+or UMF compiler is loaded, called remotely or installed on demand during execution.
+
+A separately declared model-ingestion/authoring capability may compile UMF first
+available through uploads. Its output must pass verification and admission before
+normal execution, with source and capability scope explicit. Missing generated
+meaning never triggers that capability automatically.

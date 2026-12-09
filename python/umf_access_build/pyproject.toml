@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "umf-access-build"
+version = "0.1.0.dev31"
+description = "Explicit build and authoring tools for UMF typed access clients"
+requires-python = ">=3.11,<3.15"
+license = "MIT OR Apache-2.0"
+dependencies = [
+  "umf-access==0.1.0.dev21",
+  "umf-access-generated-executor==0.1.0a11",
+  "umf-codegen==0.1.0a8",
+  "weft-sql==0.4.67.dev1",
+]
+
+[project.scripts]
+umf-access = "umf_access.build.catalog:main"
+umf-access-build = "umf_access.build.catalog:main"
+umf-prepare-d1 = "umf_access.build.d1:main"
+umf-prepare-d1-writes = "umf_access.build.d1_writes:main"
+umf-prepare-d1-migration = "umf_access.build.d1_migrations:main"
+umf-prepare-postgres-writes = "umf_access.build.postgres_writes:main"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["src/umf_access/build"]
+sources = ["src"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src/umf_access/build", "/pyproject.toml"]

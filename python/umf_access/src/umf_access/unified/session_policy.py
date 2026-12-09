@@ -15,6 +15,43 @@ class SessionError(RuntimeError):
     """A native session could not establish or preserve its declared authority."""
 
 
+GeneratedNativeErrorCode = Literal[
+    "DENIED",
+    "INVALID",
+    "INVALID_CURSOR",
+    "UNSUPPORTED",
+    "LIMIT_EXCEEDED",
+    "SCHEMA_MISMATCH",
+    "PRECONDITION_FAILED",
+    "BUSY",
+]
+
+
+class GeneratedNativeError(SessionError):
+    """A sanitized fixed-code refusal from a generated native read."""
+
+    __slots__ = ("_code",)
+
+    def __init__(self, code: GeneratedNativeErrorCode) -> None:
+        if code not in {
+            "DENIED",
+            "INVALID",
+            "INVALID_CURSOR",
+            "UNSUPPORTED",
+            "LIMIT_EXCEEDED",
+            "SCHEMA_MISMATCH",
+            "PRECONDITION_FAILED",
+            "BUSY",
+        }:
+            raise ValueError("invalid generated native error code")
+        self._code = code
+        super().__init__(code)
+
+    @property
+    def code(self) -> GeneratedNativeErrorCode:
+        return self._code
+
+
 def _tuple_row(cursor):
     """Psycopg3 row-factory protocol without importing an optional driver."""
     return tuple

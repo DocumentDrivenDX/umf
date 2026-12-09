@@ -10,6 +10,7 @@ from decimal import Decimal
 from math import isfinite
 from struct import pack, unpack
 from typing import Literal, TypeVar, cast
+from uuid import UUID
 
 from .types import ValueRuleError, Vector
 
@@ -20,6 +21,12 @@ N = TypeVar("N", int, Decimal)
 def validate_boolean(value: object) -> bool:
     if type(value) is not bool:
         raise ValueRuleError("boolean carrier required")
+    return value
+
+
+def validate_uuid(value: object) -> UUID:
+    if type(value) is not UUID:
+        raise ValueRuleError("UUID carrier required")
     return value
 
 
@@ -259,22 +266,39 @@ class FieldValidator:
         elif self.kind == "integer":
             checked = validate_integer(value, bits=self.bits, signed=self.signed)
         elif self.kind == "decimal":
-            checked = validate_decimal(value, precision=self.precision, scale=self.scale)
+            checked = validate_decimal(
+                value, precision=self.precision, scale=self.scale
+            )
         else:
-            validators = {"boolean": validate_boolean, "binary": validate_binary,
-                          "string": validate_string, "date": validate_date,
-                          "instant": validate_instant, "local": validate_local}
+            validators = {
+                "boolean": validate_boolean,
+                "binary": validate_binary,
+                "string": validate_string,
+                "date": validate_date,
+                "instant": validate_instant,
+                "local": validate_local,
+                "uuid": validate_uuid,
+            }
             validator = validators.get(self.kind)
             if validator is None:
                 raise ValueRuleError("unsupported generated carrier metadata")
             checked = validator(value)
         if self.minimum is not None or self.maximum is not None:
-            checked = validate_length(checked, minimum=self.minimum, maximum=self.maximum)
+            checked = validate_length(
+                checked, minimum=self.minimum, maximum=self.maximum
+            )
         if self.range_min is not None or self.range_max is not None:
-            checked = validate_range(checked, minimum=self.range_min, maximum=self.range_max,
-                                     min_inclusive=self.min_inclusive, max_inclusive=self.max_inclusive)
+            checked = validate_range(
+                checked,
+                minimum=self.range_min,
+                maximum=self.range_max,
+                min_inclusive=self.min_inclusive,
+                max_inclusive=self.max_inclusive,
+            )
         if self.allowed is not None:
             checked = validate_allowed(checked, self.allowed)
         return checked
+
+
 def validate_float32(value: object) -> float:
     return validate_vector((value,), dimensions=1)[0]

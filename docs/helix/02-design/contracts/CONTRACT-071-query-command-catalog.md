@@ -27,27 +27,31 @@ ddx:
 ## Purpose
 
 Let developers write reads and bulk commands in a typed, Django/Entity Framework
-style DSL over the generated models, and compile every one of them at build time
-through Weft into a catalog of native statements per target. At runtime only
-catalog entries execute and caller values reach the database only as bound,
-validated parameters. No SQL is generated from runtime input.
+style DSL over the generated models. Build-time Weft compilation/generation
+produces native execution artifacts per target. At runtime only admitted generated
+programs and their generated composition/binding machinery execute. Caller values
+reach the database only as validated bound parameters, never executable SQL.
 
 ## Scope and Boundaries
 
-This is stage two of the build. It consumes a CONTRACT-067 package and developer
-query modules, and calls Weft's Python binding as a build-time compiler. Weft owns
+This is stage two of the build. It consumes a CONTRACT-067 package and optional
+developer query modules, and calls Weft's public binding as a build-time compiler.
+The composable API under ADR-004/CONTRACT-079 requires no query decorators,
+separate parameter declarations or manually enumerated capture catalog. Weft owns
 SQL dialects, lowering, backend bindings, parameter carriers and result decoders;
 this contract never constructs native SQL itself. Execution belongs to
 CONTRACT-072. Single-entity writes go through generated action clients
 (CONTRACT-068); their raw-table statement programs are also catalog entries as
-defined below. Ad-hoc runtime queries are out of scope for 0.1.
+defined below. Runtime source compilation is outside the generated execution
+profile. Runtime composition within its build-generated expression algebra remains supported.
 
 ## Normative Surface
 
 ### Declaring queries and commands
 
-Developers declare queries in ordinary Python modules using decorators from the
-`umf_access` runtime package:
+For the optional captured-query profile, developers declare queries in trusted
+build-time Python modules using decorators from the tooling package. This example
+is not required scaffolding for ordinary generated ORM reads:
 
 ```python
 from pydantic import MISSING
@@ -386,9 +390,9 @@ target (CONTRACT-072 `AtomicBulkPlan` or `ManifestBulkPlan`).
 
 ### Runtime rules
 
-- Only catalog entries execute. The runtime selects the variant from parameter
-  presence, validates every argument with CONTRACT-068 codecs, and binds it as a
-  native parameter. Values are never interpolated into SQL text.
+- Only admitted generated entries and their build-generated composition machinery
+  execute. The runtime selects variants, validates every argument with the owning
+  generated codecs and binds native parameters. Values are never SQL fragments.
 - A continuation passed as `after` MUST carry the current target's identity
   digest; otherwise the call raises `StaleContinuation` before any statement.
 - The target's identity MUST match the entry's `weft`, binding and platform pins
@@ -396,16 +400,14 @@ target (CONTRACT-072 `AtomicBulkPlan` or `ManifestBulkPlan`).
   pinned sets); otherwise `NotCompiledForTarget`.
 - Host obligations recorded by Weft (session settings, search path, isolation,
   decoding rules) MUST be enforced by the CONTRACT-072 target before execution.
-- Bulk commands return a `BulkPlan`. Because Weft's mutation plans embed
-  constant values, the target instantiates the plan by calling the pinned Weft
-  compiler with the catalog's logical template and validated parameter values,
-  then MUST compare the COMPLETE owner/version/digest tuple for the original
-  plan/program AND lowering with the catalog's. A mismatch refuses with
-  `PLAN_DRIFT` before any store/control operation. Matching structure never issues
-  authority or substitutes for source/revision checks at sealing/effect time.
-  This is the only runtime use of
-  Weft; a Weft plan-template capability that binds values without recompilation
-  is the intended replacement.
+- Bulk commands return a `BulkPlan`. The target instantiates the build-generated
+  plan through its qualified value-binding machinery, without invoking Weft or
+  recompiling logical source. It MUST validate the COMPLETE owner/version/digest
+  tuple for the original plan/program AND lowering against trusted build provenance.
+  A mismatch refuses with `PLAN_DRIFT` before any store/control operation. Matching
+  structure never issues authority or replaces current source/revision checks at
+  sealing/effect time. Compiler-backed bulk instantiation does not qualify this
+  deployment profile.
 
 ### Privilege report
 
@@ -498,3 +500,39 @@ Grouped counts must remain bounded by an admitted limit/page; a global aggregate
 `Joined[O1,O2,R]` is the one-join form of a generated bounded owner-set query family (root plus one through three joined Records). Filters/selects admit only members of that exact set. Until an explicit alias-binding surface qualifies, self joins, repeated target Record types, multiple paths reaching the same type, or any ambiguous bare column owner refuse at capture/build; never infer billing versus shipping from a class name. Optional join provenance makes the right-hand projected value nullable even when the native Field is required; dedicated overload/projection corpora on all three checkers and left-missing native rows must prove that transformation before qualification. Column-to-column comparisons in0.1 accept only the same owning Record; comparisons across joined owners remain unsupported until a context-bound operand API qualifies.
 
 The current three-edge bound follows the owner-selected FR-53 READ-JOIN refinement in the PRD, which supersedes the earlier four-edge proposal for this slice. Repeated/self joins remain a separate pending alias-binding obligation; the bound correction does not qualify them.
+
+## Compiler-free generated execution profile
+
+The internal catalog MAY contain generated program families rather than one entry
+per captured application query. Runtime expression composition MUST preserve the
+public typed algebra without schema discovery, general SQL parsing/lowering or a
+compiler fallback. Selecting/composing generated closed fragments is permitted;
+raw caller text MUST NOT become SQL syntax or executable code. Typed field/operator
+identities select only build-generated allowlisted entries.
+All valid compositions within the declared profile MUST work; a finite list of
+sample queries is not an implementation of the algebra.
+
+Trusted build provenance MUST cover source and binding digests, generator/Weft
+versions, target profile, execution ABI, generated code/template inventory,
+parameter/result codecs, required native obligations and finite resource bounds.
+The artifact/runtime format is versioned; exact successor schema/ABI and its
+migration are frozen in the implementation plan before dependent source changes.
+Do not relabel existing compiler-output formats as compiler-free runtime support.
+
+Build tooling recompiles/checks source before producing trusted output. Deployment
+checks provenance, artifact integrity, target/ABI compatibility and current native
+state without loading the compiler. Untrusted external programs cannot establish
+trust by rehashing themselves. Explicit model-ingestion tooling verifies new source
+and readmits output before normal execution; no remote compiler repairs an ordinary
+runtime miss. Existing exact-value, policy, receipt and recovery obligations apply.
+
+### Prepared PostgreSQL table writes
+
+`umf.postgres-write/1` is a build-issued companion to the admitted native table
+artifact. It pins the source, deployment bundle and configuration digests.
+Deployment takes its SHA-256 from trusted configuration. The build tool issues
+fixed Weft SQL, parameter slots and result guards for declared single-item
+commands with at most one affected row. This profile admits required,
+unconstrained text parameters and caller-key replay. Runtime binds tagged string
+values to issued slots and uses the native lifecycle probe and receipt ledger.
+PostgreSQL commits the write and effect receipt in the same transaction.

@@ -72,6 +72,19 @@ bounded at 100. `all` refuses truncation; `one` requires exactly one result.
 Paging returns `Page.items` and an opaque `next_cursor`. A host must bind cursors
 to the source, query and ordering. Freshness requests refuse when unsupported.
 
+This paragraph describes the earlier transport/client profile. It does not
+replace the separately supported declaration surface in CONTRACT-071/072:
+`Query.page(*, size:int, after:Param[K | None], snapshot:bool=False)` is an
+authoring-time terminal, and a generated catalog function accepts
+`Continuation[K] | None` and returns `Page[R, K]` with `items` and
+`next_after`. Its continuation retains the typed Key, complete sort vector,
+target identity, optional original owner cursor and snapshot versions. The
+compiler-free ordinary generated ORM still refuses `.page()` today. A proposed
+ordinary `.page()` signature and its target-specific qualification are recorded
+in CONTRACT-907; neither this transport cursor nor a Relay edge cursor is an
+automatic conversion to that typed continuation. Existing qualified client and
+catalog cohorts keep their public behavior while the successor is built.
+
 Actions expose keyword-only typed parameters. Entity parameters use generated
 keys. Recipe Actions with no business outputs are admitted in this initial cut.
 The host executes actions; the client does not interpret effects. Receipts carry
@@ -119,11 +132,12 @@ atomic commit, idempotency storage and freshness are host responsibilities.
 
 ## Binding ownership and evidence
 
-`umf_access.unified.WeftTableBinding` adapts these same requests through existing
-public DSL rendering and Weft `compile_raw_read_json` /
-`compile_related_read_json`. The host supplies the native binding, target,
-compiler and execution/action callbacks. Original UMF source is passed unchanged.
-No second SQL compiler is generated or embedded in the client.
+The generated execution binding adapts these same requests through build-generated
+query composition, programs and exact value codecs. The host supplies the trusted
+execution artifact, target and execution/action callbacks, not a compiler. Source
+pins and retained unknown content bind provenance; ordinary execution performs no
+UMF/Weft source compilation. Earlier compiler-backed `WeftTableBinding` evidence
+qualifies only its recorded cohort, not compiler-free deployment.
 
 The graph fixture implements the transport independently with nodes and edges.
 Native qualification currently covers PostgreSQL 18 and the isolated Weft build
@@ -133,8 +147,8 @@ for commands, coverage and feature requirements that remain open.
 ## Proposed native per-call session surface (P1-04)
 
 The native session adapter qualifies Psycopg 3 connections independently of the
-portable generated API. `SyncWeftTableBinding` shares the async binding's pure
-compilation, wire checks and cursor rules; synchronous callbacks MUST NOT be
+portable generated API. The synchronous binding shares the async binding's generated
+execution, wire checks and cursor rules; synchronous callbacks MUST NOT be
 coroutine functions. Neither scheduling surface runs an implicit event loop.
 
 `SessionIdentity(kind, subject)` requires explicit `person` or `batch` and a
@@ -325,11 +339,12 @@ authenticated `SessionIdentity` and declared module operation with exact
 CoreLiteral inputs. The entry point accepts neither SQL nor compiled programs;
 write declarations require a separate durable outcome executor. Selected source,
 mapping, configuration and deployment pins MUST match before a lease is acquired.
-The installed trusted Weft compiler MUST compile the original source. The host
-checks the supported ABI, result and transport profile; it MUST NOT immediately
-recompile that same in-process compiler output to prove the compiler's work.
-Externally received or persisted programs require checking at their ingress;
-this entry point accepts no such programs.
+The trusted build toolchain MUST compile/generate and verify the original source
+before artifact admission. The deployed host checks trusted provenance, integrity,
+execution ABI, result/transport profile and current native obligations without
+loading a compiler or recompiling source. Callers cannot supply executable programs
+through this read entrypoint. New external artifacts enter a separate verification
+and admission boundary; self-consistent hashes alone cannot establish trust.
 
 Execution requires the fixed `pg18-read-frame/0.1` Weft guard. The materialized
 bounded native read MUST measure uncompressed visible value octets, including
@@ -462,3 +477,20 @@ same deterministic package. The native packet in the implementation plan records
 the scoped six-driver PG18 evidence; generation alone keeps
 `nativeExecutionQualified=false`. Remaining native codecs, constraints,
 seed/evolution and full consumer/cohort publication gates remain independent.
+
+## Compiler-free execution and complete composed queries
+
+All ordinary declared/composed reads, actions, paging, search, bulk and original
+outcome observation MUST execute through build-generated artifacts without local
+or remote compiler calls. The generated profile supplies complete supported query
+composition and exact binding machinery; decorators and enumerated sample queries
+MUST NOT replace the common model-expression API. Build-generated closed SQL
+fragments may compose under admitted operators/identities; input values remain data.
+A generic parser/resolver/lowerer packaged as a binder violates this boundary.
+
+Current schema/head/policy/permission checks, authenticated person/batch custody,
+transaction ownership, cursor scope and durable receipt verification remain live.
+They consume admitted generated metadata and native observations, not generator
+APIs. Artifact/target/ABI drift refuses before effects and requires rebuild and
+readmission. Explicit model uploads may invoke a separately bounded authoring
+compiler; verified output must be admitted before these execution APIs use it.

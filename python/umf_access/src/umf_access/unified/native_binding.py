@@ -5,39 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from .operation_values import loads
+from .operation_values import loads, reason_code
 from .session_async import AsyncSession
 from .session_policy import SessionError, SessionIdentity
 from .session_sync import SyncSession
 from .table_reads import AsyncTableReader, SyncTableReader
-from .table_writes import AsyncTableWriter, SyncTableWriter, WriteOutcomeUnknown
+from .table_writes import AsyncTableWriter, SyncTableWriter
 
 _REQUEST={'contract','schema','kind','module','operation','call','phase','mutation','idempotency_key'}
-
-
-def _reason(error):
-    if isinstance(error,WriteOutcomeUnknown):return 'WRITE_OUTCOME_UNKNOWN'
-    current=error;seen=set()
-    for _ in range(8):
-        if current is None or id(current) in seen:break
-        seen.add(id(current))
-        code=getattr(current,'sqlstate',None) or getattr(current,'pgcode',None)
-        if code=='42501':return 'DENIED'
-        if code in ('23505','23503'):return 'CONFLICT'
-        if code in ('23502','22001','22003','22P02'):return 'INVALID'
-        if code=='23514':return 'PRECONDITION_FAILED'
-        if code=='22012':return 'LIMIT_EXCEEDED'
-        message=str(current)
-        if 'cursor' in message:return 'INVALID_CURSOR'
-        if message in ('required row not found','native single-row cardinality exceeded'):return 'PRECONDITION_FAILED'
-        if message=='native result row bound exceeded':return 'TOO_MANY_ROWS'
-        if 'subject has no grant' in message:return 'DENIED'
-        if message.endswith('-mismatch') or message in ('native write authority changed during execution','native write authority changed while waiting'):
-            return 'SCHEMA_MISMATCH'
-        if message in ('declared read compilation refused','declared read source check refused','operation is not declared in this module','declared query result type differs','declared query description unavailable'):
-            return 'INVALID'
-        current=getattr(current,'orig',None) or getattr(current,'__cause__',None) or getattr(current,'__context__',None)
-    return 'BUSY'
 
 
 class _NativeBinding:
@@ -79,7 +54,7 @@ class _NativeBinding:
         return write,call
 
     def _error(self,error):
-        code='INVALID' if isinstance(error,SessionError) and str(error)=='invalid generated table request' else _reason(error)
+        code='INVALID' if isinstance(error,SessionError) and str(error)=='invalid generated table request' else reason_code(error)
         return {'schema':self.schema,'error':{'code':code}}
 
 

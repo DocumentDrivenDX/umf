@@ -25,8 +25,9 @@ ddx:
 
 Generate, at design/build time, the typed Python layer of the access SDK from
 pinned UMF documents: record models, Key DTOs, projections, query field
-expressions and typed action clients. This is stage one of a two-stage build;
-CONTRACT-071 stage two compiles declared queries and commands into a catalog.
+expressions and typed action clients. Build-time CONTRACT-071 generation also
+produces target execution artifacts and the supported query algebra. Developers
+need no manually captured query catalog for ordinary composed reads.
 Generation MUST NOT connect to databases, start runtimes, install dependencies or
 execute artifact-supplied code.
 
@@ -247,3 +248,17 @@ with an `unselected` disposition.
 - [ ] Bun and Chromium produce identical bytes, including digests.
 - [ ] Hostile names, collisions, hand edits and drift checks refuse as specified.
 - [ ] B-TP-001 imports and type-checks generated output against the exact `umf_access` runtime named by `runtimeAbi`; a runtime with a different protocol ABI fails.
+
+## Generated execution closure
+
+The build output MUST include or reference the target-specific generated execution
+artifacts required by CONTRACT-071/079. Client API description remains independent
+of target/host selection; deployment companions carry target and execution ABI pins.
+Python client imports remain stdlib-only. Generators MUST emit the supported
+composable expression machinery and exact codecs from owning UMF/Weft semantics,
+not require a deployment compiler or synthesize a second handwritten SQL engine.
+
+Build provenance MUST bind original source/unknown content, generator/compiler
+identity, target/binding, generated files, supported algebra, limits and execution
+ABI. No artifact self-hash alone establishes trusted provenance. Explicit runtime
+model ingestion uses this same build boundary before new artifacts are admitted.

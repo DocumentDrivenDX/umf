@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:umf:prepared-table-migrations:1",
+  "title": "Build-verified administrative migration chain",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "issuer", "buildVersion", "target", "plans", "seedPrograms"],
+  "properties": {
+    "version": {"const": "umf.prepared-table-migrations/1"},
+    "issuer": {"const": "umf-access-build"},
+    "buildVersion": {"type": "string", "minLength": 1},
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profile", "major"],
+      "properties": {"profile": {"const": "postgresql18"}, "major": {"const": 18}}
+    },
+    "plans": {
+      "type": "array", "minItems": 1, "maxItems": 128,
+      "items": {
+        "type": "object",
+        "required": ["version", "id", "digest", "predecessor", "previous", "next", "steps", "seedExecution"],
+        "properties": {"version": {"const": "umf.table-migration/0.1"}}
+      }
+    },
+    "seedPrograms": {
+      "type": "array", "minItems": 1, "maxItems": 128,
+      "items": {"type": ["object", "null"]}
+    }
+  }
+}

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from .catalog import CatalogError, _cursor, _execute, _q, verify_native_catalog
+from .catalog import CatalogError, _cursor, _execute, _q, _verify_catalog
 
 
 def _binding(bundle):
@@ -35,13 +35,8 @@ def _binding(bundle):
                                'deploymentDigest':bundle['bundleDigest']}}
 
 
-def _apply_seeds(connection,plan,*,statement_timeout_ms,lock_timeout_ms):
-    """Called only inside the approved owner's locked migration savepoint.
-
-    Disabling RLS is scoped to source-selected tables and this transaction.
-    PostgreSQL constraints remain active. On failure/cancellation the enclosing
-    migration savepoint restores schema, policies, rows and ledger together.
-    """
+def _compile_seeds(plan):
+    """Emit the seed program from an already verified plan in a build environment."""
     execution=plan['seedExecution']
     if execution=='none':
         return
@@ -53,10 +48,24 @@ def _apply_seeds(connection,plan,*,statement_timeout_ms,lock_timeout_ms):
     request={'version':'weft.table-seed/0.1','target':'postgresql18','module':bundle['module'],
              'binding':binding,'seedSets':execution['sets']}
     program=json.loads(compile_table_seed_json(json.dumps(request,ensure_ascii=False,separators=(',',':'))))
-    if (program.get('version')!='weft.table-seed/0.1' or program.get('status')!='compiled'
-            or program.get('module')!=bundle['module'] or program.get('schema')!=binding['schema']
+    _validate_seeds(plan, program)
+    return program
+
+
+def _validate_seeds(plan, program):
+    execution=plan['seedExecution']
+    if execution == 'none':
+        if program is not None:
+            raise CatalogError('seed-execution-profile')
+        return
+    bundle=plan['next']
+    configuration=bundle['configuration']
+    lifecycle={'version':'umf.table-lifecycle/0.1','module':bundle['module'],
+               'configurationDigest':bundle['configurationDigest'],'deploymentDigest':bundle['bundleDigest']}
+    if (type(program) is not dict or program.get('version')!='weft.table-seed/0.1' or program.get('status')!='compiled'
+            or program.get('module')!=bundle['module'] or program.get('schema')!=configuration['schema']
             or program.get('sourceDigest')!=bundle['sourceDigest']
-            or program.get('nativeLifecycle')!=binding['nativeLifecycle']
+            or program.get('nativeLifecycle')!=lifecycle
             or program.get('seedSets')!=execution['sets']
             or program.get('transport')!={'profile':'dbapi-percent/0.1','bindEmptyParameterTuple':True}
             or program.get('obligations')!={'authority':'approved-source-selected-administrative-seed',
@@ -78,8 +87,18 @@ def _apply_seeds(connection,plan,*,statement_timeout_ms,lock_timeout_ms):
         offset+=count
     if offset!=expected or program['sourceRowCount']!=expected:
         raise CatalogError('seed-execution-profile')
+
+
+def _execute_seeds(connection,plan,program,*,statement_timeout_ms,lock_timeout_ms):
+    """Execute only emitted seed statements inside the migration savepoint."""
+    _validate_seeds(plan, program)
+    if program is None:
+        return
+    bundle=plan['next']
+    schema=bundle['configuration']['schema']
+    steps=program['steps']
     touched=sorted({s['table'] for s in steps})
-    relations=[_q(binding['schema'])+'.'+_q(name) for name in touched]
+    relations=[_q(schema)+'.'+_q(name) for name in touched]
     for relation in relations:
         _execute(connection,'ALTER TABLE '+relation+' DISABLE ROW LEVEL SECURITY')
     for step in steps:
@@ -96,4 +115,4 @@ def _apply_seeds(connection,plan,*,statement_timeout_ms,lock_timeout_ms):
     for relation in relations:
         _execute(connection,'ALTER TABLE '+relation+' ENABLE ROW LEVEL SECURITY')
         _execute(connection,'ALTER TABLE '+relation+' FORCE ROW LEVEL SECURITY')
-    verify_native_catalog(connection,bundle,statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms)
+    _verify_catalog(connection,bundle,statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms)

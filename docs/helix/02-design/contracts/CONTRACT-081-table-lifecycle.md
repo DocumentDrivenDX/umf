@@ -17,6 +17,17 @@ ddx:
       kind: informed_by
     - id: CONTRACT-079
       kind: informed_by
+  schemas:
+    - id: umf.prepared-table-migrations
+      version: "1"
+      title: Build-verified administrative migration chain
+      path: docs/helix/02-design/contracts/prepared-table-migrations.schema.json
+      schemaFormat: json-schema
+    - id: umf.d1-read
+      version: "1"
+      title: Build-issued D1 read and initial migration target
+      path: docs/helix/02-design/contracts/d1-read.schema.json
+      schemaFormat: json-schema
 ---
 
 # CONTRACT-081: Declared table lifecycle
@@ -237,10 +248,12 @@ Lone surrogates and noninteroperable JSON values refuse. Steps have
 through the bounded inventory. This cut generates initial creation only, with
 at most8192 steps,1MB UTF-8 per statement,4MB source and16MB canonical body.
 The ordinary JSON structural admission limit also applies. No statement executes
-during compilation. `verifyTableDeployment` recompiles retained source and
-configuration and compares the complete bundle, so rehashing tampered SQL is
-insufficient. Hosts additionally require their own trusted installed digest;
-untrusted self-consistency cannot establish deployment authority.
+during compilation. Build/authoring `verifyTableDeployment` recompiles retained
+source and configuration and compares the complete bundle, so rehashing tampered
+SQL is insufficient. It produces the verification basis for trusted admission.
+Deployed generated execution checks the host-trusted artifact provenance and
+installed digest without invoking this compiler API; self-consistency cannot
+establish deployment or caller authority.
 
 `expectedCatalog` carries the source Table inventory and separately generated
 column, Key, check, foreign-key and index expectations. A column records exact
@@ -257,9 +270,10 @@ The installed `umf_codegen` Python API exposes the same implementation as
 `compile_table_deployment(text,configuration=...,format="json")` and
 `verify_table_deployment(bundle)`. The former returns the compiled/blocked
 discriminated result; verification raises `GenerationError` on any difference.
-Both execute the pinned original portable compiler in embedded V8 through fixed
-bridge functions, with the generator's manifest/asset integrity, deadline and
-memory gates. No external Bun/Node, executable discovery or network lookup is
+Both are build/authoring APIs over the original owning compiler implementation,
+with manifest/asset integrity, deadline and memory gates. ADR-006 governs the Rust
+replacement of the earlier embedded-V8 implementation. Neither API belongs to the
+ordinary generated ORM deployment dependency closure. No external Bun/Node, executable discovery or network lookup is
 permitted. Python object results are inert JSON; no driver operation belongs in
 this package. Embedded requests additionally have a32MiB serialized JSON limit.
 An administrative executor can depend on this verifier; ordinary generated
@@ -764,7 +778,7 @@ revokes runtime entry points/grants before archival or removal; retained
 migration/source history cannot be rewritten as a rollback. Production effects
 require host authorization separate from generating or inspecting a plan.
 
-### Prepared source and trusted compiler boundary
+### Prepared generated artifacts and trusted build boundary
 
 Native readers/writers may reuse their library-owned verified source, reference,
 binding and parsed command index while retaining the same immutable session
@@ -774,13 +788,13 @@ observation, lease, generation result or business row is cached. New generations
 require a new committed reference and binding. Process guarding must precede
 cache locks inherited from a parent process.
 
-The installed in-process Weft compiler is part of the trusted host toolchain.
-Its immediate output need not be recompiled by the same engine. Runtime ABI,
-result, transport and obligation compatibility checks remain mandatory before
-execution. Persisted or externally received artifacts require verification at
-their ingress; the declared native reader/writer API accepts source declarations
-and values, not caller-supplied compiled programs. This does not remove original
-source approval or live installed-generation/identity checks.
+The Weft/UMF compiler toolchain belongs to build or explicit model-ingestion
+verification. Generated ORM execution MUST load a host-trusted admitted execution
+artifact and check its integrity, provenance, target/ABI and obligation compatibility
+without recompiling source. Persisted/external artifacts require trusted admission
+at a separate ingress; the declared reader/writer accepts operation identities
+and values, not caller-supplied executable programs. Source approval and live
+installed-generation/identity checks remain mandatory and compiler-free.
 
 ### Commands and consistency
 
@@ -791,8 +805,8 @@ SELECT privileges/RLS and appear in command obligations. Exact native scalar
 capacity is required for equality pairs; no FK or cross-module authority is
 invented. Nesting shares the bounded predicate budget.
 
-Named reads and writes MUST use the same typed operation model and Weft compiler
-as directly composed methods. Commands declare stable ID, exact input/output
+Named reads and writes MUST use the same typed operation model and build-generated
+execution semantics as directly composed methods. Commands declare stable ID, exact input/output
 identities, bounds, required capability and consistency. A bare SQL string is insufficient for a named statement. A source-declared
 `query` below is compiled against exact typed inputs, derived result domains
 and registered owning-module tables; invocation accepts only its ID and values. Upsert declares an original nondeferrable Key,
@@ -1097,3 +1111,132 @@ and requires native text/varchar storage. Native target constraints continue to
 apply. Snapshot capture requires target INSERT (and SELECT for returned fields)
 and source SELECT, with each table's own RLS. Targets, source rows, identity and
 transaction time remain inside the same native statement/transaction boundary.
+
+## Compiler-free lifecycle admission
+
+Source-recompilation verifiers and DDL/migration compilation run in build/authoring
+or explicitly authorized installation tooling. Ordinary startup, readiness, native
+head/policy verification and data execution MUST consume admitted generated
+expectations without `umf_codegen`, Weft or a compiler service. Deployment apply
+and data execution remain separately authorized even after trusted verification.
+
+The generated artifact inventory covers lifecycle guards, read/write/batch programs,
+exact codecs, receipt/continuation binding and supported composition rules. The
+host checks original source/target/build provenance and observes live native
+correspondence; immutable preparation never caches authority. Explicit new-model
+uploads undergo bounded compilation, verification and readmission before use.
+Existing compiler-backed evidence is not evidence for this deployment profile.
+
+## Compiler-free administrative migration artifacts
+
+The additive [`umf.prepared-table-migrations/1` envelope](prepared-table-migrations.schema.json) retains the complete
+compiler-verified migration chain, original deployment bundles and emitted seed
+programs. `umf_access.build.migrations.prepare_table_migrations` recompiles
+every plan and emits seed SQL during build. A separately supplied trusted
+SHA-256 digest authenticates the exact bounded artifact bytes at deployment.
+The digest is held in deployment custody independently of the artifact and
+database. Plan approval and the expected committed ledger head remain separate
+caller inputs.
+
+The runtime entry points `apply_prepared_table_migration` and
+`inspect_prepared_table_history` reuse the existing installer role checks,
+advisory lock, caller-owned transaction/savepoint, native catalog and privilege
+scratch proofs, seed execution, witness and installation-reference generation.
+They bind every stored ledger plan to the admitted chain using exact PostgreSQL
+JSONB equality in the same row observation. Trusted copies supply administrative
+meaning after comparison. The existing ledger schema and digest are preserved.
+New deployment bytes acquire a new trusted artifact digest.
+
+Applying the last plan requires its explicit approved digest and predecessor
+entry head. Committed replay additionally requires the trusted current replay
+head. Fresh inspection requires the externally retained committed or pending
+head, verifies its current native cohort and performs no seed execution. It
+can prove a committed predecessor from a longer issued chain when the caller
+supplies that exact predecessor head after an uncertain append.
+The caller retains commit responsibility. Runtime consumes the issued
+statements without source reparse, lowering or remote compilation. The
+historical compiler-backed administrative APIs remain explicit authoring paths.
+The additive Runtime21/Build31 slice passed installed PostgreSQL 18.6
+qualification with Psycopg 3.3.6 on macOS arm64 and Linux aarch64 (glibc 2.36).
+[Installed migration evidence](../../04-build/evidence/prepared-migrations-runtime21-20261110/README.md)
+
+### SQLite and Cloudflare D1 read target
+
+The `umf.d1-read/1` candidate projects the same UMF core 0.10.0 Records,
+Fields, Keys and Relationship used by the PostgreSQL fixture. Selecting the
+D1 target requires an explicit `worker-owner/1` policy. Source bytes retain
+their `postgresql18/0.1` declarations. The D1 target supports person reads
+through a trusted application binding and applies the declared owner field to
+each participating table. D1 binding holders can bypass that application
+policy. The deployment owns binding custody and grants it only to trusted
+code. Batch identities and person writes are outside this target's surface.
+
+The build emits static parameterized statements, a STRICT SQLite schema and
+an initial migration receipt guard. This subset supports required TEXT,
+Boolean encoded as INTEGER 0/1, and Decimal(8,2) encoded as checked integer
+cents, plus single TEXT primary keys and an immediate required forward
+foreign key. A join requires visibility of both root and target. The build
+refuses unsupported physical behavior such as authored commands, seeds,
+checks and secondary indexes. It also refuses unsupported access views.
+Neither serving requests nor applying the generated migration loads a compiler.
+
+The initial migration uses an independently trusted artifact SHA-256. One D1
+primary batch creates the tables, validates their catalog definitions and
+inserts the head. A later read or recovery operation proves the expected
+catalog and head on the primary. After an uncertain response, operators
+inspect the expected head before retrying. The target currently supports
+initial installation and inspection. Forward migrations, caller-controlled
+transactions and general composed read lowering require separate qualification.
+
+### D1 person writes and additive migration
+
+An explicit build-time field grant enables the `umf.d1-write/1` companion for
+selected Records. It leaves the read view and its artifact intact. The initial
+write subset covers complete-row inserts and updates and key deletes. The
+verified person supplies the owner through Batten. Input cannot change the
+owner or primary key. A newly written foreign key must be immutable and its
+target visible to that person. Batch identities and delegated writes are
+outside this target. Fixed SQL binds exact scalar carriers, including checked
+integer cents for Decimal(8,2).
+
+The write statement, effect-only idempotency receipt and guarded result share
+one D1 batch. The replay identity includes the verified person, operation and
+invocation key. Receipts pin the application and logical route. Reusing the
+same key with different inputs or a reassigned route is refused. The observe
+phase recovers an existing receipt after an uncertain response for the same
+logical route, including across an additive migration that preserves it.
+For a declared update, the companion can admit one required text assignment
+per Record, selected by its single string primary key under the same owner
+policy. The declaration must return that key, cap effects at one, and require
+a caller key and transaction. Build-time field authorization must match the
+declared assignment exactly. Invoke and observe bind the original tagged
+string inputs. The declared route's receipt pins the current head, so
+recovery is scoped to that head.
+
+Receipt installation uses a separate admin binding and asserts the expected
+catalog and head in the same batch as its DDL.
+
+The additive forward migration preserves existing source declarations and
+native DDL. Its separate artifact pins predecessor and successor. The
+deployment runner verifies its SHA-256 and the independently expected
+predecessor, then asserts both live heads inside the atomic batch with the
+generated DDL. A fresh primary inspection proves the successor after an
+uncertain reply. The forward migration slice adds tables with their declared
+constraints and supports native physical table and column renames with stable
+logical Record and Field identities. Renames assert a closed catalog around
+both heads so SQLite cannot silently rewrite untracked dependencies. The exact
+write receipt table may remain installed.
+
+Column changes require explicit build input keyed by qualified Record and
+Field IDs. Required additions use exact constant backfills. Removals require
+explicit approval to discard those column values. Type changes support
+canonical text to and from Boolean and Decimal(8,2). An inexact conversion
+aborts the entire batch. Keys, owners, foreign-key components, table
+identities, policies and relationships retain their declarations.
+
+The build emits a rebuild over the closed, acyclic table catalog. It copies
+in dependency order, preserves row IDs and compares the retained projection
+in both directions before dropping the staged tables in reverse dependency
+order. The predecessor assertion, rebuild, row proof, head update and
+successor assertion execute in one D1 primary batch. The existing recovery
+protocol applies after an uncertain reply.

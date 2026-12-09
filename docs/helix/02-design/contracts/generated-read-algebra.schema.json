@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:weft:generated-read-algebra:1",
+  "title": "Rust-issued first composed-read fragment envelope",
+  "description": "Structural first-slice envelope only. Issuer, SQL grammar, field/codec identities, receipt and native behavior require semantic verification.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "readiness", "source", "target", "roots"],
+  "properties": {
+    "version": {"const": "weft.generated-read-algebra/1"},
+    "readiness": {"const": "weft.generated-read-executable/1"},
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["modelSha256", "module"],
+      "properties": {"modelSha256": {"$ref": "#/$defs/sha256"}, "module": {"$ref": "#/$defs/name"}}
+    },
+    "target": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "modelSha256", "bindingDigest"],
+      "properties": {"id": {"$ref": "#/$defs/name"}, "modelSha256": {"$ref": "#/$defs/sha256"}, "bindingDigest": {"$ref": "#/$defs/sha256"}}
+    },
+    "roots": {
+      "type": "object", "minProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/fieldId"},
+      "additionalProperties": {"$ref": "#/$defs/root"}
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "name": {"type": "string", "minLength": 1},
+    "fieldId": {"type": "string", "pattern": "^(?:[^~/]|~[01])+/((?:[^~/]|~[01])+)$"},
+    "fieldIds": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/fieldId"}},
+    "root": {
+      "type": "object", "additionalProperties": false,
+      "required": ["module", "record", "fromSql", "defaultSelection", "fields", "predicates", "orders", "keyTieOrder", "maxRows", "obligations", "nativeReadGuard"],
+      "properties": {
+        "module": {"$ref": "#/$defs/name"},
+        "record": {"$ref": "#/$defs/name"},
+        "fromSql": {"type": "string", "minLength": 1},
+        "defaultSelection": {"$ref": "#/$defs/fieldIds"},
+        "fields": {"type": "object", "minProperties": 1, "propertyNames": {"$ref": "#/$defs/fieldId"}, "additionalProperties": {"$ref": "#/$defs/field"}},
+        "predicates": {"type": "object", "additionalProperties": {"$ref": "#/$defs/predicate"}},
+        "orders": {"type": "object", "additionalProperties": {"$ref": "#/$defs/order"}},
+        "keyTieOrder": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/name"}},
+        "maxRows": {"type": "integer", "minimum": 1, "maximum": 1000},
+        "obligations": {"type": "object"},
+        "nativeReadGuard": {"type": "object"}
+      }
+    },
+    "field": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sourceField", "selectSql", "output"],
+      "properties": {"sourceField": {"$ref": "#/$defs/sourceRef"}, "selectSql": {"type": "string", "minLength": 1}, "output": {"type": "object"}}
+    },
+    "sourceRef": {
+      "type": "object", "additionalProperties": false,
+      "required": ["module", "element"],
+      "properties": {"module": {"$ref": "#/$defs/name"}, "element": {"$ref": "#/$defs/name"}}
+    },
+    "predicate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["fieldId", "operator", "sql", "arity"],
+      "properties": {
+        "fieldId": {"$ref": "#/$defs/fieldId"},
+        "operator": {"enum": ["eq", "ne", "lt", "le", "gt", "ge", "is-null", "is-not-null"]},
+        "sql": {"type": "string", "minLength": 1},
+        "arity": {"enum": [0, 1]},
+        "codec": {"type": "object"}
+      },
+      "allOf": [
+        {"if": {"properties": {"arity": {"const": 1}}}, "then": {"required": ["codec"]}},
+        {"if": {"properties": {"arity": {"const": 0}}}, "then": {"not": {"required": ["codec"]}}}
+      ]
+    },
+    "order": {
+      "type": "object", "additionalProperties": false,
+      "required": ["fieldId", "direction", "nulls", "sql"],
+      "properties": {
+        "fieldId": {"$ref": "#/$defs/fieldId"},
+        "direction": {"enum": ["asc", "desc"]},
+        "nulls": {"enum": ["first", "last"]},
+        "sql": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

@@ -6,7 +6,12 @@ chosen runtime's work tracker, with references to governing artifacts.
 
 The [implementation plan](implementation-plan.md) indexes product-wide gates
 and preserves the dated execution record. Use the relevant active plan for changes:
-[metamodel authority](metamodel-authority-plan.md) or [repository assets](repository-size-plan.md).
+[metamodel authority](metamodel-authority-plan.md), [shared Rust and compiler-free
+generated access](rust-migration-plan.md), or [repository assets](repository-size-plan.md).
+
+The [workflow DSL plan](workflow-dsl-plan.md) reviews GitHub issues #163–#170
+and sequences exact scalar duration, workflow interchange and compilation,
+external effects, routing, guards, waits, enrollment and consumer conformance.
 
 The [security field-protection plan](security-field-protection-plan.md) (draft,
 2026-10-13; owner directed the build-out on 2026-10-14) sequences row/attribute

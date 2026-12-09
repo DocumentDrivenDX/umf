@@ -47,6 +47,11 @@ def _supported_obligations(value):
         and value['tableLifecycle']['sourceInterpretation']=='original-umf-deployment-compiler')
 
 
+def supported_obligations(value: object) -> bool:
+    """Validate the closed fixed-query read-obligation profile."""
+    return _supported_obligations(value)
+
+
 class _TableReader:
     _mutation=False
     def __init__(self, session: SyncSession | AsyncSession, bundle: dict[str, object],
@@ -135,7 +140,7 @@ class _TableReader:
             return prepared
 
     def _prepare_owned(self, identity, operation, inputs, size, cursor, *, items=None, key=None):
-        probe, context, source, declarations = self._source_for(identity)
+        probe, context, _source, declarations = self._source_for(identity)
         declaration = declarations.get(operation) if type(operation) is str else None
         if declaration is None:
             raise SessionError('operation is not declared in this module')
@@ -234,6 +239,11 @@ class _TableReader:
     def _columns(cursor, program):
         if [c[0] for c in cursor.description] != [o['name'] for o in program['outputs']]:
             raise SessionError('native read columns differ')
+
+
+def validate_read_columns(cursor: object, program: dict[str, object]) -> None:
+    """Check returned native names against the exact issued read outputs."""
+    _TableReader._columns(cursor, program)
 
 
 class SyncTableReader(_TableReader):

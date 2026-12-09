@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .catalog import CatalogError, _installation
+from .catalog import CatalogError, _installation_verified, _verified_bundle
 from .probe import _Query, _run
 
 _CLOSURE = """WITH switched AS MATERIALIZED (
@@ -31,12 +31,21 @@ def verify_native_role_scope(connection: Any, bundle: dict[str, object], *,
     include SET reachability followed by inherited privileges, not MEMBER alone.
     The caller owns the install transaction; no commit or role mutation occurs.
     """
+    return _verify_role_scope(
+        connection, _verified_bundle(bundle), person_roles=person_roles,
+        statement_timeout_ms=statement_timeout_ms, lock_timeout_ms=lock_timeout_ms,
+    )
+
+
+def _verify_role_scope(connection: Any, bundle: dict[str, Any], *,
+                       person_roles: tuple[str, ...], statement_timeout_ms: int,
+                       lock_timeout_ms: int) -> dict[str, object]:
     if (type(person_roles) is not tuple or len(person_roles) > 1024
             or any(type(role) is not str or not role or '\0' in role
                    or len(role.encode('utf-8')) > 63 for role in person_roles)
             or len(set(person_roles)) != len(person_roles)):
         raise ValueError("an exact tuple of at most 1024 distinct person roles is required")
-    with _installation(connection, bundle, statement_timeout_ms=statement_timeout_ms,
+    with _installation_verified(connection, bundle, statement_timeout_ms=statement_timeout_ms,
                        lock_timeout_ms=lock_timeout_ms) as source:
         _run(connection,_role_scope_steps(source,person_roles))
     return {"bundleDigest": source["bundleDigest"], "roleScopeVerified": True,

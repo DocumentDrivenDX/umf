@@ -57,7 +57,7 @@ History cleanup remains separate.
 | --- | --- |
 | Current model and derived artifacts | [Metamodel plan](metamodel-authority-plan.md) and [implementation checkpoint](evidence/metamodel-authority/implementation-checkpoint.md) |
 | Published SDK and native table lifecycle | [SDK 0.5.2 release notes](../05-deploy/sdk-release-notes-0.5.2.md) identify the installed and PostgreSQL 18.6 cohort |
-| Generated execution and shared Rust | The shared Rust migration and generated execution work qualify each installed execution profile separately |
+| Generated execution and shared Rust | [Rust migration and G0–G4 plan](rust-migration-plan.md); [CONTRACT-907](../02-design/contracts/CONTRACT-907-generated-execution-package.md) and linked installed evidence qualify individual execution profiles |
 | Adapter, projection and consumer changes | Governing contract and TP-001; use the dated evidence below for the exact captured versions and limitations |
 | Offline composition and ecosystem adoption | FEAT-007 / US-050 and the [PRD](../01-frame/prd.md) own prerequisites and remaining product obligations |
 
@@ -13072,3 +13072,28 @@ is stdlib-only. Existing Weft raw/related compilers remain the SQL authority.
 [Execution evidence](evidence/unified-python-access.md) records the independent
 graph fixture, native PostgreSQL 18 run and current feature limits. This does
 not change qualification of earlier SDK/backend work.
+
+## Shared Rust execution and Python V8 removal
+
+The [Rust migration plan](rust-migration-plan.md) sequences ADR-006: operation and
+dependency census, exact representation/binding spike, metamodel/core port,
+generation/deployment/migration port, V8-free installed Python/native CLI,
+remaining adapters/access integration and final Node/Bun/browser cutover. Its
+Milestones A and B separate Python engine independence from complete Rust shared
+ownership. Historical execution evidence here retains its original source scope;
+no migration slice is qualified by this planning pointer.
+
+## Generated ORM compiler-free deployment
+
+FR-52–FR-56 and ADR-004/006 require the [G0–G4 delivery slices](rust-migration-plan.md#generated-orm-delivery-slices).
+Weft owns build-generated SQL/expression execution machinery; UMF owns client,
+artifact admission and live native lifecycle guards. Complete the generated ABI
+and provenance contract before source work, then generation, compiler-free native
+execution, absence/semantic qualification and separate Batten host profiles.
+
+Ordinary ORM deployment must run without Weft/UMF compilers, generators, embedded
+engines or compiler services, including bulk and native source/head verification.
+Generated query composition preserves the common API without mandatory decorators
+or captured query catalogs. New UMF accepted through an explicit upload/authoring
+workflow may compile separately, then verify and readmit its output. Current
+compiler-backed implementation evidence cannot close the new deployment gates.

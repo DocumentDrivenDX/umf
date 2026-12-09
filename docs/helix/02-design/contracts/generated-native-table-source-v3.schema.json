@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:umf:generated-native-table-source:3",
+  "title": "Verified native tables and required relationship projection for generated joins",
+  "description": "Inventoried build output from a codegen-verified deployment, original UMF Relationship declarations, exact Weft binding and verified native Key/Foreign Key facts. Refused relationships remain explicit and preserve the original declaration. Admission also binds the Rust algebra, receipt and host trust reference.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "bundleDigest", "sourceDigest", "configurationDigest", "configuration", "expectedCatalog", "operations", "relationships"],
+  "properties": {
+    "version": {"const": "umf.native-table-source/3"},
+    "bundleDigest": {"$ref": "#/$defs/digest"},
+    "sourceDigest": {"$ref": "#/$defs/digest"},
+    "configurationDigest": {"$ref": "#/$defs/digest"},
+    "configuration": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "module", "ownerRole", "personRole", "batchRole", "groupRoles"],
+      "properties": {
+        "schema": {"$ref": "#/$defs/name"}, "module": {"$ref": "#/$defs/name"},
+        "ownerRole": {"$ref": "#/$defs/name"}, "personRole": {"$ref": "#/$defs/name"},
+        "batchRole": {"$ref": "#/$defs/name"},
+        "groupRoles": {"type": "object", "propertyNames": {"$ref": "#/$defs/name"}, "additionalProperties": {"$ref": "#/$defs/name"}}
+      }
+    },
+    "expectedCatalog": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tables", "checks", "keys", "foreignKeys"],
+      "properties": {
+        "tables": {"type": "array", "items": {"$ref": "#/$defs/table"}},
+        "checks": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"$ref": "#/$defs/name"}}}},
+        "keys": {"type": "array", "items": {"$ref": "#/$defs/key"}},
+        "foreignKeys": {"type": "array", "items": {"$ref": "#/$defs/foreignKey"}}
+      }
+    },
+    "operations": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "kind"], "properties": {"id": {"$ref": "#/$defs/name"}, "kind": {"enum": ["query", "read", "insert", "insertFrom", "update", "delete", "upsert"]}}}},
+    "relationships": {"type": "array", "items": {"oneOf": [{"$ref": "#/$defs/admittedRelationship"}, {"$ref": "#/$defs/refusedRelationship"}]}}
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "name": {"type": "string", "minLength": 1},
+    "reference": {"type": "object", "additionalProperties": false, "required": ["module", "element"], "properties": {"module": {"$ref": "#/$defs/name"}, "element": {"$ref": "#/$defs/name"}}},
+    "recordPair": {"type": "array", "prefixItems": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/name"}], "minItems": 2, "maxItems": 2},
+    "multiplicityValue": {"oneOf": [{"type": "integer", "minimum": 0}, {"const": "*"}]},
+    "multiplicity": {"type": "object", "additionalProperties": false, "required": ["min", "max"], "properties": {"min": {"type": "integer", "minimum": 0}, "max": {"$ref": "#/$defs/multiplicityValue"}}},
+    "nativeType": {"oneOf": [
+      {"type": "object", "additionalProperties": false, "required": ["kind"], "properties": {"kind": {"enum": ["boolean", "text", "int2", "int4", "int8", "float4", "float8", "date", "timestamp", "timestamptz", "uuid", "bytea"]}}},
+      {"type": "object", "additionalProperties": false, "required": ["kind", "length"], "properties": {"kind": {"enum": ["varchar", "char"]}, "length": {"type": "number"}}},
+      {"type": "object", "additionalProperties": false, "required": ["kind", "precision", "scale"], "properties": {"kind": {"const": "numeric"}, "precision": {"type": "number"}, "scale": {"type": "number"}}}
+    ]},
+    "column": {"type": "object", "additionalProperties": false, "required": ["name", "field", "nativeType"], "properties": {"name": {"$ref": "#/$defs/name"}, "field": {"$ref": "#/$defs/reference"}, "nativeType": {"$ref": "#/$defs/nativeType"}}},
+    "table": {"type": "object", "additionalProperties": false, "required": ["id", "name", "record", "columns"], "properties": {"id": {"$ref": "#/$defs/name"}, "name": {"$ref": "#/$defs/name"}, "record": {"$ref": "#/$defs/reference"}, "columns": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/column"}}}},
+    "key": {"type": "object", "additionalProperties": false, "required": ["table", "id", "name", "primary", "columns", "definitionSql"], "properties": {"table": {"$ref": "#/$defs/name"}, "id": {"$ref": "#/$defs/name"}, "name": {"$ref": "#/$defs/name"}, "primary": {"type": "boolean"}, "columns": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/name"}}, "definitionSql": {"type": "string", "minLength": 1}}},
+    "foreignKey": {"type": "object", "additionalProperties": false, "required": ["table", "id", "name", "targetKey", "definitionSql"], "properties": {"table": {"$ref": "#/$defs/name"}, "id": {"$ref": "#/$defs/name"}, "name": {"$ref": "#/$defs/name"}, "targetKey": {"$ref": "#/$defs/name"}, "definitionSql": {"type": "string", "minLength": 1}}},
+    "declaration": {"type": "object", "required": ["id"], "properties": {"id": {"$ref": "#/$defs/name"}}, "description": "Complete original Relationship declaration; unknown members are retained verbatim and interpreted only by the issuing profile."},
+    "logicalIdentity": {"type": "object", "additionalProperties": false, "required": ["module", "id"], "properties": {"module": {"$ref": "#/$defs/name"}, "id": {"$ref": "#/$defs/name"}}},
+    "targetKeyRef": {"type": "object", "additionalProperties": false, "required": ["module", "element", "key"], "properties": {"module": {"$ref": "#/$defs/name"}, "element": {"$ref": "#/$defs/name"}, "key": {"$ref": "#/$defs/name"}}},
+    "logicalRelationship": {"type": "object", "additionalProperties": false, "required": ["module", "id", "source", "target", "sourceMultiplicity", "targetMultiplicity", "targetLifecycle", "directed"], "properties": {"module": {"$ref": "#/$defs/name"}, "id": {"$ref": "#/$defs/name"}, "source": {"$ref": "#/$defs/reference"}, "target": {"$ref": "#/$defs/targetKeyRef"}, "sourceMultiplicity": {"$ref": "#/$defs/multiplicity"}, "targetMultiplicity": {"$ref": "#/$defs/multiplicity"}, "targetLifecycle": {"type": "string", "minLength": 1}, "directed": {"const": true}}},
+    "physicalColumn": {"type": "object", "additionalProperties": false, "required": ["tableId", "tableName", "columnName", "field"], "properties": {"tableId": {"$ref": "#/$defs/name"}, "tableName": {"$ref": "#/$defs/name"}, "columnName": {"$ref": "#/$defs/name"}, "field": {"$ref": "#/$defs/reference"}}},
+    "pair": {"type": "object", "additionalProperties": false, "required": ["sourceField", "targetField", "sourceColumn", "targetColumn"], "properties": {"sourceField": {"$ref": "#/$defs/reference"}, "targetField": {"$ref": "#/$defs/reference"}, "sourceColumn": {"$ref": "#/$defs/physicalColumn"}, "targetColumn": {"$ref": "#/$defs/physicalColumn"}}},
+    "binding": {"type": "object", "additionalProperties": false, "required": ["sourceRecord", "targetRecord", "toOne", "pairs"], "properties": {"sourceRecord": {"$ref": "#/$defs/recordPair"}, "targetRecord": {"$ref": "#/$defs/recordPair"}, "toOne": {"const": true}, "pairs": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/pair"}}}},
+    "native": {"type": "object", "additionalProperties": false, "required": ["foreignKey", "targetKey"], "properties": {"foreignKey": {"$ref": "#/$defs/foreignKey"}, "targetKey": {"$ref": "#/$defs/key"}}},
+    "refusalReason": {"enum": ["source-cardinality-unsupported", "target-cardinality-unsupported", "sourceMultiplicity-malformed", "targetMultiplicity-malformed", "target-not-required-to-one", "relationship-not-directed", "target-lifecycle-unsupported", "association-record-unsupported", "unknown-relationship-members", "source-record-module-unsupported", "target-record-module-unsupported", "relationship-foreign-key-link-not-unique", "binding-relationship-not-unique", "binding-relationship-module-mismatch", "source-or-target-table-missing", "foreign-key-target-mismatch", "original-target-key-missing", "foreign-key-pair-shape-unsupported", "foreign-key-field-not-bound", "verified-native-key-or-foreign-key-missing", "verified-native-key-or-foreign-key-mismatch", "binding-relationship-does-not-match-native-pairs"]},
+    "admittedRelationship": {"type": "object", "additionalProperties": false, "required": ["declaration", "logicalIdentity", "status", "logical", "binding", "native"], "properties": {"declaration": {"$ref": "#/$defs/declaration"}, "logicalIdentity": {"$ref": "#/$defs/logicalIdentity"}, "status": {"const": "admitted"}, "logical": {"$ref": "#/$defs/logicalRelationship"}, "binding": {"$ref": "#/$defs/binding"}, "native": {"$ref": "#/$defs/native"}}},
+    "refusedRelationship": {"type": "object", "additionalProperties": false, "required": ["declaration", "logicalIdentity", "status", "reasons"], "properties": {"declaration": {"$ref": "#/$defs/declaration"}, "logicalIdentity": {"$ref": "#/$defs/logicalIdentity"}, "status": {"const": "refused"}, "reasons": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/refusalReason"}}}}
+  }
+}

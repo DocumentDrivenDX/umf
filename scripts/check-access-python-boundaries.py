@@ -2,9 +2,9 @@
 """Check the umf_access import graph without importing SDK code or dependencies."""
 import argparse
 import ast
-from pathlib import Path
 import sys
 import sysconfig
+from pathlib import Path
 
 
 def check(root: Path) -> int:
@@ -36,14 +36,17 @@ def check(root: Path) -> int:
     allowed = {"foundation": set(), "dsl": {"foundation"},
                "build": {"dsl", "runtime", "foundation"}, "runtime": {"dsl", "foundation"},
                "targets": {"runtime", "dsl", "foundation"}, "conformance": {"runtime", "foundation"},
-               "facade": {"dsl", "runtime", "foundation"}}
+               "facade": {"dsl", "runtime", "foundation"},
+               "generated": {"targets", "lifecycle", "dsl", "runtime", "foundation"}}
     helpers = {"types": "foundation", "values": "foundation", "codec_support": "foundation", "generated_core": "foundation",
-               "related_keys": "runtime", "verification": "targets", "managed_delta": "targets", "managed_actions": "targets", "managed_bulk": "targets", "managed_support": "targets", "delta_read": "targets", "postgres_search": "targets", "unity_search": "targets", "search_catalog": "runtime", "commands": "runtime", "manifest_commands": "runtime", "bulk": "runtime", "postgres_bulk": "targets", "native_program": "runtime", "native_actions": "targets", "catalog": "runtime", "reviewed": "runtime", "postgres_read": "targets", "capture": "dsl", "protocols": "runtime", "pages": "runtime", "adoption": "runtime", "engine_catalog": "runtime", "unified": "targets"}
+               "related_keys": "runtime", "verification": "targets", "managed_delta": "targets", "managed_actions": "targets", "managed_bulk": "targets", "managed_support": "targets", "delta_read": "targets", "postgres_search": "targets", "unity_search": "targets", "search_catalog": "runtime", "commands": "runtime", "manifest_commands": "runtime", "bulk": "runtime", "postgres_bulk": "targets", "native_program": "runtime", "native_actions": "targets", "catalog": "runtime", "reviewed": "runtime", "postgres_read": "targets", "capture": "dsl", "protocols": "runtime", "pages": "runtime", "adoption": "runtime", "engine_catalog": "runtime", "unified": "targets", "generated_binding": "generated", "generated_client": "generated", "generated": "generated",
+               "generated_native_port": "targets"}
     # Administration is a separate explicit owner; generator/driver imports do
     # not become available to the portable DSL, regular runtime or other targets.
     allowed["lifecycle"] = set()
     extras = {"build": {"weft"}, "targets": {"psycopg", "databricks", "pyspark"},
-              "lifecycle": {"psycopg", "umf_codegen"}}
+              "lifecycle": {"psycopg", "umf_codegen", "umf_access_generated_executor"},
+              "generated": {"umf_access_generated_executor"}}
 
     def fail(path: Path, code: str, message: str) -> None:
         errors.append(f"{path.relative_to(root)}: {code} {message}")
@@ -72,6 +75,12 @@ def check(root: Path) -> int:
 
     def owner(name: str) -> str:
         parts = name.split(".")
+        if len(parts) > 2 and parts[1] == "unified" and parts[2] in {
+            "generated_binding",
+            "generated_client",
+            "generated_connection",
+        }:
+            return "generated"
         return helpers.get(parts[1], parts[1]) if len(parts) > 1 else "facade"
 
     def edge(name: str, target: str, member: str = "") -> None:
@@ -85,7 +94,8 @@ def check(root: Path) -> int:
             target_owner = owner(target)
             if source_owner != target_owner:
                 head_probe = (name == 'umf_access.unified.head_session' and target == 'umf_access.lifecycle'
-                              and member in {'CatalogError','prepare_table_head','prepare_table_correspondence'})
+                              and member in {'CatalogError','prepare_table_head','prepare_table_correspondence',
+                                             'prepare_generated_table_head','prepare_generated_table_correspondence'})
                 if target_owner not in allowed.get(source_owner, set()) and not head_probe:
                     fail(path, "DEPENDENCY", f"{source_owner} -> {target_owner}")
                 if target.count(".") != 1 or member.startswith("_"):

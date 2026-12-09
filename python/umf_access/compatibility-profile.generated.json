@@ -1,0 +1,304 @@
+{
+  "id": "umf-access-generated-execution-cohort",
+  "version": "0.1.0",
+  "scope": "Qualified fixed-query and generated key-batch request-snapshot cohorts on owned PostgreSQL 18.6; each receipt records its own exact installed wheel cohort and limits",
+  "generatedExtra": {
+    "distribution": "umf_access",
+    "extra": "generated",
+    "requirements": {
+      "umf-access-generated-executor": "0.1.0a11"
+    }
+  },
+  "executor": {
+    "distribution": "umf-access-generated-executor",
+    "version": "0.1.0a11",
+    "python": ">=3.11",
+    "dependencies": []
+  },
+  "initialRuntimeSourceVersion": "0.1.0.dev4",
+  "candidateRuntimeSourceVersion": "0.1.0.dev21",
+  "qualifiedFixedRuntimeVersion": "0.1.0.dev9",
+  "qualifiedFixedExecutorVersion": "0.1.0a1",
+  "qualifiedFixedBuildWeftVersion": "0.4.57.dev1",
+  "candidateReadAlgebraBuildWeftVersion": "0.4.67.dev1",
+  "candidateReadAlgebraBuildVersion": "0.1.0.dev31",
+  "candidateBuildBackend": "hatchling==1.33.0",
+  "versionIntersection": "Runtime20, executor11 and Build30 with Weft 0.4.67.dev1 and codegen a8 passed the three required-inner join fixtures on owned PostgreSQL 18.6. Runtime19/executor11/Build29 remains immutable with packaging and installed pure admission evidence. Each cohort is scoped to its exact wheels, receipts, and checks.",
+  "observedBuildDependencies": {
+    "codegenSourceMetadata": "umf-codegen==0.1.0a1",
+    "approvalWheelCodegen": "umf-codegen==0.1.0a5",
+    "candidateBuildDistributionCodegenPin": "umf-codegen==0.1.0a8",
+    "candidateBuildDistributionWeftPin": "weft-sql==0.4.67.dev1",
+    "approvalCohortWeft": "weft-sql==0.4.51",
+    "providerLocalExtraWeft": "weft-sql==0.4.54",
+    "candidateBuildDistributionExecutorPin": "umf-access-generated-executor==0.1.0a11",
+    "candidateBuildDistributionRuntimePin": "umf_access==0.1.0.dev21"
+  },
+  "observedCompilerBoundaries": {
+    "previousBuildCli": "umf-access = umf_access.build.catalog:main",
+    "candidateBuildCli": "umf-access-build = umf_access.build.catalog:main",
+    "buildLazyImports": [
+      "umf_access.build.catalog: importlib.import_module(\"weft\")",
+      "umf_access.build.generated_native: umf_codegen.verify_table_deployment"
+    ],
+    "legacyLazyImports": [
+      "umf_access.lifecycle.head: umf_codegen.verify_table_deployment",
+      "umf_access.lifecycle.catalog: umf_codegen.verify_table_deployment",
+      "umf_access.lifecycle.ledger: umf_codegen.verify_table_migration",
+      "umf_access.lifecycle.seeds: weft.compile_table_seed_json",
+      "umf_access.unified.table_reads: weft.prepare_table_operation_module_json"
+    ],
+    "embeddedCompilerAssets": "NONE_FOUND under python/umf_access/src; no .js, .gz, .wasm or _assets path",
+    "wheelContents": "Qualified fixed-query dev9/a1 wheel hashes and installed import closure are recorded in docs/helix/04-build/evidence/generated-native-batten-host-pg18.json; G4 request-snapshot runtime/executor wheel hashes and import closure are recorded in docs/helix/04-build/evidence/generated-key-batch-request-snapshot-v4-pg18-installed.json"
+  },
+  "qualifiedEvidence": {
+    "receipt": "docs/helix/04-build/evidence/generated-native-batten-host-pg18.json",
+    "status": "pass",
+    "database": "PostgreSQL 18.6",
+    "scope": "One installed-wheel generated fixed query through Batten Host, compiler imports blocked in the runtime child process; local trust receipt fixture only"
+  },
+  "status": "Runtime20/executor11 and Build30 passed the installed PostgreSQL 18.6 required-inner join cohort on macOS arm64 and CPython 3.11.17. Historical cohorts retain their recorded scope. Whole-ORM and managed-target qualification remain open.",
+  "candidateWheelEvidence": {
+    "record": "docs/helix/04-build/evidence/generated-ordinary-page-v7-package-candidate-20261105/manifest.json",
+    "build": "uv build with hatchling==1.33.0; six local wheel/sdist candidates; wheel and sdist source payloads byte-match the scoped current source inventories",
+    "runtime": "umf_access==0.1.0.dev17",
+    "executor": "umf-access-generated-executor==0.1.0a9",
+    "buildDistribution": "umf-access-build==0.1.0.dev27",
+    "codegen": "umf-codegen==0.1.0a8",
+    "weft": "weft-sql==0.4.66.dev1",
+    "wheels": {
+      "umf_access==0.1.0.dev17": {
+        "sha256": "6b2dc066d259a27cc4714dc733e61a8dcc58ac31f8f8c56807481b793f851e83",
+        "sdistSha256": "ec5bc17d9b1af625e778340bcff546b7068e6d3ae619b7a57db7200ff8b9c429"
+      },
+      "umf-access-generated-executor==0.1.0a9": {
+        "sha256": "ee5e63e01b1d48518645467cb64749622da574a1feff51dd7a281e8d25d863a2",
+        "sdistSha256": "bb32144f14528da821275e4baa4864eaee59acd27e1bc4b5447b58ba483def5c"
+      },
+      "umf-access-build==0.1.0.dev27": {
+        "sha256": "aa0d4117642c6668c4b8e2c80aa35100b9c1d00a9a28e5d0f495986e53df9cc0",
+        "sdistSha256": "094fb155cbf3393ee74585c6449112618db0b0446bf8b05f51ac832970a423c5"
+      }
+    },
+    "payloadComparison": "The runtime package has 76 source members, executor package 11, and build package 9; each wheel and sdist payload matches those scoped source bytes. The runtime wheel omits the build package and has no JS/WASM/gzip compiler assets.",
+    "installedEvidence": "docs/helix/04-build/evidence/generated-ordinary-page-v7-package-candidate-20261105/README.md",
+    "qualification": "Offline hash-locked runtime closure, isolated imports, build27+Weft66 SDK generation, and mypy/Pyright passed. No PostgreSQL/native/Host/provider qualification is claimed for this cohort; package review pending."
+  },
+  "candidateInstalledV5Subset": {
+    "status": "pass for this bounded installed-runtime subset; full candidate cohort remains pending provider qualification",
+    "evidence": "docs/helix/04-build/evidence/generated-execution-v5-final-wheels-20261104/installed-runtime-v5-replay.json",
+    "runtime": "umf_access==0.1.0.dev15",
+    "executor": "umf-access-generated-executor==0.1.0a7",
+    "artifact": "docs/helix/04-build/evidence/generated-execution-v5-two-roots-20261104/manifest.json",
+    "sourceDigest": "9201dd239991e6bc42385edffaae94712dd12e8cbecd3706d172e127b2e0e4d8",
+    "targetBindingDigest": "01c128ba39a73ca7d7cbb72c3fef5aee41770b2649aed40688c45f72e9726baf",
+    "database": "owned local PostgreSQL 18.6 fixture only; synthetic local receipt, not deployment authority",
+    "runtimeClosure": "separate installed Python 3.11.17 process; PYTHONPATH unset; no build distribution, Weft, UMF codegen/compiler modules, or compiled engine assets",
+    "observed": "One Note row exercised all nine carriers across two ordinary forward-connection field projections within one open request; a strict /5 GeneratedGetManyCall returned eight selected fields. These are direct native APIs, not a generated SDK read.",
+    "not_qualified": [
+      "Batten Host or Lintel provider integration",
+      "one-call nine-field projection (route limit is eight fields)",
+      "full ORM support"
+    ]
+  },
+  "previousRuntimeSourceVersion": "0.1.0.dev15",
+  "previousExecutorVersion": "0.1.0a7",
+  "previousBuildVersion": "0.1.0.dev25",
+  "candidatePackageCohort": {
+    "runtime": "0.1.0.dev20",
+    "executor": "0.1.0a11",
+    "build": "0.1.0.dev30",
+    "weft": "0.4.67.dev1",
+    "codegen": "0.1.0a8",
+    "phase": "INSTALLED_POSTGRESQL_REQUIRED_INNER_JOIN",
+    "status": "Pass on all three fixture artifacts with 24 native reads, 24 closed leases and 15 zero-lease refusals. A separate native replay verified stale installation reference refusal and cancellation of a blocked join with recovery.",
+    "scope": "macOS arm64, CPython 3.11.17, PostgreSQL 18.6 and Psycopg 3.3.6. Runtime20/executor11 used SDKs emitted by installed Build30 with codegen a8 and rebuilt Weft 0.4.67.dev1. Source, target, deployment and algebra pins match the original Build28 artifacts.",
+    "evidence": "docs/helix/04-build/evidence/generated-required-inner-join-v8-runtime20-pg18-20261110/README.md",
+    "predecessor19Evidence": "docs/helix/04-build/evidence/generated-required-inner-join-v8-package19-20261105/README.md",
+    "predecessor19PackageManifestSha256": "33b27079fac27bc3571c4eb06bfef935658d26cbd1eaf6b405b55db1ff923e74",
+    "nativeQualification": true,
+    "stageOneRuntimeVersionBridge": "explicit SDK cohort runtime argument; accepted exact dev16/dev17/dev18/dev19/dev20 contracts; v7 remains frozen Runtime17/executor9/Build27/Weft66"
+  },
+  "previousCandidateWheelEvidence": {
+    "record": "docs/helix/04-build/evidence/generated-execution-v5-final-wheels-20261104/package-source-wheel-comparison.json",
+    "build": "uv build 0.13.3 with Hatchling 1.33.0 exact pin, isolated PEP 517 builds, offline",
+    "wheels": {
+      "umf_access==0.1.0.dev15": {
+        "path": "/private/tmp/umf-v5-final-candidate-dist-20261104/umf_access-0.1.0.dev15-py3-none-any.whl",
+        "sha256": "7f41e5a6aff867c6790aa60b143f3d6c57f41876f3359fc5d05ffa9766a3a996"
+      },
+      "umf-access-generated-executor==0.1.0a7": {
+        "path": "/private/tmp/umf-v5-final-candidate-dist-20261104/umf_access_generated_executor-0.1.0a7-py3-none-any.whl",
+        "sha256": "4f80ca982dac0df9335e45648c241217069743e07bf3e2adefb4ea727576a7a5"
+      },
+      "umf-access-build==0.1.0.dev25": {
+        "path": "/private/tmp/umf-v5-final-candidate-dist-20261104/umf_access_build-0.1.0.dev25-py3-none-any.whl",
+        "sha256": "44c89d9d6949c5150533b2474090da6503a739eb8808c16b8e60500776f6cadb"
+      }
+    },
+    "payloadComparison": "All source package payload files matched wheel bytes; all Python member hashes are in the linked report. Runtime wheel omits the separate build package and compiler/engine assets."
+  },
+  "candidateInstalledPage6Subset": {
+    "status": "pass for listed bounded local PostgreSQL 18.6 subset; not a whole ORM or external authority claim",
+    "evidence": "docs/helix/04-build/evidence/generated-ordinary-page-v6-installed-candidate-20261105/README.md",
+    "runtime": "umf_access==0.1.0.dev16",
+    "executor": "umf-access-generated-executor==0.1.0a8",
+    "build": "umf-access-build==0.1.0.dev26",
+    "weft": "weft-sql==0.4.65.dev1",
+    "database": "owned task-local PostgreSQL 18.6 cluster on port 55495; data/socket paths removed after capture",
+    "receiptTrust": "ephemeral task-local HMAC fixture; not external or production authority",
+    "limits": [
+      "No installed live-head-drift success; the source compiler refused unchanged bundle and metadata-only successor plans",
+      "No cross-page snapshot guarantee",
+      "No Batten/Lintel provider integration",
+      "No float, char, or bytea ordinary Page claim",
+      "No whole-ORM support"
+    ]
+  },
+  "historicalPage6WheelEvidence": {
+    "record": "docs/helix/04-build/evidence/generated-ordinary-page-v6-installed-candidate-20261105/package-source-wheel-comparison.json",
+    "build": "uv 0.13.4 with isolated Hatchling 1.33.0; wheel and sdist source inventories byte-match package source trees",
+    "runtime": "umf_access==0.1.0.dev16",
+    "executor": "umf-access-generated-executor==0.1.0a8",
+    "buildDistribution": "umf-access-build==0.1.0.dev26",
+    "codegen": "umf-codegen==0.1.0a8",
+    "weft": "weft-sql==0.4.65.dev1",
+    "wheels": {
+      "umf_access==0.1.0.dev16": {
+        "sha256": "5f429a1038f242b84d142312aefc387bb326de527696ebf902e622f4eea5c57d",
+        "sdistSha256": "b4ce25ea736437b0f92d927e41a831a7f52951bc06eded02c09b31d3de5e7723"
+      },
+      "umf-access-generated-executor==0.1.0a8": {
+        "sha256": "6d2ecfaeea36ffd11e3f66b19439933caa1f5bcb2e4806ee5a0e40c055915ced",
+        "sdistSha256": "5a73068a6b5178544da164bf9c94bb73c02d3f2ee1d6caf8dede793ef757df54"
+      },
+      "umf-access-build==0.1.0.dev26": {
+        "sha256": "ad2d29d82758ec1d3199356e39292ff939a51f79fd1b7de54ebe9bb0bc677f6f",
+        "sdistSha256": "b1778eb65b6eb460a0d00a2b5df26747d9ca6f523ea8024dd2bbca2af07a0c50"
+      }
+    },
+    "payloadComparison": "All 76 runtime, 11 executor, and 9 build source-package files match wheel and sdist bytes. The runtime wheel excludes the build package, compiler, Weft, JS/WASM and gzip assets.",
+    "installedEvidence": "docs/helix/04-build/evidence/generated-ordinary-page-v6-installed-candidate-20261105/README.md",
+    "qualification": "bounded Page/6 and inherited read native/runtime cohort passed on a task-owned PostgreSQL 18.6 fixture; task-local receipt trust only; awaiting Sol review; not frozen or released"
+  },
+  "currentPhase": "PACKAGING_ONLY",
+  "historicalPage6PackageCohort": {
+    "runtime": "0.1.0.dev16",
+    "executor": "0.1.0a8",
+    "build": "0.1.0.dev26",
+    "weft": "0.4.65.dev1",
+    "codegen": "0.1.0a8",
+    "phase": "bounded installed Page/6 qualification",
+    "evidence": "docs/helix/04-build/evidence/generated-ordinary-page-v6-installed-candidate-20261105/README.md",
+    "wheelEvidence": "historicalPage6WheelEvidence",
+    "status": "historical package cohort; evidence remains scoped to its exact wheels and receipts"
+  },
+  "historicalPage6VersionIntersection": "Historical candidate cohort was runtime dev16, executor a8, build dev26, Weft .65.dev1, and codegen a8. Bounded Page/6 and inherited v4 reads were qualified on that installed candidate subset only.",
+  "previousCandidatePackageCohortV7": {
+    "runtime": "0.1.0.dev17",
+    "executor": "0.1.0a9",
+    "build": "0.1.0.dev27",
+    "weft": "0.4.66.dev1",
+    "codegen": "0.1.0a8",
+    "phase": "PACKAGING_ONLY",
+    "status": "six wheel/sdist candidates built; offline runtime closure and combined /7 SDK/type evidence complete; awaiting independent packaging review before freeze; no current-cohort native PostgreSQL qualification"
+  },
+  "candidateReadAlgebraProfile": "weft.generated-read-algebra/8",
+  "candidateNativeSourceProfile": "umf.native-table-source/3",
+  "candidateJoinedReadCallSchema": "umf.generated-read-call/3",
+  "candidateExecutorAbi": {
+    "abiMajor": 1,
+    "minor": 8
+  },
+  "candidatePackagingEvidence": {
+    "record": "/private/tmp/umf-join8-package-candidate-20261105-04/manifest.json",
+    "phase": "PACKAGING_ONLY",
+    "status": "pending independent packaging review",
+    "distributions": [
+      {
+        "name": "umf_access",
+        "version": "0.1.0.dev18",
+        "wheelSha256": "3c90aecb718e1e3d7529bfcbd453021177622a98745e98685c2c10c07aaae470",
+        "sdistSha256": "ad495b317e735ec480031cd351cb629a96e292d39003bcf4ad39c85f6ccfe81d"
+      },
+      {
+        "name": "umf-access-generated-executor",
+        "version": "0.1.0a10",
+        "wheelSha256": "bb4f5b71df2281889e709ba74583c85f0e6fe3e463bd4c3052a89114addb840a",
+        "sdistSha256": "018d5ac18112c0d2be9baf075cd5f3718ec06560684cabcbd90f6f55d446cd3f"
+      },
+      {
+        "name": "umf-access-build",
+        "version": "0.1.0.dev28",
+        "wheelSha256": "cf13941be98814249770486c9ed6ef1a2fe6218bd12bcf94b956b3b69c5ae183",
+        "sdistSha256": "ad0dd6cca030ff275e28f64ecf5c296546c567240fb1303c46e2e20ee13d5ca3"
+      }
+    ],
+    "sourceMemberEquality": [
+      {
+        "package": "runtime",
+        "sourceMembers": 78,
+        "wheelMembers": 78,
+        "sdistMembers": 78,
+        "wheelEqualsSource": true,
+        "sdistEqualsSource": true
+      },
+      {
+        "package": "executor",
+        "sourceMembers": 13,
+        "wheelMembers": 13,
+        "sdistMembers": 13,
+        "wheelEqualsSource": true,
+        "sdistEqualsSource": true
+      },
+      {
+        "package": "build",
+        "sourceMembers": 9,
+        "wheelMembers": 9,
+        "sdistMembers": 9,
+        "wheelEqualsSource": true,
+        "sdistEqualsSource": true
+      }
+    ],
+    "limits": [
+      "no native PostgreSQL qualification",
+      "no managed provider qualification",
+      "no full ORM support"
+    ]
+  },
+  "previousCandidatePackageCohorts": [
+    {
+      "runtime": "0.1.0.dev18",
+      "executor": "0.1.0a10",
+      "build": "0.1.0.dev28",
+      "weft": "0.4.67.dev1",
+      "codegen": "0.1.0a8",
+      "phase": "PACKAGING_ONLY",
+      "status": "Runtime18/executor10/Build28 wheel/sdist payloads match source; isolated compiler-free Runtime18 closure passes; installed Build28+codegen8+Weft67 v8 SDK and typing smoke pass; awaiting independent package review; no native PostgreSQL or whole-ORM qualification",
+      "packet": "/private/tmp/umf-join8-package-candidate-20261105-04/manifest.json",
+      "scope": "wheel/sdist payload equality, offline Runtime18/executor10 closure, compiler-free installed import, Build28+codegen8+Weft67 joined SDK source/type smoke only"
+    }
+  ],
+  "candidateBuildDistributionRuntimePin": "umf_access==0.1.0.dev21",
+  "acceptedPackagingHistory": {
+    "runtime": "0.1.0.dev19",
+    "executor": "0.1.0a11",
+    "build": "0.1.0.dev29",
+    "weft": "0.4.67.dev1",
+    "codegen": "0.1.0a8",
+    "phase": "PACKAGING_ONLY",
+    "status": "Accepted package and installed pure admission review; no native qualification.",
+    "packet": "docs/helix/04-build/evidence/generated-required-inner-join-v8-package19-20261105/README.md",
+    "manifestSha256": "33b27079fac27bc3571c4eb06bfef935658d26cbd1eaf6b405b55db1ff923e74"
+  },
+  "candidateAdministrativeMigrationCohort": {
+    "runtime": "0.1.0.dev21",
+    "build": "0.1.0.dev31",
+    "profile": "umf.prepared-table-migrations/1",
+    "target": "PostgreSQL18 / Psycopg3",
+    "readerQualificationCohort": "Runtime20/executor11",
+    "status": "Installed seeded initial/append/replay/recovery, rollback and native drift/lock proof passed on PostgreSQL 18.6, CPython 3.11.17, macOS arm64",
+    "evidence": "docs/helix/04-build/evidence/prepared-migrations-runtime21-20261110/README.md",
+    "runtimeClosure": "Eight offline hash-pinned wheels; compiler, JavaScript engine and Build package absent"
+  }
+}

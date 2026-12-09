@@ -10,11 +10,11 @@ from __future__ import annotations
 from typing import Any
 from uuid import uuid4
 
-from .catalog import CatalogError, _all, _execute, _installation, _one, _q
+from .catalog import CatalogError, _all, _execute, _installation_verified, _one, _q, _verified_bundle
 from .head_view import HEAD, _verify_head_view
 from .ledger_schema import HISTORY, _verify_history_schema
 from .outcome_schema import OUTCOMES, _verify_outcomes
-from .roles import verify_native_role_scope
+from .roles import _verify_role_scope
 
 _TABLE_ACL = """SELECT x.grantor,x.grantee,x.privilege_type,x.is_grantable
 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace,
@@ -87,9 +87,18 @@ def verify_native_privileges(connection: Any, bundle: dict[str, object], *,
     sequences remain unqualified. This is an administrative observation, not a
     lock against privileged role/ACL changes made outside the host protocol.
     """
-    with _installation(connection,bundle,statement_timeout_ms=statement_timeout_ms,
+    return _verify_privileges(
+        connection, _verified_bundle(bundle), person_roles=person_roles,
+        statement_timeout_ms=statement_timeout_ms, lock_timeout_ms=lock_timeout_ms,
+    )
+
+
+def _verify_privileges(connection: Any, bundle: dict[str, Any], *,
+                       person_roles: tuple[str, ...], statement_timeout_ms: int,
+                       lock_timeout_ms: int) -> dict[str, object]:
+    with _installation_verified(connection,bundle,statement_timeout_ms=statement_timeout_ms,
                        lock_timeout_ms=lock_timeout_ms) as source:
-        verify_native_role_scope(connection,bundle,person_roles=person_roles,
+        _verify_role_scope(connection,bundle,person_roles=person_roles,
                                  statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms)
         cfg=source['configuration']
         schema, owner = cfg['schema'],cfg['ownerRole']

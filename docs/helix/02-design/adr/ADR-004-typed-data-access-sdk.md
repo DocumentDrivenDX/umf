@@ -39,8 +39,9 @@ Generated typed action methods use that same binding.
 No decorated query wrapper, separate parameter declaration or checked-in query
 catalog is required to make an ordinary read executable. The generated client
 builds typed request data and uses only the Python standard library. The host
-binding validates the request and owns execution, SQL lowering through Weft where
-applicable, bound parameters and storage-specific preparation/caching. Optional
+binding validates the request and owns execution, bound parameters and
+storage-specific preparation/caching of verified generated artifacts. Weft lowering
+and schema-specific execution generation happen in the trusted build toolchain. Optional
 prepared/reusable queries must preserve the same public query semantics.
 
 Typed expressions do not authorize execution. Backend capability checks,
@@ -54,8 +55,8 @@ Unsupported operations fail explicitly without silently weakening their meaning.
 The expression already names the schema, types and desired operation. Requiring
 an application-authored wrapper plus parameter declarations duplicates that
 information and makes table access unnecessarily different from ontology access.
-Precompilation can optimize or restrict a deployment internally without defining
-the universal public API.
+Build generation supplies the complete supported query algebra without requiring
+application-authored query catalogs or changing the universal public API.
 
 ### Over storage-specific model APIs
 
@@ -74,8 +75,9 @@ become executable SQL text.
 
 Developers learn one model/query/action surface. The shared generator and client
 are storage-independent, while backend code stays behind consumer bindings.
-A host compiling requests dynamically must validate every expression and bind
-values; build-only validation is no longer the universal safety boundary.
+A host validates every expression against its admitted generated algebra and
+binds values without invoking a model/query compiler. Build-time generation never
+replaces current authorization, native admission or transaction checks.
 
 Existing catalog/compiler/runtime work can support bindings or optional prepared
 queries. It must be adapted to the common API; its presence does not establish
@@ -88,9 +90,25 @@ weakened backend guarantees.
 
 ## Concern Impact
 
-Retain ADR-002 for the TypeScript generator and browser execution. Generated
-Python is stdlib-only; backend drivers and compiler/runtime packages belong to
-consumer bindings. Exact values, unknown-content preservation and consumer-owned
+ADR-006 moves shared generation/execution to Rust; ADR-002 retains Bun for
+JavaScript tooling and real-browser verification. Generated
+Python is stdlib-only; backend drivers and compiler-free execution packages belong
+to consumer bindings. Compiler/generator packages belong to build tooling. Exact values, unknown-content preservation and consumer-owned
 execution remain requirements. This replaces the earlier public requirement for
 Pydantic models and mandatory catalog capture; historical implementation evidence
 still describes the exact artifacts it tested.
+
+## Generated execution and explicit model ingestion
+
+Generate target-specific execution code/templates, exact codecs and finite binding
+rules from the same owning semantics. Runtime expression composition selects and
+combines generated operations; it performs no general model resolution or SQL
+lowering. Both sync and async bindings preserve the same API within their selected
+scheduling mode. No deployment compiler, embedded generator engine or remote
+compiler fallback is required for ordinary generated ORM behavior.
+
+Previously unavailable UMF accepted through an explicit authoring/upload workflow
+is a separate compiler capability with bounded source admission and verified output
+readmission. It cannot repair missing generated ORM support behind the caller's
+back. Version the generated artifact/runtime ABI; incompatible meaning refuses
+before effects until the application is rebuilt and readmitted.

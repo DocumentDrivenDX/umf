@@ -195,20 +195,24 @@ def _verify_policies(connection: Any, bundle: dict[str, Any]) -> None:
             raise CatalogError("catalog-mismatch")
 
 
+def _verified_bundle(bundle: dict[str, object]) -> dict[str, Any]:
+    from umf_codegen import verify_table_deployment
+
+    try:
+        return cast(dict[str, Any], verify_table_deployment(bundle))
+    except (ValueError, TypeError):
+        raise CatalogError("source-mismatch") from None
+
+
 @contextmanager
-def _installation(connection: Any, bundle: dict[str, object], *,
-                  statement_timeout_ms: int, lock_timeout_ms: int) -> Iterator[dict[str, Any]]:
-    """Shared source, install authority, lock, deadline and savepoint boundary."""
+def _installation_verified(connection: Any, source: dict[str, Any], *,
+                           statement_timeout_ms: int, lock_timeout_ms: int) -> Iterator[dict[str, Any]]:
+    """Apply the native transaction boundary to already verified source."""
     for timeout in (statement_timeout_ms, lock_timeout_ms):
         if type(timeout) is not int or not 1 <= timeout <= 300_000:
             raise ValueError("administrative timeouts must be 1..300000 milliseconds")
     from psycopg import Error as NativeError
-    from umf_codegen import verify_table_deployment
 
-    try:
-        source = cast(dict[str, Any], verify_table_deployment(bundle))
-    except (ValueError, TypeError):
-        raise CatalogError("source-mismatch") from None
     if int(connection.info.transaction_status) != 2:
         raise CatalogError("transaction-required")
     configuration = source["configuration"]
@@ -234,6 +238,14 @@ FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_namespace n ON n.nspname=%s WHERE 
         raise CatalogError("catalog-verification-failed") from None
 
 
+def _installation(connection: Any, bundle: dict[str, object], *,
+                  statement_timeout_ms: int, lock_timeout_ms: int):
+    return _installation_verified(
+        connection, _verified_bundle(bundle), statement_timeout_ms=statement_timeout_ms,
+        lock_timeout_ms=lock_timeout_ms,
+    )
+
+
 def verify_native_catalog(connection: Any, bundle: dict[str, object], *,
                           statement_timeout_ms: int = 30_000, lock_timeout_ms: int = 5_000) -> dict[str, object]:
     """Check source shape/policies; never commit the caller or admit data methods.
@@ -243,7 +255,15 @@ def verify_native_catalog(connection: Any, bundle: dict[str, object], *,
     failure rolls back this function's savepoint. Full lifecycle admission remains
     false until grants and transitive role closure also qualify.
     """
-    with _installation(connection, bundle, statement_timeout_ms=statement_timeout_ms,
+    return _verify_catalog(
+        connection, _verified_bundle(bundle), statement_timeout_ms=statement_timeout_ms,
+        lock_timeout_ms=lock_timeout_ms,
+    )
+
+
+def _verify_catalog(connection: Any, bundle: dict[str, Any], *,
+                    statement_timeout_ms: int, lock_timeout_ms: int) -> dict[str, object]:
+    with _installation_verified(connection, bundle, statement_timeout_ms=statement_timeout_ms,
                        lock_timeout_ms=lock_timeout_ms) as source:
         schema, owner = source["configuration"]["schema"], source["configuration"]["ownerRole"]
         heap = _one(connection,"SELECT oid FROM pg_catalog.pg_am WHERE amname='heap'")[0]

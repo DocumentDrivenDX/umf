@@ -96,7 +96,6 @@ export function generatePythonClient(request:PythonClientRequest):PythonClientRe
  for(const m of doc.modules)for(const e of m.elements){
   if(e.kind!=='record'||!Array.isArray(e.keys)||!e.keys.length)continue;
   const id=refId({module:m.id,element:e.id}),keys=e.keys as {id:string;primary?:boolean;fields:Ref[]}[];
-  if(Object.hasOwn(m.extensions??{},'umf.tables'))continue;
   const key=keys.find(k=>k.primary)??(keys.length===1?keys[0]:undefined);if(!key)fail(id,'Record requires an unambiguous identity Key');
   const python=name(String(e.name??e.id),'class',id);
   for(const symbol of [python,python+'Key',python+'Columns']){if(used.has(symbol))fail(id,'Generated type collision');used.add(symbol);}

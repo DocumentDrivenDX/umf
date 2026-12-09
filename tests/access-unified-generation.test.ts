@@ -5,10 +5,43 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {generatePythonClient} from '../src/access';
 import {checkAccessPackage,writeAccessPackage} from '../scripts/umf-access-generate';
+import tableNote from './binding/fixtures/table-lifecycle-note.json';
 
 const original=await Bun.file(new URL('./unified/commerce.json',import.meta.url)).text();
 const praxis=await Bun.file(new URL('./unified/praxis/catalog.json',import.meta.url)).text();
 function changed(fn:(model:any)=>void){const model=JSON.parse(original);fn(model);return JSON.stringify(model);}
+
+// @covers US-067-AC1
+test('ordinary table Records generate Key, Column and model types with no query declarations',()=>{
+ const model=JSON.parse(JSON.stringify(tableNote)) as any;
+ const module=model.modules[0]!,record=module.elements.find((element:any)=>element.id==='Note')!;
+ model.vocabularies['umf.access']={version:'0.1.0'};
+ module.extensions['umf.access']={
+  views:[{record:{module:'demo',element:'Note'},fields:record.members.map((field:any)=>({field,row:{missing:false,null:false},create:{missing:false,null:false},mutable:false,generated:false})),selectedKey:{module:'demo',element:'Note',key:'primary'}}],
+  columns:[],search:[],searchBindings:[],
+ };
+ const result=generatePythonClient({text:JSON.stringify(model),package:'note_access',records:[{module:'demo',element:'Note'}]});
+ const files=new Map(result.files.map(file=>[file.path,file.text]));
+ const models=files.get('note_access/models.py')!;
+ expect(models).toContain('class Note:');
+ expect(models).toContain('class NoteKey:');
+ expect(models).toContain('class NoteColumns:');
+ expect(Object.hasOwn(result.description.records as object,'demo.Note')).toBe(true);
+ expect(models).not.toContain('async def ');
+ expect(models).not.toContain('def get_many(');
+});
+
+// @covers US-067-AC1
+test('ordinary table Record generation refuses unsupported access-view meaning',()=>{
+ const base=JSON.parse(JSON.stringify(tableNote)) as any;
+ const module=base.modules[0]!,record=module.elements.find((element:any)=>element.id==='Note')!;
+ base.vocabularies['umf.access']={version:'0.1.0'};
+ module.extensions['umf.access']={views:[{record:{module:'demo',element:'Note'},selectedKey:{module:'demo',element:'Note',key:'primary'},fields:record.members.map((field:any)=>({field,row:{missing:false,null:false},create:{missing:false,null:false},mutable:false,generated:false}))}],columns:[],search:[],searchBindings:[]};
+ const refused=(mutate:(document:any)=>void)=>{const candidate=structuredClone(base);mutate(candidate);expect(()=>generatePythonClient({text:JSON.stringify(candidate),package:'note_access',records:[{module:'demo',element:'Note'}]})).toThrow();};
+ refused(document=>{document.vocabularies['umf.access'].version='0.2.0';});
+ refused(document=>{document.modules[0].extensions['umf.access'].search.push({kind:'unrecognized'});});
+ refused(document=>{document.modules[0].extensions['umf.access'].views[0].fields[0].futureRule={enabled:true};});
+});
 
 // @covers US-091-AC1 US-091-AC3 US-091-AC4 US-091-AC7 US-092-AC8
  test('current model generation preserves UUID/128/semantic metadata and closes selection',()=>{

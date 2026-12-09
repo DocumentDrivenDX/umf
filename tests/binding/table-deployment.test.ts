@@ -12,6 +12,8 @@ const source=()=>structuredClone(fixture) as any;
 const compile=(doc=source(),config:unknown=configuration)=>compileTableDeployment({text:JSON.stringify(doc),configuration:config});
 function compiled(doc=source(),config:unknown=configuration){const result=compile(doc,config);if(result.status!=='compiled')throw Error(JSON.stringify(result.diagnostics));return result.bundle;}
 const payload=(d:any)=>d.modules[0].extensions['umf.tables'];
+const accessSource=()=>{const d=source();d.vocabularies['umf.access']={version:'0.1.0'};d.modules[0].extensions['umf.access']={views:[{record:{module:'demo',element:'Note'},selectedKey:{module:'demo',element:'Note',key:'primary'},fields:[{field:{module:'demo',element:'id'},row:{missing:false,null:false},create:{missing:false,null:false},mutable:false,generated:false},{field:{module:'demo',element:'owner'},row:{missing:false,null:false},create:{missing:false,null:false},mutable:false,generated:false}]}],columns:[],search:[],searchBindings:[]};return d;};
+const instantAccessSource=()=>{const d=accessSource(),module=d.modules[0],record=module.elements.find((element:any)=>element.id==='Note')!,field={id:'observed',kind:'field',scalarType:'timestamp',cardinality:'one',nullability:'required',extensions:{}};module.elements.push(field);record.members.push({module:'demo',element:'observed'});payload(d).tables[0].columns.push({field:{module:'demo',element:'observed'},name:'observed',nativeType:{kind:'timestamptz'}});module.extensions['umf.access'].views[0].fields.push({field:{module:'demo',element:'observed'},row:{missing:false,null:false},create:{missing:false,null:false},mutable:false,generated:false,temporal:'instant'});return d;};
 
 test('deployment is deterministic inert copied output with exact bytes and configuration authority',()=>{
  const input=source(),bundle=compiled(input);
@@ -23,6 +25,28 @@ test('deployment is deterministic inert copied output with exact bytes and confi
  expect(changed.status).toBe('compiled');if(changed.status==='compiled'){expect(changed.bundle.sourceDigest).not.toBe(bundle.sourceDigest);expect(changed.bundle.bundleDigest).not.toBe(bundle.bundleDigest);expect(changed.bundle.steps).toEqual(bundle.steps);}
  const other=compiled(input,{...configuration,schema:'plugin_other'});expect(other.configurationDigest).not.toBe(bundle.configurationDigest);expect(other.bundleDigest).not.toBe(bundle.bundleDigest);
  bundle.expectedCatalog.tables[0]!.name='edited';expect(payload(input).tables[0].name).toBe('notes');expect(()=>verifyTableDeployment(bundle)).toThrow();
+});
+
+test('deployment admits only the original validator-approved umf.access view and preserves source bytes',()=>{
+ const d=accessSource(),text=JSON.stringify(d,null,2),result=compileTableDeployment({text,configuration});
+ expect(result.status).toBe('compiled');
+ if(result.status==='compiled'){expect(result.bundle.source.utf8).toBe(text);expect(result.bundle.sourceDigest).toMatch(/^[0-9a-f]{64}$/);expect(verifyTableDeployment(result.bundle)).toEqual(result.bundle);}
+ const unknown=accessSource();unknown.vocabularies['umf.access'].version='0.2.0';expect(compile(unknown).status).toBe('blocked');
+ const meaning=accessSource();meaning.modules[0].extensions['umf.access'].views[0].futureMeaning={enabled:true};expect(compile(meaning).status).toBe('blocked');
+ const unsupported=accessSource();unsupported.modules[0].extensions['umf.access'].search.push({kind:'future'});expect(compile(unsupported).status).toBe('blocked');
+ const presence=accessSource();presence.modules[0].extensions['umf.access'].views[0].fields[0].row.missing=true;expect(compile(presence).status).toBe('blocked');
+ const alternate=accessSource();alternate.modules[0].elements.find((e:any)=>e.id==='Note').keys.push({id:'by-owner',name:'by-owner',fields:[{module:'demo',element:'owner'}]});alternate.modules[0].extensions['umf.access'].views[0].selectedKey.key='by-owner';expect(compile(alternate).status).toBe('blocked');
+});
+
+test('deployment access timestamp mapping is instant-only and joined to timestamptz',()=>{
+ const valid=instantAccessSource(),text=JSON.stringify(valid),result=compileTableDeployment({text,configuration});
+ expect(result.status).toBe('compiled');
+ const local=instantAccessSource();local.modules[0].extensions['umf.access'].views[0].fields.at(-1).temporal='local';
+ expect(compile(local).status).toBe('blocked');
+ const missing=instantAccessSource();delete missing.modules[0].extensions['umf.access'].views[0].fields.at(-1).temporal;
+ expect(compile(missing).status).toBe('blocked');
+ const physical=instantAccessSource();payload(physical).tables[0].columns.at(-1).nativeType={kind:'timestamp'};
+ expect(compile(physical).status).toBe('blocked');
 });
 
 test('deployment verification rejects tampering even with recomputed untrusted digests',()=>{

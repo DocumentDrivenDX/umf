@@ -2,6 +2,7 @@
 import {expect,test} from 'bun:test';
 import {generateAccessPackage} from '../../src/compilation/index';
 import {profile,request,mutateSource} from './access-fixtures';
+import tableNote from '../../tests/binding/fixtures/table-lifecycle-note.json';
 // @covers US-082-AC1
 test('generated updates have explicit keyword parameters checked by every checker',()=>{
  const result=generateAccessPackage(request(),profile());
@@ -43,6 +44,26 @@ test('generated updates have explicit keyword parameters checked by every checke
  expect(generateAccessPackage(req,profile()).diagnostics.some(d=>d.code==='UNKNOWN_RELEVANT'&&d.pointer==='/extensions/future.document')).toBe(true);
  const p=profile();p.codeSha256='prefix'+'a'.repeat(64);expect(generateAccessPackage(request(),p).diagnostics.some(d=>d.code==='PROFILE')).toBe(true);
  });
+// @covers US-080-AC3
+test('known table lifecycle extension is retained for stage-two native compilation; unknown version refuses',()=>{
+ const req=request(),doc=JSON.parse(JSON.stringify(tableNote)) as any;
+ const module=doc.modules[0]!,record=module.elements.find((element:any)=>element.id==='Note')!;
+ doc.vocabularies['umf.access']={version:'0.1.0'};
+ module.extensions['umf.access']={
+  views:[{record:{module:'demo',element:'Note'},fields:record.members.map((field:any)=>({field,row:{missing:false,null:false},create:{missing:false,null:false},mutable:false,generated:false})),selectedKey:{module:'demo',element:'Note',key:'primary'}}],
+  columns:[],search:[],searchBindings:[],
+ };
+ req.sources[0]!.text=JSON.stringify(doc);req.records=[{module:'demo',element:'Note'}];req.package='note_access';
+ const p=profile();p.vocabularies.push({id:'umf.tables',version:'0.1.0'});
+ const accepted=generateAccessPackage(req,p);
+ expect(accepted.outcome).toBe('candidate');
+ expect(JSON.parse(accepted.files.find(file=>file.path==='note_access/_umf/sources.json')!.text)).toEqual(req.sources);
+ const unknown=JSON.parse(req.sources[0]!.text);unknown.vocabularies['umf.tables'].version='0.2.0';
+ const rejected=generateAccessPackage({...req,sources:[{...req.sources[0]!,text:JSON.stringify(unknown)}]},p);
+ expect(rejected.outcome).toBe('refused');
+ expect(rejected.diagnostics.some(d=>d.code==='UNKNOWN_RELEVANT')).toBe(true);
+});
+
 // @covers US-080-AC4
  test('multiple projections generate typed overloads and honor explicit names',()=>{
  const req=request();req.projections=[{name:'orderSummary',record:req.records[0]!,fields:[{module:'commerce',element:'orderId'}]},{name:'orderDetails',record:req.records[0]!,fields:[{module:'commerce',element:'amount'}]}];

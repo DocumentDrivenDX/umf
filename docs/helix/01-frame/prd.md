@@ -821,15 +821,62 @@ their existing table/native SDK requirements.
 Tables and ontologies must expose the same generated Python API for typed reads,
 relationship traversal and actions. Developers compose model expressions directly;
 query-wrapper functions, decorators, separate parameter declarations and query
-catalog generation must not be prerequisites for ordinary reads. The host binding
-owns storage-specific compilation/execution and may prepare or cache requests.
+catalog generation must not be prerequisites for ordinary reads. The build toolchain generates the storage-specific execution machinery. The host
+binding loads verified generated artifacts, binds request data and owns execution;
+it MUST NOT compile UMF or queries during ordinary generated ORM execution.
 The generated client remains stdlib-only and sends typed request data.
 
 This clarification governs FR-52–FR-56 and supersedes their earlier mandatory
-Pydantic/client-runtime and build-only catalog requirements where they constrain
-the public API. Existing backend implementations may reuse those mechanisms
-internally. Exact values, bounded results, schema-derived typing, bound SQL
+Pydantic/client-runtime and application-authored query-catalog requirements where
+they constrain the public API. Build-generated execution artifacts remain an
+internal delivery requirement without adding query decorators or capture scaffolding. Exact values, bounded results, schema-derived typing, bound SQL
 parameters, authorization and explicit unsupported-capability failures remain.
 ADR-004 and FEAT-033 record the common API direction. FR-56 now covers generated
 table and ontology access together; changing storage changes the binding, not
 application query or action code.
+
+## Shared implementation delivery — owner direction, 2026-10-21
+
+Under FR-39 and official Python support, Python packages must run their supported
+operations without V8 or another JavaScript engine. Provide a native Rust CLI and
+Python and Node/Bun wrappers over shared executable semantics. Preserve existing
+browser processing, exact/unknown content and explicitly qualified native support.
+Generated table/ontology clients retain the stdlib-only requirement of FR-56.
+[ADR-006](../02-design/adr/ADR-006-shared-rust-implementation.md) records the Rust
+single-source approach; the [migration plan](../04-build/rust-migration-plan.md)
+separates V8 removal from complete shared-engine migration. Implementation and
+release qualification require execution of their gates.
+
+## Compiler-free generated ORM delivery
+
+FR-52–FR-56 require build-generated ORM execution with no compiler in the ordinary
+application deployment closure. UMF model admission for generation, schema/name/type
+resolution, Weft lowering, SQL templates, codecs and supported expression execution
+machinery are produced and verified by the trusted build toolchain. Runtime query
+composition remains supported through that generated machinery; applications need
+no query wrappers, decorators or manually enumerated query catalog.
+
+Deployment loads artifacts admitted against trusted build provenance and target/ABI
+pins. It may validate exact values, bind parameters, select/compose build-generated
+execution fragments within their declared algebra, and perform native execution.
+It MUST NOT invoke Weft, UMF generation, source recompilation, a remote compiler,
+or a hidden fallback to make an ordinary read, mutation, batch or recovery work.
+A generic compiler renamed as a binder or plan interpreter does not satisfy this rule.
+
+Current native schema/head/policy, identity, transaction, row-scope, cursor and
+receipt checks remain live execution obligations. A matching artifact digest is
+neither trusted provenance nor authorization. Changed models, bindings or required
+query meaning require rebuilding and readmission, not runtime recompilation.
+
+An application explicitly accepting previously unavailable UMF, such as uploads,
+may select a bounded model-ingestion/authoring capability. That workflow compiles
+new source, verifies resulting artifacts and obtains explicit admission before
+execution. Its compiler closure is separate from generated ORM execution and
+cannot become an automatic fallback. Hosting the two workflows in one product
+does not merge their authority, dependency or qualification claims.
+
+Acceptance requires offline installed deployment with compiler packages, binaries,
+embedded compiler engines and compiler services unavailable. Replay composable reads,
+actions, paging/search, batch/bulk, exact values and recovery over the same public
+API. Qualify local macOS/Linux, Databricks Apps and Workers independently; client
+portability and vendor documentation are not native or deployed evidence.

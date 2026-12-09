@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:umf:generated-read-call:3",
+  "title": "Owner-qualified generated required-inner-join read call",
+  "description": "Closed caller expression for one issuer-admitted required to-one inner join. IDs and values are resolved only by the verified v8 algebra.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "root", "join", "selection", "where", "orders", "limit", "terminal"],
+  "properties": {
+    "version": {"const": "umf.generated-read-call/3"},
+    "root": {"$ref": "#/$defs/root"},
+    "join": {
+      "type": "object", "additionalProperties": false,
+      "required": ["module", "relationship"],
+      "properties": {"module": {"type": "string", "minLength": 1}, "relationship": {"type": "string", "minLength": 1}}
+    },
+    "selection": {"oneOf": [{"type": "null"}, {"type": "array", "maxItems": 8, "items": {"$ref": "#/$defs/slot"}}]},
+    "where": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/where"}]},
+    "orders": {"type": "array", "maxItems": 8, "items": {"$ref": "#/$defs/order"}},
+    "limit": {"oneOf": [{"type": "null"}, {"type": "integer", "minimum": 1, "maximum": 1000}]},
+    "terminal": {"const": "all"}
+  },
+  "$defs": {
+    "root": {"type": "object", "additionalProperties": false, "required": ["module", "record"], "properties": {"module": {"type": "string", "minLength": 1}, "record": {"type": "string", "minLength": 1}}},
+    "owner": {"type": "object", "additionalProperties": false, "required": ["module", "record"], "properties": {"module": {"type": "string", "minLength": 1}, "record": {"type": "string", "minLength": 1}}},
+    "slot": {"type": "object", "additionalProperties": false, "required": ["owner", "fieldId"], "properties": {"owner": {"$ref": "#/$defs/owner"}, "fieldId": {"type": "string", "minLength": 1}}},
+    "order": {"type": "object", "additionalProperties": false, "required": ["owner", "orderId"], "properties": {"owner": {"$ref": "#/$defs/owner"}, "orderId": {"type": "string", "minLength": 1}}},
+    "literal": {"type": "object", "minProperties": 1, "maxProperties": 1, "additionalProperties": {"oneOf": [{"type": "string"}, {"type": "boolean"}, {"type": "integer"}, {"type": "number"}] }},
+    "where": {"oneOf": [
+      {"type": "object", "additionalProperties": false, "required": ["op", "owner", "predicateId", "values"], "properties": {"op": {"const": "atom"}, "owner": {"$ref": "#/$defs/owner"}, "predicateId": {"type": "string", "minLength": 1}, "values": {"type": "array", "maxItems": 1, "items": {"$ref": "#/$defs/literal"}}}},
+      {"type": "object", "additionalProperties": false, "required": ["op", "args"], "properties": {"op": {"enum": ["and", "or"]}, "args": {"type": "array", "minItems": 2, "maxItems": 16, "items": {"$ref": "#/$defs/where"}}}},
+      {"type": "object", "additionalProperties": false, "required": ["op", "arg"], "properties": {"op": {"const": "not"}, "arg": {"$ref": "#/$defs/where"}}}
+    ]}
+  }
+}

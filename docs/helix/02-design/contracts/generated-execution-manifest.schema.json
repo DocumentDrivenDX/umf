@@ -1,0 +1,350 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:umf:generated-execution-manifest:1",
+  "title": "UMF and Weft generated execution manifest envelope",
+  "description": "Structural envelope only. Canonical bytes, digests, trusted receipt, issued program semantics and native obligations require separate checks.",
+  "type": "object",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "algebra"
+        ],
+        "properties": {
+          "algebra": {
+            "maxProperties": 0
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "programs": {
+            "minProperties": 1
+          },
+          "executor": {
+            "properties": {
+              "minMinor": {
+                "const": 0
+              },
+              "maxMinor": {
+                "const": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "algebra"
+        ],
+        "properties": {
+          "algebra": {
+            "minProperties": 1,
+            "properties": {
+              "profile": {
+                "const": "weft.generated-read-algebra/1"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "executor": {
+            "properties": {
+              "minMinor": {
+                "const": 1
+              },
+              "maxMinor": {
+                "const": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "algebra"
+        ],
+        "properties": {
+          "algebra": {
+            "required": [
+              "profile"
+            ],
+            "properties": {
+              "profile": {
+                "const": "weft.generated-read-algebra/2"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "executor": {
+            "properties": {
+              "minMinor": {
+                "const": 2
+              },
+              "maxMinor": {
+                "const": 2
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "required": [
+    "version",
+    "artifactId",
+    "artifactDigest",
+    "source",
+    "generator",
+    "executor",
+    "target",
+    "algebra",
+    "programs",
+    "inventory",
+    "provenance"
+  ],
+  "properties": {
+    "version": {
+      "const": "weft.generated-execution/1"
+    },
+    "artifactId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "artifactDigest": {
+      "$ref": "#/$defs/sha256"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "documentId",
+        "coreVersion",
+        "sha256",
+        "moduleIds",
+        "bundleInputDigest"
+      ],
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "coreVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "moduleIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "bundleInputDigest": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "generator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "umfDistribution",
+        "umfVersion",
+        "umfSourceDigest",
+        "weftDistribution",
+        "weftVersion",
+        "weftSourceDigest",
+        "abi"
+      ],
+      "properties": {
+        "umfDistribution": {
+          "type": "string",
+          "minLength": 1
+        },
+        "umfVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "umfSourceDigest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "weftDistribution": {
+          "type": "string",
+          "minLength": 1
+        },
+        "weftVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "weftSourceDigest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "abi": {
+          "const": "weft.generated-execution/1"
+        }
+      }
+    },
+    "executor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "abiMajor",
+        "minMinor",
+        "maxMinor",
+        "packageId"
+      ],
+      "properties": {
+        "abiMajor": {
+          "const": 1
+        },
+        "minMinor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxMinor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "packageId": {
+          "const": "umf-access-generated-executor"
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "profile",
+        "version",
+        "bindingDigest"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "profile": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bindingDigest": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "algebra": {
+      "oneOf": [
+        {
+          "type": "object",
+          "maxProperties": 0
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "profile",
+            "algebraPath"
+          ],
+          "properties": {
+            "profile": {
+              "enum": [
+                "weft.generated-read-algebra/1",
+                "weft.generated-read-algebra/2"
+              ]
+            },
+            "algebraPath": {
+              "const": "algebra/read.json"
+            }
+          }
+        }
+      ]
+    },
+    "programs": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/queryProgramDescriptor"
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?/)[^\\x00]+$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/sha256"
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "receiptDigest",
+        "issuer",
+        "buildId"
+      ],
+      "properties": {
+        "receiptDigest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "buildId": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "queryProgramDescriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "programPath"
+      ],
+      "properties": {
+        "kind": {
+          "const": "query"
+        },
+        "programPath": {
+          "type": "string",
+          "pattern": "^programs/[A-Za-z0-9._-]+\\.json$"
+        }
+      }
+    }
+  }
+}

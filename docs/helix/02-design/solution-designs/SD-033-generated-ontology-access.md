@@ -41,9 +41,10 @@ Applications need no decorated query functions or `Param` declarations.
 
 Mandatory precompiled query functions add a second abstraction without improving
 ordinary typed reads. Preparation/caching may remain an internal optimization or
-an optional reusable-query feature. SQL lowering stays with the consumer binding,
-through Weft where used, and values remain bound parameters. The stdlib-only
-generated client builds no SQL.
+an optional reusable-query feature. Weft performs SQL lowering and execution
+generation at build time; the consumer binding selects/composes admitted generated
+fragments and binds values. The stdlib-only client builds no SQL and neither the
+client nor ordinary deployment requires a compiler.
 
 ## Domain Model
 
@@ -214,3 +215,17 @@ Preserve exact/unknown content and relevant dependency meaning; bound processing
 and keep metadata inert. Test reproducibility and real-browser behavior. The
 host owns authorization, execution and diagnostic capture. These existing UMF
 constraints apply without additional setup steps for the developer.
+
+## Build and execution decomposition
+
+The trusted build produces the portable API plus target-specific execution
+companions: generated expression machinery, exact codecs/templates, native
+obligations and verifiable provenance/ABI pins. UMF owns model/API generation;
+Weft owns SQL generation and binding semantics; hosts own admission and execution.
+Generated composition preserves the entire supported algebra without query capture.
+
+Ordinary deployment loads and executes the generated companions with current
+native authorization, head/policy and transaction checks. It cannot compile a
+missing operation or call a compiler service. Uploading new UMF is a separately
+declared authoring workflow: compile, verify, admit, then execute. Compiler and
+execution package closures remain separable even within the same hosted product.

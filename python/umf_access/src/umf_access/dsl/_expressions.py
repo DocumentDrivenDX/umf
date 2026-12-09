@@ -45,18 +45,34 @@ class Predicate(Generic[PredicateOwner_co]):
         raise TypeError("predicates have no truth value; use &, | and ~")
 
     def __and__(self, other: Predicate[OtherOwner]) -> Predicate[PredicateOwner_co | OtherOwner]:
-        require_capture()
         if not isinstance(cast(object, other), Predicate):
             raise TypeError("AND requires a predicate")
+        if self.node.op.startswith("generated.read.") or other.node.op.startswith("generated.read."):
+            if not (
+                self.node.op.startswith("generated.read.")
+                and other.node.op.startswith("generated.read.")
+            ):
+                raise TypeError("generated predicates cannot be combined with capture predicates")
+            return Predicate(Node("generated.read.and/1", (self.node, other.node)))
+        require_capture()
         return Predicate(Node("and", (self.node, other.node)))
 
     def __or__(self, other: Predicate[OtherOwner]) -> Predicate[PredicateOwner_co | OtherOwner]:
-        require_capture()
         if not isinstance(cast(object, other), Predicate):
             raise TypeError("OR requires a predicate")
+        if self.node.op.startswith("generated.read.") or other.node.op.startswith("generated.read."):
+            if not (
+                self.node.op.startswith("generated.read.")
+                and other.node.op.startswith("generated.read.")
+            ):
+                raise TypeError("generated predicates cannot be combined with capture predicates")
+            return Predicate(Node("generated.read.or/1", (self.node, other.node)))
+        require_capture()
         return Predicate(Node("or", (self.node, other.node)))
 
     def __invert__(self) -> Predicate[PredicateOwner_co]:
+        if self.node.op.startswith("generated.read."):
+            return Predicate(Node("generated.read.not/1", (self.node,)))
         require_capture()
         return Predicate(Node("not", (self.node,)))
 

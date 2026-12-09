@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:umf:generated-read-result:2",
+  "title": "Generated read row and scalar result envelope",
+  "description": "Structural envelope; admitted output descriptors, native OIDs, cardinality, byte limits, and receipt pins require semantic verification.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "kind",
+        "terminal",
+        "sourceDigest",
+        "module",
+        "record",
+        "columns",
+        "rows",
+        "cursor"
+      ],
+      "properties": {
+        "version": {
+          "const": "umf.generated-read-result/2"
+        },
+        "sourceDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "module": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "const": "rows"
+        },
+        "terminal": {
+          "enum": [
+            "all",
+            "first",
+            "one",
+            "get"
+          ]
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "output"
+            ],
+            "properties": {
+              "field": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "module",
+                  "element"
+                ],
+                "properties": {
+                  "module": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "element": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "output": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "rows": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 1,
+                  "additionalProperties": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "cursor": {
+          "type": "null"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "kind",
+        "terminal",
+        "sourceDigest",
+        "module",
+        "record",
+        "value"
+      ],
+      "properties": {
+        "version": {
+          "const": "umf.generated-read-result/2"
+        },
+        "sourceDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "module": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "const": "scalar"
+        },
+        "terminal": {
+          "const": "count"
+        },
+        "value": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "integerToken"
+          ],
+          "properties": {
+            "integerToken": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "kind",
+        "terminal",
+        "sourceDigest",
+        "module",
+        "record",
+        "value"
+      ],
+      "properties": {
+        "version": {
+          "const": "umf.generated-read-result/2"
+        },
+        "sourceDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "module": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "const": "scalar"
+        },
+        "terminal": {
+          "const": "exists"
+        },
+        "value": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "boolean"
+          ],
+          "properties": {
+            "boolean": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

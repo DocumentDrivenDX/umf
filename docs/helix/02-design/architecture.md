@@ -379,7 +379,7 @@ resource limits and transparent expensive operations remain required.
 
 | Decision | Status | Rationale | Follow-up |
 | --- | --- | --- | --- |
-| Browser execution | Implemented in the TypeScript library and selected native adapters | Run portable operations on supplied artifacts | Verify actual-browser behavior for each claimed profile |
+| Shared Rust execution with browser WASM | ADR-006 supersedes the TypeScript engine preference; browser target remains required | One engine for CLI, Python and Node/Bun with no Python V8 requirement | Qualify bindings, browser loading and every ported native subset before cutover |
 | Bun development and testing runtime | Accepted in ADR-002 | Explicit owner direction | Pin Bun and dependencies; retain independent browser/type-check gates |
 | Small core plus versioned semantic vocabularies | Implemented envelopes and packages | Preserve multiple native semantic systems | Retain distinct admission, delivery and equivalence gates |
 | YAML-first, JSON-compatible bootstrap | Accepted direction in ADR-001 | Preserve human interchange and existing approach | Specify serialization edge cases |
@@ -709,3 +709,71 @@ from schema fragments. Inert historical archives cannot enter current packages.
 Architecture checks must enforce these boundaries and retired import families.
 One `reference/core.html` host owns ontology/reference/catalog; reusable current
 renderer behavior belongs in a qualified released package, not host shims.
+
+## Shared Rust engine target
+
+[ADR-006](adr/ADR-006-shared-rust-implementation.md) governs the target structure.
+Earlier TypeScript/Python module inventories describe existing implementation and
+migration inputs. The authored metamodel stays authoritative; shared compiler and
+execution mechanics move to Rust. Host wrappers and generated clients retain
+language ergonomics. Browser JavaScript loads Rust WebAssembly (WASM); Bun remains
+the JavaScript development/test host. No existing native qualification transfers
+without a replay against the new implementation.
+
+```mermaid
+flowchart BT
+    Model[Authored UMF metamodel] --> Compiler[Rust model compiler]
+    Compiler --> Data[Generated schemas, shapes and inert rules]
+    Data --> Engine[Rust shared engine]
+    Engine --> CLI[Native Rust CLI]
+    Engine --> Python[Python native binding]
+    Engine --> Node[Node and Bun native binding]
+    Engine --> Browser[Browser WASM binding]
+    Engine --> Generation[Generated Python and TypeScript clients]
+    Generation --> Transport[Consumer transport and execution]
+```
+
+Proposed modules below are target ownership, not established crate names or an
+already enforced boundary. R0/R1 freezes their public API and dependency map.
+
+| Module | Responsibility | Permitted dependencies | Forbidden dependencies |
+| --- | --- | --- | --- |
+| `crates/umf-core` | Exact representation, model admission, registry, rule/literal kernels, serialization and operations | Generated inert rules/data, portable libraries and trusted capability interfaces | Host runtimes, filesystem/network/process, DB drivers, compiler bootstrap |
+| `crates/umf-metamodel` | Independent bounded model parser/compiler, generated schema/type/rule outputs | Closed compiler vocabulary and portable representation primitives | Generated document validator during bootstrap; authored schema rules as authority |
+| `crates/umf-compiler` | Access generation, compilation IR/emission, bundles, deployment/migration planning | Core public API, generated data, explicit external compiler capabilities | Host I/O, consumer storage/authorization, reimplementation of Weft SQL semantics |
+| `crates/umf-adapters` | Extension/native profiles and directed projections, partitioned by dependency family | Core public APIs, declared feature-gated native libraries/capabilities | Binding runtimes, undeclared network/process fallback, hidden JS execution |
+| `crates/umf-cli` | Commands, filesystem, atomic output/check, process/resource boundary | Public engine/compiler/adapter APIs and host services | Separate semantic kernels or hidden Python/JS engine dependency |
+| `bindings/{python,node,wasm}` | Native loading, exact host admission, exceptions, callbacks, lifecycle and typed presentation | Public Rust APIs and host runtime adapters | Duplicate validation/projection/generation semantics or direct consumer storage |
+
+Construction policy: CLI/bindings assemble explicit registries and capabilities;
+core never discovers plugins from artifact data. Weft owns SQL lowering; driver,
+authorization and transaction capabilities remain with consumers. Python host
+connections and async behavior use thin explicit glue. Generated clients remain
+stdlib-only and call injected bindings, independently of the Rust distribution.
+
+The proposed `bun run check:rust-boundaries` combines Cargo/cross-language graph
+checks with existing boundary checks, with allowed/forbidden controls and CI wiring
+before semantic ports. It is a planning requirement. Loading APIs, exact string
+carriers, callbacks, resource isolation and platform ABI choices remain R1 outputs.
+The [migration plan](../04-build/rust-migration-plan.md) owns sequencing, qualified
+cutovers, retirement census and completion evidence.
+
+## Generated ORM build and deployment boundary
+
+The portable generated API and target execution companions are separate outputs
+of one trusted build. UMF owns model/API generation and native metadata guards;
+Weft owns SQL semantics and build-generated composition/binding machinery. Shared
+Rust ownership does not require linking the compiler into the execution package.
+
+| Boundary | Allowed | Forbidden during ordinary ORM deployment |
+| --- | --- | --- |
+| Build/authoring | UMF admission/generation, Weft lowering, source verification, code/template generation, ABI/provenance output | Live business authorization or implicit deployment authority |
+| Generated client | Stdlib typed expressions, exact carriers, transport calls | Drivers, SQL, compiler/generator imports |
+| Execution binding | Trusted generated fragments/programs/codecs, bounded composition within the admitted algebra, live native checks, host leases | General parser/resolver/lowerer, `umf_codegen`, Weft compiler, source recompilation or remote compiler fallback |
+| Explicit model ingestion | Bounded compilation of newly uploaded UMF; verification and readmission | Implicit activation by an ordinary ORM miss |
+
+Local macOS/Linux, Databricks Apps and Workers use the same application request
+and outcome meaning with target-specific host realization. Native driver/ABI,
+no-thread Workers scheduling, execution artifact loading and exact transport need
+separate evidence. Generated machine execution remains distinct from compilation;
+no second handwritten semantic compiler is introduced into a wrapper or host.

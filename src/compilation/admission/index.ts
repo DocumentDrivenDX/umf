@@ -144,7 +144,7 @@ export function admitAccessRequest(input:unknown,profileInput:unknown):Admission
   if(request.records.some(r=>r.module===authoredModule.id)){
    for(const k of Object.keys(document))if(!['umf','id','vocabularies','modules','extensions','title','aliases'].includes(k))add('UNKNOWN_RELEVANT','/'+esc(k));
    for(const k of Object.keys(authoredModule))if(!['id','namespace','elements','extensions','relationships','title','aliases'].includes(k))add('UNKNOWN_RELEVANT',base+'/'+esc(k));
-   for(const k of Object.keys(authoredModule.extensions??{}))if(k!=='umf.access'&&(k!=='umf.actions'||document.vocabularies[k]?.version!=='0.1.0'||!object(authoredModule.extensions?.[k])||!Array.isArray((authoredModule.extensions?.[k] as Record<string,unknown>).actions)||Object.keys(authoredModule.extensions?.[k] as object).some(member=>member!=='actions')))add('UNKNOWN_RELEVANT',base+'/extensions/'+esc(k));
+   for(const k of Object.keys(authoredModule.extensions??{}))if(k!=='umf.access'&&(k!=='umf.tables'||document.vocabularies[k]?.version!=='0.1.0')&&(k!=='umf.actions'||document.vocabularies[k]?.version!=='0.1.0'||!object(authoredModule.extensions?.[k])||!Array.isArray((authoredModule.extensions?.[k] as Record<string,unknown>).actions)||Object.keys(authoredModule.extensions?.[k] as object).some(member=>member!=='actions')))add('UNKNOWN_RELEVANT',base+'/extensions/'+esc(k));
   }
   const access=authoredModule.extensions?.['umf.access'];
   if(object(access)){

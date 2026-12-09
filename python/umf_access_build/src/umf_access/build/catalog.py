@@ -19,6 +19,7 @@ import re
 import shutil
 import sys
 import tempfile
+from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -57,6 +58,7 @@ from .search import emit_search
 
 OWNED = (
     "queries.py",
+    "generated_models.py",
     "_umf/catalog.json",
     "_umf/catalog-manifest.json",
     "_umf/privileges.json",
@@ -106,6 +108,545 @@ def _json(value: object) -> str:
     )
 
 
+def _generated_read_models(
+    targets: list[dict[str, Any]],
+    records: dict[tuple[str, str], type],
+    weft_pin: object,
+    read_profile: str = "v4",
+) -> tuple[bytes, list[dict[str, Any]]]:
+    """Emit typed per-client facades from exact Rust-issued read algebra IDs."""
+    from umf_access_generated_executor._canonical import canonical_json, parse_json
+
+    from .generated_native import _issue_read_algebra
+
+    clients: list[dict[str, Any]] = []
+    declarations: list[str] = []
+    column_types: dict[tuple[str, str], dict[str, str]] = {}
+    key_type_names: dict[tuple[str, str], str] = {}
+    for target in targets:
+        if target.get("kind") not in ("postgresql", "lakebase"):
+            continue
+        binding = target.get("binding")
+        if not isinstance(binding, dict):
+            continue
+        lifecycle = binding.get("nativeLifecycle")
+        if not isinstance(lifecycle, dict):
+            # Legacy reviewed-query targets keep their current generated catalog.
+            continue
+        if set(lifecycle) != {"version", "module", "configurationDigest", "deploymentDigest"}:
+            raise CatalogBuildError("generated read requires an exact native lifecycle pin")
+        if (
+            type(weft_pin) is not dict
+            or weft_pin.get("distribution") != "weft-sql"
+            or type(weft_pin.get("version")) is not str
+        ):
+            raise CatalogBuildError("generated read facade requires a pinned Weft build distribution")
+        try:
+            if importlib.metadata.version("weft-sql") != weft_pin["version"]:
+                raise CatalogBuildError("WEFT_BLOCKED: installed Rust Weft differs from the generated model pin")
+            import weft
+        except ImportError as error:
+            raise CatalogBuildError("generated read facade requires build-time Rust Weft") from error
+        if getattr(weft, "__version__", None) != weft_pin["version"]:
+            raise CatalogBuildError("WEFT_BLOCKED: imported Rust Weft version differs from the generated model pin")
+        module_id = lifecycle.get("module")
+        profile = "postgresql18" if target["kind"] == "postgresql" else "lakebase18"
+        binding_digest = hashlib.sha256(canonical_json(binding)).hexdigest()
+        source_digest = binding.get("modelSha256")
+        target_id = target.get("id")
+        native_source3: Mapping[str, object] | None = None
+        if read_profile == "v8":
+            bundle = target.get("deploymentBundle")
+            if not isinstance(bundle, Mapping):
+                raise CatalogBuildError("generated read v8 requires the exact original deployment bundle")
+            try:
+                import umf_codegen
+                from .generated_native import _native_source
+
+                verified_bundle = umf_codegen.verify_table_deployment(dict(bundle))
+                if canonical_json(verified_bundle) != canonical_json(bundle):
+                    raise ValueError("installed UMF codegen changed the deployment bundle")
+                projected, _document_id, _core_version, module_ids, _bundle_input_digest, _operations = _native_source(
+                    cast(Mapping[str, object], verified_bundle),
+                    parse_json,
+                    canonical_json,
+                    relationship_binding=cast(Mapping[str, object], binding),
+                )
+                projected_configuration = projected.get("configuration")
+                if (
+                    projected.get("sourceDigest") != source_digest
+                    or module_id not in module_ids
+                    or not isinstance(projected_configuration, Mapping)
+                    or projected_configuration.get("module") != module_id
+                    or projected_configuration.get("schema") != binding.get("schema")
+                    or projected.get("configurationDigest") != lifecycle.get("configurationDigest")
+                    or projected.get("bundleDigest") != lifecycle.get("deploymentDigest")
+                    or projected.get("version") != "umf.native-table-source/3"
+                    or verified_bundle.get("source", {}).get("utf8") != binding.get("modelJson")
+                ):
+                    raise ValueError("verified native-source3 differs from exact source/lifecycle pins")
+                native_source3 = cast(Mapping[str, object], projected)
+            except Exception as error:
+                raise CatalogBuildError("UMF codegen refused the exact v8 deployment bundle/source") from error
+        try:
+            algebra_bytes, algebra, algebra_version = _issue_read_algebra(
+                weft,
+                target_id=profile,
+                binding=binding,
+                module=module_id,
+                source_digest=source_digest,
+                binding_digest=binding_digest,
+                canonical_json=canonical_json,
+                parse_json=parse_json,
+                profile=read_profile,
+                native_source3=native_source3,
+            )
+        except Exception as error:
+            raise CatalogBuildError("Rust Weft refused generated Record model metadata") from error
+        if (
+            algebra.get("version") != f"weft.generated-read-algebra/{algebra_version}"
+            or algebra.get("readiness") != f"weft.generated-read-executable/{algebra_version}"
+            or algebra.get("source") != {"modelSha256": source_digest, "module": module_id}
+            or algebra.get("target") != {
+                "id": profile,
+                "modelSha256": source_digest,
+                "bindingDigest": binding_digest,
+            }
+            or canonical_json(algebra) != algebra_bytes
+            or type(target_id) is not str
+            or not target_id
+            or not isinstance(algebra.get("roots"), dict)
+        ):
+            raise CatalogBuildError("Rust Weft algebra does not pin the exact generated model binding")
+        algebra_digest = hashlib.sha256(algebra_bytes).hexdigest()
+        algebra_version = int(algebra["version"].rsplit("/", 1)[-1])
+        root_declarations: list[str] = []
+        root_metadata: list[dict[str, Any]] = []
+        for root_key, root in algebra.get("roots", {}).items():
+            raw_module, raw_record = root.get("module"), root.get("record")
+            if any(type(value) is not str or not value for value in (raw_module, raw_record)):
+                raise CatalogBuildError("Rust generated root identity is malformed")
+            escape = lambda part: part.replace("~", "~0").replace("/", "~1")
+            if root_key != escape(raw_module) + "/" + escape(raw_record):
+                raise CatalogBuildError("Rust generated root key differs from raw Record identity")
+            row_type = records.get((raw_module, raw_record))
+            if row_type is None:
+                raise CatalogBuildError("Rust-admitted Record root is absent from the generated SDK")
+            if raw_module != module_id:
+                raise CatalogBuildError("Rust root escaped the selected generated module")
+            fields = root.get("fields")
+            default_selection = root.get("defaultSelection")
+            members = getattr(row_type, "UMF_FIELDS", None)
+            if (
+                not isinstance(fields, dict)
+                or type(default_selection) is not list
+                or any(type(field_id) is not str for field_id in default_selection)
+                or len(set(default_selection)) != len(default_selection)
+                or type(members) is not tuple
+                or set(default_selection) != set(fields)
+            ):
+                raise CatalogBuildError("stage-one Record lacks exact field/member metadata")
+            max_rows = root.get("maxRows")
+            if type(max_rows) is not int or not 1 <= max_rows <= 1000:
+                raise CatalogBuildError("Rust read root has an unsupported row bound")
+            attributes: dict[tuple[str, str], str] = {}
+            member_order: list[tuple[str, str]] = []
+            for member in members:
+                if type(member) is not tuple or len(member) != 3:
+                    raise CatalogBuildError("stage-one UMF_FIELDS entry differs")
+                field_module, field_element, attribute = member
+                if any(type(value) is not str or not value for value in member):
+                    raise CatalogBuildError("stage-one UMF_FIELDS identity differs")
+                identity = (field_module, field_element)
+                if identity in attributes:
+                    raise CatalogBuildError("duplicate qualified Record member identity")
+                attributes[identity] = attribute
+                member_order.append(identity)
+
+            def qualified(identity: tuple[str, str], _escape=escape) -> str:
+                return _escape(identity[0]) + "/" + _escape(identity[1])
+
+            expected_default = [qualified(identity) for identity in member_order]
+            if default_selection != expected_default:
+                raise CatalogBuildError("Rust default selection differs from complete stage-one Record field order")
+            predicate_map: dict[str, dict[str, str]] = {}
+            for predicate_id, predicate in root.get("predicates", {}).items():
+                field_id, operator = predicate.get("fieldId"), predicate.get("operator")
+                if type(field_id) is not str or type(operator) is not str:
+                    raise CatalogBuildError("Rust predicate descriptor is malformed")
+                if operator in ("eq", "ne", "lt", "le", "gt", "ge", "is-null", "is-not-null"):
+                    operations = predicate_map.setdefault(field_id, {})
+                    if operator in operations:
+                        raise CatalogBuildError("Rust emitted duplicate Field predicate operations")
+                    operations[operator] = predicate_id
+            order_map: dict[str, dict[str, str]] = {}
+            for order_id, order in root.get("orders", {}).items():
+                field_id, direction = order.get("fieldId"), order.get("direction")
+                if type(field_id) is not str or direction not in ("asc", "desc"):
+                    raise CatalogBuildError("Rust order descriptor is malformed")
+                directions = order_map.setdefault(field_id, {})
+                if direction in directions:
+                    raise CatalogBuildError("Rust emitted duplicate Field ordering directions")
+                directions[direction] = order_id
+            field_lines: list[str] = []
+            default_fields: list[str] = []
+            for field_id in default_selection:
+                descriptor = fields.get(field_id)
+                source_field = descriptor.get("sourceField") if isinstance(descriptor, dict) else None
+                if not isinstance(source_field, dict):
+                    raise CatalogBuildError("Rust Field source reference is malformed")
+                identity = (source_field.get("module"), source_field.get("element"))
+                attribute = attributes.get(identity)
+                if attribute is None or qualified(identity) != field_id:
+                    raise CatalogBuildError("Rust Field lacks exact stage-one Row attribute mapping")
+                column = getattr(getattr(row_type, "c", None), attribute, None)
+                field_ref = getattr(column, "ref", None)
+                if (getattr(field_ref, "field_module", None), getattr(field_ref, "field", None)) != identity:
+                    raise CatalogBuildError("stage-one Column identity differs from Rust Field")
+                model_fields = getattr(row_type, "model_fields", None)
+                model_field = model_fields.get(attribute) if isinstance(model_fields, dict) else None
+                annotation = getattr(model_field, "annotation", None)
+                if annotation is None:
+                    raise CatalogBuildError("stage-one Record lacks exact row-field typing metadata")
+                carrier = descriptor.get("output", {}).get("carrier")
+                if type(carrier) is not str or not carrier:
+                    raise CatalogBuildError("Rust Field output carrier absent")
+                python_type = _generated_read_type(
+                    annotation, carrier, row_type.__module__.rsplit(".", 1)[0]
+                )
+                column_types.setdefault((raw_module, raw_record), {})[attribute] = python_type
+                field_lines.append(
+                    "GeneratedFieldBinding("
+                    f"field={row_type.__name__}.c.{attribute}.ref, attribute={attribute!r}, carrier={carrier!r}, "
+                    f"output={descriptor['output']!r}, predicates={predicate_map.get(field_id, {})!r}, "
+                    f"orders={order_map.get(field_id, {})!r})"
+                )
+                default_fields.append(f"{row_type.__name__}.c.{attribute}.ref")
+            key_type_name = "None"
+            key_id: str | None = None
+            ordinary_page_typed = False
+            if algebra_version >= 3:
+                record_ref = getattr(getattr(row_type, "objects", None), "ref", None)
+                key_id = getattr(record_ref, "key_id", None)
+                source = getattr(row_type, "UMF_SOURCE", None)
+                if type(key_id) is not str or not key_id or source is None:
+                    raise CatalogBuildError("stage-one Record lacks its selected source Key identity")
+                key_module = importlib.import_module(
+                    row_type.__module__.rsplit(".", 1)[0] + ".keys"
+                )
+                key_identity = {
+                    "documentId": source.document_id,
+                    "coreVersion": source.core_version,
+                    "module": raw_module,
+                    "element": raw_record,
+                    "key": key_id,
+                }
+                key_types = [
+                    value
+                    for value in vars(key_module).values()
+                    if isinstance(value, type)
+                    and issubclass(value, StrictModel)
+                    and getattr(value, "UMF_KEY", False)
+                    and dict(getattr(value, "KEY_IDENTITY", {})) == key_identity
+                    and getattr(value, "UMF_SOURCE", None) == source
+                ]
+                if len(key_types) != 1:
+                    raise CatalogBuildError("stage-one selected original Key class is absent or ambiguous")
+                key_type = key_types[0]
+                key_fields = getattr(key_type, "UMF_FIELDS", None)
+                primary_key = root.get("primaryKey")
+                if type(key_fields) is not tuple or type(primary_key) is not list:
+                    raise CatalogBuildError("Rust v2 algebra or stage-one Key field order is absent")
+                issued_key_fields = []
+                for component in primary_key:
+                    if not isinstance(component, dict) or type(component.get("fieldId")) is not str:
+                        raise CatalogBuildError("Rust v2 primary Key component is malformed")
+                    issued_field = fields.get(component["fieldId"])
+                    source_field = issued_field.get("sourceField") if isinstance(issued_field, dict) else None
+                    if not isinstance(source_field, dict):
+                        raise CatalogBuildError("Rust v2 primary Key component lacks source Field metadata")
+                    issued_key_fields.append((source_field.get("module"), source_field.get("element")))
+                source_key_fields = []
+                for member in key_fields:
+                    if type(member) is not tuple or len(member) != 3:
+                        raise CatalogBuildError("stage-one selected Key field metadata differs")
+                    source_key_fields.append((member[0], member[1]))
+                if issued_key_fields != source_key_fields:
+                    raise CatalogBuildError("Rust primary Key order differs from the original stage-one Key")
+                if algebra_version in {6, 7, 8}:
+                    page_support = root.get("ordinaryPage")
+                    if not isinstance(page_support, dict):
+                        raise CatalogBuildError("Rust ordinary Page inventory is missing or malformed")
+                    if isinstance(page_support, dict) and page_support.get("status") == "eligible":
+                        if len(source_key_fields) != 1:
+                            raise CatalogBuildError("eligible Rust ordinary Page requires exactly one source Key Field")
+                        page_key = page_support.get("key", {})
+                        page_key_field = page_key.get("fieldId") if isinstance(page_key, dict) else None
+                        page_field = fields.get(page_key_field) if type(page_key_field) is str else None
+                        page_source_field = page_field.get("sourceField") if isinstance(page_field, dict) else None
+                        if (
+                            not isinstance(page_source_field, dict)
+                            or (page_source_field.get("module"), page_source_field.get("element")) != source_key_fields[0]
+                        ):
+                            raise CatalogBuildError("Rust ordinary Page key differs from the original selected source Key")
+                        ordinary_page_typed = _ordinary_page_is_typed(
+                            root, binding=binding, module=raw_module, record=raw_record,
+                            source_digest=source_digest, target_id=profile,
+                            binding_digest=binding_digest,
+                            allow_field_name_binding=algebra_version == 8,
+                        )
+                    else:
+                        # Validate a closed unsupported disposition while
+                        # keeping ordinary Record reads available.
+                        ordinary_page_typed = _ordinary_page_is_typed(
+                            root, binding=binding, module=raw_module, record=raw_record,
+                            source_digest=source_digest, target_id=profile,
+                            binding_digest=binding_digest,
+                            allow_field_name_binding=False,
+                        )
+                key_type_name = key_type.__name__
+                key_type_names[(raw_module, raw_record)] = key_type_name
+            local_name = f"_facade_{len(clients)}_{len(root_declarations)}"
+            field_tuple = "(" + ", ".join(field_lines) + ("," if field_lines else "") + ")"
+            default_tuple = "(" + ", ".join(default_fields) + ("," if default_fields else "") + ")"
+            root_declarations.append(
+                f"{local_name} = client.model(module={raw_module!r}, record={raw_record!r}, "
+                f"row_type={row_type.__name__}, fields={field_tuple}, default_selection={default_tuple}, "
+                f"max_rows={max_rows!r}, source_digest={source_digest!r}, "
+                f"target_binding_digest={binding_digest!r}, algebra_digest={algebra_digest!r}, "
+                f"key_type={key_type_name}, key_id={key_id!r})"
+            )
+            root_entry = {"module": raw_module, "record": raw_record, "variable": local_name}
+            if algebra_version in {6, 7, 8}:
+                root_entry["ordinaryPage"] = ordinary_page_typed
+            if algebra_version == 8:
+                root_entry["requiredJoins"] = _required_join_protocol_metadata(
+                    row_type, root, raw_module, raw_record, records
+                )
+            root_metadata.append(root_entry)
+        clients.append({
+            "targetId": target_id,
+            "targetProfile": profile,
+            "algebraVersion": algebra_version,
+            "sourceDigest": source_digest,
+            "bindingDigest": binding_digest,
+            "algebraDigest": algebra_digest,
+            "roots": root_metadata,
+        })
+        if not root_metadata:
+            raise CatalogBuildError("Rust-issued algebra has no Record roots in the generated SDK")
+        declarations.extend(root_declarations)
+
+    target_pins = [(client["targetProfile"], client["bindingDigest"]) for client in clients]
+    if len(set(target_pins)) != len(target_pins):
+        raise CatalogBuildError("duplicate generated client target binding")
+    if clients:
+        root_sets = [
+            {(root["module"], root["record"]) for root in client["roots"]}
+            for client in clients
+        ]
+        if any(root_set != root_sets[0] for root_set in root_sets[1:]):
+            raise CatalogBuildError("generated client targets have different Record inventories")
+        page_sets = [
+            {(root["module"], root["record"]): root.get("ordinaryPage", False) for root in client["roots"]}
+            for client in clients
+        ]
+        if any(page_set != page_sets[0] for page_set in page_sets[1:]):
+            raise CatalogBuildError("generated client targets have different ordinary Page eligibility")
+    lines = [
+        "# Generated stage-two typed Record facades. Regenerate; do not edit.",
+        "from __future__ import annotations",
+        "from collections.abc import Awaitable, Callable, Mapping",
+        "from datetime import date, datetime",
+        "from decimal import Decimal",
+        "from typing import Protocol, TypeVar, cast",
+        "from types import SimpleNamespace",
+        "from uuid import UUID",
+        "from umf_access.dsl import Terminal",
+        "from umf_access.unified.generated_client import GeneratedClient, GeneratedFieldBinding, GeneratedReadColumn, GeneratedReadQuery",
+        "from .models import *",
+        "from .keys import *",
+        "from . import fields as _fields",
+    ]
+    if any(client["algebraVersion"] == 8 for client in clients):
+        lines.append("from umf_access.dsl import RequiredJoin")
+        lines.append("from typing import Literal")
+        lines.append("from umf_access.unified.generated_join_query import GeneratedJoinedReadQuery")
+    facade_records = {
+        (meta["module"], meta["record"])
+        for client in clients
+        for meta in client["roots"]
+    }
+    # Algebra v3 is an additive successor to v2 and retains its typed terminal
+    # surface (including the source Key identity used by get()).
+    g3_profiles = bool(clients) and all(client["algebraVersion"] >= 2 for client in clients)
+    if g3_profiles:
+        lines.extend([
+            "from .keys import *",
+            "from typing import Any, NoReturn, overload",
+            "from umf_access.dsl import Ordering, Predicate",
+            "_GeneratedReadResultT = TypeVar('_GeneratedReadResultT')",
+            *(
+                f"_GeneratedReadT{index} = TypeVar('_GeneratedReadT{index}')"
+                for index in range(1, 9)
+            ),
+            "",
+        ])
+        if any(root.get("ordinaryPage") for client in clients for root in client["roots"]):
+            lines.append("from umf_access.dsl import Page, Continuation")
+    for record_identity in sorted(facade_records):
+        row_type = records[record_identity]
+        columns_protocol = row_type.__name__ + "GeneratedColumns"
+        lines.extend([
+            f"class {columns_protocol}(Protocol):",
+            *(
+                f"    {attribute}: GeneratedReadColumn[{row_type.__name__}, {annotation}]"
+                for attribute, annotation in column_types[record_identity].items()
+            ),
+            *(
+                f"    {join['attribute']}: RequiredJoin[{row_type.__name__}, {join['targetRow']}, Any]"
+                for client in clients if client["algebraVersion"] == 8
+                for root in client["roots"]
+                if (root["module"], root["record"]) == record_identity
+                for join in root.get("requiredJoins", ())
+            ),
+            "",
+        ])
+        query_protocol = row_type.__name__ + "GeneratedQuery"
+        if g3_profiles:
+            key_type = key_type_names.get(record_identity)
+            if key_type is None:
+                raise CatalogBuildError("Rust v2 Record has no exact generated Key type")
+            lines.extend([
+                f"class {query_protocol}(Protocol[_GeneratedReadResultT]):",
+                "    def __bool__(self) -> NoReturn: ...",
+                f"    def filter(self, *predicates: Predicate[{row_type.__name__}]) -> {query_protocol}[_GeneratedReadResultT]: ...",
+                f"    def where(self, *predicates: Predicate[{row_type.__name__}]) -> {query_protocol}[_GeneratedReadResultT]: ...",
+            ])
+            for count in range(1, 9):
+                args = ", ".join(
+                    f"c{index}: GeneratedReadColumn[{row_type.__name__}, _GeneratedReadT{index}]"
+                    for index in range(1, count + 1)
+                )
+                result = "tuple[" + ", ".join(
+                    f"_GeneratedReadT{index}" for index in range(1, count + 1)
+                ) + "]"
+                lines.extend([
+                    "    @overload",
+                    f"    def select(self, {args}, /) -> {query_protocol}[{result}]: ...",
+                ])
+            joined_target_rows = sorted({
+                join["targetRow"]
+                for client in clients if client["algebraVersion"] == 8
+                for root in client["roots"]
+                if (root["module"], root["record"]) == record_identity
+                for join in root.get("requiredJoins", ()) if join["eligible"]
+            })
+            if len(joined_target_rows) > 1:
+                join_protocol_lines = [
+                    line
+                    for target_row in joined_target_rows
+                    for line in (
+                        "    @overload",
+                        f"    def join(self, relationship: RequiredJoin[{row_type.__name__}, {target_row}, Any], *, how: Literal['inner'] | None = None) -> GeneratedJoinedReadQuery[{row_type.__name__}, {target_row}, _GeneratedReadResultT]: ...",
+                    )
+                ]
+            elif len(joined_target_rows) == 1:
+                target_row = joined_target_rows[0]
+                join_protocol_lines = [
+                    f"    def join(self, relationship: RequiredJoin[{row_type.__name__}, {target_row}, Any], *, how: Literal['inner'] | None = None) -> GeneratedJoinedReadQuery[{row_type.__name__}, {target_row}, _GeneratedReadResultT]: ..."
+                ]
+            else:
+                join_protocol_lines = [
+                    "    def join(self, *_args: object, **_kwargs: object) -> NoReturn: ..."
+                ]
+            lines.extend([
+                f"    def select(self, *columns: Any) -> {query_protocol}[Any]: ...",
+                f"    def order_by(self, *items: Ordering[{row_type.__name__}]) -> {query_protocol}[_GeneratedReadResultT]: ...",
+                f"    def limit(self, rows: int) -> {query_protocol}[_GeneratedReadResultT]: ...",
+                "    def all(self) -> Terminal[list[_GeneratedReadResultT]]: ...",
+                "    def first(self) -> Terminal[_GeneratedReadResultT | None]: ...",
+                "    def one(self) -> Terminal[_GeneratedReadResultT]: ...",
+                "    def count(self) -> Terminal[int]: ...",
+                "    def exists(self) -> Terminal[bool]: ...",
+                f"    def get(self, key: {key_type}) -> Terminal[{row_type.__name__}]: ...",
+                (
+                    f"    def page(self, *, size: int, after: Continuation[{key_type}] | None = None, snapshot: bool = False) -> Terminal[Page[_GeneratedReadResultT, {key_type}]]: ..."
+                    if any(
+                        root["module"] == record_identity[0]
+                        and root["record"] == record_identity[1]
+                        and root.get("ordinaryPage", False)
+                        for client in clients for root in client["roots"]
+                    )
+                    else "    def page(self, *_args: object, **_kwargs: object) -> NoReturn: ..."
+                ),
+                *join_protocol_lines,
+                "    def group_by(self, *_args: object, **_kwargs: object) -> NoReturn: ...",
+                "    def having(self, *_args: object, **_kwargs: object) -> NoReturn: ...",
+                "    def related(self, *_args: object, **_kwargs: object) -> NoReturn: ...",
+                "    def include_keys(self, *_args: object, **_kwargs: object) -> NoReturn: ...",
+                "    def search(self, *_args: object, **_kwargs: object) -> NoReturn: ...",
+                "    def into(self, *_args: object, **_kwargs: object) -> NoReturn: ...",
+                "",
+            ])
+        else:
+            query_protocol = "GeneratedReadQuery"
+        lines.extend([
+            f"class {row_type.__name__}ClientFacade(Protocol):",
+            f"    c: {columns_protocol}",
+            (
+                f"    objects: {query_protocol}[{row_type.__name__}]"
+                if g3_profiles
+                else f"    objects: {query_protocol}[{row_type.__name__}, {row_type.__name__}]"
+            ),
+            "",
+        ])
+    lines.extend(["class GeneratedModels(Protocol):"])
+    facade_names = sorted(
+        {records[identity] for identity in facade_records},
+        key=lambda cls: (cls.__module__, cls.__name__),
+    )
+    if facade_names:
+        lines.extend(f"    {row_type.__name__}: {row_type.__name__}ClientFacade" for row_type in facade_names)
+    else:
+        lines.append("    pass")
+    lines.extend([
+        "",
+        "_GeneratedResultT = TypeVar('_GeneratedResultT')",
+        "",
+        "class GeneratedClientFacade(Protocol):",
+        "    models: GeneratedModels",
+        "    async def run(self, terminal: Terminal[_GeneratedResultT]) -> _GeneratedResultT: ...",
+        "",
+        "def models_for(client: GeneratedClient) -> GeneratedModels:",
+    ])
+    if clients:
+        lines.append("    target_id = client.target.id")
+        for client_index, target in enumerate(clients):
+            condition = (
+                f"target_id == {target['targetId']!r} and "
+                f"client.target_binding_digest == {target['bindingDigest']!r}"
+            )
+            lines.append(f"    {'if' if client_index == 0 else 'elif'} {condition}:")
+            local_to_expr: list[str] = []
+            for root in target["roots"]:
+                declarations_line = next(line for line in declarations if line.startswith(root["variable"] + " = "))
+                lines.append("        " + declarations_line)
+                row_type = records[(root["module"], root["record"])]
+                local_to_expr.append(f"{row_type.__name__}=cast({row_type.__name__}ClientFacade, {root['variable']})")
+            lines.append("        return cast(GeneratedModels, SimpleNamespace(" + ", ".join(local_to_expr) + "))")
+        lines.append('    raise ValueError("generated Record facade is not compiled for this target")')
+    else:
+        lines.append('    raise ValueError("no Rust-issued generated Record facades are available")')
+    if clients:
+        lines.extend([
+            "",
+            "def make_generated_client(native_binding: object, invoke: Callable[[object], Awaitable[Mapping[str, object]]]) -> GeneratedClientFacade:",
+            "    return cast(GeneratedClientFacade, GeneratedClient.from_host(native_binding, invoke, model_factory=models_for))",
+        ])
+    return ("\n".join(lines) + "\n").encode("utf-8"), clients
+
+
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -149,6 +690,290 @@ def _type(annotation: object, package: str) -> str:
     ):
         return annotation.__name__
     raise CatalogBuildError("unsupported catalog signature carrier")
+
+
+def _generated_read_type(annotation: object, carrier: str, package: str) -> str:
+    """Use exact Rust-admitted `/2` output carriers for generated row typing only."""
+    from datetime import date, datetime
+    from uuid import UUID
+
+    if carrier == "date" and annotation is date:
+        return "date"
+    if carrier == "timestamp" and annotation is datetime:
+        return "datetime"
+    if carrier == "uuid" and annotation in (UUID, object):
+        return "UUID"
+    return _type(annotation, package)
+
+
+def _ordinary_page_is_typed(root: Mapping[str, Any], *, binding: Mapping[str, Any], module: str, record: str,
+                            source_digest: str, target_id: str,
+                            binding_digest: str, allow_field_name_binding: bool = False) -> bool:
+    """Validate the issuer's closed ordinary-Page joins before advertising DSL typing."""
+    page = root.get("ordinaryPage")
+    if not isinstance(page, dict) or page.get("profile") != "weft.generated-ordinary-page/1":
+        raise CatalogBuildError("Rust v6 root lacks its ordinary Page descriptor")
+    status = page.get("status")
+    if status == "unsupported":
+        if type(page.get("reason")) is not str or not page["reason"]:
+            raise CatalogBuildError("Rust v6 unsupported Page root lacks a refusal reason")
+        return False
+    if status != "eligible":
+        raise CatalogBuildError("Rust v6 ordinary Page status is not closed")
+    key = page.get("key")
+    primary = root.get("primaryKey")
+    key_output = key.get("output") if isinstance(key, dict) else None
+    if (
+        not isinstance(key, dict) or type(primary) is not list or len(primary) != 1
+        or type(root.get("primaryKeyId")) is not str
+        or key.get("id") != root["primaryKeyId"]
+        or key.get("fieldId") != primary[0].get("fieldId")
+        or key.get("direction") != "asc"
+        or key.get("nulls") != "last"
+        or key.get("collation") != 'pg_catalog."C"'
+        or not isinstance(key_output, dict)
+        or key_output.get("carrier") != "string"
+        or key_output.get("nullable") is not False
+        or not isinstance(key_output.get("nativeType"), dict)
+        or key_output["nativeType"].get("kind") not in ("text", "varchar")
+        or key_output.get("oid") not in (25, 1043)
+    ):
+        raise CatalogBuildError("Rust v6 Page key does not join the exact single string source Key")
+    fields = root.get("fields")
+    page_sql = page.get("page")
+    field_outputs = page_sql.get("fieldOutputs") if isinstance(page_sql, dict) else None
+    if (
+        not isinstance(fields, dict) or type(field_outputs) is not list
+        or page.get("snapshot") != {"supported": False, "trueOutcome": "UNSUPPORTED"}
+        or page.get("size") != {"slot": "size", "carrier": "int64", "minimum": 1, "maximum": 1000, "identity": True}
+        or page_sql.get("serverByteGuard") is not True
+        or page_sql.get("lookaheadRows") != 1
+    ):
+        raise CatalogBuildError("Rust v6 Page selectable field inventory is absent")
+    try:
+        source_json = binding["modelJson"]
+        if type(source_json) is not str or hashlib.sha256(source_json.encode("utf-8", errors="strict")).hexdigest() != source_digest or binding.get("modelSha256") != source_digest:
+            raise ValueError("source digest differs")
+        source_model = json.loads(source_json)
+    except (KeyError, TypeError, ValueError, UnicodeEncodeError, json.JSONDecodeError) as error:
+        raise CatalogBuildError("Rust v6 Page binding lacks its exact original source model") from error
+    modules = source_model.get("modules") if isinstance(source_model, dict) else None
+    source_modules = [item for item in modules if isinstance(item, dict) and item.get("id") == module] if isinstance(modules, list) else []
+    if len(source_modules) != 1:
+        raise CatalogBuildError("Rust v6 Page original source module is absent or ambiguous")
+    source_element_names: dict[tuple[str, str], str] = {}
+    if allow_field_name_binding:
+        elements = source_modules[0].get("elements")
+        records = [item for item in elements if isinstance(item, dict) and item.get("kind") == "record" and item.get("id") == record] if isinstance(elements, list) else []
+        if len(records) != 1 or not isinstance(records[0].get("members"), list):
+            raise CatalogBuildError("Rust v8 Page source Record Field inventory is absent or ambiguous")
+        member_refs = records[0]["members"]
+        member_identities = []
+        for member in member_refs:
+            if not isinstance(member, dict) or set(member) != {"module", "element"} or member.get("module") != module or type(member.get("element")) is not str:
+                raise CatalogBuildError("Rust v8 Page source Record member Field ref is malformed")
+            member_identities.append((member["module"], member["element"]))
+        if len(member_identities) != len(set(member_identities)):
+            raise CatalogBuildError("Rust v8 Page source Record repeats an original Field ref")
+        for element in elements:
+            if not isinstance(element, dict) or element.get("kind") != "field" or element.get("module", module) != module:
+                continue
+            identity = (module, element.get("id"))
+            if identity not in member_identities:
+                continue
+            field_id = identity[1]
+            if type(field_id) is not str or not field_id:
+                raise CatalogBuildError("Rust v8 Page source Field identity is malformed")
+            query_name = element.get("name", field_id)
+            if type(query_name) is not str or not query_name:
+                raise CatalogBuildError("Rust v8 Page source Field query name is malformed")
+            source_element_names[identity] = query_name
+        if set(source_element_names) != set(member_identities):
+            raise CatalogBuildError("Rust v8 Page source Record member does not resolve to an exact Field")
+        if len(set(source_element_names.values())) != len(source_element_names):
+            raise CatalogBuildError("Rust v8 Page source Record Field query names are ambiguous")
+    extensions = source_modules[0].get("extensions")
+    tables_decl = extensions.get("umf.tables", {}).get("tables") if isinstance(extensions, dict) and isinstance(extensions.get("umf.tables"), dict) else None
+    source_tables = [
+        item for item in tables_decl if isinstance(item, dict)
+        and item.get("record") == {"module": module, "element": record}
+    ] if isinstance(tables_decl, list) else []
+    table_bindings = binding.get("tables")
+    bound_tables = [
+        item for item in table_bindings if isinstance(item, dict)
+        and item.get("logical") == [module, record]
+    ] if isinstance(table_bindings, list) else []
+    if len(source_tables) != 1 or len(bound_tables) != 1:
+        raise CatalogBuildError("Rust v6 Page source/native table join is absent or ambiguous")
+    source_columns = source_tables[0].get("columns")
+    bound_columns = bound_tables[0].get("columns")
+    if not isinstance(source_columns, list) or not isinstance(bound_columns, list):
+        raise CatalogBuildError("Rust v6 Page native column inventory is malformed")
+    source_by_field: dict[tuple[str, str], dict[str, Any]] = {}
+    for column in source_columns:
+        if not isinstance(column, dict) or not isinstance(column.get("field"), dict):
+            raise CatalogBuildError("Rust v6 Page source column Field is malformed")
+        ref = column["field"]
+        identity = (ref.get("module"), ref.get("element"))
+        if any(type(part) is not str or not part for part in identity) or identity in source_by_field:
+            raise CatalogBuildError("Rust v6 Page source column Fields are duplicated or malformed")
+        source_by_field[identity] = column
+    bound_by_field: dict[str, dict[str, Any]] = {}
+    for column in bound_columns:
+        if not isinstance(column, dict) or type(column.get("logical")) is not str:
+            raise CatalogBuildError("Rust v6 Page bound column identity is malformed")
+        logical = column["logical"]
+        if logical in bound_by_field:
+            raise CatalogBuildError("Rust v6 Page bound column Fields are duplicated")
+        bound_by_field[logical] = column
+    oid_by_native_type = {
+        "boolean": 16, "int2": 21, "int4": 23, "int8": 20,
+        "float4": 700, "float8": 701, "numeric": 1700,
+        "text": 25, "varchar": 1043, "char": 1042,
+        "uuid": 2950, "date": 1082, "timestamp": 1114,
+        "timestamptz": 1184, "bytea": 17,
+    }
+    by_id: dict[str, dict[str, Any]] = {}
+    for item in field_outputs:
+        if not isinstance(item, dict) or type(item.get("fieldId")) is not str:
+            raise CatalogBuildError("Rust v6 Page field output is malformed")
+        field_id = item["fieldId"]
+        if field_id in by_id:
+            raise CatalogBuildError("Rust v6 Page field output is duplicated")
+        descriptor = fields.get(field_id)
+        output = item.get("output")
+        ordinary = descriptor.get("output") if isinstance(descriptor, dict) else None
+        source_ref = item.get("sourceField")
+        identity = (source_ref.get("module"), source_ref.get("element")) if isinstance(source_ref, dict) else (None, None)
+        source_column = source_by_field.get(identity)
+        bound_name = source_element_names.get(identity) if allow_field_name_binding else identity[1]
+        bound_column = bound_by_field.get(bound_name) if identity[0] == module else None
+        native_type = source_column.get("nativeType") if source_column else None
+        native_type_kind = native_type.get("kind") if isinstance(native_type, dict) else None
+        if (
+            not isinstance(descriptor, dict) or not isinstance(output, dict)
+            or item.get("sourceField") != descriptor.get("sourceField")
+            or source_column is None or bound_column is None
+            or item.get("nativeColumn") != source_column.get("name")
+            or bound_column.get("native") != source_column.get("name")
+            or bound_column.get("carrier") != output.get("carrier")
+            or bound_column.get("nullable") is not output.get("nullable")
+            or output.get("nativeType") != native_type
+            or output.get("oid") != oid_by_native_type.get(native_type_kind)
+            or not isinstance(ordinary, dict)
+            or any(output.get(name) != ordinary.get(name) for name in ("carrier", "name", "nullable"))
+            or type(output.get("nativeType")) is not dict
+            or type(output.get("oid")) is not int
+        ):
+            raise CatalogBuildError("Rust v6 Page field output differs from its exact Record Field")
+        by_id[field_id] = item
+    if set(by_id) != set(fields):
+        raise CatalogBuildError("Rust v6 Page selectable fields differ from the exact Record inventory")
+    key_field_id = key["fieldId"]
+    key_field = fields.get(key_field_id)
+    key_source_ref = key_field.get("sourceField") if isinstance(key_field, dict) else None
+    key_identity = (key_source_ref.get("module"), key_source_ref.get("element")) if isinstance(key_source_ref, dict) else (None, None)
+    key_bound_name = source_element_names.get(key_identity) if allow_field_name_binding else key_identity[1]
+    key_bound_column = bound_by_field.get(key_bound_name) if key_identity[0] == module else None
+    key_output_field = by_id.get(key_field_id, {}).get("output")
+    if (
+        not isinstance(key_field, dict) or key_identity not in source_by_field
+        or key_bound_column is None
+        or bound_tables[0].get("key") != [key_bound_column.get("logical")]
+        or not isinstance(key_output_field, dict)
+        or any(key_output.get(name) != key_output_field.get(name) for name in ("carrier", "nullable", "nativeType", "oid"))
+    ):
+        raise CatalogBuildError("Rust v6 Page key does not join the original native/source Key column")
+    continuation = page.get("continuation")
+    fixed = continuation.get("fixed") if isinstance(continuation, dict) else None
+    precondition = page.get("nativeCollationPrecondition")
+    if (
+        not isinstance(fixed, dict)
+        or fixed.get("module") != module or fixed.get("record") != record
+        or fixed.get("sourceModelSha256") != source_digest
+        or fixed.get("targetModelSha256") != source_digest
+        or fixed.get("targetId") != target_id or fixed.get("bindingDigest") != binding_digest
+        or fixed.get("keyId") != root["primaryKeyId"] or fixed.get("keyFieldId") != key_field_id
+        or fixed.get("issuedPageTemplateSha256") != page_sql.get("templateSha256")
+        or type(fixed.get("issuedProgramDigest")) is not str
+        or not re.fullmatch(r"[0-9a-f]{64}", fixed["issuedProgramDigest"])
+        or not isinstance(continuation, dict)
+        or continuation.get("profile") != "weft.generated-ordinary-page-continuation-identity/1"
+        or continuation.get("ownerCursor") is not None
+        or continuation.get("exactFullPageYieldsContinuation") is not True
+        or not isinstance(precondition, dict)
+        or precondition.get("profile") != "weft.generated-table-collation-c/1"
+        or precondition.get("required") is not True
+        or precondition.get("expected") != {"schema": "pg_catalog", "name": "C", "deterministic": True}
+    ):
+        raise CatalogBuildError("Rust v6 Page identity or physical C-collation precondition differs")
+    return True
+
+
+def _required_join_protocol_metadata(
+    row_type: type[Any],
+    root: Mapping[str, Any],
+    module: str,
+    record: str,
+    records: Mapping[tuple[str, str], type[Any]],
+) -> list[dict[str, Any]]:
+    """Link issued join cuts to original generated RequiredJoin attributes."""
+    from umf_access.dsl import RequiredJoin
+
+    catalog = root.get("requiredInnerJoins")
+    relationships = catalog.get("relationships") if isinstance(catalog, dict) else None
+    if not isinstance(relationships, dict):
+        raise CatalogBuildError("Rust v8 required Relationship catalog is malformed")
+
+    def escape(value: str) -> str:
+        return value.replace("~", "~0").replace("/", "~1")
+
+    authored: dict[str, tuple[str, RequiredJoin[Any, Any, Any]]] = {}
+    columns = getattr(row_type, "c", None)
+    if columns is None:
+        raise CatalogBuildError("stage-one Record has no generated Column namespace")
+    for attribute in dir(columns):
+        if attribute.startswith("_"):
+            continue
+        value = getattr(columns, attribute)
+        if not isinstance(value, RequiredJoin):
+            continue
+        ref = value.ref
+        identity = escape(cast(str, ref.field_module)) + "/" + escape(ref.field)
+        if identity in authored:
+            raise CatalogBuildError("stage-one RequiredJoin identity is ambiguous")
+        authored[identity] = (attribute, value)
+
+    result: list[dict[str, Any]] = []
+    for identity, (attribute, original) in authored.items():
+        disposition = relationships.get(identity)
+        if not isinstance(disposition, dict):
+            raise CatalogBuildError("stage-one RequiredJoin is missing from Rust v8 inventory")
+        admitted = disposition.get("status") != "unsupported"
+        if admitted:
+            logical = disposition.get("relationship")
+            target_ref = logical.get("target") if isinstance(logical, dict) else None
+            if not isinstance(target_ref, dict):
+                raise CatalogBuildError("Rust v8 admitted Relationship target is malformed")
+            target_identity = (target_ref.get("module"), target_ref.get("element"))
+            if (original.target.module, original.target.element, original.target.key_id) != (
+                target_ref.get("module"), target_ref.get("element"), target_ref.get("key")
+            ):
+                raise CatalogBuildError("Rust v8 Relationship target differs from stage-one RequiredJoin")
+        else:
+            target_identity = (original.target.module, original.target.element)
+        target_row = records.get(cast(tuple[str, str], target_identity))
+        if target_row is None:
+            if admitted:
+                raise CatalogBuildError("Rust v8 join target has no generated Record facade")
+            continue
+        result.append({
+            "attribute": attribute,
+            "identity": identity,
+            "targetRow": target_row.__name__,
+            "eligible": admitted,
+        })
+    return result
 
 
 def _without_missing(annotation: object) -> object:
@@ -384,15 +1209,17 @@ def resolve_configuration(
 
 
 def compile_catalog(
-    configuration: dict[str, Any], root: Path, compiler: ReadCompiler
+    configuration: dict[str, Any], root: Path, compiler: ReadCompiler, *, read_profile: str = "v4"
 ) -> dict[str, bytes]:
     with _own_destination(root, configuration.get("package")):
-        return _compile_catalog_owned(configuration, root, compiler)
+        return _compile_catalog_owned(configuration, root, compiler, read_profile=read_profile)
 
 
 def _compile_catalog_owned(
-    configuration: dict[str, Any], root: Path, compiler: ReadCompiler
+    configuration: dict[str, Any], root: Path, compiler: ReadCompiler, *, read_profile: str = "v4"
 ) -> dict[str, bytes]:
+    if read_profile not in ("v4", "v5", "v6", "v7", "v8"):
+        raise CatalogBuildError("generated read profile must be explicitly selected from v4 through v8")
     configuration, configuration_provenance = resolve_configuration(configuration, root)
     package = configuration.get("package")
     if (
@@ -421,9 +1248,16 @@ def _compile_catalog_owned(
             raise CatalogBuildError("stage-one source drift")
     modules = configuration.get("modules")
     targets = configuration.get("targets")
+    has_native_lifecycle_target = isinstance(targets, list) and any(
+        isinstance(target, dict)
+        and target.get("kind") in ("postgresql", "lakebase")
+        and isinstance(target.get("binding"), dict)
+        and isinstance(target["binding"].get("nativeLifecycle"), dict)
+        for target in targets
+    )
     if (
         not isinstance(modules, list)
-        or not modules
+        or (not modules and not has_native_lifecycle_target)
         or len(set(modules)) != len(modules)
         or not isinstance(targets, list)
         or not targets
@@ -455,6 +1289,9 @@ def _compile_catalog_owned(
         for m in models.values()
         if hasattr(m, "objects")
     }
+    generated_models, generated_read_clients = _generated_read_models(
+        targets, records, configuration.get("weft"), read_profile=read_profile
+    )
     provenance = []
     declarations = []
     names = set()
@@ -501,9 +1338,11 @@ def _compile_catalog_owned(
                     raise ReadBuildError(
                         "CATALOG_STALE: captured root differs from selected stage-one generation"
                     )
-    if (not declarations and not any(t.get("nativeActions") for t in targets)) or len(
-        declarations
-    ) > 1000:
+    if (
+        not declarations
+        and not any(t.get("nativeActions") for t in targets)
+        and not generated_read_clients
+    ) or len(declarations) > 1000:
         raise CatalogBuildError("bounded declarations required")
     lines = [
         "# Generated stage-two catalog. Regenerate; do not edit.",
@@ -576,8 +1415,11 @@ def _compile_catalog_owned(
             "snapshots",
             "engineRequests",
             "engineCompiler",
+            "deploymentBundle",
         }:
             raise CatalogBuildError("unknown target configuration member")
+        if "deploymentBundle" in target and read_profile != "v8":
+            raise CatalogBuildError("deploymentBundle is an explicit v8 build input only")
         if target.get("manifestCommands") is not None and target["kind"] != "truss":
             raise CatalogBuildError("MANIFEST_TARGET_UNSUPPORTED")
         if target["kind"] in ("truss", "ashlar"):
@@ -1399,17 +2241,28 @@ def _compile_catalog_owned(
                     "",
                 ]
             )
+    catalog_configuration = configuration
+    catalog_configuration_provenance = configuration_provenance
+    if read_profile == "v8":
+        catalog_configuration = json.loads(_json(configuration))
+        for target in catalog_configuration.get("targets", []):
+            if isinstance(target, dict):
+                target.pop("deploymentBundle", None)
+        catalog_configuration_provenance = dict(configuration_provenance)
+        catalog_configuration_provenance["configuration"] = catalog_configuration
     catalog = {
         "contract": "umf-access-catalog/0.1",
         "inputDigest": manifest["inputDigest"],
         "runtimeAbi": manifest["runtimeAbi"],
         "modules": provenance,
-        "configuration": configuration,
-        "buildProvenance": configuration_provenance,
+        "configuration": catalog_configuration,
+        "buildProvenance": catalog_configuration_provenance,
         "entries": entries,
+        "generatedReadClients": generated_read_clients,
     }
     outputs = {
         "queries.py": ("\n".join(lines) + "\n").encode(),
+        "generated_models.py": generated_models,
         "_umf/catalog.json": (_json(catalog) + "\n").encode(),
         "_umf/privileges.json": (
             _json(privilege_report(targets, entries)) + "\n"
@@ -1603,13 +2456,14 @@ def main() -> int:
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--read-profile", choices=("v4", "v5", "v6", "v7", "v8"), default="v4")
     args = parser.parse_args()
     try:
         weft = cast(ReadCompiler, importlib.import_module("weft"))
         root = args.root.resolve()
         config = program_json(_read(args.config).decode("utf-8"))
         with _own_destination(root, config.get("package")):
-            outputs = _compile_catalog_owned(config, root, weft)
+            outputs = _compile_catalog_owned(config, root, weft, read_profile=args.read_profile)
             _publish_catalog_owned(root, config["package"], outputs, check=args.check)
         print(_json({"status": "pass", "files": list(OWNED)}))
         return 0

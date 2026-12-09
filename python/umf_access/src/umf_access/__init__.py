@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Typed access runtime; capability qualification is recorded per build profile."""
 
+from pkgutil import extend_path
+
+__path__ = extend_path(__path__, __name__)
+
 from .capture import (
     CapturedDeclaration as CapturedDeclaration,
 )
