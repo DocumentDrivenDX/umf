@@ -21,13 +21,15 @@ ddx:
 
 # CONTRACT-084: Declarative medallion transform metadata (`umf.transform`)
 
-**Type:** schema/boundary contract. **Version:** `umf.transform` `0.1.0` over core `0.10.0`.
+**Type:** schema/boundary contract. **Version:** `umf.transform` `0.2.0` over core `0.10.0`
+(see [Versions](#versions) for the changes from `0.1.0`).
 **Status:** draft.
 
 ## Purpose
 
 Define a cleanroom, domain-independent UMF `0.10.0` extension (`umf.transform`) for
-declaring medallion-stage ingestion, source binding, cast/parse recipes, and
+declaring medallion-stage ingestion, source binding, model shape (base relation,
+joins, filter, grouping, materialization, foreign keys), cast/parse recipes, and
 multi-source element derivations without coupling logical UMF schemas to any
 pipeline runner, legacy TableSpec v1.0 layout, or runtime execution engine.
 
@@ -41,7 +43,7 @@ carry orthogonal metadata without altering core meanings:
 | --- | --- | --- | --- |
 | Core schema & types | `umf` core (`0.10.0`, CONTRACT-001 / CONTRACT-080) | Logical modules, records, fields, scalar families, keys, relationships, unknown-content preservation | Physical storage, pipeline stages, SQL lowering, job execution |
 | Operational table lifecycle | `umf.tables` (`0.1.0`, CONTRACT-081) | Typed table DDL, native constraints, RLS policies, seed sets, migrations, deployment receipts | Medallion ingestion staging, multi-source survivorship, batch ETL orchestration |
-| Declarative medallion transform | `umf.transform` (`0.1.0`, this contract) | Declarative stage (`raw` \| `ingested` \| `curated` \| `gold`), source format/reference, ingestion mode/rules, dependencies, output target, explicit parse/cast recipes, element derivations & survivorship | Compiling or executing Spark/Delta/SQL pipelines, storing literal credentials, display rendering |
+| Declarative medallion transform | `umf.transform` (`0.2.0`, this contract) | Declarative stage (`raw` \| `ingested` \| `curated` \| `gold`), source format/reference, ingestion mode/rules, dependencies, output target, model shape (node ID, base relation, joins, filter, grouping, column overrides, materialization, foreign keys), explicit parse/cast recipes, element source columns, expressions, derivations & survivorship, retained legacy TableSpec annotations | Compiling or executing Spark/Delta/SQL pipelines, storing literal credentials, display rendering |
 | Transform compiler & runner | `DocumentDrivenDX/umf-transform` | Compiling `umf.transform` declarations into executable jobs, resolving secret references at runtime, executing ingestion/merge/survivorship | Defining UMF metamodel semantics or mutating authored UMF source authority |
 | Interactive query compiler | `weft` | Lowering UMF-bound queries to logical plans and target SQL dialects (Truss/Ashlar) | Batch medallion ingestion, file-source landing, ETL survivorship orchestration |
 | Legacy interchange | `umf.tablespec` (`0.1.0`, CONTRACT-030) | Lossless import/edit/export of legacy monolithic and split TableSpec v1.0 documents | Canonical 0.10+ medallion transform authority |
@@ -53,33 +55,48 @@ package validates structural wire conformance and preserves unknown vocabularies
 
 ### Registration and scopes
 
-A document declares `"umf.transform": { "version": "0.1.0" }` under
+A document declares `"umf.transform": { "version": "0.2.0" }` under
 `vocabularies`. Payloads attach under `extensions["umf.transform"]` at either
 `module` scope or `element` scope, never `document` scope.
 
 ### Module-scope payload
 
 Module-scope transform metadata MUST carry `stage` and MUST NOT carry
-element-only keys (`castFormat`, `fallbackFormats`, `derivation`):
+element-only keys (`castFormat`, `fallbackFormats`, `derivation`, `sourceColumn`,
+`expression`):
 
 | Member | Required | Shape & Rules |
 | --- | --- | --- |
 | `stage` | Yes | `"raw"` \| `"ingested"` \| `"curated"` \| `"gold"`. |
-| `source` | No | `{ kind, location?, pattern?, secretReference?, delimiter?, header?, encoding?, projection? }`. `kind` is `"delimited"` \| `"parquet"` \| `"json"` \| `"jdbc"`. Credentials MUST be passed via `secretReference` (an opaque reference string or `{ provider?, scope?, key?, reference? }` object), never literal passwords, tokens, or connection secrets. |
+| `source` | No | `{ kind, location?, pattern?, secretReference?, delimiter?, header?, encoding?, projection?, relation?, orderBy?, external? }`. `kind` is `"delimited"` \| `"parquet"` \| `"json"` \| `"jdbc"`. Credentials MUST be passed via `secretReference` (an opaque reference string or `{ provider?, scope?, key?, reference? }` object), never literal passwords, tokens, or connection secrets. `relation` (nonempty string) names the landed relation the stage reads; `orderBy` (array of nonempty column names) ranks duplicate rows when a stage keeps one row per key, keeping the row with the greatest values; `external` (boolean) says whether `relation` is produced outside the declared pipeline. |
 | `ingestion` | No | `{ mode, keyFields?, exclusionRules?, postUpsertRules?, partitionBy? }`. `mode` is `"append"` \| `"overwrite"` \| `"merge"`. `keyFields` lists local field IDs or `{ module, element }` refs. |
 | `dependencies` | No | Array of module IDs or `{ module, element?, role? }` references identifying upstream dependencies. |
 | `output` | No | `{ format?, tableName?, schemaName? }` naming the declared stage output target. |
+| `nodeId` | No | Nonempty string naming the model in a compiled pipeline (for example a dbt model name). Other modules' `baseTable`, `joins[].table`, `dependencies` and `foreignKeys[].referencesTable` may name a model by `nodeId` or by `output.tableName`. Compilers derive a default when it is absent. |
+| `baseTable` | No | Nonempty string naming the upstream model the stage selects from (by `output.tableName` or `nodeId`). |
+| `baseAlias` | No | Nonempty string alias for `baseTable`, used by `joins[].on`, `where`, `groupBy` and element expressions. |
+| `joins` | No | Ordered array of `{ table, alias?, joinType?, on? }`. `table` (required) names an upstream model as `baseTable` does; `alias` is a nonempty string. `joinType` is `"INNER"` \| `"LEFT"` \| `"RIGHT"` \| `"FULL"` \| `"CROSS"`; compilers default to `"LEFT"`. `on` is a nonempty SQL boolean expression. It is REQUIRED unless `joinType` is `"CROSS"`, and MUST be absent for `"CROSS"`. UMF reads YAML 1.2, where a bare `on` key is a string; YAML 1.1 readers (for example PyYAML) read it as boolean `true`, so authors SHOULD quote the `"on"` key. |
+| `where` | No | Nonempty SQL boolean expression filtering the stage's rows. |
+| `groupBy` | No | Array of nonempty SQL expressions grouping the stage's rows. |
+| `columns` | No | Array of per-field overrides `{ name, sourceColumn?, expression?, castFormat?, fallbackFormats? }`, matched to fields by element `name`. `name` is required. The other members have the element-scope meanings below and take precedence over the matching element's own payload. |
+| `materialization` | No | Nonempty string naming how the stage output is materialized (for example `"table"`, `"view"`, `"incremental"`, `"streaming_table"`). Interpretation and defaults belong to the compiler and target. |
+| `foreignKeys` | No | Array of `{ column, referencesTable, referencesColumn, crossPipeline? }`. `column` names a field of this stage; `referencesTable` names a model as `baseTable` does; `referencesColumn` names its column. `crossPipeline` (boolean) marks a target outside the compiled pipeline, so compilers emit no referential check for it. Core `relationships` remain the authored association; this member declares a checkable reference between compiled stages. |
+| `legacyTableSpec` | No | Native TableSpec v1.0 annotations retained, uninterpreted, by a migrator: `{ domainTypes?, domainTypeDefinitions? }` with at least one member. `domainTypes` maps a column name to its native `domain_type` string; `domainTypeDefinitions` maps a domain type name to its definition object copied from the domain registry. Neither member establishes a core `semanticTypes` reference ([CONTRACT-078](CONTRACT-078-semantic-types.md)) or any validation rule. |
 
 ### Element-scope payload
 
 Element-scope transform metadata MUST carry at least one of `castFormat`,
-`fallbackFormats`, or `derivation`, and MUST NOT carry module-only keys
-(`stage`, `source`, `ingestion`, `dependencies`, `output`):
+`fallbackFormats`, `derivation`, `sourceColumn`, or `expression`, and MUST NOT
+carry module-only keys (`stage`, `source`, `ingestion`, `dependencies`,
+`output`, `nodeId`, `baseTable`, `baseAlias`, `joins`, `where`, `groupBy`,
+`columns`, `materialization`, `foreignKeys`, `legacyTableSpec`):
 
 | Member | Required | Shape & Rules |
 | --- | --- | --- |
 | `castFormat` | No | Explicit parse/cast recipe for input text-to-value conversion, either a pattern string or `{ pattern, dialect?, version?, locale?, timezone?, failurePolicy? }` (`failurePolicy`: `"reject"` \| `"null"` \| `"retain"`). |
 | `fallbackFormats` | No | Ordered array of `castFormat` recipes tried after `castFormat` according to compiler policy. |
+| `sourceColumn` | No | Nonempty string naming the column of the stage's input relation that the field is read (and cast) from, when it differs from the field name. |
+| `expression` | No | Nonempty SQL expression string computing the field; shorthand for `derivation.expression` when it is a string. When several are present, compilers use `columns[].expression` (module scope), then element `expression`, then `derivation.expression`. |
 | `derivation` | No | `{ expression?, candidates?, joinVia?, survivorship? }`. `candidates` items require `sourceRef` (field ID or `{ module, element }`) and allow optional `priority` (`integer >= 0`) and `condition`. `survivorship` requires `strategy` (`"first_non_null"` \| `"latest"` \| `"highest_priority"` \| `"coalesce"` \| `"custom"`) and allows `orderBy` and `priorityOrder`. |
 
 ### Format separation (CONTRACT-050)
@@ -101,10 +118,13 @@ unknown members explicitly rather than ignoring them silently.
 ## Error Semantics
 
 - Invalid `stage`, invalid `source.kind`, invalid `ingestion.mode`, invalid
-  `survivorship.strategy`, missing required members (`stage` on module, `kind`
-  on `source`, `mode` on `ingestion`, `sourceRef` on candidate, `strategy` on
-  `survivorship`), or mixing module and element members on the same payload MUST
-  fail structural validation.
+  `survivorship.strategy`, invalid `joins[].joinType`, missing required members
+  (`stage` on module, `kind` on `source`, `mode` on `ingestion`, `sourceRef` on
+  candidate, `strategy` on `survivorship`, `table` on a join, `name` on a
+  `columns` entry, `column`/`referencesTable`/`referencesColumn` on a foreign
+  key), a join other than `"CROSS"` without a nonempty `on`, a `"CROSS"` join
+  with `on`, or mixing module and element members on the same payload MUST fail
+  structural validation.
 - Placing `umf.transform` at `document` scope MUST fail `EXTENSION_SCOPE`
   validation. Binding `module`-shape payloads exclusively to `module` scope and
   `element`-shape payloads exclusively to `element` scope is enforced by
@@ -112,6 +132,21 @@ unknown members explicitly rather than ignoring them silently.
   both shapes under `scopes: ["module", "element"]`).
 - Unregistered `umf.transform` vocabularies or mismatched versions fail normal
   registry validation without modifying source documents.
+
+## Versions
+
+`0.2.0` adds optional members only: module-scope `nodeId`, `baseTable`,
+`baseAlias`, `joins`, `where`, `groupBy`, `columns`, `materialization`,
+`foreignKeys` and `legacyTableSpec`; `source.relation`, `source.orderBy` and
+`source.external`; element-scope `sourceColumn` and `expression`, which also
+satisfy the element payload's "at least one member" rule. Apart from
+`legacyTableSpec`, which `umf-transform migrate-tablespec` writes, these are the
+members the `umf-transform` compiler already read through `additionalProperties`
+under `0.1.0`. A `0.1.0` payload validates unchanged under `0.2.0` unless it used one
+of these names with a different shape, or placed one at the other scope.
+Package version selection is exact (CONTRACT-001): a document must declare
+`0.2.0` to have these members checked, and a document that still declares
+`0.1.0` needs the `0.1.0` package registered.
 
 ## Examples
 
@@ -141,6 +176,37 @@ Module-level raw ingestion declaration:
     "tableName": "orders"
   }
 }
+```
+
+Module-level gold model shape:
+
+```json
+{
+  "stage": "gold",
+  "nodeId": "gold_customer_orders",
+  "output": { "tableName": "customer_orders" },
+  "baseTable": "customers",
+  "baseAlias": "c",
+  "joins": [
+    { "table": "orders", "alias": "o", "joinType": "LEFT", "on": "c.customer_id = o.customer_id" }
+  ],
+  "where": "c.active",
+  "groupBy": ["c.customer_id"],
+  "materialization": "view",
+  "foreignKeys": [
+    { "column": "customer_id", "referencesTable": "customers", "referencesColumn": "customer_id" }
+  ]
+}
+```
+
+Element-level source column and expression:
+
+```json
+{ "sourceColumn": "ORDER_TOTAL" }
+```
+
+```json
+{ "expression": "COUNT(o.order_id)" }
 ```
 
 Element-level parse recipe and survivorship derivation:

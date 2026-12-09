@@ -1,12 +1,12 @@
 {
   "id": "umf.transform",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "coreVersion": "0.10.0",
-  "description": "Declarative medallion stage, source, ingestion, cast/parse, and element derivation metadata over UMF core 0.10.0; compilation and execution belong to umf-transform.",
+  "description": "Declarative medallion stage, source, ingestion, model shape (base relation, joins, filters, grouping, materialization, foreign keys), cast/parse, and element derivation metadata over UMF core 0.10.0; compilation and execution belong to umf-transform.",
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "urn:umf:transform:0.1.0",
-    "title": "UMF declarative medallion transform extension 0.1.0",
+    "$id": "urn:umf:transform:0.2.0",
+    "title": "UMF declarative medallion transform extension 0.2.0",
     "oneOf": [
       {
         "$ref": "#/$defs/moduleTransform"
@@ -37,6 +37,16 @@
               "required": [
                 "derivation"
               ]
+            },
+            {
+              "required": [
+                "sourceColumn"
+              ]
+            },
+            {
+              "required": [
+                "expression"
+              ]
             }
           ]
         },
@@ -63,6 +73,54 @@
           },
           "output": {
             "$ref": "#/$defs/outputSpec"
+          },
+          "nodeId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "baseTable": {
+            "type": "string",
+            "minLength": 1
+          },
+          "baseAlias": {
+            "type": "string",
+            "minLength": 1
+          },
+          "joins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/joinSpec"
+            }
+          },
+          "where": {
+            "type": "string",
+            "minLength": 1
+          },
+          "groupBy": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/columnOverride"
+            }
+          },
+          "materialization": {
+            "type": "string",
+            "minLength": 1
+          },
+          "foreignKeys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/foreignKeySpec"
+            }
+          },
+          "legacyTableSpec": {
+            "$ref": "#/$defs/legacyTableSpec"
           }
         },
         "additionalProperties": true
@@ -95,6 +153,56 @@
               "required": [
                 "output"
               ]
+            },
+            {
+              "required": [
+                "nodeId"
+              ]
+            },
+            {
+              "required": [
+                "baseTable"
+              ]
+            },
+            {
+              "required": [
+                "baseAlias"
+              ]
+            },
+            {
+              "required": [
+                "joins"
+              ]
+            },
+            {
+              "required": [
+                "where"
+              ]
+            },
+            {
+              "required": [
+                "groupBy"
+              ]
+            },
+            {
+              "required": [
+                "columns"
+              ]
+            },
+            {
+              "required": [
+                "materialization"
+              ]
+            },
+            {
+              "required": [
+                "foreignKeys"
+              ]
+            },
+            {
+              "required": [
+                "legacyTableSpec"
+              ]
             }
           ]
         },
@@ -113,6 +221,16 @@
             "required": [
               "derivation"
             ]
+          },
+          {
+            "required": [
+              "sourceColumn"
+            ]
+          },
+          {
+            "required": [
+              "expression"
+            ]
           }
         ],
         "properties": {
@@ -127,6 +245,14 @@
           },
           "derivation": {
             "$ref": "#/$defs/derivationSpec"
+          },
+          "sourceColumn": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expression": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "additionalProperties": true
@@ -210,6 +336,20 @@
                 }
               ]
             }
+          },
+          "relation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "orderBy": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "external": {
+            "type": "boolean"
           }
         },
         "additionalProperties": true
@@ -345,6 +485,144 @@
           "schemaName": {
             "type": "string",
             "minLength": 1
+          }
+        },
+        "additionalProperties": true
+      },
+      "joinSpec": {
+        "type": "object",
+        "required": [
+          "table"
+        ],
+        "properties": {
+          "table": {
+            "type": "string",
+            "minLength": 1
+          },
+          "alias": {
+            "type": "string",
+            "minLength": 1
+          },
+          "joinType": {
+            "enum": [
+              "INNER",
+              "LEFT",
+              "RIGHT",
+              "FULL",
+              "CROSS"
+            ]
+          },
+          "on": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "if": {
+          "required": [
+            "joinType"
+          ],
+          "properties": {
+            "joinType": {
+              "const": "CROSS"
+            }
+          }
+        },
+        "then": {
+          "not": {
+            "required": [
+              "on"
+            ]
+          }
+        },
+        "else": {
+          "required": [
+            "on"
+          ]
+        },
+        "additionalProperties": true
+      },
+      "columnOverride": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sourceColumn": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expression": {
+            "type": "string",
+            "minLength": 1
+          },
+          "castFormat": {
+            "$ref": "#/$defs/castFormatSpec"
+          },
+          "fallbackFormats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/castFormatSpec"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "foreignKeySpec": {
+        "type": "object",
+        "required": [
+          "column",
+          "referencesTable",
+          "referencesColumn"
+        ],
+        "properties": {
+          "column": {
+            "type": "string",
+            "minLength": 1
+          },
+          "referencesTable": {
+            "type": "string",
+            "minLength": 1
+          },
+          "referencesColumn": {
+            "type": "string",
+            "minLength": 1
+          },
+          "crossPipeline": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": true
+      },
+      "legacyTableSpec": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "domainTypes": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "domainTypeDefinitions": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1
+            },
+            "additionalProperties": {
+              "type": "object"
+            }
           }
         },
         "additionalProperties": true
