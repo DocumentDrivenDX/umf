@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:umf:actions:merge:1",
+  "title": "UMF Action Monotonic Merge Rules (CONTRACT-917)",
+  "type": "object",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "mergeRule": {
+      "enum": ["add_only", "non_decreasing"]
+    },
+    "fieldMergeDecl": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "merge"],
+          "properties": {
+            "type": { "const": "text_set" },
+            "index": { "type": "boolean" },
+            "merge": { "const": "add_only" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["type", "merge"],
+          "properties": {
+            "type": { "enum": ["int", "integer", "float", "number", "timestamp"] },
+            "index": { "type": "boolean" },
+            "merge": { "const": "non_decreasing" }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "mergeRejection": {
+      "type": "object",
+      "required": ["status", "code", "replayed"],
+      "properties": {
+        "status": { "const": "rejected" },
+        "code": { "const": "merge_violation" },
+        "effect": { "$ref": "#/$defs/id" },
+        "index": { "type": "integer", "minimum": 0 },
+        "replayed": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    }
+  }
+}
