@@ -7,6 +7,7 @@ pub mod saga;
 pub mod single_set;
 pub mod selectors;
 pub mod bulk;
+pub mod ir;
 pub mod tx_v2;
 
 use std::collections::{BTreeMap, BTreeSet};

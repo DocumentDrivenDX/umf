@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Portable validation and admission rules for `umf.actions.tx/2` (CONTRACT-911),
-//! `umf.actions.sets/1` (CONTRACT-912), and `umf.actions.emit/1` (CONTRACT-913).
+//! `umf.actions.sets/1` (CONTRACT-912), `umf.actions.emit/1` (CONTRACT-913),
+//! `umf.actions.insert/1`, `umf.actions.read/1`, `umf.actions.patch/1`,
+//! and `umf.actions.merge/1`.
 
 use std::collections::BTreeSet;
 
@@ -8,6 +10,21 @@ use sha2::{Digest, Sha256};
 use umf_core::{EngineError, Utf16, Value};
 
 use crate::value::{array_items, member, object_members, string_member};
+
+/// Transactional action execution protocol v2.
+pub const PROFILE_TX_V2: &str = "umf.actions.tx/2";
+/// Set-selecting action effects (`set`, `delete`, `assert`).
+pub const PROFILE_SETS_V1: &str = "umf.actions.sets/1";
+/// Transactional outbox publication effect (`emit`).
+pub const PROFILE_EMIT_V1: &str = "umf.actions.emit/1";
+/// Batch insert effect (`insert`).
+pub const PROFILE_INSERT_V1: &str = "umf.actions.insert/1";
+/// Bounded query and declared read effects (`select`, `read`).
+pub const PROFILE_READ_V1: &str = "umf.actions.read/1";
+/// In-place JSON document field patch effect (`patch`).
+pub const PROFILE_PATCH_V1: &str = "umf.actions.patch/1";
+/// Monotonic field merge rules (`add_only`, `non_decreasing`, `override_merge`).
+pub const PROFILE_MERGE_V1: &str = "umf.actions.merge/1";
 
 /// Isolation level declared by an executor or required by an action.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -239,21 +256,36 @@ pub fn check_horizon(
     Ok(())
 }
 
-/// Validate capability admission for an action against an executor (`CONTRACT-911` / `912` / `913`).
+/// Validate capability admission for an action against an executor (`CONTRACT-911` / `912` / `913`
+/// and extended portable action profiles).
 pub fn check_executor_admission(
     executor: &ExecutorCapabilities,
     action: &ActionRequirements,
 ) -> Result<(), EngineError> {
-    if action.profiles.contains("umf.actions.sets/1")
-        && !action.profiles.contains("umf.actions.tx/2")
-    {
+    for ext_profile in [
+        PROFILE_SETS_V1,
+        PROFILE_EMIT_V1,
+        PROFILE_INSERT_V1,
+        PROFILE_READ_V1,
+        PROFILE_PATCH_V1,
+        PROFILE_MERGE_V1,
+    ] {
+        if action.profiles.contains(ext_profile) && !action.profiles.contains(PROFILE_TX_V2) {
+            return Err(err(
+                "TX2_ADMISSION_REFUSED",
+                "/profiles",
+                &format!("{ext_profile} requires {PROFILE_TX_V2}"),
+            ));
+        }
+    }
+    if action.profiles.contains(PROFILE_READ_V1) && !action.profiles.contains(PROFILE_SETS_V1) {
         return Err(err(
             "TX2_ADMISSION_REFUSED",
             "/profiles",
-            "umf.actions.sets/1 requires umf.actions.tx/2",
+            "umf.actions.read/1 requires umf.actions.sets/1",
         ));
     }
-    if (action.uses_emit || action.profiles.contains("umf.actions.emit/1"))
+    if (action.uses_emit || action.profiles.contains(PROFILE_EMIT_V1))
         && action.caller_key != CallerKeyPolicy::Required
     {
         return Err(err(
@@ -262,7 +294,7 @@ pub fn check_executor_admission(
             "emit effects require a caller key",
         ));
     }
-    if (action.uses_emit || action.profiles.contains("umf.actions.emit/1"))
+    if (action.uses_emit || action.profiles.contains(PROFILE_EMIT_V1))
         && !executor.capabilities.contains("transactional_emit")
     {
         return Err(err(
@@ -456,11 +488,158 @@ fn validate_predicate_structure(pred: &Value, path: &str, depth: usize) -> Resul
             }
             Ok(())
         }
+        "not" => validate_predicate_structure(arg, &format!("{path}/not"), depth + 1),
+        "is_null" | "not_null" => {
+            let Some(field) = arg.as_str_utf8() else {
+                return Err(err(
+                    "SETS_PREDICATE_SYNTAX",
+                    path,
+                    "null predicate requires a field name string",
+                ));
+            };
+            if !is_valid_id(&field) {
+                return Err(err("SETS_PREDICATE_SYNTAX", path, "invalid field identifier"));
+            }
+            Ok(())
+        }
+        "exists" => {
+            let Some(entries) = object_members(arg) else {
+                return Err(err(
+                    "SETS_PREDICATE_SYNTAX",
+                    &format!("{path}/exists"),
+                    "exists requires a lookup object with in and match",
+                ));
+            };
+            let mut has_in = false;
+            let mut has_match = false;
+            for (k, v) in entries {
+                let key = k
+                    .to_utf8()
+                    .map_err(|_| err("SETS_PREDICATE_SYNTAX", path, "invalid exists key"))?;
+                match key.as_str() {
+                    "in" => {
+                        let Some(record) = v.as_str_utf8() else {
+                            return Err(err(
+                                "SETS_PREDICATE_SYNTAX",
+                                &format!("{path}/exists/in"),
+                                "exists.in must be a record identifier string",
+                            ));
+                        };
+                        if !is_valid_id(&record) {
+                            return Err(err(
+                                "SETS_PREDICATE_SYNTAX",
+                                &format!("{path}/exists/in"),
+                                "invalid record identifier in exists.in",
+                            ));
+                        }
+                        has_in = true;
+                    }
+                    "match" => {
+                        let Some(match_entries) = object_members(v) else {
+                            return Err(err(
+                                "SETS_PREDICATE_SYNTAX",
+                                &format!("{path}/exists/match"),
+                                "exists.match must be a non-empty object",
+                            ));
+                        };
+                        if match_entries.is_empty() {
+                            return Err(err(
+                                "SETS_PREDICATE_SYNTAX",
+                                &format!("{path}/exists/match"),
+                                "exists.match must be non-empty",
+                            ));
+                        }
+                        for (mk, _) in match_entries {
+                            let mkey = mk.to_utf8().map_err(|_| {
+                                err(
+                                    "SETS_PREDICATE_SYNTAX",
+                                    &format!("{path}/exists/match"),
+                                    "invalid field name in exists.match",
+                                )
+                            })?;
+                            if !is_valid_id(&mkey) {
+                                return Err(err(
+                                    "SETS_PREDICATE_SYNTAX",
+                                    &format!("{path}/exists/match"),
+                                    "invalid field identifier in exists.match",
+                                ));
+                            }
+                        }
+                        has_match = true;
+                    }
+                    "where" => {
+                        validate_predicate_structure(
+                            v,
+                            &format!("{path}/exists/where"),
+                            depth + 1,
+                        )?;
+                    }
+                    other => {
+                        return Err(err(
+                            "SETS_PREDICATE_SYNTAX",
+                            &format!("{path}/exists"),
+                            &format!("unsupported key {other} in exists lookup"),
+                        ));
+                    }
+                }
+            }
+            if !has_in {
+                return Err(err(
+                    "SETS_PREDICATE_SYNTAX",
+                    &format!("{path}/exists"),
+                    "exists requires in record identifier",
+                ));
+            }
+            if !has_match {
+                return Err(err(
+                    "SETS_PREDICATE_SYNTAX",
+                    &format!("{path}/exists"),
+                    "exists requires a non-empty match map",
+                ));
+            }
+            Ok(())
+        }
         _ => Err(err(
             "SETS_PREDICATE_SYNTAX",
             path,
             &format!("unsupported predicate operator {op}"),
         )),
+    }
+}
+
+fn collect_predicate_fields(pred: &Value, fields: &mut BTreeSet<String>) -> bool {
+    let Some(members) = object_members(pred) else {
+        return false;
+    };
+    if members.len() != 1 {
+        return false;
+    }
+    let Ok(op) = members[0].0.to_utf8() else {
+        return false;
+    };
+    let arg = &members[0].1;
+    match op.as_str() {
+        "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "contains" | "in" => {
+            let Some(field) = array_items(arg).and_then(|p| p.first()).and_then(|v| v.as_str_utf8())
+            else {
+                return false;
+            };
+            fields.insert(field);
+            true
+        }
+        "is_null" | "not_null" => {
+            let Some(field) = arg.as_str_utf8() else {
+                return false;
+            };
+            fields.insert(field);
+            true
+        }
+        "not" => collect_predicate_fields(arg, fields),
+        "and" | "or" => array_items(arg)
+            .is_some_and(|terms| terms.iter().all(|t| collect_predicate_fields(t, fields))),
+        // Cross-record exists cannot be satisfied by a single-table covering index alone.
+        "exists" => false,
+        _ => false,
     }
 }
 
@@ -503,6 +682,77 @@ pub fn validate_sets_where(
     Ok(())
 }
 
+fn validate_expect_block(
+    expect: &Value,
+    on_limit: &str,
+    limit: Option<i64>,
+    code: &str,
+    path: &str,
+) -> Result<(), EngineError> {
+    let Some(entries) = object_members(expect) else {
+        return Err(err(code, &format!("{path}/expect"), "expect must be an object"));
+    };
+    for (k, _) in entries {
+        let key = k
+            .to_utf8()
+            .map_err(|_| err(code, &format!("{path}/expect"), "invalid expect key"))?;
+        if !matches!(key.as_str(), "min" | "max" | "on_unmet") {
+            return Err(err(
+                code,
+                &format!("{path}/expect"),
+                &format!("unsupported expect property {key}"),
+            ));
+        }
+    }
+    if let Some(on_unmet) = member(expect, "on_unmet") {
+        let Some(mode) = on_unmet.as_str_utf8() else {
+            return Err(err(
+                code,
+                &format!("{path}/expect/on_unmet"),
+                "expect.on_unmet must be reject or report",
+            ));
+        };
+        if mode != "reject" && mode != "report" {
+            return Err(err(
+                code,
+                &format!("{path}/expect/on_unmet"),
+                "expect.on_unmet must be reject or report",
+            ));
+        }
+    }
+    let min = member(expect, "min").map(value_int);
+    let max = member(expect, "max").map(value_int);
+    if min.is_none() && max.is_none() {
+        return Err(err(code, path, "expect must set min, max, or both"));
+    }
+    let min_val = match min {
+        Some(Some(n)) if n >= 0 => Some(n),
+        Some(_) => return Err(err(code, path, "expect.min must be a non-negative integer")),
+        None => None,
+    };
+    let max_val = match max {
+        Some(Some(n)) if n >= 0 => Some(n),
+        Some(_) => return Err(err(code, path, "expect.max must be a non-negative integer")),
+        None => None,
+    };
+    if let (Some(lo), Some(hi)) = (min_val, max_val) {
+        if lo > hi {
+            return Err(err(code, path, "expect.min must not exceed expect.max"));
+        }
+    }
+    if on_limit == "step" {
+        let cap = limit.unwrap_or(0);
+        if min_val.is_some_and(|n| n > cap) || max_val.is_some_and(|n| n > cap) {
+            return Err(err(
+                code,
+                path,
+                "on_limit: step requires expect bounds to be at most limit",
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Validate a `sets/1` effect (`set`, `delete`, or `assert`) against `CONTRACT-912`.
 pub fn validate_sets_effect(
     effect: &Value,
@@ -514,6 +764,23 @@ pub fn validate_sets_effect(
         .ok_or_else(|| err("SETS_EFFECT_INVALID", path, "effect missing kind"))?;
     if !matches!(kind.as_str(), "set" | "delete" | "assert") {
         return Err(err("SETS_EFFECT_INVALID", path, "unsupported sets/1 effect kind"));
+    }
+
+    if let Some(ov) = member(effect, "override_merge") {
+        if kind != "set" {
+            return Err(err(
+                "SETS_EFFECT_INVALID",
+                &format!("{path}/override_merge"),
+                "override_merge is only valid on set effects",
+            ));
+        }
+        if !matches!(ov, Value::Bool(_)) {
+            return Err(err(
+                "SETS_EFFECT_INVALID",
+                &format!("{path}/override_merge"),
+                "override_merge must be a boolean",
+            ));
+        }
     }
 
     let has_key = member(effect, "key").is_some();
@@ -571,36 +838,7 @@ pub fn validate_sets_effect(
     }
 
     if let Some(expect) = member(effect, "expect") {
-        let min = member(expect, "min").map(value_int);
-        let max = member(expect, "max").map(value_int);
-        if min.is_none() && max.is_none() {
-            return Err(err("SETS_EFFECT_INVALID", path, "expect must set min, max, or both"));
-        }
-        let min_val = match min {
-            Some(Some(n)) if n >= 0 => Some(n),
-            Some(_) => return Err(err("SETS_EFFECT_INVALID", path, "expect.min must be a non-negative integer")),
-            None => None,
-        };
-        let max_val = match max {
-            Some(Some(n)) if n >= 0 => Some(n),
-            Some(_) => return Err(err("SETS_EFFECT_INVALID", path, "expect.max must be a non-negative integer")),
-            None => None,
-        };
-        if let (Some(lo), Some(hi)) = (min_val, max_val) {
-            if lo > hi {
-                return Err(err("SETS_EFFECT_INVALID", path, "expect.min must not exceed expect.max"));
-            }
-        }
-        if on_limit == "step" {
-            let cap = limit.unwrap_or(0);
-            if min_val.is_some_and(|n| n > cap) || max_val.is_some_and(|n| n > cap) {
-                return Err(err(
-                    "SETS_EFFECT_INVALID",
-                    path,
-                    "on_limit: step requires expect bounds to be at most limit",
-                ));
-            }
-        }
+        validate_expect_block(expect, &on_limit, limit, "SETS_EFFECT_INVALID", path)?;
     }
 
     Ok(())
@@ -657,6 +895,743 @@ pub fn validate_emit_effect(
         }
     }
     Ok(())
+}
+
+/// Validate a batch `insert` effect against `umf.actions.insert/1`.
+pub fn validate_insert_effect(
+    effect: &Value,
+    allow_merge: bool,
+    path: &str,
+) -> Result<(), EngineError> {
+    if string_member(effect, "kind").and_then(|s| s.to_utf8().ok()).as_deref() != Some("insert") {
+        return Err(err("INSERT_EFFECT_INVALID", path, "expected kind insert"));
+    }
+    let record = string_member(effect, "record")
+        .and_then(|s| s.to_utf8().ok())
+        .ok_or_else(|| err("INSERT_EFFECT_INVALID", &format!("{path}/record"), "insert missing record"))?;
+    if !is_valid_id(&record) {
+        return Err(err(
+            "INSERT_EFFECT_INVALID",
+            &format!("{path}/record"),
+            "insert record must be a valid identifier",
+        ));
+    }
+    let Some(rows) = member(effect, "rows").and_then(array_items) else {
+        return Err(err(
+            "INSERT_EFFECT_INVALID",
+            &format!("{path}/rows"),
+            "insert rows must be a non-empty array",
+        ));
+    };
+    if rows.is_empty() || rows.len() > 1000 {
+        return Err(err(
+            "INSERT_EFFECT_INVALID",
+            &format!("{path}/rows"),
+            "insert rows must contain between 1 and 1000 objects",
+        ));
+    }
+    for (idx, row) in rows.iter().enumerate() {
+        let Some(entries) = object_members(row) else {
+            return Err(err(
+                "INSERT_EFFECT_INVALID",
+                &format!("{path}/rows/{idx}"),
+                "each insert row must be a non-empty object",
+            ));
+        };
+        if entries.is_empty() {
+            return Err(err(
+                "INSERT_EFFECT_INVALID",
+                &format!("{path}/rows/{idx}"),
+                "insert row must not be empty",
+            ));
+        }
+        for (k, _) in entries {
+            let key = k.to_utf8().map_err(|_| {
+                err(
+                    "INSERT_EFFECT_INVALID",
+                    &format!("{path}/rows/{idx}"),
+                    "invalid field name in insert row",
+                )
+            })?;
+            if !is_valid_id(&key) {
+                return Err(err(
+                    "INSERT_EFFECT_INVALID",
+                    &format!("{path}/rows/{idx}"),
+                    "insert row field names must be valid identifiers",
+                ));
+            }
+        }
+    }
+    if let Some(on_conflict) = member(effect, "on_conflict") {
+        let Some(mode) = on_conflict.as_str_utf8() else {
+            return Err(err(
+                "INSERT_EFFECT_INVALID",
+                &format!("{path}/on_conflict"),
+                "on_conflict must be reject, skip, update, or merge",
+            ));
+        };
+        match mode.as_str() {
+            "reject" | "skip" | "update" => {}
+            "merge" => {
+                if !allow_merge {
+                    return Err(err(
+                        "INSERT_MERGE_NOT_ALLOWED",
+                        &format!("{path}/on_conflict"),
+                        "on_conflict: merge requires umf.actions.merge/1",
+                    ));
+                }
+            }
+            _ => {
+                return Err(err(
+                    "INSERT_EFFECT_INVALID",
+                    &format!("{path}/on_conflict"),
+                    "on_conflict must be reject, skip, update, or merge",
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Validate a bounded `select` effect against `umf.actions.read/1`.
+pub fn validate_select_effect(
+    effect: &Value,
+    indexed_fields: &BTreeSet<String>,
+    path: &str,
+) -> Result<(), EngineError> {
+    if string_member(effect, "kind").and_then(|s| s.to_utf8().ok()).as_deref() != Some("select") {
+        return Err(err("READ_EFFECT_INVALID", path, "expected kind select"));
+    }
+    let record = string_member(effect, "record")
+        .and_then(|s| s.to_utf8().ok())
+        .ok_or_else(|| err("READ_EFFECT_INVALID", &format!("{path}/record"), "select missing record"))?;
+    if !is_valid_id(&record) {
+        return Err(err(
+            "READ_EFFECT_INVALID",
+            &format!("{path}/record"),
+            "select record must be a valid identifier",
+        ));
+    }
+    let limit = member(effect, "limit")
+        .and_then(value_int)
+        .ok_or_else(|| err("READ_EFFECT_INVALID", &format!("{path}/limit"), "select requires an integer limit"))?;
+    if !(1..=1000).contains(&limit) {
+        return Err(err(
+            "READ_EFFECT_INVALID",
+            &format!("{path}/limit"),
+            "select limit must be between 1 and 1000",
+        ));
+    }
+
+    let mut selected_fields: Vec<String> = Vec::new();
+    if let Some(fields_val) = member(effect, "fields") {
+        let Some(items) = array_items(fields_val) else {
+            return Err(err(
+                "READ_EFFECT_INVALID",
+                &format!("{path}/fields"),
+                "select fields must be an array of field identifiers",
+            ));
+        };
+        for item in items {
+            let Some(name) = item.as_str_utf8() else {
+                return Err(err(
+                    "READ_EFFECT_INVALID",
+                    &format!("{path}/fields"),
+                    "select field entry must be a string",
+                ));
+            };
+            if !is_valid_id(&name) {
+                return Err(err(
+                    "READ_EFFECT_INVALID",
+                    &format!("{path}/fields"),
+                    "select field name must be a valid identifier",
+                ));
+            }
+            selected_fields.push(name);
+        }
+    }
+
+    let mut aggregate_aliases: Vec<String> = Vec::new();
+    let mut aggregate_referenced_fields: BTreeSet<String> = BTreeSet::new();
+    if let Some(agg_val) = member(effect, "aggregate") {
+        let Some(entries) = object_members(agg_val) else {
+            return Err(err(
+                "READ_EFFECT_INVALID",
+                &format!("{path}/aggregate"),
+                "select aggregate must be an object",
+            ));
+        };
+        for (k, v) in entries {
+            let alias = k.to_utf8().map_err(|_| {
+                err("READ_EFFECT_INVALID", &format!("{path}/aggregate"), "invalid aggregate alias")
+            })?;
+            if !is_valid_id(&alias) {
+                return Err(err(
+                    "READ_EFFECT_INVALID",
+                    &format!("{path}/aggregate"),
+                    "aggregate alias must be a valid identifier",
+                ));
+            }
+            if v.as_str_utf8().as_deref() == Some("count") {
+                aggregate_aliases.push(alias);
+                continue;
+            }
+            let Some(spec_entries) = object_members(v) else {
+                return Err(err(
+                    "READ_EFFECT_INVALID",
+                    &format!("{path}/aggregate/{alias}"),
+                    "aggregate spec must be \"count\" or a single-operator object",
+                ));
+            };
+            if spec_entries.len() != 1 {
+                return Err(err(
+                    "READ_EFFECT_INVALID",
+                    &format!("{path}/aggregate/{alias}"),
+                    "aggregate spec object must have exactly one operator",
+                ));
+            }
+            let op = spec_entries[0].0.to_utf8().map_err(|_| {
+                err(
+                    "READ_EFFECT_INVALID",
+                    &format!("{path}/aggregate/{alias}"),
+                    "invalid aggregate operator",
+                )
+            })?;
+            let arg = &spec_entries[0].1;
+            match op.as_str() {
+                "sum" | "avg" | "min" | "max" => {
+                    let Some(field) = arg.as_str_utf8() else {
+                        return Err(err(
+                            "READ_EFFECT_INVALID",
+                            &format!("{path}/aggregate/{alias}"),
+                            "aggregate operator requires a field identifier string",
+                        ));
+                    };
+                    if !is_valid_id(&field) {
+                        return Err(err(
+                            "READ_EFFECT_INVALID",
+                            &format!("{path}/aggregate/{alias}"),
+                            "invalid field identifier in aggregate",
+                        ));
+                    }
+                    aggregate_referenced_fields.insert(field);
+                }
+                "percentile" => {
+                    let Some(pair) = array_items(arg) else {
+                        return Err(err(
+                            "READ_EFFECT_INVALID",
+                            &format!("{path}/aggregate/{alias}"),
+                            "percentile requires [field, quantile]",
+                        ));
+                    };
+                    if pair.len() != 2 {
+                        return Err(err(
+                            "READ_EFFECT_INVALID",
+                            &format!("{path}/aggregate/{alias}"),
+                            "percentile requires [field, quantile]",
+                        ));
+                    }
+                    let Some(field) = pair[0].as_str_utf8() else {
+                        return Err(err(
+                            "READ_EFFECT_INVALID",
+                            &format!("{path}/aggregate/{alias}"),
+                            "percentile field must be a string",
+                        ));
+                    };
+                    if !is_valid_id(&field) {
+                        return Err(err(
+                            "READ_EFFECT_INVALID",
+                            &format!("{path}/aggregate/{alias}"),
+                            "invalid field identifier in percentile",
+                        ));
+                    }
+                    let valid_q = matches!(
+                        pair[1],
+                        Value::Number(q) if q.is_finite() && (0.0..=1.0).contains(&q)
+                    );
+                    if !valid_q {
+                        return Err(err(
+                            "READ_EFFECT_INVALID",
+                            &format!("{path}/aggregate/{alias}"),
+                            "percentile quantile must be a number in 0.0..=1.0",
+                        ));
+                    }
+                    aggregate_referenced_fields.insert(field);
+                }
+                other => {
+                    return Err(err(
+                        "READ_EFFECT_INVALID",
+                        &format!("{path}/aggregate/{alias}"),
+                        &format!("unsupported aggregate operator {other}"),
+                    ));
+                }
+            }
+            aggregate_aliases.push(alias);
+        }
+    }
+
+    let mut group_by_fields: Vec<String> = Vec::new();
+    if let Some(group_val) = member(effect, "group_by") {
+        let Some(items) = array_items(group_val) else {
+            return Err(err(
+                "READ_EFFECT_INVALID",
+                &format!("{path}/group_by"),
+                "group_by must be an array of field identifiers",
+            ));
+        };
+        for item in items {
+            let Some(name) = item.as_str_utf8() else {
+                return Err(err(
+                    "READ_EFFECT_INVALID",
+                    &format!("{path}/group_by"),
+                    "group_by entry must be a string",
+                ));
+            };
+            if !is_valid_id(&name) {
+                return Err(err(
+                    "READ_EFFECT_INVALID",
+                    &format!("{path}/group_by"),
+                    "group_by field name must be a valid identifier",
+                ));
+            }
+            group_by_fields.push(name);
+        }
+    }
+
+    let has_fields = !selected_fields.is_empty();
+    let has_aggregate = !aggregate_aliases.is_empty();
+    if has_fields == has_aggregate {
+        return Err(err(
+            "READ_EFFECT_INVALID",
+            path,
+            "select must specify non-empty fields or non-empty aggregate, not both",
+        ));
+    }
+    if has_fields && !group_by_fields.is_empty() {
+        return Err(err(
+            "READ_EFFECT_INVALID",
+            &format!("{path}/group_by"),
+            "group_by is only valid with aggregate",
+        ));
+    }
+
+    let output_names: BTreeSet<String> = if has_fields {
+        selected_fields.iter().cloned().collect()
+    } else {
+        group_by_fields
+            .iter()
+            .cloned()
+            .chain(aggregate_aliases.iter().cloned())
+            .collect()
+    };
+
+    if let Some(order_val) = member(effect, "order_by") {
+        let Some(items) = array_items(order_val) else {
+            return Err(err(
+                "READ_EFFECT_INVALID",
+                &format!("{path}/order_by"),
+                "order_by must be an array of {field, desc?} objects",
+            ));
+        };
+        for (idx, item) in items.iter().enumerate() {
+            let Some(field) = string_member(item, "field").and_then(|s| s.to_utf8().ok()) else {
+                return Err(err(
+                    "READ_EFFECT_INVALID",
+                    &format!("{path}/order_by/{idx}"),
+                    "order_by entry missing field",
+                ));
+            };
+            if !output_names.contains(&field) {
+                return Err(err(
+                    "READ_EFFECT_INVALID",
+                    &format!("{path}/order_by/{idx}"),
+                    "order_by field must appear in select output",
+                ));
+            }
+            if let Some(desc) = member(item, "desc") {
+                if !matches!(desc, Value::Bool(_)) {
+                    return Err(err(
+                        "READ_EFFECT_INVALID",
+                        &format!("{path}/order_by/{idx}/desc"),
+                        "order_by.desc must be a boolean",
+                    ));
+                }
+            }
+        }
+    }
+
+    if let Some(where_pred) = member(effect, "where") {
+        validate_predicate_structure(where_pred, &format!("{path}/where"), 0)?;
+        if !has_top_level_indexed_access(where_pred, indexed_fields) {
+            if has_fields {
+                return Err(err(
+                    "SETS_INDEX_REQUIRED",
+                    &format!("{path}/where"),
+                    "select where must contain a top-level conjunctive eq, in, or contains term on a key or indexed field",
+                ));
+            }
+            let mut read_cols: BTreeSet<String> = group_by_fields
+                .iter()
+                .cloned()
+                .chain(aggregate_referenced_fields.iter().cloned())
+                .collect();
+            let covered = collect_predicate_fields(where_pred, &mut read_cols)
+                && read_cols.iter().all(|c| indexed_fields.contains(c));
+            if !covered {
+                return Err(err(
+                    "SETS_INDEX_REQUIRED",
+                    &format!("{path}/where"),
+                    "aggregate select without indexed access term must be covered by indexed fields",
+                ));
+            }
+        }
+    } else if has_fields {
+        return Err(err(
+            "SETS_INDEX_REQUIRED",
+            path,
+            "row-returning select requires a where predicate with indexed access",
+        ));
+    } else {
+        let covered = group_by_fields
+            .iter()
+            .chain(aggregate_referenced_fields.iter())
+            .all(|c| indexed_fields.contains(c));
+        if !covered {
+            return Err(err(
+                "SETS_INDEX_REQUIRED",
+                path,
+                "aggregate select without where must only reference indexed fields",
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+/// Validate a declared `read` invocation effect against `umf.actions.read/1`.
+pub fn validate_read_effect(effect: &Value, path: &str) -> Result<(), EngineError> {
+    if string_member(effect, "kind").and_then(|s| s.to_utf8().ok()).as_deref() != Some("read") {
+        return Err(err("READ_EFFECT_INVALID", path, "expected kind read"));
+    }
+    let name = string_member(effect, "name")
+        .and_then(|s| s.to_utf8().ok())
+        .ok_or_else(|| err("READ_EFFECT_INVALID", &format!("{path}/name"), "read missing name"))?;
+    if !is_valid_id(&name) {
+        return Err(err(
+            "READ_EFFECT_INVALID",
+            &format!("{path}/name"),
+            "read name must be a valid identifier",
+        ));
+    }
+    let version = member(effect, "version")
+        .and_then(value_int)
+        .ok_or_else(|| err("READ_EFFECT_INVALID", &format!("{path}/version"), "read missing integer version"))?;
+    if version < 1 {
+        return Err(err(
+            "READ_EFFECT_INVALID",
+            &format!("{path}/version"),
+            "read version must be >= 1",
+        ));
+    }
+    if let Some(params) = member(effect, "params") {
+        let Some(entries) = object_members(params) else {
+            return Err(err(
+                "READ_EFFECT_INVALID",
+                &format!("{path}/params"),
+                "read params must be an object",
+            ));
+        };
+        for (k, _) in entries {
+            let key = k.to_utf8().map_err(|_| {
+                err("READ_EFFECT_INVALID", &format!("{path}/params"), "invalid param key")
+            })?;
+            if !is_valid_id(&key) {
+                return Err(err(
+                    "READ_EFFECT_INVALID",
+                    &format!("{path}/params"),
+                    "read param keys must be valid identifiers",
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn is_valid_json_pointer(ptr: &str) -> bool {
+    let Some(rest) = ptr.strip_prefix('/') else {
+        return false;
+    };
+    if rest.is_empty() {
+        return false;
+    }
+    for segment in rest.split('/') {
+        if segment.is_empty() {
+            return false;
+        }
+        let mut chars = segment.chars();
+        while let Some(c) = chars.next() {
+            if c == '~' {
+                match chars.next() {
+                    Some('0' | '1') => {}
+                    _ => return false,
+                }
+            }
+        }
+    }
+    true
+}
+
+/// Validate a JSON field `patch` effect against `umf.actions.patch/1`.
+pub fn validate_patch_effect(
+    effect: &Value,
+    indexed_fields: &BTreeSet<String>,
+    path: &str,
+) -> Result<(), EngineError> {
+    if string_member(effect, "kind").and_then(|s| s.to_utf8().ok()).as_deref() != Some("patch") {
+        return Err(err("PATCH_EFFECT_INVALID", path, "expected kind patch"));
+    }
+    let record = string_member(effect, "record")
+        .and_then(|s| s.to_utf8().ok())
+        .ok_or_else(|| err("PATCH_EFFECT_INVALID", &format!("{path}/record"), "patch missing record"))?;
+    if !is_valid_id(&record) {
+        return Err(err(
+            "PATCH_EFFECT_INVALID",
+            &format!("{path}/record"),
+            "patch record must be a valid identifier",
+        ));
+    }
+    let field = string_member(effect, "field")
+        .and_then(|s| s.to_utf8().ok())
+        .ok_or_else(|| err("PATCH_EFFECT_INVALID", &format!("{path}/field"), "patch missing field"))?;
+    if !is_valid_id(&field) {
+        return Err(err(
+            "PATCH_EFFECT_INVALID",
+            &format!("{path}/field"),
+            "patch field must be a valid identifier",
+        ));
+    }
+
+    let has_key = member(effect, "key").is_some();
+    let has_where = member(effect, "where").is_some();
+    if has_key == has_where {
+        return Err(err(
+            "PATCH_EFFECT_INVALID",
+            path,
+            "patch effect must specify exactly one of key or where",
+        ));
+    }
+
+    let limit = match member(effect, "limit") {
+        Some(v) => {
+            if has_key {
+                return Err(err(
+                    "PATCH_EFFECT_INVALID",
+                    path,
+                    "key-addressed patch effect must not carry limit",
+                ));
+            }
+            let n = value_int(v)
+                .ok_or_else(|| err("PATCH_EFFECT_INVALID", path, "limit must be an integer"))?;
+            if !(1..=1000).contains(&n) {
+                return Err(err(
+                    "PATCH_EFFECT_INVALID",
+                    path,
+                    "limit must be between 1 and 1000",
+                ));
+            }
+            Some(n)
+        }
+        None => {
+            if has_where {
+                return Err(err(
+                    "PATCH_EFFECT_INVALID",
+                    path,
+                    "where-addressed patch effect requires limit",
+                ));
+            }
+            None
+        }
+    };
+
+    let on_limit = match string_member(effect, "on_limit").and_then(|s| s.to_utf8().ok()) {
+        Some(mode) => {
+            if has_key {
+                return Err(err(
+                    "PATCH_EFFECT_INVALID",
+                    path,
+                    "on_limit is only valid on where-addressed patch effects",
+                ));
+            }
+            if mode != "reject" && mode != "step" {
+                return Err(err(
+                    "PATCH_EFFECT_INVALID",
+                    path,
+                    "on_limit must be reject or step",
+                ));
+            }
+            mode
+        }
+        None => "reject".to_string(),
+    };
+
+    if let Some(where_pred) = member(effect, "where") {
+        validate_sets_where(where_pred, indexed_fields, &format!("{path}/where"))?;
+    }
+
+    if let Some(expect) = member(effect, "expect") {
+        validate_expect_block(expect, &on_limit, limit, "PATCH_EFFECT_INVALID", path)?;
+    }
+
+    let Some(ops) = member(effect, "ops").and_then(array_items) else {
+        return Err(err(
+            "PATCH_EFFECT_INVALID",
+            &format!("{path}/ops"),
+            "patch requires a non-empty ops array",
+        ));
+    };
+    if ops.is_empty() {
+        return Err(err(
+            "PATCH_EFFECT_INVALID",
+            &format!("{path}/ops"),
+            "patch ops must be non-empty",
+        ));
+    }
+
+    for (idx, op) in ops.iter().enumerate() {
+        let op_path = format!("{path}/ops/{idx}");
+        let Some(entries) = object_members(op) else {
+            return Err(err("PATCH_EFFECT_INVALID", &op_path, "patch op must be an object"));
+        };
+        let keys: BTreeSet<String> = entries
+            .iter()
+            .map(|(k, _)| {
+                k.to_utf8()
+                    .map_err(|_| err("PATCH_EFFECT_INVALID", &op_path, "invalid patch op key"))
+            })
+            .collect::<Result<_, _>>()?;
+        if keys.contains("set") {
+            if keys.len() != 2 || !keys.contains("value") {
+                return Err(err(
+                    "PATCH_EFFECT_INVALID",
+                    &op_path,
+                    "set patch op requires exactly set and value",
+                ));
+            }
+            let ptr = string_member(op, "set")
+                .and_then(|s| s.to_utf8().ok())
+                .unwrap_or_default();
+            if !is_valid_json_pointer(&ptr) {
+                return Err(err(
+                    "PATCH_EFFECT_INVALID",
+                    &op_path,
+                    "set patch pointer must be a valid non-empty JSON pointer starting with /",
+                ));
+            }
+        } else if keys.contains("remove") {
+            if keys.len() != 1 {
+                return Err(err(
+                    "PATCH_EFFECT_INVALID",
+                    &op_path,
+                    "remove patch op requires only remove",
+                ));
+            }
+            let ptr = string_member(op, "remove")
+                .and_then(|s| s.to_utf8().ok())
+                .unwrap_or_default();
+            if !is_valid_json_pointer(&ptr) {
+                return Err(err(
+                    "PATCH_EFFECT_INVALID",
+                    &op_path,
+                    "remove patch pointer must be a valid non-empty JSON pointer starting with /",
+                ));
+            }
+        } else if keys.contains("append") {
+            let allowed = keys.iter().all(|k| matches!(k.as_str(), "append" | "value" | "keep_last"));
+            if !allowed || !keys.contains("value") {
+                return Err(err(
+                    "PATCH_EFFECT_INVALID",
+                    &op_path,
+                    "append patch op requires append, value, and optional keep_last",
+                ));
+            }
+            let ptr = string_member(op, "append")
+                .and_then(|s| s.to_utf8().ok())
+                .unwrap_or_default();
+            if !is_valid_json_pointer(&ptr) {
+                return Err(err(
+                    "PATCH_EFFECT_INVALID",
+                    &op_path,
+                    "append patch pointer must be a valid non-empty JSON pointer starting with /",
+                ));
+            }
+            if let Some(kl) = member(op, "keep_last") {
+                match value_int(kl) {
+                    Some(n) if n >= 1 => {}
+                    _ => {
+                        return Err(err(
+                            "PATCH_EFFECT_INVALID",
+                            &format!("{op_path}/keep_last"),
+                            "keep_last must be a positive integer",
+                        ));
+                    }
+                }
+            }
+        } else if keys.contains("replace") {
+            if keys.len() != 1 {
+                return Err(err(
+                    "PATCH_EFFECT_INVALID",
+                    &op_path,
+                    "replace patch op requires only replace",
+                ));
+            }
+        } else {
+            return Err(err(
+                "PATCH_EFFECT_INVALID",
+                &op_path,
+                "patch op must be one of set, remove, append, or replace",
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+/// Validate a field merge rule declaration against `umf.actions.merge/1`.
+///
+/// - `add_only` is valid only on `text_set` / `set` fields.
+/// - `non_decreasing` is valid only on `int`, `integer`, `float`, or `timestamp` fields.
+pub fn validate_merge_rule(field_type: &str, rule: &str, path: &str) -> Result<(), EngineError> {
+    match rule {
+        "add_only" => {
+            if matches!(field_type, "text_set" | "set") {
+                Ok(())
+            } else {
+                Err(err(
+                    "MERGE_RULE_INCOMPATIBLE",
+                    path,
+                    &format!("add_only merge rule is only valid on text_set/set fields, not {field_type}"),
+                ))
+            }
+        }
+        "non_decreasing" => {
+            if matches!(field_type, "int" | "integer" | "float" | "number" | "timestamp") {
+                Ok(())
+            } else {
+                Err(err(
+                    "MERGE_RULE_INCOMPATIBLE",
+                    path,
+                    &format!(
+                        "non_decreasing merge rule is only valid on int/integer/float/number/timestamp fields, not {field_type}"
+                    ),
+                ))
+            }
+        }
+        other => Err(err(
+            "MERGE_RULE_INVALID",
+            path,
+            &format!("unsupported merge rule {other}"),
+        )),
+    }
 }
 
 trait ValueStrExt {
@@ -849,6 +1824,7 @@ mod tests {
         replayed: Option<bool>,
         message_id: Option<String>,
         step: Option<SimStepResult>,
+        results: Vec<serde_json::Value>,
     }
 
     #[derive(Clone, Debug)]
@@ -858,15 +1834,78 @@ mod tests {
         response: SimResponse,
     }
 
-    fn resolve_expr(expr: &Value, inputs: &Value) -> Value {
-        if let Some(name) = string_member(expr, "input").and_then(|s| s.to_utf8().ok()) {
-            member(inputs, &name).cloned().unwrap_or(Value::Null)
-        } else {
-            expr.clone()
+    fn umf_to_json(v: &Value) -> serde_json::Value {
+        match v {
+            Value::Null => serde_json::Value::Null,
+            Value::Bool(b) => serde_json::Value::Bool(*b),
+            Value::Number(n) => {
+                if n.fract() == 0.0 && *n >= i64::MIN as f64 && *n <= i64::MAX as f64 {
+                    serde_json::Value::Number((*n as i64).into())
+                } else {
+                    serde_json::Number::from_f64(*n)
+                        .map(serde_json::Value::Number)
+                        .unwrap_or(serde_json::Value::Null)
+                }
+            }
+            Value::String(s) => serde_json::Value::String(s.to_utf8().unwrap()),
+            Value::Array(items) => serde_json::Value::Array(items.iter().map(umf_to_json).collect()),
+            Value::Object(entries) => {
+                let mut m = serde_json::Map::new();
+                for (k, val) in entries {
+                    m.insert(k.to_utf8().unwrap(), umf_to_json(val));
+                }
+                serde_json::Value::Object(m)
+            }
         }
     }
 
-    fn eval_pred(pred: &Value, row: &SimRow, inputs: &Value) -> bool {
+    fn json_to_umf(v: &serde_json::Value) -> Value {
+        let s = serde_json::to_string(v).unwrap();
+        parse_json(&s)
+    }
+
+    fn resolve_expr_with_row(expr: &Value, inputs: &Value, row: Option<&SimRow>) -> Value {
+        if let Some(entries) = object_members(expr) {
+            if entries.len() == 1 {
+                if let Some(name) = string_member(expr, "input").and_then(|s| s.to_utf8().ok()) {
+                    return member(inputs, &name).cloned().unwrap_or(Value::Null);
+                }
+                if let Some(name) = string_member(expr, "param").and_then(|s| s.to_utf8().ok()) {
+                    return member(inputs, &name).cloned().unwrap_or(Value::Null);
+                }
+                if let Some(name) = string_member(expr, "field").and_then(|s| s.to_utf8().ok()) {
+                    return row
+                        .and_then(|r| r.fields.get(&name).cloned())
+                        .unwrap_or(Value::Null);
+                }
+            }
+            let mapped = entries
+                .iter()
+                .map(|(k, v)| (k.clone(), resolve_expr_with_row(v, inputs, row)))
+                .collect();
+            return Value::Object(mapped);
+        }
+        if let Some(items) = array_items(expr) {
+            return Value::Array(
+                items
+                    .iter()
+                    .map(|v| resolve_expr_with_row(v, inputs, row))
+                    .collect(),
+            );
+        }
+        expr.clone()
+    }
+
+    fn resolve_expr(expr: &Value, inputs: &Value) -> Value {
+        resolve_expr_with_row(expr, inputs, None)
+    }
+
+    fn eval_pred(
+        pred: &Value,
+        row: &SimRow,
+        inputs: &Value,
+        tables: &BTreeMap<String, Vec<SimRow>>,
+    ) -> bool {
         let members = object_members(pred).unwrap();
         let op = members[0].0.to_utf8().unwrap();
         let arg = &members[0].1;
@@ -874,25 +1913,176 @@ mod tests {
             "eq" => {
                 let pair = array_items(arg).unwrap();
                 let field = pair[0].as_str_utf8().unwrap();
-                let rhs = resolve_expr(&pair[1], inputs);
+                let rhs = resolve_expr_with_row(&pair[1], inputs, Some(row));
                 row.fields.get(&field) == Some(&rhs)
             }
             "ne" => {
                 let pair = array_items(arg).unwrap();
                 let field = pair[0].as_str_utf8().unwrap();
-                let rhs = resolve_expr(&pair[1], inputs);
+                let rhs = resolve_expr_with_row(&pair[1], inputs, Some(row));
                 row.fields.get(&field) != Some(&rhs)
             }
             "in" => {
                 let pair = array_items(arg).unwrap();
                 let field = pair[0].as_str_utf8().unwrap();
                 let vals = array_items(&pair[1]).unwrap();
-                vals.iter().any(|v| row.fields.get(&field) == Some(&resolve_expr(v, inputs)))
+                vals.iter().any(|v| {
+                    row.fields.get(&field) == Some(&resolve_expr_with_row(v, inputs, Some(row)))
+                })
             }
-            "and" => array_items(arg).unwrap().iter().all(|t| eval_pred(t, row, inputs)),
-            "or" => array_items(arg).unwrap().iter().any(|t| eval_pred(t, row, inputs)),
+            "is_null" => {
+                let field = arg.as_str_utf8().unwrap();
+                matches!(row.fields.get(&field), None | Some(Value::Null))
+            }
+            "not_null" => {
+                let field = arg.as_str_utf8().unwrap();
+                !matches!(row.fields.get(&field), None | Some(Value::Null))
+            }
+            "not" => !eval_pred(arg, row, inputs, tables),
+            "and" => array_items(arg)
+                .unwrap()
+                .iter()
+                .all(|t| eval_pred(t, row, inputs, tables)),
+            "or" => array_items(arg)
+                .unwrap()
+                .iter()
+                .any(|t| eval_pred(t, row, inputs, tables)),
+            "exists" => {
+                let target_rec = string_member(arg, "in").unwrap().to_utf8().unwrap();
+                let match_entries = object_members(member(arg, "match").unwrap()).unwrap();
+                let nested_where = member(arg, "where");
+                let Some(candidates) = tables.get(&target_rec) else {
+                    return false;
+                };
+                candidates.iter().any(|cand| {
+                    let matched = match_entries.iter().all(|(k, v)| {
+                        let col = k.to_utf8().unwrap();
+                        let expected = resolve_expr_with_row(v, inputs, Some(row));
+                        cand.fields.get(&col) == Some(&expected)
+                    });
+                    matched
+                        && nested_where
+                            .is_none_or(|w| eval_pred(w, cand, inputs, tables))
+                })
+            }
             _ => false,
         }
+    }
+
+    fn apply_json_patch_op(doc: &mut serde_json::Value, op: &Value, inputs: &Value) {
+        if let Some(ptr) = string_member(op, "set").and_then(|s| s.to_utf8().ok()) {
+            let val = umf_to_json(&resolve_expr(member(op, "value").unwrap(), inputs));
+            let segs: Vec<&str> = ptr.strip_prefix('/').unwrap().split('/').collect();
+            let mut cur = doc;
+            for seg in &segs[..segs.len() - 1] {
+                if !cur.is_object() {
+                    *cur = serde_json::Value::Object(serde_json::Map::new());
+                }
+                cur = cur
+                    .as_object_mut()
+                    .unwrap()
+                    .entry((*seg).to_string())
+                    .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
+            }
+            if !cur.is_object() {
+                *cur = serde_json::Value::Object(serde_json::Map::new());
+            }
+            cur.as_object_mut()
+                .unwrap()
+                .insert(segs[segs.len() - 1].to_string(), val);
+        } else if let Some(ptr) = string_member(op, "remove").and_then(|s| s.to_utf8().ok()) {
+            let segs: Vec<&str> = ptr.strip_prefix('/').unwrap().split('/').collect();
+            let mut cur = doc;
+            for seg in &segs[..segs.len() - 1] {
+                let Some(next) = cur.as_object_mut().and_then(|m| m.get_mut(*seg)) else {
+                    return;
+                };
+                cur = next;
+            }
+            if let Some(map) = cur.as_object_mut() {
+                map.remove(segs[segs.len() - 1]);
+            }
+        } else if let Some(ptr) = string_member(op, "append").and_then(|s| s.to_utf8().ok()) {
+            let val = umf_to_json(&resolve_expr(member(op, "value").unwrap(), inputs));
+            let keep_last = member(op, "keep_last").and_then(value_int).map(|n| n as usize);
+            let segs: Vec<&str> = ptr.strip_prefix('/').unwrap().split('/').collect();
+            let mut cur = doc;
+            for seg in &segs[..segs.len() - 1] {
+                if !cur.is_object() {
+                    *cur = serde_json::Value::Object(serde_json::Map::new());
+                }
+                cur = cur
+                    .as_object_mut()
+                    .unwrap()
+                    .entry((*seg).to_string())
+                    .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
+            }
+            if !cur.is_object() {
+                *cur = serde_json::Value::Object(serde_json::Map::new());
+            }
+            let arr = cur
+                .as_object_mut()
+                .unwrap()
+                .entry(segs[segs.len() - 1].to_string())
+                .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+            if let Some(items) = arr.as_array_mut() {
+                items.push(val);
+                if let Some(k) = keep_last {
+                    if items.len() > k {
+                        let drop_n = items.len() - k;
+                        items.drain(0..drop_n);
+                    }
+                }
+            }
+        } else if let Some(rep) = member(op, "replace") {
+            *doc = umf_to_json(&resolve_expr(rep, inputs));
+        }
+    }
+
+    fn execute_select_spec(
+        spec: &Value,
+        record: &str,
+        inputs: &Value,
+        tables: &BTreeMap<String, Vec<SimRow>>,
+    ) -> Vec<serde_json::Value> {
+        let rows = tables.get(record).cloned().unwrap_or_default();
+        let pred = member(spec, "where");
+        let fields: Vec<String> = member(spec, "fields")
+            .and_then(array_items)
+            .map(|items| items.iter().map(|v| v.as_str_utf8().unwrap()).collect())
+            .unwrap_or_default();
+        let limit = member(spec, "limit").and_then(value_int).unwrap_or(1000) as usize;
+        let mut matched: Vec<SimRow> = rows
+            .into_iter()
+            .filter(|r| pred.is_none_or(|p| eval_pred(p, r, inputs, tables)))
+            .collect();
+        if let Some(order_by) = member(spec, "order_by").and_then(array_items) {
+            matched.sort_by(|a, b| {
+                for ord in order_by {
+                    let field = string_member(ord, "field").unwrap().to_utf8().unwrap();
+                    let desc = member(ord, "desc") == Some(&Value::Bool(true));
+                    let av = a.fields.get(&field).map(umf_to_json).unwrap_or(serde_json::Value::Null);
+                    let bv = b.fields.get(&field).map(umf_to_json).unwrap_or(serde_json::Value::Null);
+                    let cmp = av.to_string().cmp(&bv.to_string());
+                    if cmp != std::cmp::Ordering::Equal {
+                        return if desc { cmp.reverse() } else { cmp };
+                    }
+                }
+                std::cmp::Ordering::Equal
+            });
+        }
+        matched
+            .into_iter()
+            .take(limit)
+            .map(|r| {
+                let mut m = serde_json::Map::new();
+                for f in &fields {
+                    let v = r.fields.get(f).map(umf_to_json).unwrap_or(serde_json::Value::Null);
+                    m.insert(f.clone(), v);
+                }
+                serde_json::Value::Object(m)
+            })
+            .collect()
     }
 
     fn canonical_binding(issued_at: &str, inputs: &Value, cursor: Option<&str>) -> String {
@@ -914,31 +2104,114 @@ mod tests {
         let raw = std::fs::read_to_string(path).expect("read fixture");
         let doc = parse_json(&raw);
 
-        let action = member(&doc, "action").expect("action");
-        let indexed_map = member(action, "indexed_fields").expect("indexed_fields");
-        let channels_set: BTreeSet<String> = member(action, "channels")
-            .and_then(object_members)
-            .map(|m| m.iter().map(|(k, _)| k.to_utf8().unwrap()).collect())
+        let profiles: BTreeSet<String> = member(&doc, "profiles")
+            .and_then(array_items)
+            .map(|items| items.iter().map(|v| v.as_str_utf8().unwrap()).collect())
             .unwrap_or_default();
+        let allow_merge = profiles.contains(PROFILE_MERGE_V1);
 
-        // Validate every effect in the fixture against CONTRACT-912 / CONTRACT-913.
-        let effects = array_items(member(action, "effects").unwrap()).unwrap();
-        for (idx, effect) in effects.iter().enumerate() {
-            let kind = string_member(effect, "kind").unwrap().to_utf8().unwrap();
-            let epath = format!("/action/effects/{idx}");
-            if kind == "emit" {
-                validate_emit_effect(effect, &channels_set, &epath)
-                    .unwrap_or_else(|e| panic!("fixture {} emit validation failed: {e:?}", path.display()));
-            } else {
-                let rec = string_member(effect, "record").unwrap().to_utf8().unwrap();
-                let idx_fields: BTreeSet<String> = member(indexed_map, &rec)
-                    .and_then(array_items)
-                    .unwrap()
-                    .iter()
-                    .map(|v| v.as_str_utf8().unwrap())
-                    .collect();
-                validate_sets_effect(effect, &idx_fields, &epath)
-                    .unwrap_or_else(|e| panic!("fixture {} sets validation failed: {e:?}", path.display()));
+        // Parse record merge declarations and validate them with validate_merge_rule.
+        let mut merge_rules: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+        if let Some(records) = member(&doc, "records").and_then(object_members) {
+            for (rec_name, rec_val) in records {
+                let rname = rec_name.to_utf8().unwrap();
+                let mut f_rules = BTreeMap::new();
+                if let Some(fields) = member(rec_val, "fields").and_then(object_members) {
+                    for (fname, fdecl) in fields {
+                        let fname_s = fname.to_utf8().unwrap();
+                        let ftype = string_member(fdecl, "type").unwrap().to_utf8().unwrap();
+                        if let Some(rule) = string_member(fdecl, "merge").and_then(|s| s.to_utf8().ok()) {
+                            validate_merge_rule(&ftype, &rule, &format!("/records/{rname}/fields/{fname_s}/merge"))
+                                .unwrap_or_else(|e| panic!("fixture {} merge rule failed: {e:?}", path.display()));
+                            f_rules.insert(fname_s, rule);
+                        }
+                    }
+                }
+                merge_rules.insert(rname, f_rules);
+            }
+        }
+
+        // Parse declared reads.
+        let mut declared_reads: BTreeMap<(String, i64), Value> = BTreeMap::new();
+        if let Some(reads) = member(&doc, "reads").and_then(array_items) {
+            for r in reads {
+                let name = string_member(r, "name").unwrap().to_utf8().unwrap();
+                let ver = value_int(member(r, "version").unwrap()).unwrap();
+                declared_reads.insert((name, ver), r.clone());
+            }
+        }
+
+        // Collect all actions (single "action" or multi "actions" map) and validate every effect + IR serde.
+        let mut actions_map: BTreeMap<String, Value> = BTreeMap::new();
+        let default_action_name: Option<String>;
+        if let Some(single) = member(&doc, "action") {
+            let aid = string_member(single, "id").unwrap().to_utf8().unwrap();
+            default_action_name = Some(aid.clone());
+            actions_map.insert(aid, single.clone());
+        } else if let Some(multi) = member(&doc, "actions").and_then(object_members) {
+            default_action_name = None;
+            for (k, v) in multi {
+                actions_map.insert(k.to_utf8().unwrap(), v.clone());
+            }
+        } else {
+            panic!("fixture {} missing action or actions", path.display());
+        }
+
+        for (aname, action) in &actions_map {
+            // Verify every fixture action deserializes cleanly into typed serde ActionDoc IR.
+            let action_json = umf_to_json(action);
+            let parsed_ir: crate::actions::ir::ActionDoc = serde_json::from_value(action_json)
+                .unwrap_or_else(|e| panic!("fixture {} action {aname} IR serde failed: {e}", path.display()));
+            assert_eq!(parsed_ir.id, string_member(action, "id").unwrap().to_utf8().unwrap());
+
+            let indexed_map = member(action, "indexed_fields");
+            let channels_set: BTreeSet<String> = member(action, "channels")
+                .and_then(object_members)
+                .map(|m| m.iter().map(|(k, _)| k.to_utf8().unwrap()).collect())
+                .unwrap_or_default();
+
+            let effects = array_items(member(action, "effects").unwrap()).unwrap();
+            for (idx, effect) in effects.iter().enumerate() {
+                let kind = string_member(effect, "kind").unwrap().to_utf8().unwrap();
+                let epath = format!("/actions/{aname}/effects/{idx}");
+                match kind.as_str() {
+                    "emit" => validate_emit_effect(effect, &channels_set, &epath)
+                        .unwrap_or_else(|e| panic!("fixture {} emit validation failed: {e:?}", path.display())),
+                    "insert" => validate_insert_effect(effect, allow_merge, &epath)
+                        .unwrap_or_else(|e| panic!("fixture {} insert validation failed: {e:?}", path.display())),
+                    "read" => validate_read_effect(effect, &epath)
+                        .unwrap_or_else(|e| panic!("fixture {} read validation failed: {e:?}", path.display())),
+                    "select" => {
+                        let rec = string_member(effect, "record").unwrap().to_utf8().unwrap();
+                        let idx_fields: BTreeSet<String> = indexed_map
+                            .and_then(|m| member(m, &rec))
+                            .and_then(array_items)
+                            .map(|a| a.iter().map(|v| v.as_str_utf8().unwrap()).collect())
+                            .unwrap_or_default();
+                        validate_select_effect(effect, &idx_fields, &epath)
+                            .unwrap_or_else(|e| panic!("fixture {} select validation failed: {e:?}", path.display()));
+                    }
+                    "patch" => {
+                        let rec = string_member(effect, "record").unwrap().to_utf8().unwrap();
+                        let idx_fields: BTreeSet<String> = indexed_map
+                            .and_then(|m| member(m, &rec))
+                            .and_then(array_items)
+                            .map(|a| a.iter().map(|v| v.as_str_utf8().unwrap()).collect())
+                            .unwrap_or_default();
+                        validate_patch_effect(effect, &idx_fields, &epath)
+                            .unwrap_or_else(|e| panic!("fixture {} patch validation failed: {e:?}", path.display()));
+                    }
+                    _ => {
+                        let rec = string_member(effect, "record").unwrap().to_utf8().unwrap();
+                        let idx_fields: BTreeSet<String> = indexed_map
+                            .and_then(|m| member(m, &rec))
+                            .and_then(array_items)
+                            .map(|a| a.iter().map(|v| v.as_str_utf8().unwrap()).collect())
+                            .unwrap_or_default();
+                        validate_sets_effect(effect, &idx_fields, &epath)
+                            .unwrap_or_else(|e| panic!("fixture {} sets validation failed: {e:?}", path.display()));
+                    }
+                }
             }
         }
 
@@ -1000,11 +2273,21 @@ mod tests {
                 rows.sort_by(|a, b| a.id.cmp(&b.id));
             }
             if let Some(invoke) = member(step, "invoke") {
+                let step_action_name = string_member(step, "action")
+                    .and_then(|s| s.to_utf8().ok())
+                    .or_else(|| default_action_name.clone())
+                    .expect("step action name");
+                let action = &actions_map[&step_action_name];
+                let effects = array_items(member(action, "effects").unwrap()).unwrap();
+
                 let key = string_member(invoke, "key").unwrap().to_utf8().unwrap();
                 let issued_str = string_member(invoke, "issued_at").unwrap().to_utf8().unwrap();
                 let inputs = member(invoke, "inputs").unwrap();
                 let cursor = string_member(invoke, "cursor").and_then(|s| s.to_utf8().ok());
-                let binding = canonical_binding(&issued_str, inputs, cursor.as_deref());
+                let binding = format!(
+                    "{step_action_name}|{}",
+                    canonical_binding(&issued_str, inputs, cursor.as_deref())
+                );
 
                 let resp = match parse_utc_rfc3339_ms(&issued_str, "/issued_at")
                     .and_then(|ims| {
@@ -1019,6 +2302,7 @@ mod tests {
                         replayed: None,
                         message_id: None,
                         step: None,
+                        results: Vec::new(),
                     },
                     Ok(issued_at_ms) => {
                         if let Some(prior) = receipts.get(&key) {
@@ -1031,6 +2315,7 @@ mod tests {
                                     replayed: None,
                                     message_id: None,
                                     step: None,
+                                    results: Vec::new(),
                                 }
                             } else {
                                 let mut r = prior.response.clone();
@@ -1045,10 +2330,12 @@ mod tests {
                             let mut emit_ord = 0usize;
                             let mut first_msg_id: Option<String> = None;
                             let mut last_step: Option<SimStepResult> = None;
+                            let mut effect_results: Vec<serde_json::Value> = Vec::new();
 
                             for (eidx, effect) in effects.iter().enumerate() {
                                 let eid = string_member(effect, "id").unwrap().to_utf8().unwrap();
                                 let kind = string_member(effect, "kind").unwrap().to_utf8().unwrap();
+
                                 if kind == "emit" {
                                     let channel = string_member(effect, "channel").unwrap().to_utf8().unwrap();
                                     let mid = derive_emit_message_id(&key, emit_ord);
@@ -1060,34 +2347,147 @@ mod tests {
                                     continue;
                                 }
 
+                                if kind == "select" {
+                                    let rec = string_member(effect, "record").unwrap().to_utf8().unwrap();
+                                    let rows = execute_select_spec(effect, &rec, inputs, &tx_tables);
+                                    effect_results.push(serde_json::json!({"effect": eid, "rows": rows}));
+                                    continue;
+                                }
+
+                                if kind == "read" {
+                                    let rname = string_member(effect, "name").unwrap().to_utf8().unwrap();
+                                    let rver = value_int(member(effect, "version").unwrap()).unwrap();
+                                    let read_decl = &declared_reads[&(rname, rver)];
+                                    let sel = member(read_decl, "select").unwrap();
+                                    let rec = string_member(sel, "record").unwrap().to_utf8().unwrap();
+                                    let mut param_entries = Vec::new();
+                                    if let Some(params) = member(effect, "params").and_then(object_members) {
+                                        for (pk, pv) in params {
+                                            param_entries.push((pk.clone(), resolve_expr(pv, inputs)));
+                                        }
+                                    }
+                                    let param_val = Value::Object(param_entries);
+                                    let rows = execute_select_spec(sel, &rec, &param_val, &tx_tables);
+                                    effect_results.push(serde_json::json!({"effect": eid, "rows": rows}));
+                                    continue;
+                                }
+
+                                if kind == "insert" {
+                                    let rec = string_member(effect, "record").unwrap().to_utf8().unwrap();
+                                    let on_conflict = string_member(effect, "on_conflict")
+                                        .and_then(|s| s.to_utf8().ok())
+                                        .unwrap_or_else(|| "reject".into());
+                                    let rec_rules = merge_rules.get(&rec);
+                                    let rows = tx_tables.entry(rec.clone()).or_default();
+                                    let mut statuses = Vec::new();
+                                    for raw_row in array_items(member(effect, "rows").unwrap()).unwrap() {
+                                        let mut fields = BTreeMap::new();
+                                        for (fk, fv) in object_members(raw_row).unwrap() {
+                                            fields.insert(fk.to_utf8().unwrap(), resolve_expr(fv, inputs));
+                                        }
+                                        let row_id = fields["id"].as_str_utf8().unwrap();
+                                        if let Some(existing) = rows.iter_mut().find(|r| r.id == row_id) {
+                                            match on_conflict.as_str() {
+                                                "reject" => {
+                                                    rejection = Some(("conflict".into(), eid.clone(), eidx));
+                                                    break;
+                                                }
+                                                "skip" => {
+                                                    statuses.push(serde_json::json!({"key": row_id, "status": "exists"}));
+                                                }
+                                                "update" => {
+                                                    existing.fields = fields;
+                                                    statuses.push(serde_json::json!({"key": row_id, "status": "updated"}));
+                                                }
+                                                "merge" => {
+                                                    // Check if any non_decreasing field is strictly stale.
+                                                    let stale = rec_rules.is_some_and(|rules| {
+                                                        rules.iter().any(|(f, rule)| {
+                                                            rule == "non_decreasing"
+                                                                && existing.fields.get(f).and_then(value_int).is_some_and(|old| {
+                                                                    fields.get(f).and_then(value_int).is_some_and(|new| new < old)
+                                                                })
+                                                        })
+                                                    });
+                                                    for (fk, fv) in fields {
+                                                        match rec_rules.and_then(|m| m.get(&fk)).map(String::as_str) {
+                                                            Some("add_only") => {
+                                                                let mut acc: Vec<Value> = existing
+                                                                    .fields
+                                                                    .get(&fk)
+                                                                    .and_then(array_items)
+                                                                    .map(|a| a.to_vec())
+                                                                    .unwrap_or_default();
+                                                                if let Some(incoming) = array_items(&fv) {
+                                                                    for item in incoming {
+                                                                        if !acc.contains(item) {
+                                                                            acc.push(item.clone());
+                                                                        }
+                                                                    }
+                                                                }
+                                                                existing.fields.insert(fk, Value::Array(acc));
+                                                            }
+                                                            Some("non_decreasing") => {
+                                                                let old = existing.fields.get(&fk).and_then(value_int);
+                                                                let new = value_int(&fv);
+                                                                if old.is_none_or(|o| new.is_some_and(|n| n >= o)) {
+                                                                    existing.fields.insert(fk, fv);
+                                                                }
+                                                            }
+                                                            _ => {
+                                                                if !stale {
+                                                                    existing.fields.insert(fk, fv);
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    statuses.push(serde_json::json!({"key": row_id, "status": "updated"}));
+                                                }
+                                                _ => unreachable!(),
+                                            }
+                                        } else {
+                                            rows.push(SimRow { id: row_id.clone(), fields });
+                                            statuses.push(serde_json::json!({"key": row_id, "status": "inserted"}));
+                                        }
+                                    }
+                                    rows.sort_by(|a, b| a.id.cmp(&b.id));
+                                    if rejection.is_some() {
+                                        break;
+                                    }
+                                    effect_results.push(serde_json::json!({"effect": eid, "statuses": statuses}));
+                                    continue;
+                                }
+
                                 let rec = string_member(effect, "record").unwrap().to_utf8().unwrap();
-                                let rows = tx_tables.entry(rec.clone()).or_default();
-                                rows.sort_by(|a, b| a.id.cmp(&b.id));
+                                tx_tables.entry(rec.clone()).or_default().sort_by(|a, b| a.id.cmp(&b.id));
 
                                 let limit = member(effect, "limit").and_then(value_int).map(|n| n as usize);
                                 let on_limit = string_member(effect, "on_limit")
                                     .and_then(|s| s.to_utf8().ok())
                                     .unwrap_or_else(|| "reject".into());
 
-                                let mut matched_indices: Vec<usize> = if let Some(kexpr) = member(effect, "key") {
-                                    let target = resolve_expr(kexpr, inputs).as_str_utf8().unwrap();
-                                    rows.iter()
-                                        .enumerate()
-                                        .filter(|(_, r)| r.id == target)
-                                        .map(|(i, _)| i)
-                                        .collect()
-                                } else {
-                                    let pred = member(effect, "where").unwrap();
-                                    let cap = limit.unwrap() + 1;
-                                    rows.iter()
-                                        .enumerate()
-                                        .filter(|(_, r)| {
-                                            cursor.as_deref().is_none_or(|c| r.id.as_str() > c)
-                                                && eval_pred(pred, r, inputs)
-                                        })
-                                        .take(cap)
-                                        .map(|(i, _)| i)
-                                        .collect()
+                                let mut matched_indices: Vec<usize> = {
+                                    let rows = &tx_tables[&rec];
+                                    if let Some(kexpr) = member(effect, "key") {
+                                        let target = resolve_expr(kexpr, inputs).as_str_utf8().unwrap();
+                                        rows.iter()
+                                            .enumerate()
+                                            .filter(|(_, r)| r.id == target)
+                                            .map(|(i, _)| i)
+                                            .collect()
+                                    } else {
+                                        let pred = member(effect, "where").unwrap();
+                                        let cap = limit.unwrap() + 1;
+                                        rows.iter()
+                                            .enumerate()
+                                            .filter(|(_, r)| {
+                                                cursor.as_deref().is_none_or(|c| r.id.as_str() > c)
+                                                    && eval_pred(pred, r, inputs, &tx_tables)
+                                            })
+                                            .take(cap)
+                                            .map(|(i, _)| i)
+                                            .collect()
+                                    }
                                 };
 
                                 let overflow = limit.is_some_and(|l| matched_indices.len() > l);
@@ -1097,15 +2497,33 @@ mod tests {
                                 }
 
                                 let count_for_expect = matched_indices.len();
+                                let mut report_unmet = false;
                                 if let Some(expect) = member(effect, "expect") {
                                     let min = member(expect, "min").and_then(value_int).unwrap_or(0) as usize;
                                     let max = member(expect, "max").and_then(value_int).map(|n| n as usize);
-                                    if count_for_expect < min || max.is_some_and(|m| count_for_expect > m) {
+                                    let on_unmet = string_member(expect, "on_unmet")
+                                        .and_then(|s| s.to_utf8().ok())
+                                        .unwrap_or_else(|| "reject".into());
+                                    let met = count_for_expect >= min && max.is_none_or(|m| count_for_expect <= m);
+                                    if on_unmet == "report" {
+                                        effect_results.push(serde_json::json!({
+                                            "effect": eid,
+                                            "matched": count_for_expect,
+                                            "met": met,
+                                        }));
+                                        if !met {
+                                            report_unmet = true;
+                                        }
+                                    } else if !met {
                                         rejection = Some(("expect_unmet".into(), eid, eidx));
                                         break;
                                     }
                                 }
+                                if report_unmet {
+                                    continue;
+                                }
 
+                                let rows = tx_tables.get_mut(&rec).unwrap();
                                 if on_limit == "step" {
                                     let l = limit.unwrap();
                                     if matched_indices.len() > l {
@@ -1120,11 +2538,34 @@ mod tests {
                                 }
 
                                 if kind == "set" {
+                                    let override_merge = member(effect, "override_merge") == Some(&Value::Bool(true));
+                                    let rec_rules = merge_rules.get(&rec);
                                     let vals = object_members(member(effect, "values").unwrap()).unwrap();
                                     for i in matched_indices {
                                         for (fk, fv) in vals {
-                                            rows[i].fields.insert(fk.to_utf8().unwrap(), resolve_expr(fv, inputs));
+                                            let col = fk.to_utf8().unwrap();
+                                            let resolved = resolve_expr(fv, inputs);
+                                            if !override_merge {
+                                                if let Some("non_decreasing") = rec_rules.and_then(|m| m.get(&col)).map(String::as_str) {
+                                                    if let (Some(old), Some(new)) = (
+                                                        rows[i].fields.get(&col).and_then(value_int),
+                                                        value_int(&resolved),
+                                                    ) {
+                                                        if new < old {
+                                                            rejection = Some(("merge_violation".into(), eid.clone(), eidx));
+                                                            break;
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            rows[i].fields.insert(col, resolved);
                                         }
+                                        if rejection.is_some() {
+                                            break;
+                                        }
+                                    }
+                                    if rejection.is_some() {
+                                        break;
                                     }
                                 } else if kind == "delete" {
                                     let del: BTreeSet<usize> = matched_indices.into_iter().collect();
@@ -1134,6 +2575,20 @@ mod tests {
                                         idx += 1;
                                         keep
                                     });
+                                } else if kind == "patch" {
+                                    let field = string_member(effect, "field").unwrap().to_utf8().unwrap();
+                                    let ops = array_items(member(effect, "ops").unwrap()).unwrap();
+                                    for i in matched_indices {
+                                        let mut doc_json = rows[i]
+                                            .fields
+                                            .get(&field)
+                                            .map(umf_to_json)
+                                            .unwrap_or(serde_json::Value::Null);
+                                        for op in ops {
+                                            apply_json_patch_op(&mut doc_json, op, inputs);
+                                        }
+                                        rows[i].fields.insert(field.clone(), json_to_umf(&doc_json));
+                                    }
                                 }
                             }
 
@@ -1147,6 +2602,7 @@ mod tests {
                                     replayed: Some(false),
                                     message_id: None,
                                     step: None,
+                                    results: Vec::new(),
                                 }
                             } else {
                                 tables = tx_tables;
@@ -1159,6 +2615,7 @@ mod tests {
                                     replayed: Some(false),
                                     message_id: first_msg_id,
                                     step: last_step,
+                                    results: effect_results,
                                 }
                             };
                             receipts.insert(
@@ -1210,6 +2667,15 @@ mod tests {
                             string_member(exp_step, "last").and_then(|s| s.to_utf8().ok()).as_deref()
                         );
                     }
+                    if let Some(exp_results) = member(exp, "results") {
+                        let expected_json = umf_to_json(exp_results);
+                        assert_eq!(
+                            serde_json::Value::Array(resp.results.clone()),
+                            expected_json,
+                            "{} step {step_idx} results mismatch",
+                            path.display()
+                        );
+                    }
                 }
 
                 if let Some(exp_state) = member(step, "expect_state") {
@@ -1233,6 +2699,35 @@ mod tests {
                         let expected_mid = captured_ids.get(&mid_ref).expect("captured message id");
                         assert!(outbox.iter().any(|m| m.message_id == *expected_mid && !m.channel.is_empty()));
                     }
+                    for (sk, sv) in object_members(exp_state).unwrap() {
+                        let key = sk.to_utf8().unwrap();
+                        if matches!(
+                            key.as_str(),
+                            "week_status" | "locked_entries" | "outbox_count" | "outbox_message_id"
+                        ) {
+                            continue;
+                        }
+                        if let Some(table_rows) = tables.get(&key) {
+                            let actual_json = serde_json::Value::Array(
+                                table_rows
+                                    .iter()
+                                    .map(|r| {
+                                        let mut m = serde_json::Map::new();
+                                        for (fk, fv) in &r.fields {
+                                            m.insert(fk.clone(), umf_to_json(fv));
+                                        }
+                                        serde_json::Value::Object(m)
+                                    })
+                                    .collect(),
+                            );
+                            assert_eq!(
+                                actual_json,
+                                umf_to_json(sv),
+                                "{} step {step_idx} table {key} mismatch",
+                                path.display()
+                            );
+                        }
+                    }
                 }
             }
         }
@@ -1252,6 +2747,365 @@ mod tests {
         assert!(files.len() >= 4, "expected at least 4 actions-tx fixtures");
         for file in files {
             run_fixture_file(&file);
+        }
+    }
+
+    #[test]
+    fn extended_predicates_not_null_and_exists() {
+        let indexed: BTreeSet<String> = ["id", "week"].into_iter().map(String::from).collect();
+
+        // Valid conjunctive predicate using not, is_null, not_null, and exists with nested where.
+        let ok_pred = parse_json(
+            r#"{
+                "and": [
+                    {"eq": ["week", "w1"]},
+                    {"not": {"eq": ["locked", true]}},
+                    {"is_null": "deleted_at"},
+                    {"not_null": "owner"},
+                    {"exists": {"in": "weeks", "match": {"id": "w1"}, "where": {"eq": ["status", "open"]}}}
+                ]
+            }"#,
+        );
+        assert!(validate_sets_where(&ok_pred, &indexed, "/w").is_ok());
+
+        // Standalone not / is_null / not_null / exists do not satisfy index rule.
+        assert!(validate_sets_where(&parse_json(r#"{"not":{"eq":["week","w1"]}}"#), &indexed, "/w").is_err());
+        assert!(validate_sets_where(&parse_json(r#"{"is_null":"week"}"#), &indexed, "/w").is_err());
+        assert!(validate_sets_where(&parse_json(r#"{"not_null":"week"}"#), &indexed, "/w").is_err());
+        assert!(validate_sets_where(
+            &parse_json(r#"{"exists":{"in":"weeks","match":{"id":"w1"}}}"#),
+            &indexed,
+            "/w"
+        )
+        .is_err());
+
+        // Invalid syntax inside is_null / not_null / exists.
+        assert!(validate_sets_where(
+            &parse_json(r#"{"and":[{"eq":["week","w1"]},{"is_null":123}]}"#),
+            &indexed,
+            "/w"
+        )
+        .is_err());
+        assert!(validate_sets_where(
+            &parse_json(r#"{"and":[{"eq":["week","w1"]},{"not_null":""}]}"#),
+            &indexed,
+            "/w"
+        )
+        .is_err());
+        assert!(validate_sets_where(
+            &parse_json(r#"{"and":[{"eq":["week","w1"]},{"exists":{"in":"weeks","match":{}}}]}"#),
+            &indexed,
+            "/w"
+        )
+        .is_err());
+        assert!(validate_sets_where(
+            &parse_json(r#"{"and":[{"eq":["week","w1"]},{"exists":{"match":{"id":"w1"}}}]}"#),
+            &indexed,
+            "/w"
+        )
+        .is_err());
+        assert!(validate_sets_where(
+            &parse_json(r#"{"and":[{"eq":["week","w1"]},{"exists":{"in":"weeks","match":{"id":"w1"},"extra":true}}]}"#),
+            &indexed,
+            "/w"
+        )
+        .is_err());
+
+        // Depth limit 32 respected through `not` chains.
+        let mut deep = String::from(r#"{"eq":["week","w1"]}"#);
+        for _ in 0..33 {
+            deep = format!(r#"{{"not":{deep}}}"#);
+        }
+        let depth_err = validate_sets_where(&parse_json(&deep), &indexed, "/w").unwrap_err();
+        assert_eq!(depth_err.code, "SETS_PREDICATE_DEPTH");
+    }
+
+    #[test]
+    fn expect_on_unmet_and_override_merge_validation() {
+        let indexed: BTreeSet<String> = ["id", "week"].into_iter().map(String::from).collect();
+
+        // on_unmet: report and override_merge: true on set -> valid.
+        let ok_set = parse_json(
+            r#"{"id":"s1","kind":"set","record":"entries","key":"e1","values":{"count":0},"override_merge":true,"expect":{"min":1,"max":1,"on_unmet":"report"}}"#,
+        );
+        assert!(validate_sets_effect(&ok_set, &indexed, "/e").is_ok());
+
+        // on_unmet: report on assert -> valid.
+        let ok_assert = parse_json(
+            r#"{"id":"a1","kind":"assert","record":"entries","where":{"eq":["week","w1"]},"limit":10,"expect":{"max":0,"on_unmet":"report"}}"#,
+        );
+        assert!(validate_sets_effect(&ok_assert, &indexed, "/e").is_ok());
+
+        // Invalid on_unmet value -> error.
+        let bad_unmet = parse_json(
+            r#"{"id":"a2","kind":"assert","record":"entries","key":"e1","expect":{"min":1,"on_unmet":"ignore"}}"#,
+        );
+        assert!(validate_sets_effect(&bad_unmet, &indexed, "/e").is_err());
+
+        // override_merge on delete -> error; non-boolean override_merge on set -> error.
+        let bad_ov_del = parse_json(
+            r#"{"id":"d1","kind":"delete","record":"entries","key":"e1","override_merge":true}"#,
+        );
+        assert!(validate_sets_effect(&bad_ov_del, &indexed, "/e").is_err());
+
+        let bad_ov_type = parse_json(
+            r#"{"id":"s2","kind":"set","record":"entries","key":"e1","values":{"a":1},"override_merge":"yes"}"#,
+        );
+        assert!(validate_sets_effect(&bad_ov_type, &indexed, "/e").is_err());
+    }
+
+    #[test]
+    fn insert_effect_validation() {
+        let ok_ins = parse_json(
+            r#"{"id":"i1","kind":"insert","record":"entries","rows":[{"id":"e1","week":"w1"}],"on_conflict":"skip"}"#,
+        );
+        assert!(validate_insert_effect(&ok_ins, false, "/e").is_ok());
+
+        // on_conflict: merge requires allow_merge = true.
+        let merge_ins = parse_json(
+            r#"{"id":"i2","kind":"insert","record":"entries","rows":[{"id":"e1","tags":["a"]}],"on_conflict":"merge"}"#,
+        );
+        let merge_err = validate_insert_effect(&merge_ins, false, "/e").unwrap_err();
+        assert_eq!(merge_err.code, "INSERT_MERGE_NOT_ALLOWED");
+        assert!(validate_insert_effect(&merge_ins, true, "/e").is_ok());
+
+        // Empty rows, empty row object, and invalid on_conflict rejected.
+        let empty_rows = parse_json(r#"{"id":"i3","kind":"insert","record":"entries","rows":[]}"#);
+        assert!(validate_insert_effect(&empty_rows, false, "/e").is_err());
+
+        let empty_obj = parse_json(r#"{"id":"i4","kind":"insert","record":"entries","rows":[{}]}"#);
+        assert!(validate_insert_effect(&empty_obj, false, "/e").is_err());
+
+        let bad_conflict = parse_json(
+            r#"{"id":"i5","kind":"insert","record":"entries","rows":[{"id":"e1"}],"on_conflict":"replace"}"#,
+        );
+        assert!(validate_insert_effect(&bad_conflict, true, "/e").is_err());
+    }
+
+    #[test]
+    fn select_and_read_effect_validation() {
+        let indexed: BTreeSet<String> = ["id", "week"].into_iter().map(String::from).collect();
+
+        // Valid indexed fields select with order_by.
+        let ok_sel = parse_json(
+            r#"{"id":"q1","kind":"select","record":"entries","where":{"eq":["week","w1"]},"fields":["id","hours"],"order_by":[{"field":"id","desc":true}],"limit":50}"#,
+        );
+        assert!(validate_select_effect(&ok_sel, &indexed, "/e").is_ok());
+
+        // Valid aggregate select covered by index (no where) and with indexed where.
+        let ok_agg = parse_json(
+            r#"{"id":"q2","kind":"select","record":"entries","aggregate":{"n":"count"},"group_by":["week"],"order_by":[{"field":"n","desc":true}],"limit":20}"#,
+        );
+        assert!(validate_select_effect(&ok_agg, &indexed, "/e").is_ok());
+
+        let ok_agg_p = parse_json(
+            r#"{"id":"q3","kind":"select","record":"entries","where":{"eq":["week","w1"]},"aggregate":{"total":{"sum":"hours"},"p95":{"percentile":["hours",0.95]}},"limit":10}"#,
+        );
+        assert!(validate_select_effect(&ok_agg_p, &indexed, "/e").is_ok());
+
+        // Row select without where or with unindexed where rejected.
+        let no_where = parse_json(
+            r#"{"id":"q4","kind":"select","record":"entries","fields":["id"],"limit":10}"#,
+        );
+        assert_eq!(validate_select_effect(&no_where, &indexed, "/e").unwrap_err().code, "SETS_INDEX_REQUIRED");
+
+        let unindexed_where = parse_json(
+            r#"{"id":"q5","kind":"select","record":"entries","where":{"eq":["locked",true]},"fields":["id"],"limit":10}"#,
+        );
+        assert_eq!(
+            validate_select_effect(&unindexed_where, &indexed, "/e").unwrap_err().code,
+            "SETS_INDEX_REQUIRED"
+        );
+
+        // Both fields and aggregate, or group_by with fields, or order_by outside output -> rejected.
+        let both = parse_json(
+            r#"{"id":"q6","kind":"select","record":"entries","where":{"eq":["week","w1"]},"fields":["id"],"aggregate":{"n":"count"},"limit":10}"#,
+        );
+        assert!(validate_select_effect(&both, &indexed, "/e").is_err());
+
+        let bad_order = parse_json(
+            r#"{"id":"q7","kind":"select","record":"entries","where":{"eq":["week","w1"]},"fields":["id"],"order_by":[{"field":"hours"}],"limit":10}"#,
+        );
+        assert!(validate_select_effect(&bad_order, &indexed, "/e").is_err());
+
+        // Declared read validation.
+        let ok_read = parse_json(
+            r#"{"id":"r1","kind":"read","name":"open_entries","version":1,"params":{"week":"w1"}}"#,
+        );
+        assert!(validate_read_effect(&ok_read, "/e").is_ok());
+
+        let bad_ver = parse_json(r#"{"id":"r2","kind":"read","name":"open_entries","version":0}"#);
+        assert!(validate_read_effect(&bad_ver, "/e").is_err());
+    }
+
+    #[test]
+    fn patch_effect_and_merge_rule_validation() {
+        let indexed: BTreeSet<String> = ["id", "week"].into_iter().map(String::from).collect();
+
+        // Key-addressed patch with all 4 ops and on_unmet: report.
+        let ok_patch = parse_json(
+            r#"{
+                "id":"p1",
+                "kind":"patch",
+                "record":"entries",
+                "key":"e1",
+                "field":"body",
+                "ops":[
+                    {"set":"/status","value":"ok"},
+                    {"remove":"/tmp"},
+                    {"append":"/audit","value":{"by":"u1"},"keep_last":16},
+                    {"replace":{"fresh":true}}
+                ],
+                "expect":{"min":1,"max":1,"on_unmet":"report"}
+            }"#,
+        );
+        assert!(validate_patch_effect(&ok_patch, &indexed, "/e").is_ok());
+
+        // Where-addressed patch with indexed access and step.
+        let ok_where_patch = parse_json(
+            r#"{
+                "id":"p2",
+                "kind":"patch",
+                "record":"entries",
+                "where":{"eq":["week","w1"]},
+                "limit":5,
+                "on_limit":"step",
+                "field":"body",
+                "ops":[{"set":"/locked","value":true}]
+            }"#,
+        );
+        assert!(validate_patch_effect(&ok_where_patch, &indexed, "/e").is_ok());
+
+        // Bad JSON pointer, keep_last: 0, empty ops, unindexed where -> rejected.
+        let bad_ptr = parse_json(
+            r#"{"id":"p3","kind":"patch","record":"entries","key":"e1","field":"body","ops":[{"set":"status","value":1}]}"#,
+        );
+        assert!(validate_patch_effect(&bad_ptr, &indexed, "/e").is_err());
+
+        let bad_keep = parse_json(
+            r#"{"id":"p4","kind":"patch","record":"entries","key":"e1","field":"body","ops":[{"append":"/log","value":1,"keep_last":0}]}"#,
+        );
+        assert!(validate_patch_effect(&bad_keep, &indexed, "/e").is_err());
+
+        let empty_ops = parse_json(
+            r#"{"id":"p5","kind":"patch","record":"entries","key":"e1","field":"body","ops":[]}"#,
+        );
+        assert!(validate_patch_effect(&empty_ops, &indexed, "/e").is_err());
+
+        let unindexed_patch = parse_json(
+            r#"{"id":"p6","kind":"patch","record":"entries","where":{"eq":["locked",false]},"limit":5,"field":"body","ops":[{"remove":"/draft"}]}"#,
+        );
+        assert_eq!(
+            validate_patch_effect(&unindexed_patch, &indexed, "/e").unwrap_err().code,
+            "SETS_INDEX_REQUIRED"
+        );
+
+        // Merge rules (`umf.actions.merge/1`).
+        assert!(validate_merge_rule("text_set", "add_only", "/f").is_ok());
+        assert!(validate_merge_rule("set", "add_only", "/f").is_ok());
+        assert!(validate_merge_rule("text", "add_only", "/f").is_err());
+        assert!(validate_merge_rule("int", "add_only", "/f").is_err());
+
+        assert!(validate_merge_rule("int", "non_decreasing", "/f").is_ok());
+        assert!(validate_merge_rule("integer", "non_decreasing", "/f").is_ok());
+        assert!(validate_merge_rule("float", "non_decreasing", "/f").is_ok());
+        assert!(validate_merge_rule("timestamp", "non_decreasing", "/f").is_ok());
+        assert!(validate_merge_rule("text", "non_decreasing", "/f").is_err());
+        assert!(validate_merge_rule("bool", "non_decreasing", "/f").is_err());
+        assert!(validate_merge_rule("text_set", "non_decreasing", "/f").is_err());
+
+        assert_eq!(
+            validate_merge_rule("int", "last_write_wins", "/f").unwrap_err().code,
+            "MERGE_RULE_INVALID"
+        );
+    }
+
+    #[test]
+    fn extended_profile_admission_dependencies() {
+        let all_profiles: BTreeSet<String> = [
+            PROFILE_TX_V2,
+            PROFILE_SETS_V1,
+            PROFILE_EMIT_V1,
+            PROFILE_INSERT_V1,
+            PROFILE_READ_V1,
+            PROFILE_PATCH_V1,
+            PROFILE_MERGE_V1,
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect();
+
+        let exec = ExecutorCapabilities {
+            isolation: IsolationLevel::Serializable,
+            evaluation: EvaluationMode::InDatabase,
+            predicate_protection: PredicateProtection::Predicate,
+            profiles: all_profiles,
+            capabilities: ["transactional_emit"].into_iter().map(String::from).collect(),
+            retention_ms: 86_400_000,
+            future_skew_ms: 300_000,
+            supports_step: true,
+        };
+
+        // Every extension profile without tx/2 is refused.
+        for ext in [
+            PROFILE_SETS_V1,
+            PROFILE_EMIT_V1,
+            PROFILE_INSERT_V1,
+            PROFILE_READ_V1,
+            PROFILE_PATCH_V1,
+            PROFILE_MERGE_V1,
+        ] {
+            let req = ActionRequirements {
+                profiles: [ext].into_iter().map(String::from).collect(),
+                min_isolation: None,
+                required_evaluation: None,
+                min_predicate_protection: None,
+                caller_key: CallerKeyPolicy::Required,
+                required_capabilities: BTreeSet::new(),
+                uses_step: false,
+                uses_emit: false,
+                uses_late_sets: false,
+            };
+            assert!(
+                check_executor_admission(&exec, &req).is_err(),
+                "{ext} without tx/2 must be refused"
+            );
+        }
+
+        // read/1 with tx/2 but without sets/1 is refused; with sets/1 it is admitted.
+        let mut read_req = ActionRequirements {
+            profiles: [PROFILE_TX_V2, PROFILE_READ_V1]
+                .into_iter()
+                .map(String::from)
+                .collect(),
+            min_isolation: None,
+            required_evaluation: None,
+            min_predicate_protection: None,
+            caller_key: CallerKeyPolicy::Optional,
+            required_capabilities: BTreeSet::new(),
+            uses_step: false,
+            uses_emit: false,
+            uses_late_sets: false,
+        };
+        assert!(check_executor_admission(&exec, &read_req).is_err());
+
+        read_req.profiles.insert(PROFILE_SETS_V1.into());
+        assert!(check_executor_admission(&exec, &read_req).is_ok());
+
+        // insert/1, patch/1, merge/1 with tx/2 are admitted.
+        for ext in [PROFILE_INSERT_V1, PROFILE_PATCH_V1, PROFILE_MERGE_V1] {
+            let req = ActionRequirements {
+                profiles: [PROFILE_TX_V2, ext].into_iter().map(String::from).collect(),
+                min_isolation: None,
+                required_evaluation: None,
+                min_predicate_protection: None,
+                caller_key: CallerKeyPolicy::Optional,
+                required_capabilities: BTreeSet::new(),
+                uses_step: false,
+                uses_emit: false,
+                uses_late_sets: false,
+            };
+            assert!(check_executor_admission(&exec, &req).is_ok(), "{ext} with tx/2 should be admitted");
         }
     }
 }

@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:umf:actions:patch:1",
+  "title": "UMF Action JSON Patch Effect (CONTRACT-916)",
+  "type": "object",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "jsonPointer": {
+      "type": "string",
+      "pattern": "^(/([^/~]|~[01])*)+$"
+    },
+    "patchOp": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["set", "value"],
+          "properties": {
+            "set": { "$ref": "#/$defs/jsonPointer" },
+            "value": {}
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["remove"],
+          "properties": {
+            "remove": { "$ref": "#/$defs/jsonPointer" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["append", "value"],
+          "properties": {
+            "append": { "$ref": "#/$defs/jsonPointer" },
+            "value": {},
+            "keep_last": { "type": "integer", "minimum": 1, "maximum": 4294967295 }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["replace"],
+          "properties": {
+            "replace": {}
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "patchEffect": {
+      "type": "object",
+      "required": ["id", "kind", "record", "field", "ops"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "const": "patch" },
+        "record": { "$ref": "#/$defs/id" },
+        "key": { "$ref": "urn:umf:actions:sets:1#/$defs/keyExpr" },
+        "where": { "$ref": "urn:umf:actions:sets:1#/$defs/predicate" },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "on_limit": { "enum": ["reject", "step"] },
+        "field": { "$ref": "#/$defs/id" },
+        "ops": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/patchOp" }
+        },
+        "expect": { "$ref": "urn:umf:actions:sets:1#/$defs/expect" }
+      },
+      "oneOf": [
+        { "$ref": "urn:umf:actions:sets:1#/$defs/byKey" },
+        { "$ref": "urn:umf:actions:sets:1#/$defs/byWhere" }
+      ],
+      "additionalProperties": false
+    }
+  }
+}
