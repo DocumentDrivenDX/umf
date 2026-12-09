@@ -2634,6 +2634,8 @@ name = "umf-codegen"
 version = "0.10.17"
 dependencies = [
  "num-bigint",
+ "serde",
+ "serde_json",
  "sha2",
  "umf-core",
 ]

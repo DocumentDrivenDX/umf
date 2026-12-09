@@ -11,23 +11,97 @@
     "scalar": {
       "type": ["string", "integer", "number", "boolean", "null"]
     },
+    "inputRef": {
+      "type": "object",
+      "required": ["input"],
+      "properties": { "input": { "$ref": "#/$defs/id" } },
+      "additionalProperties": false
+    },
+    "paramRef": {
+      "type": "object",
+      "required": ["param"],
+      "properties": { "param": { "$ref": "#/$defs/id" } },
+      "additionalProperties": false
+    },
+    "fieldRef": {
+      "type": "object",
+      "required": ["field"],
+      "properties": { "field": { "$ref": "#/$defs/id" } },
+      "additionalProperties": false
+    },
     "valueExpr": {
       "oneOf": [
         { "$ref": "#/$defs/scalar" },
+        { "$ref": "#/$defs/inputRef" },
+        { "$ref": "#/$defs/paramRef" }
+      ]
+    },
+    "keyExpr": {
+      "oneOf": [
+        { "$ref": "#/$defs/scalar" },
+        { "$ref": "#/$defs/inputRef" },
+        { "$ref": "#/$defs/paramRef" },
         {
           "type": "object",
-          "required": ["input"],
-          "properties": { "input": { "$ref": "#/$defs/id" } },
-          "additionalProperties": false
+          "minProperties": 1,
+          "not": {
+            "anyOf": [
+              { "required": ["input"], "maxProperties": 1 },
+              { "required": ["param"], "maxProperties": 1 }
+            ]
+          },
+          "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": { "$ref": "#/$defs/valueExpr" }
         }
       ]
     },
+    "assignExpr": {
+      "oneOf": [
+        { "$ref": "#/$defs/scalar" },
+        { "$ref": "#/$defs/inputRef" },
+        { "$ref": "#/$defs/paramRef" },
+        { "type": "array" },
+        {
+          "type": "object",
+          "not": {
+            "anyOf": [
+              { "required": ["input"], "maxProperties": 1 },
+              { "required": ["param"], "maxProperties": 1 }
+            ]
+          }
+        }
+      ]
+    },
+    "existsMatchValue": {
+      "oneOf": [
+        { "$ref": "#/$defs/scalar" },
+        { "$ref": "#/$defs/inputRef" },
+        { "$ref": "#/$defs/paramRef" },
+        { "$ref": "#/$defs/fieldRef" }
+      ]
+    },
+    "existsPredicate": {
+      "type": "object",
+      "required": ["in", "match"],
+      "properties": {
+        "in": { "$ref": "#/$defs/id" },
+        "match": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": { "$ref": "#/$defs/existsMatchValue" }
+        },
+        "where": { "$ref": "#/$defs/predicate" }
+      },
+      "additionalProperties": false
+    },
     "expect": {
       "type": "object",
-      "minProperties": 1,
+      "anyOf": [{ "required": ["min"] }, { "required": ["max"] }],
       "properties": {
         "min": { "type": "integer", "minimum": 0 },
-        "max": { "type": "integer", "minimum": 0, "maximum": 1000 }
+        "max": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "on_unmet": { "enum": ["reject", "report"] }
       },
       "additionalProperties": false
     },
@@ -142,6 +216,38 @@
         },
         {
           "type": "object",
+          "required": ["is_null"],
+          "properties": {
+            "is_null": { "$ref": "#/$defs/id" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["not_null"],
+          "properties": {
+            "not_null": { "$ref": "#/$defs/id" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["not"],
+          "properties": {
+            "not": { "$ref": "#/$defs/predicate" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["exists"],
+          "properties": {
+            "exists": { "$ref": "#/$defs/existsPredicate" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
           "required": ["and"],
           "properties": {
             "and": {
@@ -181,16 +287,17 @@
         "id": { "$ref": "#/$defs/id" },
         "kind": { "const": "set" },
         "record": { "$ref": "#/$defs/id" },
-        "key": { "$ref": "#/$defs/valueExpr" },
+        "key": { "$ref": "#/$defs/keyExpr" },
         "where": { "$ref": "#/$defs/predicate" },
         "limit": { "type": "integer", "minimum": 1, "maximum": 1000 },
         "on_limit": { "enum": ["reject", "step"] },
         "expect": { "$ref": "#/$defs/expect" },
+        "override_merge": { "type": "boolean" },
         "values": {
           "type": "object",
           "minProperties": 1,
           "propertyNames": { "$ref": "#/$defs/id" },
-          "additionalProperties": { "$ref": "#/$defs/valueExpr" }
+          "additionalProperties": { "$ref": "#/$defs/assignExpr" }
         }
       },
       "oneOf": [{ "$ref": "#/$defs/byKey" }, { "$ref": "#/$defs/byWhere" }],
@@ -203,7 +310,7 @@
         "id": { "$ref": "#/$defs/id" },
         "kind": { "const": "delete" },
         "record": { "$ref": "#/$defs/id" },
-        "key": { "$ref": "#/$defs/valueExpr" },
+        "key": { "$ref": "#/$defs/keyExpr" },
         "where": { "$ref": "#/$defs/predicate" },
         "limit": { "type": "integer", "minimum": 1, "maximum": 1000 },
         "on_limit": { "enum": ["reject", "step"] },
@@ -219,7 +326,7 @@
         "id": { "$ref": "#/$defs/id" },
         "kind": { "const": "assert" },
         "record": { "$ref": "#/$defs/id" },
-        "key": { "$ref": "#/$defs/valueExpr" },
+        "key": { "$ref": "#/$defs/keyExpr" },
         "where": { "$ref": "#/$defs/predicate" },
         "limit": { "type": "integer", "minimum": 1, "maximum": 1000 },
         "expect": { "$ref": "#/$defs/expect" }

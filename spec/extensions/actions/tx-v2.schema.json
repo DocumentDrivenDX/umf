@@ -12,6 +12,12 @@
       "type": "string",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
     },
+    "compositeKey": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "type": ["string", "integer", "number", "boolean"] }
+    },
     "isolation": {
       "enum": ["serializable", "read_committed"]
     },
@@ -85,7 +91,14 @@
         "key": { "$ref": "#/$defs/id" },
         "issued_at": { "$ref": "#/$defs/utcTimestamp" },
         "inputs": { "type": "object" },
-        "cursor": { "oneOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] }
+        "cursor": {
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "integer" },
+            { "$ref": "#/$defs/compositeKey" },
+            { "type": "null" }
+          ]
+        }
       },
       "allOf": [
         {
@@ -120,7 +133,47 @@
       "properties": {
         "matched": { "type": "integer", "minimum": 0 },
         "more": { "type": "boolean" },
-        "last": { "oneOf": [{ "type": "string" }, { "type": "integer" }, { "type": "null" }] }
+        "last": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "integer" },
+            { "$ref": "#/$defs/compositeKey" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "effectResult": {
+      "type": "object",
+      "required": ["effect"],
+      "properties": {
+        "effect": { "$ref": "#/$defs/id" },
+        "matched": { "type": "integer", "minimum": 0 },
+        "met": { "type": "boolean" },
+        "rows": {
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "statuses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["status"],
+            "properties": {
+              "id": { "oneOf": [{ "type": "string" }, { "type": "integer" }] },
+              "key": {
+                "oneOf": [
+                  { "type": "string" },
+                  { "type": "integer" },
+                  { "$ref": "#/$defs/compositeKey" }
+                ]
+              },
+              "status": { "enum": ["inserted", "exists", "updated"] }
+            },
+            "additionalProperties": false
+          }
+        }
       },
       "additionalProperties": false
     },
@@ -136,7 +189,11 @@
               "type": "array",
               "items": { "$ref": "#/$defs/publicationReceipt" }
             },
-            "step": { "$ref": "#/$defs/stepResult" }
+            "step": { "$ref": "#/$defs/stepResult" },
+            "results": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/effectResult" }
+            }
           },
           "additionalProperties": false
         },
