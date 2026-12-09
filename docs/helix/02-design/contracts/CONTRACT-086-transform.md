@@ -1,6 +1,6 @@
 ---
 ddx:
-  id: CONTRACT-084
+  id: CONTRACT-086
   type: contract
   activity: design
   status: draft
@@ -19,7 +19,7 @@ ddx:
       kind: references
 ---
 
-# CONTRACT-084: Declarative medallion transform metadata (`umf.transform`)
+# CONTRACT-086: Declarative medallion transform metadata (`umf.transform`)
 
 **Type:** schema/boundary contract. **Version:** `umf.transform` `0.2.0` over core `0.10.0`
 (see [Versions](#versions) for the changes from `0.1.0`).

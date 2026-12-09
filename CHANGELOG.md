@@ -6,7 +6,7 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
-- `umf.transform` `0.2.0` (`CONTRACT-084`): documents and validates the members the `umf-transform` compiler already
+- `umf.transform` `0.2.0` (`CONTRACT-086`): documents and validates the members the `umf-transform` compiler already
   read through `additionalProperties`. Module scope gains optional `nodeId`, `baseTable`, `baseAlias`, `joins`
   (`table`, `alias`, `joinType`, `on`; `on` is required unless `joinType` is `CROSS`), `where`, `groupBy`, `columns`,
   `materialization` and `foreignKeys`, and `source` gains `relation`, `orderBy` and `external`. Module scope also
@@ -18,11 +18,15 @@ Earlier detail is in git history and on the GitHub Releases page.
   `derivation.survivorship`; `source` gains `mode` (`snapshot`/`incremental`/`merge`) and `ingestion` gains `orderBy`.
   Additive: a `0.1.0` payload validates under `0.2.0` unless it used one of these names with another shape or at the
   other scope.
+- Renumbered the `umf.transform` contract from `CONTRACT-084` to `CONTRACT-086`
+  (`docs/helix/02-design/contracts/CONTRACT-086-transform.md`). `CONTRACT-084` belongs to core JSON values and sets
+  (#180), which claimed it first; #197 had reused the number. References in contracts, the package's `semantics` path
+  and this changelog now use `CONTRACT-086`.
 
 ## [0.10.17] - 2026-12-08
 
 - Declarative medallion transform and data-quality extension specs (#197): added Draft 2020-12 extension
-  packages `umf.transform` `0.1.0` (`CONTRACT-084`, `spec/extensions/transform/`) and `umf.quality` `0.1.0`
+  packages `umf.transform` `0.1.0` (`CONTRACT-086`, `spec/extensions/transform/`) and `umf.quality` `0.1.0`
   (`CONTRACT-085`, `spec/extensions/quality/`) with registry and schema validation tests, paired with the
   runtime implementation workspace in `DocumentDrivenDX/umf-transform`; cross-referenced `CONTRACT-030`
   (`umf.tablespec`) as the legacy TableSpec v1.0 bridge.
