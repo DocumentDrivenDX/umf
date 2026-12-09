@@ -178,6 +178,7 @@ jobs:
           python -m build --sdist --outdir assets-pure python
           python -m build --outdir assets-pure python/umf_codegen
           python -m build --outdir assets-pure python/umf_access
+          python -m build --outdir assets-pure python/umf_migration_runtime
           ls -l assets-pure
       - name: SDK tarball (Node/Bun native addon and browser WASM)
         run: |
