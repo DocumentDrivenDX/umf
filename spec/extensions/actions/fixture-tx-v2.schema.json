@@ -3,30 +3,75 @@
   "$id": "urn:umf:actions:tx-fixture:1",
   "title": "UMF Transactional Action Conformance Fixture",
   "type": "object",
-  "required": ["id", "profiles", "clock", "initial_state", "action", "steps"],
-  "properties": {
-    "id": { "$ref": "urn:umf:actions:tx:2#/$defs/id" },
-    "profiles": {
-      "type": "array",
-      "minItems": 1,
-      "items": { "type": "string", "minLength": 1 },
-      "uniqueItems": true
+  "$defs": {
+    "fieldType": {
+      "enum": [
+        "text",
+        "string",
+        "int",
+        "integer",
+        "float",
+        "number",
+        "bool",
+        "boolean",
+        "timestamp",
+        "json",
+        "text_set"
+      ]
     },
-    "required_capabilities": {
-      "type": "array",
-      "items": { "type": "string", "minLength": 1 },
-      "uniqueItems": true
+    "fieldDecl": {
+      "oneOf": [
+        { "$ref": "#/$defs/fieldType" },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": { "$ref": "#/$defs/fieldType" },
+            "index": { "type": "boolean" },
+            "merge": { "$ref": "urn:umf:actions:merge:1#/$defs/mergeRule" }
+          },
+          "allOf": [
+            {
+              "if": { "properties": { "merge": { "const": "add_only" } }, "required": ["merge"] },
+              "then": { "properties": { "type": { "const": "text_set" } } }
+            },
+            {
+              "if": { "properties": { "merge": { "const": "non_decreasing" } }, "required": ["merge"] },
+              "then": { "properties": { "type": { "enum": ["int", "integer", "float", "number", "timestamp"] } } }
+            }
+          ],
+          "additionalProperties": false
+        }
+      ]
     },
-    "clock": { "$ref": "urn:umf:actions:tx:2#/$defs/utcTimestamp" },
-    "retention_ms": { "type": "integer", "minimum": 1 },
-    "future_skew_ms": { "type": "integer", "minimum": 0 },
-    "initial_state": {
+    "recordDecl": {
       "type": "object",
-      "additionalProperties": { "type": "array", "items": { "type": "object" } }
+      "required": ["fields"],
+      "properties": {
+        "key": {
+          "oneOf": [
+            { "$ref": "urn:umf:actions:tx:2#/$defs/id" },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "urn:umf:actions:tx:2#/$defs/id" },
+              "uniqueItems": true
+            }
+          ]
+        },
+        "sequenced": { "type": "boolean" },
+        "fields": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "urn:umf:actions:tx:2#/$defs/id" },
+          "additionalProperties": { "$ref": "#/$defs/fieldDecl" }
+        }
+      },
+      "additionalProperties": false
     },
-    "action": {
+    "actionDecl": {
       "type": "object",
-      "required": ["id", "inputs", "indexed_fields", "effects"],
+      "required": ["id", "inputs", "effects"],
       "properties": {
         "id": { "$ref": "urn:umf:actions:tx:2#/$defs/id" },
         "inputs": {
@@ -57,12 +102,60 @@
               { "$ref": "urn:umf:actions:sets:1#/$defs/setEffect" },
               { "$ref": "urn:umf:actions:sets:1#/$defs/deleteEffect" },
               { "$ref": "urn:umf:actions:sets:1#/$defs/assertEffect" },
-              { "$ref": "urn:umf:actions:emit:1#/$defs/emitEffect" }
+              { "$ref": "urn:umf:actions:emit:1#/$defs/emitEffect" },
+              { "$ref": "urn:umf:actions:insert:1#/$defs/insertEffect" },
+              { "$ref": "urn:umf:actions:read:1#/$defs/selectEffect" },
+              { "$ref": "urn:umf:actions:read:1#/$defs/readEffect" },
+              { "$ref": "urn:umf:actions:patch:1#/$defs/patchEffect" }
             ]
           }
         }
       },
       "additionalProperties": false
+    }
+  },
+  "required": ["id", "profiles", "clock", "initial_state", "steps"],
+  "anyOf": [
+    { "required": ["action"] },
+    { "required": ["actions"] }
+  ],
+  "properties": {
+    "id": { "$ref": "urn:umf:actions:tx:2#/$defs/id" },
+    "profiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "required_capabilities": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "clock": { "$ref": "urn:umf:actions:tx:2#/$defs/utcTimestamp" },
+    "retention_ms": { "type": "integer", "minimum": 1 },
+    "future_skew_ms": { "type": "integer", "minimum": 0 },
+    "records": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "urn:umf:actions:tx:2#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/recordDecl" }
+    },
+    "reads": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "urn:umf:actions:read:1#/$defs/readDecl" }
+    },
+    "initial_state": {
+      "type": "object",
+      "additionalProperties": { "type": "array", "items": { "type": "object" } }
+    },
+    "action": { "$ref": "#/$defs/actionDecl" },
+    "actions": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "urn:umf:actions:tx:2#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/actionDecl" }
     },
     "steps": {
       "type": "array",
@@ -82,6 +175,7 @@
             },
             "additionalProperties": false
           },
+          "action": { "$ref": "urn:umf:actions:tx:2#/$defs/id" },
           "invoke": { "$ref": "urn:umf:actions:tx:2#/$defs/invokeRequest" },
           "lookup": { "$ref": "urn:umf:actions:tx:2#/$defs/lookupRequest" },
           "capture_message_id": { "$ref": "urn:umf:actions:tx:2#/$defs/id" },

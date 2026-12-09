@@ -13,7 +13,17 @@ ddx:
       kind: references
     - id: CONTRACT-907
       kind: references
+    - id: CONTRACT-912
+      kind: references
     - id: CONTRACT-913
+      kind: references
+    - id: CONTRACT-914
+      kind: references
+    - id: CONTRACT-915
+      kind: references
+    - id: CONTRACT-916
+      kind: references
+    - id: CONTRACT-917
       kind: references
   schemas:
     - id: urn:umf:actions:tx:2
@@ -65,7 +75,7 @@ typed inputs, current authorization, and single-store atomicity still apply.
 
 | Outcome | Transaction and replay obligation |
 | --- | --- |
-| Committed | Commit all business changes and declared outbox facts together with the keyed terminal receipt. |
+| Committed | Commit all business changes and declared outbox facts together with the keyed terminal receipt. MAY carry per-effect `results` (e.g., from `select`, `read`, `insert`, or `on_unmet: "report"` checks). |
 | Admitted business rejection | Roll back business changes and staged publications. Commit the keyed rejection receipt, including the original rejection code. |
 | Admission, validation, authorization, or binding failure | Preserve existing receipts and create no terminal receipt for the failed request. |
 | Confirmed transient abort or capacity backpressure | Roll back the attempt and create no terminal receipt. A retry may use the same binding. |
@@ -116,7 +126,18 @@ as specified by the admitted profile. It MUST stage the message in the action's
 transaction and record a stable message ID in the successful outcome. Delivery
 begins after commit.
 
-The optional [set-selection profile](CONTRACT-912-set-selecting-action-effects.md)
-defines bounded, ordered set operations on this transaction contract. Schema
+Optional effect profiles extend this transaction contract:
+
+- [Set-selecting effects](CONTRACT-912-set-selecting-action-effects.md) (`umf.actions.sets/1`)
+- [Transactional emit effect](CONTRACT-913-action-emit-effect.md) (`umf.actions.emit/1`)
+- [Insert effect](CONTRACT-914-action-insert-effect.md) (`umf.actions.insert/1`)
+- [Read and lookup effects](CONTRACT-915-action-read-and-lookup.md) (`umf.actions.read/1`)
+- [JSON patch effect](CONTRACT-916-action-json-patch.md) (`umf.actions.patch/1`)
+- [Monotonic merge rules](CONTRACT-917-action-merge-rules.md) (`umf.actions.merge/1`)
+
+For stepping profiles, `invoke.cursor` and `step.last` accept single-column
+keys (`string` or `integer`), composite-key JSON objects mapping key field
+names to typed scalar values, or `null`. Shared conformance fixtures declare
+explicit `records` and optional `reads` alongside actions and steps. Schema
 definitions live in
 [tx-v2.schema.json](../../../../spec/extensions/actions/tx-v2.schema.json).
