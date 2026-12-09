@@ -61,17 +61,20 @@ A document declares `"umf.transform": { "version": "0.2.0" }` under
 
 ### Module-scope payload
 
-Module-scope transform metadata MUST carry `stage` and MUST NOT carry
-element-only keys (`castFormat`, `fallbackFormats`, `derivation`, `sourceColumn`,
+Module-scope transform metadata MUST carry at least one of `stage`, `role`, or
+`layer`, and MUST NOT carry element-only keys (`castFormat`, `fallbackFormats`, `derivation`, `sourceColumn`,
 `expression`):
 
 | Member | Required | Shape & Rules |
 | --- | --- | --- |
-| `stage` | Yes | `"raw"` \| `"ingested"` \| `"curated"` \| `"gold"`. |
-| `source` | No | `{ kind, location?, pattern?, secretReference?, delimiter?, header?, encoding?, projection?, relation?, orderBy?, external? }`. `kind` is `"delimited"` \| `"parquet"` \| `"json"` \| `"jdbc"`. Credentials MUST be passed via `secretReference` (an opaque reference string or `{ provider?, scope?, key?, reference? }` object), never literal passwords, tokens, or connection secrets. `relation` (nonempty string) names the landed relation the stage reads; `orderBy` (array of nonempty column names) ranks duplicate rows when a stage keeps one row per key, keeping the row with the greatest values; `external` (boolean) says whether `relation` is produced outside the declared pipeline. |
-| `ingestion` | No | `{ mode, keyFields?, exclusionRules?, postUpsertRules?, partitionBy? }`. `mode` is `"append"` \| `"overwrite"` \| `"merge"`. `keyFields` lists local field IDs or `{ module, element }` refs. |
+| `stage` | One of `stage`, `role`, `layer` | `"raw"` \| `"ingested"` \| `"curated"` \| `"gold"`. |
+| `role`, `layer` | One of `stage`, `role`, `layer` | Aliases of `stage` with the same values. When more than one is present, `stage` wins, then `role`, then `layer`; the others are ignored. |
+| `source` | No | `{ kind, location?, pattern?, secretReference?, delimiter?, header?, encoding?, projection?, relation?, orderBy?, external? }`. `kind` is `"delimited"` \| `"parquet"` \| `"json"` \| `"jdbc"`. Credentials MUST be passed via `secretReference` (an opaque reference string or `{ provider?, scope?, key?, reference? }` object), never literal passwords, tokens, or connection secrets. `relation` (nonempty string) names the landed relation the stage reads; `orderBy` (array of nonempty column names) ranks duplicate rows when a stage keeps one row per key, keeping the row with the greatest values; `external` (boolean) says whether `relation` is produced outside the declared pipeline. `mode` is `"snapshot"` \| `"incremental"` \| `"merge"`, where `"merge"` means `"incremental"`. An incremental stage with a primary key keeps one row per key, ranked by `orderBy`. `source.mode` takes precedence over `ingestion.mode`, and `source.orderBy` over `ingestion.orderBy`. Without either, compilers use `"snapshot"` and `["_load_ts"]`. |
+| `ingestion` | No | `{ mode, keyFields?, exclusionRules?, postUpsertRules?, partitionBy?, orderBy? }`. `mode` is `"append"` \| `"overwrite"` \| `"merge"`. `keyFields` lists local field IDs or `{ module, element }` refs. `orderBy` (array of nonempty column names) has the meaning of `source.orderBy`, which takes precedence over it. |
 | `dependencies` | No | Array of module IDs or `{ module, element?, role? }` references identifying upstream dependencies. |
 | `output` | No | `{ format?, tableName?, schemaName? }` naming the declared stage output target. |
+| `tableName` | No | Nonempty string; shorthand for `output.tableName`, which takes precedence over it. Without either, compilers use the record's name in lower case. |
+| `survivorship` | No | Stage-level survivorship `{ strategy?, partitionBy?, orderBy?, rules? }`. `strategy` is a nonempty string (compilers default to `"coalesce"`); `partitionBy` and `orderBy` are arrays of nonempty SQL expressions. `rules` is an array of `{ column, sources?, default? }`: `column` (required) names a field of this stage, `sources` is an ordered array of nonempty SQL expressions, and `default` is a nonempty SQL expression. A rule projects its field as `COALESCE(sources..., default)` (a single expression when only one is given), in place of the field's `expression`, `sourceColumn` or name. See [Two survivorship levels](#two-survivorship-levels). |
 | `nodeId` | No | Nonempty string naming the model in a compiled pipeline (for example a dbt model name). Other modules' `baseTable`, `joins[].table`, `dependencies` and `foreignKeys[].referencesTable` may name a model by `nodeId` or by `output.tableName`. Compilers derive a default when it is absent. |
 | `baseTable` | No | Nonempty string naming the upstream model the stage selects from (by `output.tableName` or `nodeId`). |
 | `baseAlias` | No | Nonempty string alias for `baseTable`, used by `joins[].on`, `where`, `groupBy` and element expressions. |
@@ -87,9 +90,10 @@ element-only keys (`castFormat`, `fallbackFormats`, `derivation`, `sourceColumn`
 
 Element-scope transform metadata MUST carry at least one of `castFormat`,
 `fallbackFormats`, `derivation`, `sourceColumn`, or `expression`, and MUST NOT
-carry module-only keys (`stage`, `source`, `ingestion`, `dependencies`,
-`output`, `nodeId`, `baseTable`, `baseAlias`, `joins`, `where`, `groupBy`,
-`columns`, `materialization`, `foreignKeys`, `legacyTableSpec`):
+carry module-only keys (`stage`, `role`, `layer`, `source`, `ingestion`,
+`dependencies`, `output`, `tableName`, `survivorship`, `nodeId`, `baseTable`,
+`baseAlias`, `joins`, `where`, `groupBy`, `columns`, `materialization`,
+`foreignKeys`, `legacyTableSpec`):
 
 | Member | Required | Shape & Rules |
 | --- | --- | --- |
@@ -98,6 +102,24 @@ carry module-only keys (`stage`, `source`, `ingestion`, `dependencies`,
 | `sourceColumn` | No | Nonempty string naming the column of the stage's input relation that the field is read (and cast) from, when it differs from the field name. |
 | `expression` | No | Nonempty SQL expression string computing the field; shorthand for `derivation.expression` when it is a string. When several are present, compilers use `columns[].expression` (module scope), then element `expression`, then `derivation.expression`. |
 | `derivation` | No | `{ expression?, candidates?, joinVia?, survivorship? }`. `candidates` items require `sourceRef` (field ID or `{ module, element }`) and allow optional `priority` (`integer >= 0`) and `condition`. `survivorship` requires `strategy` (`"first_non_null"` \| `"latest"` \| `"highest_priority"` \| `"coalesce"` \| `"custom"`) and allows `orderBy` and `priorityOrder`. |
+
+### Two survivorship levels
+
+`survivorship` appears at two levels with different shapes, and each is valid
+only at its own level:
+
+- **Stage level**: module-scope `survivorship` (`moduleSurvivorshipSpec`). Its
+  `rules` say how a curated or gold stage computes named fields from several
+  upstream expressions. `orderBy` is an array.
+- **Field level**: `derivation.survivorship` at element scope
+  (`survivorshipSpec`). It declares one field's policy over its `candidates`,
+  with `strategy` from a closed set and `orderBy` as a single string.
+
+A stage-level rule for a field takes precedence over that field's own
+`expression`, `sourceColumn` or name when a compiler projects the field. The
+`umf-transform` compiler implements stage-level `rules` only; it records
+`strategy`, `partitionBy`, `orderBy` and field-level `derivation.survivorship`
+without lowering them.
 
 ### Format separation (CONTRACT-050)
 
@@ -117,10 +139,12 @@ unknown members explicitly rather than ignoring them silently.
 
 ## Error Semantics
 
-- Invalid `stage`, invalid `source.kind`, invalid `ingestion.mode`, invalid
+- Invalid `stage`, `role` or `layer`, invalid `source.kind`, invalid
+  `source.mode`, invalid `ingestion.mode`, invalid field-level
   `survivorship.strategy`, invalid `joins[].joinType`, missing required members
-  (`stage` on module, `kind` on `source`, `mode` on `ingestion`, `sourceRef` on
-  candidate, `strategy` on `survivorship`, `table` on a join, `name` on a
+  (one of `stage`, `role` or `layer` on module, `column` on a stage-level
+  survivorship rule, `kind` on `source`, `mode` on `ingestion`, `sourceRef` on
+  candidate, `strategy` on field-level `survivorship`, `table` on a join, `name` on a
   `columns` entry, `column`/`referencesTable`/`referencesColumn` on a foreign
   key), a join other than `"CROSS"` without a nonempty `on`, a `"CROSS"` join
   with `on`, or mixing module and element members on the same payload MUST fail
@@ -135,10 +159,12 @@ unknown members explicitly rather than ignoring them silently.
 
 ## Versions
 
-`0.2.0` adds optional members only: module-scope `nodeId`, `baseTable`,
-`baseAlias`, `joins`, `where`, `groupBy`, `columns`, `materialization`,
-`foreignKeys` and `legacyTableSpec`; `source.relation`, `source.orderBy` and
-`source.external`; element-scope `sourceColumn` and `expression`, which also
+`0.2.0` adds optional members only: module-scope `role` and `layer` (aliases of
+`stage`, which is no longer the only way to satisfy the stage requirement),
+`tableName`, `survivorship`, `nodeId`, `baseTable`, `baseAlias`, `joins`,
+`where`, `groupBy`, `columns`, `materialization`, `foreignKeys` and
+`legacyTableSpec`; `source.relation`, `source.orderBy`, `source.external`,
+`source.mode` and `ingestion.orderBy`; element-scope `sourceColumn` and `expression`, which also
 satisfy the element payload's "at least one member" rule. Apart from
 `legacyTableSpec`, which `umf-transform migrate-tablespec` writes, these are the
 members the `umf-transform` compiler already read through `additionalProperties`

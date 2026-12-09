@@ -6,14 +6,18 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
-- `umf.transform` `0.2.0` (`CONTRACT-084`): documents and validates the members the `umf-transform` compiler
-  already read through `additionalProperties`. Module scope gains optional `nodeId`, `baseTable`, `baseAlias`,
-  `joins` (`table`, `alias`, `joinType`, `on`; `on` is required unless `joinType` is `CROSS`), `where`, `groupBy`,
-  `columns`, `materialization` and `foreignKeys`, and `source` gains `relation`, `orderBy` and `external`. Module
-  scope also gains `legacyTableSpec`, where `umf-transform migrate-tablespec` retains TableSpec `domain_type`
-  annotations it cannot map to core `semanticTypes`. Element scope gains `sourceColumn` and a bare `expression`, either of which now satisfies the element
-  payload's required-member rule. Additive: a `0.1.0` payload validates under `0.2.0` unless it used one of these
-  names with another shape or at the other scope.
+- `umf.transform` `0.2.0` (`CONTRACT-084`): documents and validates the members the `umf-transform` compiler already
+  read through `additionalProperties`. Module scope gains optional `nodeId`, `baseTable`, `baseAlias`, `joins`
+  (`table`, `alias`, `joinType`, `on`; `on` is required unless `joinType` is `CROSS`), `where`, `groupBy`, `columns`,
+  `materialization` and `foreignKeys`, and `source` gains `relation`, `orderBy` and `external`. Module scope also
+  gains `legacyTableSpec`, where `umf-transform migrate-tablespec` retains TableSpec `domain_type` annotations it
+  cannot map to core `semanticTypes`. Element scope gains `sourceColumn` and a bare `expression`, either of which now
+  satisfies the element payload's required-member rule. Module scope also accepts the compiler's `role`/`layer`
+  aliases of `stage` (`stage` wins, then `role`, then `layer`), top-level `tableName` (`output.tableName` wins), and
+  stage-level `survivorship` (`strategy`, `partitionBy`, `orderBy` array, `rules`), kept apart from field-level
+  `derivation.survivorship`; `source` gains `mode` (`snapshot`/`incremental`/`merge`) and `ingestion` gains `orderBy`.
+  Additive: a `0.1.0` payload validates under `0.2.0` unless it used one of these names with another shape or at the
+  other scope.
 
 ## [0.10.17] - 2026-12-08
 
