@@ -95,20 +95,27 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
 
         first = apply(file_digest=file_digest)
         check("prepared-apply-commits-in-caller-transaction", first["status"] == "applied-in-transaction" and first["generation"] == 1)
+        head = first["headDigest"]
         try:
             apply()
+        except CatalogError as error:
+            check("replay-without-committed-head-refuses", str(error) == "ledger-head-mismatch")
+        else:
+            raise AssertionError("replay without the committed head was admitted")
+        try:
+            apply(expected_replay_head=head)
         except CatalogError as error:
             check("replay-without-recorded-file-digest-refuses", str(error) == "migration-file-digest-conflict")
         else:
             raise AssertionError("replay without the recorded file digest was admitted")
         try:
-            apply(file_digest="0" * 64)
+            apply(file_digest="0" * 64, expected_replay_head=head)
         except CatalogError as error:
             check("replay-with-a-different-file-digest-refuses", str(error) == "migration-file-digest-conflict")
         else:
             raise AssertionError("replay with a different file digest was admitted")
-        replay = apply(file_digest=file_digest)
-        check("prepared-replay-does-not-reapply", replay["status"] == "already-applied" and replay["headDigest"] == first["headDigest"])
+        replay = apply(file_digest=file_digest, expected_replay_head=head)
+        check("prepared-replay-does-not-reapply", replay["status"] == "already-applied" and replay["headDigest"] == head)
         with admin.transaction():
             admin.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(cfg["ownerRole"])))
             admin.execute("SET LOCAL search_path=pg_catalog")
