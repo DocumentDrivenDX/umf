@@ -1,0 +1,122 @@
+---
+ddx:
+  id: CONTRACT-911
+  type: contract
+  activity: design
+  status: draft
+  authoring:
+    home: repo
+  links:
+    - id: CONTRACT-900
+      kind: references
+    - id: CONTRACT-901
+      kind: references
+    - id: CONTRACT-907
+      kind: references
+    - id: CONTRACT-913
+      kind: references
+  schemas:
+    - id: urn:umf:actions:tx:2
+      version: "2"
+      title: Transactional action profile v2 schema
+      path: spec/extensions/actions/tx-v2.schema.json
+      schemaFormat: json-schema
+---
+
+# CONTRACT-911: Transactional action profile v2
+
+**Protocol:** `umf.actions.tx/2`. **Status:** proposed.
+
+This contract extends [CONTRACT-901](CONTRACT-901-transactional-action-profile.md)
+with bounded receipt retention, terminal business rejection replay, and
+explicit execution guarantees. CONTRACT-900 and CONTRACT-901 apply except
+where this profile specifies a different rule. Exact-revision admission,
+typed inputs, current authorization, and single-store atomicity still apply.
+`tx/1` keeps its existing request shapes and semantics.
+
+## Keyed requests and receipt retention
+
+- Keyed `invoke` and `lookup` add a required `issued_at` field to the
+  CONTRACT-901 envelopes. It MUST be a valid UTC RFC 3339 timestamp ending in
+  `Z`. The caller assigns it when minting the key and MUST resend it unchanged.
+  The stable lookup scope remains tenant, store, authenticated principal,
+  module, action, and key. Binding equality adds `issued_at` to the original
+  revision, typed inputs, and expected versions. Keyless requests, including
+  previews, MUST omit `issued_at`.
+- Apply current discovery and outcome authorization before disclosing expiry,
+  conflict, or outcome information. An authorized equal retained invocation
+  returns its original outcome without rerunning business guards or effects.
+  A different binding for a retained key conflicts and leaves the original
+  receipt intact. Lookup uses the same checks and never runs the action.
+  Original-revision authorization and binding comparison follow CONTRACT-901.
+- The executor MUST publish receipt retention and future-skew bounds and
+  evaluate them against the authoritative store clock. Refuse an `issued_at`
+  ahead of that clock by more than the future-skew bound. Refuse an `issued_at`
+  earlier than `max(persisted_horizon, store_now - retention)` as expired,
+  before comparing retained bindings or admitting fresh execution.
+- Pruning MUST advance the persisted horizon monotonically in the transaction
+  that removes covered receipts. Admission MUST coordinate with pruning so
+  that a missing receipt for an expired invocation cannot trigger execution.
+  The horizon is scoped to the receipt retention domain and survives clock
+  rewind. This retention guarantee applies to retries with the original
+  `issued_at`. Callers MUST mint a fresh key for every new invocation.
+
+## Terminal outcomes and errors
+
+| Outcome | Transaction and replay obligation |
+| --- | --- |
+| Committed | Commit all business changes and declared outbox facts together with the keyed terminal receipt. |
+| Admitted business rejection | Roll back business changes and staged publications. Commit the keyed rejection receipt, including the original rejection code. |
+| Admission, validation, authorization, or binding failure | Preserve existing receipts and create no terminal receipt for the failed request. |
+| Confirmed transient abort or capacity backpressure | Roll back the attempt and create no terminal receipt. A retry may use the same binding. |
+| Indeterminate commit | Reconcile a keyed request by its original key and `issued_at`. The terminal receipt may already have committed. |
+
+Business rejections include declared worker refusals, failed guards, and
+native constraint failures explicitly mapped by the qualified profile to stable
+business codes, such as duplicate-key, foreign-key, and deterministic per-action
+limit violations. Transient store pressure (such as queue `max_pending_bytes`
+backpressure, serialization failures, or lock timeouts) is an unrecorded error,
+not a recorded business rejection. The executor
+MUST isolate business work so a recognized rejection can be rolled back
+before the receipt commits. It MUST verify any constraints mapped this way
+before acknowledging a terminal outcome. A rejection attributable to an
+effect includes its declared ID and zero-based recipe index. A deferred
+constraint rejection without a single attributable effect identifies the
+constraint-check phase. Retained rejections replay even after the underlying
+condition changes. Only a confirmed receipt commit permits a keyed terminal
+rejection response.
+
+## Optional caller keys
+
+Keys are required by default. A qualified profile MAY permit omission for
+read-only actions or explicitly identified operations with declared keyless
+retry behavior. Every operation in a mixed invocation MUST allow omission.
+Omitting the key skips receipt lookup and recording. The profile MUST describe
+the effect of resending a keyless request, including after an ambiguous
+outcome. For example, a repeated keyless claim can lease another batch.
+Publication staging requires a key.
+
+## Capability admission and publication staging
+
+The executor MUST declare its isolation level, guard evaluation mode
+(`external-snapshot` or `in-database`), supported effect profiles, and
+invariant boundary. The boundary states which guards protect existing
+matching identities and which protect predicate membership against concurrent
+inserts or updates that would introduce a match. An action declares its
+required guarantees and admission MUST refuse a mismatch. Qualification MUST
+cover all relevant dependencies of an external snapshot, including absent
+identities and set membership when an action requires them.
+
+An action profile that supports a nested `emit` effect follows
+[CONTRACT-913](CONTRACT-913-action-emit-effect.md) to recognize the effect and
+validate channel identity, payload, and headers. CONTRACT-907 catalog
+registration covers extension attachments. The effect profile defines nested
+effect semantics. The executor MUST order permission revocation against commit
+as specified by the admitted profile. It MUST stage the message in the action's
+transaction and record a stable message ID in the successful outcome. Delivery
+begins after commit.
+
+The optional [set-selection profile](CONTRACT-912-set-selecting-action-effects.md)
+defines bounded, ordered set operations on this transaction contract. Schema
+definitions live in
+[tx-v2.schema.json](../../../../spec/extensions/actions/tx-v2.schema.json).

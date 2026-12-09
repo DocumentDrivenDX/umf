@@ -1,0 +1,18 @@
+# Every tracked file the Node addon build can read, as git glob pathspecs. CI hashes
+# these files for the addon cache key (scripts/ci/native-addon-key.py), and after each
+# fresh build it checks that cargo's dep-info lists no input outside them, so a new
+# include_str!/include_bytes! source fails CI instead of letting a stale addon through.
+Cargo.toml
+Cargo.lock
+rust-toolchain.toml
+.cargo/**
+crates/**
+bindings/core/node/Cargo.toml
+bindings/core/node/build.rs
+bindings/core/node/src/**/*.rs
+spec/**
+native/tablespec/**
+# How the addon is built and how the key is made.
+.github/workflows/ci.yml
+scripts/ci/native-addon-inputs.txt
+scripts/ci/native-addon-key.py

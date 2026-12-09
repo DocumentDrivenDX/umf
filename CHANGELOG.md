@@ -6,8 +6,33 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
-## [0.10.16] - 2026-12-05
+- `umf.transform` `0.2.0` (`CONTRACT-084`): documents and validates the members the `umf-transform` compiler
+  already read through `additionalProperties`. Module scope gains optional `nodeId`, `baseTable`, `baseAlias`,
+  `joins` (`table`, `alias`, `joinType`, `on`; `on` is required unless `joinType` is `CROSS`), `where`, `groupBy`,
+  `columns`, `materialization` and `foreignKeys`, and `source` gains `relation`, `orderBy` and `external`. Module
+  scope also gains `legacyTableSpec`, where `umf-transform migrate-tablespec` retains TableSpec `domain_type`
+  annotations it cannot map to core `semanticTypes`. Element scope gains `sourceColumn` and a bare `expression`, either of which now satisfies the element
+  payload's required-member rule. Additive: a `0.1.0` payload validates under `0.2.0` unless it used one of these
+  names with another shape or at the other scope.
 
+## [0.10.17] - 2026-12-08
+
+- Declarative medallion transform and data-quality extension specs (#197): added Draft 2020-12 extension
+  packages `umf.transform` `0.1.0` (`CONTRACT-084`, `spec/extensions/transform/`) and `umf.quality` `0.1.0`
+  (`CONTRACT-085`, `spec/extensions/quality/`) with registry and schema validation tests, paired with the
+  runtime implementation workspace in `DocumentDrivenDX/umf-transform`; cross-referenced `CONTRACT-030`
+  (`umf.tablespec`) as the legacy TableSpec v1.0 bridge.
+- Refreshed generated metamodel and action-plan identity digests for release qualification.
+
+## [0.10.16] - 2026-12-08
+
+- Transactional actions v2, bounded set effects, and transactional `emit` (#199, refs #198): added proposed
+  contracts `CONTRACT-911` (`umf.actions.tx/2`), `CONTRACT-912` (`umf.actions.sets/1`), and `CONTRACT-913`
+  (`umf.actions.emit/1`); additive Draft 2020-12 schemas under `spec/extensions/actions/` (`tx-v2`, `sets`,
+  `emit`, `fixture-tx-v2`); language-neutral conformance fixtures under `fixtures/actions-tx/` (`submit-week`,
+  `horizon-and-binding`, `sets-index-and-limits`, `emit-rollback`); portable Rust validation and reference
+  conformance tests in `umf_codegen::actions::tx_v2` (compatible with `--no-default-features`); and Python
+  schema/fixture validation tests (`python/tests/test_actions_tx_v2.py`).
 - Python gains `umf.workflow`: `inspect_workflow`, `compile_workflow` and `parse_elapsed_duration` (and
   `create_workflow_engine`) over the Rust core, with the Node and WASM result shapes. Closes #190.
 - The pure workflow decision functions now reach every binding: admission, run state, guards and branches, set
