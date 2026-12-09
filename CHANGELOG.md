@@ -6,6 +6,10 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Prepared PostgreSQL migrations (`CONTRACT-081`): `umf-migration-runtime` applies an approved
+  `umf.prepared-table-migrations/2` artifact without the compiler. The runtime recomputes each plan
+  digest and deployment bundle digest from the RFC8785 body, refuses `umf.prepared-table-migrations/1`,
+  and threads `file_digest` through so a source-applied migration can be replayed.
 - `umf.transform` `0.2.0` (`CONTRACT-084`): documents and validates the members the `umf-transform` compiler
   already read through `additionalProperties`. Module scope gains optional `nodeId`, `baseTable`, `baseAlias`,
   `joins` (`table`, `alias`, `joinType`, `on`; `on` is required unless `joinType` is `CROSS`), `where`, `groupBy`,

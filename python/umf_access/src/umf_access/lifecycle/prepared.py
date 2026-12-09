@@ -11,9 +11,9 @@ from typing import Any
 
 from .catalog import CatalogError
 from .ledger import _apply_table_migration, _inspect_table_history
+from .witness import _json_bytes
 
 _VERSION = "umf.prepared-table-migrations/2"
-_HISTORICAL_VERSION = "umf.prepared-table-migrations/1"
 _TARGET = {"profile": "postgresql18", "major": 18}
 _MAX_BYTES = 32 * 1024 * 1024
 _MAX_PLANS = 128
@@ -43,13 +43,22 @@ def _finite_float(value: str) -> float:
     return number
 
 
+def _content_digest(value: object) -> str:
+    """SHA-256 of the RFC8785 body. Matches the compiler for admitted JSON."""
+    try:
+        raw = _json_bytes(value)
+    except CatalogError:
+        raise ValueError("migration plan digest differs") from None
+    return hashlib.sha256(raw).hexdigest()
+
+
 def _validate_chain(plans: object) -> None:
     if type(plans) is not list or not 1 <= len(plans) <= _MAX_PLANS:
         raise ValueError("migration plan count differs")
     ids: set[str] = set()
     previous = None
     for plan in plans:
-        if type(plan) is not dict or type(plan["id"]) is not str:
+        if type(plan) is not dict or type(plan["id"]) is not str or type(plan.get("next")) is not dict:
             raise ValueError("migration plan shape differs")
         next_bundle = plan["next"]
         if (
@@ -57,13 +66,22 @@ def _validate_chain(plans: object) -> None:
             or plan["id"] in ids
             or not _digest(plan["digest"])
             or not _digest(plan["toBundleDigest"])
-            or plan["toBundleDigest"] != next_bundle["bundleDigest"]
+            or plan["toBundleDigest"] != next_bundle.get("bundleDigest")
             or plan["fromBundleDigest"] != (previous["toBundleDigest"] if previous else None)
             or plan["predecessor"] != ({"id": previous["id"], "digest": previous["digest"]} if previous else None)
             or plan["previous"] != (previous["next"] if previous else None)
             or (previous is not None and next_bundle["configuration"] != previous["next"]["configuration"])
         ):
             raise ValueError("migration artifact chain differs")
+        bundle_body = {key: item for key, item in next_bundle.items() if key != "bundleDigest"}
+        plan_body = {key: item for key, item in plan.items() if key != "digest"}
+        if (
+            plan.get("canonicalization") != "RFC8785"
+            or next_bundle.get("canonicalization") != "RFC8785"
+            or _content_digest(bundle_body) != plan["toBundleDigest"]
+            or _content_digest(plan_body) != plan["digest"]
+        ):
+            raise ValueError("migration plan digest differs")
         ids.add(plan["id"])
         previous = plan
 
@@ -101,10 +119,9 @@ def _load(payload: bytes, trusted_artifact_digest: str) -> tuple[dict[str, Any],
         if type(value) is not dict:
             raise ValueError("migration artifact profile differs")
         fields = {"version", "issuer", "buildVersion", "target", "plans"}
-        legacy = value.get("version") == _HISTORICAL_VERSION
         if (
-            value.keys() != (fields | {"seedPrograms"} if legacy else fields)
-            or value["version"] not in (_VERSION, _HISTORICAL_VERSION)
+            value.keys() != fields
+            or value["version"] != _VERSION
             or value["issuer"] != "umf-access-build"
             or type(value["buildVersion"]) is not str or not value["buildVersion"]
             or value["target"] != _TARGET
@@ -112,11 +129,6 @@ def _load(payload: bytes, trusted_artifact_digest: str) -> tuple[dict[str, Any],
             raise ValueError("migration artifact profile differs")
         plans = value["plans"]
         _validate_chain(plans)
-        if legacy:
-            if value["seedPrograms"] != [None] * len(plans):
-                raise ValueError("historical seed programs are unsupported")
-            for plan in plans:
-                _require_prepared_effects(plan)
         return tuple(plans)
     except (ValueError, TypeError, KeyError, RecursionError, OverflowError):
         raise CatalogError("migration-artifact-refused") from None
@@ -141,8 +153,8 @@ def describe_prepared_table_migration(
 def apply_prepared_table_migration(
     connection: Any, payload: bytes, *, trusted_artifact_digest: str,
     approved_digest: str, expected_head: str | None, person_roles: tuple[str, ...],
-    expected_replay_head: str | None = None, statement_timeout_ms: int = 30_000,
-    lock_timeout_ms: int = 5_000,
+    file_digest: str | None = None, expected_replay_head: str | None = None,
+    statement_timeout_ms: int = 30_000, lock_timeout_ms: int = 5_000,
 ) -> dict[str, object]:
     """Apply the last plan in the approved chain inside the caller's transaction."""
     plans = _load(payload, trusted_artifact_digest)
@@ -151,8 +163,9 @@ def apply_prepared_table_migration(
         raise CatalogError("ledger-head-mismatch")
     return _apply_table_migration(
         connection, plans[-1], approved_digest=approved_digest, expected_head=expected_head,
-        person_roles=person_roles, trusted_plans=plans, expected_replay_head=expected_replay_head,
-        statement_timeout_ms=statement_timeout_ms, lock_timeout_ms=lock_timeout_ms,
+        person_roles=person_roles, trusted_plans=plans, file_digest=file_digest,
+        expected_replay_head=expected_replay_head, statement_timeout_ms=statement_timeout_ms,
+        lock_timeout_ms=lock_timeout_ms,
     )
 
 

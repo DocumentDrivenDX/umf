@@ -11,6 +11,7 @@ lifecycle verifier and installs with Psycopg. The authoring package issues
 prepared artifacts in the build environment.
 
 The current profile accepts transactional `umf.table-migration/0.1` plans
-without seed effects or backfills. Historical `umf.prepared-table-migrations/1`
-envelopes can be applied when every seed program is null and the exact artifact
-bytes are independently approved.
+without seed effects or backfills. The runtime recomputes the plan digest and
+the deployment bundle digest from the artifact body, so an edited statement
+cannot keep a previously approved digest. `umf.prepared-table-migrations/1`
+envelopes are refused.
