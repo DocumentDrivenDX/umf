@@ -7,6 +7,7 @@ import json
 import pytest
 from umf_access.lifecycle import CatalogError, apply_prepared_table_migration
 from umf_access.lifecycle.ledger import _plan_verifier
+from umf_access.lifecycle.prepared import describe_prepared_table_migration
 
 
 def artifact(**changes):
@@ -71,3 +72,19 @@ def test_historical_artifact_refuses_seed_programs(seeds):
             None, body, trusted_artifact_digest=hashlib.sha256(body).hexdigest(),
             approved_digest="a" * 64, expected_head=None, person_roles=(),
         )
+
+
+def test_prepared_description_requires_original_artifact_and_plan_pins():
+    body = artifact()
+    digest = hashlib.sha256(body).hexdigest()
+    with pytest.raises(CatalogError, match="migration-artifact-refused"):
+        describe_prepared_table_migration(body, trusted_artifact_digest="0" * 64, approved_digest="a" * 64)
+    with pytest.raises(CatalogError, match="approval-digest-mismatch"):
+        describe_prepared_table_migration(body, trusted_artifact_digest=digest, approved_digest="0" * 64)
+    described = describe_prepared_table_migration(body, trusted_artifact_digest=digest, approved_digest="a" * 64)
+    assert described == {
+        "migrationId": "first",
+        "planDigest": "a" * 64,
+        "fromBundleDigest": None,
+        "bundle": json.loads(body)["plans"][0]["next"],
+    }

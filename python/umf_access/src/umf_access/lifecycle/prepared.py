@@ -122,6 +122,22 @@ def _load(payload: bytes, trusted_artifact_digest: str) -> tuple[dict[str, Any],
         raise CatalogError("migration-artifact-refused") from None
 
 
+def describe_prepared_table_migration(
+    payload: bytes, *, trusted_artifact_digest: str, approved_digest: str,
+) -> dict[str, object]:
+    """Return the approved target and predecessor without opening a database."""
+    selected = _load(payload, trusted_artifact_digest)[-1]
+    _require_prepared_effects(selected)
+    if not _digest(approved_digest) or selected["digest"] != approved_digest:
+        raise CatalogError("approval-digest-mismatch")
+    return {
+        "migrationId": selected["id"],
+        "planDigest": selected["digest"],
+        "fromBundleDigest": selected["fromBundleDigest"],
+        "bundle": selected["next"],
+    }
+
+
 def apply_prepared_table_migration(
     connection: Any, payload: bytes, *, trusted_artifact_digest: str,
     approved_digest: str, expected_head: str | None, person_roles: tuple[str, ...],
@@ -155,4 +171,8 @@ def inspect_prepared_table_history(
     )
 
 
-__all__ = ["apply_prepared_table_migration", "inspect_prepared_table_history"]
+__all__ = [
+    "apply_prepared_table_migration",
+    "describe_prepared_table_migration",
+    "inspect_prepared_table_history",
+]
