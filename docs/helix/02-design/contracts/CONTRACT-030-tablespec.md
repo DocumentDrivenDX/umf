@@ -124,5 +124,5 @@ that Pydantic may ignore.
 > **Relationship to UMF 0.10+ extensions:** `umf.tablespec` serves as the legacy
 > TableSpec v1.0 import/interchange adapter. New medallion transform and data-quality
 > specifications use canonical UMF `0.10.0` with `umf.transform`
-> ([CONTRACT-084](CONTRACT-084-transform.md)) and `umf.quality`
+> ([CONTRACT-086](CONTRACT-086-transform.md)) and `umf.quality`
 > ([CONTRACT-085](CONTRACT-085-quality.md)).

@@ -11,7 +11,7 @@ ddx:
       kind: informed_by
     - id: CONTRACT-030
       kind: informed_by
-    - id: CONTRACT-084
+    - id: CONTRACT-086
       kind: references
 ---
 
