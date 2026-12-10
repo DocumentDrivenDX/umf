@@ -327,3 +327,85 @@ test('0.2.0 rejects malformed compiler members, joins without a condition, and m
     expect(validateDocument(doc, registry).valid).toBe(false);
   }
 });
+
+// 0.2.0: further members the compiler reads — stage aliases, tableName, stage-level
+// survivorship, source.mode and ingestion.orderBy.
+test('0.2.0 stage aliases, tableName, stage-level survivorship, source.mode and ingestion.orderBy validate', () => {
+  const registry = transformRegistry();
+  const validModulePayloads: unknown[] = [
+    {role: 'ingested'}, // alias alone satisfies the stage requirement
+    {layer: 'curated'},
+    {stage: 'gold', role: 'gold', layer: 'gold'}, // all three: stage wins (documented)
+    {stage: 'ingested', tableName: 'orders'},
+    {stage: 'ingested', tableName: 'orders', output: {tableName: 'orders_v2'}}, // output.tableName wins
+    {stage: 'ingested', source: {kind: 'delimited', mode: 'snapshot'}},
+    {stage: 'ingested', source: {kind: 'delimited', mode: 'incremental', orderBy: ['_load_ts']}},
+    {stage: 'ingested', source: {kind: 'delimited', mode: 'merge'}},
+    {stage: 'ingested', ingestion: {mode: 'merge', orderBy: ['_load_ts', 'ingested_at']}},
+    {stage: 'gold', survivorship: {}},
+    {
+      stage: 'gold',
+      survivorship: {
+        strategy: 'coalesce',
+        partitionBy: ['c.customer_id'],
+        orderBy: ['c.updated_at', 'c.ingested_at'],
+        rules: [
+          {column: 'preferred_tier', sources: ['c.tier', 'o.tier'], default: "'standard'"},
+          {column: 'region', sources: ['c.region']},
+          {column: 'status'},
+        ],
+      },
+    },
+  ];
+  for (const payload of validModulePayloads) {
+    const doc = compilerDocument();
+    doc.modules[1]!.extensions[TRANSFORM_ID] = payload as Document['modules'][number]['extensions'][string];
+    expect(validateDocument(doc, registry).valid).toBe(true);
+    for (const format of ['json', 'yaml'] as const) {
+      const roundTripped = readDocument(writeDocument(doc, format), format);
+      expect(roundTripped).toEqual(doc);
+    }
+  }
+});
+
+test('0.2.0 rejects malformed aliases, tableName, survivorship, source.mode and ingestion.orderBy', () => {
+  const registry = transformRegistry();
+  const invalidModulePayloads: unknown[] = [
+    {tableName: 'orders'}, // no stage, role or layer
+    {role: 'bronze'}, // invalid alias value
+    {layer: 'silver'},
+    {stage: 'gold', role: 'staging'}, // an ignored alias must still be valid
+    {stage: 'ingested', tableName: ''},
+    {stage: 'ingested', tableName: 3},
+    {stage: 'ingested', source: {kind: 'delimited', mode: 'append'}}, // ingestion mode, not source mode
+    {stage: 'ingested', source: {kind: 'delimited', mode: 'INCREMENTAL'}},
+    {stage: 'ingested', ingestion: {mode: 'merge', orderBy: '_load_ts'}}, // orderBy must be an array
+    {stage: 'ingested', ingestion: {mode: 'merge', orderBy: ['']}},
+    {stage: 'gold', survivorship: 'coalesce'},
+    {stage: 'gold', survivorship: {strategy: ''}},
+    {stage: 'gold', survivorship: {orderBy: 'c.updated_at'}}, // stage-level orderBy is an array
+    {stage: 'gold', survivorship: {partitionBy: [1]}},
+    {stage: 'gold', survivorship: {rules: [{sources: ['c.tier']}]}}, // rule without column
+    {stage: 'gold', survivorship: {rules: [{column: 'tier', sources: 'c.tier'}]}},
+    {stage: 'gold', survivorship: {rules: [{column: 'tier', default: ''}]}},
+    {stage: 'gold', survivorship: {rules: [{column: 'tier', default: null}]}},
+  ];
+  for (const payload of invalidModulePayloads) {
+    const doc = compilerDocument();
+    doc.modules[1]!.extensions[TRANSFORM_ID] = payload as Document['modules'][number]['extensions'][string];
+    expect(validateDocument(doc, registry).valid).toBe(false);
+  }
+
+  const invalidElementPayloads: unknown[] = [
+    {expression: 'a', role: 'gold'}, // module-only members at element scope
+    {expression: 'a', layer: 'gold'},
+    {expression: 'a', tableName: 'orders'},
+    {expression: 'a', survivorship: {rules: [{column: 'a'}]}}, // stage-level survivorship at element scope
+    {derivation: {survivorship: {strategy: 'coalesce', orderBy: ['ts']}}}, // field-level orderBy is a string
+  ];
+  for (const payload of invalidElementPayloads) {
+    const doc = compilerDocument();
+    doc.modules[0]!.elements[0]!.extensions[TRANSFORM_ID] = payload as Document['modules'][number]['elements'][number]['extensions'][string];
+    expect(validateDocument(doc, registry).valid).toBe(false);
+  }
+});
