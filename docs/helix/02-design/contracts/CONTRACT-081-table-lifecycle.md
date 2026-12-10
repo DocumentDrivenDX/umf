@@ -296,7 +296,7 @@ and uncertain write outcome, without returning raw database diagnostics.
 ### Binding, output and installed authority
 
 Deployment configuration is trusted host input:
-`{module,schema,ownerRole,personRole,batchRole,groupRoles,independentExtensions?}`. The selected module owns every generated table in the bundle. Native schema and role names
+`{module,schema,ownerRole,personRole,batchRole,groupRoles,independentExtensions?,toleratedFunctions?}`. The selected module owns every generated table in the bundle. Native schema and role names
 are not supplied by generated wire calls. The owner is a separate non-login
 install role. Runtime roles MUST NOT own plugin tables or have superuser,
 BYPASSRLS, CREATEROLE, database/schema creation or access to another plugin's
@@ -319,6 +319,45 @@ assertion that the extension's payloads change no generated table, column,
 constraint, index, policy or grant. It is part of the retained configuration
 and its digest, so verification recompiles under the same assertion. Array/set
 item Fields still refuse every extension.
+
+**Tolerated platform functions.** The native privilege check
+(`verify_native_privileges`, the correspondence probe and the migration-phase
+boundary check) refuses `external-authority-present` when the owner, person or
+batch role can `EXECUTE` any function outside `pg_*`, `information_schema`. On
+managed PostgreSQL that is true of the platform's own PUBLIC-executable
+helpers (Databricks Lakebase: `public.grant_all_on_new_sequences()`,
+`public.grant_select_on_new_objects()`, `public.grant_usage_on_new_schema()`;
+event-trigger functions owned by the platform that grant on newly created
+objects to platform roles). The operator may accept exactly those functions with
+`toleratedFunctions: ["public.grant_all_on_new_sequences()", ...]`:
+
+- Each entry is the exact canonical `regprocedure` text, `schema.function(argument types)`,
+  of one function. There are no wildcards, patterns, schema-wide entries or
+  name-only entries, so a new overload is never tolerated by accident. The array
+  is non-empty, has at most64 entries and is strictly ascending, so one set has
+  one digest. It is never defaulted: an absent member tolerates nothing.
+- The list is part of the retained configuration and its `configurationDigest`
+  and `bundleDigest`. Changing it is a different installation, and
+  verification recompiles under the same list.
+- It applies only to the `EXECUTE`-on-function clause. Table, column, sequence,
+  schema-creation, schema ACL, foreign server, FDW, large-object and
+  database-`CREATE` authority, and every function not named, including
+  `SECURITY DEFINER` ones, remain refused.
+- Every entry is re-proved on each check and refused with
+  `tolerated-function-invalid` (`phase-tolerated-function-invalid` in a
+  migration phase) rather than ignored when it does not name an existing
+  function in canonical form, lies in `pg_*`, `information_schema` or the install
+  schema, is owned by an install role, grants `EXECUTE` directly to an install
+  role, or is not executable by `PUBLIC`. A function the install creates can
+  therefore never be tolerated, and a name that disappears or stops being PUBLIC
+  fails the check instead of silently widening it.
+
+Trade-off: naming a function accepts that every database role, including the
+install's roles, can call it. The Lakebase helpers are trigger functions that
+cannot be invoked as plain SQL, but the contract does not verify what a named
+function does; the operator owns that judgment. Functions created by another
+UMF-based store in a different schema with default PUBLIC `EXECUTE` are the same
+case and are tolerated only when the operator names them.
 
 The table lifecycle compiler validates module-level `umf.access` 0.1.0 against
 its shipped structural schema. Compilation of a selected module carrying that

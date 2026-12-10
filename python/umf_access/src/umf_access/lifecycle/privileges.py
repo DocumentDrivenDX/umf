@@ -42,10 +42,59 @@ EXISTS(SELECT FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid
  AND CASE WHEN c.relkind='S' THEN pg_catalog.has_sequence_privilege(%s::pg_catalog.oid,c.oid,'USAGE,SELECT,UPDATE') ELSE FALSE END) OR
 EXISTS(SELECT FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
  WHERE n.nspname!~'^pg_' AND n.nspname<>'information_schema'
- AND pg_catalog.has_function_privilege(%s::pg_catalog.oid,p.oid,'EXECUTE')) OR
+ AND pg_catalog.has_function_privilege(%s::pg_catalog.oid,p.oid,'EXECUTE')
+ AND NOT (p.oid::pg_catalog.regprocedure::pg_catalog.text = ANY(%s::pg_catalog.text[]))) OR
 EXISTS(SELECT FROM pg_catalog.pg_foreign_server s WHERE pg_catalog.has_server_privilege(%s::pg_catalog.oid,s.oid,'USAGE')) OR
 EXISTS(SELECT FROM pg_catalog.pg_foreign_data_wrapper f WHERE pg_catalog.has_foreign_data_wrapper_privilege(%s::pg_catalog.oid,f.oid,'USAGE')) OR
 EXISTS(SELECT FROM pg_catalog.pg_largeobject_metadata l WHERE pg_catalog.has_largeobject_privilege(%s::pg_catalog.oid,l.oid,'SELECT,UPDATE'))"""
+
+# Operator-named tolerated functions (CONTRACT-081 "Tolerated platform
+# functions"). Each configured name must be the exact canonical regprocedure
+# text of an existing function outside the install and system schemas whose
+# EXECUTE comes from PUBLIC, that no install role owns or holds a direct
+# grant on. A stale, misspelled or install-created name is refused, never
+# ignored, so the list cannot go stale silently.
+_TOLERATED = """WITH install_roles AS (SELECT oid FROM pg_catalog.pg_roles WHERE rolname=ANY(%s::pg_catalog.text[]))
+SELECT pg_catalog.count(*) FROM pg_catalog.unnest(%s::pg_catalog.text[]) AS t(name)
+JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure(t.name)::pg_catalog.oid
+JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+WHERE p.oid::pg_catalog.regprocedure::pg_catalog.text=t.name
+ AND n.nspname<>%s AND n.nspname!~'^pg_' AND n.nspname<>'information_schema'
+ AND p.proowner NOT IN (SELECT oid FROM install_roles)
+ AND EXISTS(SELECT FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) x
+  WHERE x.grantee=0 AND x.privilege_type='EXECUTE')
+ AND NOT EXISTS(SELECT FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) x
+  WHERE x.grantee IN (SELECT oid FROM install_roles))"""
+
+
+def _tolerated_functions(configuration: dict[str, Any]) -> list[str]:
+    """The operator's allow-list, bound by the configuration digest; empty when absent."""
+    names = configuration.get('toleratedFunctions', [])
+    if (type(names) is not list or len(names) > 64 or any(type(n) is not str for n in names)
+            or names != sorted(set(names))):
+        raise CatalogError('tolerated-function-invalid')
+    return names
+
+
+def _tolerated_query(configuration: dict[str, Any]) -> tuple[str, tuple[Any, ...]] | None:
+    names = _tolerated_functions(configuration)
+    if not names:
+        return None
+    roles = [configuration[k] for k in ('ownerRole','personRole','batchRole')]
+    roles.extend(configuration['groupRoles'].values())
+    return _TOLERATED, (roles, names, configuration['schema'])
+
+
+def _external_parameters(role_id: Any, configuration: dict[str, Any]) -> tuple[Any, ...]:
+    return (role_id,configuration['schema'],role_id,configuration['schema'],role_id,role_id,
+            configuration['schema'],role_id,role_id,_tolerated_functions(configuration),
+            role_id,role_id,role_id)
+
+
+def _verify_tolerated_functions(connection: Any, configuration: dict[str, Any], code: str) -> None:
+    query = _tolerated_query(configuration)
+    if query is not None and _one(connection,*query) != (len(_tolerated_functions(configuration)),):
+        raise CatalogError(code)
 
 
 def _table_acl(connection: Any, source: dict[str, Any], table: dict[str, Any]) -> None:
@@ -109,9 +158,10 @@ def _verify_native_privileges(connection, bundle, *, person_roles, statement_tim
             raise CatalogError('identity-privileges-unqualified')
         owner_id=_one(connection,'SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s',(owner,))[0]
         schema_id=_one(connection,'SELECT oid FROM pg_catalog.pg_namespace WHERE nspname=%s',(schema,))[0]
+        _verify_tolerated_functions(connection,cfg,'tolerated-function-invalid')
         for name in (owner,cfg['personRole'],cfg['batchRole']):
             oid=_one(connection,'SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s',(name,))[0]
-            if _one(connection,_EXTERNAL,(oid,schema,oid,schema,oid,oid,schema,oid,oid,oid,oid,oid)) != (False,):
+            if _one(connection,_EXTERNAL,_external_parameters(oid,cfg)) != (False,):
                 raise CatalogError('external-authority-present')
         # Fresh scratch relations may not inherit grants absent from source.
         defaults=_all(connection,"""SELECT x.grantee,x.is_grantable FROM pg_catalog.pg_default_acl d,

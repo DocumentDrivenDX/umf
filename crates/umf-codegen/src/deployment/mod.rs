@@ -535,7 +535,8 @@ fn parse_configuration(value: &Value, ctx: &mut Context<'_>) -> Result<Value, Re
         "batchRole",
         "groupRoles",
     ];
-    let optional = usize::from(member(&value, "independentExtensions").is_some());
+    let optional = usize::from(member(&value, "independentExtensions").is_some())
+        + usize::from(member(&value, "toleratedFunctions").is_some());
     if members.len() != keys.len() + optional || keys.iter().any(|key| member(&value, key).is_none())
     {
         return Err(Refusal::unsupported(
@@ -544,6 +545,7 @@ fn parse_configuration(value: &Value, ctx: &mut Context<'_>) -> Result<Value, Re
         ));
     }
     independent_extensions(&value, ctx)?;
+    tolerated_functions(&value, ctx)?;
     let module = string_member(&value, "module")
         .filter(|s| !s.is_empty())
         .ok_or_else(|| {
@@ -659,6 +661,63 @@ fn parse_configuration(value: &Value, ctx: &mut Context<'_>) -> Result<Value, Re
 /// Host-asserted extension identities whose payloads do not change generated
 /// DDL (CONTRACT-081). Each entry is an exact `{id,version}`; `umf.tables`
 /// itself and duplicate IDs refuse.
+/// Operator-named platform functions whose PUBLIC `EXECUTE` the native
+/// privilege check tolerates (CONTRACT-081). Entries are the exact canonical
+/// `pg_catalog.regprocedure` text of a function outside the install schema.
+/// The list is part of the configuration and therefore of its digest: it is
+/// never defaulted, never a pattern, and ordered so one set has one digest.
+fn tolerated_functions(
+    configuration: &Value,
+    ctx: &mut Context<'_>,
+) -> Result<Vec<String>, Refusal> {
+    let path = "/configuration/toleratedFunctions";
+    let Some(entries) = member(configuration, "toleratedFunctions") else {
+        return Ok(Vec::new());
+    };
+    let shape = "Expected a nonempty, strictly ascending array of at most64 exact schema.function(argument types) names";
+    let entries = array_items(entries)
+        .filter(|entries| !entries.is_empty() && entries.len() <= 64)
+        .ok_or_else(|| Refusal::unsupported(path, shape))?;
+    let schema = string_member(configuration, "schema")
+        .and_then(|s| s.to_utf8().ok())
+        .unwrap_or_default();
+    let mut out: Vec<String> = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let Value::String(text) = entry else {
+            return Err(Refusal::unsupported(path, shape));
+        };
+        ctx.charge_work(text.len().saturating_add(16), Utf16::default())
+            .map_err(Refusal::from_error)?;
+        let text = text
+            .to_utf8()
+            .map_err(|_| Refusal::unsupported(path, "Invalid function name Unicode"))?;
+        let qualified = text.split('(').next().unwrap_or_default();
+        let function_schema = qualified.split('.').next().unwrap_or_default();
+        let lower = function_schema.to_ascii_lowercase();
+        if text.len() > 512
+            || !text.ends_with(')')
+            || !text.contains('(')
+            || !qualified.contains('.')
+            || function_schema.is_empty()
+            || text.chars().any(|c| matches!(c, '*' | '%' | '\0') || c.is_control())
+            || lower.starts_with("pg_")
+            || lower == "information_schema"
+            || function_schema == schema
+            || function_schema == format!("\"{schema}\"")
+        {
+            return Err(Refusal::unsupported(
+                path,
+                "Expected exact schema.function(argument types) names outside the install schema and system schemas, without wildcards",
+            ));
+        }
+        if out.last().is_some_and(|last| last.as_str() >= text.as_str()) {
+            return Err(Refusal::unsupported(path, shape));
+        }
+        out.push(text);
+    }
+    Ok(out)
+}
+
 fn independent_extensions(
     configuration: &Value,
     ctx: &mut Context<'_>,

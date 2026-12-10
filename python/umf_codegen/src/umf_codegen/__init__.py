@@ -44,6 +44,7 @@ class TableDeploymentConfiguration(TypedDict):
     batchRole: str
     groupRoles: dict[str, str]
     independentExtensions: NotRequired[list[IndependentTableExtension]]
+    toleratedFunctions: NotRequired[list[str]]
 
 
 class TableDeploymentDiagnostic(TypedDict):
