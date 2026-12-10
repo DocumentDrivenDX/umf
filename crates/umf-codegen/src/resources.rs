@@ -180,14 +180,28 @@ impl CodegenResources {
         ]);
         let actions_action_compiled =
             ctx.with_constructor_root("actions-action", |ctx| compile_codegen_schema(&action_schema, &schema_resources, catalogue.as_ref(), ctx))?;
-        let tables_registry = ctx.with_constructor_root("registration-tables", |ctx| package_registry(
-            &engine,
-            &schema_resources,
-            &tables_package,
-            &tables_schema,
-            1,
-            ctx,
-        ))?;
+        let tables_registry = ctx.with_constructor_root("registration-tables", |ctx| {
+            let mut registry =
+                package_registry(&engine, &schema_resources, &tables_package, &tables_schema, 1, ctx)?;
+            // The Access package owns the shape of module metadata. Contextual
+            // Access validation belongs to its compiler, and table lowering
+            // still requires an exact independentExtensions declaration.
+            let access_package = umf_core::serialization::read_json_value(
+                &include_str!("../../../spec/extensions/access/package.json")
+                    .encode_utf16()
+                    .collect::<Vec<_>>(),
+                umf_core::serialization::Format::Json,
+                ctx,
+            )?;
+            registry.register(
+                &access_package,
+                None,
+                engine.package_schema(),
+                &schema_resources,
+                ctx,
+            )?;
+            Ok::<_, EngineError>(registry)
+        })?;
         let actions_registry = ctx.with_constructor_root("registration-actions", |ctx| package_registry(
             &engine,
             &schema_resources,

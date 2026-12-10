@@ -14,7 +14,7 @@ from .catalog import CatalogError, _all, _execute, _installation, _one, _q
 from .head_view import HEAD, _verify_head_view
 from .ledger_schema import HISTORY, _verify_history_schema
 from .outcome_schema import OUTCOMES, _verify_outcomes
-from .roles import verify_native_role_scope
+from .roles import _verify_native_role_scope
 
 _TABLE_ACL = """SELECT x.grantor,x.grantee,x.privilege_type,x.is_grantable
 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace,
@@ -88,10 +88,21 @@ def verify_native_privileges(connection: Any, bundle: dict[str, object], *,
     sequences remain unqualified. This is an administrative observation, not a
     lock against privileged role/ACL changes made outside the host protocol.
     """
-    with _installation(connection,bundle,statement_timeout_ms=statement_timeout_ms,
+    return _verify_native_privileges(
+        connection, bundle, person_roles=person_roles,
+        statement_timeout_ms=statement_timeout_ms, lock_timeout_ms=lock_timeout_ms,
+        approval_profile=_approval_profile,
+    )
+
+
+def _verify_native_privileges(connection, bundle, *, person_roles, statement_timeout_ms,
+                              lock_timeout_ms, installation=_installation,
+                              approval_profile=None):
+    with installation(connection,bundle,statement_timeout_ms=statement_timeout_ms,
                        lock_timeout_ms=lock_timeout_ms) as source:
-        verify_native_role_scope(connection,bundle,person_roles=person_roles,
-                                 statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms)
+        _verify_native_role_scope(connection, bundle, person_roles=person_roles,
+                                  statement_timeout_ms=statement_timeout_ms,
+                                  lock_timeout_ms=lock_timeout_ms, installation=installation)
         cfg=source['configuration']
         schema, owner = cfg['schema'],cfg['ownerRole']
         if any(column['identity'] for column in source['expectedCatalog']['columns']):
@@ -128,10 +139,10 @@ AND c.relkind NOT IN ('i','I') ORDER BY c.relname""",(schema_id,))
             if not _verify_head_view(connection,source):
                 raise CatalogError('head-view-missing')
             expected_inventory.append((HEAD,))
-        if _approval_profile is not None:
+        if approval_profile is not None:
             from .approval import APPROVAL_PROFILE, _verify_approval_relation
 
-            if _approval_profile != APPROVAL_PROFILE:
+            if approval_profile != APPROVAL_PROFILE:
                 raise CatalogError('approval-catalog-mismatch')
             if _verify_approval_relation(connection,source):
                 expected_inventory.append((APPROVAL_PROFILE['relation'],))

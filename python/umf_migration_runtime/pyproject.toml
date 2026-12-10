@@ -1,0 +1,39 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "umf-migration-runtime"
+dynamic = ["version"]
+description = "Compiler-free prepared PostgreSQL migrations for UMF"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE.md", "LICENSE-MIT", "LICENSE-APACHE"]
+requires-python = ">=3.11,<3.15"
+dependencies = ["psycopg>=3.3,<4"]
+
+[project.urls]
+Repository = "https://github.com/DocumentDrivenDX/umf"
+
+[tool.hatch.version]
+path = "../umf_access/src/umf_access/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/umf_migration_runtime"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"../umf_access/src/umf_access/lifecycle/approval.py" = "umf_migration_runtime/approval.py"
+"../umf_access/src/umf_access/lifecycle/backfills.py" = "umf_migration_runtime/backfills.py"
+"../umf_access/src/umf_access/lifecycle/catalog.py" = "umf_migration_runtime/catalog.py"
+"../umf_access/src/umf_access/lifecycle/head.py" = "umf_migration_runtime/head.py"
+"../umf_access/src/umf_access/lifecycle/head_view.py" = "umf_migration_runtime/head_view.py"
+"../umf_access/src/umf_access/lifecycle/ledger.py" = "umf_migration_runtime/ledger.py"
+"../umf_access/src/umf_access/lifecycle/ledger_schema.py" = "umf_migration_runtime/ledger_schema.py"
+"../umf_access/src/umf_access/lifecycle/outcome_schema.py" = "umf_migration_runtime/outcome_schema.py"
+"../umf_access/src/umf_access/lifecycle/prepared.py" = "umf_migration_runtime/prepared.py"
+"../umf_access/src/umf_access/lifecycle/privileges.py" = "umf_migration_runtime/privileges.py"
+"../umf_access/src/umf_access/lifecycle/probe.py" = "umf_migration_runtime/probe.py"
+"../umf_access/src/umf_access/lifecycle/roles.py" = "umf_migration_runtime/roles.py"
+"../umf_access/src/umf_access/lifecycle/seeds.py" = "umf_migration_runtime/seeds.py"
+"../umf_access/src/umf_access/lifecycle/table_boundary.py" = "umf_migration_runtime/table_boundary.py"
+"../umf_access/src/umf_access/lifecycle/witness.py" = "umf_migration_runtime/witness.py"

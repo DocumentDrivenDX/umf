@@ -313,11 +313,13 @@ def _native_source(
     if selected_module is None:
         raise ValueError("verified module is absent from original source")
 
-    configuration = _object(
+    configuration = _has_members(
         verified_bundle.get("configuration"),
         {"schema", "module", "ownerRole", "personRole", "batchRole", "groupRoles"},
         "verified deployment configuration",
     )
+    # The compiler verifies build-only options along with the native bindings.
+    # Preserve them so the runtime can recompute the full configuration digest.
     payload_digest = hashlib.sha256(canonical_json(verified_bundle)).hexdigest()
     projection: dict[str, object] = {
         "version": _NATIVE_VERSION,
