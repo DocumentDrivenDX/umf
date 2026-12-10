@@ -215,7 +215,7 @@ fn oc05_actual_eight_compilers_and_fresh_registry_consumption() {
         "retained materialized public export/order/table copy"
     );
     for (a, b, count) in [
-        (actual.tables_registry(), original.tables_registry(), 1),
+        (actual.tables_registry(), original.tables_registry(), 2),
         (actual.actions_registry(), original.actions_registry(), 1),
         (actual.binding_registry(), original.binding_registry(), 2),
     ] {
@@ -230,7 +230,7 @@ fn oc05_actual_eight_compilers_and_fresh_registry_consumption() {
         .chain(actual.binding_registry().entries())
         .map(|r| r.token())
         .collect();
-    assert_eq!(tokens, vec![Some(1), Some(2), Some(3), Some(4)]);
+    assert_eq!(tokens, vec![Some(1), None, Some(2), Some(3), Some(4)]);
     let new_compilers = [
         actual.operation_compiled(),
         actual.row_expression_operation_compiled(),

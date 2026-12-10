@@ -26,6 +26,7 @@ from umf_access_generated_executor import (
     prepare_generated,
 )
 
+from umf_access_generated_executor._native import _check_source
 
 _FIXTURES = Path(__file__).parent / "fixtures" / "generated_read_algebra_v8_genuine"
 _VARIANTS = ("root-positive", "nonpk-source-fk", "same-name-fields")
@@ -236,3 +237,25 @@ class GenuineGeneratedReadAlgebraV8Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_native_source_retains_the_exact_independent_extension_pin():
+    fixture = _FIXTURES / "root-positive" / "artifact" / "native" / "native-table-source.json"
+    source = json.loads(fixture.read_bytes())
+    config = source["configuration"]
+    config["independentExtensions"] = [{"id": "umf.access", "version": "0.1.0"}]
+
+    def check():
+        return _check_source(
+            source, source["sourceDigest"], expected_version="umf.native-table-source/3"
+        )
+
+    case = unittest.TestCase()
+    with case.assertRaisesRegex(ValueError, "configuration digest mismatch"):
+        check()
+    source["configurationDigest"] = hashlib.sha256(canonical_json(config)).hexdigest()
+    assert check()["configuration"] == config
+    config["independentExtensions"].append(config["independentExtensions"][0])
+    source["configurationDigest"] = hashlib.sha256(canonical_json(config)).hexdigest()
+    with case.assertRaisesRegex(ValueError, "extension IDs must be distinct"):
+        check()

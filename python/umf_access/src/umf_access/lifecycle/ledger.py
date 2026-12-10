@@ -6,6 +6,7 @@ methods never admit generated data operations or infer that commit succeeded.
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, cast
 
@@ -15,16 +16,17 @@ from .catalog import (
     _all,
     _execute,
     _installation,
+    _installation_verified,
     _one,
     _q,
     _q_bound,
-    verify_native_catalog,
+    _verify_native_catalog,
 )
 from .head import _issue_reference
 from .head_view import _create_head_view
 from .ledger_schema import HISTORY, _create_history, _verify_history_schema
 from .outcome_schema import _create_outcomes
-from .privileges import verify_native_privileges
+from .privileges import _verify_native_privileges
 from .seeds import _apply_seeds
 from .witness import _capture_witness, _entry_digest
 
@@ -67,7 +69,25 @@ def _authorize_new_effects(plan: dict[str, Any]) -> None:
         raise CatalogError('new-effect-admission-required')
 
 
-def _history_rows(connection: Any, schema: str) -> list[dict[str, Any]]:
+def _plan_verifier(trusted_plans):
+    if trusted_plans is None:
+        return _verified_plan
+    def encode(plan):
+        return json.dumps(plan, sort_keys=True, separators=(',', ':'), allow_nan=False)
+
+    by_id = {plan['id']: (encode(plan), plan) for plan in trusted_plans}
+
+    def verify(plan):
+        key = plan.get('id')
+        match = by_id.get(key) if type(key) is str else None
+        if match is None or encode(plan) != match[0]:
+            raise CatalogError('migration-artifact-history-mismatch')
+        return match[1]
+
+    return verify
+
+
+def _history_rows(connection: Any, schema: str, verify_plan=_verified_plan) -> list[dict[str, Any]]:
     relation = _q(schema)+'.'+_q(HISTORY)
     count, size = _one(connection,'SELECT count(*),COALESCE(sum(pg_catalog.octet_length(payload::pg_catalog.text)),0) FROM '+relation)
     if count > _MAX_ENTRIES or size > _MAX_HISTORY_BYTES:
@@ -85,7 +105,7 @@ def _history_rows(connection: Any, schema: str) -> list[dict[str, Any]]:
         if 'fileDigest' in payload and (type(payload['fileDigest']) is not str or not re.fullmatch('[a-f0-9]{64}',payload['fileDigest'])):
             raise CatalogError('ledger-digest-conflict')
         try:
-            plan = _verified_plan(payload['plan'])
+            plan = verify_plan(payload['plan'])
         except CatalogError:
             raise CatalogError('ledger-digest-conflict') from None
         if (number != position or migration_id != plan['id'] or plan_digest != plan['digest']
@@ -100,7 +120,8 @@ def _history_rows(connection: Any, schema: str) -> list[dict[str, Any]]:
 
 
 def _verify_installed(connection: Any, entry: dict[str, Any], person_roles: tuple[str, ...],
-                      statement_timeout_ms: int, lock_timeout_ms: int) -> None:
+                      statement_timeout_ms: int, lock_timeout_ms: int,
+                      installation=_installation) -> None:
     source = entry['plan']['next']
     approval_profile = entry['plan'].get('approvalProfile')
     selected_profile = None
@@ -110,10 +131,11 @@ def _verify_installed(connection: Any, entry: dict[str, Any], person_roles: tupl
         if approval_profile != APPROVAL_PROFILE or not _verify_approval_relation(connection, source):
             raise CatalogError('approval-catalog-mismatch')
         selected_profile = APPROVAL_PROFILE
-    verify_native_catalog(connection,source,statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms)
-    verify_native_privileges(connection,source,person_roles=person_roles,
-                             statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms,
-                             _approval_profile=selected_profile)
+    _verify_native_catalog(connection,source,statement_timeout_ms=statement_timeout_ms,
+                           lock_timeout_ms=lock_timeout_ms,installation=installation)
+    _verify_native_privileges(connection,source,person_roles=person_roles,
+                              statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms,
+                              approval_profile=selected_profile,installation=installation)
     if _capture_witness(connection,source) != entry['witness']:
         raise CatalogError('installed-generation-mismatch')
 
@@ -135,12 +157,14 @@ def apply_table_migration(connection: Any, plan: dict[str, object], *, approved_
 
 def _apply_table_migration(connection,plan,*,approved_digest,expected_head,person_roles,
                            statement_timeout_ms=30_000,lock_timeout_ms=5_000,prebuilt_indexes=False,file_digest=None,
-                           phases_applied=False):
+                           phases_applied=False,trusted_plans=None,expected_replay_head=None):
     from psycopg.types.json import Jsonb
 
     if file_digest is not None and (type(file_digest) is not str or not re.fullmatch('[a-f0-9]{64}',file_digest)):
         raise CatalogError('migration-file-digest-conflict')
-    source_plan = _verified_plan(plan)
+    verify_plan = _plan_verifier(trusted_plans)
+    installation = _installation if trusted_plans is None else _installation_verified
+    source_plan = verify_plan(plan)
     if source_plan.get('phases') and not phases_applied:
         raise CatalogError('mixed-phase-runner-required')
     concurrent = any(step['transaction'] == 'forbidden' for step in source_plan['steps'])
@@ -157,18 +181,22 @@ def _apply_table_migration(connection,plan,*,approved_digest,expected_head,perso
         raise CatalogError('ledger-head-mismatch')
     if source_plan['previous'] is not None and expected_head is None:
         raise CatalogError('ledger-head-required')
-    with _installation(connection,source_plan['next'],statement_timeout_ms=statement_timeout_ms,
+    with installation(connection,source_plan['next'],statement_timeout_ms=statement_timeout_ms,
                        lock_timeout_ms=lock_timeout_ms) as source:
         schema = source['configuration']['schema']
         exists = _verify_history_schema(connection,source)
-        history = _history_rows(connection,schema) if exists else []
+        history = _history_rows(connection,schema,verify_plan) if exists else []
         if exists and not history:
             raise CatalogError('ledger-history-missing')
         if history and not prebuilt_indexes and not phases_applied:
-            _verify_installed(connection,history[-1],person_roles,statement_timeout_ms,lock_timeout_ms)
+            _verify_installed(connection,history[-1],person_roles,statement_timeout_ms,lock_timeout_ms,installation)
         matches = [entry for entry in history if entry['plan']['id'] == source_plan['id']]
         if matches:
             entry = matches[0]
+            if trusted_plans is not None and (
+                entry is not history[-1] or expected_replay_head != entry['entryDigest']
+            ):
+                raise CatalogError('ledger-head-mismatch')
             if entry.get('fileDigest') != file_digest:
                 raise CatalogError('migration-file-digest-conflict')
             previous_head = history[entry['position']-2]['entryDigest'] if entry['position']>1 else None
@@ -183,7 +211,10 @@ def _apply_table_migration(connection,plan,*,approved_digest,expected_head,perso
                 or source_plan['predecessor'] != ({'id':history[-1]['plan']['id'],'digest':history[-1]['plan']['digest']} if history else None)
                 or source_plan['fromBundleDigest'] != (history[-1]['plan']['toBundleDigest'] if history else None)):
             raise CatalogError('ledger-head-mismatch')
-        _authorize_new_effects(source_plan)
+        if expected_replay_head is not None:
+            raise CatalogError('ledger-head-mismatch')
+        if trusted_plans is None:
+            _authorize_new_effects(source_plan)
         if len(history) >= _MAX_ENTRIES:
             raise CatalogError('ledger-capacity')
         if not exists:
@@ -205,7 +236,8 @@ FROM pg_catalog.pg_namespace n WHERE n.nspname=%s""",(schema,))
             _create_history(connection,schema)
             _create_head_view(connection,source)
             _create_outcomes(connection,source)
-        verify_native_catalog(connection,source,statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms)
+        _verify_native_catalog(connection,source,statement_timeout_ms=statement_timeout_ms,
+                               lock_timeout_ms=lock_timeout_ms,installation=installation)
         approval_profile = source_plan.get('approvalProfile')
         if approval_profile is not None:
             from .approval import APPROVAL_PROFILE
@@ -213,9 +245,9 @@ FROM pg_catalog.pg_namespace n WHERE n.nspname=%s""",(schema,))
             if (source_plan.get('version') not in ('umf.table-migration/0.3','umf.table-migration/0.4','umf.table-migration/0.5')
                     or approval_profile != APPROVAL_PROFILE):
                 raise CatalogError('approval-catalog-mismatch')
-        verify_native_privileges(connection,source,person_roles=person_roles,
-                                 statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms,
-                                 _approval_profile=approval_profile)
+        _verify_native_privileges(connection,source,person_roles=person_roles,
+                                  statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms,
+                                  approval_profile=approval_profile,installation=installation)
         # Phased plans include their typed seed execution as an ordered phase
         # with a durable prefix receipt. Reapplying seeds during publication
         # would repeat committed data effects after a recovery boundary.
@@ -229,7 +261,7 @@ FROM pg_catalog.pg_namespace n WHERE n.nspname=%s""",(schema,))
                  (position,source_plan['id'],expected_head,source_plan['digest'],entry_digest,Jsonb(payload)))
         # Also verify the newly persisted JSONB round trip, full chain and caps
         # before exposing a result. No partially durable history is accepted.
-        stored = _history_rows(connection,schema)
+        stored = _history_rows(connection,schema,verify_plan)
         if len(stored) != position or stored[-1]['entryDigest'] != entry_digest:
             raise CatalogError('ledger-digest-conflict')
         return {'status':'applied-in-transaction','migrationId':source_plan['id'],'entryDigest':entry_digest,
@@ -259,16 +291,26 @@ def inspect_table_history(connection: Any, bundle: dict[str, object], *, person_
     silently substituted. The reference includes native metadata, without
     returning original plans or seed payloads.
     """
-    with _installation(connection,bundle,statement_timeout_ms=statement_timeout_ms,
+    return _inspect_table_history(connection,bundle,person_roles=person_roles,
+                                  statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms)
+
+
+def _inspect_table_history(connection,bundle,*,person_roles,statement_timeout_ms,lock_timeout_ms,
+                           trusted_plans=None,expected_head=None):
+    verify_plan = _plan_verifier(trusted_plans)
+    installation = _installation if trusted_plans is None else _installation_verified
+    with installation(connection,bundle,statement_timeout_ms=statement_timeout_ms,
                        lock_timeout_ms=lock_timeout_ms) as source:
         if not _verify_history_schema(connection,source):
             raise CatalogError('ledger-history-missing')
-        history = _history_rows(connection,source['configuration']['schema'])
+        history = _history_rows(connection,source['configuration']['schema'],verify_plan)
         if not history:
             raise CatalogError('ledger-history-missing')
         if history[-1]['plan']['toBundleDigest'] != source['bundleDigest']:
             raise CatalogError('installed-generation-mismatch')
-        _verify_installed(connection,history[-1],person_roles,statement_timeout_ms,lock_timeout_ms)
+        if trusted_plans is not None and history[-1]['entryDigest'] != expected_head:
+            raise CatalogError('ledger-head-mismatch')
+        _verify_installed(connection,history[-1],person_roles,statement_timeout_ms,lock_timeout_ms,installation)
         return {'generation':len(history),'headDigest':history[-1]['entryDigest'],
                 'installedBundleDigest':source['bundleDigest'],
                 'installationReference':_issue_reference(connection,source,history[-1]),

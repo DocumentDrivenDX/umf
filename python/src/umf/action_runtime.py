@@ -14,7 +14,7 @@ from typing import Any
 
 from .rust_codegen import CodegenEngine, UmfCodegenError
 
-_MANIFEST_SHA256 = "251fbbf6d95d49f80a09b121ae4efa6c998c4ac432d5f7e5ab0c52a8f3036ff7"
+_MANIFEST_SHA256 = "ea74779dc65a771c40c077ac88ea78c8a536570d2021cb901ff8007d35120a52"
 _RESOURCE_FILES = {
     "coreSchema": ("coreSchema.json", "spec/core/schema.json"),
     "referenceSchema": (
