@@ -15,7 +15,7 @@ from .head import _head_steps, _normalized, _operation_head_steps, prepare_table
 from .head_view import HEAD
 from .ledger_schema import HISTORY
 from .outcome_schema import OUTCOMES, _outcome_steps
-from .privileges import _EXTERNAL
+from .privileges import _EXTERNAL, _external_parameters, _tolerated_query
 from .probe import _Query
 from .roles import _role_scope_steps
 from .table_boundary import TABLE_BOUNDARY
@@ -144,9 +144,12 @@ WHERE c.relnamespace=%s AND c.relkind NOT IN ('i','I') ORDER BY c.relname""",(sc
         names=sorted([*names,(APPROVAL_PROFILE['relation'],)])
     if inventory != names:
         raise CatalogError('catalog-mismatch')
+    tolerated = _tolerated_query(cfg)
+    if tolerated is not None and (yield _Query('one',*tolerated)) != (len(cfg['toleratedFunctions']),):
+        raise CatalogError('tolerated-function-invalid')
     for role in (cfg['ownerRole'],cfg['personRole'],cfg['batchRole']):
         oid = roles['identities'][role]
-        if (yield _Query('one',_EXTERNAL,(oid,schema,oid,schema,oid,oid,schema,oid,oid,oid,oid,oid))) != (False,):
+        if (yield _Query('one',_EXTERNAL,_external_parameters(oid,cfg))) != (False,):
             raise CatalogError('external-authority-present')
 
 

@@ -20,7 +20,7 @@ from .ledger import (
 from .ledger_schema import HISTORY, _verify_history_schema
 from .outcome_schema import OUTCOMES, _verify_outcomes
 from .phase_fence import _head_grants, _verify_phase_head
-from .privileges import _EXTERNAL
+from .privileges import _EXTERNAL, _external_parameters, _verify_tolerated_functions
 from .progress import (
     PROGRESS,
     _assert_progress_binding,
@@ -244,10 +244,10 @@ FROM pg_catalog.aclexplode(pg_catalog.acldefault('n',%s::pg_catalog.oid))""", (o
     if actual_acl != sorted(expected_acl):
         raise CatalogError('phase-schema-privilege-mismatch')
     verify_native_role_scope(connection, bundle, person_roles=person_roles)
+    _verify_tolerated_functions(connection, cfg, 'phase-tolerated-function-invalid')
     for name in (cfg['ownerRole'],cfg['personRole'],cfg['batchRole']):
         role_id = _one(connection, 'SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s', (name,))[0]
-        if _one(connection, _EXTERNAL,
-                (role_id,schema,role_id,schema,role_id,role_id,schema,role_id,role_id,role_id,role_id,role_id)) != (False,):
+        if _one(connection, _EXTERNAL, _external_parameters(role_id, cfg)) != (False,):
             raise CatalogError('phase-external-authority-present')
 
 

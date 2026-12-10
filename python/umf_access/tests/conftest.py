@@ -40,6 +40,7 @@ NEEDS_LOCAL_POSTGRES_OR_BUN = [
     "test_ingress_local_postgres_authority_bridge.py",
     "test_join_refinement.py",
     "test_generation_authority_physical_binding.py",
+    "test_tolerated_functions_native.py",
 ]
 
 collect_ignore = NEEDS_GENERATED_CLIENT_OR_WEFT + NEEDS_LOCAL_POSTGRES_OR_BUN
