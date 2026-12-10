@@ -26,6 +26,7 @@ PKG_INFO = (
     b"Requires-Python: >=3.11\n\n"
 )
 ROOT_FILES = (
+    "spec/extensions/access/package.json",
     'spec/core/cardinality-postgresql-projection.schema.json',
     'spec/core/cardinality-parquet-projection.schema.json',
     'spec/core/facets-parquet-projection.schema.json',

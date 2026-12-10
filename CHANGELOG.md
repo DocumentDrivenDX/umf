@@ -6,6 +6,11 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Prepared PostgreSQL migrations (`CONTRACT-081`): `umf-migration-runtime` applies an approved
+  `umf.prepared-table-migrations/2` artifact without the compiler. The runtime recomputes each plan
+  digest and deployment bundle digest from the RFC8785 body, refuses `umf.prepared-table-migrations/1`,
+  and threads `file_digest` through so a source-applied migration can be replayed.
+
 ## [0.10.18] - 2026-12-09
 
 - Portable transactional action profiles (`umf.actions.insert/1`, `umf.actions.read/1`, `umf.actions.patch/1`,

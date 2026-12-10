@@ -239,6 +239,19 @@ jobs:
       fail-fast: false
       matrix:
         python: ['3.11', '3.14']
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_USER: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -259,6 +272,24 @@ jobs:
           python -m pip install pytest pytest-xdist 'ruff==0.17.1' packaging 'hatchling>=1.27,<2' 'psycopg[binary]' 'cryptography==50.0.2'
           python -m pip install ./python ./python/umf_codegen ./python/umf_access
           python -m pip install --no-deps ./python/umf_access_generated_executor
+      - name: Prepared migration applies and replays on PostgreSQL 18
+        run: python tests/lifecycle/prepared-native.py --dsn "host=127.0.0.1 port=5432 user=postgres dbname=postgres" --report "$RUNNER_TEMP/prepared-native.json"
+      - name: Verify the prepared migration runtime installs without UMF authoring
+        run: |
+          python -m pip wheel --no-deps \
+            --wheel-dir "$RUNNER_TEMP/migration-wheels" ./python/umf_migration_runtime
+          python -m venv "$RUNNER_TEMP/migration-python"
+          migration_python="$RUNNER_TEMP/migration-python/bin/python"
+          "$migration_python" -m pip install --only-binary=:all: \
+            "$RUNNER_TEMP"/migration-wheels/umf_migration_runtime-*.whl 'psycopg[binary]==3.3.7'
+          "$migration_python" -m pip check
+          "$migration_python" -I - <<'PYTHON'
+          from importlib.util import find_spec
+          from umf_migration_runtime import apply_prepared_table_migration, inspect_prepared_table_history
+
+          assert callable(apply_prepared_table_migration) and callable(inspect_prepared_table_history)
+          assert all(find_spec(name) is None for name in ("umf", "umf_access", "umf_codegen", "umf_weft", "weft"))
+          PYTHON
       # The README quickstart, exactly as the release workflow runs it against the built wheels.
       - name: README quickstart
         run: cd "$RUNNER_TEMP" && python "$GITHUB_WORKSPACE/scripts/smoke_quickstart.py"

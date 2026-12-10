@@ -44,6 +44,24 @@ def _digest(value: object, name: str) -> str:
     return value
 
 
+def _check_configuration(value: object) -> Mapping[str, object]:
+    required = {"schema", "module", "ownerRole", "personRole", "batchRole", "groupRoles"}
+    if isinstance(value, Mapping) and "independentExtensions" in value:
+        required.add("independentExtensions")
+        extensions = value["independentExtensions"]
+        if not isinstance(extensions, (list, tuple)) or len(extensions) > 64:
+            raise ValueError("native independent extensions must be a bounded array")
+        seen = {"umf.tables"}
+        for declaration in extensions:
+            entry = _object(declaration, {"id", "version"}, "native independent extension")
+            identity = _name(entry["id"], "native independent extension ID")
+            _name(entry["version"], "native independent extension version")
+            if identity in seen:
+                raise ValueError("native independent extension IDs must be distinct and exclude umf.tables")
+            seen.add(identity)
+    return _object(value, required, "native configuration")
+
+
 def _check_source(
     value: object,
     expected_source_digest: str,
@@ -75,11 +93,7 @@ def _check_source(
     configuration_digest = _digest(
         source["configurationDigest"], "native configuration digest"
     )
-    configuration = _object(
-        source["configuration"],
-        {"schema", "module", "ownerRole", "personRole", "batchRole", "groupRoles"},
-        "native configuration",
-    )
+    configuration = _check_configuration(source["configuration"])
     for field in ("schema", "module", "ownerRole", "personRole", "batchRole"):
         _name(configuration[field], "native configuration " + field)
     groups = configuration["groupRoles"]
