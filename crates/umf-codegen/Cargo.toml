@@ -1,6 +1,6 @@
 [package]
 name = "umf-codegen"
-version = "0.10.17"
+version = "0.10.18"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 publish = false
@@ -13,6 +13,8 @@ path = "src/lib.rs"
 umf-core = { path = "../umf-core", default-features = false, features = ["full-core"] }
 sha2 = "=0.10.9"
 num-bigint = "=0.4.8"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.145"
 
 [features]
 # Builds umf-core with its embedded adapters (JSON-LD, RDF, regex), as before.

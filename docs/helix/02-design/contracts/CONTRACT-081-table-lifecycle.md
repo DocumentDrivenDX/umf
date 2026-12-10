@@ -320,6 +320,12 @@ constraint, index, policy or grant. It is part of the retained configuration
 and its digest, so verification recompiles under the same assertion. Array/set
 item Fields still refuse every extension.
 
+The table lifecycle compiler validates module-level `umf.access` 0.1.0 against
+its shipped structural schema. Compilation of a selected module carrying that
+payload still requires its exact identity in `independentExtensions`. The
+compiled bundle retains all source bytes, including the Access metadata.
+CONTRACT-070 assigns contextual view and column validation to the Access compiler.
+
 The Rust API in the published `umf-codegen` crate:
 
 ```rust
@@ -636,6 +642,33 @@ They preserve caller row factories and timeout settings. Success is
 replay reports `already-applied` and the verified current generation. Inspection
 requires the caller's expected current bundle and returns IDs/digests, not source
 or seed contents. Every outcome still reports `lifecycleAdmission:false`.
+
+The prepared PostgreSQL candidate places source verification and authorization
+of new migration effects in `umf_access.build.migrations.prepare_table_migrations`.
+It emits `umf.prepared-table-migrations/2` with the complete ordered plan chain.
+Deploy the `umf-migration-runtime` wheel and Psycopg in the administrative
+environment. The wheel contains the shared native lifecycle verifier. The build
+environment installs the authoring package and compiler. Generated application
+readers can keep their own runtime dependencies and privileges.
+
+The deployment operator separately approves the artifact SHA-256 and the final
+plan digest. The runtime verifies the artifact bytes, recomputes each plan
+digest and each deployment `bundleDigest` as SHA-256 over the RFC8785 body with
+that digest member removed, and refuses the artifact when either stored digest
+differs. It then compares the native ledger payloads with those same plans.
+`apply_prepared_table_migration` accepts the same optional `file_digest` the
+source entry point records, so a replay of a migration first applied from a
+source file keeps that pin. Historical `umf.prepared-table-migrations/1`
+envelopes are refused.
+
+`apply_prepared_table_migration` and `inspect_prepared_table_history` use the
+same native owner, catalog, privilege, witness, and transaction checks as the
+source-based entry points. Prepared replay requires both the predecessor head
+and the expected committed head. The caller retains the pending receipt before
+commit and can verify its head from a fresh transaction after a lost response.
+The current prepared apply profile admits transactional `umf.table-migration/0.1`
+plans without seed execution or backfills. Phased, concurrent, and durable
+approval profiles require their existing administrative entry points.
 
 This initial ledger profile bounds history to128 entries and32MiB of native JSON
 text before payload loading, refusing rather than rewriting history at capacity.

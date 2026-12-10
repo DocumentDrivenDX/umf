@@ -56,6 +56,7 @@ CORE_RESOURCES = (
 )
 
 SDIST_SOURCE_FILES = (
+    "spec/extensions/access/package.json",
     'spec/core/cardinality-postgresql-projection.schema.json',
     'spec/core/cardinality-parquet-projection.schema.json',
     'spec/core/facets-parquet-projection.schema.json',
@@ -500,14 +501,19 @@ class CustomBuildHook(BuildHookInterface):
                 f"umf/spec/extensions/{name}/schema.json"
             )
 
+        # CI's python-native job runs this cargo command once and both python jobs
+        # point UMF_NATIVE_PREBUILT_DIR at its output (the extension is abi3, so one
+        # build serves every Python version); they then need no cargo. Release
+        # builds never set it.
+        prebuilt = os.environ.get("UMF_NATIVE_PREBUILT_DIR")
         cargo = os.environ.get("CARGO") or shutil.which("cargo")
-        if not cargo:
+        if not cargo and not prebuilt:
             raise RuntimeError(
                 "Building umf-core from source requires the pinned Rust 1.90 cargo toolchain"
             )
         build_env = os.environ.copy()
         cargo_command = [
-            cargo,
+            cargo or "cargo",
             "build",
             "--locked",
             "--release",
@@ -539,16 +545,19 @@ class CustomBuildHook(BuildHookInterface):
                 if flag not in flags:
                     flags = f"{flags} {flag}".strip()
             build_env["RUSTFLAGS"] = flags
-        subprocess.run(
-            cargo_command,
-            cwd=repository,
-            env=build_env,
-            check=True,
-        )
-        target = Path(os.environ.get("CARGO_TARGET_DIR", repository / "target"))
-        if native_target is not None:
-            target = target / native_target
-        target = target / "release"
+        if prebuilt:
+            target = Path(prebuilt)
+        else:
+            subprocess.run(
+                cargo_command,
+                cwd=repository,
+                env=build_env,
+                check=True,
+            )
+            target = Path(os.environ.get("CARGO_TARGET_DIR", repository / "target"))
+            if native_target is not None:
+                target = target / native_target
+            target = target / "release"
         candidates = (
             target / "lib_rust_core.dylib",
             target / "lib_rust_core.so",

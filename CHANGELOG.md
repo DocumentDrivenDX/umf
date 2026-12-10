@@ -6,22 +6,36 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
-- `umf.transform` `0.2.0` (`CONTRACT-086`): documents and validates the members the `umf-transform` compiler already
-  read through `additionalProperties`. Module scope gains optional `nodeId`, `baseTable`, `baseAlias`, `joins`
-  (`table`, `alias`, `joinType`, `on`; `on` is required unless `joinType` is `CROSS`), `where`, `groupBy`, `columns`,
-  `materialization` and `foreignKeys`, and `source` gains `relation`, `orderBy` and `external`. Module scope also
-  gains `legacyTableSpec`, where `umf-transform migrate-tablespec` retains TableSpec `domain_type` annotations it
-  cannot map to core `semanticTypes`. Element scope gains `sourceColumn` and a bare `expression`, either of which now
-  satisfies the element payload's required-member rule. Module scope also accepts the compiler's `role`/`layer`
-  aliases of `stage` (`stage` wins, then `role`, then `layer`), top-level `tableName` (`output.tableName` wins), and
-  stage-level `survivorship` (`strategy`, `partitionBy`, `orderBy` array, `rules`), kept apart from field-level
-  `derivation.survivorship`; `source` gains `mode` (`snapshot`/`incremental`/`merge`) and `ingestion` gains `orderBy`.
-  Additive: a `0.1.0` payload validates under `0.2.0` unless it used one of these names with another shape or at the
-  other scope.
+- Prepared PostgreSQL migrations (`CONTRACT-081`): `umf-migration-runtime` applies an approved
+  `umf.prepared-table-migrations/2` artifact without the compiler. The runtime recomputes each plan
+  digest and deployment bundle digest from the RFC8785 body, refuses `umf.prepared-table-migrations/1`,
+  and threads `file_digest` through so a source-applied migration can be replayed.
+- `umf.transform` `0.2.0` (`CONTRACT-086`) also accepts the compiler's `role`/`layer` aliases of `stage`
+  (`stage` wins, then `role`, then `layer`), top-level `tableName` (`output.tableName` wins), and
+  stage-level `survivorship` (`strategy`, `partitionBy`, `orderBy` array, `rules`), kept apart from
+  field-level `derivation.survivorship`; `source` gains `mode` (`snapshot`/`incremental`/`merge`) and
+  `ingestion` gains `orderBy`.
 - Renumbered the `umf.transform` contract from `CONTRACT-084` to `CONTRACT-086`
   (`docs/helix/02-design/contracts/CONTRACT-086-transform.md`). `CONTRACT-084` belongs to core JSON values and sets
   (#180), which claimed it first; #197 had reused the number. References in contracts, the package's `semantics` path
   and this changelog now use `CONTRACT-086`.
+
+## [0.10.18] - 2026-12-09
+
+- Portable transactional action profiles (`umf.actions.insert/1`, `umf.actions.read/1`, `umf.actions.patch/1`,
+  `umf.actions.merge/1`) and typed Rust serde IR (#204): added `CONTRACT-914`–`917`, Draft 2020-12 schemas
+  (`insert`, `read`, `patch`, `merge`), backward-compatible `tx/2` & `sets/1` updates (`expect.on_unmet: report`,
+  `not`/`is_null`/`not_null`/`exists` predicates, composite-key `cursor`/`last`, fixture `records`/`reads`),
+  typed Rust IR in `umf_codegen::actions::ir`, extended validators/admission in `umf_codegen::actions::tx_v2`,
+  and canonical conformance fixtures (`insert-and-merge`, `read-and-exists`, `json-patch`).
+- `umf.transform` `0.2.0` (`CONTRACT-086`): documents and validates the members the `umf-transform` compiler
+  already read through `additionalProperties`. Module scope gains optional `nodeId`, `baseTable`, `baseAlias`,
+  `joins` (`table`, `alias`, `joinType`, `on`; `on` is required unless `joinType` is `CROSS`), `where`, `groupBy`,
+  `columns`, `materialization` and `foreignKeys`, and `source` gains `relation`, `orderBy` and `external`. Module
+  scope also gains `legacyTableSpec`, where `umf-transform migrate-tablespec` retains TableSpec `domain_type`
+  annotations it cannot map to core `semanticTypes`. Element scope gains `sourceColumn` and a bare `expression`, either of which now satisfies the element
+  payload's required-member rule. Additive: a `0.1.0` payload validates under `0.2.0` unless it used one of these
+  names with another shape or at the other scope.
 
 ## [0.10.17] - 2026-12-08
 
