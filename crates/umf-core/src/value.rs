@@ -42,6 +42,15 @@ impl std::hash::Hash for Utf16 {
     }
 }
 impl Utf16 {
+    pub(crate) fn buffer_bytes(&self) -> usize {
+        match &self.0 {
+            TextStorage::Owned(units) => units.capacity(),
+            TextStorage::Shared(units) => units.capacity(),
+            TextStorage::Static(_) => 0,
+        }
+        .saturating_mul(std::mem::size_of::<u16>())
+    }
+
     #[inline]
     pub(crate) fn equals_str(&self, text: &str) -> bool {
         if text.is_ascii() {
