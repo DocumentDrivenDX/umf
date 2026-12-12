@@ -5,9 +5,12 @@ use crate::{
     context::Context,
     engine::Engine,
     error::EngineError,
+    security_parameters::LiteralBudget,
     serialization::Format,
     value::{copy_json, Utf16, Value},
 };
+
+const LITERAL_LIMIT: usize = 100_000;
 
 fn get<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
     let Value::Object(fields) = value else {
@@ -256,7 +259,7 @@ pub fn inspect_security_disclosure_v2(
     closure: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    let mut literal_budget = crate::security_parameters::LiteralBudget::default();
+    let mut literal_budget = LiteralBudget::default();
     let params =
         crate::security_parameters::validate_security_protection_parameters_candidate_with_budget(
             policy,
@@ -683,31 +686,21 @@ pub fn inspect_security_disclosure_v2(
                         get(cell, "value").unwrap_or(&Value::Null),
                         get(column, "valueProfile"),
                         &engine,
-                        &mut literal_budget.work,
-                        &mut literal_budget.text,
+                        &mut literal_budget,
                         ctx,
                     ) {
                         Ok(true) => {}
-                        Ok(false) => {
-                            if literal_budget.text > 100_000 || literal_budget.work > 100_000 {
-                                return Ok(fail(
-                                    source,
-                                    &params,
-                                    ds,
-                                    "PROTECTION_LITERAL_BOUND",
-                                    "resource-exhausted: shared literal work/text exceeds100000 units",
-                                ));
-                            }
+                        Err(e) if e.is_control_failure() => return Err(e),
+                        Err(e) if e.code == "PROTECTION_LITERAL_BOUND" => {
                             return Ok(fail(
                                 source,
                                 &params,
                                 ds,
-                                "SECURITY_DISCLOSURE_V2",
-                                "Original literal violates exact Field/profile",
+                                "PROTECTION_LITERAL_BOUND",
+                                "resource-exhausted: shared literal work/text exceeds100000 units",
                             ));
                         }
-                        Err(e) if e.is_control_failure() => return Err(e),
-                        Err(_) => {
+                        Ok(false) | Err(_) => {
                             return Ok(fail(
                                 source,
                                 &params,
@@ -840,31 +833,21 @@ pub fn inspect_security_disclosure_v2(
                         get(cell, "value").unwrap_or(&Value::Null),
                         get(cell, "valueProfile"),
                         &engine,
-                        &mut literal_budget.work,
-                        &mut literal_budget.text,
+                        &mut literal_budget,
                         ctx,
                     ) {
                         Ok(true) => {}
-                        Ok(false) => {
-                            if literal_budget.text > 100_000 || literal_budget.work > 100_000 {
-                                return Ok(fail(
-                                    source,
-                                    &params,
-                                    ds,
-                                    "PROTECTION_LITERAL_BOUND",
-                                    "resource-exhausted: shared literal work/text exceeds100000 units",
-                                ));
-                            }
+                        Err(e) if e.is_control_failure() => return Err(e),
+                        Err(e) if e.code == "PROTECTION_LITERAL_BOUND" => {
                             return Ok(fail(
                                 source,
                                 &params,
                                 ds,
-                                "SECURITY_DISCLOSURE_V2",
-                                "Transformed literal violates exact Field/profile",
+                                "PROTECTION_LITERAL_BOUND",
+                                "resource-exhausted: shared literal work/text exceeds100000 units",
                             ));
                         }
-                        Err(e) if e.is_control_failure() => return Err(e),
-                        Err(_) => {
+                        Ok(false) | Err(_) => {
                             return Ok(fail(
                                 source,
                                 &params,
@@ -909,30 +892,33 @@ fn profile_ok(field: &Value, profile: Option<&Value>) -> bool {
 }
 fn measure_literal(
     value: &Value,
-    visits: &mut usize,
-    units: &mut usize,
+    budget: &mut LiteralBudget,
     ctx: &mut Context<'_>,
-) -> Result<bool, EngineError> {
+) -> Result<(), EngineError> {
     let mut stack = vec![value];
     while let Some(v) = stack.pop() {
-        *visits = visits.saturating_add(1);
+        budget.work = budget.work.saturating_add(1);
         ctx.charge_work(1, Utf16::default())?;
         match v {
-            Value::String(x) => *units = units.saturating_add(x.len()),
+            Value::String(x) => budget.text = budget.text.saturating_add(x.len()),
             Value::Array(xs) => stack.extend(xs),
             Value::Object(xs) => {
                 for (k, v) in xs {
-                    *units = units.saturating_add(k.len());
+                    budget.text = budget.text.saturating_add(k.len());
                     stack.push(v)
                 }
             }
             _ => {}
         }
-        if *units > 100_000 || *visits > 100_000 {
-            return Ok(false);
+        if budget.text > LITERAL_LIMIT || budget.work > LITERAL_LIMIT {
+            return Err(EngineError::new(
+                "PROTECTION_LITERAL_BOUND",
+                Utf16::default(),
+                "resource-exhausted: shared literal work/text exceeds100000 units",
+            ));
         }
     }
-    Ok(true)
+    Ok(())
 }
 fn literal(
     doc: &Value,
@@ -940,21 +926,22 @@ fn literal(
     input: &Value,
     profile: Option<&Value>,
     engine: &Engine,
-    visits: &mut usize,
-    units: &mut usize,
+    budget: &mut LiteralBudget,
     ctx: &mut Context<'_>,
 ) -> Result<bool, EngineError> {
-    if !measure_literal(input, visits, units, ctx)?
-        || crate::serialization::stringify_compact_metered(input, ctx)?.len() > 4096
-    {
+    measure_literal(input, budget, ctx)?;
+    if crate::serialization::stringify_compact_metered(input, ctx)?.len() > 4096 {
         return Ok(false);
     }
     if profile.is_none() {
-        return match engine.check_schema_literal_public(doc, field, input, ctx) {
-            Ok(()) => Ok(true),
-            Err(e) if e.is_control_failure() => Err(e),
-            Err(_) => Ok(false),
-        };
+        // Literal validation charges coefficient expansion before allocation, even
+        // for short tokens and values within a container field.
+        let before = ctx.charged_work();
+        let result = ctx.with_protection_work_limit(LITERAL_LIMIT - budget.work, |ctx| {
+            engine.check_schema_literal_public(doc, field, input, ctx)
+        });
+        budget.work += (ctx.charged_work() - before) as usize;
+        return result.map(|()| true);
     }
     if !profile_ok(field, profile) {
         return Ok(false);
