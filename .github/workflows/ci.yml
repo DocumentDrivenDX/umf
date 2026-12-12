@@ -198,11 +198,23 @@ jobs:
           python3 scripts/check-release-versions.py
           python3 -m unittest discover -s tests/release -v
       # Generated files must match their sources. Each failure names the command that regenerates the file.
+      # The metamodel check builds the Rust compiler offline, so it needs the pinned toolchain and crates.
+      - uses: dtolnay/rust-toolchain@master
+        if: matrix.shard == 1
+        with:
+          toolchain: 1.90.0
+      - uses: Swatinem/rust-cache@v2
+        if: matrix.shard == 1
+        with:
+          shared-key: metamodel-check
+      - name: Fetch crates for the offline metamodel build
+        if: matrix.shard == 1
+        run: cargo fetch --locked
       - name: Generated files are current
         if: matrix.shard == 1
         run: |
           fail=0
-          bun run check:metamodel || { echo "::error::Metamodel outputs are stale. Run: bun run build:metamodel"; fail=1; }
+          bun run check:metamodel || { echo "::error::Metamodel check failed. If its outputs are stale, run: bun run build:metamodel"; fail=1; }
           bun scripts/actions-plan-identity.ts --check || { echo "::error::Action-plan identity is stale. Run: bun scripts/actions-plan-identity.ts"; fail=1; }
           python3 scripts/build-saga-package.py --check || { echo "::error::Saga package is stale. Run: python3 scripts/build-saga-package.py"; fail=1; }
           exit $fail
