@@ -13,8 +13,6 @@ ddx:
       kind: informed_by
     - id: umf.architecture
       kind: references
-    - id: CONTRACT-046
-      kind: references
     - id: CONTRACT-049
       kind: references
     - id: CONTRACT-081
@@ -33,8 +31,8 @@ dropping Fields and changing their types. Full support means each operation has
 defined semantics, executable qualified backend profiles and explicit refusal
 elsewhere; it does not imply every backend can perform every operation online.
 
-Governing boundaries are NFR-50, ADR-002, CONTRACT-040/049, the read-only
-CONTRACT-046 comparison, and CONTRACT-081 table lifecycle. Core version migration
+Governing boundaries are NFR-50, ADR-002, CONTRACT-040/049 and CONTRACT-081 table lifecycle. A standalone read-only
+schema comparison is outside this migration profile and is not currently offered. Core version migration
 is separate from evolving a user's schema. CONTRACT-083 retains its historical
 bounded profile; new work must not relabel it as general migration support.
 
@@ -266,8 +264,8 @@ requiredness validation, default changes and type conversion. These native rules
 inform adapter obligations; they do not establish portable semantic preservation.
 
 The requirements table allocates every new criterion to components and tests.
-CONTRACT-046 remains the read-only comparator. CONTRACT-081 owns the first native
-table execution profile. The build plan
+A standalone read-only schema comparator is not currently offered. CONTRACT-081
+owns the first native table execution profile. The build plan
 requires a migration-intent/plan/outcome contract, story technical design and
 AC-level test allocation before implementation. Existing U1/U2 work in the chat
 **Plan UMF and Weft Praxis asks** owns the native CONTRACT-081/TD-085/STP-085

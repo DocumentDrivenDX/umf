@@ -52,8 +52,8 @@ Backfills, logical defaults and defaults for future native writes are separate.
 Logical Field retirement, physical deletion and historical purge are separate.
 Type conversion requires explicit meaning/loss rules and complete target checks.
 No shared online, atomic or reversible guarantee is inferred across backends.
-CONTRACT-046 remains observational; CONTRACT-081 governs the first table host
-profile. The migration plan sequences
+No standalone read-only schema comparator is currently specified or offered.
+CONTRACT-081 governs the first table host profile. The migration plan sequences
 exact contracts, module/checker adoption and native qualification before support.
 
 | Participant | Relationship to UMF | Boundary |
