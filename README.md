@@ -22,6 +22,10 @@ pip install umf-core umf-codegen umf-access
 Node, Bun and browsers: download `umf-sdk-<version>-<platform>.tgz` from the
 [latest release](https://github.com/DocumentDrivenDX/umf/releases/latest) (`linux-x86_64`, `linux-aarch64`,
 `macos-aarch64`) and `npm install ./umf-sdk-*.tgz` (package name `@umf/core`).
+From the first release after 0.10.18, the npm package `@documentdrivendx/umf-core` also runs on Windows, in Node and
+Bun. It uses the bundled WASM build there, so checks are slower and the PostgreSQL SQL engine
+(`createPostgresqlSqlEngine`) is not available. Intel Macs are not supported. See
+[supported computers](bindings/core/README.md#supported-computers).
 CLI: the `umf-v<version>-<target>.tar.gz` archives on the same page. Rust: depend on this repository at a
 release tag, for example `umf-core = { git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v<version>" }`.
 Every release asset is listed in `SHA256SUMS` and carries a build-provenance attestation.

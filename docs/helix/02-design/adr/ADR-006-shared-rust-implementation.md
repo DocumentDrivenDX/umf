@@ -106,3 +106,30 @@ host tooling. Modularity checks must enforce Cargo and language-wrapper boundari
 Fidelity, offline use, unknown retention, bounded execution and native oracles
 remain unchanged. The architecture defines the module boundaries; the
 [build plan](../../04-build/rust-migration-plan.md) defines cutovers and evidence.
+
+## Windows and Intel Mac amendment — 2026-12-12
+
+Owner decision: the published Node/Bun package must work on Windows, and Intel
+Macs are dropped. No Windows addon is built. Windows runs the WASM build the
+package already ships for browsers, so the Rust implementation stays shared.
+
+| Computer | Node and Bun entry |
+| --- | --- |
+| Linux x86-64 and arm64, Apple silicon Mac | Native addon |
+| Windows | WASM, chosen by the package without settings |
+| Intel Mac | Refused on load, with one sentence saying so |
+
+- The platform decides, never a failed load. Where the native addon is the
+  engine, a missing or broken addon is an error and WASM does not replace it.
+- Both engines offer the same public names with the same inputs, outputs and
+  diagnostics. An operation WASM lacks refuses before it does any work, with code
+  `WASM_CAPABILITY_UNAVAILABLE`. `createPostgresqlSqlEngine`, the PostgreSQL SQL
+  engine inside UMF, is the only one. The SDK build fails if the public names
+  differ in any other way.
+- `UMF_INTERNAL_FORCE_WASM=1` forces the WASM route so tests can run it on Linux.
+  It is internal and not a supported setting.
+- CI installs the packed package on Windows and runs the shared conformance cases
+  in Node and Bun when the package or this route changes, and nightly.
+
+The [native hosts guide](../../../../bindings/core/README.md) describes the route
+for users. Python wheels and the CLI are unaffected: they have no Windows build.
