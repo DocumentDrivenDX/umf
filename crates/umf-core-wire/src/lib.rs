@@ -5377,6 +5377,31 @@ mod tests {
     }
 
     #[test]
+    fn retained_registries_reuse_validated_schemas() {
+        let engine = retained_registry_test_engine();
+        let requests = ["available", "allocated", "ordered", "returned"].map(|name| {
+            let schema = parse_wire_source(
+                &format!(r##"{{"$id":"urn:umf:test:{name}","$defs":{{"quantity":{{"type":"integer"}}}},"properties":{{"{name}":{{"$ref":"#/$defs/quantity"}}}}}}"##),
+                &mut Context::catalog(),
+            );
+            retained_registry_test_request(
+                vec![retained_registry_test_extension(schema, false)],
+                &format!(r#"{{"{name}":4}}"#),
+            )
+        });
+        WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(0));
+        for _ in 0..2 {
+            for request in &requests {
+                let response = retained_registry_test_response(&engine, request, &mut NumericNoCapabilities);
+                assert_eq!(response["status"], "ok", "{response}");
+                let result = decode(response["wire"].as_str().unwrap(), &mut Context::ordinary()).unwrap();
+                assert_eq!(field(&result, "valid"), Some(&Value::Bool(true)));
+            }
+        }
+        WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), requests.len()));
+    }
+
+    #[test]
     fn retained_registry_large_keys_bypass_cache() {
         const KEY_LIMIT: usize = 2 * 1024 * 1024;
         let engine = retained_registry_test_engine();

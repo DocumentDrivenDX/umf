@@ -97,8 +97,10 @@ pub struct WireRegistry {
 }
 
 impl Engine {
-    // Leave headroom under the retained-memory target for estimation error
-    // and the schemas' lazy lookup tables.
+    // The engine reserves this full allowance for each retained schema.
+    const WIRE_SCHEMA_LOOKUP_BUDGET: usize = 1024 * 1024;
+
+    // Leave headroom under the retained-memory target for estimating compiled schemas.
     const WIRE_REGISTRY_BUDGET: usize = 24 * 1024 * 1024;
 
     // Retained wire requests share the same immutable engine resources. The
@@ -124,7 +126,16 @@ impl Engine {
         estimated_bytes: usize,
     ) {
         const CAPACITY: usize = 4;
+        let schemas = registry.registry.entries();
+        let estimated_bytes = estimated_bytes.saturating_add(
+            schemas.len().saturating_mul(Self::WIRE_SCHEMA_LOOKUP_BUDGET),
+        );
         if estimated_bytes > Self::WIRE_REGISTRY_BUDGET {
+            return;
+        }
+        let limit = Self::WIRE_SCHEMA_LOOKUP_BUDGET;
+        if !schemas.iter().all(|entry| entry.schema().lookup_caches_fit(limit))
+            || !schemas.iter().all(|entry| entry.schema().limit_lookup_caches(limit)) {
             return;
         }
         let mut evicted = Vec::new();
