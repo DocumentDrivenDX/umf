@@ -64,7 +64,10 @@ A locally present same-named schema does not satisfy a missing revision pin. Unk
 
 ## Dependencies
 
-FEAT-009; FR-45; FR-29/41; ADR-002; CONTRACT-052 (integrated shared baseline); FEAT-007 for current-source field migration; external schema references are document-local and unresolved dependencies block generation. Exact fields and command syntax belong in the shared contract.
+FEAT-009; FR-45; FR-29/41; ADR-002; CONTRACT-052 (integrated shared baseline);
+FEAT-007 for current-source field migration. External schema references are
+document-local, and unresolved dependencies block generation. Exact fields and
+command syntax belong in the shared contract.
 
 ## Planning Handoff
 
