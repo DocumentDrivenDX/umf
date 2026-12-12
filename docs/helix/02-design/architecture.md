@@ -52,8 +52,8 @@ Backfills, logical defaults and defaults for future native writes are separate.
 Logical Field retirement, physical deletion and historical purge are separate.
 Type conversion requires explicit meaning/loss rules and complete target checks.
 No shared online, atomic or reversible guarantee is inferred across backends.
-CONTRACT-046 remains observational; CONTRACT-081 governs the first table host
-profile. The migration plan sequences
+No standalone read-only schema comparator is currently specified or offered.
+CONTRACT-081 governs the first table host profile. The migration plan sequences
 exact contracts, module/checker adoption and native qualification before support.
 
 | Participant | Relationship to UMF | Boundary |
@@ -94,7 +94,8 @@ adds a proposed bounded executable consumer profile, revision/protocol and
 handler-access/audit requirements. These are design proposals, not delivered architecture.
 
 Core Record/Field/Key and relationship assertions retain their own meaning.
-Initial action references are document-local and require no US-050 implementation.
+Initial action references are document-local. Cross-document action references
+are not currently supported.
 DDD operations become associated only through an explicit action binding.
 Constraints and handler names are inert data: UMF supplies neither a general
 rule evaluator nor a transaction engine. An executor capability match is a
