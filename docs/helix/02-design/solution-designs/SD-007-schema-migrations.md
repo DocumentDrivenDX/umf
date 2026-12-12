@@ -13,8 +13,6 @@ ddx:
       kind: informed_by
     - id: umf.architecture
       kind: references
-    - id: CONTRACT-046
-      kind: references
     - id: CONTRACT-049
       kind: references
     - id: CONTRACT-081
@@ -33,10 +31,11 @@ dropping Fields and changing their types. Full support means each operation has
 defined semantics, executable qualified backend profiles and explicit refusal
 elsewhere; it does not imply every backend can perform every operation online.
 
-Governing boundaries are NFR-50, ADR-002, CONTRACT-040/049, the read-only
-CONTRACT-046 comparison, and CONTRACT-081 table lifecycle. Core version migration
-is separate from evolving a user's schema. CONTRACT-083 retains its historical
-bounded profile; new work must not relabel it as general migration support.
+Governing boundaries are NFR-50, ADR-002, CONTRACT-040/049 and CONTRACT-081 table
+lifecycle. A standalone read-only schema comparison is outside this migration
+profile and is not currently offered. Core version migration is separate from
+evolving a user's schema. CONTRACT-083 retains its historical bounded profile;
+new work must not relabel it as general migration support.
 
 ## Requirements Mapping
 
@@ -266,8 +265,8 @@ requiredness validation, default changes and type conversion. These native rules
 inform adapter obligations; they do not establish portable semantic preservation.
 
 The requirements table allocates every new criterion to components and tests.
-CONTRACT-046 remains the read-only comparator. CONTRACT-081 owns the first native
-table execution profile. The build plan
+A standalone read-only schema comparator is not currently offered. CONTRACT-081
+owns the first native table execution profile. The build plan
 requires a migration-intent/plan/outcome contract, story technical design and
 AC-level test allocation before implementation. Existing U1/U2 work in the chat
 **Plan UMF and Weft Praxis asks** owns the native CONTRACT-081/TD-085/STP-085
@@ -582,8 +581,10 @@ access controls and must not enter portable receipts or ordinary diagnostics.
 ## Constraints & Assumptions
 
 Proposed rollout: current-core single-document PostgreSQL first, using retained
-source bytes and existing deployment generations. US-050/CONTRACT-045 remain
-prerequisites for cross-document migration; no implicit core members are added.
+source bytes and existing deployment generations. Cross-document migration is
+outside current support: UMF does not resolve or compare revisions across documents,
+so plans requiring those capabilities cannot be produced. No implicit core members
+are added.
 Truss owns mutable graph admission/journals; Ashlar owns new immutable publications
 and their source revision custody; table/file formats own metadata commits and
 rewrites. They qualify independently against the shared intent requirements.

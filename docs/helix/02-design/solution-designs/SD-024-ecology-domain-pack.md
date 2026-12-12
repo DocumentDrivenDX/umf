@@ -79,8 +79,8 @@ No new UMF core primitive or governing DDD worldview is proposed.
 
 **Architecture/ADR impact:** Uses existing core plus extensions and independent
 bindings under ADR-002. Cross-document reuse must reconcile FEAT-007 and
-CONTRACT-045; grouping several schemas in one pack does not itself authorize
-new external-reference behavior.
+the current document-local reference behavior. Grouping several schemas in one
+pack does not itself authorize new external-reference behavior.
 
 ## Domain Model
 

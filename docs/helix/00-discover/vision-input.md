@@ -314,8 +314,9 @@ design before choosing a Python implementation, generated models or a host bridg
 ### Proposed sequence after the native port
 
 This sequence is a proposal for subsequent framing/design, not an approved
-implementation contract. The native-port finalization gate must reconcile the
-existing US-050 prerequisites rather than silently abandoning that work.
+implementation contract. UMF currently has no revision-pinned cross-document
+resolution or schema comparison. Single-document field migration is governed
+separately; the native-port finalization gate should account for this limit.
 
 1. Frame one shared consumer scenario: Customer → Order → Product through
    property-bearing OrderLine associations. Keep source keys, stable model IDs,
