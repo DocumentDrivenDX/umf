@@ -69,4 +69,5 @@ test('parameter and query stages share the private literal budget',()=>{
  t.disclosureProfile=[{kind:'range',bucket:{field:domainRef('output'),value}}];t.queryUse.aggregate='disclosed';
  expect(validateProtectionParameters(f.policy,f.catalog,f.closure).status).toBe('validated-parameters');
  const r=check(f,'aggregate',t.disclosureProfile);expect(r.status).toBe('refused');expect(r.diagnostics.some(d=>d.code==='PROTECTION_LITERAL_BOUND')).toBe(true);
+ t.parameters.pop();expect(check(f,'aggregate',t.disclosureProfile).status).toBe('compatible-properties');
 });

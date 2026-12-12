@@ -443,6 +443,82 @@ mod tests {
         assert_eq!(response["status"], "error");
         assert_eq!(calls, 1);
     }
+
+    #[test]
+    fn host_control_can_refuse_recipe_work_through_both_entry_points() {
+        use umf_core::{
+            security_catalog_recipe::catalog_recipe_with_context,
+            security_functions::evaluate_security_protection_function_candidate, EngineError,
+        };
+
+        fn check(run: impl Fn(&mut Context<'_>) -> Result<Value, EngineError>) -> Value {
+            let mut warm = |_| Ok(());
+            run(&mut Context::ordinary().with_host_control(&mut warm)).unwrap();
+            let mut observed = 0usize;
+            let mut measure = |amount| {
+                observed += amount;
+                Ok(())
+            };
+            let value = run(&mut Context::ordinary().with_host_control(&mut measure)).unwrap();
+            // Refuse the final recipe charge while allowing its complete admission.
+            let mut remaining = observed - 1;
+            let mut limit = |amount| {
+                remaining = remaining.checked_sub(amount).ok_or_else(|| {
+                    EngineError::new("HOST_LIMIT", Utf16::default(), "caller budget reached")
+                })?;
+                Ok(())
+            };
+            let Err(error) = run(&mut Context::ordinary().with_host_control(&mut limit)) else {
+                panic!("recipe work ignored the host limit");
+            };
+            assert_eq!(error.code, "HOST_LIMIT");
+            assert!(error.is_control_failure());
+            value
+        }
+
+        let packet = parse(include_str!(
+            "../../../tests/rust-core/fixtures/r8-security-protection-functions/predecessor.json"
+        ));
+        let Value::Array(cases) = member(&packet, "cases").unwrap() else {
+            panic!("cases")
+        };
+        let case = cases
+            .iter()
+            .find(|case| {
+                member(case, "id") == Some(&Value::string_utf8("function.evaluate-mask-constant"))
+            })
+            .unwrap();
+        let sources = member(case, "sources").unwrap();
+        let source = |name| member(sources, name).unwrap();
+        let selection = source("selection");
+        let report = check(|ctx| {
+            evaluate_security_protection_function_candidate(
+                source("policy"),
+                source("catalog"),
+                source("closure"),
+                selection,
+                true,
+                ctx,
+            )
+        });
+        assert_eq!(
+            member(&report, "status"),
+            Some(&Value::string_utf8("transformed"))
+        );
+
+        let Value::Array(transforms) = member(source("catalog"), "transforms").unwrap() else {
+            panic!("transforms")
+        };
+        let recipe = object(vec![
+            ("closure", source("closure").clone()),
+            ("transform", transforms[0].clone()),
+            ("value", member(selection, "value").unwrap().clone()),
+            ("workLimit", Value::Number(100_000.0)),
+            ("textLimit", Value::Number(100_000.0)),
+        ]);
+        let result = check(|ctx| catalog_recipe_with_context(&recipe, ctx));
+        assert_eq!(member(&result, "value"), member(&report, "value"));
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

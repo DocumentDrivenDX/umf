@@ -66,3 +66,26 @@ test('bounds and shared literal work refuse atomically, with no input accessor e
  let error:unknown;try{inspectSecurityDisclosureV2(hostile,f.policy,f.catalog,f.closure);}catch(caught){error=caught;}
  expect(error).toBeInstanceOf(AdmissionError);expect(error).toHaveProperty('code','ACCESSOR_PROPERTY');expect(called).toBe(false);
 });
+test('ordinary integers fit the full row limit',()=>{
+ const f=fixture(),value={integerToken:'9007199254740993123'};
+ f.batch.rows=Array.from({length:4096},()=>[{disposition:'original',value}]);
+ const r=run(f);expect(r.status).toBe('validated-disclosure');expect(r.batch?.rows).toHaveLength(4096);
+});
+test('parameter and cell checks share the same literal work budget',()=>{
+ const f=fixture(),value={string:'x'.repeat(3000)},transform=f.catalog.transforms[0];
+ Object.assign(f.closure.documents[0]!.document.modules[0]!.elements[0]!,{scalarType:'string'});
+ f.batch.rows=Array.from({length:30},()=>[{disposition:'original',value}]);
+ expect(run(f).status).toBe('validated-disclosure');
+ transform.parameters=Array.from({length:30},(_,i)=>({name:String(i),field:domainRef('output'),value}));
+ const mixed=refused(f);expect(mixed.diagnostics.some(d=>d.code==='PROTECTION_LITERAL_BOUND')).toBe(true);
+ f.batch.rows=[];expect(run(f).status).toBe('validated-disclosure');
+});
+test('container items use their own typed literal budget charges',()=>{
+ const f=fixture(),input=f.closure.documents[0]!.document.modules[0]!.elements[0]!;
+ delete (input as Partial<typeof input>).scalarType;
+ Object.assign(input,{cardinality:'array',itemType:{module:'m',element:'parameter'}});
+ f.batch.rows=[[{disposition:'original',value:{array:[{integerToken:'10'}]}}]];
+ expect(run(f).status).toBe('validated-disclosure');
+ f.batch.rows[0][0].value.array[0].integerToken='1e1000000';
+ expect(refused(f).diagnostics.some(d=>d.code==='PROTECTION_LITERAL_BOUND')).toBe(true);
+});

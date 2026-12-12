@@ -19,6 +19,11 @@ Earlier detail is in git history and on the GitHub Releases page.
   (`docs/helix/02-design/contracts/CONTRACT-086-transform.md`). `CONTRACT-084` belongs to core JSON values and sets
   (#180), which claimed it first; #197 had reused the number. References in contracts, the package's `semantics` path
   and this changelog now use `CONTRACT-086`.
+- Security semantics (`CONTRACT-062`): write evaluation compares typed values across states and applies the
+  declared actions to ownership changes. Disclosure, query, and write comparisons use their specified work
+  and text budgets. Protection functions support range buckets and Gregorian date truncation, require
+  explicit decimal precision and scale, and identify the selected Fields in diagnostic reports.
+  Identity transport includes the endpoint dependencies of nested associations.
 
 ## [0.10.18] - 2026-12-09
 
