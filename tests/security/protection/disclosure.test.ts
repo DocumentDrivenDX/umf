@@ -3,6 +3,7 @@
 // @covers US-079-AC7
 // @covers US-079-AC10
 import {test,expect} from 'bun:test';
+import {AdmissionError} from '../../../bindings/core/node/src/wire.js';
 import {inspectSecurityDisclosureV2,encodeSecurityDisclosureV2,decodeSecurityDisclosureV2} from '../../../src/index-node-v4';
 import {domainFixture,domainRef} from './domain-fixture';
 import {GREGORIAN_DATE_PROFILE} from '../../../src/adapters/gregorian-date';
@@ -60,6 +61,42 @@ test('all metadata is validated in empty/withheld batches and explicit dates do 
 test('bounds and shared literal work refuse atomically, with no input accessor execution',()=>{
  const f=fixture();f.batch.rows=Array.from({length:4096},()=>[{disposition:'withheld'}]);expect(run(f).status).toBe('validated-disclosure');f.batch.rows.push([{disposition:'withheld'}]);refused(f);
  const x=fixture();x.batch.rows=Array.from({length:40},()=>[{disposition:'original',value:{integerToken:'9'.repeat(3000)}}]);const r=refused(x);expect(r.diagnostics.some(d=>d.code==='PROTECTION_LITERAL_BOUND')).toBe(true);
- const y=fixture();y.batch.rows[0][0].value={integerToken:'1e1000000'};refused(y);
- let called=false;const hostile={get version(){called=true;return 'x';}};const result=inspectSecurityDisclosureV2(hostile,f.policy,f.catalog,f.closure);expect(result.status).toBe('refused');expect(called).toBe(false);
+ const y=fixture();y.batch.rows[0][0].value={integerToken:'1e1000000'};expect(refused(y).diagnostics.some(d=>d.code==='PROTECTION_LITERAL_BOUND')).toBe(true);
+ let called=false;const hostile={get version(){called=true;return 'x';}};
+ let error:unknown;try{inspectSecurityDisclosureV2(hostile,f.policy,f.catalog,f.closure);}catch(caught){error=caught;}
+ expect(error).toBeInstanceOf(AdmissionError);expect(error).toHaveProperty('code','ACCESSOR_PROPERTY');expect(called).toBe(false);
+});
+test('ordinary integers fit the full row limit',()=>{
+ const f=fixture(),value={integerToken:'9007199254740993123'};
+ f.batch.rows=Array.from({length:4096},()=>[{disposition:'original',value}]);
+ const r=run(f);expect(r.status).toBe('validated-disclosure');expect(r.batch?.rows).toHaveLength(4096);
+});
+test('parameter and cell checks share the same literal work budget',()=>{
+ const f=fixture(),value={string:'x'.repeat(3000)},transform=f.catalog.transforms[0];
+ Object.assign(f.closure.documents[0]!.document.modules[0]!.elements[0]!,{scalarType:'string'});
+ f.batch.rows=Array.from({length:30},()=>[{disposition:'original',value}]);
+ expect(run(f).status).toBe('validated-disclosure');
+ transform.parameters=Array.from({length:30},(_,i)=>({name:String(i),field:domainRef('output'),value}));
+ const mixed=refused(f);expect(mixed.diagnostics.some(d=>d.code==='PROTECTION_LITERAL_BOUND')).toBe(true);
+ f.batch.rows=[];expect(run(f).status).toBe('validated-disclosure');
+});
+test('container items use their own typed literal budget charges',()=>{
+ const f=fixture(),input=f.closure.documents[0]!.document.modules[0]!.elements[0]!;
+ delete (input as Partial<typeof input>).scalarType;
+ Object.assign(input,{cardinality:'array',itemType:{module:'m',element:'parameter'}});
+ f.batch.rows=[[{disposition:'original',value:{array:[{integerToken:'10'}]}}]];
+ expect(run(f).status).toBe('validated-disclosure');
+ f.batch.rows[0][0].value.array[0].integerToken='1e1000000';
+ expect(refused(f).diagnostics.some(d=>d.code==='PROTECTION_LITERAL_BOUND')).toBe(true);
+});
+test('full array batches fit with item fields late in the model',()=>{
+ const f=fixture(),elements=f.closure.documents[0]!.document.modules[0]!.elements,input=elements[0]!;
+ const itemId='disclosure-array-element';
+ delete (input as Partial<typeof input>).scalarType;
+ Object.assign(input,{cardinality:'array',itemType:{module:'m',element:itemId}});
+ const item={...elements[2]!,id:itemId};
+ elements.push(...Array.from({length:500},(_,i)=>({...item,id:`field-${i}`})),item);
+ const value={array:[{integerToken:'1'}]};
+ f.batch.rows=Array.from({length:4096},()=>[{disposition:'original',value}]);
+ const r=run(f);expect(r.status).toBe('validated-disclosure');expect(r.batch?.rows).toHaveLength(4096);
 });
