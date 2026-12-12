@@ -12,7 +12,7 @@ use std::sync::OnceLock;
 
 const NULL_VALUE: Value = Value::Null;
 #[derive(Default)]
-struct LiteralBudget {
+pub(crate) struct LiteralBudget {
     work: usize,
     text: usize,
 }
@@ -313,6 +313,37 @@ fn literal_budget_fault(
     }
     None
 }
+
+pub(crate) fn charge_typed_literal_budget(
+    field: &Value,
+    value: &Value,
+    budget: &mut LiteralBudget,
+    path: &str,
+) -> Result<(), EngineError> {
+    if literal_budget_fault(field, value, budget, path).is_some() {
+        return Err(EngineError::new(
+            "PROTECTION_LITERAL_BOUND",
+            Utf16::from(path),
+            "resource-exhausted: shared literal work/text exceeds100000 units",
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn charge_typed_identity_budget(
+    identity: &Utf16,
+    budget: &mut LiteralBudget,
+    path: &str,
+) -> Result<(), EngineError> {
+    if budget_step(budget, identity.len(), path).is_some() {
+        return Err(EngineError::new(
+            "PROTECTION_LITERAL_BOUND",
+            Utf16::from(path),
+            "resource-exhausted: shared literal work/text exceeds100000 units",
+        ));
+    }
+    Ok(())
+}
 fn canonical_numeric(token: &str) -> bool {
     let unsigned = token.strip_prefix('-').unwrap_or(token);
     let (mantissa, exponent) = unsigned.split_once(['e', 'E']).unwrap_or((unsigned, ""));
@@ -456,6 +487,22 @@ pub fn validate_security_protection_parameters_candidate(
     closure: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
+    validate_security_protection_parameters_candidate_with_budget(
+        policy,
+        catalog,
+        closure,
+        &mut LiteralBudget::default(),
+        ctx,
+    )
+}
+
+pub(crate) fn validate_security_protection_parameters_candidate_with_budget(
+    policy: &Value,
+    catalog: &Value,
+    closure: &Value,
+    budget: &mut LiteralBudget,
+    ctx: &mut Context<'_>,
+) -> Result<Value, EngineError> {
     let domains = crate::security_domains::resolve_security_protection_domains_candidate(
         policy, catalog, closure, ctx,
     )?;
@@ -474,12 +521,11 @@ pub fn validate_security_protection_parameters_candidate(
     };
     let mut validated = Vec::new();
     let mut exhausted = false;
-    let mut budget = LiteralBudget::default();
     for (ti, transform) in transforms.iter().enumerate() {
         if let Some(Value::Array(params)) = member(transform, "parameters") {
             for (pi, parameter) in params.iter().enumerate() {
                 let path = format!("/transforms/{ti}/parameters/{pi}");
-                let checked = check_one(&domains, &path, ti, parameter, &mut budget, &engine, ctx)?;
+                let checked = check_one(&domains, &path, ti, parameter, budget, &engine, ctx)?;
                 if member(&checked, "severity").and_then(text).as_deref() == Some("error") {
                     exhausted = member(&checked, "code").and_then(text).as_deref()
                         == Some("PROTECTION_LITERAL_BOUND");
@@ -504,7 +550,7 @@ pub fn validate_security_protection_parameters_candidate(
                     continue;
                 };
                 let path = format!("/transforms/{ti}/disclosureProfile/{pi}/bucket");
-                let checked = check_one(&domains, &path, ti, bucket, &mut budget, &engine, ctx)?;
+                let checked = check_one(&domains, &path, ti, bucket, budget, &engine, ctx)?;
                 if member(&checked, "severity").and_then(text).as_deref() == Some("error") {
                     exhausted = member(&checked, "code").and_then(text).as_deref()
                         == Some("PROTECTION_LITERAL_BOUND");
