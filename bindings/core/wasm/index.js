@@ -233,7 +233,7 @@ export function createAccessTemporalEngine(module) {
       if (failure.code === 'RANGE_ERROR') throw new RangeError(failure.message);
       throw new Error(`RUST_WIRE_ERROR:${failure.code}`);
     }
-    return Object.freeze(fromWire(JSON.parse(envelope.wire)));
+    return Object.freeze({...fromWire(JSON.parse(envelope.wire))});
   }});
 }
 
@@ -2221,7 +2221,14 @@ export function createRetainedCodegenEngine(module, resources, options = {}) {
   }
   function result(operation, request) {
     const outcome = call(operation, request);
-    if (!outcome?.ok) throw new UmfCoreError(outcome?.error?.code ?? 'RUST_CODEGEN_FAILED', outcome?.error?.message ?? 'Rust codegen failed', outcome?.error?.path ?? '');
+    if (!outcome?.ok) {
+      const error = new Error(outcome?.error?.message ?? 'Rust codegen failed');
+      error.name = 'UmfCodegenError';
+      weakSetAdd(nativeUmfCoreErrors, error);
+      error.code = outcome?.error?.code ?? 'RUST_CODEGEN_FAILED';
+      for (const key of ['path', 'pointer']) if (Object.hasOwn(outcome?.error ?? {}, key)) error[key] = outcome.error[key];
+      throw error;
+    }
     return outcome.result;
   }
   function hostRead(readHost, hostReadProfile) {
