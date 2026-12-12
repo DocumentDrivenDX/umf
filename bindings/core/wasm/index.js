@@ -968,7 +968,7 @@ export function createCoreRecordTypeEngine(module, resources, options = {}) {
     work?.(responseText.length);
     const envelope = JSON.parse(responseText);
     const failure = resultError(envelope);
-    if (failure) throw new UmfCoreError(failure.code, failure.message, failure.path);
+    if (failure) throw nativeCoreError(failure);
     work?.(envelope.wire.length);
     return fromWire(JSON.parse(envelope.wire), work);
   }

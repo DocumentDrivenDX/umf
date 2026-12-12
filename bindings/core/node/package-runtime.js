@@ -29,6 +29,15 @@ export function refuseNativeOnly(UmfError, operation) {
   }}[operation];
 }
 
+/** The native addon returns bytes as Buffer; the browser build, having no Buffer, returns Uint8Array. */
+const BYTE_OPERATIONS = ['exportProtobufDescriptorSet', 'writeDescriptorSet'];
+function returnBuffer(operation) {
+  return {[operation.name](input) {
+    const bytes = operation(input);
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  }}[operation.name];
+}
+
 /** Load the selected engine and return the complete public API. */
 export async function loadPublicApi() {
   if (selectRuntime() === 'native') return import('./umf-node-native.js');
@@ -37,5 +46,9 @@ export async function loadPublicApi() {
   const glue = await import('./umf_core_wasm.js');
   await glue.default({module_or_path: await readFile(new URL('./umf_core_wasm_bg.wasm', import.meta.url))});
   const api = await import('./umf-browser.js');
-  return {...api, ...Object.fromEntries(NATIVE_ONLY_OPERATIONS.map(name => [name, refuseNativeOnly(api.UmfError, name)]))};
+  return {
+    ...api,
+    ...Object.fromEntries(BYTE_OPERATIONS.map(name => [name, returnBuffer(api[name])])),
+    ...Object.fromEntries(NATIVE_ONLY_OPERATIONS.map(name => [name, refuseNativeOnly(api.UmfError, name)])),
+  };
 }
