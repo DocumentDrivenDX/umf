@@ -76,23 +76,15 @@ fn tagged(key: &str, token: impl Into<Utf16>) -> Value {
     object(vec![(key, Value::String(token.into()))])
 }
 
-struct Ledger {
-    work: usize,
+struct Ledger<'ctx, 'cap> {
+    context: &'ctx mut Context<'cap>,
     text: usize,
-    work_limit: usize,
     text_limit: usize,
 }
 
-impl Ledger {
+impl Ledger<'_, '_> {
     fn step(&mut self, units: usize) -> Result<(), EngineError> {
-        self.work = self.work.saturating_add(units);
-        if self.work > self.work_limit {
-            return Err(failure(
-                "PROTECTION_LITERAL_BOUND",
-                "resource-exhausted: literal work exceeds100000 units",
-            ));
-        }
-        Ok(())
+        self.context.charge_work(units, Utf16::default())
     }
 
     fn typed(
@@ -101,28 +93,14 @@ impl Ledger {
         value: &Value,
         identity: bool,
     ) -> Result<Value, EngineError> {
-        let remaining = self.work_limit - self.work;
-        let mut charged = 0usize;
-        let mut meter = |units| {
-            charged += units;
-            if charged > remaining {
-                return Err(failure(
-                    "PROTECTION_LITERAL_BOUND",
-                    "resource-exhausted: literal work budget exceeded",
-                ));
-            }
-            Ok(())
-        };
-        let mut context = Context::ordinary().with_host_control(&mut meter);
         let receipt = inspect_candidate_literal(
             location.document,
             location.reference,
             value,
             identity,
             self.text_limit - self.text,
-            &mut context,
+            self.context,
         )?;
-        self.step(context.charged_work() as usize)?;
         self.text += number(required(&receipt, "textUnits")?)
             .ok_or_else(|| invalid("Invalid literal receipt"))?;
         Ok(required(&receipt, "identity")?.clone())
@@ -159,8 +137,11 @@ impl Ledger {
                 return Err(error());
             }
         }
-        if stringify_compact(value)?.units().len() > 4096 {
-            return Err(error());
+        if crate::security_logic::canonical_json_units(value, 0).is_none_or(|size| size > 4096) {
+            return Err(failure(
+                "PROTECTION_FUNCTION_BOUND",
+                "resource-exhausted: canonical literal exceeds4096 UTF-16 units",
+            ));
         }
         Ok(())
     }
@@ -220,22 +201,42 @@ struct Location<'a> {
 }
 
 impl<'a> Location<'a> {
-    fn resolve(closure: &'a Value, reference: &'a Value) -> Result<Self, EngineError> {
-        let by_id = |value: &Value, name: &str| member(value, "id") == member(reference, name);
-        let missing = || invalid("Exact qualified Field missing");
-        let document = array(required(closure, "documents")?)
-            .iter()
-            .filter_map(|entry| member(entry, "document"))
-            .find(|document| by_id(document, "documentId"))
-            .ok_or_else(missing)?;
-        let module = array(required(document, "modules")?)
-            .iter()
-            .find(|module| by_id(module, "moduleId"))
-            .ok_or_else(missing)?;
-        let field = array(required(module, "elements")?)
-            .iter()
-            .find(|field| by_id(field, "elementId"))
-            .ok_or_else(missing)?;
+    fn resolve(
+        closure: &'a Value,
+        reference: &'a Value,
+        ledger: &mut Ledger<'_, '_>,
+    ) -> Result<Self, EngineError> {
+        fn find<'a>(
+            candidates: impl Iterator<Item = &'a Value>,
+            id: &Value,
+            ledger: &mut Ledger<'_, '_>,
+        ) -> Result<&'a Value, EngineError> {
+            for candidate in candidates {
+                ledger.step(1)?;
+                if member(candidate, "id") == Some(id) {
+                    return Ok(candidate);
+                }
+            }
+            Err(invalid("Exact qualified Field missing"))
+        }
+
+        let document = find(
+            array(required(closure, "documents")?)
+                .iter()
+                .filter_map(|entry| member(entry, "document")),
+            required(reference, "documentId")?,
+            ledger,
+        )?;
+        let module = find(
+            array(required(document, "modules")?).iter(),
+            required(reference, "moduleId")?,
+            ledger,
+        )?;
+        let field = find(
+            array(required(module, "elements")?).iter(),
+            required(reference, "elementId")?,
+            ledger,
+        )?;
         if label(field, "kind")? != "field"
             || label(field, "cardinality")? != "one"
             || !matches!(
@@ -321,7 +322,7 @@ enum Recipe<'a> {
     },
 }
 
-fn count(ledger: &mut Ledger, argument: &Argument<'_>) -> Result<usize, EngineError> {
+fn count(ledger: &mut Ledger<'_, '_>, argument: &Argument<'_>) -> Result<usize, EngineError> {
     let value = ledger.coefficient(&argument.location, argument.value)?;
     usize::try_from(value)
         .ok()
@@ -334,7 +335,7 @@ fn recipe_result(
     source: &Location<'_>,
     output: &Location<'_>,
     input: &Value,
-    ledger: &mut Ledger,
+    ledger: &mut Ledger<'_, '_>,
 ) -> Result<Value, EngineError> {
     if let Recipe::Constant(value) = recipe {
         return Ok(value.clone());
@@ -370,6 +371,9 @@ fn recipe_result(
         }
         Recipe::Prefix(_) | Recipe::Mask { .. } => {
             let value = text(required(input, "string")?)?;
+            value
+                .to_utf8()
+                .map_err(|_| failure("CORE_SCHEMA_PROPERTIES", "Unpaired Unicode surrogate"))?;
             let mut spans = vec![0];
             for (i, unit) in value.units().iter().enumerate() {
                 if !(i > 0
@@ -433,19 +437,58 @@ fn recipe_result(
 }
 
 pub fn catalog_recipe(input: &Value) -> Result<Value, EngineError> {
+    catalog_recipe_with_context(input, &mut Context::ordinary())
+}
+
+#[doc(hidden)]
+pub fn catalog_recipe_with_context(
+    input: &Value,
+    context: &mut Context<'_>,
+) -> Result<Value, EngineError> {
     let limit = |name| -> Result<usize, EngineError> {
         number(required(input, name)?)
             .filter(|value| *value <= 100_000)
             .ok_or_else(|| invalid("Invalid recipe budget"))
     };
-    let mut ledger = Ledger {
-        work: 0,
-        text: 0,
-        work_limit: limit("workLimit")?,
-        text_limit: limit("textLimit")?,
-    };
-    let closure = required(input, "closure")?;
-    let transform = required(input, "transform")?;
+    run_catalog_recipe(
+        required(input, "closure")?,
+        required(input, "transform")?,
+        member(input, "value"),
+        limit("workLimit")?,
+        limit("textLimit")?,
+        context,
+        || {},
+    )
+}
+
+pub(crate) fn run_catalog_recipe(
+    closure: &Value,
+    transform: &Value,
+    input: Option<&Value>,
+    work_limit: usize,
+    text_limit: usize,
+    context: &mut Context<'_>,
+    on_ready: impl FnOnce(),
+) -> Result<Value, EngineError> {
+    let start_work = context.charged_work();
+    context.with_protection_work_limit(work_limit, |context| {
+        let ledger = Ledger {
+            context,
+            text: 0,
+            text_limit,
+        };
+        evaluate_recipe(closure, transform, input, ledger, start_work, on_ready)
+    })
+}
+
+fn evaluate_recipe(
+    closure: &Value,
+    transform: &Value,
+    input: Option<&Value>,
+    mut ledger: Ledger<'_, '_>,
+    start_work: u64,
+    on_ready: impl FnOnce(),
+) -> Result<Value, EngineError> {
     let operation = format!(
         "{}/{}",
         label(transform, "kind")?,
@@ -472,8 +515,8 @@ pub fn catalog_recipe(input: &Value) -> Result<Value, EngineError> {
             "Pure reference function requires deterministic/non-reversing declaration",
         ));
     }
-    let from = Location::resolve(closure, required(transform, "inputDomain")?)?;
-    let to = Location::resolve(closure, required(transform, "outputDomain")?)?;
+    let from = Location::resolve(closure, required(transform, "inputDomain")?, &mut ledger)?;
+    let to = Location::resolve(closure, required(transform, "outputDomain")?, &mut ledger)?;
     let date = operation == "generalize/truncate-date";
     if !date && (!core_family(&from.family) || !core_family(&to.family)) {
         return Err(invalid(
@@ -482,7 +525,7 @@ pub fn catalog_recipe(input: &Value) -> Result<Value, EngineError> {
     }
     let mut arguments = Vec::new();
     for argument in array(required(transform, "parameters")?) {
-        let location = Location::resolve(closure, required(argument, "field")?)?;
+        let location = Location::resolve(closure, required(argument, "field")?, &mut ledger)?;
         if !core_family(&location.family) {
             return Err(invalid("No selected core value semantics for parameter"));
         }
@@ -585,7 +628,11 @@ pub fn catalog_recipe(input: &Value) -> Result<Value, EngineError> {
                     )
                 };
                 let padding = text(string_argument("padding")?)?;
-                if char::decode_utf16(padding.units().iter().copied()).count() != 1 {
+                if padding
+                    .to_utf8()
+                    .ok()
+                    .is_none_or(|text| text.chars().count() != 1)
+                {
                     return Err(invalid("Padding must be exactly one Unicode scalar"));
                 }
                 Recipe::Mask {
@@ -597,7 +644,8 @@ pub fn catalog_recipe(input: &Value) -> Result<Value, EngineError> {
             }
         }
     };
-    let value = if let Some(value) = member(input, "value") {
+    on_ready();
+    let value = if let Some(value) = input {
         ledger.checked(&from, value, date)?;
         if !matches!(recipe, Recipe::Constant(_) | Recipe::Null) && matches!(value, Value::Null) {
             ledger.checked(&to, &Value::Null, date)?;
@@ -620,7 +668,40 @@ pub fn catalog_recipe(input: &Value) -> Result<Value, EngineError> {
             },
         ),
         ("value", value),
-        ("workUnits", Value::Number(ledger.work as f64)),
+        (
+            "workUnits",
+            Value::Number((ledger.context.charged_work() - start_work) as f64),
+        ),
         ("textUnits", Value::Number(ledger.text as f64)),
     ]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Context, EngineError, Ledger, Utf16, Value};
+
+    #[test]
+    fn literal_walk_preserves_a_smaller_host_budget_failure() {
+        let mut host_control = |_amount| {
+            Err(EngineError::new(
+                "HOST_LIMIT",
+                Utf16::default(),
+                "caller budget reached",
+            ))
+        };
+        let mut context = Context::ordinary().with_host_control(&mut host_control);
+        let error = context
+            .with_protection_work_limit(100_000, |context| {
+                let mut ledger = Ledger {
+                    context,
+                    text: 0,
+                    text_limit: 100_000,
+                };
+                ledger.bounded(&Value::string_utf8("small"))
+            })
+            .unwrap_err();
+        assert_eq!(error.code, "HOST_LIMIT");
+        assert_eq!(error.message.to_utf8().unwrap(), "caller budget reached");
+        assert!(error.is_control_failure());
+    }
 }

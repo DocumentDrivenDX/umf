@@ -134,24 +134,6 @@ tests/projections/ddd-postgresql-tables-indexes.test.ts
 tests/projections/ddd-postgresql-tables.test.ts
 # US-025-AC5: full official Turtle corpus, expected graphs and: assertion fails @ );expect(native.datasetIsomorphic).toBe(true);expect(getRdfQuads(d)).toEqual(c.terms);expect(exportR
 tests/rdf/turtle.test.ts
-# [limits] canonical atomic disclosure batch retains fold provenance th: UmfCoreError: resource-exhausted: literal text budget exceeded
-tests/security/catalog-disclosure-batch.test.ts
-# [limits] whole catalog recipes share the parameter ledger and clear p: UmfCoreError: resource-exhausted: literal text budget exceeded
-tests/security/catalog-program.test.ts
-# current products action extension survives explicit source c: SECURITY_CORE_EXTENSION_REGISTRY_REQUIRED
-tests/security/core-extension-closure.test.ts
-# endpoint identity selection reaches nested association targe: assertion fails @ expect(result.records.map(r=>r.type.elementId)).toEqual(['Assignment','Ownersh
-tests/security/identity-transport.test.ts
-# [admission-throws] envelope inspection preserves uninterpreted payload and neve: TypeError: Attempted to assign to readonly property.
-tests/security/protection/catalog.test.ts
-# bounds and shared literal work refuse atomically, with no in: expected "refused", got "validated-disclosure" @ used=(f:ReturnType<typeof fixture>)=>{const r=run(f);expect(r.status).toBe('refused');expect(r.batch
-tests/security/protection/disclosure.test.ts
-# [bounds] resolveSecurityProtectionDomains accepts an oversized (4 MB) closure document: status 'resolved-domains', expected 'refused' with PROTECTION_DOMAIN_BOUND
-tests/security/protection/domains.test.ts
-# partial uses Unicode scalars without overlap and exposes sho: expected "transformed", got "refused" @ expect(ready(f).status).toBe('reference-ready');const
-tests/security/protection/functions.test.ts
-# ownership policy-change action cannot borrow permission from: false
-tests/security/write.test.ts
 # public package mutation cannot weaken the original prototype: expected false, got true @ expect(validateDocument(invalid,semanticTypesRegistry()).valid).toBe(false);
 tests/semantic-types/semantic-types.test.ts
 # US-028 malformed Core constraint lists never produce a confo: expected "blocked", got "evaluated" @ pes,data,{id:'r',blankNodePolicy:'disjoint-inputs'});expect(r.status).toBe('evaluated');expect(r.eng
@@ -178,10 +160,6 @@ tests/openapi/native.test.ts
 tests/postgresql/declarations.test.ts
 # : core Field availability controls SDL wrappers: assertion fails @ expect(()=>project(fixture.logical,policy)).toThrow('cannot ignore a core F
 tests/projections/ddd-graphql-core-fields.test.ts
-# both removed and added retargeting anchors must be explicitl: expected "permit", got "indeterminate" @ e',type:ref('Resource'),key:[{string:'r2'}]});expect(run(f).decision).toBe('permit');
-tests/security/catalog-write.test.ts
-# [limits] typed parameters apply original literal semantics atomically: UmfCoreError: Literal does not match scalar family
-tests/security/protection/query-properties.test.ts
 # US-017-AC2: field-local collation warnings distinguish targe: assertion fails @ tics.filter(d=>d.code.startsWith('SPARK_COLLATION_')).map(d=>d.code)).toEqual(expected[c.id]!.map(s=
 tests/spark/collations.test.ts
 # US-017-AC5: nested structs own independent metadata and poin: assertion fails @ Field(original,{...options,fieldPointer:'/fields/0/metadata/other'})).toThrow('actual StructField');
