@@ -7,7 +7,7 @@ import re
 OUTPUT = Path('.cache/sdk-distribution')
 FORMAT = 'umf.rust-sdk-package/1'
 REQUIRED = [
-    'dist/umf-node.js',
+    'dist/umf-node.js', 'dist/umf-node-native.js', 'dist/package-runtime.js',
     'dist/umf-browser.js', 'dist/umf_core_node.node',
     'dist/runtime/pack-tools/umf_core_wasm.js',
     'dist/runtime/pack-tools/umf_core_wasm.d.ts',

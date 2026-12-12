@@ -13,7 +13,7 @@ test('loader-contract package assets route Rust operations to the matching V4 ro
   const browser=await readFile(join(destination,'loader-contract.js'),'utf8'),node=await readFile(join(destination,'loader-contract.node.js'),'utf8'),validator=await readFile(join(destination,'loader-contract-validator.js'),'utf8'),nodeValidator=await readFile(join(destination,'loader-contract-validator.node.js'),'utf8');
   const pkg=JSON.parse(await readFile(resolve('package.json'),'utf8')),route=pkg.exports['./loader-contract'];
   expect(route).toEqual({types:{node:'./dist/src/domain-packs/loader-contract-node.d.ts',default:'./dist/src/domain-packs/loader-contract-browser.d.ts'},browser:'./dist/loader-contract.js',node:'./dist/loader-contract.node.js',import:'./dist/loader-contract.js',default:'./dist/loader-contract.js'});
-  expect(browser).toContain("./loader-contract-validator.js");expect(node).toContain("./loader-contract-validator.node.js");
+  expect(browser).toContain("./loader-contract-validator.js");expect(node).toContain("./package-runtime.js");
   for(const asset of [validator,nodeValidator]){expect(asset).toContain('createValidator');expect(asset).not.toContain('checkCore');expect(asset).not.toContain('checkPackage');expect(asset).not.toContain('ajv');}
   expect(browser).toContain("from './umf-browser.js'");expect(browser).not.toContain("from './umf-node.js'");
   expect(node).toContain("from './umf-node.js'");expect(node).not.toContain("from './umf-browser.js'");
