@@ -78,8 +78,9 @@ This supports the complete evidence journey while retaining competing readings.
 
 **Architecture/ADR impact:** Existing core plus independently versioned
 extensions/bindings; no new universal core primitive or DDD requirement.
-Cross-document schema reuse is not currently supported; unresolved external dependencies block consumers that need them. ADR-002 continues to
-govern portable schema tooling and actual-browser checks.
+Cross-document schema reuse is not currently supported; unresolved external
+dependencies block consumers that need them. ADR-002 continues to govern
+portable schema tooling and actual-browser checks.
 
 ## Domain Model
 

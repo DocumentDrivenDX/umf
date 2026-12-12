@@ -37,7 +37,8 @@ or row acceptance; hosts own scans, execution, and recovery.
 
 ## Field migration acceptance
 
-The following outcomes are detailed in [SD-007](../../02-design/solution-designs/SD-007-schema-migrations.md).
+The following outcomes are detailed in
+[SD-007](../../02-design/solution-designs/SD-007-schema-migrations.md).
 
 - **US-051-AC11:** Given `Person(name)` and an added optional `birthday: date`,
   planning identifies the new stable Field, its physical absence binding and

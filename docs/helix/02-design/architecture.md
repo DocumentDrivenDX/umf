@@ -94,7 +94,8 @@ adds a proposed bounded executable consumer profile, revision/protocol and
 handler-access/audit requirements. These are design proposals, not delivered architecture.
 
 Core Record/Field/Key and relationship assertions retain their own meaning.
-Initial action references are document-local. Cross-document action references are not currently supported.
+Initial action references are document-local. Cross-document action references
+are not currently supported.
 DDD operations become associated only through an explicit action binding.
 Constraints and handler names are inert data: UMF supplies neither a general
 rule evaluator nor a transaction engine. An executor capability match is a

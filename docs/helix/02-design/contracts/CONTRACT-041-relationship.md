@@ -256,7 +256,8 @@ gate has passed.
   does not express those rules; this clarification introduces no new syntax.
 
 - Reconcile `(module.id,id)` relationship lineage with the revision-qualified
-  identity; core references currently resolve within one document, and cross-document references are not supported.
+  identity. Core references currently resolve within one document; cross-document
+  references are not supported.
 - Specify how a physical binding ties an `associationRecord` to endpoint-key
   columns and whether its own key is surrogate or endpoint-derived. The core
   assertion does not dictate that layout.

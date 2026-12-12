@@ -87,8 +87,9 @@ qualified pipeline behavior. The finalization subset, stable API, Python
 consumption strategy and acceptance corpus require a dedicated feature and
 design; no native-port completion is claimed. This goal precedes TableSpec
 sinks for mutable Truss and immutable Ashlar graphs and shared query generation
-for those engines and ordinary Delta tables. The finalization gate must state which cross-document capabilities remain
-unsupported and whether any are required. Query execution remains consumer-owned.
+for those engines and ordinary Delta tables. The finalization gate must state
+which cross-document capabilities remain unsupported and whether any are
+required. Query execution remains consumer-owned.
 See the [owner clarification](../00-discover/vision-input.md#owner-clarification-tablespec-becomes-umf-native-first).
 
 The next planning action is to frame the TableSpec finalization gate and map its

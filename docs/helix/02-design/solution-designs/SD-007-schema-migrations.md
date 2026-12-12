@@ -31,10 +31,11 @@ dropping Fields and changing their types. Full support means each operation has
 defined semantics, executable qualified backend profiles and explicit refusal
 elsewhere; it does not imply every backend can perform every operation online.
 
-Governing boundaries are NFR-50, ADR-002, CONTRACT-040/049 and CONTRACT-081 table lifecycle. A standalone read-only
-schema comparison is outside this migration profile and is not currently offered. Core version migration
-is separate from evolving a user's schema. CONTRACT-083 retains its historical
-bounded profile; new work must not relabel it as general migration support.
+Governing boundaries are NFR-50, ADR-002, CONTRACT-040/049 and CONTRACT-081 table
+lifecycle. A standalone read-only schema comparison is outside this migration
+profile and is not currently offered. Core version migration is separate from
+evolving a user's schema. CONTRACT-083 retains its historical bounded profile;
+new work must not relabel it as general migration support.
 
 ## Requirements Mapping
 

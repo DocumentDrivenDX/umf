@@ -136,8 +136,9 @@ Consumers stop action use before removing its supported package/profile.
    regression. Record source/runtime versions, failures/reruns and subset evidence.
 
 Prerequisites: requirements/contract review and current core 0.10.0 acceptance
-qualification. Existing release qualification failures are not waived. Cross-document references
-are not currently supported; consumer executors remain outside local declaration tooling.
+qualification. Existing release qualification failures are not waived.
+Cross-document references are not currently supported; consumer executors remain
+outside local declaration tooling.
 
 ## Risks
 
