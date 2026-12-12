@@ -128,7 +128,7 @@ CONTRACT-001/040/041/049 own envelope, Record/Field/Key, relationships and value
 CONTRACT-005 owns DDD independently. CONTRACT-056 owns the action surface; CONTRACT-057 owns the proposed first
 executable profile and protocol; SD-900,
 TD-900 and STP-900 own realization and verification. Cross-document action
-references await US-050 and a separate action extension revision.
+references remain document-local; cross-document action references are not currently supported and require a separately selected design.
 
 ## Out of Scope
 

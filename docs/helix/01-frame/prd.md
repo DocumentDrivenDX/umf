@@ -69,16 +69,14 @@ RDF/ontology integrations remain in the broader inventory but do not precede thi
 tabular ingestion work. Core promotion must make the metamodel useful to consumers;
 preserving only opaque native envelopes is insufficient.
 
-**Offline composition slice (owner direction, 2026-10-02):** FR-15–FR-17 proceed
-through FEAT-007 and US-050 as an offline, revision-pinned cross-document
-reference slice. CONTRACT-045 must first settle the public package API, bounds,
-and permitted crossing members; TD-050 and AC-level test allocation must then
-precede implementation. Cross-document FR-18/FR-19 comparison through US-051
-retains its US-050 gates for verified revision identity and package resolution.
-The 2026-10-21 field-migration amendment separately permits current-source,
-single-document planning under SD-007 and CONTRACT-081. Other undelivered FR/NFR obligations remain
-in product scope and are deferred to the product owner for later release
-selection; absence from this slice does not demote or waive them.
+**Current schema and migration limits:** UMF's core document references are
+resolved within one document. UMF does not provide offline package composition,
+revision-pinned cross-document references, or a read-only comparison of two
+pinned schema documents. FR-15–FR-19 remain broader product requirements without
+those capabilities today. Current-source field-migration planning is governed
+separately by FEAT-007, US-051-AC11–16, SD-007 and CONTRACT-081; this does not
+add revision identity to the core schema or claim cross-document support.
+Undelivered requirements remain subject to later product-owner selection.
 
 **First ecosystem integration goal (owner direction, 2026-10-04):** finalize
 UMF sufficiently to port TableSpec so UMF documents become its authoritative
@@ -89,18 +87,16 @@ qualified pipeline behavior. The finalization subset, stable API, Python
 consumption strategy and acceptance corpus require a dedicated feature and
 design; no native-port completion is claimed. This goal precedes TableSpec
 sinks for mutable Truss and immutable Ashlar graphs and shared query generation
-for those engines and ordinary Delta tables. Reconcile the US-050 prerequisites
-when defining the finalization gate. Query execution remains consumer-owned.
+for those engines and ordinary Delta tables. The finalization gate must state which cross-document capabilities remain
+unsupported and whether any are required. Query execution remains consumer-owned.
 See the [owner clarification](../00-discover/vision-input.md#owner-clarification-tablespec-becomes-umf-native-first).
 
 The next planning action is to frame the TableSpec finalization gate and map its
 semantic coverage, migration/recovery, stable API, Python consumption and native
-pipeline acceptance needs. That framing must identify which US-050 capabilities
-are prerequisites and which can remain separate. The dependency decision remains
-open; neither the native port nor US-050 gains implementation authorization from
-this sequencing clarification. US-051's cross-document comparison retains its
-dependency on US-050; its current-source field-migration amendment has the
-separate design and qualification gates in SD-007.
+pipeline acceptance needs. UMF currently offers no revision-pinned cross-document
+resolution or schema comparison; any dependency on those capabilities remains
+unmet. US-051 current-source field migration has separate design and qualification
+gates in SD-007.
 
 1. Users retain native meaning when moving supported schemas through UMF.
 2. Users translate where mappings exist and can inspect every semantic limit.
@@ -717,10 +713,10 @@ be inspected.
   spike findings? Owner: product owner; blocks release commitments. All 45
   requirements remain product obligations until explicitly changed.
 - Which slice follows the completed relationship and binding queue? Resolved for
-  planning on 2026-10-02: US-050 is next for cross-document composition.
-  The 2026-10-21 amendment selects single-document field-migration planning;
-  cross-document US-051 and other residual obligations retain their independent
-  owner selection and qualification gates.
+  planning on 2026-10-02 selected US-050 for cross-document composition, but
+  that unbuilt slice was later removed from the plan. Current-source,
+  single-document field migration proceeds under the 2026-10-21 amendment; UMF
+  does not currently resolve or compare schemas across documents.
 
 ## Success Criteria
 
