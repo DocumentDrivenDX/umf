@@ -9,7 +9,10 @@ use crate::{
     value::{copy_json, Utf16, Value},
 };
 pub use crate::resource_set::{OwnedResourceSet, ResourceSet};
-use std::sync::Arc;
+use std::{
+    collections::{BTreeSet, VecDeque},
+    sync::{Arc, Mutex},
+};
 #[derive(Clone, Debug)]
 pub struct SemanticContext {
     pub document: Value,
@@ -73,6 +76,56 @@ pub struct Engine {
     program: PreparedProgram,
     policy: PreparedPolicy,
     pub(crate) key_tuple_schema: Arc<std::sync::OnceLock<crate::resource_cache::Fixed<CompiledSchema>>>,
+    wire_registries: Arc<Mutex<VecDeque<(Box<str>, Arc<WireRegistry>)>>>,
+}
+
+/// Result of binding-owned registry admission. Native token identities come
+/// from the request bytes. Host callbacks are provided afresh on every call.
+#[doc(hidden)]
+#[derive(Debug)]
+pub struct WireRegistry {
+    pub registry: Registry,
+    pub native_tokens: BTreeSet<u64>,
+    pub admission_work: u64,
+}
+
+impl Engine {
+    // Retained wire requests share the same immutable engine resources. The
+    // cache lock covers only byte comparisons and publication, never admission
+    // or invocation of a host callback.
+    #[doc(hidden)]
+    pub fn cached_wire_registry(&self, bytes: &str) -> Option<Arc<WireRegistry>> {
+        let cache = self
+            .wire_registries
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        cache
+            .iter()
+            .find(|(key, _)| key.as_ref() == bytes)
+            .map(|(_, registry)| Arc::clone(registry))
+    }
+
+    #[doc(hidden)]
+    pub fn cache_wire_registry(&self, bytes: &str, registry: &Arc<WireRegistry>) {
+        const CAPACITY: usize = 4;
+        let evicted = {
+            let mut cache = self
+                .wire_registries
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if cache.iter().any(|(key, _)| key.as_ref() == bytes) {
+                return;
+            }
+            let evicted = if cache.len() == CAPACITY {
+                cache.pop_front()
+            } else {
+                None
+            };
+            cache.push_back((bytes.into(), Arc::clone(registry)));
+            evicted
+        };
+        drop(evicted);
+    }
 }
 
 struct SourceCapabilities<'a> {
@@ -864,6 +917,7 @@ impl Engine {
             program,
             policy: literal,
             key_tuple_schema: Arc::new(std::sync::OnceLock::new()),
+            wire_registries: Arc::default(),
         })
     }
     pub fn validate_document(
