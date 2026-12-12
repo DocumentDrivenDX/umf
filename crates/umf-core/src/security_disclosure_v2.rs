@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Rust-owned correspondence checks for the published Security disclosure 0.2 transport.
 //! A successful result is data-only and carries neither authorization nor custody evidence.
+use std::collections::{hash_map::Entry, HashMap};
+
 use crate::{
     context::Context,
     engine::Engine,
@@ -15,9 +17,37 @@ const VALIDATION_WORK_LIMIT: usize = 4_000_000;
 const LITERAL_BUDGET_MESSAGE: &str =
     "resource-exhausted: shared literal work/text exceeds100000 units";
 
-struct DisclosureLiteralBudget {
+struct DisclosureLiteralBudget<'a> {
     typed: LiteralBudget,
     validation_remaining: usize,
+    item_fields: HashMap<(&'a Utf16, &'a Utf16, &'a Utf16), Option<&'a Value>>,
+}
+
+impl<'a> DisclosureLiteralBudget<'a> {
+    fn item_field(
+        &mut self,
+        document: &'a Value,
+        field: &'a Value,
+        ctx: &mut Context<'_>,
+    ) -> Result<Option<&'a Value>, EngineError> {
+        let Some(reference) = get(field, "itemType") else {
+            return Ok(None);
+        };
+        let (Some(document_id), Some(module_id), Some(element_id)) = (
+            text_unit(get(document, "id")),
+            text_unit(get(reference, "module")),
+            text_unit(get(reference, "element")),
+        ) else {
+            return Ok(None);
+        };
+        match self.item_fields.entry((document_id, module_id, element_id)) {
+            Entry::Occupied(entry) => Ok(*entry.get()),
+            Entry::Vacant(entry) => {
+                let item = find_document_field(document, module_id, element_id, ctx)?;
+                Ok(*entry.insert(item))
+            }
+        }
+    }
 }
 
 fn get<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
@@ -279,18 +309,20 @@ pub fn inspect_security_disclosure_v2(
     closure: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    let mut literal_budget = DisclosureLiteralBudget {
-        typed: LiteralBudget::default(),
-        validation_remaining: VALIDATION_WORK_LIMIT,
-    };
+    let mut typed_budget = LiteralBudget::default();
     let params =
         crate::security_parameters::validate_security_protection_parameters_candidate_with_budget(
             policy,
             catalog,
             closure,
-            &mut literal_budget.typed,
+            &mut typed_budget,
             ctx,
         )?;
+    let mut literal_budget = DisclosureLiteralBudget {
+        typed: typed_budget,
+        validation_remaining: VALIDATION_WORK_LIMIT,
+        item_fields: HashMap::new(),
+    };
     let source = match copy_json(input, ctx) {
         Ok(v) => v,
         Err(e) if e.is_control_failure() => return Err(e),
@@ -917,18 +949,18 @@ fn profile_ok(field: &Value, profile: Option<&Value>) -> bool {
         && get(field, "allowedValues").is_none()
         && get(field, "default").is_none()
 }
-fn charge_cell_literal(
-    document: &Value,
-    field: &Value,
+fn charge_cell_literal<'a>(
+    document: &'a Value,
+    field: &'a Value,
     value: &Value,
-    budget: &mut LiteralBudget,
+    budget: &mut DisclosureLiteralBudget<'a>,
     ctx: &mut Context<'_>,
 ) -> Result<(), EngineError> {
     let mut nodes = vec![value];
     while let Some(node) = nodes.pop() {
         ctx.charge_work(1, Utf16::default())?;
-        budget.work = budget.work.saturating_add(1);
-        if budget.work > LITERAL_LIMIT {
+        budget.typed.work = budget.typed.work.saturating_add(1);
+        if budget.typed.work > LITERAL_LIMIT {
             return Err(EngineError::new(
                 "PROTECTION_LITERAL_BOUND",
                 Utf16::default(),
@@ -944,7 +976,7 @@ fn charge_cell_literal(
 
     let mut literals = vec![(field, value)];
     while let Some((field, value)) = literals.pop() {
-        charge_typed_literal_budget(field, value, budget, "")?;
+        charge_typed_literal_budget(field, value, &mut budget.typed, "")?;
         let items = match txt(get(field, "cardinality")).as_deref() {
             Some("array" | "set") => get(value, "array"),
             Some("map") => get(value, "map"),
@@ -953,16 +985,7 @@ fn charge_cell_literal(
         let Some(items) = items else {
             continue;
         };
-        let Some(reference) = get(field, "itemType") else {
-            continue;
-        };
-        let (Some(module), Some(element)) = (
-            text_unit(get(reference, "module")),
-            text_unit(get(reference, "element")),
-        ) else {
-            continue;
-        };
-        let Some(item_field) = find_document_field(document, module, element, ctx)? else {
+        let Some(item_field) = budget.item_field(document, field, ctx)? else {
             continue;
         };
         match items {
@@ -976,29 +999,28 @@ fn charge_cell_literal(
     Ok(())
 }
 
-fn literal(
-    doc: &Value,
-    field: &Value,
+fn literal<'a>(
+    doc: &'a Value,
+    field: &'a Value,
     input: &Value,
     profile: Option<&Value>,
     engine: &Engine,
-    budget: &mut DisclosureLiteralBudget,
+    budget: &mut DisclosureLiteralBudget<'a>,
     ctx: &mut Context<'_>,
 ) -> Result<bool, EngineError> {
     if crate::serialization::stringify_compact_metered(input, ctx)?.len() > 4096 {
         return Ok(false);
     }
+    charge_cell_literal(doc, field, input, budget, ctx)?;
     if profile.is_none() {
         // Core validation has a separate work ceiling.
         let before = ctx.charged_work();
         let result = ctx.with_protection_work_limit(budget.validation_remaining, |ctx| {
-            charge_cell_literal(doc, field, input, &mut budget.typed, ctx)?;
             engine.check_schema_literal_public(doc, field, input, ctx)
         });
         budget.validation_remaining -= (ctx.charged_work() - before) as usize;
         return result.map(|()| true);
     }
-    charge_cell_literal(doc, field, input, &mut budget.typed, ctx)?;
     if !profile_ok(field, profile) {
         return Ok(false);
     }

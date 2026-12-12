@@ -24,6 +24,8 @@ Earlier detail is in git history and on the GitHub Releases page.
   and text budgets. Protection functions support range buckets and Gregorian date truncation, require
   explicit decimal precision and scale, and identify the selected Fields in diagnostic reports.
   Identity transport includes the endpoint dependencies of nested associations.
+  Disclosure batches may need to be split when a column has allowed values. For example, a text
+  column with five allowed values of 7 to 9 characters can fit 1,052 rows in a batch.
 
 ## [0.10.18] - 2026-12-09
 
