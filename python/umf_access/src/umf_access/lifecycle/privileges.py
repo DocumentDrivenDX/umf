@@ -43,55 +43,87 @@ EXISTS(SELECT FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid
 EXISTS(SELECT FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
  WHERE n.nspname!~'^pg_' AND n.nspname<>'information_schema'
  AND pg_catalog.has_function_privilege(%s::pg_catalog.oid,p.oid,'EXECUTE')
- AND NOT (p.oid::pg_catalog.regprocedure::pg_catalog.text = ANY(%s::pg_catalog.text[]))) OR
+ AND NOT ({tolerable})) OR
 EXISTS(SELECT FROM pg_catalog.pg_foreign_server s WHERE pg_catalog.has_server_privilege(%s::pg_catalog.oid,s.oid,'USAGE')) OR
 EXISTS(SELECT FROM pg_catalog.pg_foreign_data_wrapper f WHERE pg_catalog.has_foreign_data_wrapper_privilege(%s::pg_catalog.oid,f.oid,'USAGE')) OR
 EXISTS(SELECT FROM pg_catalog.pg_largeobject_metadata l WHERE pg_catalog.has_largeobject_privilege(%s::pg_catalog.oid,l.oid,'SELECT,UPDATE'))"""
 
 # Operator-named tolerated functions (CONTRACT-081 "Tolerated platform
-# functions"). Each configured name must be the exact canonical regprocedure
-# text of an existing function outside the install and system schemas whose
-# EXECUTE comes from PUBLIC, that no install role owns or holds a direct
-# grant on. A stale, misspelled or install-created name is refused, never
-# ignored, so the list cannot go stale silently.
-# The names are compared with `regprocedure::text`, which omits the schema of a
+# functions"). One predicate, used both to exempt a function inside `_EXTERNAL`
+# and to prove every listed name still qualifies, so the exemption and the
+# exclusion are decided on the same catalog rows in one statement. A function
+# is tolerated only when all of these hold:
+#   * its canonical `regprocedure` text is in the list (`p`, `n` are its
+#     pg_proc and pg_namespace rows) and it is an ordinary function (`f`) outside
+#     the install schema;
+#   * it is SECURITY INVOKER, or it returns event_trigger: such a function cannot
+#     be called as plain SQL, so SECURITY DEFINER gives a caller no way to run it;
+#     a callable SECURITY DEFINER function is never tolerated;
+#   * PUBLIC holds EXECUTE, and no ACL entry other than PUBLIC reaches a
+#     configured role, directly or through any role membership;
+#   * no configured role owns it or is a member of its owner.
+# What it does not pin: the body, and which role outside the configured roles
+# owns it. CONTRACT-081 states that the operator trusts those.
+# Names are compared with `regprocedure::text`, which omits the schema of a
 # function visible on the search_path. That is safe only because every entry
-# point (`_installation`, `_installation_verified`, `_operation_head_steps`)
-# first requires `current_schemas(false) == ['pg_catalog']`; a test pins it.
-_TOLERATED = """WITH install_roles AS (SELECT oid FROM pg_catalog.pg_roles WHERE rolname=ANY(%s::pg_catalog.text[]))
-SELECT pg_catalog.count(*) FROM pg_catalog.unnest(%s::pg_catalog.text[]) AS t(name)
-JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure(t.name)::pg_catalog.oid
-JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
-WHERE p.oid::pg_catalog.regprocedure::pg_catalog.text=t.name
- AND n.nspname<>%s AND n.nspname!~'^pg_' AND n.nspname<>'information_schema'
- AND p.proowner NOT IN (SELECT oid FROM install_roles)
+# point first requires `current_schemas(false) == ['pg_catalog']` (see
+# `_installation_verified` and `head.py`); a native test pins it.
+# Parameters: names, install schema, configured roles, configured roles.
+_TOLERABLE = """(p.oid::pg_catalog.regprocedure::pg_catalog.text = ANY(%s::pg_catalog.text[])
+ AND n.nspname<>%s AND p.prokind='f'
+ AND (NOT p.prosecdef OR p.prorettype='pg_catalog.event_trigger'::pg_catalog.regtype::pg_catalog.oid)
+ AND NOT EXISTS(SELECT FROM pg_catalog.pg_roles r WHERE r.rolname=ANY(%s::pg_catalog.text[])
+  AND pg_catalog.pg_has_role(r.oid,p.proowner,'MEMBER'))
  AND EXISTS(SELECT FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) x
   WHERE x.grantee=0 AND x.privilege_type='EXECUTE')
- AND NOT EXISTS(SELECT FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) x
-  WHERE x.grantee IN (SELECT oid FROM install_roles))"""
+ AND NOT EXISTS(SELECT FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) x,
+  pg_catalog.pg_roles r WHERE x.grantee<>0 AND r.rolname=ANY(%s::pg_catalog.text[])
+  AND pg_catalog.pg_has_role(r.oid,x.grantee,'MEMBER')))"""
+_EXTERNAL = _EXTERNAL.replace('{tolerable}', _TOLERABLE)
+_TOLERATED = """SELECT pg_catalog.count(*) FROM pg_catalog.pg_proc p
+JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname!~'^pg_' AND n.nspname<>'information_schema' AND """ + _TOLERABLE
 
 
 def _tolerated_functions(configuration: dict[str, Any]) -> list[str]:
-    """The operator's allow-list, bound by the configuration digest; empty when absent."""
-    names = configuration.get('toleratedFunctions', [])
-    if (type(names) is not list or len(names) > 64 or any(type(n) is not str for n in names)
+    """The operator's allow-list, bound by the configuration digest; empty when absent.
+
+    Mirrors the compiler: when present it is a nonempty, strictly ascending array of
+    at most 64 strings of at most 512 characters (an explicit empty list is refused,
+    not read as absent).
+    """
+    if 'toleratedFunctions' not in configuration:
+        return []
+    names = configuration['toleratedFunctions']
+    if (type(names) is not list or not 0 < len(names) <= 64
+            or any(type(n) is not str or not 0 < len(n) <= 512 for n in names)
             or names != sorted(set(names))):
         raise CatalogError('tolerated-function-invalid')
     return names
+
+
+def _configured_roles(configuration: dict[str, Any]) -> list[str]:
+    roles = [configuration[k] for k in ('ownerRole','personRole','batchRole')]
+    roles.extend(configuration.get('groupRoles', {}).values())
+    return roles
 
 
 def _tolerated_query(configuration: dict[str, Any]) -> tuple[str, tuple[Any, ...]] | None:
     names = _tolerated_functions(configuration)
     if not names:
         return None
-    roles = [configuration[k] for k in ('ownerRole','personRole','batchRole')]
-    roles.extend(configuration['groupRoles'].values())
-    return _TOLERATED, (roles, names, configuration['schema'])
+    return _TOLERATED, _tolerable_parameters(configuration, names)
+
+
+def _tolerable_parameters(configuration: dict[str, Any], names: list[str]) -> tuple[Any, ...]:
+    roles = _configured_roles(configuration)
+    return (names, configuration['schema'], roles, roles)
 
 
 def _external_parameters(role_id: Any, configuration: dict[str, Any]) -> tuple[Any, ...]:
     return (role_id,configuration['schema'],role_id,configuration['schema'],role_id,role_id,
-            configuration['schema'],role_id,role_id,_tolerated_functions(configuration),
+            configuration['schema'],role_id,role_id,
+            *_tolerable_parameters(configuration, _tolerated_functions(configuration)),
             role_id,role_id,role_id)
 
 

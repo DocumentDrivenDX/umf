@@ -63,7 +63,7 @@ def _check_configuration(value: object) -> Mapping[str, object]:
         required.add("toleratedFunctions")
         names = value["toleratedFunctions"]
         if (not isinstance(names, (list, tuple)) or not 0 < len(names) <= 64
-                or any(type(name) is not str or not name for name in names)
+                or any(type(name) is not str or not 0 < len(name) <= 512 for name in names)
                 or list(names) != sorted(set(names))):
             raise ValueError("native tolerated functions must be a bounded sorted array of distinct names")
     return _object(value, required, "native configuration")

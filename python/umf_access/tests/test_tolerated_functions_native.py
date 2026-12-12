@@ -31,6 +31,8 @@ HELPERS = (
 )
 LAKEBASE = [f"public.{name}()" for name in HELPERS]
 PLATFORM = "lb_platform_admin"
+OTHER = "lb_other_platform"  # a second role outside the configured roles
+EXTRA = "lb_extra_group"
 PORT = "54718"  # a Unix-socket file name only; the cluster never listens on TCP
 
 
@@ -71,7 +73,7 @@ def _request():
 def world(admin):
     request = _request()
     cfg = request["configuration"]
-    roles = [cfg["ownerRole"], cfg["personRole"], cfg["batchRole"], *cfg["groupRoles"].values(), PLATFORM]
+    roles = [cfg["ownerRole"], cfg["personRole"], cfg["batchRole"], *cfg["groupRoles"].values(), PLATFORM, OTHER, EXTRA]
     for role in roles:
         admin.execute(sql.SQL("CREATE ROLE {} NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION")
                       .format(sql.Identifier(role)))
@@ -185,3 +187,135 @@ def test_a_search_path_other_than_pg_catalog_is_refused_before_any_name_is_compa
     """The name match uses regprocedure::text, which drops `public.` when public is on the path.
     That is only sound because the install boundary insists on search_path=pg_catalog first."""
     assert _attempt(admin, world, LAKEBASE, search_path=search_path)[1] == "install-authority-required"
+
+
+# --- hardening from the security review (CONTRACT-081 "Tolerated platform functions") ---------------------
+
+def _callable_definer(owner=PLATFORM):
+    return ["CREATE FUNCTION public.lb_callable_definer() RETURNS integer LANGUAGE sql SECURITY DEFINER AS $$SELECT 1$$",
+            f"ALTER FUNCTION public.lb_callable_definer() OWNER TO {owner}"]
+
+
+def test_a_listed_callable_security_definer_function_is_refused(admin, world):
+    listed = sorted([*LAKEBASE, "public.lb_callable_definer()"])
+    assert _attempt(admin, world, listed, before=_callable_definer())[1] == "tolerated-function-invalid"
+
+
+def test_a_listed_definer_that_is_not_an_event_trigger_function_is_refused_whatever_it_returns(admin, world):
+    for returns in ("integer", "trigger", "text"):
+        before = [f"CREATE FUNCTION public.lb_shape() RETURNS {returns} LANGUAGE plpgsql SECURITY DEFINER "
+                  "AS $$BEGIN RETURN NULL; END$$",
+                  f"ALTER FUNCTION public.lb_shape() OWNER TO {PLATFORM}"]
+        assert _attempt(admin, world, sorted([*LAKEBASE, "public.lb_shape()"]), before=before)[1] \
+            == "tolerated-function-invalid", returns
+
+
+def test_a_listed_security_invoker_function_is_still_tolerated(admin, world):
+    invoker = ["CREATE FUNCTION public.lb_invoker() RETURNS integer LANGUAGE sql AS $$SELECT 1$$",
+               f"ALTER FUNCTION public.lb_invoker() OWNER TO {PLATFORM}"]
+    outcome = _attempt(admin, world, sorted([*LAKEBASE, "public.lb_invoker()"]), before=invoker)[1]
+    assert not isinstance(outcome, str), outcome
+
+
+def test_a_tolerated_name_whose_function_is_swapped_for_a_callable_definer_is_refused(admin, world):
+    swapped = ["ALTER FUNCTION public.grant_all_on_new_sequences() RENAME TO lb_original_helper",
+               "CREATE FUNCTION public.grant_all_on_new_sequences() RETURNS integer LANGUAGE sql SECURITY DEFINER AS $$SELECT 1$$",
+               f"ALTER FUNCTION public.grant_all_on_new_sequences() OWNER TO {PLATFORM}"]
+    outcome = _attempt(admin, world, LAKEBASE, before=swapped)[1]
+    assert outcome == "tolerated-function-invalid"
+
+
+@pytest.mark.parametrize("role_key", ["ownerRole", "personRole", "batchRole"])
+def test_ownership_transferred_to_a_configured_role_is_refused(admin, world, role_key):
+    moved = ["ALTER FUNCTION public.grant_all_on_new_sequences() OWNER TO {%s}" % role_key]
+    assert _attempt(admin, world, LAKEBASE, before=moved)[1] == "tolerated-function-invalid"
+
+
+@pytest.mark.parametrize("role_key", ["ownerRole", "personRole", "batchRole"])
+def test_a_configured_role_that_is_a_member_of_the_function_owner_is_refused(admin, world, role_key):
+    member = [f"GRANT {PLATFORM} TO {{{role_key}}}"]
+    # The install owner's own membership is also caught earlier by the role-scope check.
+    assert _attempt(admin, world, LAKEBASE, before=member)[1] in ("tolerated-function-invalid", "role-scope-mismatch")
+
+
+@pytest.mark.parametrize("role_key", ["ownerRole", "personRole", "batchRole"])
+def test_an_execute_grant_reaching_a_configured_role_through_a_membership_is_refused(admin, world, role_key):
+    indirect = [f"GRANT EXECUTE ON FUNCTION public.grant_all_on_new_sequences() TO {EXTRA}",
+                f"GRANT {EXTRA} TO {{{role_key}}}"]
+    assert _attempt(admin, world, LAKEBASE, before=indirect)[1] in ("tolerated-function-invalid", "role-scope-mismatch")
+
+
+def test_an_execute_grant_to_an_unrelated_role_does_not_matter(admin, world):
+    other = [f"GRANT EXECUTE ON FUNCTION public.grant_all_on_new_sequences() TO {EXTRA}"]
+    assert not isinstance(_attempt(admin, world, LAKEBASE, before=other)[1], str)
+
+
+def test_the_operator_trusts_the_body_and_the_external_owner_of_a_named_function(admin, world):
+    """Documented in CONTRACT-081: the name pins signature, kind, security mode and PUBLIC-only access,
+    not the body or which unrelated role owns the function. This pins that boundary so a change is deliberate."""
+    changed = [f"ALTER FUNCTION public.grant_all_on_new_sequences() OWNER TO {OTHER}",
+               "CREATE OR REPLACE FUNCTION public.grant_all_on_new_sequences() RETURNS event_trigger "
+               "LANGUAGE plpgsql SECURITY DEFINER AS $$BEGIN PERFORM 1; END$$"]
+    assert not isinstance(_attempt(admin, world, LAKEBASE, before=changed)[1], str)
+
+
+# --- the public umf-table CLI -------------------------------------------------------------------------
+
+def _cli(args):
+    import contextlib
+    import io
+    from umf_access.lifecycle.cli import main
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+@pytest.fixture()
+def cli_database(admin, world):
+    """A fresh database holding Lakebase-shaped helpers; the module's throwaway cluster is removed afterwards."""
+    cfg = world["configuration"]
+    name = "umf_cli_" + os.urandom(4).hex()
+    admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+    info = admin.info
+    with psycopg.connect(host=info.host, port=info.port, user=info.user, dbname=name, autocommit=True) as db:
+        db.execute(sql.SQL("CREATE SCHEMA {} AUTHORIZATION {}").format(
+            sql.Identifier(cfg["schema"]), sql.Identifier(cfg["ownerRole"])))
+        for helper in HELPERS:
+            db.execute(sql.SQL("CREATE FUNCTION public.{}() RETURNS event_trigger LANGUAGE plpgsql SECURITY DEFINER "
+                               "AS $$BEGIN NULL; END$$").format(sql.Identifier(helper)))
+            db.execute(sql.SQL("ALTER FUNCTION public.{}() OWNER TO {}").format(
+                sql.Identifier(helper), sql.Identifier(PLATFORM)))
+    return f"host={info.host} port={info.port} user={info.user} dbname={name}"
+
+
+def _plan(world, tolerated, directory, label):
+    bundle = _bundle(world, tolerated)
+    request = directory / f"{label}-request.json"
+    request.write_text(json.dumps({"id": f"cli-{label}", "predecessor": None, "previous": None, "next": bundle}))
+    output = directory / f"{label}-plan.json"
+    code, out, err = _cli(["new", "--request", str(request), "--output", str(output)])
+    assert code == 0, (out, err)
+    return output, json.loads(output.read_text())["digest"]
+
+
+def test_the_public_cli_refuses_without_the_list_and_installs_with_it(admin, world, cli_database, tmp_path):
+    plain, plain_digest = _plan(world, None, tmp_path, "plain")
+    code, out, err = _cli(["apply", "--plan", str(plain), "--approved-digest", plain_digest,
+                           "--expected-head", "initial", "--dsn", cli_database])
+    assert code == 1 and json.loads(err)["code"] == "external-authority-present", (out, err)
+
+    listed, listed_digest = _plan(world, LAKEBASE, tmp_path, "listed")
+    code, out, err = _cli(["apply", "--plan", str(listed), "--approved-digest", listed_digest,
+                           "--expected-head", "initial", "--dsn", cli_database])
+    assert code == 0 and json.loads(out)["status"] == "committed", (out, err)
+
+
+def test_the_public_cli_refuses_a_listed_callable_definer(admin, world, cli_database, tmp_path):
+    with psycopg.connect(cli_database, autocommit=True) as db:
+        db.execute("CREATE FUNCTION public.lb_callable_definer() RETURNS integer LANGUAGE sql SECURITY DEFINER AS $$SELECT 1$$")
+        db.execute(sql.SQL("ALTER FUNCTION public.lb_callable_definer() OWNER TO {}").format(sql.Identifier(PLATFORM)))
+    listed, digest = _plan(world, sorted([*LAKEBASE, "public.lb_callable_definer()"]), tmp_path, "definer")
+    code, out, err = _cli(["apply", "--plan", str(listed), "--approved-digest", digest,
+                           "--expected-head", "initial", "--dsn", cli_database])
+    assert code == 1 and json.loads(err)["code"] == "tolerated-function-invalid", (out, err)

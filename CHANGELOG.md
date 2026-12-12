@@ -10,7 +10,9 @@ Earlier detail is in git history and on the GitHub Releases page.
   (`CONTRACT-081`, refs #201): exact `schema.function(argument types)` names whose PUBLIC `EXECUTE` the native
   privilege check accepts, so installs pass on platforms such as Databricks Lakebase that ship PUBLIC-executable
   grant helpers. It is part of the configuration digest, applies only to the function clause, and every entry
-  must exist, be PUBLIC-executable and not belong to the install, else `tolerated-function-invalid`.
+  must exist, be PUBLIC-executable, not belong to or reach the install roles (including through role
+  membership), and be SECURITY INVOKER or return `event_trigger`, else `tolerated-function-invalid`. A callable
+  SECURITY DEFINER function is never tolerated. The operator trusts the named function's body and owner.
 - Prepared PostgreSQL migrations (`CONTRACT-081`): `umf-migration-runtime` applies an approved
   `umf.prepared-table-migrations/2` artifact without the compiler. The runtime recomputes each plan
   digest and deployment bundle digest from the RFC8785 body, refuses `umf.prepared-table-migrations/1`,
