@@ -3,6 +3,7 @@
 // @covers US-079-AC7
 // @covers US-079-AC10
 import {test,expect} from 'bun:test';
+import {AdmissionError} from '../../../bindings/core/node/src/wire.js';
 import {inspectSecurityDisclosureV2,encodeSecurityDisclosureV2,decodeSecurityDisclosureV2} from '../../../src/index-node-v4';
 import {domainFixture,domainRef} from './domain-fixture';
 import {GREGORIAN_DATE_PROFILE} from '../../../src/adapters/gregorian-date';
@@ -60,6 +61,8 @@ test('all metadata is validated in empty/withheld batches and explicit dates do 
 test('bounds and shared literal work refuse atomically, with no input accessor execution',()=>{
  const f=fixture();f.batch.rows=Array.from({length:4096},()=>[{disposition:'withheld'}]);expect(run(f).status).toBe('validated-disclosure');f.batch.rows.push([{disposition:'withheld'}]);refused(f);
  const x=fixture();x.batch.rows=Array.from({length:40},()=>[{disposition:'original',value:{integerToken:'9'.repeat(3000)}}]);const r=refused(x);expect(r.diagnostics.some(d=>d.code==='PROTECTION_LITERAL_BOUND')).toBe(true);
- const y=fixture();y.batch.rows[0][0].value={integerToken:'1e1000000'};refused(y);
- let called=false;const hostile={get version(){called=true;return 'x';}};const result=inspectSecurityDisclosureV2(hostile,f.policy,f.catalog,f.closure);expect(result.status).toBe('refused');expect(called).toBe(false);
+ const y=fixture();y.batch.rows[0][0].value={integerToken:'1e1000000'};expect(refused(y).diagnostics.some(d=>d.code==='PROTECTION_LITERAL_BOUND')).toBe(true);
+ let called=false;const hostile={get version(){called=true;return 'x';}};
+ let error:unknown;try{inspectSecurityDisclosureV2(hostile,f.policy,f.catalog,f.closure);}catch(caught){error=caught;}
+ expect(error).toBeInstanceOf(AdmissionError);expect(error).toHaveProperty('code','ACCESSOR_PROPERTY');expect(called).toBe(false);
 });
