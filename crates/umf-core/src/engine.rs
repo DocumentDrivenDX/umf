@@ -1777,3 +1777,73 @@ fn normalized_structural_message(
         }
     })
 }
+
+#[cfg(test)]
+mod wire_lookup_budget_tests {
+    use super::*;
+    use crate::serialization::{read_json_value, Format};
+
+    fn json(text: &str, ctx: &mut Context<'_>) -> Value {
+        read_json_value(&text.encode_utf16().collect::<Vec<_>>(), Format::Json, ctx).unwrap()
+    }
+
+    #[test]
+    fn retained_registry_applies_schema_lookup_budget() {
+        let ctx = &mut Context::catalog();
+        let inputs = ResourceSet::new(
+            json(include_str!("../../../spec/core/schema.json"), ctx),
+            json(
+                include_str!("../../../spec/core/semantic-type-reference.schema.json"),
+                ctx,
+            ),
+            json(
+                include_str!("../../../spec/core/extension-package.schema.json"),
+                ctx,
+            ),
+            json(
+                include_str!("../../../spec/metamodel/generated/core-constraints.json"),
+                ctx,
+            ),
+            json(
+                include_str!("../../../spec/metamodel/generated/domain-policy.json"),
+                ctx,
+            ),
+        );
+        let engine = Engine::new(inputs, ctx).unwrap();
+        let mut registry = engine.registry(ctx).unwrap();
+        registry
+            .register_extension_owned(
+                Utf16::from("inventory"),
+                Utf16::from("1.0.0"),
+                vec![Utf16::from("document")],
+                json(
+                    r##"{"$id":"urn:umf:test:inventory","$defs":{"quantity":{"type":"integer"}},"properties":{"available":{"$ref":"#/$defs/quantity"}}}"##,
+                    ctx,
+                ),
+                false,
+                None,
+                engine.package_schema(),
+                &engine.schema_resources_with_context(ctx).unwrap(),
+                ctx,
+            )
+            .unwrap();
+        assert_eq!(registry.entries()[0].schema().lookup_cache_limit(), None);
+
+        let registry = Arc::new(WireRegistry {
+            registry,
+            native_tokens: BTreeSet::new(),
+            admission_work: 0,
+        });
+        engine.cache_wire_registry("inventory", &registry, 1024);
+        let retained = engine.cached_wire_registry("inventory").unwrap();
+        let schema = retained.registry.entries()[0].schema();
+        let ctx = &mut Context::ordinary_construction();
+        let document = json(r#"{"available":4}"#, ctx);
+        assert!(schema.validate(&document, ctx).unwrap().is_empty());
+        assert_eq!(
+            schema.lookup_cache_limit(),
+            Some(Engine::WIRE_SCHEMA_LOOKUP_BUDGET)
+        );
+        assert!(schema.lookup_caches_fit(Engine::WIRE_SCHEMA_LOOKUP_BUDGET));
+    }
+}
