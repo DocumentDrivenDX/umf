@@ -2,11 +2,12 @@
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import type {BunPlugin} from 'bun';
+import {writePackageRuntime} from './sdk-node-entry';
 
 const operations='readJsonValue,inspectDomainPackLoader,generateDomainPackLoaderSchema,generateLoaderInventorySchema';
 export const loaderContractRuntimeAssets={
  browser:`export {${operations}} from './umf-browser.js';\nawait import('./umf-browser.js');\nconst {createValidator}=await import('./loader-contract-validator.js');\nexport {createValidator};\n`,
- node:`export {createValidator} from './loader-contract-validator.node.js';\nexport {${operations}} from './umf-node.js';\n`,
+ node:`export {${operations}} from './umf-node.js';\nimport {loadLoaderContractValidator} from './package-runtime.js';\nexport const {createValidator}=await loadLoaderContractValidator();\n`,
 } as const;
 
 /** Both browser entries import the same generated module and WASM instance. */
@@ -30,5 +31,6 @@ export async function writeLoaderContractRuntimeAssets(dist:string,sourceRoot=pr
  await Promise.all([
   writeFile(join(dist,'loader-contract.js'),loaderContractRuntimeAssets.browser),
   writeFile(join(dist,'loader-contract.node.js'),loaderContractRuntimeAssets.node),
+  writePackageRuntime(dist,sourceRoot),
  ]);
 }

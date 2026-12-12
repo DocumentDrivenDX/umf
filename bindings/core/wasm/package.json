@@ -11,6 +11,7 @@
     "copy-json-host-input.js",
     "loader.js",
     "loader-node.js",
+    "intel-mac.js",
     "copy-json-host-input.d.ts",
     "src/*.js",
     "src/shared-sources.json",
