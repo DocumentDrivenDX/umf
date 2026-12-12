@@ -8,9 +8,12 @@ not qualify a PostgreSQL/provider effect or a production trust enrollment.
 from __future__ import annotations
 
 import copy
+import fcntl
 import hashlib
 import multiprocessing
+import os
 import tempfile
+import time
 import unittest
 import uuid
 from pathlib import Path
@@ -45,6 +48,77 @@ def _concurrent_context_worker(start, output) -> None:
         start.wait(3)
         context = issuer.enroll_generation_authority(trust, supervisor, custodian, ingress)
         output.put(('created', context.public_reference['contextId']))
+    except authority.GenerationEnrollmentAuthorityError as exc:
+        output.put(('refused', exc.code))
+
+
+def _paused_birth_worker(enroll, step, paused, resume, output) -> None:
+    """Reserve a context, pausing once at one step of publishing its marker."""
+    link, replace = os.link, os.replace
+
+    def pause():
+        if not paused.is_set():
+            paused.set()
+            resume.wait(10)
+
+    def paused_link(*args, **kwargs):
+        if step == 'before-link':
+            pause()
+        link(*args, **kwargs)
+        if step == 'linked':
+            pause()
+
+    def paused_replace(*args, **kwargs):
+        if step == 'before-replace':
+            pause()
+        replace(*args, **kwargs)
+
+    with mock.patch.object(os, 'link', paused_link), mock.patch.object(os, 'replace', paused_replace):
+        _report_enrollment(enroll, output)
+
+
+def _contending_birth_worker(enroll, step, met, output) -> None:
+    """Reserve the same context; report meeting the paused birth, by lock or by marker."""
+    flock, fstat = fcntl.flock, os.fstat
+    read_marker = authority._ContextJournal._read_birth_marker
+
+    def observed_flock(*args):
+        try:
+            flock(*args)
+        except BlockingIOError:
+            met.set()
+            raise
+
+    def observed_read(journal, context_id):
+        if step == 'linked':
+            try:
+                return read_marker(journal, context_id)
+            finally:
+                met.set()
+        # Hold the opened marker until the paused birth has replaced it.
+        marker = journal._birth_marker_path(context_id)
+        opened = marker.stat().st_ino
+
+        def fstat_after_replace(fd):
+            if not met.is_set() and fstat(fd).st_ino == opened:
+                met.set()
+                for _ in range(1000):
+                    if marker.stat().st_ino != opened:
+                        break
+                    time.sleep(0.005)
+            return fstat(fd)
+
+        with mock.patch.object(os, 'fstat', fstat_after_replace):
+            return read_marker(journal, context_id)
+
+    with (mock.patch.object(fcntl, 'flock', observed_flock),
+          mock.patch.object(authority._ContextJournal, '_read_birth_marker', observed_read)):
+        _report_enrollment(enroll, output)
+
+
+def _report_enrollment(enroll, output) -> None:
+    try:
+        output.put(('created', enroll().public_reference['contextId']))
     except authority.GenerationEnrollmentAuthorityError as exc:
         output.put(('refused', exc.code))
 
@@ -904,6 +978,81 @@ class GenerationEnrollmentAuthorityTests(unittest.TestCase):
             trust._entry_id, trust, self.supervisor, self.custodian, self.ingress)
         self.assertEqual(recovered.public_reference['contextId'], trust._entry_id)
         _CONCURRENT_CONTEXT = None
+
+    def _new_enrollment(self, name: str):
+        """One unreserved enrollment whose registry has a folder of its own."""
+        folder = self.root / name
+        folder.mkdir(mode=0o700)
+        issuer = authority._source_test_generation_trust_issuer(
+            registry_id=_uuid(), registry=object(), supervisor=self.supervisor,
+            custodian=self.custodian, ingress_store=self.ingress,
+            registry_path=str(folder / 'contexts.jsonl'))
+        statement = authority._parse_canonical(self.trust._statement_bytes)
+        statement['enrollmentId'] = _uuid()
+        trust = issuer._issue_original_trust_entry(
+            statement, self.config, ledger_path=str(self.root / (name + '-ledger.jsonl')))
+        return folder, lambda: issuer.enroll_generation_authority(
+            trust, self.supervisor, self.custodian, self.ingress)
+
+    @unittest.skipUnless('fork' in multiprocessing.get_all_start_methods(),
+                         'cross-process flock control requires fork')
+    def test_context_reservation_waits_for_a_paused_birth(self) -> None:
+        context = multiprocessing.get_context('fork')
+        for step in ('linked', 'before-replace'):
+            with self.subTest(step=step):
+                folder, enroll = self._new_enrollment(step)
+                paused, met, output = context.Event(), context.Event(), context.Queue()
+                first = context.Process(
+                    target=_paused_birth_worker, args=(enroll, step, paused, met, output))
+                second = context.Process(
+                    target=_contending_birth_worker, args=(enroll, step, met, output))
+                first.start()
+                self.assertTrue(paused.wait(10))
+                second.start()
+                results = [output.get(timeout=20) for _ in range(2)]
+                for child in (first, second):
+                    child.join(timeout=10)
+                    self.assertEqual(child.exitcode, 0)
+                self.assertTrue(met.is_set())
+                self.assertEqual([result[0] for result in results], ['created', 'created'], results)
+                self.assertEqual(results[0][1], results[1][1])
+                self.assertEqual(len((folder / 'contexts.jsonl').read_bytes().splitlines()), 2)
+
+    @unittest.skipUnless('fork' in multiprocessing.get_all_start_methods(),
+                         'cross-process flock control requires fork')
+    def test_killed_context_reservation_releases_the_next_one(self) -> None:
+        context = multiprocessing.get_context('fork')
+        _folder, enroll = self._new_enrollment('killed')
+        paused, resume, output = context.Event(), context.Event(), context.Queue()
+        child = context.Process(
+            target=_paused_birth_worker, args=(enroll, 'before-link', paused, resume, output))
+        child.start()
+        self.assertTrue(paused.wait(10))
+        with (mock.patch.object(root_authority, '_RESERVATION_LOCK_SECONDS', 0.05),
+              self.assertRaises(authority.GenerationEnrollmentAuthorityError) as caught):
+            enroll()
+        self.assertEqual(caught.exception.code, 'generation-authority-registry-lock-timeout')
+        child.kill()
+        child.join(timeout=10)
+        self.assertTrue(enroll().public_reference['sourceTestOnly'])
+
+    def test_context_reservation_refuses_an_unsafe_folder_without_writing(self) -> None:
+        for name, code in (('missing', 'generation-authority-registry-write-failed'),
+                           ('linked', 'generation-authority-registry-path-invalid'),
+                           ('shared', 'generation-authority-registry-path-invalid')):
+            with self.subTest(folder=name):
+                folder, enroll = self._new_enrollment(name)
+                target = self.root / (name + '-target')
+                if name == 'shared':
+                    folder.chmod(0o750)
+                else:
+                    folder.rename(target)
+                    if name == 'linked':
+                        folder.symlink_to(target)
+                with self.assertRaises(authority.GenerationEnrollmentAuthorityError) as caught:
+                    enroll()
+                self.assertEqual(caught.exception.code, code)
+                self.assertEqual(list((folder if name == 'shared' else target).iterdir()), [])
 
     @unittest.skipUnless('fork' in multiprocessing.get_all_start_methods(),
                          'cross-process flock control requires fork')
