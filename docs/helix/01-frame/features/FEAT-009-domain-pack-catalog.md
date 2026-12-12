@@ -57,7 +57,7 @@ Individual domains have separate feature specs because each can ship or defer in
 
 ## Edge Cases and Error Handling
 
-Unknown generator references remain inspectable but block generation until explicitly resolved by the consumer. Missing schema dependencies and mismatched versions do not trigger hidden network resolution. Seeded anomalies carry expected violation labels; accidental violations fail acceptance. Offline multi-document composition must reconcile FEAT-007/CONTRACT-045 rather than invent a competing resolver.
+Unknown generator references remain inspectable but block generation until explicitly resolved by the consumer. Missing schema dependencies and mismatched versions do not trigger hidden network resolution. Seeded anomalies carry expected violation labels; accidental violations fail acceptance. UMF currently resolves schema references within one document; unresolved external schema dependencies block consumers that require them.
 
 ## Success Metrics
 

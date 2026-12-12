@@ -582,8 +582,10 @@ access controls and must not enter portable receipts or ordinary diagnostics.
 ## Constraints & Assumptions
 
 Proposed rollout: current-core single-document PostgreSQL first, using retained
-source bytes and existing deployment generations. US-050/CONTRACT-045 remain
-prerequisites for cross-document migration; no implicit core members are added.
+source bytes and existing deployment generations. Cross-document migration is
+outside current support: UMF does not resolve or compare revisions across documents,
+so plans requiring those capabilities cannot be produced. No implicit core members
+are added.
 Truss owns mutable graph admission/journals; Ashlar owns new immutable publications
 and their source revision custody; table/file formats own metadata commits and
 rewrites. They qualify independently against the shared intent requirements.
