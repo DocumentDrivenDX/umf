@@ -19,6 +19,13 @@ Earlier detail is in git history and on the GitHub Releases page.
   (`docs/helix/02-design/contracts/CONTRACT-086-transform.md`). `CONTRACT-084` belongs to core JSON values and sets
   (#180), which claimed it first; #197 had reused the number. References in contracts, the package's `semantics` path
   and this changelog now use `CONTRACT-086`.
+- Security semantics (`CONTRACT-062`): write evaluation compares typed values across states and applies the
+  declared actions to ownership changes. Disclosure, query, and write comparisons use their specified work
+  and text budgets. Protection functions support range buckets and Gregorian date truncation, require
+  explicit decimal precision and scale, and identify the selected Fields in diagnostic reports.
+  Identity transport includes the endpoint dependencies of nested associations.
+  Disclosure batches may need to be split when a column has allowed values. For example, a text
+  column with five allowed values of 7 to 9 characters can fit 1,052 rows in a batch.
 
 ## [0.10.18] - 2026-12-09
 
@@ -47,6 +54,8 @@ Earlier detail is in git history and on the GitHub Releases page.
 - Refreshed generated metamodel and action-plan identity digests for release qualification.
 
 ## [0.10.16] - 2026-12-08
+
+`umf-v0.10.16` was tagged on 2026-12-08 but its release run failed and it was never published; these changes first shipped in 0.10.17.
 
 - Transactional actions v2, bounded set effects, and transactional `emit` (#199, refs #198): added proposed
   contracts `CONTRACT-911` (`umf.actions.tx/2`), `CONTRACT-912` (`umf.actions.sets/1`), and `CONTRACT-913`
