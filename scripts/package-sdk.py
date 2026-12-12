@@ -7,7 +7,7 @@ import re
 OUTPUT = Path('.cache/sdk-distribution')
 FORMAT = 'umf.rust-sdk-package/1'
 REQUIRED = [
-    'dist/umf-node.js',
+    'dist/umf-node.js', 'dist/umf-node-native.js', 'dist/package-runtime.js',
     'dist/umf-browser.js', 'dist/umf_core_node.node',
     'dist/runtime/pack-tools/umf_core_wasm.js',
     'dist/runtime/pack-tools/umf_core_wasm.d.ts',
@@ -215,7 +215,14 @@ def package(root, output=OUTPUT):
         '# UMF SDK\n\n'
         'The package root uses the synchronous Rust entry. The shared Saga '
         'WASM host is available from `@umf/core/runtime/wasm`; declarations and resources '
-        'are included in the source-built asset manifest.\n'
+        'are included in the source-built asset manifest.\n\n'
+        '## Supported computers\n\n'
+        '- Linux (x86-64 and arm64) and Apple silicon Macs use the native addon.\n'
+        '- Windows uses the WASM build in this package, in Node and Bun, without settings. '
+        'It starts and checks more slowly than the native addon. The PostgreSQL SQL engine is missing: '
+        '`createPostgresqlSqlEngine()` refuses with code `WASM_CAPABILITY_UNAVAILABLE`. '
+        'Every other public operation works.\n'
+        '- Intel Macs are not supported. The package stops when it is loaded and says so.\n'
     ).encode()
     auxiliary = {
         'package.json': package_bytes,

@@ -1,4 +1,7 @@
 import {readFile} from 'node:fs/promises';
+import {refuseIntelMac} from './intel-mac.js';
+
+refuseIntelMac();
 
 // This file is only selected by the Node conditional package entry. Keep host
 // filesystem access out of the browser runtime and preserve caller loaders.
