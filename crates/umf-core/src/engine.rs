@@ -76,7 +76,14 @@ pub struct Engine {
     program: PreparedProgram,
     policy: PreparedPolicy,
     pub(crate) key_tuple_schema: Arc<std::sync::OnceLock<crate::resource_cache::Fixed<CompiledSchema>>>,
-    wire_registries: Arc<Mutex<VecDeque<(Box<str>, Arc<WireRegistry>)>>>,
+    wire_registries: Arc<Mutex<VecDeque<WireRegistryEntry>>>,
+}
+
+#[derive(Debug)]
+struct WireRegistryEntry {
+    key: Box<str>,
+    registry: Arc<WireRegistry>,
+    estimated_bytes: usize,
 }
 
 /// Result of binding-owned registry admission. Native token identities come
@@ -90,6 +97,10 @@ pub struct WireRegistry {
 }
 
 impl Engine {
+    // Leave headroom under the retained-memory target for estimation error
+    // and the schemas' lazy lookup tables.
+    const WIRE_REGISTRY_BUDGET: usize = 24 * 1024 * 1024;
+
     // Retained wire requests share the same immutable engine resources. The
     // cache lock covers only byte comparisons and publication, never admission
     // or invocation of a host callback.
@@ -101,29 +112,43 @@ impl Engine {
             .unwrap_or_else(|e| e.into_inner());
         cache
             .iter()
-            .find(|(key, _)| key.as_ref() == bytes)
-            .map(|(_, registry)| Arc::clone(registry))
+            .find(|entry| entry.key.as_ref() == bytes)
+            .map(|entry| Arc::clone(&entry.registry))
     }
 
     #[doc(hidden)]
-    pub fn cache_wire_registry(&self, bytes: &str, registry: &Arc<WireRegistry>) {
+    pub fn cache_wire_registry(
+        &self,
+        bytes: &str,
+        registry: &Arc<WireRegistry>,
+        estimated_bytes: usize,
+    ) {
         const CAPACITY: usize = 4;
-        let evicted = {
+        if estimated_bytes > Self::WIRE_REGISTRY_BUDGET {
+            return;
+        }
+        let mut evicted = Vec::new();
+        {
             let mut cache = self
                 .wire_registries
                 .lock()
                 .unwrap_or_else(|e| e.into_inner());
-            if cache.iter().any(|(key, _)| key.as_ref() == bytes) {
+            if cache.iter().any(|entry| entry.key.as_ref() == bytes) {
                 return;
             }
-            let evicted = if cache.len() == CAPACITY {
-                cache.pop_front()
-            } else {
-                None
-            };
-            cache.push_back((bytes.into(), Arc::clone(registry)));
-            evicted
-        };
+            let mut total = estimated_bytes
+                + cache.iter().map(|entry| entry.estimated_bytes).sum::<usize>();
+            while cache.len() == CAPACITY || total > Self::WIRE_REGISTRY_BUDGET {
+                let entry = cache.pop_front().expect("registry budget includes an existing entry");
+                total -= entry.estimated_bytes;
+                evicted.push(entry);
+            }
+            cache.push_back(WireRegistryEntry {
+                key: bytes.into(),
+                registry: Arc::clone(registry),
+                estimated_bytes,
+            });
+        }
         drop(evicted);
     }
 }
