@@ -40,7 +40,10 @@ assert(corpus.cases.length>0);
 const emptyModule={umf:umf.CURRENT_CORE_VERSION,id:'d',vocabularies:{},modules:[{id:'m',namespace:'',elements:[],extensions:{}}]};
 assert.throws(()=>umf.compileActionRule(emptyModule,{id:'incomplete'},{language:'umf.actions.rules',version:'1',expression:'{}',references:[]},'pre'),
  error=>error instanceof umf.UmfError&&error.code==='ACTION_STRUCTURE');
+const field=umf.declareCoreElementKind({...emptyModule,modules:[{id:'m',namespace:'',elements:[{id:'f',kind:'field',extensions:{}}]}]},{module:'m',element:'f'},'field');
+assert.throws(()=>umf.declareCoreRecordType(field,field),error=>error instanceof umf.UmfError&&error.code==='CORE_RECORD_TYPE_KIND');
 assert.equal(Object.getPrototypeOf(umf.parseAccessTemporal('date','2000-02-29')),Object.prototype);
+assert(Buffer.isBuffer(umf.writeDescriptorSet(umf.readDescriptorSet(new Uint8Array()))));
 
 // The package's other two entries load on the same engine.
 const loader=await import(`${name}/loader-contract`);
