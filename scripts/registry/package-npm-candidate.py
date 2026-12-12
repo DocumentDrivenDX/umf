@@ -16,12 +16,12 @@ ARCHIVE_SHA256 = {
     'macos-aarch64': 'b187431fb89ac61749dececd5e79aa2852b6b8e77b99743e84c9d08e74b2d9c8',
     'linux-x86_64': '52145cff0ebf9323d5c29defd7da31cfe30445e74e6b60c7c099b9a17832d7c2',
 }
-NODE = 'package/dist/umf-node.js'
 ADDON = 'package/dist/umf_core_node.node'
 PKG = 'package/package.json'
 MANIFEST = 'package/manifest.json'
 RUST_MANIFEST = 'package/dist/rust-default-manifest.json'
 LOAD = 'addon = require2("./umf_core_node.node");'
+SELECT = 'addon = require2("./native-addon.cjs");'
 
 def sha(data): return hashlib.sha256(data).hexdigest()
 
@@ -39,9 +39,18 @@ def read_archive(path):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--assets', type=Path, required=True, help='directory containing the two pinned SDK archives')
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--assets', type=Path, help='directory containing the two pinned SDK archives')
+    source.add_argument('--install-check', type=Path, metavar='ARCHIVE',
+                        help='one new Linux x86-64 SDK archive; packs it as npm would, for install checks and never for release')
     parser.add_argument('--output', type=Path, required=True, help='directory for the candidate tarball')
     args = parser.parse_args()
+    if args.install_check:
+        archive = args.install_check
+        version = json.loads(read_archive(archive)[PKG][1])['version']
+        print(assemble(version, archive.parent, args.output, {'linux-x86_64': (archive.name, 'linux', 'x64')},
+                       {'linux-x86_64': sha(archive.read_bytes())}))
+        return
     out = assemble("0.10.11", args.assets, args.output, ARCHIVES, ARCHIVE_SHA256)
     print(f'{out}\n{sha(out.read_bytes())}  {out.name}')
 
@@ -80,10 +89,12 @@ def assemble(version, assets, output, archives, archive_digests):
             raise ValueError(f'{key} native addon is empty or duplicated')
         addon_routes[f'{platform}-{arch}'] = addon
     base = {name: value[1] for name, value in primary.items()}
-    node = base[NODE].decode('utf-8')
-    if node.count(LOAD) != 1:
-        raise ValueError('expected unique native-addon require seam')
-    base[NODE] = node.replace(LOAD, 'addon = require2("./native-addon.cjs");').encode()
+    # The package root and the loader-contract validator are separate bundles; each loads the addon once.
+    native_bundles = [name for name, data in base.items() if name.endswith('.js') and LOAD.encode() in data]
+    if not native_bundles or any(base[name].count(LOAD.encode()) != 1 for name in native_bundles):
+        raise ValueError('expected one native-addon require seam in each native bundle')
+    for name in native_bundles:
+        base[name] = base[name].replace(LOAD.encode(), SELECT.encode())
     selector = ["'use strict';", "const platform = process.platform + '-' + process.arch;", "switch (platform) {"]
     for route, addon in sorted(addon_routes.items()):
         filename = f'umf_core_node-{route}.node'
@@ -101,7 +112,8 @@ def assemble(version, assets, output, archives, archive_digests):
     for route, addon in addon_routes.items():
         runtime_manifest['assets'][f'dist/umf_core_node-{route}.node'] = sha(addon)
     runtime_manifest['assets']['dist/native-addon.cjs'] = sha(base['package/dist/native-addon.cjs'])
-    runtime_manifest['assets'][NODE.removeprefix('package/')] = sha(base[NODE])
+    for name in native_bundles:
+        runtime_manifest['assets'][name.removeprefix('package/')] = sha(base[name])
     base[RUST_MANIFEST] = (json.dumps(runtime_manifest, indent=2) + '\n').encode()
     metadata = json.loads(base[PKG])
     metadata['name'] = '@documentdrivendx/umf-core'
@@ -156,7 +168,8 @@ def verify(path, expected, version, route_count):
         raise ValueError('license/repository metadata mismatch')
     if actual['package/dist/native-addon.cjs'][1].count(b'require(') != route_count:
         raise ValueError('selector route count mismatch')
-    node = actual[NODE][1].decode()
-    if LOAD in node or 'require2("./native-addon.cjs")' not in node: raise ValueError('Node entry seam mismatch')
+    bundles = [data for name, (_, data) in actual.items() if name.endswith('.js')]
+    if any(b'"./umf_core_node.node"' in data for data in bundles) or not any(SELECT.encode() in data for data in bundles):
+        raise ValueError('Node entry seam mismatch')
 
 if __name__ == '__main__': main()
