@@ -296,7 +296,7 @@ and uncertain write outcome, without returning raw database diagnostics.
 ### Binding, output and installed authority
 
 Deployment configuration is trusted host input:
-`{module,schema,ownerRole,personRole,batchRole,groupRoles,independentExtensions?}`. The selected module owns every generated table in the bundle. Native schema and role names
+`{module,schema,ownerRole,personRole,batchRole,groupRoles,independentExtensions?,toleratedFunctions?}`. The selected module owns every generated table in the bundle. Native schema and role names
 are not supplied by generated wire calls. The owner is a separate non-login
 install role. Runtime roles MUST NOT own plugin tables or have superuser,
 BYPASSRLS, CREATEROLE, database/schema creation or access to another plugin's
@@ -319,6 +319,83 @@ assertion that the extension's payloads change no generated table, column,
 constraint, index, policy or grant. It is part of the retained configuration
 and its digest, so verification recompiles under the same assertion. Array/set
 item Fields still refuse every extension.
+
+**Tolerated platform functions.** The native privilege check
+(`verify_native_privileges`, the correspondence probe and the migration-phase
+boundary check) refuses `external-authority-present` when the owner, person or
+batch role can `EXECUTE` any function outside `pg_*`, `information_schema`. On
+managed PostgreSQL that is true of the platform's own PUBLIC-executable
+helpers (Databricks Lakebase: `public.grant_all_on_new_sequences()`,
+`public.grant_select_on_new_objects()`, `public.grant_usage_on_new_schema()`;
+event-trigger functions owned by the platform that grant on newly created
+objects to platform roles). The operator may accept exactly those functions with
+`toleratedFunctions: ["public.grant_all_on_new_sequences()", ...]`:
+
+- Each entry is the exact canonical `regprocedure` text, `schema.function(argument types)`,
+  of one function, at most 512 characters. Identifiers PostgreSQL prints
+  unquoted are lower-case `[a-z_][a-z0-9_]*`; any other identifier is
+  double-quoted with `""` for an embedded quote (so `"review(test"."Odd.Name"()`
+  is valid). There are no wildcards, patterns, schema-wide entries or name-only
+  entries, so a new overload is never tolerated by accident. The array, when
+  present, is non-empty (an explicit empty list is refused, never read as
+  absent), has at most 64 entries and is strictly ascending, so one set has one
+  digest. The compiler, the JSON Schema (`deployment.schema.json`) and the
+  compiler-free Python checks agree on this grammar, the length (characters,
+  not bytes) and the empty list; the schema cannot express the ordering or the
+  install/system-schema exclusion, which the compiler enforces. It is never
+  defaulted: an absent member tolerates nothing.
+- PostgreSQL prints a function visible on the `search_path` without its schema,
+  so the comparison is made only under `search_path=pg_catalog`. Every entry
+  point already refuses with `install-authority-required` (or the head-state
+  refusal) unless the effective schema list is exactly `pg_catalog`.
+- The list is part of the retained configuration and its `configurationDigest`
+  and `bundleDigest`. Changing it is a different installation, and
+  verification recompiles under the same list.
+- It applies only to the `EXECUTE`-on-function clause. Table, column, sequence,
+  schema-creation, schema ACL, foreign server, FDW, large-object and
+  database-`CREATE` authority, and every function not named, remain refused.
+- A named function is tolerated only when, in the same statement that decides
+  whether the role has external authority, all of the following hold. The rule
+  states what is allowed; a function of any other kind is refused.
+  - It is an ordinary function that returns `event_trigger`.
+  - It is written in `plpgsql`, whose handler refuses to run such a function
+    except as an event trigger. No other language is allowed, including ones
+    that may behave the same way.
+  - Its function settings are empty or `search_path` alone.
+  - `PUBLIC` holds `EXECUTE`, and no ACL entry other than `PUBLIC` reaches any
+    configured role, directly or through any role membership.
+  - No configured role owns it or is a member of its owner.
+
+  It may be `SECURITY INVOKER` or `SECURITY DEFINER`. The exemption and the
+  exclusion use the same predicate, so they are decided on the same catalog rows.
+- Every entry is also re-proved on each check and refused with
+  `tolerated-function-invalid` (`phase-tolerated-function-invalid` in a
+  migration phase) rather than ignored when it does not name an existing
+  function in canonical form, lies in `pg_*`, `information_schema` or the install
+  schema, or fails any condition above. A function the install creates can
+  therefore never be tolerated, and a name that disappears, or whose function
+  no longer meets the conditions, fails the check instead of silently widening
+  it. This listing proof is a separate statement from the
+  per-role check, so it reports a stale name; it is not what keeps the exemption
+  sound.
+
+What the operator is trusting. The check does not pin the function body, or
+which role outside the configured roles and their memberships owns it. A later
+change to either is not detected, by the next check or any other, as long as the
+function still meets the conditions above. A check does refuse a later change to
+the return type, language, settings, kind, `EXECUTE` grants or a configured
+role's membership. A named function cannot be called directly, but it still runs
+on the DDL events the platform attached it to, including DDL the install issues,
+with its owner's rights if it is `SECURITY DEFINER`. UMF does not verify what it
+does; that judgment is the operator's. The check is a point-in-time proof inside
+the installation's transaction (READ COMMITTED), so administrators should
+coordinate function DDL on named functions with the installation.
+
+The rule is meant for the Lakebase helpers, which are expected to be `plpgsql`
+event-trigger functions; this has not been verified on a live Lakebase database.
+A helper in another language or with another setting stays refused. A function
+created by another UMF-based store is tolerated only if the operator names it
+and it meets the same conditions.
 
 The table lifecycle compiler validates module-level `umf.access` 0.1.0 against
 its shipped structural schema. Compilation of a selected module carrying that

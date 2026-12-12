@@ -37,6 +37,23 @@ test('emitted bundle satisfies its exact machine schema and unknown envelope fie
  for(const key of ['version','canonicalization','source','sourceDigest','configuration','configurationDigest','steps','expectedCatalog','bundleDigest','nativeQualified']){const changed:any=structuredClone(bundle);delete changed[key];expect(validate(changed)).toBe(false);}
 });
 
+test('a bundle carrying toleratedFunctions satisfies the machine schema, and the schema refuses what the compiler refuses',()=>{
+ const validator=createValidator();validator.addSchema(tableSchema);const validate=validator.compile(deploymentSchema);
+ const names=['public.grant_all_on_new_sequences()','public.grant_select_on_new_objects()','public.grant_usage_on_new_schema()'];
+ const bundle=compiled(source(),{...configuration,toleratedFunctions:names});
+ expect(bundle.configuration.toleratedFunctions).toEqual(names);expect(validate(bundle)).toBe(true);expect(bundle.configurationDigest).not.toBe(compiled().configurationDigest);
+ const withList=(list:unknown)=>({...structuredClone(bundle),configuration:{...structuredClone(bundle.configuration),toleratedFunctions:list}}) as any;
+ for(const bad of [[],Array.from({length:65},(_,i)=>`public.f${i}()`),['public.f()','public.f()'],['public.*()'],['public.f%()'],['public.f'],['.f()'],['f()'],[1],'public.f()',['public.f()\u0000'],['public.'+'x'.repeat(520)+'()']])expect(validate(withList(bad))).toBe(false);
+ expect(validate(withList(names))).toBe(true);
+ // Canonical PostgreSQL text: quoted identifiers may hold dots, parentheses and quotes; the limit is 512 characters, not bytes.
+ const odd=['"review(test"."Odd.Name"()','"a""b".f(integer)',`public.f("${'é'.repeat(512-'public.f("")'.length)}")`];
+ for(const name of odd){expect(validate(withList([name]))).toBe(true);expect(compile(source(),{...configuration,toleratedFunctions:[name]}).status).toBe('compiled');}
+ const tooLong=`public.f("${'é'.repeat(513-'public.f("")'.length)}")`;
+ expect(validate(withList([tooLong]))).toBe(false);expect(compile(source(),{...configuration,toleratedFunctions:[tooLong]}).status).toBe('blocked');
+ for(const bad of ['Public.f()','public.F()','public..f()','"".f()','public.f()x'])expect(validate(withList([bad]))).toBe(false);
+ for(const bad of [[],['public.*()'],['public.f'],['pg_catalog.f()'],[`${configuration.schema}.f()`],['public.z()','public.a()']])expect(compile(source(),{...configuration,toleratedFunctions:bad}).status).toBe('blocked');
+});
+
 test('configuration refuses shared/system schemas, principal collisions, unknowns and NUL',()=>{
  for(const config of [{...configuration,schema:'public'},{...configuration,schema:'pg_temp'},{...configuration,batchRole:configuration.personRole},{...configuration,groupRoles:{group:configuration.ownerRole}},{...configuration,unknown:true},{...configuration,ownerRole:'bad\0role'},{...configuration,schema:'é'.repeat(32)}])expect(compile(source(),config).status).toBe('blocked');
 });

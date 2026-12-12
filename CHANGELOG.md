@@ -6,6 +6,13 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Table deployment configuration accepts an explicit operator allow-list `toleratedFunctions`
+  (`CONTRACT-081`, refs #201): exact `schema.function(argument types)` names whose PUBLIC `EXECUTE` the native
+  privilege check accepts, so installs pass on platforms such as Databricks Lakebase that ship PUBLIC-executable
+  grant helpers. It is part of the configuration digest, applies only to the function clause, and every entry
+  must be a `plpgsql` function returning `event_trigger`, with no setting other than `search_path`, executable
+  through `PUBLIC` and not owned by or reaching a configured role (including through role membership), else
+  `tolerated-function-invalid`. The operator trusts the named function's body and owner.
 - Prepared PostgreSQL migrations (`CONTRACT-081`): `umf-migration-runtime` applies an approved
   `umf.prepared-table-migrations/2` artifact without the compiler. The runtime recomputes each plan
   digest and deployment bundle digest from the RFC8785 body, refuses `umf.prepared-table-migrations/1`,
