@@ -127,8 +127,9 @@ service. Initial references stay within one core 0.10.0 document.
 CONTRACT-001/040/041/049 own envelope, Record/Field/Key, relationships and values.
 CONTRACT-005 owns DDD independently. CONTRACT-056 owns the action surface; CONTRACT-057 owns the proposed first
 executable profile and protocol; SD-900,
-TD-900 and STP-900 own realization and verification. Cross-document action
-references await US-050 and a separate action extension revision.
+TD-900 and STP-900 own realization and verification. Initial action references
+remain document-local; cross-document references are not currently supported
+and require a separately selected design.
 
 ## Out of Scope
 
