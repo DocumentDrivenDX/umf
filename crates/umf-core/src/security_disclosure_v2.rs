@@ -5,12 +5,20 @@ use crate::{
     context::Context,
     engine::Engine,
     error::EngineError,
-    security_parameters::LiteralBudget,
+    security_parameters::{charge_typed_literal_budget, LiteralBudget},
     serialization::Format,
     value::{copy_json, Utf16, Value},
 };
 
 const LITERAL_LIMIT: usize = 100_000;
+const VALIDATION_WORK_LIMIT: usize = 4_000_000;
+const LITERAL_BUDGET_MESSAGE: &str =
+    "resource-exhausted: shared literal work/text exceeds100000 units";
+
+struct DisclosureLiteralBudget {
+    typed: LiteralBudget,
+    validation_remaining: usize,
+}
 
 fn get<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
     let Value::Object(fields) = value else {
@@ -176,18 +184,30 @@ fn find_field<'a>(
         if text_unit(get(doc, "id")) != Some(&d) {
             continue;
         }
-        for module in arr(get(doc, "modules")) {
-            ctx.charge_work(m.len(), Utf16::default())?;
-            if text_unit(get(module, "id")) != Some(&m) {
-                continue;
-            }
-            for field in arr(get(module, "elements")) {
-                ctx.charge_work(1usize.saturating_add(e.len()), Utf16::default())?;
-                if text_unit(get(field, "id")) == Some(&e)
-                    && txt(get(field, "kind")).as_deref() == Some("field")
-                {
-                    return Ok(Some((doc, field)));
-                }
+        if let Some(field) = find_document_field(doc, &m, &e, ctx)? {
+            return Ok(Some((doc, field)));
+        }
+    }
+    Ok(None)
+}
+
+fn find_document_field<'a>(
+    document: &'a Value,
+    module_id: &Utf16,
+    field_id: &Utf16,
+    ctx: &mut Context<'_>,
+) -> Result<Option<&'a Value>, EngineError> {
+    for module in arr(get(document, "modules")) {
+        ctx.charge_work(module_id.len(), Utf16::default())?;
+        if text_unit(get(module, "id")) != Some(module_id) {
+            continue;
+        }
+        for field in arr(get(module, "elements")) {
+            ctx.charge_work(1usize.saturating_add(field_id.len()), Utf16::default())?;
+            if text_unit(get(field, "id")) == Some(field_id)
+                && txt(get(field, "kind")).as_deref() == Some("field")
+            {
+                return Ok(Some(field));
             }
         }
     }
@@ -259,13 +279,16 @@ pub fn inspect_security_disclosure_v2(
     closure: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    let mut literal_budget = LiteralBudget::default();
+    let mut literal_budget = DisclosureLiteralBudget {
+        typed: LiteralBudget::default(),
+        validation_remaining: VALIDATION_WORK_LIMIT,
+    };
     let params =
         crate::security_parameters::validate_security_protection_parameters_candidate_with_budget(
             policy,
             catalog,
             closure,
-            &mut literal_budget,
+            &mut literal_budget.typed,
             ctx,
         )?;
     let source = match copy_json(input, ctx) {
@@ -697,7 +720,9 @@ pub fn inspect_security_disclosure_v2(
                                 &params,
                                 ds,
                                 "PROTECTION_LITERAL_BOUND",
-                                "resource-exhausted: shared literal work/text exceeds100000 units",
+                                &e.message
+                                    .to_utf8()
+                                    .unwrap_or_else(|_| LITERAL_BUDGET_MESSAGE.to_owned()),
                             ));
                         }
                         Ok(false) | Err(_) => {
@@ -844,7 +869,9 @@ pub fn inspect_security_disclosure_v2(
                                 &params,
                                 ds,
                                 "PROTECTION_LITERAL_BOUND",
-                                "resource-exhausted: shared literal work/text exceeds100000 units",
+                                &e.message
+                                    .to_utf8()
+                                    .unwrap_or_else(|_| LITERAL_BUDGET_MESSAGE.to_owned()),
                             ));
                         }
                         Ok(false) | Err(_) => {
@@ -890,59 +917,88 @@ fn profile_ok(field: &Value, profile: Option<&Value>) -> bool {
         && get(field, "allowedValues").is_none()
         && get(field, "default").is_none()
 }
-fn measure_literal(
+fn charge_cell_literal(
+    document: &Value,
+    field: &Value,
     value: &Value,
     budget: &mut LiteralBudget,
     ctx: &mut Context<'_>,
 ) -> Result<(), EngineError> {
-    let mut stack = vec![value];
-    while let Some(v) = stack.pop() {
-        budget.work = budget.work.saturating_add(1);
+    let mut nodes = vec![value];
+    while let Some(node) = nodes.pop() {
         ctx.charge_work(1, Utf16::default())?;
-        match v {
-            Value::String(x) => budget.text = budget.text.saturating_add(x.len()),
-            Value::Array(xs) => stack.extend(xs),
-            Value::Object(xs) => {
-                for (k, v) in xs {
-                    budget.text = budget.text.saturating_add(k.len());
-                    stack.push(v)
-                }
-            }
-            _ => {}
-        }
-        if budget.text > LITERAL_LIMIT || budget.work > LITERAL_LIMIT {
+        budget.work = budget.work.saturating_add(1);
+        if budget.work > LITERAL_LIMIT {
             return Err(EngineError::new(
                 "PROTECTION_LITERAL_BOUND",
                 Utf16::default(),
-                "resource-exhausted: shared literal work/text exceeds100000 units",
+                LITERAL_BUDGET_MESSAGE,
             ));
+        }
+        match node {
+            Value::Array(items) => nodes.extend(items),
+            Value::Object(entries) => nodes.extend(entries.iter().map(|(_, value)| value)),
+            _ => {}
+        }
+    }
+
+    let mut literals = vec![(field, value)];
+    while let Some((field, value)) = literals.pop() {
+        charge_typed_literal_budget(field, value, budget, "")?;
+        let items = match txt(get(field, "cardinality")).as_deref() {
+            Some("array" | "set") => get(value, "array"),
+            Some("map") => get(value, "map"),
+            _ => None,
+        };
+        let Some(items) = items else {
+            continue;
+        };
+        let Some(reference) = get(field, "itemType") else {
+            continue;
+        };
+        let (Some(module), Some(element)) = (
+            text_unit(get(reference, "module")),
+            text_unit(get(reference, "element")),
+        ) else {
+            continue;
+        };
+        let Some(item_field) = find_document_field(document, module, element, ctx)? else {
+            continue;
+        };
+        match items {
+            Value::Array(items) => literals.extend(items.iter().map(|value| (item_field, value))),
+            Value::Object(entries) => {
+                literals.extend(entries.iter().map(|(_, value)| (item_field, value)));
+            }
+            _ => {}
         }
     }
     Ok(())
 }
+
 fn literal(
     doc: &Value,
     field: &Value,
     input: &Value,
     profile: Option<&Value>,
     engine: &Engine,
-    budget: &mut LiteralBudget,
+    budget: &mut DisclosureLiteralBudget,
     ctx: &mut Context<'_>,
 ) -> Result<bool, EngineError> {
-    measure_literal(input, budget, ctx)?;
     if crate::serialization::stringify_compact_metered(input, ctx)?.len() > 4096 {
         return Ok(false);
     }
     if profile.is_none() {
-        // Literal validation charges coefficient expansion before allocation, even
-        // for short tokens and values within a container field.
+        // Core validation has a separate work ceiling.
         let before = ctx.charged_work();
-        let result = ctx.with_protection_work_limit(LITERAL_LIMIT - budget.work, |ctx| {
+        let result = ctx.with_protection_work_limit(budget.validation_remaining, |ctx| {
+            charge_cell_literal(doc, field, input, &mut budget.typed, ctx)?;
             engine.check_schema_literal_public(doc, field, input, ctx)
         });
-        budget.work += (ctx.charged_work() - before) as usize;
+        budget.validation_remaining -= (ctx.charged_work() - before) as usize;
         return result.map(|()| true);
     }
+    charge_cell_literal(doc, field, input, &mut budget.typed, ctx)?;
     if !profile_ok(field, profile) {
         return Ok(false);
     }
