@@ -89,3 +89,14 @@ test('container items use their own typed literal budget charges',()=>{
  f.batch.rows[0][0].value.array[0].integerToken='1e1000000';
  expect(refused(f).diagnostics.some(d=>d.code==='PROTECTION_LITERAL_BOUND')).toBe(true);
 });
+test('full array batches fit with item fields late in the model',()=>{
+ const f=fixture(),elements=f.closure.documents[0]!.document.modules[0]!.elements,input=elements[0]!;
+ const itemId='disclosure-array-element';
+ delete (input as Partial<typeof input>).scalarType;
+ Object.assign(input,{cardinality:'array',itemType:{module:'m',element:itemId}});
+ const item={...elements[2]!,id:itemId};
+ elements.push(...Array.from({length:500},(_,i)=>({...item,id:`field-${i}`})),item);
+ const value={array:[{integerToken:'1'}]};
+ f.batch.rows=Array.from({length:4096},()=>[{disposition:'original',value}]);
+ const r=run(f);expect(r.status).toBe('validated-disclosure');expect(r.batch?.rows).toHaveLength(4096);
+});
