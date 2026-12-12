@@ -665,13 +665,14 @@ impl CodegenResourcesHandle {
     }
 }
 
-use umf_core::serialization::Format;
 use umf_core::{
-    copy_json, Capabilities, Context, Diagnostic, Engine, EngineError, Registry, ResourceProfile,
-    ResourceSet, Severity, Utf16, Value,
+    copy_json, engine::WireRegistry, serialization::Format, Capabilities, Context, Diagnostic,
+    Engine, EngineError, Registry, ResourceProfile, ResourceSet, Severity, Utf16, Value,
 };
 pub use umf_tagged_wire::{decode, encode, transport_context};
-use umf_tagged_wire::{encode_owned, units_wire_size, wire_size, write_units, write_wire};
+use umf_tagged_wire::{
+    decode_with_member_bytes, encode_owned, units_wire_size, wire_size, write_units, write_wire,
+};
 
 const HOST_CALLBACK_WIRE_LIMIT: usize = 32 * 1024 * 1024;
 
@@ -2815,7 +2816,7 @@ fn execute_codegen_host_read_v3_inner(
 // package metadata. Unknown identities refuse; no dynamic loading or I/O.
 struct NativeCapabilities<'a> {
     inner: &'a mut dyn Capabilities,
-    tokens: BTreeSet<u64>,
+    tokens: &'a BTreeSet<u64>,
     core: Value,
 }
 impl Capabilities for NativeCapabilities<'_> {
@@ -2873,6 +2874,22 @@ impl Capabilities for NativeCapabilities<'_> {
     }
 }
 
+#[cfg(test)]
+std::thread_local! {
+    // Each successful registration below compiles one extension schema.
+    static WIRE_SCHEMA_COMPILATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn has_dynamic_anchor(value: &Value) -> bool {
+    match value {
+        Value::Object(fields) => fields.iter().any(|(key, value)| {
+            field_name_equals(key, "$dynamicAnchor") || has_dynamic_anchor(value)
+        }),
+        Value::Array(items) => items.iter().any(has_dynamic_anchor),
+        _ => false,
+    }
+}
+
 fn execute_request_inner(
     wire_json: &str,
     capabilities: &mut dyn Capabilities,
@@ -2885,8 +2902,10 @@ fn execute_request_inner(
     // members around independently bounded catalog resources and an ordinary
     // document. Its limits must not narrow either semantic admission profile.
     let mut operation_context = if controlled { Context::ordinary().with_host_control(control) } else { Context::ordinary_construction() };
-    let mut request =
-        operation_context.with_tagged_transport_limit(|ctx| decode(wire_json, ctx))?;
+    let registry_member = (!controlled && retained_engine.is_some()).then_some("registry");
+    let (mut request, registry_bytes) = operation_context.with_tagged_transport_limit(|ctx| {
+        decode_with_member_bytes(wire_json, registry_member, ctx)
+    })?;
     let op = field(&request, "op")
         .and_then(as_utf16)
         .and_then(|v| v.to_utf8().ok())
@@ -3046,14 +3065,19 @@ fn execute_request_inner(
     }
     let mut resources = supplied_resources.unwrap_or_else(|| Value::Object(Vec::new()));
     let registry_value = take_field(&mut request, "registry");
-    let mut native_tokens = BTreeSet::new();
+    // Four entries with keys capped at 256 KiB cover the usual package sets.
+    // Empty registries and large one-off catalogues use ordinary admission.
+    let cache_key = registry_bytes.filter(|bytes| {
+        bytes.len() <= 256 * 1024
+            && matches!(&registry_value, Some(Value::Array(items)) if !items.is_empty())
+    });
     let prior_work = operation_context.charged_work();
     let prior_constraint_steps = operation_context.constraint_steps();
     drop(operation_context);
     let mut operation = if controlled { Context::ordinary().with_host_control(control) } else { Context::ordinary_construction() };
     operation.carry_transport_usage(prior_work, prior_constraint_steps);
     let mut owned_engine: Option<Engine> = None;
-    let registry = operation.with_catalog_value_limit(|catalog| {
+    let admitted = operation.with_catalog_value_limit(|catalog| {
         let resource = |resources: &mut Value, name: &str| {
             take_field(resources, name).ok_or_else(|| {
                 EngineError::new(
@@ -3079,6 +3103,22 @@ fn execute_request_inner(
             .or(owned_engine.as_ref())
             .expect("engine selected");
 
+        if let Some(key) = cache_key {
+            if let Some(hit) = engine.cached_wire_registry(key) {
+                if catalog
+                    .charged_work()
+                    .checked_add(hit.admission_work)
+                    .is_some()
+                {
+                    catalog.charge_work_u64(hit.admission_work, Utf16::default())?;
+                    return Ok(hit);
+                }
+            }
+        }
+        let before_work = catalog.charged_work();
+        let before_steps = catalog.constraint_steps();
+        let mut cacheable = cache_key.is_some();
+        let mut native_tokens = BTreeSet::new();
         let mut registry = engine.registry(catalog)?;
         if let Some(Value::Array(extensions)) = registry_value {
             let mut schema_resources = engine.schema_resources_with_context(catalog)?;
@@ -3109,6 +3149,16 @@ fn execute_request_inner(
                         }
                     }
                 }
+            }
+            // The fallback dynamic-anchor memo is keyed by resource address
+            // and can retain the first path used to enter that resource. Keep
+            // registries with such anchors on the per-call admission path.
+            if cacheable {
+                cacheable = !extensions.iter().any(has_dynamic_anchor)
+                    && !schema_resources
+                        .entries
+                        .iter()
+                        .any(|(_, schema)| has_dynamic_anchor(schema));
             }
             for (index, mut extension) in extensions.into_iter().enumerate() {
                 if let Some(manifest) = take_field(&mut extension, "manifest") {
@@ -3171,6 +3221,8 @@ fn execute_request_inner(
                             catalog,
                         )?;
                     }
+                    #[cfg(test)]
+                    WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(count.get() + 1));
                     continue;
                 }
                 let id = take_field(&mut extension, "id")
@@ -3216,16 +3268,29 @@ fn execute_request_inner(
                     &schema_resources,
                     catalog,
                 )?;
+                #[cfg(test)]
+                WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(count.get() + 1));
             }
         }
-        Ok::<_, EngineError>(registry)
+        let admitted = Arc::new(WireRegistry {
+            registry,
+            native_tokens,
+            admission_work: catalog.charged_work() - before_work,
+        });
+        if let Some(key) =
+            cache_key.filter(|_| cacheable && catalog.constraint_steps() == before_steps)
+        {
+            engine.cache_wire_registry(key, &admitted);
+        }
+        Ok::<_, EngineError>(admitted)
     })?;
+    let registry = &admitted.registry;
     let engine = retained_engine
         .or(owned_engine.as_ref())
         .expect("engine selected");
     let mut native_capabilities = NativeCapabilities {
         inner: capabilities,
-        tokens: native_tokens,
+        tokens: &admitted.native_tokens,
         core: engine.core_version().cloned().unwrap_or(Value::Null),
     };
     let capabilities: &mut dyn Capabilities = &mut native_capabilities;
@@ -3312,7 +3377,7 @@ fn execute_request_inner(
                 &op,
                 &request,
                 &engine,
-                &registry,
+                registry,
                 capabilities,
                 &mut operation,
                 &mut editor,
@@ -3383,7 +3448,7 @@ fn execute_request_inner(
             "inspect-kinds" => engine.inspect_extension_kinds(
                 field(&request, "document")
                     .ok_or_else(|| fail("REQUEST", "Document is required"))?,
-                &registry,
+                registry,
                 capabilities,
                 &mut operation,
             )?,
@@ -3392,7 +3457,7 @@ fn execute_request_inner(
                     .ok_or_else(|| fail("REQUEST", "Document is required"))?;
                 validation_value(engine.validate_document(
                     document,
-                    &registry,
+                    registry,
                     capabilities,
                     &mut operation,
                 )?)
@@ -3405,7 +3470,7 @@ fn execute_request_inner(
                     source.units(),
                     format_field(&request)?,
                     &engine,
-                    &registry,
+                    registry,
                     capabilities,
                     &mut operation,
                 )?;
@@ -3418,7 +3483,7 @@ fn execute_request_inner(
                     document,
                     format_field(&request)?,
                     &engine,
-                    &registry,
+                    registry,
                     capabilities,
                     &mut operation,
                 )?;
@@ -5008,6 +5073,90 @@ mod tests {
             envelope["code"], "REQUEST",
             "closed Record Type request still requires its explicit witness shape"
         );
+    }
+
+    #[test]
+    fn retained_registry_compiles_once_per_exact_revision() {
+        let catalog = &mut Context::catalog();
+        let resources = ResourceSet::new(
+            parse_wire_source(include_str!("../../../spec/core/schema.json"), catalog),
+            parse_wire_source(
+                include_str!("../../../spec/core/semantic-type-reference.schema.json"),
+                catalog,
+            ),
+            parse_wire_source(
+                include_str!("../../../spec/core/extension-package.schema.json"),
+                catalog,
+            ),
+            parse_wire_source(
+                include_str!("../../../spec/metamodel/generated/core-constraints.json"),
+                catalog,
+            ),
+            parse_wire_source(
+                include_str!("../../../spec/metamodel/generated/domain-policy.json"),
+                catalog,
+            ),
+        );
+        let engine = Engine::new(resources, catalog).unwrap();
+        let request = |schema_type, payload| {
+            let document = parse_wire_source(
+                &format!(
+                    r#"{{"umf":"0.10.0","id":"wire-cache","vocabularies":{{"ext":{{"version":"1.0.0"}}}},"modules":[],"extensions":{{"ext":{payload}}}}}"#
+                ),
+                &mut Context::ordinary(),
+            );
+            let registry = Value::Array(vec![object(vec![
+                ("id", Value::string_utf8("ext")),
+                ("version", Value::string_utf8("1.0.0")),
+                ("scope", Value::string_utf8("document")),
+                (
+                    "schema",
+                    object(vec![("type", Value::string_utf8(schema_type))]),
+                ),
+            ])]);
+            comparison_request(vec![
+                ("op", Value::string_utf8("validate")),
+                ("document", document),
+                ("registry", registry),
+            ])
+        };
+        let original = request("object", "{}");
+        let invalid_document = request("object", "42");
+        let changed = request("string", "{}");
+
+        WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(0));
+        for (request, valid, compilations) in [
+            (&original, true, 1),
+            (&invalid_document, false, 1),
+            (&original, true, 1),
+            (&changed, false, 2),
+            (&original, true, 2),
+            (&changed, false, 2),
+        ] {
+            let response = execute_request_with_engine(
+                request,
+                ResourceProfile::Cooperative,
+                &mut NumericNoCapabilities,
+                Some(&engine),
+            );
+            let envelope: serde_json::Value = serde_json::from_str(&response).unwrap();
+            assert_eq!(envelope["status"], "ok", "{envelope}");
+            let result =
+                decode(envelope["wire"].as_str().unwrap(), &mut Context::ordinary()).unwrap();
+            assert_eq!(field(&result, "valid"), Some(&Value::Bool(valid)));
+            WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), compilations));
+        }
+
+        let response = execute_request_with_engine_and_control(
+            &original,
+            ResourceProfile::Cooperative,
+            &mut NumericNoCapabilities,
+            &mut |_| Ok(()),
+            Some(&engine),
+        );
+        let envelope: serde_json::Value = serde_json::from_str(&response).unwrap();
+        assert_eq!(envelope["status"], "ok", "{envelope}");
+        WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), 3));
     }
 
     #[test]
