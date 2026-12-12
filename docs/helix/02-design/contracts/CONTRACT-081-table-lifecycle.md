@@ -332,9 +332,12 @@ objects to platform roles). The operator may accept exactly those functions with
 `toleratedFunctions: ["public.grant_all_on_new_sequences()", ...]`:
 
 - Each entry is the exact canonical `regprocedure` text, `schema.function(argument types)`,
-  of one function. There are no wildcards, patterns, schema-wide entries or
+  of one function, spelled as PostgreSQL prints it with only `pg_catalog` on the
+  search path: the schema and every non-`pg_catalog` argument type are always
+  qualified (`public.f(public.kind[],integer)`). The match is built from the
+  catalog, so it does not depend on the caller's `search_path`. There are no wildcards, patterns, schema-wide entries or
   name-only entries, so a new overload is never tolerated by accident. The array
-  is non-empty, has at most64 entries and is strictly ascending, so one set has
+  is non-empty, has at most 64 entries and is strictly ascending, so one set has
   one digest. It is never defaulted: an absent member tolerates nothing.
 - The list is part of the retained configuration and its `configurationDigest`
   and `bundleDigest`. Changing it is a different installation, and

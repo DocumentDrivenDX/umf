@@ -98,7 +98,7 @@ def _bundle(world, tolerated):
     return result["bundle"]
 
 
-def _attempt(admin, world, tolerated, *, before=()):
+def _attempt(admin, world, tolerated, *, before=(), search_path="pg_catalog"):
     """Install the bundle's steps as the owner, run the check, always roll back."""
     bundle = _bundle(world, tolerated)
     cfg = bundle["configuration"]
@@ -107,7 +107,7 @@ def _attempt(admin, world, tolerated, *, before=()):
             admin.execute(sql.SQL(statement).format(
                 **{k: sql.Identifier(v) for k, v in cfg.items() if isinstance(v, str)}))
         admin.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(cfg["ownerRole"])))
-        admin.execute("SET LOCAL search_path=pg_catalog")
+        admin.execute(sql.SQL("SET LOCAL search_path={}").format(sql.SQL(search_path)))
         for step in bundle["steps"]:
             admin.execute(step["sql"])
         try:
@@ -178,3 +178,10 @@ def test_a_function_owned_by_an_install_role_cannot_be_tolerated(admin, world):
            "ALTER FUNCTION public.install_owned() OWNER TO {ownerRole}"]
     listed = sorted([*LAKEBASE, "public.install_owned()"])
     assert _attempt(admin, world, listed, before=own)[1] == "tolerated-function-invalid"
+
+
+@pytest.mark.parametrize("search_path", ['"$user", public', "public, pg_catalog"])
+def test_a_search_path_other_than_pg_catalog_is_refused_before_any_name_is_compared(admin, world, search_path):
+    """The name match uses regprocedure::text, which drops `public.` when public is on the path.
+    That is only sound because the install boundary insists on search_path=pg_catalog first."""
+    assert _attempt(admin, world, LAKEBASE, search_path=search_path)[1] == "install-authority-required"
