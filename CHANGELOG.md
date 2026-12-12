@@ -48,6 +48,8 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## [0.10.16] - 2026-12-08
 
+`umf-v0.10.16` was tagged on 2026-12-08 but its release run failed and it was never published; these changes first shipped in 0.10.17.
+
 - Transactional actions v2, bounded set effects, and transactional `emit` (#199, refs #198): added proposed
   contracts `CONTRACT-911` (`umf.actions.tx/2`), `CONTRACT-912` (`umf.actions.sets/1`), and `CONTRACT-913`
   (`umf.actions.emit/1`); additive Draft 2020-12 schemas under `spec/extensions/actions/` (`tx-v2`, `sets`,
