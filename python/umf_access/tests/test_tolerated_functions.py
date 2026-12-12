@@ -2,6 +2,8 @@
 """Operator-named tolerated platform functions, with fake catalogs (CONTRACT-081, #201)."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from umf_access.lifecycle import privileges
@@ -22,7 +24,9 @@ def test_absent_list_tolerates_nothing():
 
 
 @pytest.mark.parametrize("bad", [[NAMES[1], NAMES[0]], [NAMES[0], NAMES[0]], [1], "public.f()", ["a"] * 65,
-                                 [], [""], ["public.f(" + "x" * 512 + ")"]])
+                                 [], [""], ["public.f(" + "x" * 512 + ")"],
+                                 ["public.f"], ["f()"], ["Public.f()"], ["public..f()"], ['"".f()'], ["public.*()"],
+                                 ["public.f%()"], ["public.f()\n"], ["public.f()x"]])
 def test_malformed_lists_are_refused(bad):
     with pytest.raises(CatalogError, match="tolerated-function-invalid"):
         privileges._tolerated_functions(configuration(toleratedFunctions=bad))
@@ -111,7 +115,16 @@ def test_a_name_of_512_characters_is_accepted_and_the_limit_counts_characters():
 
 
 def test_the_exemption_and_the_check_that_every_name_qualifies_share_one_predicate():
-    for fragment in ("p.prokind='f'", "p.prosecdef", "event_trigger", "pg_has_role(r.oid,p.proowner,'MEMBER')",
+    for fragment in ("p.prokind='f'", "event_trigger", "lanname='plpgsql'", "p.proconfig", "pg_has_role(r.oid,p.proowner,'MEMBER')",
                      "pg_has_role(r.oid,x.grantee,'MEMBER')", "x.grantee=0"):
         assert fragment in privileges._TOLERABLE
     assert privileges._TOLERABLE in privileges._EXTERNAL and privileges._TOLERABLE in privileges._TOLERATED
+
+
+def test_quoted_identifiers_are_accepted_and_the_executor_carries_the_same_name_check():
+    odd = ['"a""b".f(integer)', '"review(test"."Odd.Name"()']
+    assert privileges._tolerated_functions(configuration(toleratedFunctions=sorted(odd))) == sorted(odd)
+    packages = Path(__file__).resolve().parents[2]
+    ours = packages / "umf_access/src/umf_access/lifecycle/tolerated_names.py"
+    copy = packages / "umf_access_generated_executor/src/umf_access_generated_executor/_tolerated_names.py"
+    assert ours.read_bytes() == copy.read_bytes()
