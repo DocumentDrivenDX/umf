@@ -685,13 +685,22 @@ pub fn inspect_security_disclosure_v2(
                     ) {
                         Ok(true) => {}
                         Ok(false) => {
+                            if literal_units > 100_000 || literal_visits > 100_000 {
+                                return Ok(fail(
+                                    source,
+                                    &params,
+                                    ds,
+                                    "PROTECTION_LITERAL_BOUND",
+                                    "resource-exhausted: shared literal text exceeds100000 units",
+                                ));
+                            }
                             return Ok(fail(
                                 source,
                                 &params,
                                 ds,
                                 "SECURITY_DISCLOSURE_V2",
                                 "Original literal violates exact Field/profile",
-                            ))
+                            ));
                         }
                         Err(e) if e.is_control_failure() => return Err(e),
                         Err(_) => {
@@ -833,13 +842,22 @@ pub fn inspect_security_disclosure_v2(
                     ) {
                         Ok(true) => {}
                         Ok(false) => {
+                            if literal_units > 100_000 || literal_visits > 100_000 {
+                                return Ok(fail(
+                                    source,
+                                    &params,
+                                    ds,
+                                    "PROTECTION_LITERAL_BOUND",
+                                    "resource-exhausted: shared literal text exceeds100000 units",
+                                ));
+                            }
                             return Ok(fail(
                                 source,
                                 &params,
                                 ds,
                                 "SECURITY_DISCLOSURE_V2",
                                 "Transformed literal violates exact Field/profile",
-                            ))
+                            ));
                         }
                         Err(e) if e.is_control_failure() => return Err(e),
                         Err(_) => {
@@ -906,7 +924,7 @@ fn measure_literal(
             }
             _ => {}
         }
-        if *units > 4_000_000 {
+        if *units > 100_000 || *visits > 100_000 {
             return Ok(false);
         }
     }

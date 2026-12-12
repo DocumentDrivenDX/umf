@@ -7,7 +7,7 @@ use crate::{
     registry::Registry,
     schema::{CompiledSchema, SchemaResources},
     serialization::{self, Format},
-    value::{Utf16, Value, copy_json},
+    value::{copy_json, Utf16, Value},
 };
 use std::{cmp::Ordering, sync::OnceLock};
 
@@ -60,7 +60,8 @@ fn policy_schema() -> Result<&'static CompiledSchema, EngineError> {
             })?;
             CompiledSchema::compile_consumer(schema, &SchemaResources::default(), false, &mut ctx)
         })
-        .as_ref().map_err(Clone::clone)
+        .as_ref()
+        .map_err(Clone::clone)
 }
 fn ontology_schema() -> Result<&'static CompiledSchema, EngineError> {
     static SCHEMA: OnceLock<Result<CompiledSchema, EngineError>> = OnceLock::new();
@@ -73,7 +74,8 @@ fn ontology_schema() -> Result<&'static CompiledSchema, EngineError> {
             )?;
             CompiledSchema::compile_consumer(&schema, &SchemaResources::default(), false, &mut ctx)
         })
-        .as_ref().map_err(Clone::clone)
+        .as_ref()
+        .map_err(Clone::clone)
 }
 fn diag(code: &str, path: &str, message: &str, severity: &str) -> Value {
     object(vec![
@@ -2844,14 +2846,25 @@ pub fn security_identity_transport_dependencies(
         select(assoc);
     }
     drop(select);
-    let current = selected.values().cloned().collect::<Vec<_>>();
-    for binding in current {
-        for endpoint in array(get(&binding, "endpoints")) {
-            if let Some(target) = get(endpoint, "target") {
-                if let (Some(key), Some(binding)) =
-                    (ref_key(target), find_binding(target, ontology))
-                {
-                    selected.entry(key).or_insert_with(|| binding.clone());
+    let mut visited = std::collections::BTreeSet::<RefKey>::new();
+    loop {
+        let pending = selected
+            .iter()
+            .filter(|(key, _)| !visited.contains(*key))
+            .map(|(key, binding)| (key.clone(), binding.clone()))
+            .collect::<Vec<_>>();
+        if pending.is_empty() {
+            break;
+        }
+        for (key, binding) in pending {
+            visited.insert(key);
+            for endpoint in array(get(&binding, "endpoints")) {
+                if let Some(target) = get(endpoint, "target") {
+                    if let (Some(key), Some(binding)) =
+                        (ref_key(target), find_binding(target, ontology))
+                    {
+                        selected.entry(key).or_insert_with(|| binding.clone());
+                    }
                 }
             }
         }

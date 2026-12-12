@@ -108,6 +108,7 @@ fn result(
 fn range_property_key(
     value: &Value,
     domains: &Value,
+    literal_budget: &mut crate::security_parameters::LiteralBudget,
     context: &mut Context<'_>,
 ) -> Result<String, EngineError> {
     let bucket = member(value, "bucket").ok_or_else(|| {
@@ -197,8 +198,19 @@ fn range_property_key(
             "resource-exhausted: requirement literal exceeds4096 UTF-16 units",
         ));
     }
+    crate::security_parameters::charge_typed_literal_budget(
+        field,
+        literal,
+        literal_budget,
+        "/use/required",
+    )?;
     let typed_identity =
         crate::security_parameters::typed_literal_identity(document, field, literal, context)?;
+    crate::security_parameters::charge_typed_identity_budget(
+        &typed_identity,
+        literal_budget,
+        "/use/required",
+    )?;
     let tuple = Value::Array(vec![
         Value::string_utf8("range"),
         Value::Number(document_index as f64),
@@ -277,11 +289,12 @@ fn canonical_property_key(value: &Value, context: &mut Context<'_>) -> Result<St
 fn property_key(
     value: &Value,
     domains: &Value,
+    literal_budget: &mut crate::security_parameters::LiteralBudget,
     context: &mut Context<'_>,
 ) -> Result<String, EngineError> {
     context.charge_work(1, Utf16::default())?;
     if member(value, "kind") == Some(&Value::string_utf8("range")) {
-        return range_property_key(value, domains, context);
+        return range_property_key(value, domains, literal_budget, context);
     }
     if let Value::String(property) = value {
         for allowed in [
@@ -313,13 +326,14 @@ fn property_key(
 fn authored_property_key(
     value: &Value,
     domains: &Value,
+    literal_budget: &mut crate::security_parameters::LiteralBudget,
     context: &mut Context<'_>,
 ) -> Result<String, EngineError> {
     if member(value, "kind") == Some(&Value::string_utf8("range")) {
         context.charge_work(1, Utf16::default())?;
-        return range_property_key(value, domains, context);
+        return range_property_key(value, domains, literal_budget, context);
     }
-    property_key(value, domains, context)
+    property_key(value, domains, literal_budget, context)
 }
 
 /// Compose source/domain/parameter admission with conditional property comparison.
@@ -330,12 +344,15 @@ pub fn inspect_security_protection_query_properties_candidate(
     use_input: &Value,
     context: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    let parameters = crate::security_parameters::validate_security_protection_parameters_candidate(
-        policy_input,
-        catalog_input,
-        closure_input,
-        context,
-    )?;
+    let mut literal_budget = crate::security_parameters::LiteralBudget::default();
+    let parameters =
+        crate::security_parameters::validate_security_protection_parameters_candidate_with_budget(
+            policy_input,
+            catalog_input,
+            closure_input,
+            &mut literal_budget,
+            context,
+        )?;
     let mut diagnostics = array(member(&parameters, "diagnostics"))
         .unwrap_or_default()
         .to_vec();
@@ -622,7 +639,7 @@ pub fn inspect_security_protection_query_properties_candidate(
     };
     let mut effective = Vec::<(String, Value)>::new();
     for property in &authored {
-        let key = match authored_property_key(property, &parameters, context) {
+        let key = match authored_property_key(property, &parameters, &mut literal_budget, context) {
             Ok(key) => key,
             Err(error) => {
                 if error.is_control_failure() {
@@ -650,7 +667,7 @@ pub fn inspect_security_protection_query_properties_candidate(
         }
     }
     for property in &implied {
-        let key = match property_key(property, &parameters, context) {
+        let key = match property_key(property, &parameters, &mut literal_budget, context) {
             Ok(key) => key,
             Err(error) => {
                 if error.is_control_failure() {
@@ -690,7 +707,7 @@ pub fn inspect_security_protection_query_properties_candidate(
                 Vec::new()
             })
     {
-        let key = match property_key(&property, &parameters, context) {
+        let key = match property_key(&property, &parameters, &mut literal_budget, context) {
             Ok(key) => key,
             Err(error) => {
                 if error.is_control_failure() {

@@ -7,7 +7,7 @@
 use crate::{
     context::Context,
     error::EngineError,
-    value::{Utf16, Value, copy_json},
+    value::{copy_json, Utf16, Value},
 };
 
 fn member<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
@@ -664,6 +664,8 @@ pub fn evaluate_security_protection_function_candidate(
             | "mask/partial"
             | "mask/fixed-length-redact"
             | "generalize/prefix-only"
+            | "generalize/range-bucket"
+            | "generalize/truncate-date"
     ) {
         fail(
             &mut diagnostics,
@@ -703,6 +705,76 @@ pub fn evaluate_security_protection_function_candidate(
             &output_domain,
             diagnostics,
         ));
+    }
+    if matches!(
+        operation.as_str(),
+        "mask/constant"
+            | "mask/null-out"
+            | "mask/partial"
+            | "mask/fixed-length-redact"
+            | "generalize/prefix-only"
+            | "generalize/range-bucket"
+            | "generalize/truncate-date"
+    ) {
+        let mut recipe_input = Value::Object(vec![
+            (Utf16::from("closure"), closure.clone()),
+            (Utf16::from("transform"), transform.clone()),
+            (Utf16::from("workLimit"), Value::Number(100_000.0)),
+            (Utf16::from("textLimit"), Value::Number(100_000.0)),
+        ]);
+        if evaluate {
+            if let Value::Object(members) = &mut recipe_input {
+                members.push((Utf16::from("value"), input.clone()));
+            }
+        }
+        let recipe = match crate::security_catalog_recipe::catalog_recipe(&recipe_input) {
+            Ok(recipe) => recipe,
+            Err(error) => {
+                diagnostics.push(error_diagnostic(&error));
+                return Ok(finish(
+                    "refused",
+                    &policy,
+                    &catalog,
+                    &closure,
+                    &selection,
+                    &input,
+                    &value,
+                    input_ref,
+                    output_ref,
+                    diagnostics,
+                ));
+            }
+        };
+        value = member(&recipe, "value").cloned().unwrap_or(Value::Null);
+        let value_profile = member(&recipe, "valueProfile")
+            .cloned()
+            .unwrap_or(Value::Null);
+        diagnostics.push(reference_warning());
+        let mut result = finish(
+            if evaluate {
+                "transformed"
+            } else {
+                "reference-ready"
+            },
+            &policy,
+            &catalog,
+            &closure,
+            &selection,
+            &input,
+            &value,
+            input_ref,
+            output_ref,
+            diagnostics,
+        );
+        if let Value::Object(fields) = &mut result {
+            if let Some((_, profile)) = fields
+                .iter_mut()
+                .find(|(name, _)| name == &Utf16::from("valueProfile"))
+            {
+                *profile = value_profile;
+            }
+        }
+        return Ok(result);
     }
     let Some((input_document, input_field)) = find_field(&closure, input_ref) else {
         fail(
@@ -1165,7 +1237,7 @@ fn disposition_field(disposition: &Value) -> &Value {
 
 #[cfg(test)]
 mod tests {
-    use super::{LiteralAdmissionError, bounded_literal};
+    use super::{bounded_literal, LiteralAdmissionError};
     use crate::{Context, Utf16, Value};
 
     #[test]
