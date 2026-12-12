@@ -30,6 +30,20 @@ test('incomplete states, mixed authority and changed authorization facts refuse'
     expect(run(f),mutation).toBe('indeterminate');
   }
 });
+// @covers US-057-AC7
+test('ownership grants cannot authorize an altered projection on a retained row',()=>{
+  const f=writeFixture();
+  for(const rule of f.policy.rules)rule.condition={op:'literal',value:true};
+  for(const state of [f.original,f.proposed]){
+    const coverage=state.cut.coverage.find(entry=>entry.type.elementId==='Ownership')!;
+    coverage.fields=coverage.fields.filter(field=>field.elementId!=='ownerId');
+  }
+  expect(run(f)).toBe('permit');
+  const owner=f.proposed.cut.facts.find(row=>row.type.elementId==='Ownership')!;
+  owner.fields=owner.fields.filter(entry=>entry.field.elementId!=='ownerId');
+  expect(run(f)).toBe('indeterminate');
+});
+
 // @covers US-057-AC1
 test('create and delete admit only their declared state shape',()=>{
   const f=writeFixture();

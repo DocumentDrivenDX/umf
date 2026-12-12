@@ -57,6 +57,7 @@ pub struct Context<'a> {
     limits: Limits,
     profile: ResourceProfile,
     charged_work: u64,
+    work_ceiling: Option<u64>,
     constraint_steps: usize,
     meter: Option<&'a mut WorkMeter<'a>>,
     host_control: Option<&'a mut WorkMeter<'a>>,
@@ -198,6 +199,7 @@ impl<'a> Context<'a> {
             limits,
             profile,
             charged_work: 0,
+            work_ceiling: None,
             constraint_steps: 0,
             meter: None,
             host_control: None,
@@ -424,6 +426,7 @@ impl<'a> Context<'a> {
             && self.schema_construction.is_some() && self.owned_core_operation.is_none()
             && self.evaluation_paths.is_none() && self.work_phase_observer.is_none()
             && self.constructor_root_observer.is_none() && self.meter.is_none()
+            && self.work_ceiling.is_none()
             && self.host_control.is_none() && self.cancellation.is_none()
             && self.fallible_cancellation.is_none() && self.clock.is_none()
             && self.fallible_clock.is_none() && self.deadline_ms.is_none()
@@ -433,7 +436,7 @@ impl<'a> Context<'a> {
     // evaluator path custody. Without a live control capability, individual
     // notifications cannot be observed; overflow still uses the original path.
     pub(crate) fn can_batch_work(&self) -> bool {
-        self.meter.is_none() && self.host_control.is_none()
+        self.work_ceiling.is_none() && self.meter.is_none() && self.host_control.is_none()
             && self.cancellation.is_none() && self.fallible_cancellation.is_none()
             && self.deadline_ms.is_none()
     }
@@ -450,6 +453,30 @@ impl<'a> Context<'a> {
         !self.full_branch_diagnostics && self.schema_construction.is_some() && self.owned_core_operation.is_none()
             && self.work_phase_observer.is_none() && self.constructor_root_observer.is_none()
             && self.can_batch_work()
+    }
+
+    pub(crate) fn with_protection_work_limit<T>(
+        &mut self,
+        remaining: usize,
+        operation: impl FnOnce(&mut Self) -> Result<T, EngineError>,
+    ) -> Result<T, EngineError> {
+        struct Scope<'ctx, 'cap> {
+            context: &'ctx mut Context<'cap>,
+            prior: Option<u64>,
+        }
+        impl Drop for Scope<'_, '_> {
+            fn drop(&mut self) {
+                self.context.work_ceiling = self.prior;
+            }
+        }
+        let prior = self.work_ceiling;
+        let ceiling = self.charged_work.saturating_add(remaining as u64);
+        self.work_ceiling = Some(prior.map_or(ceiling, |prior| prior.min(ceiling)));
+        let scope = Scope {
+            context: self,
+            prior,
+        };
+        operation(scope.context)
     }
 
     pub fn charged_work(&self) -> u64 {
@@ -531,6 +558,13 @@ impl<'a> Context<'a> {
         let Some(total) = self.charged_work.checked_add(amount) else {
             return Err(EngineError::new("LIMIT", path.take(), "Work counter overflow"));
         };
+        if self.work_ceiling.is_some_and(|ceiling| total > ceiling) {
+            return Err(EngineError::new(
+                "PROTECTION_LITERAL_BOUND",
+                path.take(),
+                "resource-exhausted: literal work budget exceeded",
+            ));
+        }
         self.charged_work = total;
         if self.meter.is_none()
             && self.host_control.is_none()

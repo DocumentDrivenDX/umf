@@ -13,8 +13,8 @@ use std::sync::OnceLock;
 const NULL_VALUE: Value = Value::Null;
 #[derive(Default)]
 pub(crate) struct LiteralBudget {
-    work: usize,
-    text: usize,
+    pub(crate) work: usize,
+    pub(crate) text: usize,
 }
 
 fn member<'a>(v: &'a Value, name: &str) -> Option<&'a Value> {
@@ -335,7 +335,8 @@ pub(crate) fn charge_typed_identity_budget(
     budget: &mut LiteralBudget,
     path: &str,
 ) -> Result<(), EngineError> {
-    if budget_step(budget, identity.len(), path).is_some() {
+    budget.text = budget.text.saturating_add(identity.len());
+    if budget.text > 100_000 {
         return Err(EngineError::new(
             "PROTECTION_LITERAL_BOUND",
             Utf16::from(path),
@@ -475,6 +476,7 @@ fn check_one(
                 Value::Number(transform_index as f64),
             ),
         ])),
+        Err(e) if e.is_control_failure() => Err(e),
         Err(e) => Ok(engine_diagnostic(&e.code, path, &e.path, &e.message)),
     }
 }
