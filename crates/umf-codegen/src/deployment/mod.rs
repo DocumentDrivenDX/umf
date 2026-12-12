@@ -658,9 +658,6 @@ fn parse_configuration(value: &Value, ctx: &mut Context<'_>) -> Result<Value, Re
     Ok(value)
 }
 
-/// Host-asserted extension identities whose payloads do not change generated
-/// DDL (CONTRACT-081). Each entry is an exact `{id,version}`; `umf.tables`
-/// itself and duplicate IDs refuse.
 /// Operator-named platform functions whose PUBLIC `EXECUTE` the native
 /// privilege check tolerates (CONTRACT-081). Entries are the exact canonical
 /// `pg_catalog.regprocedure` text of a function outside the install schema.
@@ -674,7 +671,7 @@ fn tolerated_functions(
     let Some(entries) = member(configuration, "toleratedFunctions") else {
         return Ok(Vec::new());
     };
-    let shape = "Expected a nonempty, strictly ascending array of at most64 exact schema.function(argument types) names";
+    let shape = "Expected a nonempty, strictly ascending array of at most 64 exact schema.function(argument types) names";
     let entries = array_items(entries)
         .filter(|entries| !entries.is_empty() && entries.len() <= 64)
         .ok_or_else(|| Refusal::unsupported(path, shape))?;
@@ -718,6 +715,9 @@ fn tolerated_functions(
     Ok(out)
 }
 
+/// Host-asserted extension identities whose payloads do not change generated
+/// DDL (CONTRACT-081). Each entry is an exact `{id,version}`; `umf.tables`
+/// itself and duplicate IDs refuse.
 fn independent_extensions(
     configuration: &Value,
     ctx: &mut Context<'_>,

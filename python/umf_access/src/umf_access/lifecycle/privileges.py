@@ -54,6 +54,10 @@ EXISTS(SELECT FROM pg_catalog.pg_largeobject_metadata l WHERE pg_catalog.has_lar
 # EXECUTE comes from PUBLIC, that no install role owns or holds a direct
 # grant on. A stale, misspelled or install-created name is refused, never
 # ignored, so the list cannot go stale silently.
+# The names are compared with `regprocedure::text`, which omits the schema of a
+# function visible on the search_path. That is safe only because every entry
+# point (`_installation`, `_installation_verified`, `_operation_head_steps`)
+# first requires `current_schemas(false) == ['pg_catalog']`; a test pins it.
 _TOLERATED = """WITH install_roles AS (SELECT oid FROM pg_catalog.pg_roles WHERE rolname=ANY(%s::pg_catalog.text[]))
 SELECT pg_catalog.count(*) FROM pg_catalog.unnest(%s::pg_catalog.text[]) AS t(name)
 JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure(t.name)::pg_catalog.oid
