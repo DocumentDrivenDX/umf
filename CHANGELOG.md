@@ -6,6 +6,14 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- The Node/Bun package runs on Windows again, on the WASM build it already ships (`ADR-006`). No settings are needed.
+  Checks are slower there, and `createPostgresqlSqlEngine` refuses with `WASM_CAPABILITY_UNAVAILABLE`. Linux and Apple
+  silicon Macs keep the native addon, and a broken addon there still fails. Intel Macs are no longer supported: the
+  package stops on load and says so.
+- Fixed `@documentdrivendx/umf-core/loader-contract`, which failed to load in Node and Bun on every platform because
+  the npm package still asked for an addon file name it does not contain.
+- The WASM build now reports Rust action and record-type errors as `UmfError`, as the native addon does, and `parseAccessTemporal`
+  returns an ordinary object.
 - Prepared PostgreSQL migrations (`CONTRACT-081`): `umf-migration-runtime` applies an approved
   `umf.prepared-table-migrations/2` artifact without the compiler. The runtime recomputes each plan
   digest and deployment bundle digest from the RFC8785 body, refuses `umf.prepared-table-migrations/1`,
