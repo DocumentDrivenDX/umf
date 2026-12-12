@@ -291,11 +291,11 @@ class MigrationPhaseTests(unittest.TestCase):
         observed_roles = []
 
         def one(_connection, query, parameters):
+            if 'has_database_privilege' in query:
+                return (False,)
             if 'pg_roles' in query:
                 return ({'old_owner': (1,), 'new_owner': (2,),
                          'person': (3,), 'batch': (4,)}[parameters[0]])
-            if 'has_database_privilege' in query:
-                return (False,)
             if 'pg_namespace' in query:
                 return (10 if parameters[0] == 'old_schema' else 20,)
             raise AssertionError(query)

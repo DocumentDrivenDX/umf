@@ -332,35 +332,65 @@ objects to platform roles). The operator may accept exactly those functions with
 `toleratedFunctions: ["public.grant_all_on_new_sequences()", ...]`:
 
 - Each entry is the exact canonical `regprocedure` text, `schema.function(argument types)`,
-  of one function, spelled as PostgreSQL prints it with only `pg_catalog` on the
-  search path: the schema and every non-`pg_catalog` argument type are always
-  qualified (`public.f(public.kind[],integer)`). The match is built from the
-  catalog, so it does not depend on the caller's `search_path`. There are no wildcards, patterns, schema-wide entries or
-  name-only entries, so a new overload is never tolerated by accident. The array
-  is non-empty, has at most 64 entries and is strictly ascending, so one set has
-  one digest. It is never defaulted: an absent member tolerates nothing.
+  of one function, at most 512 characters. Identifiers PostgreSQL prints
+  unquoted are lower-case `[a-z_][a-z0-9_]*`; any other identifier is
+  double-quoted with `""` for an embedded quote (so `"review(test"."Odd.Name"()`
+  is valid). There are no wildcards, patterns, schema-wide entries or name-only
+  entries, so a new overload is never tolerated by accident. The array, when
+  present, is non-empty (an explicit empty list is refused, never read as
+  absent), has at most 64 entries and is strictly ascending, so one set has one
+  digest. The compiler, the JSON Schema (`deployment.schema.json`) and the
+  compiler-free Python checks agree on this grammar, the length (characters,
+  not bytes) and the empty list; the schema cannot express the ordering or the
+  install/system-schema exclusion, which the compiler enforces. It is never
+  defaulted: an absent member tolerates nothing.
+- PostgreSQL prints a function visible on the `search_path` without its schema,
+  so the comparison is made only under `search_path=pg_catalog`. Every entry
+  point already refuses with `install-authority-required` (or the head-state
+  refusal) unless the effective schema list is exactly `pg_catalog`.
 - The list is part of the retained configuration and its `configurationDigest`
   and `bundleDigest`. Changing it is a different installation, and
   verification recompiles under the same list.
 - It applies only to the `EXECUTE`-on-function clause. Table, column, sequence,
   schema-creation, schema ACL, foreign server, FDW, large-object and
-  database-`CREATE` authority, and every function not named, including
-  `SECURITY DEFINER` ones, remain refused.
-- Every entry is re-proved on each check and refused with
+  database-`CREATE` authority, and every function not named, remain refused.
+- A named function is tolerated only when, in the same statement that decides
+  whether the role has external authority, all of the following hold:
+  it is an ordinary function (not an aggregate, window function or procedure);
+  it is `SECURITY INVOKER`, **or it returns `event_trigger`**, which PostgreSQL
+  cannot call as plain SQL (a callable `SECURITY DEFINER` function, which runs
+  as another role for any caller, is never tolerated); `PUBLIC` holds `EXECUTE`;
+  no ACL entry other than `PUBLIC` reaches any configured role, directly or
+  through any role membership; and no configured role owns it or is a member of
+  its owner. The exemption and the exclusion use the same predicate, so they are
+  decided on the same catalog rows.
+- Every entry is also re-proved on each check and refused with
   `tolerated-function-invalid` (`phase-tolerated-function-invalid` in a
   migration phase) rather than ignored when it does not name an existing
   function in canonical form, lies in `pg_*`, `information_schema` or the install
-  schema, is owned by an install role, grants `EXECUTE` directly to an install
-  role, or is not executable by `PUBLIC`. A function the install creates can
-  therefore never be tolerated, and a name that disappears or stops being PUBLIC
-  fails the check instead of silently widening it.
+  schema, or fails any condition above. A function the install creates can
+  therefore never be tolerated, and a name that disappears, is replaced by a
+  callable definer, or stops being PUBLIC-only fails the check instead of
+  silently widening it. This listing proof is a separate statement from the
+  per-role check, so it reports a stale name; it is not what keeps the exemption
+  sound.
 
-Trade-off: naming a function accepts that every database role, including the
-install's roles, can call it. The Lakebase helpers are trigger functions that
-cannot be invoked as plain SQL, but the contract does not verify what a named
-function does; the operator owns that judgment. Functions created by another
-UMF-based store in a different schema with default PUBLIC `EXECUTE` are the same
-case and are tolerated only when the operator names them.
+What the operator is trusting. The name pins the function's signature, kind,
+security mode (invoker, or an event-trigger definer) and PUBLIC-only access. It
+does not pin the function body, the owning role (any role outside the configured
+roles and their memberships), or the language. Naming a function accepts that
+every database role, including the install's roles, can call it (an event
+trigger function cannot be called directly, but it still runs on the DDL events
+the platform attached it to). The Lakebase helpers are platform-owned
+event-trigger functions that grant on newly created objects to platform roles;
+UMF does not verify what a named function does, so that judgment is the
+operator's. The check is a point-in-time proof inside the installation's
+transaction (READ COMMITTED): a platform administrator who replaces a named
+function's body or owner afterwards is not detected until the next check, so
+function DDL on named platform functions should be coordinated with the
+installation. Functions created by another UMF-based store in a different schema
+with default PUBLIC `EXECUTE` are the same case and are tolerated only when the
+operator names them.
 
 The table lifecycle compiler validates module-level `umf.access` 0.1.0 against
 its shipped structural schema. Compilation of a selected module carrying that

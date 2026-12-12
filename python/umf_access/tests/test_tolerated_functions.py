@@ -21,7 +21,8 @@ def test_absent_list_tolerates_nothing():
     assert privileges._tolerated_query(configuration()) is None
 
 
-@pytest.mark.parametrize("bad", [[NAMES[1], NAMES[0]], [NAMES[0], NAMES[0]], [1], "public.f()", ["a"] * 65])
+@pytest.mark.parametrize("bad", [[NAMES[1], NAMES[0]], [NAMES[0], NAMES[0]], [1], "public.f()", ["a"] * 65,
+                                 [], [""], ["public.f(" + "x" * 512 + ")"]])
 def test_malformed_lists_are_refused(bad):
     with pytest.raises(CatalogError, match="tolerated-function-invalid"):
         privileges._tolerated_functions(configuration(toleratedFunctions=bad))
@@ -30,17 +31,19 @@ def test_malformed_lists_are_refused(bad):
 def test_external_parameters_line_up_with_the_statement_and_scope_the_list_to_functions():
     parameters = privileges._external_parameters(7, configuration(toleratedFunctions=NAMES))
     assert len(parameters) == privileges._EXTERNAL.count("%s")
-    assert parameters[9] == NAMES
+    roles = ["note_owner", "note_person", "note_batch", "note_billing_admin"]
+    assert parameters[9:13] == (NAMES, "note_inventory", roles, roles)
     statement = privileges._EXTERNAL
     function_clause = statement[statement.index("pg_catalog.pg_proc"):statement.index("pg_foreign_server")]
-    assert "= ANY(%s::pg_catalog.text[])" in function_clause
-    assert statement.count("= ANY(%s::pg_catalog.text[])") == 1
+    assert privileges._TOLERABLE in function_clause
+    assert statement.count(privileges._TOLERABLE) == 1
 
 
 def test_query_covers_install_roles_and_schema():
     statement, parameters = privileges._tolerated_query(configuration(toleratedFunctions=NAMES))
     assert statement is privileges._TOLERATED
-    assert parameters == (["note_owner", "note_person", "note_batch", "note_billing_admin"], NAMES, "note_inventory")
+    roles = ["note_owner", "note_person", "note_batch", "note_billing_admin"]
+    assert parameters == (NAMES, "note_inventory", roles, roles)
 
 
 @pytest.mark.parametrize("found,ok", [(2, True), (1, False), (0, False)])
@@ -82,7 +85,7 @@ def test_correspondence_applies_the_same_list():
     cfg = configuration(toleratedFunctions=NAMES)
     asked = drive(cfg, qualifying=2)
     external = [q for q in asked if q.statement is privileges._EXTERNAL]
-    assert len(external) == 3 and all(q.parameters[9] == NAMES for q in external)
+    assert len(external) == 3 and all(q.parameters[9] == NAMES and q.parameters[11] == q.parameters[12] for q in external)
     assert sum(q.statement is privileges._TOLERATED for q in asked) == 1
 
 
@@ -99,3 +102,16 @@ def test_without_a_list_correspondence_asks_no_extra_query():
     asked = drive(configuration(), qualifying=0)
     assert not any(q.statement is privileges._TOLERATED for q in asked)
     assert all(q.parameters[9] == [] for q in asked if q.statement is privileges._EXTERNAL)
+
+
+def test_a_name_of_512_characters_is_accepted_and_the_limit_counts_characters():
+    name = "public.f(\"" + "é" * (512 - len("public.f(\"\")")) + "\")"
+    assert len(name) == 512 and len(name.encode()) > 512
+    assert privileges._tolerated_functions(configuration(toleratedFunctions=[name])) == [name]
+
+
+def test_the_exemption_and_the_check_that_every_name_qualifies_share_one_predicate():
+    for fragment in ("p.prokind='f'", "p.prosecdef", "event_trigger", "pg_has_role(r.oid,p.proowner,'MEMBER')",
+                     "pg_has_role(r.oid,x.grantee,'MEMBER')", "x.grantee=0"):
+        assert fragment in privileges._TOLERABLE
+    assert privileges._TOLERABLE in privileges._EXTERNAL and privileges._TOLERABLE in privileges._TOLERATED

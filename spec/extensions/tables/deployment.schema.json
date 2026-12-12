@@ -98,7 +98,7 @@
           }
         },
         "toleratedFunctions": {
-          "description": "CONTRACT-081 operator-named platform functions whose PUBLIC EXECUTE the native privilege check tolerates: nonempty, strictly ascending (not expressible here; the compiler enforces it), exact canonical schema.function(argument types) names, never in the install schema or a pg_*/information_schema schema (also enforced by the compiler), no wildcards",
+          "description": "CONTRACT-081 operator-named platform functions whose PUBLIC EXECUTE the native privilege check tolerates: nonempty, strictly ascending, exact canonical schema.function(argument types) names of at most 512 characters, no wildcards. The compiler additionally refuses ascending-order violations and names in the install schema or a pg_*/information_schema schema, which JSON Schema cannot express",
           "type": "array",
           "minItems": 1,
           "maxItems": 64,
@@ -106,7 +106,7 @@
           "items": {
             "type": "string",
             "maxLength": 512,
-            "pattern": "^[^.(*%\\u0000-\\u001f\\u007f-\\u009f]+\\.[^(*%\\u0000-\\u001f\\u007f-\\u009f]*\\([^*%\\u0000-\\u001f\\u007f-\\u009f]*\\)$"
+            "pattern": "^(?![\\s\\S]*[*%\\u0000-\\u001f\\u007f-\\u009f])(?:[a-z_][a-z0-9_]*|\"(?:[^\"]|\"\")+\")\\.(?:[a-z_][a-z0-9_]*|\"(?:[^\"]|\"\")+\")\\([\\s\\S]*\\)$"
           }
         }
       },
