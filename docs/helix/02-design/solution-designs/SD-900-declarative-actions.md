@@ -125,7 +125,8 @@ recipe effects. Handlers may branch or perform a business no-op within the decla
 frame and postconditions; no arbitrary recipe branching language is introduced.
 Generated/computed keys, owned/undirected executable
 relationship behavior and unsupported value domains remain visibly unchecked or
-out of scope. These limits make declaration tooling implementable before US-050.
+out of scope. Cross-document references are not currently supported; these
+limits describe the document-local declaration surface.
 Set semantics apply only to this action profile for associations lacking an
 association Record; they do not settle broader core instance semantics.
 

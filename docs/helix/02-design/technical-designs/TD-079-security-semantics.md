@@ -195,7 +195,7 @@ refinement theorem. Retained evidence is under
 ## Qualified core-domain closure — 2026-10-15
 
 The protection resolver owns an extension-level, storage-independent closure;
-it does not introduce CONTRACT-045's proposed successor core envelope or resolve
+it does not introduce a revision-aware core envelope or resolve
 native schemas by name. Caller-supplied exact pins select detached core0.8
 snapshots. Core validation must be valid and complete, and every occurrence must
 resolve to an explicit Field. Tuple maps preserve exact document/module/element
