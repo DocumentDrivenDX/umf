@@ -14,6 +14,7 @@ from umf_access_generated_executor._canonical import (
     parse_json,
 )
 from umf_access_generated_executor._errors import GeneratedExecutionError
+from umf_access_generated_executor._tolerated_names import valid_tolerated_names
 from umf_access_generated_executor._values import (
     GeneratedFiles,
     GeneratedManifest,
@@ -62,10 +63,8 @@ def _check_configuration(value: object) -> Mapping[str, object]:
     if isinstance(value, Mapping) and "toleratedFunctions" in value:
         required.add("toleratedFunctions")
         names = value["toleratedFunctions"]
-        if (not isinstance(names, (list, tuple)) or not 0 < len(names) <= 64
-                or any(type(name) is not str or not 0 < len(name) <= 512 for name in names)
-                or list(names) != sorted(set(names))):
-            raise ValueError("native tolerated functions must be a bounded sorted array of distinct names")
+        if not valid_tolerated_names(names):
+            raise ValueError("native tolerated functions must be a bounded sorted array of schema.function names")
     return _object(value, required, "native configuration")
 
 

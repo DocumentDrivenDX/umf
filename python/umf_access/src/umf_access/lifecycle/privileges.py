@@ -15,6 +15,7 @@ from .head_view import HEAD, _verify_head_view
 from .ledger_schema import HISTORY, _verify_history_schema
 from .outcome_schema import OUTCOMES, _verify_outcomes
 from .roles import _verify_native_role_scope
+from .tolerated_names import valid_tolerated_names
 
 _TABLE_ACL = """SELECT x.grantor,x.grantee,x.privilege_type,x.is_grantable
 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace,
@@ -51,14 +52,14 @@ EXISTS(SELECT FROM pg_catalog.pg_largeobject_metadata l WHERE pg_catalog.has_lar
 # Operator-named tolerated functions (CONTRACT-081 "Tolerated platform
 # functions"). One predicate, used both to exempt a function inside `_EXTERNAL`
 # and to prove every listed name still qualifies, so the exemption and the
-# exclusion are decided on the same catalog rows in one statement. A function
-# is tolerated only when all of these hold:
-#   * its canonical `regprocedure` text is in the list (`p`, `n` are its
-#     pg_proc and pg_namespace rows) and it is an ordinary function (`f`) outside
-#     the install schema;
-#   * it is SECURITY INVOKER, or it returns event_trigger: such a function cannot
-#     be called as plain SQL, so SECURITY DEFINER gives a caller no way to run it;
-#     a callable SECURITY DEFINER function is never tolerated;
+# exclusion are decided on the same catalog rows in one statement. It states
+# what is allowed; anything else is refused:
+#   * the canonical `regprocedure` text is in the list (`p`, `n` are the
+#     pg_proc and pg_namespace rows) and the function is outside the install
+#     schema;
+#   * it is a function returning event_trigger, written in plpgsql, whose
+#     handler refuses to run such a function except as an event trigger;
+#   * its only function settings, if any, are search_path;
 #   * PUBLIC holds EXECUTE, and no ACL entry other than PUBLIC reaches a
 #     configured role, directly or through any role membership;
 #   * no configured role owns it or is a member of its owner.
@@ -71,7 +72,10 @@ EXISTS(SELECT FROM pg_catalog.pg_largeobject_metadata l WHERE pg_catalog.has_lar
 # Parameters: names, install schema, configured roles, configured roles.
 _TOLERABLE = """(p.oid::pg_catalog.regprocedure::pg_catalog.text = ANY(%s::pg_catalog.text[])
  AND n.nspname<>%s AND p.prokind='f'
- AND (NOT p.prosecdef OR p.prorettype='pg_catalog.event_trigger'::pg_catalog.regtype::pg_catalog.oid)
+ AND p.prorettype='pg_catalog.event_trigger'::pg_catalog.regtype::pg_catalog.oid
+ AND p.prolang=(SELECT l.oid FROM pg_catalog.pg_language l WHERE l.lanname='plpgsql')
+ AND NOT EXISTS(SELECT FROM pg_catalog.unnest(p.proconfig) AS s(setting)
+  WHERE pg_catalog.split_part(s.setting,'=',1)<>'search_path')
  AND NOT EXISTS(SELECT FROM pg_catalog.pg_roles r WHERE r.rolname=ANY(%s::pg_catalog.text[])
   AND pg_catalog.pg_has_role(r.oid,p.proowner,'MEMBER'))
  AND EXISTS(SELECT FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) x
@@ -88,16 +92,13 @@ WHERE n.nspname!~'^pg_' AND n.nspname<>'information_schema' AND """ + _TOLERABLE
 def _tolerated_functions(configuration: dict[str, Any]) -> list[str]:
     """The operator's allow-list, bound by the configuration digest; empty when absent.
 
-    Mirrors the compiler: when present it is a nonempty, strictly ascending array of
-    at most 64 strings of at most 512 characters (an explicit empty list is refused,
-    not read as absent).
+    When present it must satisfy `valid_tolerated_names`, the compiler's rules (an
+    explicit empty list is refused, not read as absent).
     """
     if 'toleratedFunctions' not in configuration:
         return []
     names = configuration['toleratedFunctions']
-    if (type(names) is not list or not 0 < len(names) <= 64
-            or any(type(n) is not str or not 0 < len(n) <= 512 for n in names)
-            or names != sorted(set(names))):
+    if type(names) is not list or not valid_tolerated_names(names):
         raise CatalogError('tolerated-function-invalid')
     return names
 

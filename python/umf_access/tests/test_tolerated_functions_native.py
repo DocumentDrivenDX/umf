@@ -210,11 +210,44 @@ def test_a_listed_definer_that_is_not_an_event_trigger_function_is_refused_whate
             == "tolerated-function-invalid", returns
 
 
-def test_a_listed_security_invoker_function_is_still_tolerated(admin, world):
-    invoker = ["CREATE FUNCTION public.lb_invoker() RETURNS integer LANGUAGE sql AS $$SELECT 1$$",
+def test_a_listed_function_that_does_not_return_event_trigger_is_refused_as_invoker_too(admin, world):
+    invoker = ["CREATE FUNCTION public.lb_invoker() RETURNS integer LANGUAGE plpgsql AS $$BEGIN RETURN 1; END$$",
                f"ALTER FUNCTION public.lb_invoker() OWNER TO {PLATFORM}"]
-    outcome = _attempt(admin, world, sorted([*LAKEBASE, "public.lb_invoker()"]), before=invoker)[1]
+    assert _attempt(admin, world, sorted([*LAKEBASE, "public.lb_invoker()"]), before=invoker)[1] \
+        == "tolerated-function-invalid"
+
+
+@pytest.mark.parametrize("setting", [f"role = '{PLATFORM}'", f"session_authorization = '{PLATFORM}'",
+                                     "row_security = off", "statement_timeout = 0"])
+def test_a_function_with_a_setting_other_than_search_path_is_refused(admin, world, setting):
+    changed = [f"ALTER FUNCTION public.grant_all_on_new_sequences() SET {setting}"]
+    assert _attempt(admin, world, LAKEBASE, before=changed)[1] == "tolerated-function-invalid"
+
+
+def test_a_search_path_setting_is_allowed(admin, world):
+    changed = ["ALTER FUNCTION public.grant_all_on_new_sequences() SET search_path = pg_catalog, public"]
+    outcome = _attempt(admin, world, LAKEBASE, before=changed)[1]
     assert not isinstance(outcome, str), outcome
+
+
+@pytest.mark.parametrize("language,body", [("internal", "'pg_backend_pid'"), ("plperl", "$$ return; $$")])
+def test_an_event_trigger_function_in_another_language_is_refused(admin, world, language, body):
+    if language == "plperl" and admin.execute(
+            "SELECT count(*) FROM pg_catalog.pg_available_extensions WHERE name='plperl'").fetchone() == (0,):
+        pytest.skip("plperl is not installed")
+    before = ["CREATE EXTENSION IF NOT EXISTS plperl"] if language == "plperl" else []
+    before += [f"CREATE FUNCTION public.lb_other() RETURNS event_trigger LANGUAGE {language} SECURITY DEFINER AS {body}",
+               f"ALTER FUNCTION public.lb_other() OWNER TO {PLATFORM}"]
+    assert _attempt(admin, world, sorted([*LAKEBASE, "public.lb_other()"]), before=before)[1] \
+        == "tolerated-function-invalid"
+
+
+def test_the_allowed_language_refuses_a_direct_call(admin, world):
+    """The rule rests on this: PostgreSQL will not run a plpgsql event-trigger function on request."""
+    for call in ("SELECT public.grant_all_on_new_sequences()",
+                 "DO $$BEGIN PERFORM public.grant_all_on_new_sequences(); END$$"):
+        with pytest.raises(psycopg.errors.FeatureNotSupported, match="can only be called as triggers"):
+            admin.execute(call)
 
 
 def test_a_tolerated_name_whose_function_is_swapped_for_a_callable_definer_is_refused(admin, world):
@@ -251,7 +284,7 @@ def test_an_execute_grant_to_an_unrelated_role_does_not_matter(admin, world):
 
 
 def test_the_operator_trusts_the_body_and_the_external_owner_of_a_named_function(admin, world):
-    """Documented in CONTRACT-081: the name pins signature, kind, security mode and PUBLIC-only access,
+    """Documented in CONTRACT-081: the check pins signature, return type, language, settings and PUBLIC-only access,
     not the body or which unrelated role owns the function. This pins that boundary so a change is deliberate."""
     changed = [f"ALTER FUNCTION public.grant_all_on_new_sequences() OWNER TO {OTHER}",
                "CREATE OR REPLACE FUNCTION public.grant_all_on_new_sequences() RETURNS event_trigger "
