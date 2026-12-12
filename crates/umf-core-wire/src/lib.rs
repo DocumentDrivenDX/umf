@@ -5377,6 +5377,39 @@ mod tests {
     }
 
     #[test]
+    fn retained_registry_reserves_lookup_space_per_schema() {
+        let source = retained_registry_test_engine();
+        let registration = |id| {
+            object(vec![
+                ("id", Value::string_utf8(id)),
+                ("version", Value::string_utf8("1.0.0")),
+                ("scope", Value::string_utf8("document")),
+                ("schema", Value::Bool(true)),
+            ])
+        };
+        let admitted = |entries| {
+            let request = retained_registry_test_request(entries, "{}");
+            let response =
+                retained_registry_test_response(&source, &request, &mut NumericNoCapabilities);
+            assert_eq!(response["status"], "ok", "{response}");
+            source
+                .cached_wire_registry(retained_registry_test_key(&request))
+                .unwrap()
+        };
+        let one = admitted(vec![registration("ext")]);
+        let two = admitted(vec![registration("ext"), registration("inventory")]);
+
+        let engine = retained_registry_test_engine();
+        let estimate = 22 * 1024 * 1024;
+        engine.cache_wire_registry("one", &one, estimate + 1);
+        assert!(engine.cached_wire_registry("one").is_some());
+        engine.cache_wire_registry("two", &two, estimate + 1);
+        assert!(engine.cached_wire_registry("two").is_none());
+        engine.cache_wire_registry("two", &two, estimate);
+        assert!(engine.cached_wire_registry("two").is_some());
+    }
+
+    #[test]
     fn retained_registries_reuse_validated_schemas() {
         let engine = retained_registry_test_engine();
         let requests = ["available", "allocated", "ordered", "returned"].map(|name| {

@@ -871,6 +871,15 @@ impl CompiledSchema {
         self.lookup_budget.fits(limit)
     }
 
+    #[cfg(test)]
+    pub(crate) fn lookup_cache_limit(&self) -> Option<usize> {
+        self.lookup_budget
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .limit
+    }
+
     pub(crate) fn limit_lookup_caches(&self, limit: usize) -> bool {
         self.lookup_budget.limit(limit)
     }
