@@ -7,7 +7,7 @@ use crate::{
     registry::Registry,
     schema::{CompiledSchema, SchemaResources},
     serialization::{self, Format},
-    value::{copy_json, Utf16, Value},
+    value::{Utf16, Value, copy_json},
 };
 use std::{cmp::Ordering, sync::OnceLock};
 
@@ -60,8 +60,7 @@ fn policy_schema() -> Result<&'static CompiledSchema, EngineError> {
             })?;
             CompiledSchema::compile_consumer(schema, &SchemaResources::default(), false, &mut ctx)
         })
-        .as_ref()
-        .map_err(Clone::clone)
+        .as_ref().map_err(Clone::clone)
 }
 fn ontology_schema() -> Result<&'static CompiledSchema, EngineError> {
     static SCHEMA: OnceLock<Result<CompiledSchema, EngineError>> = OnceLock::new();
@@ -74,8 +73,7 @@ fn ontology_schema() -> Result<&'static CompiledSchema, EngineError> {
             )?;
             CompiledSchema::compile_consumer(&schema, &SchemaResources::default(), false, &mut ctx)
         })
-        .as_ref()
-        .map_err(Clone::clone)
+        .as_ref().map_err(Clone::clone)
 }
 fn diag(code: &str, path: &str, message: &str, severity: &str) -> Value {
     object(vec![

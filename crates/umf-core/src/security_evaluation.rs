@@ -7,7 +7,7 @@ use crate::{
     registry::Registry,
     value::{copy_json, Utf16, Value},
 };
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 fn get<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
     let Value::Object(fields) = value else {
@@ -160,22 +160,33 @@ fn literal_id(
     engine: &Engine,
     ctx: &mut Context<'_>,
 ) -> Result<String, EngineError> {
+    if let Some(identity) = normalized_literal(document, field, value, engine, ctx)? {
+        let mut exact = String::with_capacity(identity.len().saturating_mul(4));
+        for unit in identity.units() {
+            exact.push_str(&format!("{unit:04x}"));
+        }
+        Ok(exact)
+    } else {
+        Ok("null:security-value".to_owned())
+    }
+}
+
+fn normalized_literal(
+    document: &Value,
+    field: &Value,
+    value: &Value,
+    engine: &Engine,
+    ctx: &mut Context<'_>,
+) -> Result<Option<Utf16>, EngineError> {
     engine.check_schema_literal_public(document, field, value, ctx)?;
-    // Security comparison admits a typed null as a real value. Keep this
-    // identity outside the hexadecimal literal-identity namespace.
     if value == &Value::Null {
-        return Ok("null:security-value".to_owned());
+        return Ok(None);
     }
     crate::literal::literal_identity(field, value, engine.policy(), ctx)?
-        .map(|value| {
-            let mut exact = String::with_capacity(value.units().len().saturating_mul(4));
-            for unit in value.units() {
-                exact.push_str(&format!("{unit:04x}"));
-            }
-            exact
-        })
+        .map(Some)
         .ok_or_else(fail)
 }
+
 fn tuple_id(
     binding: &Value,
     values: &Value,
@@ -1571,6 +1582,55 @@ fn write_decision(decision: &str) -> Value {
     object(vec![("decision", string(decision))])
 }
 
+struct WriteComparison {
+    remaining_steps: usize,
+    remaining_text: usize,
+}
+
+impl WriteComparison {
+    fn step(&mut self) -> Result<(), EngineError> {
+        self.remaining_steps = self.remaining_steps.checked_sub(1).ok_or_else(fail)?;
+        Ok(())
+    }
+
+    fn text(&mut self, units: usize) -> Result<(), EngineError> {
+        self.remaining_text = self.remaining_text.checked_sub(units).ok_or_else(fail)?;
+        Ok(())
+    }
+
+    fn reference(&mut self, reference: &Value) -> Result<String, EngineError> {
+        let key = ref_key(reference)?;
+        for name in ["documentId", "moduleId", "elementId"] {
+            if let Some(Value::String(part)) = get(reference, name) {
+                self.text(part.len())?;
+            }
+        }
+        Ok(key)
+    }
+
+    fn literal(
+        &mut self,
+        reference: &Value,
+        value: &Value,
+        documents: &[Value],
+        engine: &Engine,
+        ctx: &mut Context<'_>,
+    ) -> Result<Option<Utf16>, EngineError> {
+        self.step()?;
+        let definition = field(reference, documents)
+            .filter(|f| text(get(f, "kind")).as_deref() == Some("field"))
+            .ok_or_else(fail)?;
+        let doc = document(reference, documents).ok_or_else(fail)?;
+        let identity = normalized_literal(doc, definition, value, engine, ctx)?;
+        self.text(identity.as_ref().map_or(4, Utf16::len))?;
+        Ok(identity)
+    }
+}
+
+// Missing map entries, explicit absence and typed null are distinct.
+type WriteProjection = BTreeMap<String, Option<(Value, Value)>>;
+type WriteInventory = BTreeMap<String, BTreeMap<String, WriteProjection>>;
+
 fn fact_inventory(
     facts: &[Value],
     ontology: &Value,
@@ -1578,14 +1638,16 @@ fn fact_inventory(
     engine: &Engine,
     registry: &Registry,
     capabilities: &mut dyn Capabilities,
+    comparison: &mut WriteComparison,
     ctx: &mut Context<'_>,
-) -> Result<HashMap<String, HashMap<String, String>>, EngineError> {
+) -> Result<WriteInventory, EngineError> {
     if facts.len() > 10000 {
         return Err(fail());
     }
-    let mut inventory = HashMap::<String, HashMap<String, String>>::new();
+    let mut inventory = WriteInventory::new();
     let mut steps = 0;
     for fact in facts {
+        comparison.step()?;
         let fact_key = validate_fact(
             fact,
             ontology,
@@ -1597,34 +1659,38 @@ fn fact_inventory(
             &mut steps,
             1_000_000,
         )?;
-        let type_key = identity(get(fact, "type").ok_or_else(fail)?);
-        let mut projection = Vec::<(String, String)>::new();
-        let mut projection_keys = HashSet::new();
+        let type_key = comparison.reference(get(fact, "type").ok_or_else(fail)?)?;
+        // The type reference is already charged above. The remaining key
+        // contains the key id and the core tuple's canonical bytesHex.
+        comparison.text(
+            fact_key
+                .strip_prefix(type_key.as_str())
+                .ok_or_else(fail)?
+                .encode_utf16()
+                .count(),
+        )?;
+        let mut projection = WriteProjection::new();
         for entry in list(get(fact, "fields"), 4096)? {
             let reference = get(entry, "field").ok_or_else(fail)?;
-            let key = ref_key(reference)?;
-            let value = scalar_literal(
-                reference,
-                get(entry, "value").ok_or_else(fail)?,
-                documents,
-                engine,
-                ctx,
-            )?;
-            if !projection_keys.insert(key.clone()) {
+            comparison.step()?;
+            let key = comparison.reference(reference)?;
+            let value = get(entry, "value").ok_or_else(fail)?;
+            if projection
+                .insert(key, Some((reference.clone(), value.clone())))
+                .is_some()
+            {
                 return Err(fail());
             }
-            projection.push((key, value));
         }
         for reference in list(get(fact, "absent"), 4096)? {
-            let key = ref_key(reference)?;
-            if !projection_keys.insert(key.clone()) {
+            comparison.step()?;
+            let key = comparison.reference(reference)?;
+            if projection.insert(key, None).is_some() {
                 return Err(fail());
             }
-            projection.push((key, "<absent>".into()));
         }
-        projection.sort_unstable_by(|left, right| left.0.cmp(&right.0));
         let rows = inventory.entry(type_key).or_default();
-        if rows.insert(fact_key, format!("{projection:?}")).is_some() {
+        if rows.insert(fact_key, projection).is_some() {
             return Err(fail());
         }
     }
@@ -1633,30 +1699,73 @@ fn fact_inventory(
 
 fn context_inventory(
     context: &[Value],
-    documents: &[Value],
-    engine: &Engine,
-    ctx: &mut Context<'_>,
-) -> Result<HashMap<String, String>, EngineError> {
-    if context.len() > 256 {
-        return Err(fail());
-    }
-    let mut result = HashMap::new();
+    comparison: &mut WriteComparison,
+) -> Result<WriteProjection, EngineError> {
+    let mut result = WriteProjection::new();
     for item in context {
         members(item, &["field", "value"])?;
         let reference = get(item, "field").ok_or_else(fail)?;
-        let key = ref_key(reference)?;
-        let value = scalar_literal(
-            reference,
-            get(item, "value").ok_or_else(fail)?,
-            documents,
-            engine,
-            ctx,
-        )?;
-        if result.insert(key, value).is_some() {
+        comparison.step()?;
+        let key = comparison.reference(reference)?;
+        let value = get(item, "value").ok_or_else(fail)?;
+        if result
+            .insert(key, Some((reference.clone(), value.clone())))
+            .is_some()
+        {
             return Err(fail());
         }
     }
     Ok(result)
+}
+
+fn same_write_rows(
+    original: &BTreeMap<String, WriteProjection>,
+    proposed: &BTreeMap<String, WriteProjection>,
+    comparison: &mut WriteComparison,
+    documents: &[Value],
+    engine: &Engine,
+    ctx: &mut Context<'_>,
+) -> Result<bool, EngineError> {
+    let mut same = original.len() == proposed.len();
+    for (key, left) in original {
+        comparison.step()?;
+        match proposed.get(key) {
+            Some(right) => {
+                same &= same_write_projection(left, right, comparison, documents, engine, ctx)?;
+            }
+            None => same = false,
+        }
+    }
+    Ok(same)
+}
+
+fn same_write_projection(
+    original: &WriteProjection,
+    proposed: &WriteProjection,
+    comparison: &mut WriteComparison,
+    documents: &[Value],
+    engine: &Engine,
+    ctx: &mut Context<'_>,
+) -> Result<bool, EngineError> {
+    // A retained row must keep its exact projection. An inserted or removed
+    // ownership row is handled separately by the inventory comparison.
+    if original.len() != proposed.len() {
+        return Err(fail());
+    }
+    let mut same = true;
+    for (key, left) in original {
+        comparison.step()?;
+        let right = proposed.get(key).ok_or_else(fail)?;
+        match (left, right) {
+            (None, None) => {}
+            (Some((reference, left)), Some((_, right))) => {
+                same &= comparison.literal(reference, left, documents, engine, ctx)?
+                    == comparison.literal(reference, right, documents, engine, ctx)?;
+            }
+            _ => same = false,
+        }
+    }
+    Ok(same)
 }
 
 fn write_inner(
@@ -1883,6 +1992,17 @@ fn write_inner(
     let registry = Registry::new();
     let mut capabilities = NoExtensions;
     let docs = documents.to_vec();
+    let mut comparison = WriteComparison {
+        remaining_steps: states
+            .iter()
+            .filter_map(|state| match get(get(state, "cut")?, "maxSteps") {
+                Some(Value::Number(steps)) => Some(*steps as usize),
+                _ => None,
+            })
+            .min()
+            .ok_or_else(fail)?,
+        remaining_text: 4_000_000,
+    };
     let mut parsed_states = Vec::new();
     for state in &states {
         let resource = get(state, "resource").cloned().ok_or_else(fail)?;
@@ -1913,6 +2033,7 @@ fn write_inner(
             &engine,
             &registry,
             &mut capabilities,
+            &mut comparison,
             ctx,
         )?;
         let subject_inventory = fact_inventory(
@@ -1922,10 +2043,10 @@ fn write_inner(
             &engine,
             &registry,
             &mut capabilities,
+            &mut comparison,
             ctx,
         )?;
-        let context_values =
-            context_inventory(list(get(&cut, "context"), 256)?, &docs, &engine, ctx)?;
+        let context_values = context_inventory(list(get(&cut, "context"), 256)?, &mut comparison)?;
         parsed_states.push((resource, cut, inventory, subject_inventory, context_values));
     }
     if parsed_states.len() == 2 {
@@ -1943,16 +2064,39 @@ fn write_inner(
                 return Err(fail());
             }
         }
-        if parsed_states[0].2 != parsed_states[1].2
-            || parsed_states[0].3 != parsed_states[1].3
-            || parsed_states[0].4 != parsed_states[1].4
-        {
+        let (first_subjects, second_subjects) = (&parsed_states[0].3, &parsed_states[1].3);
+        if first_subjects.len() != second_subjects.len() {
+            return Err(fail());
+        }
+        for (key, first_rows) in first_subjects {
+            let second_rows = second_subjects.get(key).ok_or_else(fail)?;
+            if !same_write_rows(
+                first_rows,
+                second_rows,
+                &mut comparison,
+                &docs,
+                &engine,
+                ctx,
+            )? {
+                return Err(fail());
+            }
+        }
+        if !same_write_projection(
+            &parsed_states[0].4,
+            &parsed_states[1].4,
+            &mut comparison,
+            &docs,
+            &engine,
+            ctx,
+        )? {
             return Err(fail());
         }
     }
     let mut changed = HashSet::<String>::new();
     for field in fields {
         let reference = get(field, "ref").ok_or_else(fail)?;
+        comparison.step()?;
+        comparison.reference(reference)?;
         let values = parsed_states
             .iter()
             .map(|(resource, _, _, _, _)| {
@@ -1960,15 +2104,17 @@ fn write_inner(
                     .iter()
                     .find(|entry| get(entry, "field").is_some_and(|r| same_ref(r, reference)))
                 {
-                    scalar_literal(
-                        reference,
-                        get(entry, "value").ok_or_else(fail)?,
-                        &docs,
-                        &engine,
-                        ctx,
-                    )
+                    comparison
+                        .literal(
+                            reference,
+                            get(entry, "value").ok_or_else(fail)?,
+                            &docs,
+                            &engine,
+                            ctx,
+                        )
+                        .map(Some)
                 } else {
-                    Ok("<absent>".into())
+                    Ok(None)
                 }
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -1981,21 +2127,30 @@ fn write_inner(
     if parsed_states.len() == 2 {
         let before = &parsed_states[0].2;
         let after = &parsed_states[1].2;
-        let changed_types = before
-            .keys()
-            .chain(after.keys())
-            .cloned()
-            .collect::<HashSet<_>>();
+        // Only a declared ownership association can differ. In particular,
+        // changes to authorization entities or other associations still refuse.
+        let changed_types = before.keys().chain(after.keys()).collect::<BTreeSet<_>>();
         for key in changed_types {
-            if before.get(&key) == after.get(&key) {
-                continue;
+            if let (Some(first_rows), Some(second_rows)) = (before.get(key), after.get(key)) {
+                if same_write_rows(
+                    first_rows,
+                    second_rows,
+                    &mut comparison,
+                    &docs,
+                    &engine,
+                    ctx,
+                )? {
+                    continue;
+                }
             }
-            if !ownership_associations_set.contains(&key) {
+            if !ownership_associations_set.contains(key) {
                 return Err(fail());
             }
             let type_ref = array(get(ontology, "associations"))
                 .iter()
-                .find_map(|entry| get(entry, "type").filter(|reference| identity(reference) == key))
+                .find_map(|entry| {
+                    get(entry, "type").filter(|reference| identity(reference) == *key)
+                })
                 .ok_or_else(fail)?;
             ownership_changed = true;
             if array(get(&dependencies, "associations"))

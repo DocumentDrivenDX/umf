@@ -57,7 +57,10 @@ pub fn execute_security_functions_wire_with_control(
             }
             let input = field(&request, "input")
                 .ok_or_else(|| fail("REQUEST", "Catalog recipe input is required"))?;
-            let result = umf_core::security_catalog_recipe::catalog_recipe(input)?;
+            let result = umf_core::security_catalog_recipe::catalog_recipe_with_context(
+                input,
+                &mut context,
+            )?;
             return encode(&result, &mut context);
         }
         if operation.as_deref() == Some("compareCatalogWrite") {

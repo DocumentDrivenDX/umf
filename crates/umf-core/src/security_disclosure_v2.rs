@@ -256,9 +256,15 @@ pub fn inspect_security_disclosure_v2(
     closure: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    let params = crate::security_parameters::validate_security_protection_parameters_candidate(
-        policy, catalog, closure, ctx,
-    )?;
+    let mut literal_budget = crate::security_parameters::LiteralBudget::default();
+    let params =
+        crate::security_parameters::validate_security_protection_parameters_candidate_with_budget(
+            policy,
+            catalog,
+            closure,
+            &mut literal_budget,
+            ctx,
+        )?;
     let source = match copy_json(input, ctx) {
         Ok(v) => v,
         Err(e) if e.is_control_failure() => return Err(e),
@@ -605,8 +611,6 @@ pub fn inspect_security_disclosure_v2(
         }
         fields.push((doc, field));
     }
-    let mut literal_visits = 0usize;
-    let mut literal_units = 0usize;
     for row in rows {
         let Value::Array(cells) = row else {
             return Ok(fail(
@@ -679,19 +683,19 @@ pub fn inspect_security_disclosure_v2(
                         get(cell, "value").unwrap_or(&Value::Null),
                         get(column, "valueProfile"),
                         &engine,
-                        &mut literal_visits,
-                        &mut literal_units,
+                        &mut literal_budget.work,
+                        &mut literal_budget.text,
                         ctx,
                     ) {
                         Ok(true) => {}
                         Ok(false) => {
-                            if literal_units > 100_000 || literal_visits > 100_000 {
+                            if literal_budget.text > 100_000 || literal_budget.work > 100_000 {
                                 return Ok(fail(
                                     source,
                                     &params,
                                     ds,
                                     "PROTECTION_LITERAL_BOUND",
-                                    "resource-exhausted: shared literal text exceeds100000 units",
+                                    "resource-exhausted: shared literal work/text exceeds100000 units",
                                 ));
                             }
                             return Ok(fail(
@@ -836,19 +840,19 @@ pub fn inspect_security_disclosure_v2(
                         get(cell, "value").unwrap_or(&Value::Null),
                         get(cell, "valueProfile"),
                         &engine,
-                        &mut literal_visits,
-                        &mut literal_units,
+                        &mut literal_budget.work,
+                        &mut literal_budget.text,
                         ctx,
                     ) {
                         Ok(true) => {}
                         Ok(false) => {
-                            if literal_units > 100_000 || literal_visits > 100_000 {
+                            if literal_budget.text > 100_000 || literal_budget.work > 100_000 {
                                 return Ok(fail(
                                     source,
                                     &params,
                                     ds,
                                     "PROTECTION_LITERAL_BOUND",
-                                    "resource-exhausted: shared literal text exceeds100000 units",
+                                    "resource-exhausted: shared literal work/text exceeds100000 units",
                                 ));
                             }
                             return Ok(fail(

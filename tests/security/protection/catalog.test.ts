@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
+import {AdmissionError} from '../../../bindings/core/node/src/wire.js';
 import {inspectProtectionCatalog,requireProtectionInterpretation,protectionPackage} from '../../../src/index';
 import {readProtectionSource,writeProtectionSource} from '../../../src/index';
 const catalog=()=>({vocabulary:'umf.security.protection',version:'0.1.0',id:'catalog',revision:'r1',transforms:[{id:'mask',version:'1',kind:'mask',function:'constant',inputDomain:{documentId:'d',moduleId:'m',elementId:'in'},outputDomain:{documentId:'d',moduleId:'m',elementId:'out'},determinism:'deterministic',reversibility:'none',disclosureProfile:[],queryUse:{},parameters:[],future:{value:'retained'}}],native:{sql:'opaque'}});
@@ -28,7 +29,8 @@ test('malformed envelopes and structural bounds refuse without truncation',()=>{
 });
 test('snapshot does not invoke getters; public metadata cannot redefine built-in schema',()=>{
  let calls=0;const source={get vocabulary(){calls++;return 'umf.security.protection';}};
- expect(()=>inspectProtectionCatalog(source)).toThrow();expect(calls).toBe(0);
+ let error:unknown;try{inspectProtectionCatalog(source);}catch(caught){error=caught;}
+ expect(error).toBeInstanceOf(AdmissionError);expect(error).toHaveProperty('code','ACCESSOR_PROPERTY');expect(calls).toBe(0);
  const metadata=protectionPackage.schema as any;const prior=metadata.properties.vocabulary.const;
  try{metadata.properties.vocabulary.const='future';expect(inspectProtectionCatalog(catalog()).valid).toBe(true);expect(inspectProtectionCatalog({...catalog(),vocabulary:'future'}).valid).toBe(false);}finally{metadata.properties.vocabulary.const=prior;}
 });
