@@ -15,6 +15,7 @@ import os
 import re
 import stat
 import threading
+import time
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
@@ -54,6 +55,7 @@ TRUST_PROFILE = 'umf.generation-authority-trust-enrollment/0.1'
 CONTEXT_PROFILE = 'umf.generation-authority-context/0.1'
 PURPOSES = ('production', 'native-acceptance')
 _CONTEXT_REGISTRY_PROFILE = 'umf.generation-authority-context-registry/0.2'
+_RESERVATION_LOCK_SECONDS = 30
 _CONTEXT_EVENT_KINDS = {'context-birth-intent', 'context-birth-confirmed'}
 _TRUST_SEAL = object()
 _TRUST_ISSUER_ORIGINS: dict[int, tuple[object, str, object, object]] = {}
@@ -895,6 +897,57 @@ class _ContextJournal:
 
     def reserve_context(self, projection: dict[str, Any], entry: OriginalGenerationTrustEnrollment,
                         ledger: _Ledger) -> tuple[str, str]:
+        with self._reservation_lock(ledger):
+            return self._reserve_context_locked(projection, entry, ledger)
+
+    @contextmanager
+    def _reservation_lock(self, ledger: _Ledger):
+        """Hold the registry folder for one whole reservation.
+
+        The birth marker is read before the registry lock can exist, and it
+        has two links or none while another reservation publishes or replaces
+        it. Locking the folder adds no file that could look like an earlier
+        birth. Lock order: folder, registry, ledger.
+        """
+        parent = self._path.parent
+        try:
+            fd = os.open(parent, os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0)
+                         | getattr(os, 'O_NOFOLLOW', 0))
+        except FileNotFoundError:
+            ledger_lock = ledger.path.with_name(ledger.path.name + '.lock')
+            _logical_fail('generation-authority-original-context-missing'
+                          if ledger.path.exists() or ledger_lock.exists()
+                          else 'generation-authority-registry-write-failed')
+        except OSError:
+            _logical_fail('generation-authority-registry-path-invalid' if parent.is_symlink()
+                          else 'generation-authority-registry-unavailable')
+        try:
+            try:
+                st = os.fstat(fd)
+                if (not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid()
+                        or st.st_mode & 0o077):
+                    _logical_fail('generation-authority-registry-path-invalid')
+                deadline = time.monotonic() + _RESERVATION_LOCK_SECONDS
+                while True:
+                    try:
+                        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        if time.monotonic() >= deadline:
+                            _logical_fail('generation-authority-registry-lock-timeout')
+                        time.sleep(0.005)
+                current = parent.lstat()
+                if (current.st_dev, current.st_ino) != (st.st_dev, st.st_ino):
+                    _logical_fail('generation-authority-registry-path-invalid')
+            except OSError:
+                _logical_fail('generation-authority-registry-unavailable')
+            yield
+        finally:
+            os.close(fd)
+
+    def _reserve_context_locked(self, projection: dict[str, Any],
+                                entry: OriginalGenerationTrustEnrollment,
+                                ledger: _Ledger) -> tuple[str, str]:
         # An absent registry and lock is the only fresh-birth state. A partial
         # or previously existing pair is evidence of interruption or loss and
         # is never silently replaced.
