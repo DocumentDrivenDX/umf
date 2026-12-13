@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
-import {importSqlServerCatalog,exportSqlServerCatalog,proposeSqlServerCatalogEdit,getSqlServerColumnMetadata,readDocument,writeDocument} from '../../src/index-node-v4';
+import {importSqlServerCatalog,exportSqlServerCatalog,proposeSqlServerCatalogEdit,getSqlServerColumnMetadata,readDocument,writeDocument,UmfError} from '../../src/index-node-v4';
 const source=await Bun.file('fixtures/sqlserver/catalog.json').text();
 test('CONTRACT-031 declared catalog integers cannot be rounded into valid native identities or qualifiers',async()=>{
  const original=importSqlServerCatalog(source,{id:'integer-tokens'}),field=getSqlServerColumnMetadata(original)[0]!,before=writeDocument(original,'json');
@@ -10,10 +10,10 @@ test('CONTRACT-031 declared catalog integers cannot be rounded into valid native
   const token=column.members[key].value;
   for(const replacement of [token+'.0000000000000000001','9007199254740993','1e-400','-0']){
    const path=field.path+'/'+key;
-   expect(()=>proposeSqlServerCatalogEdit(original,path,replacement)).toThrow('SQLSERVER_INTEGER');
+   let editRejection:unknown;try{proposeSqlServerCatalogEdit(original,path,replacement);}catch(value){editRejection=value;}expect(editRejection).toBeInstanceOf(UmfError);expect((editRejection as UmfError).code).toBe('SQLSERVER_INTEGER');
    const raw=exportSqlServerCatalog(original),parsed=JSON.parse(raw);parsed.tables[0].columns[0][key]='REPLACE';
    const input=JSON.stringify(parsed).replace('"REPLACE"',replacement);
-   expect(()=>importSqlServerCatalog(input,{id:'bad'})).toThrow('SQLSERVER_INTEGER');cases.push({path,replacement,input});
+   let importRejection:unknown;try{importSqlServerCatalog(input,{id:'bad'});}catch(value){importRejection=value;}expect(importRejection).toBeInstanceOf(UmfError);expect((importRejection as UmfError).code).toBe('SQLSERVER_INTEGER');cases.push({path,replacement,input});
   }
  }
  expect(writeDocument(original,'json')).toBe(before);
