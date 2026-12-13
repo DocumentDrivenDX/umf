@@ -1482,8 +1482,9 @@ impl RetainedCodegenResourcesRuntime {
                 None => umf_core_wire::error_envelope(retained_codegen_disposed()),
             }
         } else {
+            let mut no_control = |_amount| Ok(());
             match &self.inner {
-                Some(inner) => inner.execute(&request_wire),
+                Some(inner) => inner.execute_with_control(&request_wire, &mut no_control),
                 None => umf_core_wire::error_envelope(retained_codegen_disposed()),
             }
         }

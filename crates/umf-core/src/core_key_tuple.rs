@@ -202,15 +202,10 @@ fn schema_valid(v: &Value, e: &Engine, x: &mut Context<'_>) -> Result<bool, Engi
     let resources = e.schema_resources_with_context(x)?;
     crate::schema::CompiledSchema::compile(&schema, &resources, x)
     };
-    // The binding's aggregate receipt profile (32 MiB) and the ordinary profile
-    // (4 MiB, used by action selectors and other internal callers) each keep
-    // their own cache cell; controlled or custom-limit calls still compile cold.
+    // The binding's existing aggregate receipt profile has its own cache;
+    // ordinary or caller-customized profiles still compile under their exact limits.
     let receipt_limits = crate::context::Limits { max_text_units: 32 * 1024 * 1024, ..crate::context::Limits::ordinary() };
-    let compiled = if x.can_reuse_fixed_resource_profile(crate::context::Limits::ordinary()) {
-        crate::resource_cache::prepare(&e.key_tuple_schema_ordinary, x, build)?
-    } else {
-        crate::resource_cache::prepare_profile(&e.key_tuple_schema, x, receipt_limits, build)?
-    };
+    let compiled = crate::resource_cache::prepare_profile(&e.key_tuple_schema, x, receipt_limits, build)?;
     Ok(compiled.validate(v, x)?.is_empty())
 }
 fn source_validate(

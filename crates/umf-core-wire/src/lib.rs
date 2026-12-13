@@ -613,15 +613,6 @@ impl CodegenResourcesHandle {
         umf_core::canonical_codegen_resources::installed_resource_source_manifest(ctx)
     }
 
-    pub fn execute(&self, wire_json: &str) -> String {
-        let result = (|| {
-            let mut ctx = Context::ordinary_construction();
-            let request = decode(wire_json, &mut ctx)?;
-            self.execute_request_with_context(request, &mut ctx)
-        })();
-        result_envelope(result)
-    }
-
     pub fn execute_with_control(
         &self,
         wire_json: &str,
