@@ -82,7 +82,7 @@ test('parameter and cell checks share the same literal work budget',()=>{
 });
 test('container items use their own typed literal budget charges',()=>{
  const f=fixture(),input=f.closure.documents[0]!.document.modules[0]!.elements[0]!;
- delete (input as Partial<typeof input>).scalarType;
+ Reflect.deleteProperty(input,'scalarType');
  Object.assign(input,{cardinality:'array',itemType:{module:'m',element:'parameter'}});
  f.batch.rows=[[{disposition:'original',value:{array:[{integerToken:'10'}]}}]];
  expect(run(f).status).toBe('validated-disclosure');
@@ -92,7 +92,7 @@ test('container items use their own typed literal budget charges',()=>{
 test('full array batches fit with item fields late in the model',()=>{
  const f=fixture(),elements=f.closure.documents[0]!.document.modules[0]!.elements,input=elements[0]!;
  const itemId='disclosure-array-element';
- delete (input as Partial<typeof input>).scalarType;
+ Reflect.deleteProperty(input,'scalarType');
  Object.assign(input,{cardinality:'array',itemType:{module:'m',element:itemId}});
  const item={...elements[2]!,id:itemId};
  elements.push(...Array.from({length:500},(_,i)=>({...item,id:`field-${i}`})),item);
