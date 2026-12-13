@@ -1625,7 +1625,7 @@
     "crates/umf-graphql/src/graphql_input_json_schema_projection.rs": "9e51987a15b760a2b07e5023b99eb427536603681c21282ca28c0f85f00ab415",
     "crates/umf-graphql/src/lib.rs": "3525871414aa0bad9745a1f90fe11d89960aa875806e88851f5ef16423029b40",
     "scripts/metamodel/build.ts": "178dca37f810403242bb0c803111c5635ce0f02d7f9a5970c36298772f71e32f",
-    "scripts/metamodel/rust.ts": "6013a5435aa93da3eee998384f5eb8a6ee3b18798bcfc613af6e76dd0986a7bc",
+    "scripts/metamodel/rust.ts": "6ec2e15f546ace0e926a2aa640b3ac6630827834a3d5ce2903d62040b9c70996",
     "scripts/metamodel/source-closure.ts": "938644c72ef862814cc3d8d25dc9b721bb7b5899694a710188bae17d014e1fc2",
     "package.json": "00ab27a9281d33649cbe66971a92203b0efb4bb423bc87d86bac9c1f5fae1688",
     "bun.lock": "be330cc657930b3ca85671f604dbff47f9194f00d438d1b496ec311db4a28306"
@@ -3257,7 +3257,7 @@
     "ownership": "Rust owns validation and all portable metamodel outputs",
     "inputs": {
       "scripts/metamodel/build.ts": "178dca37f810403242bb0c803111c5635ce0f02d7f9a5970c36298772f71e32f",
-      "scripts/metamodel/rust.ts": "6013a5435aa93da3eee998384f5eb8a6ee3b18798bcfc613af6e76dd0986a7bc",
+      "scripts/metamodel/rust.ts": "6ec2e15f546ace0e926a2aa640b3ac6630827834a3d5ce2903d62040b9c70996",
       "scripts/metamodel/source-closure.ts": "938644c72ef862814cc3d8d25dc9b721bb7b5899694a710188bae17d014e1fc2",
       "bindings/core/node/src/wire.js": "affd43c822f69037c8792990f62179d06a9bb23f0779feefda650df13353f97a",
       "package.json": "00ab27a9281d33649cbe66971a92203b0efb4bb423bc87d86bac9c1f5fae1688",
