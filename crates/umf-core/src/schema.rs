@@ -294,6 +294,7 @@ pub struct CompiledSchema {
     // completed construction copies share it only after full eligibility/equality.
     owner_lineage: Option<Arc<()>>,
     owner_locations: Option<Arc<OwnerLocations>>,
+    lookup_budget: Arc<LookupBudget>,
     dialect: SchemaDialect,
     strict: bool,
     root_keyword_policy: KeywordPolicy,
@@ -314,6 +315,43 @@ pub struct CompiledSchema {
         Mutex<std::collections::BTreeMap<usize, Arc<Vec<(Vec<u16>, Utf16, usize)>>>>,
 }
 
+#[derive(Debug, Default)]
+struct LookupBudget(Mutex<LookupUsage>);
+
+#[derive(Debug, Default)]
+struct LookupUsage {
+    bytes: usize,
+    limit: Option<usize>,
+}
+
+impl LookupBudget {
+    // Allow for the map node, entry fields, plan headers and allocator overhead.
+    const ENTRY_BYTES: usize = 512;
+
+    fn reserve(&self, buffers: usize) -> bool {
+        let mut usage = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let next = usage.bytes.saturating_add(Self::ENTRY_BYTES).saturating_add(buffers);
+        if usage.limit.is_some_and(|limit| next > limit) {
+            return false;
+        }
+        usage.bytes = next;
+        true
+    }
+
+    fn fits(&self, limit: usize) -> bool {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).bytes <= limit
+    }
+
+    fn limit(&self, limit: usize) -> bool {
+        let mut usage = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if usage.bytes > limit {
+            return false;
+        }
+        usage.limit = Some(usage.limit.map_or(limit, |prior| prior.min(limit)));
+        true
+    }
+}
+
 // The dynamic-anchor cache contains addresses into `schema` and `resources`.
 // A clone owns freshly copied values, so it must start with an empty cache.
 impl Clone for CompiledSchema {
@@ -324,6 +362,7 @@ impl Clone for CompiledSchema {
             owner_plans: None,
             owner_lineage: None,
             owner_locations: None,
+            lookup_budget: Arc::default(),
             resources: self.resources.clone(),
             resource_bank: self.resource_bank.clone(),
             dialect: self.dialect,
@@ -458,7 +497,7 @@ impl CompiledSchema {
         ctx.charge_work(1, Utf16::default())?;
         if self.owner_locations.is_some(){ctx.charge_work(1,Utf16::default())?;}
         if self.resource_bank.is_some(){ctx.charge_work(1,Utf16::default())?;}
-        Ok(Self { schema, cold_resource_index: self.cold_resource_index.clone(), owner_plans: self.owner_plans.clone(), owner_lineage:self.owner_lineage.clone(), owner_locations:self.owner_locations.clone(), resources: self.resources.clone(), resource_bank:self.resource_bank.clone(), dialect: self.dialect,
+        Ok(Self { schema, cold_resource_index: self.cold_resource_index.clone(), owner_plans: self.owner_plans.clone(), owner_lineage:self.owner_lineage.clone(), owner_locations:self.owner_locations.clone(), lookup_budget: Arc::clone(&self.lookup_budget), resources: self.resources.clone(), resource_bank:self.resource_bank.clone(), dialect: self.dialect,
             strict: self.strict, root_keyword_policy: self.root_keyword_policy,
             regex_profile: self.regex_profile, resolve_references_at_compile: self.resolve_references_at_compile,
             python_text_origins: Default::default(), python_member_keys: Default::default(),
@@ -828,6 +867,23 @@ fn tree_compare_bound(previous: usize) -> u64 {
 }
 
 impl CompiledSchema {
+    pub(crate) fn lookup_caches_fit(&self, limit: usize) -> bool {
+        self.lookup_budget.fits(limit)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn lookup_cache_limit(&self) -> Option<usize> {
+        self.lookup_budget
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .limit
+    }
+
+    pub(crate) fn limit_lookup_caches(&self, limit: usize) -> bool {
+        self.lookup_budget.limit(limit)
+    }
+
     fn uses_python_2019_annotation_profile(&self) -> bool {
         matches!(self.regex_profile, RegexProfile::Python(_))
             && self.dialect == SchemaDialect::Draft2019_09
@@ -1674,6 +1730,7 @@ impl CompiledSchema {
             owner_plans: None,
             owner_lineage: None,
             owner_locations: None,
+            lookup_budget: Arc::default(),
             dialect: self.dialect,
             strict: self.strict,
             root_keyword_policy: self.root_keyword_policy,
@@ -2124,6 +2181,7 @@ impl CompiledSchema {
             owner_plans: None,
             owner_lineage: None,
             owner_locations: None,
+            lookup_budget: Arc::default(),
             dialect,
             strict,
             root_keyword_policy,
@@ -4288,11 +4346,20 @@ impl CompiledSchema {
             ctx,
             &mut discovered,
         )?;
-        self.dynamic_anchor_cache
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .entry(resource_address)
-            .or_insert_with(|| Arc::new(discovered));
+        let buffers = discovered.iter().fold(
+            discovered.capacity().saturating_mul(std::mem::size_of::<(Vec<u16>, Utf16, usize)>()),
+            |total, (name, path, _)| {
+                total.saturating_add(name.capacity().saturating_mul(2))
+                    .saturating_add(path.buffer_bytes())
+                    .saturating_add(64)
+            },
+        );
+        let mut cache = self.dynamic_anchor_cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let std::collections::btree_map::Entry::Vacant(entry) = cache.entry(resource_address) {
+            if self.lookup_budget.reserve(buffers) {
+                entry.insert(Arc::new(discovered));
+            }
+        }
         Ok(())
     }
 
@@ -4335,7 +4402,13 @@ impl CompiledSchema {
         // locator is relative to this immutable owner, so moves/clones cannot
         // leave dangling pointers. No caller data or control is retained.
         if let Some(locator) = locator {
-            self.dynamic_resource_cache.lock().unwrap_or_else(|e|e.into_inner()).entry(path.units().to_vec()).or_insert((ctx.charged_work()-before,locator));
+            let mut cache = self.dynamic_resource_cache.lock().unwrap_or_else(|e| e.into_inner());
+            let bytes = path.len().saturating_mul(2).saturating_add(
+                locator.as_ref().map_or(0, |(_, path)| path.buffer_bytes()),
+            );
+            if !cache.contains_key(path.units()) && self.lookup_budget.reserve(bytes) {
+                cache.insert(path.units().to_vec(), (ctx.charged_work() - before, locator));
+            }
         }
         Ok(result)
     }
@@ -8228,6 +8301,7 @@ fn validate_schema_against_metaschema_mode(
         owner_plans: None,
         owner_lineage: None,
             owner_locations: None,
+        lookup_budget: Arc::default(),
         dialect,
         strict: false,
         root_keyword_policy: KeywordPolicy::DRAFT2020,
