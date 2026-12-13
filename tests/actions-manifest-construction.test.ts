@@ -66,5 +66,5 @@ test('@covers US-903-AC7 repeated plan constants are charged before output seria
  // CONTRACT-902 error semantics: "PAP_LIMIT (finite bound exceeded)", retained by CONTRACT-903 ("PAP_INVALID,
 // PAP_INTEGRITY, PAP_UNKNOWN, PAP_PROFILE, PAP_ACTION and PAP_LIMIT retain CONTRACT-902 meaning"), so the byte-bound
 // refusal carries the contract code, not the pre-port generic core LIMIT.
- try{api.constructActionManifest(f.request,f.context);throw Error('accepted expanded output');}catch(error){expect(error).toBeInstanceOf(api.UmfError);expect((error as api.UmfError).code).toBe('PAP_LIMIT');expect((error as Error).message).toContain('byte limit');}
+ try{api.constructActionManifest(f.request,f.context);throw Error('accepted expanded output');}catch(error){expect(error).toBeInstanceOf(api.UmfError);expect((error as api.UmfError).code).toBe('PAP_LIMIT');expect((error as Error).message).toContain('serialized JSON exceeds byte limit');}
 });
