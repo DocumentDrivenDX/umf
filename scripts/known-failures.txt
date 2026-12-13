@@ -20,10 +20,6 @@ tests/actions/interpreter.test.ts
 tests/arrow/ipc-layout.test.ts
 # [avro-semantics-unchecked] US-007-AC7: explicit ordered dependencies resolve native nam: UmfError: [{"code":"SEMANTICS_UNCHECKED","path":"/modules/0/elements/0/extensions/umf.avro","severity":"warning","message":"Structure checked
 tests/avro/bundle.test.ts
-# [avro-semantics-unchecked] US-007-AC6: pinned Apache schema corpus survives with per-fi: UmfError: [{"code":"SEMANTICS_UNCHECKED","path":"/modules/0/elements/0/extensions/umf.avro","severity":"warning","message":"Structure checked
-tests/avro/corpus.test.ts
-# [avro-semantics-unchecked] CONTRACT-007 native syntax schema describes every schema con: UmfError: [{"code":"SEMANTICS_UNCHECKED","path":"/modules/0/elements/0/extensions/umf.avro","severity":"warning","message":"Structure checked
-tests/avro/native-schema.test.ts
 # [avro-semantics-unchecked] US-007-AC2: precise long defaults and newer union defaults r: expected true, got false @ mportAvroSchema(simple,{id:'edit'});expect(inspectAvro(doc).complete).toBe(true);
 tests/avro/native.test.ts
 # [avro-semantics-unchecked] editing an Avro temporal annotation no longer throws 'All present semantics...' (expected a throw)
@@ -32,8 +28,6 @@ tests/avro/temporal-metadata.test.ts
 tests/catalog-resource-profile.test.ts
 # semantic work exhaustion no longer refuses: returns 900+ 'Existing definition or unsupported structure differs' diagnostics instead
 tests/core-evolution.test.ts
-# [yaml-roundtrip] YAML writer emits a block scalar without an indentation indicator, so a string with leading spaces reads back changed (data loss)
-tests/core/core.test.ts
 # [limits] deep unknown native content survives TableSpec receipt verif: UmfCoreError: Schema evaluation depth exceeded
 tests/core/deep-json-equality.test.ts
 # [number-profile] decimal admission uses exact binary value rather than shorte: UmfCoreError: Number outside the core interoperable numeric profile
@@ -58,8 +52,6 @@ tests/delta/log.test.ts
 tests/delta/parquet-checkpoint.test.ts
 # US-018-AC16: native sidecar checkpoints recover states and r: expected true, got false @ d=>d.code==='DELTA_PARQUET_CONVERSION'&&d.message.includes('int96'))).toBe(true);expect(r.sidecars).
 tests/delta/sidecars.test.ts
-# real process interruption before and after publication commi: expected true, got false @ true;break;}await new Promise(r=>setTimeout(r,20));}expect(isReady).toBe(true);
-tests/domain-packs/loader-runner.test.ts
 # : lookup snapshots, atomic failures and explicit shared-runt: assertion fails @ egister(manifest as ExtensionPackage,fixtureSemantics,{kinds:true})).toThrow('shared native/WASM');
 tests/extension-kinds/composition.test.ts
 # US-027-AC2: exact unknown source, scope, interpretation guar: expected "candidate", got "blocked"
@@ -84,20 +76,14 @@ tests/jsonld/from-rdf.test.ts
 tests/jsonld/legacy.test.ts
 # expansion fails with 'Invalid @nest value' where a result containing 'nested value' is expected
 tests/jsonld/nest.test.ts
-# US-026-AC17: edited exact tokens remain archived while binar: expected true, got false @ (d=>d.code==='JSONLD_RDF_NUMBER_LOSS'&&d.path==='/0/urn:p/0/@value')).toBe(true);
-tests/jsonld/numeric-rdf.test.ts
 # G01 preserves an unchanged future default while the fill onl: expected "compiled", got "blocked" @ expect(result.status).toBe('compiled');if(result.sta
 tests/lifecycle/g01-fill.test.ts
 # G02 preserves the existing optional-field fill/tighten pair : expected "compiled", got "blocked" @ =='compiled')expect(result.plan.steps.map(step=>step.phaseOperation)).toEqual(['add-column','target-
 tests/lifecycle/g02-derived-fill.test.ts
-# G02 temporal native packet contains independently compiled c: expected 0, got 1 @ expect(result.exitCode).toBe(0);if(result.exitCode!==0)
-tests/lifecycle/g02-temporal-native-fixture.test.ts
 # G03 preserves the historical .2 missing-predecessor refusal : expected "Version 0.2 phased plans require a previous insta, got "Phased plans require a previous installed source; @ expect(result.status==='blocked'&&result.diagnosti
 tests/lifecycle/g03-defaults.test.ts
 # G11 binds changed CHECK subjects and orders their removal/ad: {"status":"blocked","diagnostics":[{"code":"TABLE_MIGRATION_OPTIONS","path":"/next/source","message":"G11 replacement changes unselected source meanin
 tests/lifecycle/g11-field-replacement.test.ts
-# US-024-AC4: every pinned metamodel source and metadata candi: expected "a11f98bbaed863b1e8b3a1b981a65820f702aad0dd4a1d461, got "172ff6c7ad7ede2fed5f54aee22dfbb8ae9c39fca9869329c @ expect(getLinkmlDocumentNode(d,'/types/int64/minim
-tests/linkml/metamodel.test.ts
 # US-024-AC8: pinned local scalar induction matches every comp: expected "blocked", got "resolved" @ rce)).toBe(raw);if(q.status==='induction-blocked'){expect(r.status).toBe('blocked');expect(r.fields)
 tests/linkml/slot-corpus.test.ts
 # US-024-AC7: malformed/coercing fields or missing slots block: expected "blocked", got "resolved" @ format:'json'}),r=inspectLinkmlSlotValues(d,'C','s');expect(r.status).toBe('blocked');expect(r.field
@@ -110,8 +96,6 @@ tests/odcs/rename.test.ts
 tests/openapi/dynamic.test.ts
 # US-011-AC13: target mismatches, cycles and unsupported scope: assertion fails @ eference(fixture({name:'id',in:'query'}),{...request,kind:'header'})).toThrow('must have required pr
 tests/openapi/references.test.ts
-# US-029 declaration corpus agrees with independent explicit R: assertion fails @ arations(readDocument(writeDocument(d,c.format),c.format));expect(v).toEqual(c.view);expect(exportOw
-tests/owl/declarations.test.ts
 # CONTRACT-035 Arrow refinements require explicit losses even : assertion fails @ ult.issues.filter(i=>i.code.startsWith('ARROW_')))expect(issue.path).toMatch(/^\/key_value_metadata\
 tests/parquet/avro-arrow-loss.test.ts
 # CONTRACT-035 nested Parquet shapes preserve nullable lists, : expected true, got false @ .toBe('null');else expect(Array.isArray(type.items.fields[1].type)).toBe(c.native.type.valueNullable
@@ -130,10 +114,6 @@ tests/projections/ddd-graphql-entities.test.ts
 tests/projections/ddd-postgresql-tables-indexes.test.ts
 # : stale table policy entries block before DDL emission: assertion fails @ await expect(project(fixture.binding,missing)).rejects.toThrow('Field type policy has
 tests/projections/ddd-postgresql-tables.test.ts
-# US-025-AC5: full official Turtle corpus, expected graphs and: assertion fails @ );expect(native.datasetIsomorphic).toBe(true);expect(getRdfQuads(d)).toEqual(c.terms);expect(exportR
-tests/rdf/turtle.test.ts
-# public package mutation cannot weaken the original prototype: expected false, got true @ expect(validateDocument(invalid,semanticTypesRegistry()).valid).toBe(false);
-tests/semantic-types/semantic-types.test.ts
 # US-028 malformed Core constraint lists never produce a confo: expected "blocked", got "evaluated" @ pes,data,{id:'r',blankNodePolicy:'disjoint-inputs'});expect(r.status).toBe('evaluated');expect(r.eng
 tests/shacl/lists.test.ts
 # US-017-AC2: parameter diagnostics preserve source and distin: assertion fails @ ter(d=>!['SPARK_NATIVE_UNVERIFIED'].includes(d.code)).map(d=>d.code)).toEqual(expected[i]!.map(s=>'S
