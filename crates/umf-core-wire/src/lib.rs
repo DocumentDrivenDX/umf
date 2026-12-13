@@ -665,13 +665,15 @@ impl CodegenResourcesHandle {
     }
 }
 
-use umf_core::serialization::Format;
 use umf_core::{
-    copy_json, Capabilities, Context, Diagnostic, Engine, EngineError, Registry, ResourceProfile,
-    ResourceSet, Severity, Utf16, Value,
+    copy_json, engine::WireRegistry, schema::SchemaResources, serialization::Format, Capabilities,
+    Context, Diagnostic, Engine, EngineError, Registry, ResourceProfile, ResourceSet, Severity,
+    Utf16, Value,
 };
 pub use umf_tagged_wire::{decode, encode, transport_context};
-use umf_tagged_wire::{encode_owned, units_wire_size, wire_size, write_units, write_wire};
+use umf_tagged_wire::{
+    decode_with_member_bytes, encode_owned, units_wire_size, wire_size, write_units, write_wire,
+};
 
 const HOST_CALLBACK_WIRE_LIMIT: usize = 32 * 1024 * 1024;
 
@@ -2815,7 +2817,7 @@ fn execute_codegen_host_read_v3_inner(
 // package metadata. Unknown identities refuse; no dynamic loading or I/O.
 struct NativeCapabilities<'a> {
     inner: &'a mut dyn Capabilities,
-    tokens: BTreeSet<u64>,
+    tokens: &'a BTreeSet<u64>,
     core: Value,
 }
 impl Capabilities for NativeCapabilities<'_> {
@@ -2873,6 +2875,72 @@ impl Capabilities for NativeCapabilities<'_> {
     }
 }
 
+#[cfg(test)]
+std::thread_local! {
+    // Each successful registration below compiles one extension schema.
+    static WIRE_SCHEMA_COMPILATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn has_dynamic_anchor(value: &Value) -> bool {
+    match value {
+        Value::Object(fields) => fields.iter().any(|(key, value)| {
+            field_name_equals(key, "$dynamicAnchor") || has_dynamic_anchor(value)
+        }),
+        Value::Array(items) => items.iter().any(has_dynamic_anchor),
+        _ => false,
+    }
+}
+
+fn wire_schema_footprint(value: &Value) -> usize {
+    // Allow for the retained value and the compiler's per-node tables.
+    let children = match value {
+        Value::Object(fields) => fields.iter().fold(0usize, |total, (key, child)| {
+            total
+                .saturating_add(key.len().saturating_mul(4))
+                .saturating_add(wire_schema_footprint(child))
+        }),
+        Value::Array(items) => items.iter().fold(0usize, |total, child| {
+            total.saturating_add(wire_schema_footprint(child))
+        }),
+        Value::String(text) => text.len().saturating_mul(4),
+        _ => 0,
+    };
+    128usize.saturating_add(children)
+}
+
+fn wire_registry_footprint(
+    key_bytes: usize,
+    extensions: &[Value],
+    resources: &SchemaResources,
+) -> usize {
+    let catalogue = resources.entries.iter().fold(0usize, |total, (id, schema)| {
+        total
+            .saturating_add(2 * 1024)
+            .saturating_add(id.len().saturating_mul(4))
+            .saturating_add(wire_schema_footprint(schema))
+    });
+    let registrations = extensions.iter().fold(0usize, |total, entry| {
+        total.saturating_add(wire_schema_footprint(entry))
+    });
+    // Each compiled registration has its own index of the local catalogue,
+    // even when the catalogue's schema trees are shared.
+    key_bytes.saturating_add(registrations).saturating_add(
+        extensions.len().saturating_mul(catalogue.saturating_add(64 * 1024)),
+    )
+}
+
+fn publish_wire_registry(
+    engine: &Engine,
+    entry: Option<(&str, usize)>,
+    registry: &Arc<WireRegistry>,
+    before_steps: usize,
+    ctx: &Context<'_>,
+) {
+    if let Some((key, bytes)) = entry.filter(|_| ctx.constraint_steps() == before_steps) {
+        engine.cache_wire_registry(key, registry, bytes);
+    }
+}
+
 fn execute_request_inner(
     wire_json: &str,
     capabilities: &mut dyn Capabilities,
@@ -2885,8 +2953,10 @@ fn execute_request_inner(
     // members around independently bounded catalog resources and an ordinary
     // document. Its limits must not narrow either semantic admission profile.
     let mut operation_context = if controlled { Context::ordinary().with_host_control(control) } else { Context::ordinary_construction() };
-    let mut request =
-        operation_context.with_tagged_transport_limit(|ctx| decode(wire_json, ctx))?;
+    let registry_member = (!controlled && retained_engine.is_some()).then_some("registry");
+    let (mut request, registry_bytes) = operation_context.with_tagged_transport_limit(|ctx| {
+        decode_with_member_bytes(wire_json, registry_member, ctx)
+    })?;
     let op = field(&request, "op")
         .and_then(as_utf16)
         .and_then(|v| v.to_utf8().ok())
@@ -3046,14 +3116,19 @@ fn execute_request_inner(
     }
     let mut resources = supplied_resources.unwrap_or_else(|| Value::Object(Vec::new()));
     let registry_value = take_field(&mut request, "registry");
-    let mut native_tokens = BTreeSet::new();
+    // Empty registries and keys over 2 MiB use ordinary admission on every
+    // request. Admitted entries must also fit the engine's compiled budget.
+    let cache_key = registry_bytes.filter(|bytes| {
+        bytes.len() <= 2 * 1024 * 1024
+            && matches!(&registry_value, Some(Value::Array(items)) if !items.is_empty())
+    });
     let prior_work = operation_context.charged_work();
     let prior_constraint_steps = operation_context.constraint_steps();
     drop(operation_context);
     let mut operation = if controlled { Context::ordinary().with_host_control(control) } else { Context::ordinary_construction() };
     operation.carry_transport_usage(prior_work, prior_constraint_steps);
     let mut owned_engine: Option<Engine> = None;
-    let registry = operation.with_catalog_value_limit(|catalog| {
+    let admitted = operation.with_catalog_value_limit(|catalog| {
         let resource = |resources: &mut Value, name: &str| {
             take_field(resources, name).ok_or_else(|| {
                 EngineError::new(
@@ -3079,6 +3154,22 @@ fn execute_request_inner(
             .or(owned_engine.as_ref())
             .expect("engine selected");
 
+        if let Some(key) = cache_key {
+            if let Some(hit) = engine.cached_wire_registry(key) {
+                if catalog
+                    .charged_work()
+                    .checked_add(hit.admission_work)
+                    .is_some()
+                {
+                    catalog.charge_work_u64(hit.admission_work, Utf16::default())?;
+                    return Ok(hit);
+                }
+            }
+        }
+        let before_work = catalog.charged_work();
+        let before_steps = catalog.constraint_steps();
+        let mut cache_entry = None;
+        let mut native_tokens = BTreeSet::new();
         let mut registry = engine.registry(catalog)?;
         if let Some(Value::Array(extensions)) = registry_value {
             let mut schema_resources = engine.schema_resources_with_context(catalog)?;
@@ -3108,6 +3199,22 @@ fn execute_request_inner(
                             schema_resources.entries.push((id.clone(), schema));
                         }
                     }
+                }
+            }
+            // The fallback dynamic-anchor memo is keyed by resource address
+            // and can retain the first path used to enter that resource. Keep
+            // registries with such anchors on the per-call admission path.
+            if let Some(key) = cache_key {
+                if !extensions.iter().any(has_dynamic_anchor)
+                    && !schema_resources
+                        .entries
+                        .iter()
+                        .any(|(_, schema)| has_dynamic_anchor(schema))
+                {
+                    cache_entry = Some((
+                        key,
+                        wire_registry_footprint(key.len(), &extensions, &schema_resources),
+                    ));
                 }
             }
             for (index, mut extension) in extensions.into_iter().enumerate() {
@@ -3171,6 +3278,8 @@ fn execute_request_inner(
                             catalog,
                         )?;
                     }
+                    #[cfg(test)]
+                    WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(count.get() + 1));
                     continue;
                 }
                 let id = take_field(&mut extension, "id")
@@ -3216,16 +3325,25 @@ fn execute_request_inner(
                     &schema_resources,
                     catalog,
                 )?;
+                #[cfg(test)]
+                WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(count.get() + 1));
             }
         }
-        Ok::<_, EngineError>(registry)
+        let admitted = Arc::new(WireRegistry {
+            registry,
+            native_tokens,
+            admission_work: catalog.charged_work() - before_work,
+        });
+        publish_wire_registry(engine, cache_entry, &admitted, before_steps, catalog);
+        Ok::<_, EngineError>(admitted)
     })?;
+    let registry = &admitted.registry;
     let engine = retained_engine
         .or(owned_engine.as_ref())
         .expect("engine selected");
     let mut native_capabilities = NativeCapabilities {
         inner: capabilities,
-        tokens: native_tokens,
+        tokens: &admitted.native_tokens,
         core: engine.core_version().cloned().unwrap_or(Value::Null),
     };
     let capabilities: &mut dyn Capabilities = &mut native_capabilities;
@@ -3312,7 +3430,7 @@ fn execute_request_inner(
                 &op,
                 &request,
                 &engine,
-                &registry,
+                registry,
                 capabilities,
                 &mut operation,
                 &mut editor,
@@ -3383,7 +3501,7 @@ fn execute_request_inner(
             "inspect-kinds" => engine.inspect_extension_kinds(
                 field(&request, "document")
                     .ok_or_else(|| fail("REQUEST", "Document is required"))?,
-                &registry,
+                registry,
                 capabilities,
                 &mut operation,
             )?,
@@ -3392,7 +3510,7 @@ fn execute_request_inner(
                     .ok_or_else(|| fail("REQUEST", "Document is required"))?;
                 validation_value(engine.validate_document(
                     document,
-                    &registry,
+                    registry,
                     capabilities,
                     &mut operation,
                 )?)
@@ -3405,7 +3523,7 @@ fn execute_request_inner(
                     source.units(),
                     format_field(&request)?,
                     &engine,
-                    &registry,
+                    registry,
                     capabilities,
                     &mut operation,
                 )?;
@@ -3418,7 +3536,7 @@ fn execute_request_inner(
                     document,
                     format_field(&request)?,
                     &engine,
-                    &registry,
+                    registry,
                     capabilities,
                     &mut operation,
                 )?;
@@ -5008,6 +5126,393 @@ mod tests {
             envelope["code"], "REQUEST",
             "closed Record Type request still requires its explicit witness shape"
         );
+    }
+
+    fn retained_registry_test_engine() -> Engine {
+        let catalog = &mut Context::catalog();
+        let resources = ResourceSet::new(
+            parse_wire_source(include_str!("../../../spec/core/schema.json"), catalog),
+            parse_wire_source(
+                include_str!("../../../spec/core/semantic-type-reference.schema.json"),
+                catalog,
+            ),
+            parse_wire_source(
+                include_str!("../../../spec/core/extension-package.schema.json"),
+                catalog,
+            ),
+            parse_wire_source(
+                include_str!("../../../spec/metamodel/generated/core-constraints.json"),
+                catalog,
+            ),
+            parse_wire_source(
+                include_str!("../../../spec/metamodel/generated/domain-policy.json"),
+                catalog,
+            ),
+        );
+        Engine::new(resources, catalog).unwrap()
+    }
+
+    fn retained_registry_test_extension(schema: Value, semantic: bool) -> Value {
+        object(vec![
+            ("id", Value::string_utf8("ext")),
+            ("version", Value::string_utf8("1.0.0")),
+            ("scope", Value::string_utf8("document")),
+            ("schema", schema),
+            ("semantic", Value::Bool(semantic)),
+        ])
+    }
+
+    fn retained_registry_test_request(registry: Vec<Value>, payload: &str) -> String {
+        let document = parse_wire_source(
+            &format!(
+                r#"{{"umf":"0.10.0","id":"wire-cache","vocabularies":{{"ext":{{"version":"1.0.0"}}}},"modules":[],"extensions":{{"ext":{payload}}}}}"#
+            ),
+            &mut Context::ordinary(),
+        );
+        comparison_request(vec![
+            ("op", Value::string_utf8("validate")),
+            ("document", document),
+            ("registry", Value::Array(registry)),
+        ])
+    }
+
+    fn retained_registry_test_response(
+        engine: &Engine,
+        request: &str,
+        capabilities: &mut dyn Capabilities,
+    ) -> serde_json::Value {
+        serde_json::from_str(&execute_request_with_engine(
+            request,
+            ResourceProfile::Cooperative,
+            capabilities,
+            Some(engine),
+        ))
+        .unwrap()
+    }
+
+    fn retained_registry_test_key(request: &str) -> &str {
+        decode_with_member_bytes(request, Some("registry"), &mut transport_context())
+            .unwrap()
+            .1
+            .unwrap()
+    }
+
+    #[test]
+    fn retained_registry_compiles_once_per_exact_revision() {
+        let engine = retained_registry_test_engine();
+        let request = |schema_type, payload| {
+            let schema = object(vec![("type", Value::string_utf8(schema_type))]);
+            retained_registry_test_request(
+                vec![retained_registry_test_extension(schema, false)],
+                payload,
+            )
+        };
+        let original = request("object", "{}");
+        let invalid_document = request("object", "42");
+        let changed = request("string", "{}");
+
+        WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(0));
+        for (request, valid, compilations) in [
+            (&original, true, 1),
+            (&invalid_document, false, 1),
+            (&original, true, 1),
+            (&changed, false, 2),
+            (&original, true, 2),
+            (&changed, false, 2),
+        ] {
+            let envelope =
+                retained_registry_test_response(&engine, request, &mut NumericNoCapabilities);
+            assert_eq!(envelope["status"], "ok", "{envelope}");
+            let result =
+                decode(envelope["wire"].as_str().unwrap(), &mut Context::ordinary()).unwrap();
+            assert_eq!(field(&result, "valid"), Some(&Value::Bool(valid)));
+            WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), compilations));
+        }
+
+        let response = execute_request_with_engine_and_control(
+            &original,
+            ResourceProfile::Cooperative,
+            &mut NumericNoCapabilities,
+            &mut |_| Ok(()),
+            Some(&engine),
+        );
+        let envelope: serde_json::Value = serde_json::from_str(&response).unwrap();
+        assert_eq!(envelope["status"], "ok", "{envelope}");
+        WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), 3));
+    }
+
+    #[test]
+    fn retained_registry_does_not_store_failed_admission() {
+        let engine = retained_registry_test_engine();
+        let schema = object(vec![("type", Value::string_utf8("object"))]);
+        let entry = retained_registry_test_extension(schema, false);
+        let request = retained_registry_test_request(vec![entry.clone(), entry], "{}");
+
+        WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(0));
+        let first = retained_registry_test_response(&engine, &request, &mut NumericNoCapabilities);
+        assert_eq!(first["status"], "error");
+        assert_eq!(first["code"], "DUPLICATE_VERSION");
+        WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), 1));
+
+        let second = retained_registry_test_response(&engine, &request, &mut NumericNoCapabilities);
+        assert_eq!(second, first);
+        WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), 2));
+    }
+
+    #[test]
+    fn retained_registry_cache_hit_uses_the_current_callback() {
+        #[derive(Default)]
+        struct Recorder(Vec<(u64, Value)>);
+
+        impl Capabilities for Recorder {
+            fn validate_extension(
+                &mut self,
+                token: u64,
+                payload: &Value,
+                _: &umf_core::SemanticContext,
+            ) -> Result<Vec<umf_core::Diagnostic>, Utf16> {
+                self.0.push((token, payload.clone()));
+                Ok(Vec::new())
+            }
+        }
+
+        let engine = retained_registry_test_engine();
+        let schema = object(vec![("type", Value::string_utf8("object"))]);
+        let entry = retained_registry_test_extension(schema, true);
+        WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(0));
+        for kind in ["cold", "warm"] {
+            let payload = format!(r#"{{"kind":"{kind}"}}"#);
+            let request = retained_registry_test_request(vec![entry.clone()], &payload);
+            let mut capabilities = Recorder::default();
+            let envelope = retained_registry_test_response(&engine, &request, &mut capabilities);
+            assert_eq!(envelope["status"], "ok", "{envelope}");
+            assert_eq!(
+                capabilities.0,
+                vec![(1, object(vec![("kind", Value::string_utf8(kind))]))],
+            );
+            WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), 1));
+        }
+    }
+
+    #[test]
+    fn retained_registry_evicts_the_oldest_insertion() {
+        let engine = retained_registry_test_engine();
+        let requests = ["one", "two", "three", "four", "five"].map(|title| {
+            let schema = object(vec![
+                ("type", Value::string_utf8("object")),
+                ("title", Value::string_utf8(title)),
+            ]);
+            retained_registry_test_request(
+                vec![retained_registry_test_extension(schema, false)],
+                "{}",
+            )
+        });
+
+        WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(0));
+        for (index, compilations) in [
+            (0, 1), (1, 2), (2, 3), (3, 4), (0, 4), (4, 5), (1, 5), (0, 6),
+        ] {
+            let envelope = retained_registry_test_response(
+                &engine,
+                &requests[index],
+                &mut NumericNoCapabilities,
+            );
+            assert_eq!(envelope["status"], "ok", "{envelope}");
+            WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), compilations));
+        }
+    }
+
+    #[test]
+    fn retained_registry_over_budget_still_validates() {
+        let engine = retained_registry_test_engine();
+        let schema = object(vec![("type", Value::string_utf8("object"))]);
+        let mut entries = vec![retained_registry_test_extension(schema.clone(), false)];
+        for index in 1..36 {
+            entries.push(object(vec![
+                ("id", Value::string_utf8(&format!("ext-{index}"))),
+                ("version", Value::string_utf8("1.0.0")),
+                ("scope", Value::string_utf8("document")),
+                ("schema", schema.clone()),
+            ]));
+        }
+        let count = entries.len();
+        let request = retained_registry_test_request(entries, "{}");
+        let key = retained_registry_test_key(&request);
+        assert!(key.len() < 2 * 1024 * 1024);
+
+        WIRE_SCHEMA_COMPILATIONS.with(|compilations| compilations.set(0));
+        let first = retained_registry_test_response(&engine, &request, &mut NumericNoCapabilities);
+        assert_eq!(first["status"], "ok", "{first}");
+        let result = decode(first["wire"].as_str().unwrap(), &mut Context::ordinary()).unwrap();
+        assert_eq!(field(&result, "valid"), Some(&Value::Bool(true)));
+        assert!(engine.cached_wire_registry(key).is_none());
+        let second = retained_registry_test_response(&engine, &request, &mut NumericNoCapabilities);
+        assert_eq!(second, first);
+        WIRE_SCHEMA_COMPILATIONS.with(|compilations| assert_eq!(compilations.get(), 2 * count));
+    }
+
+    #[test]
+    fn retained_registry_total_budget_evicts_oldest_until_it_fits() {
+        const MIB: usize = 1024 * 1024;
+        let source = retained_registry_test_engine();
+        let request = retained_registry_test_request(
+            vec![retained_registry_test_extension(Value::Bool(true), false)],
+            "{}",
+        );
+        let response = retained_registry_test_response(&source, &request, &mut NumericNoCapabilities);
+        assert_eq!(response["status"], "ok", "{response}");
+        let registry = source.cached_wire_registry(retained_registry_test_key(&request)).unwrap();
+
+        let engine = retained_registry_test_engine();
+        for key in ["first", "second", "third"] {
+            engine.cache_wire_registry(key, &registry, 6 * MIB);
+        }
+        assert!(engine.cached_wire_registry("first").is_some());
+        engine.cache_wire_registry("fourth", &registry, 16 * MIB);
+
+        assert!(engine.cached_wire_registry("first").is_none());
+        assert!(engine.cached_wire_registry("second").is_none());
+        assert!(engine.cached_wire_registry("third").is_some());
+        assert!(engine.cached_wire_registry("fourth").is_some());
+    }
+
+    #[test]
+    fn retained_registry_reserves_lookup_space_per_schema() {
+        let source = retained_registry_test_engine();
+        let registration = |id| {
+            object(vec![
+                ("id", Value::string_utf8(id)),
+                ("version", Value::string_utf8("1.0.0")),
+                ("scope", Value::string_utf8("document")),
+                ("schema", Value::Bool(true)),
+            ])
+        };
+        let admitted = |entries| {
+            let request = retained_registry_test_request(entries, "{}");
+            let response =
+                retained_registry_test_response(&source, &request, &mut NumericNoCapabilities);
+            assert_eq!(response["status"], "ok", "{response}");
+            source
+                .cached_wire_registry(retained_registry_test_key(&request))
+                .unwrap()
+        };
+        let one = admitted(vec![registration("ext")]);
+        let two = admitted(vec![registration("ext"), registration("inventory")]);
+
+        let engine = retained_registry_test_engine();
+        let estimate = 22 * 1024 * 1024;
+        engine.cache_wire_registry("one", &one, estimate + 1);
+        assert!(engine.cached_wire_registry("one").is_some());
+        engine.cache_wire_registry("two", &two, estimate + 1);
+        assert!(engine.cached_wire_registry("two").is_none());
+        engine.cache_wire_registry("two", &two, estimate);
+        assert!(engine.cached_wire_registry("two").is_some());
+    }
+
+    #[test]
+    fn retained_registries_reuse_validated_schemas() {
+        let engine = retained_registry_test_engine();
+        let requests = ["available", "allocated", "ordered", "returned"].map(|name| {
+            let schema = parse_wire_source(
+                &format!(r##"{{"$id":"urn:umf:test:{name}","$defs":{{"quantity":{{"type":"integer"}}}},"properties":{{"{name}":{{"$ref":"#/$defs/quantity"}}}}}}"##),
+                &mut Context::catalog(),
+            );
+            retained_registry_test_request(
+                vec![retained_registry_test_extension(schema, false)],
+                &format!(r#"{{"{name}":4}}"#),
+            )
+        });
+        WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(0));
+        for _ in 0..2 {
+            for request in &requests {
+                let response = retained_registry_test_response(&engine, request, &mut NumericNoCapabilities);
+                assert_eq!(response["status"], "ok", "{response}");
+                let result = decode(response["wire"].as_str().unwrap(), &mut Context::ordinary()).unwrap();
+                assert_eq!(field(&result, "valid"), Some(&Value::Bool(true)));
+            }
+        }
+        WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), requests.len()));
+    }
+
+    #[test]
+    fn retained_registry_large_keys_bypass_cache() {
+        const KEY_LIMIT: usize = 2 * 1024 * 1024;
+        let engine = retained_registry_test_engine();
+        let request = retained_registry_test_request(
+            vec![retained_registry_test_extension(Value::Bool(true), false)],
+            "{}",
+        );
+        let key = retained_registry_test_key(&request);
+        let offset = request.find(key).unwrap() + 1;
+        // Legal tagged JSON whitespace changes only the exact wire key size.
+        let padded_request = |size| {
+            let mut padded = request.clone();
+            padded.insert_str(offset, &" ".repeat(size - key.len()));
+            assert_eq!(retained_registry_test_key(&padded).len(), size);
+            padded
+        };
+        let fitting = padded_request(KEY_LIMIT);
+        let oversized = padded_request(KEY_LIMIT + 1);
+        WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(0));
+        let expected = retained_registry_test_response(&engine, &fitting, &mut NumericNoCapabilities);
+        assert_eq!(expected["status"], "ok", "{expected}");
+        assert!(engine.cached_wire_registry(retained_registry_test_key(&fitting)).is_some());
+        for compilations in [2, 3] {
+            let actual = retained_registry_test_response(&engine, &oversized, &mut NumericNoCapabilities);
+            assert_eq!(actual, expected);
+            WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), compilations));
+        }
+        assert!(engine.cached_wire_registry(retained_registry_test_key(&oversized)).is_none());
+    }
+
+    #[test]
+    fn retained_registry_with_constraint_steps_stays_uncached() {
+        let source = retained_registry_test_engine();
+        let request = retained_registry_test_request(
+            vec![retained_registry_test_extension(Value::Bool(true), false)],
+            "{}",
+        );
+        let response = retained_registry_test_response(&source, &request, &mut NumericNoCapabilities);
+        assert_eq!(response["status"], "ok", "{response}");
+        let key = retained_registry_test_key(&request);
+        let registry = source.cached_wire_registry(key).unwrap();
+
+        let engine = retained_registry_test_engine();
+        let mut ctx = Context::ordinary_construction();
+        let before_steps = ctx.constraint_steps();
+        // Exercise the publication guard with actual context usage. Today's
+        // registry registration does not itself execute constraint programs.
+        ctx.charge_constraint_step(Utf16::default()).unwrap();
+        publish_wire_registry(&engine, Some((key, key.len())), &registry, before_steps, &ctx);
+        assert!(engine.cached_wire_registry(key).is_none());
+        let before_steps = ctx.constraint_steps();
+        publish_wire_registry(&engine, Some((key, key.len())), &registry, before_steps, &ctx);
+        assert!(engine.cached_wire_registry(key).is_some());
+    }
+
+    #[test]
+    fn retained_registry_with_dynamic_anchor_stays_uncached() {
+        let engine = retained_registry_test_engine();
+        let schema = object(vec![
+            ("$id", Value::string_utf8("urn:umf:test:registry-cache")),
+            ("$dynamicAnchor", Value::string_utf8("root")),
+            ("type", Value::string_utf8("object")),
+        ]);
+        let request = retained_registry_test_request(
+            vec![retained_registry_test_extension(schema, false)],
+            "{}",
+        );
+
+        WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(0));
+        for compilations in [1, 2] {
+            let envelope =
+                retained_registry_test_response(&engine, &request, &mut NumericNoCapabilities);
+            assert_eq!(envelope["status"], "ok", "{envelope}");
+            let result =
+                decode(envelope["wire"].as_str().unwrap(), &mut Context::ordinary()).unwrap();
+            assert_eq!(field(&result, "valid"), Some(&Value::Bool(true)));
+            WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), compilations));
+        }
     }
 
     #[test]
