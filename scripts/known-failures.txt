@@ -32,8 +32,6 @@ tests/avro/temporal-metadata.test.ts
 tests/catalog-resource-profile.test.ts
 # semantic work exhaustion no longer refuses: returns 900+ 'Existing definition or unsupported structure differs' diagnostics instead
 tests/core-evolution.test.ts
-# [yaml-roundtrip] YAML writer emits a block scalar without an indentation indicator, so a string with leading spaces reads back changed (data loss)
-tests/core/core.test.ts
 # [limits] deep unknown native content survives TableSpec receipt verif: UmfCoreError: Schema evaluation depth exceeded
 tests/core/deep-json-equality.test.ts
 # [number-profile] decimal admission uses exact binary value rather than shorte: UmfCoreError: Number outside the core interoperable numeric profile
