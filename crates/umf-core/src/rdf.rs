@@ -936,13 +936,13 @@ fn make_document(ext: &str, id: &Utf16, payload: Value) -> Value {
         ),
     ])
 }
-fn payload<'a>(
+fn payload_with_validation<'a>(
     rt: &RdfRuntime,
     doc: &'a Value,
     ext: &str,
     gr: bool,
     ctx: &mut Context<'_>,
-) -> Result<&'a Value, EngineError> {
+) -> Result<(&'a Value, Validation), EngineError> {
     let v = validate(rt, doc, gr, ctx)?;
     if !v.valid {
         let diagnostics = Value::Array(v.diagnostics.iter().map(rdf_diagnostic_value).collect());
@@ -985,7 +985,16 @@ fn payload<'a>(
     if !profile_matches {
         return Err(error("RDF_PAYLOAD", "Expected pinned payload"));
     }
-    Ok(p)
+    Ok((p, v))
+}
+fn payload<'a>(
+    rt: &RdfRuntime,
+    doc: &'a Value,
+    ext: &str,
+    gr: bool,
+    ctx: &mut Context<'_>,
+) -> Result<&'a Value, EngineError> {
+    payload_with_validation(rt, doc, ext, gr, ctx).map(|(p, _)| p)
 }
 pub fn rdf_diagnostic_value(d: &Diagnostic) -> Value {
     let severity = Value::string_utf8(match d.severity {
@@ -1895,15 +1904,37 @@ fn equivalent_graphs(
     Ok(true)
 }
 
-fn has_unknown_rdf_encoding(
+fn validation_has_unknown_rdf_encoding(v: &Validation) -> bool {
+    v.diagnostics
+        .iter()
+        .any(|d| d.code == key("RDF_REPRESENTATION"))
+}
+pub(crate) fn validated_single_graph_quads(
     rt: &RdfRuntime,
     doc: &Value,
+    reject_unknown_encoding: bool,
     ctx: &mut Context<'_>,
-) -> Result<bool, EngineError> {
-    Ok(validate(rt, doc, false, ctx)?
-        .diagnostics
-        .iter()
-        .any(|d| d.code == key("RDF_REPRESENTATION")))
+) -> Result<Vec<Value>, EngineError> {
+    let (p, v) = payload_with_validation(rt, doc, RDF_EXT, false, ctx)?;
+    if reject_unknown_encoding && validation_has_unknown_rdf_encoding(&v) {
+        return Err(error(
+            "RDF_EXPORT",
+            "Unknown encoding fields cannot be discarded",
+        ));
+    }
+    if !graphs(p, ctx)?.is_empty() {
+        return Err(if reject_unknown_encoding {
+            error(
+                "RDF_GRAPH_LOSS",
+                "Turtle export cannot silently discard named graphs",
+            )
+        } else {
+            error("SHACL_GRAPH", "Expected one data graph")
+        });
+    }
+    let rows = array(get(p, "quads")).ok_or_else(|| error("RDF_PAYLOAD", "Quads missing"))?;
+    ctx.charge_work(rows.len(), Utf16::default())?;
+    rows.iter().map(|row| copy_json(row, ctx)).collect()
 }
 pub fn get_rdf_quads(
     rt: &RdfRuntime,
@@ -1922,8 +1953,8 @@ pub fn export_rdf_nquads(
     preserve_source: Option<bool>,
     ctx: &mut Context<'_>,
 ) -> Result<Utf16, EngineError> {
-    let p = payload(rt, doc, RDF_EXT, false, ctx)?;
-    if has_unknown_rdf_encoding(rt, doc, ctx)? {
+    let (p, v) = payload_with_validation(rt, doc, RDF_EXT, false, ctx)?;
+    if validation_has_unknown_rdf_encoding(&v) {
         return Err(error(
             "RDF_EXPORT",
             "Unknown encoding fields cannot be discarded",
@@ -1963,8 +1994,8 @@ pub fn export_rdf_turtle(
     doc: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Utf16, EngineError> {
-    let p = payload(rt, doc, RDF_EXT, false, ctx)?;
-    if has_unknown_rdf_encoding(rt, doc, ctx)? {
+    let (p, v) = payload_with_validation(rt, doc, RDF_EXT, false, ctx)?;
+    if validation_has_unknown_rdf_encoding(&v) {
         return Err(error(
             "RDF_EXPORT",
             "Unknown encoding fields cannot be discarded",
@@ -2084,8 +2115,8 @@ pub fn export_rdf_trig(
     doc: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Utf16, EngineError> {
-    let p = payload(rt, doc, RDF_EXT, false, ctx)?;
-    if has_unknown_rdf_encoding(rt, doc, ctx)? {
+    let (p, v) = payload_with_validation(rt, doc, RDF_EXT, false, ctx)?;
+    if validation_has_unknown_rdf_encoding(&v) {
         return Err(error(
             "RDF_EXPORT",
             "Unknown encoding fields cannot be discarded",
