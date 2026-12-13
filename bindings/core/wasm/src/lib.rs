@@ -1493,7 +1493,6 @@ impl RetainedCodegenResourcesRuntime {
                 |inner| inner.execute_with_control(&request_wire, &mut hook),
             )
         } else {
-            let mut no_control = |_amount| Ok(());
             self.inner.as_ref().map_or_else(
                 || {
                     umf_core_wire::error_envelope(EngineError::new(
@@ -1502,7 +1501,7 @@ impl RetainedCodegenResourcesRuntime {
                         "Retained codegen resources have been disposed",
                     ))
                 },
-                |inner| inner.execute_with_control(&request_wire, &mut no_control),
+                |inner| inner.execute(&request_wire),
             )
         }
     }
