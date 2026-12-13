@@ -76,7 +76,6 @@ pub struct Engine {
     program: PreparedProgram,
     policy: PreparedPolicy,
     pub(crate) key_tuple_schema: Arc<std::sync::OnceLock<crate::resource_cache::Fixed<CompiledSchema>>>,
-    pub(crate) key_tuple_schema_ordinary: Arc<std::sync::OnceLock<crate::resource_cache::Fixed<CompiledSchema>>>,
     wire_registries: Arc<Mutex<VecDeque<WireRegistryEntry>>>,
 }
 
@@ -954,7 +953,6 @@ impl Engine {
             program,
             policy: literal,
             key_tuple_schema: Arc::new(std::sync::OnceLock::new()),
-            key_tuple_schema_ordinary: Arc::new(std::sync::OnceLock::new()),
             wire_registries: Arc::default(),
         })
     }
