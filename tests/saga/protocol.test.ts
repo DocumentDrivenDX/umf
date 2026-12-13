@@ -574,7 +574,8 @@ test('five-step recovery compensates the committed prefix in exact reverse order
   const state=await adapter.handle(actor,{protocol,operation:'status',instance:submitted.instance}) as any;expect(state.status).toBe('state');expect(state.phase).toBe('compensated');
   await coordinator.close();
  });
-// Runs 1 PostgreSQL container + 7 handler containers (4 forward + 3 transient-abort retries on step 4) + 4 compensations.
+// Five forward invocations (one with a lost-acknowledgement recovery) and four compensations run in one native cluster.
+// The previous 60 s budget timed out on the scheduled run 49024335463; 180 s gives the cluster setup and each invocation headroom on shared runners.
 },{timeout:180_000});
 
 test('forward authorization does not imply independent compensation authority',async()=>{
