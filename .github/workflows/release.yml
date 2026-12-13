@@ -171,14 +171,15 @@ jobs:
             cp raw/*.whl assets/
           fi
           ls -l assets
-      - name: Source distributions, umf-codegen and umf-access (pure Python, built once)
+      - name: Source distributions and pure Python wheels (built once)
         if: matrix.platform == 'linux-x86_64'
         run: |
           mkdir -p assets-pure
           python -m build --sdist --outdir assets-pure python
           python -m build --outdir assets-pure python/umf_codegen
           python -m build --outdir assets-pure python/umf_access
-          python -m build --outdir assets-pure python/umf_migration_runtime
+          # The runtime wheel includes lifecycle sources from the sibling umf_access project.
+          python -m build --wheel --outdir assets-pure python/umf_migration_runtime
           ls -l assets-pure
       - name: SDK tarball (Node/Bun native addon and browser WASM)
         run: |
@@ -274,7 +275,18 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/cli" && cd "$RUNNER_TEMP/cli"
           tar -xzf "$GITHUB_WORKSPACE/assets/umf-v$VERSION-${{ matrix.target }}.tar.gz"
-          "umf-v$VERSION-${{ matrix.target }}/umf" --help | head -5
+          "umf-v$VERSION-${{ matrix.target }}/umf" codegen --version > cli-version.json
+          python3 - <<'PYTHON'
+          import json
+          import os
+
+          with open("cli-version.json") as stream:
+              actual = json.load(stream)["version"]
+          expected = os.environ["VERSION"]
+          if actual != expected:
+              raise SystemExit(f"Expected UMF CLI {expected}, got {actual}")
+          print(f"CLI version {actual}")
+          PYTHON
 
   crates:
     needs: verify
