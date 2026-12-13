@@ -348,3 +348,72 @@ fn prepared_integer_control_failure_is_not_rewritten_as_a_token_error() {
     assert_eq!(error.code, "METER_REJECTED");
     assert!(error.is_control_failure());
 }
+
+#[test]
+fn ordinary_construction_reuses_key_tuple_schema_with_exact_work() {
+    let packet = parse(include_str!("../../../tests/rust-core/fixtures/r5-core-key-tuple/frozen-typescript.json"));
+    let input = get(get(&packet, "cases").unwrap(), "profile-v2-uuid").unwrap();
+    let e = engine();
+    let r = Registry::new();
+    let mut c = NoCapabilities;
+    let mut cold = Context::ordinary_construction();
+    let first = encode_core_key_tuple(
+        get(input, "source").unwrap(),
+        get(input, "identity").unwrap(),
+        get(input, "values").unwrap(),
+        Some("umf-key-tuple-v2"),
+        &e,
+        &r,
+        &mut c,
+        &mut cold,
+    )
+    .unwrap();
+    let mut warm1 = Context::ordinary_construction();
+    let second = encode_core_key_tuple(
+        get(input, "source").unwrap(),
+        get(input, "identity").unwrap(),
+        get(input, "values").unwrap(),
+        Some("umf-key-tuple-v2"),
+        &e,
+        &r,
+        &mut c,
+        &mut warm1,
+    )
+    .unwrap();
+    let mut warm2 = Context::ordinary_construction();
+    let third_warm = encode_core_key_tuple(
+        get(input, "source").unwrap(),
+        get(input, "identity").unwrap(),
+        get(input, "values").unwrap(),
+        Some("umf-key-tuple-v2"),
+        &e,
+        &r,
+        &mut c,
+        &mut warm2,
+    )
+    .unwrap();
+    assert!(canonical(&first, &second));
+    assert!(canonical(&first, &third_warm));
+    assert!(warm1.charged_work() > 0);
+    assert_eq!(warm1.charged_work(), warm2.charged_work());
+    let mut meter_calls = 0usize;
+    let mut meter = |_: usize| {
+        meter_calls += 1;
+        Ok(())
+    };
+    let mut controlled = Context::ordinary_construction().with_meter(&mut meter);
+    let third = encode_core_key_tuple(
+        get(input, "source").unwrap(),
+        get(input, "identity").unwrap(),
+        get(input, "values").unwrap(),
+        Some("umf-key-tuple-v2"),
+        &e,
+        &r,
+        &mut c,
+        &mut controlled,
+    )
+    .unwrap();
+    drop(controlled);
+    assert!(canonical(&first, &third));
+    assert!(meter_calls > 0);
+}

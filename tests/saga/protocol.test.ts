@@ -574,7 +574,8 @@ test('five-step recovery compensates the committed prefix in exact reverse order
   const state=await adapter.handle(actor,{protocol,operation:'status',instance:submitted.instance}) as any;expect(state.status).toBe('state');expect(state.phase).toBe('compensated');
   await coordinator.close();
  });
-},{timeout:60_000});
+// Runs 1 PostgreSQL container + 7 handler containers (4 forward + 3 transient-abort retries on step 4) + 4 compensations.
+},{timeout:180_000});
 
 test('forward authorization does not imply independent compensation authority',async()=>{
  await withSagaNativeCluster(async cluster=>{
