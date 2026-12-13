@@ -362,48 +362,25 @@ fn validate_full_domain_document(
     }
 }
 
-fn inspect_domain_document(
-    document: &Value,
+fn prepared_domain_engine(
     extension: &str,
     ctx: &mut Context<'_>,
-) -> Result<Validation, EngineError> {
-    fn read(source: &str, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
-        let length = source.encode_utf16().count();
-        ctx.charge_text(length, Utf16::default())?;
-        let units = source.encode_utf16().collect::<Vec<_>>();
-        crate::serialization::read_json_value(&units, crate::serialization::Format::Json, ctx)
-    }
-    let engine = Engine::new(
-        ResourceSet::new(
-            read(include_str!("../../../spec/core/schema.json"), ctx)?,
-            read(
-                include_str!("../../../spec/core/semantic-type-reference.schema.json"),
-                ctx,
-            )?,
-            read(
-                include_str!("../../../spec/core/extension-package.schema.json"),
-                ctx,
-            )?,
-            read(
-                include_str!("../../../spec/metamodel/generated/core-constraints.json"),
-                ctx,
-            )?,
-            read(
-                include_str!("../../../spec/metamodel/generated/domain-policy.json"),
-                ctx,
-            )?,
-        ),
-        ctx,
-    )?;
-    let package = match extension {
-        "umf.shacl" => read(
+) -> Result<crate::resource_cache::Prepared<(Engine, crate::registry::Registry)>, EngineError> {
+    static SHACL: std::sync::OnceLock<
+        crate::resource_cache::Fixed<(Engine, crate::registry::Registry)>,
+    > = std::sync::OnceLock::new();
+    static OWL: std::sync::OnceLock<
+        crate::resource_cache::Fixed<(Engine, crate::registry::Registry)>,
+    > = std::sync::OnceLock::new();
+    let (cell, package_source) = match extension {
+        "umf.shacl" => (
+            &SHACL,
             include_str!("../../../spec/extensions/shacl/package.json"),
-            ctx,
-        )?,
-        "umf.owl" => read(
+        ),
+        "umf.owl" => (
+            &OWL,
             include_str!("../../../spec/extensions/owl/package.json"),
-            ctx,
-        )?,
+        ),
         _ => {
             return Err(EngineError::new(
                 "RDF_PAYLOAD",
@@ -412,12 +389,51 @@ fn inspect_domain_document(
             ))
         }
     };
-    let resources = engine.schema_resources_with_context(ctx)?;
-    let mut registry = crate::registry::Registry::new();
-    registry.register(&package, None, engine.package_schema(), &resources, ctx)?;
-    let validation =
-        engine.validate_document(document, &registry, &mut NoopDomainCapabilities, ctx)?;
-    Ok(validation)
+    crate::resource_cache::prepare(cell, ctx, |ctx| {
+        fn read(source: &str, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
+            let length = source.encode_utf16().count();
+            ctx.charge_text(length, Utf16::default())?;
+            let units = source.encode_utf16().collect::<Vec<_>>();
+            crate::serialization::read_json_value(&units, crate::serialization::Format::Json, ctx)
+        }
+        let engine = Engine::new(
+            ResourceSet::new(
+                read(include_str!("../../../spec/core/schema.json"), ctx)?,
+                read(
+                    include_str!("../../../spec/core/semantic-type-reference.schema.json"),
+                    ctx,
+                )?,
+                read(
+                    include_str!("../../../spec/core/extension-package.schema.json"),
+                    ctx,
+                )?,
+                read(
+                    include_str!("../../../spec/metamodel/generated/core-constraints.json"),
+                    ctx,
+                )?,
+                read(
+                    include_str!("../../../spec/metamodel/generated/domain-policy.json"),
+                    ctx,
+                )?,
+            ),
+            ctx,
+        )?;
+        let package = read(package_source, ctx)?;
+        let resources = engine.schema_resources_with_context(ctx)?;
+        let mut registry = crate::registry::Registry::new();
+        registry.register(&package, None, engine.package_schema(), &resources, ctx)?;
+        Ok((engine, registry))
+    })
+}
+
+fn inspect_domain_document(
+    document: &Value,
+    extension: &str,
+    ctx: &mut Context<'_>,
+) -> Result<Validation, EngineError> {
+    let prepared = prepared_domain_engine(extension, ctx)?;
+    let (engine, registry) = &*prepared;
+    engine.validate_document(document, registry, &mut NoopDomainCapabilities, ctx)
 }
 
 fn validation_value(
@@ -601,8 +617,7 @@ fn shacl_quads(
     ctx: &mut Context<'_>,
 ) -> Result<Vec<Value>, EngineError> {
     let rdf = domain_rdf_document(doc, "umf.shacl", "shaclVersion", "1.0", ctx)?;
-    rdf::export_rdf_turtle(rt, &rdf, ctx)?;
-    quads(rt, &rdf, ctx)
+    rdf::validated_single_graph_quads(rt, &rdf, true, ctx)
 }
 pub fn get_shacl_quads(
     rt: &RdfRuntime,
@@ -1388,22 +1403,33 @@ pub fn get_shacl_target_nodes(
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
     let sq = shacl_quads(rt, shapes, ctx)?;
-    let dq = quads(rt, data, ctx)?;
-    if !values(Some(&rdf::get_rdf_named_graphs(rt, data, ctx)?)).is_empty() {
-        return Err(EngineError::new(
-            "SHACL_GRAPH",
-            Utf16::default(),
-            "Expected one data graph",
-        ));
-    }
+    let dq = rdf::validated_single_graph_quads(rt, data, false, ctx)?;
     let kind = text(member(shape, "kind"));
-    if !matches!(kind,Some(k) if k==&u("iri")||k==&u("blank")) {
+    let allowed_keys = matches!(
+        shape,
+        Value::Object(fields)
+            if fields
+                .iter()
+                .all(|(k, _)| k == &u("kind") || k == &u("value"))
+    );
+    if !allowed_keys || !matches!(kind, Some(k) if k == &u("iri") || k == &u("blank")) {
         return Err(EngineError::new(
             "SHACL_TARGET",
             Utf16::default(),
             "Expected an RDF node identifying the shape",
         ));
     }
+    rdf::validate_term_value(shape, ctx).map_err(|err| {
+        if err.code == "RDF_TERM" || err.code == "RDF_LITERAL" {
+            EngineError::new(
+                "SHACL_TARGET",
+                Utf16::default(),
+                "Expected an RDF node identifying the shape",
+            )
+        } else {
+            err
+        }
+    })?;
     if sq.iter().any(|q| {
         let p = text(member(
             member(q, "predicate").unwrap_or(&Value::Null),
@@ -1431,7 +1457,8 @@ pub fn get_shacl_target_nodes(
             "Custom targets are not implemented",
         ));
     }
-    let mut selected = BTreeMap::<Vec<u16>, Value>::new();
+    let mut selected = Vec::<Value>::new();
+    let mut selected_keys = BTreeSet::<Vec<u16>>::new();
     let mut classes = Vec::<Value>::new();
     let mut work = 0usize;
     fn tick(work: &mut usize, ctx: &mut Context<'_>) -> Result<(), EngineError> {
@@ -1446,6 +1473,15 @@ pub fn get_shacl_target_nodes(
             ctx.charge_work(1, Utf16::default())
         }
     }
+    let mut add_selected =
+        |term: &Value, selected: &mut Vec<Value>, selected_keys: &mut BTreeSet<Vec<u16>>, ctx: &mut Context<'_>| -> Result<(), EngineError> {
+            let key = term_key_metered(term, ctx)?;
+            if selected_keys.insert(key) {
+                reserve_items(selected, 1, ctx)?;
+                selected.push(copy_json(term, ctx)?);
+            }
+            Ok(())
+        };
     let (rdf_type, rdfs_sub) = (
         u("http://www.w3.org/1999/02/22-rdf-syntax-ns#type"),
         u("http://www.w3.org/2000/01/rdf-schema#subClassOf"),
@@ -1463,10 +1499,15 @@ pub fn get_shacl_target_nodes(
         })?;
         match p.to_utf8().ok().as_deref() {
             Some("http://www.w3.org/ns/shacl#targetNode") => {
-                let key = term_key_metered(o, ctx)?;
-                if !selected.contains_key(&key) {
-                    selected.insert(key, copy_json(o, ctx)?);
+                if !matches!(text(member(o, "kind")), Some(k) if k == &u("iri") || k == &u("literal"))
+                {
+                    return Err(EngineError::new(
+                        "SHACL_TARGET",
+                        Utf16::default(),
+                        "Node targets require IRIs or literals",
+                    ));
                 }
+                add_selected(o, &mut selected, &mut selected_keys, ctx)?;
             }
             Some("http://www.w3.org/ns/shacl#targetClass") => {
                 if text(member(o, "kind")) != Some(&u("iri")) {
@@ -1495,10 +1536,7 @@ pub fn get_shacl_target_nodes(
                         == member(o, "value")
                     {
                         if let Some(term) = member(t, if subjects { "subject" } else { "object" }) {
-                            let key = term_key_metered(term, ctx)?;
-                            if !selected.contains_key(&key) {
-                                selected.insert(key, copy_json(term, ctx)?);
-                            }
+                            add_selected(term, &mut selected, &mut selected_keys, ctx)?;
                         }
                     }
                 }
@@ -1506,32 +1544,46 @@ pub fn get_shacl_target_nodes(
             _ => {}
         }
     }
-    // SHACL's implicit class target applies only to shape resources explicitly
-    // typed as NodeShape/PropertyShape and rdfs:Class in the shapes graph.
-    let instance = |node: &Value, class: &str, rows: &[Value]| {
-        rows.iter().any(|q| {
-            member(q, "subject").is_some_and(|s| term_eq(s, node))
-                && member(member(q, "predicate").unwrap_or(&Value::Null), "value")
+    // Implicit class targets follow shapes-graph rdf:type/rdfs:subClassOf* membership.
+    let has_rdf_type = selected_shape.iter().any(|q| {
+        member(member(q, "predicate").unwrap_or(&Value::Null), "value")
+            == Some(&Value::String(rdf_type.clone()))
+    });
+    if has_rdf_type {
+        let direct_instance = |class: &Value| {
+            selected_shape.iter().any(|q| {
+                member(member(q, "predicate").unwrap_or(&Value::Null), "value")
                     == Some(&Value::String(rdf_type.clone()))
-                && member(member(q, "object").unwrap_or(&Value::Null), "value")
-                    == Some(&Value::String(u(class)))
-        })
-    };
-    if (instance(shape, "http://www.w3.org/ns/shacl#NodeShape", &sq)
-        || instance(shape, "http://www.w3.org/ns/shacl#PropertyShape", &sq))
-        && instance(shape, "http://www.w3.org/2000/01/rdf-schema#Class", &sq)
-    {
-        if text(member(shape, "kind")) != Some(&u("iri")) {
-            return Err(EngineError::new(
-                "SHACL_TARGET",
-                Utf16::default(),
-                "Implicit class target shape must be an IRI",
-            ));
+                    && member(q, "object").is_some_and(|o| term_eq(o, class))
+            })
+        };
+        let node_shape = shacl_report_iri("http://www.w3.org/ns/shacl#NodeShape");
+        let property_shape = shacl_report_iri("http://www.w3.org/ns/shacl#PropertyShape");
+        let rdfs_class = shacl_report_iri("http://www.w3.org/2000/01/rdf-schema#Class");
+        let node_shape_ok = direct_instance(&node_shape)
+            || direct_instance(&property_shape)
+            || shacl_instance_of(shape, &node_shape, &sq, ctx)?
+            || shacl_instance_of(shape, &property_shape, &sq, ctx)?;
+        let class_ok = node_shape_ok
+            && (direct_instance(&rdfs_class) || shacl_instance_of(shape, &rdfs_class, &sq, ctx)?);
+        if node_shape_ok && class_ok {
+            if text(member(shape, "kind")) != Some(&u("iri")) {
+                return Err(EngineError::new(
+                    "SHACL_TARGET",
+                    Utf16::default(),
+                    "Implicit class target shape must be an IRI",
+                ));
+            }
+            reserve_items(&mut classes, 1, ctx)?;
+            classes.push(copy_json(shape, ctx)?);
         }
-        reserve_items(&mut classes, 1, ctx)?;
-        classes.push(copy_json(shape, ctx)?);
     }
+    let mut seen_classes = BTreeSet::<Vec<u16>>::new();
     for class in classes {
+        let class_key = term_key_metered(&class, ctx)?;
+        if !seen_classes.insert(class_key) {
+            continue;
+        }
         let mut closure = BTreeMap::<Vec<u16>, Value>::new();
         let mut todo = Vec::new();
         reserve_items(&mut todo, 1, ctx)?;
@@ -1569,15 +1621,12 @@ pub fn get_shacl_target_nodes(
             let object_key = term_key_metered(object, ctx)?;
             if closure.contains_key(&object_key) {
                 if let Some(s) = member(q, "subject") {
-                    let key = term_key_metered(s, ctx)?;
-                    if !selected.contains_key(&key) {
-                        selected.insert(key, copy_json(s, ctx)?);
-                    }
+                    add_selected(s, &mut selected, &mut selected_keys, ctx)?;
                 }
             }
         }
     }
-    Ok(Value::Array(selected.into_values().collect()))
+    Ok(Value::Array(selected))
 }
 
 /// Loss-preserving declared SHACL metadata projection. This deliberately does
@@ -7217,5 +7266,256 @@ _:p <http://www.w3.org/ns/shacl#path> <https://ex.test/count> ;
             }
         }
         assert!(get_owl_quads(&runtime, &document, &mut ctx).is_err());
+    }
+
+    #[test]
+    fn shacl_target_nodes_preserves_order_and_follows_implicit_class_subclasses() {
+        let mut ctx = Context::ordinary_construction();
+        let runtime = RdfRuntime::prepared(&mut ctx).unwrap();
+        let shapes = import_shacl_turtle(
+            &runtime,
+            Utf16::from(
+                r#"@prefix ex: <https://ex.test/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+ex:explicit sh:targetNode ex:absent, "absent literal", "9007199254740993"^^<http://www.w3.org/2001/XMLSchema#integer> .
+ex:Implicit a ex:ShapeType, ex:ClassType .
+ex:ShapeType rdfs:subClassOf sh:NodeShape .
+ex:ClassType rdfs:subClassOf rdfs:Class .
+ex:LiteralTrap a "http://www.w3.org/ns/shacl#NodeShape", "http://www.w3.org/2000/01/rdf-schema#Class" .
+"#,
+            )
+            .units(),
+            &u("target-shapes"),
+            &u("https://ex.test/"),
+            None,
+            &mut ctx,
+        )
+        .unwrap();
+        let data = import_rdf_turtle(
+            &runtime,
+            Utf16::from(
+                r#"@prefix ex: <https://ex.test/> .
+ex:c a ex:Implicit .
+ex:d a ex:LiteralTrap .
+"#,
+            )
+            .units(),
+            &u("target-data"),
+            &u("https://ex.test/"),
+            None,
+            &mut ctx,
+        )
+        .unwrap();
+
+        let explicit = get_shacl_target_nodes(
+            &runtime,
+            &shapes,
+            &shacl_report_iri("https://ex.test/explicit"),
+            &data,
+            &mut ctx,
+        )
+        .unwrap();
+        let explicit_values: Vec<Option<Utf16>> = values(Some(&explicit))
+            .iter()
+            .map(|v| text(member(v, "value")).cloned())
+            .collect();
+        assert_eq!(
+            explicit_values,
+            vec![
+                Some(u("https://ex.test/absent")),
+                Some(u("absent literal")),
+                Some(u("9007199254740993")),
+            ]
+        );
+
+        let implicit = get_shacl_target_nodes(
+            &runtime,
+            &shapes,
+            &shacl_report_iri("https://ex.test/Implicit"),
+            &data,
+            &mut ctx,
+        )
+        .unwrap();
+        assert_eq!(values(Some(&implicit)).len(), 1);
+        assert!(term_eq(
+            &values(Some(&implicit))[0],
+            &shacl_report_iri("https://ex.test/c")
+        ));
+
+        let literal_trap = get_shacl_target_nodes(
+            &runtime,
+            &shapes,
+            &shacl_report_iri("https://ex.test/LiteralTrap"),
+            &data,
+            &mut ctx,
+        )
+        .unwrap();
+        assert!(values(Some(&literal_trap)).is_empty());
+    }
+
+    #[test]
+    fn shacl_target_nodes_rejects_malformed_shapes_and_blank_target_nodes() {
+        let mut ctx = Context::ordinary_construction();
+        let runtime = RdfRuntime::prepared(&mut ctx).unwrap();
+        let empty_data = import_rdf_turtle(
+            &runtime,
+            &[],
+            &u("empty-data"),
+            &u("https://ex.test/"),
+            None,
+            &mut ctx,
+        )
+        .unwrap();
+
+        let blank_target = import_shacl_turtle(
+            &runtime,
+            Utf16::from(
+                "@prefix ex: <https://ex.test/> . @prefix sh: <http://www.w3.org/ns/shacl#> . ex:s sh:targetNode _:b .\n",
+            )
+            .units(),
+            &u("blank-target"),
+            &u("https://ex.test/"),
+            None,
+            &mut ctx,
+        )
+        .unwrap();
+        let err = get_shacl_target_nodes(
+            &runtime,
+            &blank_target,
+            &shacl_report_iri("https://ex.test/s"),
+            &empty_data,
+            &mut ctx,
+        )
+        .unwrap_err();
+        assert_eq!(err.code, "SHACL_TARGET");
+
+        let blank_implicit = import_shacl_turtle(
+            &runtime,
+            Utf16::from(
+                "@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . _:s a sh:NodeShape, rdfs:Class .\n",
+            )
+            .units(),
+            &u("blank-implicit"),
+            &u("https://ex.test/"),
+            None,
+            &mut ctx,
+        )
+        .unwrap();
+        let blank_quads = get_shacl_quads(&runtime, &blank_implicit, &mut ctx).unwrap();
+        let blank_shape = member(&values(Some(&blank_quads))[0], "subject").unwrap();
+        let err = get_shacl_target_nodes(&runtime, &blank_implicit, blank_shape, &empty_data, &mut ctx)
+            .unwrap_err();
+        assert_eq!(err.code, "SHACL_TARGET");
+
+        let mut valid_shapes = import_shacl_turtle(
+            &runtime,
+            Utf16::from(
+                "@prefix ex: <https://ex.test/> . @prefix sh: <http://www.w3.org/ns/shacl#> . ex:s sh:targetNode ex:a .\n",
+            )
+            .units(),
+            &u("valid-target"),
+            &u("https://ex.test/"),
+            None,
+            &mut ctx,
+        )
+        .unwrap();
+        for bad_shape in [
+            Value::Object(vec![
+                (u("kind"), Value::string_utf8("iri")),
+                (u("value"), Value::string_utf8("bad iri")),
+            ]),
+            Value::Object(vec![
+                (u("kind"), Value::string_utf8("iri")),
+                (u("value"), Value::string_utf8("https://ex.test/<bad>")),
+            ]),
+            Value::Object(vec![
+                (u("kind"), Value::string_utf8("blank")),
+                (u("value"), Value::string_utf8("")),
+            ]),
+            Value::Object(vec![
+                (u("kind"), Value::string_utf8("iri")),
+                (u("value"), Value::string_utf8("https://ex.test/s")),
+                (u("extra"), Value::Bool(true)),
+            ]),
+        ] {
+            let err =
+                get_shacl_target_nodes(&runtime, &valid_shapes, &bad_shape, &empty_data, &mut ctx)
+                    .unwrap_err();
+            assert_eq!(err.code, "SHACL_TARGET");
+        }
+
+        let trig_data = rdf::import_rdf_trig(
+            &runtime,
+            Utf16::from("@prefix ex: <https://ex.test/> . ex:g {}\n").units(),
+            &u("trig-data"),
+            &u("https://ex.test/"),
+            None,
+            &mut ctx,
+        )
+        .unwrap();
+        let err = get_shacl_target_nodes(
+            &runtime,
+            &valid_shapes,
+            &shacl_report_iri("https://ex.test/s"),
+            &trig_data,
+            &mut ctx,
+        )
+        .unwrap_err();
+        assert_eq!(err.code, "SHACL_GRAPH");
+
+        if let Some(Value::Object(fields)) = member_mut_path(
+            &mut valid_shapes,
+            &["modules", "0", "elements", "0", "extensions", "umf.shacl"],
+        ) {
+            fields.push((u("future"), Value::Bool(true)));
+        }
+        let err = get_shacl_target_nodes(
+            &runtime,
+            &valid_shapes,
+            &shacl_report_iri("https://ex.test/s"),
+            &empty_data,
+            &mut ctx,
+        )
+        .unwrap_err();
+        assert_eq!(err.code, "RDF_EXPORT");
+    }
+
+    #[test]
+    fn shacl_prepared_domain_engine_reuses_without_hiding_work_or_controls() {
+        let mut init_ctx = Context::ordinary_construction();
+        let runtime = RdfRuntime::prepared(&mut init_ctx).unwrap();
+        let shapes = import_shacl_turtle(
+            &runtime,
+            Utf16::from(
+                "@prefix ex: <https://ex.test/> . @prefix sh: <http://www.w3.org/ns/shacl#> . ex:s sh:targetNode ex:a .\n",
+            )
+            .units(),
+            &u("cache-shapes"),
+            &u("https://ex.test/"),
+            None,
+            &mut init_ctx,
+        )
+        .unwrap();
+
+        let mut first = Context::ordinary_construction();
+        let a = inspect_shacl_document(&shapes, &mut first).unwrap();
+        let mut second = Context::ordinary_construction();
+        let b = inspect_shacl_document(&shapes, &mut second).unwrap();
+        assert_eq!(member(&a, "valid"), Some(&Value::Bool(true)));
+        assert_eq!(member(&b, "valid"), Some(&Value::Bool(true)));
+        assert_eq!(first.charged_work(), second.charged_work());
+        assert!(first.charged_work() > 0);
+
+        let mut control_hits = 0usize;
+        let mut control = |_: usize| {
+            control_hits += 1;
+            Ok(())
+        };
+        let mut controlled = Context::ordinary().with_host_control(&mut control);
+        let c = inspect_shacl_document(&shapes, &mut controlled).unwrap();
+        drop(controlled);
+        assert_eq!(member(&c, "valid"), Some(&Value::Bool(true)));
+        assert!(control_hits > 0);
     }
 }

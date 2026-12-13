@@ -182,5 +182,3 @@ tests/uuid-native-projection.test.ts
 tests/uuid-mixed-model.test.ts
 # CONTRACT-031 v3 requires observations; older, unavailable an: assertion fails @ t(()=>importSqlServerCatalog(JSON.stringify(missing),{id:'missing'})).toThrow('STRUCTURE');missing.p
 tests/sqlserver/indexes.test.ts
-# US-028 Core target sets match native SPARQL across official : assertion fails @ prefix+text,options);expect(()=>getShaclTargetNodes(d,iri('s'),data)).toThrow();expect(exportShaclTu
-tests/shacl/targets.test.ts
