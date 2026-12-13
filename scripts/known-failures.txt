@@ -118,10 +118,6 @@ tests/projections/ddd-postgresql-tables.test.ts
 tests/shacl/lists.test.ts
 # US-017-AC2: parameter diagnostics preserve source and distin: assertion fails @ ter(d=>!['SPARK_NATIVE_UNVERIFIED'].includes(d.code)).map(d=>d.code)).toEqual(expected[i]!.map(s=>'S
 tests/spark/parameters.test.ts
-# CONTRACT-031 malformed captures reject and future type ident: assertion fails @ ;expect(()=>importSqlServerCatalog(JSON.stringify(input),{id:'bad'})).toThrow('SQLSERVER_CAPTURE_STR
-tests/sqlserver/catalog.test.ts
-# CONTRACT-031 declared catalog integers cannot be rounded int: assertion fails @ expect(()=>proposeSqlServerCatalogEdit(original,path,replacement)).toThrow('SQLSERVER_INTEGER');
-tests/sqlserver/integer-tokens.test.ts
 # US-013-AC6: invalid compilation and unresolved selections ca: UmfError: Compiler returned a different root count
 tests/typespec/semantic.test.ts
 # US-007-AC9 explicit Avro candidates preserve logical annotat: TypeError: undefined is not an object (evaluating 'unresolved.validation.complete')

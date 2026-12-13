@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
-import {importSqlServerCatalog,exportSqlServerCatalog,getSqlServerColumnMetadata,proposeSqlServerCatalogEdit,inspectSqlServer,readDocument,writeDocument} from '../../src/index-node-v4';
+import {importSqlServerCatalog,exportSqlServerCatalog,getSqlServerColumnMetadata,proposeSqlServerCatalogEdit,inspectSqlServer,readDocument,writeDocument,UmfError} from '../../src/index-node-v4';
 import {createValidator} from '../../src/validation/schema';
 import schema from '../../spec/extensions/sqlserver/column-metadata.schema.json';
 const source=await Bun.file('fixtures/sqlserver/catalog.json').text();
@@ -31,5 +31,5 @@ test('CONTRACT-031 malformed captures reject and future type identities remain u
  column.system_type_id=250;column.base_type_name='int';
  const future=importSqlServerCatalog(JSON.stringify(input),{id:'future'});expect(getSqlServerColumnMetadata(future)[0]!.element.scalarType).toBeUndefined();expect(JSON.parse(exportSqlServerCatalog(future)).tables[0].columns[0].system_type_id).toBe(250);
  input.serverVersion='17.0.0';expect(inspectSqlServer(importSqlServerCatalog(JSON.stringify(input),{id:'version'})).diagnostics.some(d=>d.code==='SQLSERVER_VERSION')).toBe(true);
- column.max_length=40000;expect(()=>importSqlServerCatalog(JSON.stringify(input),{id:'bad'})).toThrow('SQLSERVER_CAPTURE_STRUCTURE');
+ column.max_length=40000;let captureError:unknown;try{importSqlServerCatalog(JSON.stringify(input),{id:'bad'});}catch(value){captureError=value;}expect(captureError).toBeInstanceOf(UmfError);expect((captureError as UmfError).code).toBe('SQLSERVER_CAPTURE_STRUCTURE');
 });
