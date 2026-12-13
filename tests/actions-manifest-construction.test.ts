@@ -63,5 +63,8 @@ test('@covers US-903-AC7 repeated plan constants are charged before output seria
  const model=artifact(f.document);f.pin.sha256=model.sha256;f.action.documentSha256=model.sha256;f.context.models[0]!.artifact=model;f.context.actions[0]!.artifact=model;f.request.action.documentSha256=model.sha256;
  f.plan.inputs.assignments[0]!.value={string:'x'.repeat(10000)};f.plan.limits.maxManifestBytes=30000;f.request.plan=artifact(f.plan);
  f.request.rows.forEach(row=>{row.keyReceipt=api.encodeCoreKeyTuple(f.document,row.entity.key,row.entity.components as import('../src/model/key-tuple').CoreKeyTupleValue[]);});
- try{api.constructActionManifest(f.request,f.context);throw Error('accepted expanded output');}catch(error){expect(error).toBeInstanceOf(api.UmfError);expect((error as api.UmfError).code).toBe('LIMIT');expect((error as Error).message).toContain('serialized JSON exceeds byte limit');}
+ // CONTRACT-902 error semantics: "PAP_LIMIT (finite bound exceeded)", retained by CONTRACT-903 ("PAP_INVALID,
+// PAP_INTEGRITY, PAP_UNKNOWN, PAP_PROFILE, PAP_ACTION and PAP_LIMIT retain CONTRACT-902 meaning"), so the byte-bound
+// refusal carries the contract code, not the pre-port generic core LIMIT.
+ try{api.constructActionManifest(f.request,f.context);throw Error('accepted expanded output');}catch(error){expect(error).toBeInstanceOf(api.UmfError);expect((error as api.UmfError).code).toBe('PAP_LIMIT');expect((error as Error).message).toContain('byte limit');}
 });

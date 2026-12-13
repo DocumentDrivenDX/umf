@@ -626,7 +626,13 @@ impl ActionPlanRuntime {
                 field(row, "guard").ok_or_else(|| err("PAP_INVALID", "Selected guard missing"))?;
             let version = text(field(guard, "version"))
                 .filter(|v| !v.is_empty() && v.encode_utf16().count() <= 256)
-                .ok_or_else(|| err("PAP_INVALID", "Bounded original guard version required"))?;
+                .ok_or_else(|| {
+                    EngineError::new(
+                        "PAP_INVALID",
+                        Utf16::from(format!("/rows/{ordinal}/guard/version")),
+                        "Bounded original guard version required",
+                    )
+                })?;
             let receipt = field(row, "keyReceipt")
                 .ok_or_else(|| err("PAP_INVALID", "Original Core Key receipt required"))?;
             let mut native_capabilities = NativeActionCapabilities;

@@ -4,8 +4,6 @@
 # failing assertion or error, tagged with the likely shared cause. Fix the behaviour (or, where the new behaviour is
 # intended, the test) and remove the line.
 
-# malformed guard versions return source-qualified errors: expected "/rows/0/guard/version", got "" @ or).toBeInstanceOf(api.UmfError);expect((error as api.UmfError).code).toBe('LIMIT');expect((error as
-tests/actions-manifest-construction.test.ts
 # [bounds] validateBulkOutcome accepts an output entity key whose module is 129 emoji (expected valid=false, got true)
 tests/actions-manifest.test.ts
 # [admission-throws] retain_unknown: source retained and relevant unknown blocks,: UmfError: Artifact digest mismatch
