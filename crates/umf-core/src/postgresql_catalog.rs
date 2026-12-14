@@ -97,7 +97,7 @@ fn scalar_type(column: &NativeJsonNode) -> Option<&'static str> {
     if as_text(field(ty, "schema"))? != &key("pg_catalog")
         || as_text(field(ty, "kind"))? != &key("b")
         || as_text(field(ty, "category")) == Some(&key("A"))
-        || !matches!(field(ty,"dimensions"),Some(NativeJsonNode::Number(n)) if n == "0" || n == "0.0")
+        || !matches!(field(ty,"dimensions"),Some(NativeJsonNode::Number(n)) if exact_safe_integer_value(n)==Some(0))
     {
         return None;
     }
@@ -116,6 +116,18 @@ fn scalar_type(column: &NativeJsonNode) -> Option<&'static str> {
 }
 fn validate_root(root: &NativeJsonTree, ctx: &mut Context<'_>) -> Result<Utf16, EngineError> {
     let node = root.root();
+    // CONTRACT-015 checks schema-declared integer fields from their exact tokens
+    // before the host view is built, so an inexact serverVersion token is an
+    // integer rejection rather than a generic capture shape failure.
+    if let Some(NativeJsonNode::Number(token)) = field(node, "serverVersion") {
+        ctx.charge_work(token.len(), Utf16::default())?;
+        if !exact_safe_integer(token) {
+            return Err(fail(
+                "POSTGRESQL_CATALOG_INTEGER",
+                "Declared PostgreSQL catalog integers must be exact safe integers",
+            ));
+        }
+    }
     if as_text(field(node, "profile")) != Some(&key(PROFILE))
         || as_text(field(node, "state"))
             .is_none_or(|state| state != &key("captured") && state != &key("modified"))
@@ -187,16 +199,18 @@ fn validate_root(root: &NativeJsonTree, ctx: &mut Context<'_>) -> Result<Utf16, 
         .clone())
 }
 
-fn exact_safe_integer(token: &str) -> bool {
+/// Exact value of a token that is an interoperable safe integer, or None when
+/// the token is a rounded fraction, underflow, unsafe magnitude or negative zero.
+fn exact_safe_integer_value(token: &str) -> Option<u64> {
     let (mantissa, exponent) = token
         .split_once(['e', 'E'])
         .map_or((token, 0i32), |(m, e)| (m, e.parse().unwrap_or(i32::MIN)));
     if exponent == i32::MIN {
-        return false;
+        return None;
     }
     let unsigned = mantissa.strip_prefix('-').unwrap_or(mantissa);
     if token.starts_with('-') && unsigned.bytes().all(|b| matches!(b, b'0' | b'.')) {
-        return false;
+        return None;
     }
     let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
     let mut digits = format!("{whole}{fraction}");
@@ -207,15 +221,15 @@ fn exact_safe_integer(token: &str) -> bool {
     if scale < 0 {
         let remove = (-scale) as usize;
         if remove >= digits.len() {
-            return digits.trim_matches('0').is_empty();
+            return digits.trim_matches('0').is_empty().then_some(0);
         }
         if !digits[digits.len() - remove..].bytes().all(|b| b == b'0') {
-            return false;
+            return None;
         }
         digits.truncate(digits.len() - remove)
     } else {
         if scale as usize > 16 {
-            return false;
+            return None;
         }
         digits.extend(std::iter::repeat('0').take(scale as usize))
     }
@@ -223,11 +237,13 @@ fn exact_safe_integer(token: &str) -> bool {
         digits.remove(0);
     }
     if digits.len() > 16 {
-        return false;
+        return None;
     }
-    digits
-        .parse::<u64>()
-        .is_ok_and(|v| v <= 9_007_199_254_740_991)
+    let value = digits.parse::<u64>().ok()?;
+    (value <= 9_007_199_254_740_991).then_some(value)
+}
+fn exact_safe_integer(token: &str) -> bool {
+    exact_safe_integer_value(token).is_some()
 }
 fn schema_field<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
     let Value::Object(fields) = value else {
