@@ -104,8 +104,6 @@ tests/parquet/avro-projection.test.ts
 tests/postgresql/avro-projection.test.ts
 # US-015-AC6: ambiguity and unknown representation data are pr: UmfError: Duplicate qualified relation
 tests/postgresql/catalog.test.ts
-# CONTRACT-015 exact catalog integers prevent false scalar cla: assertion fails @ expect(()=>proposePostgresqlCatalogEdit(original,path,replacement)).toThrow('POSTGRESQL_CATALOG_INTE
-tests/postgresql/integer-tokens.test.ts
 # US-015-AC3: unknown AST and representation fields cannot dis: assertion fails @ =='SELECT FALSE;')await expect(exportPostgresqlSql(doc,raw)).rejects.toThrow('drop or change');
 tests/postgresql/native.test.ts
 # : entity SDL, scalar wrappers and schema-mode import: UmfError: Only scalar fields can be lowered
