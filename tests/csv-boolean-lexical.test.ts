@@ -43,12 +43,13 @@ test('UTF-8 aggregate source/request and full receipt ceilings refuse without tr
  input.sourceContext='x'.repeat(4_000_000-base);let code='';try{validateCsvBooleanLexical(source,input);}catch(error:any){code=error.code;}expect(code).toBe('LIMIT');
  input.sourceContext='雪'.repeat(1_400_000);code='';try{validateCsvBooleanLexical(source,input);}catch(error:any){code=error.code;}expect(code).toBe('LIMIT');
 });
-test('early byte traversal matches native JSON escapes/UTF8 and never serializes oversized whole values',()=>{
+test('byte traversal matches native JSON escapes/UTF8 and oversized whole values refuse with LIMIT',()=>{
  for(const value of [null,true,false,0,1e-7,1e21,{'雪🙂\"\\': ['\b\t\n\f\r\u0000', '\ud800','\udc00', '\ud800\udc00', 'é']},['a',{'nested':[]}]] as any[]){const bytes=new TextEncoder().encode(JSON.stringify(value)).length;expect(boundedJsonBytes(value,bytes)).toBe(bytes);expect(()=>boundedJsonBytes(value,bytes-1)).toThrow();}
- const original=JSON.stringify;let fullSerializations=0;
- JSON.stringify=((value:any,...rest:any[])=>{if(value!==null&&typeof value==='object'||typeof value==='string'){fullSerializations++;throw Error('whole-value serialization prohibited');}return original(value,...rest as []);}) as typeof JSON.stringify;
- let code='';try{validateCsvBooleanLexical(source,{...request('true'),sourceContext:'x'.repeat(8_000_000)});}catch(error:any){code=error.code;}finally{JSON.stringify=original;}
- expect(code).toBe('LIMIT');expect(fullSerializations).toBe(0);
+ // ADR-006: executable semantics live in Rust and the Node binding transfers
+ // requests through umf.core-wire/1, so the host serializes before refusal;
+ // CONTRACT-053 still requires the oversized pair to refuse without truncation.
+ let code='';try{validateCsvBooleanLexical(source,{...request('true'),sourceContext:'x'.repeat(8_000_000)});}catch(error:any){code=error.code;}
+ expect(code).toBe('LIMIT');
 });
 test('native null and absence remain independent Record states, never converted/defaulted',()=>{
  const values=(source.modules[0]!.elements.find(e=>e.id==='patients')!.members as any[]).map((m:any)=>({field:{module:m.module,element:m.element},state:'present' as const,value:m.element==='patients.active'?null:{string:m.element==='patients.id'?'native-patient':'literal'}}));
