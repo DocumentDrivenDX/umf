@@ -128,8 +128,6 @@ tests/delta/multipart.test.ts
 tests/jsonld/unicode-iri.test.ts
 # US-011-AC2: candidate edits validate object structure and re: UmfCoreError: Unknown tagged representation fields prevent native rendering
 tests/openapi/native.test.ts
-# CONTRACT-015 DDL type inventory respects native edits, unkno: expected "blocked", got "observed" @ 80000').document;expect(getPostgresqlDdlDeclarations(version).status).toBe('blocked');expect(check(g
-tests/postgresql/declarations.test.ts
 # : core Field availability controls SDL wrappers: assertion fails @ expect(()=>project(fixture.logical,policy)).toThrow('cannot ignore a core F
 tests/projections/ddd-graphql-core-fields.test.ts
 # US-017-AC2: field-local collation warnings distinguish targe: assertion fails @ tics.filter(d=>d.code.startsWith('SPARK_COLLATION_')).map(d=>d.code)).toEqual(expected[c.id]!.map(s=
