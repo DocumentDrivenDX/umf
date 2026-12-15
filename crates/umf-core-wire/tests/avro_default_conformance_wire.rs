@@ -264,3 +264,41 @@ fn fractional_int_default_is_incomplete_and_float_defaults_stay_complete() {
         "{good:?}"
     );
 }
+
+/// CONTRACT-007 round 4: avsc 5.7.9 rejects a record default that omits a
+/// declared field with no default of its own, so the SDK report stays
+/// incomplete with an AVRO_VALIDATOR_LIMIT finding; a nested union default
+/// matching the first branch compiles and keeps the report complete.
+#[test]
+fn record_default_omission_is_incomplete_and_nested_union_first_branch_stays_complete() {
+    let omitting = inspect(
+        r#"{"type":"record","name":"R","fields":[{"name":"point","type":{"type":"record","name":"P","fields":[{"name":"x","type":"int"}]},"default":{}}]}"#,
+    );
+    assert_eq!(member(&omitting, "valid"), &Value::Bool(true));
+    assert_eq!(member(&omitting, "complete"), &Value::Bool(false));
+    assert!(
+        diagnostics(&omitting)
+            .iter()
+            .any(|(code, path)| code == "AVRO_VALIDATOR_LIMIT"
+                && path.ends_with("/fields/0/default")),
+        "{omitting:?}"
+    );
+
+    // A field carrying its own default may be omitted from the record default.
+    let defaulted = inspect(
+        r#"{"type":"record","name":"R","fields":[{"name":"point","type":{"type":"record","name":"P","fields":[{"name":"x","type":"int","default":0}]},"default":{}}]}"#,
+    );
+    assert_eq!(member(&defaulted, "complete"), &Value::Bool(true));
+
+    let nested_null = inspect(
+        r#"{"type":"record","name":"R","fields":[{"name":"point","type":{"type":"record","name":"P","fields":[{"name":"id","type":["null","int"],"default":null}]},"default":{"id":null}}]}"#,
+    );
+    assert_eq!(member(&nested_null, "valid"), &Value::Bool(true));
+    assert_eq!(member(&nested_null, "complete"), &Value::Bool(true));
+    assert!(
+        !diagnostics(&nested_null)
+            .iter()
+            .any(|(code, _)| code == "AVRO_VALIDATOR_LIMIT"),
+        "{nested_null:?}"
+    );
+}
