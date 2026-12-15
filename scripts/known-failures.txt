@@ -36,8 +36,6 @@ tests/core/javascript-numeric.test.ts
 tests/core/key-ideals.test.ts
 # CONTRACT-001 malformed queries and unresolved core sources f: assertion fails @ rn ['Customer'];}};expect(()=>selectCoreElements(mixed,query as any)).toThrow('accessors');expect(in
 tests/core/selection.test.ts
-# early byte traversal matches native JSON escapes/UTF8 and ne: expected "LIMIT", got undefined @ expect(code).toBe('LIMIT');expect(fullSeria
-tests/csv-boolean-lexical.test.ts
 # US-018-AC18: explicit V1/V2 Parquet checkpoint recovery agre: assertion fails @ ParquetCheckpoint(e.checkpoint,e.sources,e.spec,e.sidecars);expect(r).toEqual(e);expect(check(r)).to
 tests/delta/parquet-checkpoint.test.ts
 # US-018-AC16: native sidecar checkpoints recover states and r: expected true, got false @ d=>d.code==='DELTA_PARQUET_CONVERSION'&&d.message.includes('int96'))).toBe(true);expect(r.sidecars).
