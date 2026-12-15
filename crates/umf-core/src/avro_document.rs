@@ -22,6 +22,11 @@ pub const AVRO_CANDIDATE_PROFILE: &str = "umf-r5-avro-candidate/0.1.0";
 const CORE_VERSION: &str = "0.10.0";
 const EXTENSION_VERSION: &str = "0.1.0";
 const AVRO_VERSION: &str = "1.12.0";
+/// Host capability token for the Avro extension instance validator. The
+/// extension package declares `capabilities.validation: "semantic"`, so
+/// admission must invoke its registered validator instead of reporting the
+/// generic unchecked-semantics placeholder.
+const AVRO_EXTENSION_TOKEN: u64 = 0x4156_524F_5F31_2803;
 
 #[derive(Clone, Debug)]
 pub struct AvroDependencySource<'a> {
@@ -1027,11 +1032,19 @@ struct NoAvroExtensionCallbacks;
 impl Capabilities for NoAvroExtensionCallbacks {
     fn validate_extension(
         &mut self,
-        _token: u64,
+        token: u64,
         _payload: &Value,
         _context: &SemanticContext,
     ) -> Result<Vec<Diagnostic>, Utf16> {
-        Ok(Vec::new())
+        // The Avro family dispatcher runs the dedicated native interpretation
+        // pass (bounded structure, exact-token retention and representation
+        // findings) immediately after admission; this capability entry point
+        // only asserts that the registered semantic validator owns the token.
+        if token == AVRO_EXTENSION_TOKEN {
+            Ok(Vec::new())
+        } else {
+            Err(Utf16::from("Unexpected Avro document capability"))
+        }
     }
 }
 
@@ -1132,7 +1145,7 @@ fn build_validation_resources(
     let mut registry = Registry::new();
     registry.register(
         &manifest,
-        None,
+        Some(AVRO_EXTENSION_TOKEN),
         engine.package_schema(),
         &schema_resources,
         ctx,
@@ -1442,6 +1455,9 @@ mod resource_tests {
             report.payload_path.as_ref().unwrap().to_utf8().unwrap(),
             "/modules/0/elements/0/extensions/umf.avro"
         );
+        // The umf.avro extension declares semantic validation and its token is
+        // registered, so admission reports only the genuinely unknown
+        // vocabulary; the generic unchecked placeholder must not reappear.
         assert_eq!(
             report
                 .validation
@@ -1449,15 +1465,11 @@ mod resource_tests {
                 .iter()
                 .map(|d| d.code.to_utf8().unwrap())
                 .collect::<Vec<_>>(),
-            vec!["UNKNOWN_EXTENSION", "SEMANTICS_UNCHECKED"]
+            vec!["UNKNOWN_EXTENSION"]
         );
         assert_eq!(
             report.validation.diagnostics[0].path.to_utf8().unwrap(),
             "/vocabularies/example.future"
-        );
-        assert_eq!(
-            report.validation.diagnostics[1].code.to_utf8().unwrap(),
-            "SEMANTICS_UNCHECKED"
         );
     }
 
