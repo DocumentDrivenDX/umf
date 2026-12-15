@@ -2404,6 +2404,9 @@ pub fn inspect_arrow_ipc_layout(
             "error",
         ));
     }
+    let has_framing_error = diagnostics
+        .iter()
+        .any(|d| text(field(d, "severity")).as_deref() == Some("error"));
     if position != end {
         if position < end {
             diagnostics.push(diagnostic(
@@ -2414,7 +2417,12 @@ pub fn inspect_arrow_ipc_layout(
             ));
         }
     } else {
-        accounted = true;
+        // CONTRACT-016: bytesAccountedFor claims the declared extents cover the capture
+        // without a remaining gap, so a traversal that ended in an error (empty capture,
+        // failed framing) cannot claim full coverage even when its read position reached end.
+        if !has_framing_error {
+            accounted = true;
+        }
         if format == "file" {
             position = bytes.len();
         }
