@@ -170,3 +170,97 @@ fn in_range_int_default_keeps_the_report_complete() {
         "{validation:?}"
     );
 }
+
+/// CONTRACT-007: an array default is interpreted element by element; an element
+/// that disagrees with `items` keeps the SDK report incomplete, while a fully
+/// conforming default stays complete.
+#[test]
+fn array_default_elements_are_interpreted() {
+    let bad = inspect(
+        r#"{"type":"record","name":"R","fields":[{"name":"tags","type":{"type":"array","items":"string"},"default":[1]}]}"#,
+    );
+    assert_eq!(member(&bad, "valid"), &Value::Bool(true));
+    assert_eq!(member(&bad, "complete"), &Value::Bool(false));
+    assert!(
+        diagnostics(&bad)
+            .iter()
+            .any(|(code, path)| code == "AVRO_VALIDATOR_LIMIT"
+                && path.ends_with("/fields/0/default")),
+        "{bad:?}"
+    );
+
+    let good = inspect(
+        r#"{"type":"record","name":"R","fields":[{"name":"tags","type":{"type":"array","items":"string"},"default":["a"]}]}"#,
+    );
+    assert_eq!(member(&good, "valid"), &Value::Bool(true));
+    assert_eq!(member(&good, "complete"), &Value::Bool(true));
+    assert!(
+        !diagnostics(&good)
+            .iter()
+            .any(|(code, _)| code == "AVRO_VALIDATOR_LIMIT"),
+        "{good:?}"
+    );
+}
+
+/// A record default is interpreted recursively: every retained member must
+/// conform to its declared field, and a member without a declared field stays
+/// an explicit finding instead of a silent drop.
+#[test]
+fn record_default_members_are_interpreted_recursively() {
+    let fields = r#"{"type":"record","name":"P","fields":[{"name":"x","type":"int"},{"name":"label","type":"string"}]}"#;
+    let bad = format!(
+        r#"{{"type":"record","name":"R","fields":[{{"name":"point","type":{fields},"default":{{"x":1,"label":7}}}}]}}"#
+    );
+    let validation = inspect(&bad);
+    assert_eq!(member(&validation, "valid"), &Value::Bool(true));
+    assert_eq!(member(&validation, "complete"), &Value::Bool(false));
+    assert!(
+        diagnostics(&validation)
+            .iter()
+            .any(|(code, path)| code == "AVRO_VALIDATOR_LIMIT"
+                && path.ends_with("/fields/0/default")),
+        "{validation:?}"
+    );
+
+    let unknown_member = r#"{"type":"record","name":"R","fields":[{"name":"point","type":{"type":"record","name":"P","fields":[{"name":"x","type":"int"}]},"default":{"extra":1}}]}"#;
+    let validation = inspect(unknown_member);
+    assert_eq!(member(&validation, "valid"), &Value::Bool(true));
+    assert_eq!(member(&validation, "complete"), &Value::Bool(false));
+    assert!(
+        diagnostics(&validation)
+            .iter()
+            .any(|(code, _)| code == "AVRO_VALIDATOR_LIMIT"),
+        "{validation:?}"
+    );
+}
+
+/// CONTRACT-007 minor fix: an int or long default must be an integer value in
+/// range — a fractional number such as 1.5 cannot compile — while float and
+/// double defaults accept any JSON number.
+#[test]
+fn fractional_int_default_is_incomplete_and_float_defaults_stay_complete() {
+    let bad = inspect(
+        r#"{"type":"record","name":"R","fields":[{"name":"n","type":"int","default":1.5}]}"#,
+    );
+    assert_eq!(member(&bad, "valid"), &Value::Bool(true));
+    assert_eq!(member(&bad, "complete"), &Value::Bool(false));
+    assert!(
+        diagnostics(&bad)
+            .iter()
+            .any(|(code, path)| code == "AVRO_VALIDATOR_LIMIT"
+                && path.ends_with("/fields/0/default")),
+        "{bad:?}"
+    );
+
+    let good = inspect(
+        r#"{"type":"record","name":"R","fields":[{"name":"f","type":"float","default":1.5},{"name":"d","type":"double","default":-0.25}]}"#,
+    );
+    assert_eq!(member(&good, "valid"), &Value::Bool(true));
+    assert_eq!(member(&good, "complete"), &Value::Bool(true));
+    assert!(
+        !diagnostics(&good)
+            .iter()
+            .any(|(code, _)| code == "AVRO_VALIDATOR_LIMIT"),
+        "{good:?}"
+    );
+}

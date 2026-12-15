@@ -2,13 +2,18 @@
 //! Field-default conformance for the Avro carrier profile (CONTRACT-007).
 //!
 //! The bounded avsc 5.7.9 validation profile compiles a field default only
-//! when it agrees with the declared carrier: primitives accept their JSON
-//! kind, enums accept one of their symbols, and union defaults must agree
-//! with the FIRST union branch. Anything else is an avsc-compiler failure and
-//! is reported as `AVRO_VALIDATOR_LIMIT` data rather than silently accepted or
-//! treated as invalid Avro 1.12. Container, record and fixed defaults, named
-//! references this pass cannot classify, and unresolved names stay uninterpreted
-//! here; the structural inspector reports them separately.
+//! when it agrees with the declared carrier: primitives accept their JSON kind
+//! (int and long additionally require an integer value inside the carrier
+//! range), enums accept one of their symbols, array defaults check every
+//! element against `items`, map defaults check every value against `values`,
+//! record and error defaults check every retained member against its declared
+//! field, fixed defaults must be strings of exactly `size` characters, and
+//! union defaults must agree with the FIRST union branch. Named references
+//! resolve through the collected registry. Anything the profile rejects or
+//! cannot interpret — including unresolved names — is reported as
+//! `AVRO_VALIDATOR_LIMIT` data rather than silently accepted, so a document
+//! can never stay inspection-complete with a present default left unchecked.
+//! The structural inspector still reports retention notices separately.
 
 use crate::{
     context::Context,
@@ -36,6 +41,17 @@ enum Mismatch {
     Primitive,
     /// The default string is not one of the enum's symbols.
     EnumSymbols,
+}
+
+/// Outcome of checking one present default against one declared carrier.
+enum Verdict {
+    /// The default conforms; the bounded profile would compile it.
+    Conforms,
+    /// The default definitely does not conform; the avsc compiler rejects it.
+    Reject(Mismatch),
+    /// The bounded profile cannot decide this default (unresolved name, unknown
+    /// carrier, malformed declaration); report it instead of dropping it.
+    Uninterpretable,
 }
 
 /// Check every record and error field default across `root` and the ordered
@@ -168,6 +184,7 @@ fn check_node(
                             path,
                             registry,
                             out,
+                            visited,
                             dependency,
                             ctx,
                         )?;
@@ -224,6 +241,7 @@ fn check_field_default(
     path: &Vec<Vec<u16>>,
     registry: &BTreeMap<Vec<u16>, &N>,
     out: &mut Vec<DefaultFinding>,
+    visited: &mut usize,
     dependency: Option<usize>,
     ctx: &mut Context<'_>,
 ) -> Result<(), EngineError> {
@@ -236,25 +254,39 @@ fn check_field_default(
     let Some(type_node) = member(members, "type") else {
         return Ok(());
     };
-    let Some(mismatch) = match_type(default_value, type_node, namespace, registry) else {
+    let verdict = match_type(
+        default_value,
+        type_node,
+        namespace,
+        registry,
+        path,
+        0,
+        visited,
+        ctx,
+    )?;
+    if matches!(verdict, Verdict::Conforms) {
         return Ok(());
-    };
+    }
     if out.len() >= ctx.limits().max_values {
         return Err(limit("Avro default-check diagnostic limit exceeded"));
     }
     let name = string(member(members, "name"))
         .map(|name| String::from_utf16_lossy(name.units()))
         .unwrap_or_else(|| "field".to_string());
-    let message = match mismatch {
-        Mismatch::Primitive if matches!(type_node, N::Array(_)) => {
+    let message = match verdict {
+        Verdict::Reject(Mismatch::Primitive) if matches!(type_node, N::Array(_)) => {
             format!("Field '{name}' default does not match the first union branch")
         }
-        Mismatch::Primitive => {
+        Verdict::Reject(Mismatch::Primitive) => {
             format!("Field '{name}' default does not match its declared type")
         }
-        Mismatch::EnumSymbols => {
+        Verdict::Reject(Mismatch::EnumSymbols) => {
             format!("Field '{name}' default is not one of the enum symbols")
         }
+        Verdict::Uninterpretable => format!(
+            "Field '{name}' default could not be interpreted by the bounded validation profile; retained exactly"
+        ),
+        Verdict::Conforms => return Ok(()),
     };
     let message = Utf16::from(message);
     let cost = path
@@ -300,114 +332,418 @@ fn child_namespace(node: &N, members: &[(Utf16, N)], namespace: &[u16]) -> Vec<u
     result.to_vec()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn match_type(
     default_value: &N,
     type_node: &N,
     namespace: &[u16],
     registry: &BTreeMap<Vec<u16>, &N>,
-) -> Option<Mismatch> {
+    path: &[Vec<u16>],
+    depth: usize,
+    visited: &mut usize,
+    ctx: &mut Context<'_>,
+) -> Result<Verdict, EngineError> {
     match type_node {
         N::Array(branches) => {
             // avsc 5.7.9 compiles a union default only against the first branch.
-            let first = branches.first()?;
+            let Some(first) = branches.first() else {
+                return Ok(Verdict::Uninterpretable);
+            };
             if matches!(default_value, N::Null) {
-                return match branch_type_name(first) {
-                    Some(name) if eq(name, b"null") => None,
-                    _ => Some(Mismatch::Primitive),
-                };
+                return Ok(match branch_type_name(first) {
+                    Some(name) if eq(name, b"null") => Verdict::Conforms,
+                    _ => Verdict::Reject(Mismatch::Primitive),
+                });
             }
-            interpret(default_value, first, namespace, registry)
+            interpret(
+                default_value,
+                first,
+                namespace,
+                registry,
+                path,
+                depth,
+                visited,
+                ctx,
+            )
         }
-        single => interpret(default_value, single, namespace, registry),
+        single => interpret(
+            default_value,
+            single,
+            namespace,
+            registry,
+            path,
+            depth,
+            visited,
+            ctx,
+        ),
     }
 }
 
+/// Decide one default against one declared carrier. Container and record
+/// defaults are interpreted recursively member by member, so no present default
+/// escapes inspection inside the bounded profile.
+#[allow(clippy::too_many_arguments)]
 fn interpret(
     default_value: &N,
     type_node: &N,
     namespace: &[u16],
     registry: &BTreeMap<Vec<u16>, &N>,
-) -> Option<Mismatch> {
+    path: &[Vec<u16>],
+    depth: usize,
+    visited: &mut usize,
+    ctx: &mut Context<'_>,
+) -> Result<Verdict, EngineError> {
+    charge_visit(path, depth, visited, ctx)?;
     match type_node {
         N::String(name) => {
             if primitive(name.units()) {
-                return kind_mismatch(default_value, name.units());
+                return Ok(kind_verdict(default_value, name.units()));
             }
-            named_default(default_value, name, namespace, registry)
+            named_default(
+                default_value,
+                name,
+                namespace,
+                registry,
+                path,
+                depth,
+                visited,
+                ctx,
+            )
         }
         N::Object(members) => {
-            let inner = string(member(members, "type"))?;
+            let Some(inner) = string(member(members, "type")) else {
+                return Ok(Verdict::Uninterpretable);
+            };
             if primitive(inner.units()) {
-                return kind_mismatch(default_value, inner.units());
+                return Ok(kind_verdict(default_value, inner.units()));
             }
             if eq(inner.units(), b"enum") {
-                return symbols_mismatch(default_value, members);
+                return Ok(symbols_verdict(default_value, members));
             }
-            named_default(default_value, inner, namespace, registry)
+            if eq(inner.units(), b"array") {
+                return array_default(
+                    default_value,
+                    members,
+                    namespace,
+                    registry,
+                    path,
+                    depth,
+                    visited,
+                    ctx,
+                );
+            }
+            if eq(inner.units(), b"map") {
+                return map_default(
+                    default_value,
+                    members,
+                    namespace,
+                    registry,
+                    path,
+                    depth,
+                    visited,
+                    ctx,
+                );
+            }
+            if one_of(inner.units(), &["record", "error"]) {
+                return record_default(
+                    default_value,
+                    type_node,
+                    namespace,
+                    registry,
+                    path,
+                    depth,
+                    visited,
+                    ctx,
+                );
+            }
+            if eq(inner.units(), b"fixed") {
+                return Ok(fixed_verdict(default_value, members));
+            }
+            Ok(Verdict::Uninterpretable)
         }
-        _ => None,
+        _ => Ok(Verdict::Uninterpretable),
     }
 }
 
-/// Resolve a named reference; only enum symbols are decidable here. Records,
-/// arrays, maps, fixed carriers and unresolved names stay uninterpreted.
+/// Resolve a named reference through the collected registry. Enum symbols,
+/// record and error field defaults and fixed sizes are decidable; unresolved
+/// names and other carriers stay explicit findings instead of silent drops.
+#[allow(clippy::too_many_arguments)]
 fn named_default(
     default_value: &N,
     name: &Utf16,
     namespace: &[u16],
     registry: &BTreeMap<Vec<u16>, &N>,
-) -> Option<Mismatch> {
+    path: &[Vec<u16>],
+    depth: usize,
+    visited: &mut usize,
+    ctx: &mut Context<'_>,
+) -> Result<Verdict, EngineError> {
     let full = qualify(name.units(), namespace);
-    let definition = registry.get(&full)?;
-    let N::Object(members) = definition else {
-        return None;
+    let Some(definition) = registry.get(&full).copied() else {
+        return Ok(Verdict::Uninterpretable);
     };
-    let inner = string(member(members, "type"))?;
+    let N::Object(members) = definition else {
+        return Ok(Verdict::Uninterpretable);
+    };
+    let Some(inner) = string(member(members, "type")) else {
+        return Ok(Verdict::Uninterpretable);
+    };
     if eq(inner.units(), b"enum") {
-        return symbols_mismatch(default_value, members);
+        return Ok(symbols_verdict(default_value, members));
     }
-    None
+    if one_of(inner.units(), &["record", "error"]) {
+        return record_default(
+            default_value,
+            definition,
+            namespace,
+            registry,
+            path,
+            depth,
+            visited,
+            ctx,
+        );
+    }
+    if eq(inner.units(), b"fixed") {
+        return Ok(fixed_verdict(default_value, members));
+    }
+    Ok(Verdict::Uninterpretable)
 }
 
-fn kind_mismatch(default_value: &N, primitive: &[u16]) -> Option<Mismatch> {
+/// Every retained member of a record default must match its declared field;
+/// a member without a matching field cannot be interpreted and stays a finding.
+#[allow(clippy::too_many_arguments)]
+fn record_default(
+    default_value: &N,
+    definition: &N,
+    namespace: &[u16],
+    registry: &BTreeMap<Vec<u16>, &N>,
+    path: &[Vec<u16>],
+    depth: usize,
+    visited: &mut usize,
+    ctx: &mut Context<'_>,
+) -> Result<Verdict, EngineError> {
+    let N::Object(members) = default_value else {
+        return Ok(Verdict::Reject(Mismatch::Primitive));
+    };
+    let N::Object(definition_members) = definition else {
+        return Ok(Verdict::Uninterpretable);
+    };
+    let Some(N::Array(fields)) = member(definition_members, "fields") else {
+        return Ok(Verdict::Uninterpretable);
+    };
+    if fields.len() > ctx.limits().max_values.saturating_sub(*visited) {
+        return Err(limit("Avro field count limit exceeded"));
+    }
+    // Field types resolve inside the record's own namespace scope, mirroring
+    // the structural inspector.
+    let field_namespace = child_namespace(definition, definition_members, namespace);
+    let mut rejection: Option<Mismatch> = None;
+    let mut uninterpretable = false;
+    for (key, value) in members {
+        let matched = fields.iter().find(|field| {
+            matches!(field, N::Object(field_members)
+                if string(member(field_members, "name")) == Some(key))
+        });
+        let Some(N::Object(field_members)) = matched else {
+            return Ok(Verdict::Uninterpretable);
+        };
+        let Some(type_node) = member(field_members, "type") else {
+            return Ok(Verdict::Uninterpretable);
+        };
+        merge_verdict(
+            &mut rejection,
+            &mut uninterpretable,
+            interpret(
+                value,
+                type_node,
+                field_namespace.as_slice(),
+                registry,
+                path,
+                depth + 1,
+                visited,
+                ctx,
+            )?,
+        );
+    }
+    Ok(final_verdict(rejection, uninterpretable))
+}
+
+/// Every element of an array default must conform to `items`; containers do not
+/// introduce namespaces, so elements resolve in the enclosing scope.
+#[allow(clippy::too_many_arguments)]
+fn array_default(
+    default_value: &N,
+    members: &[(Utf16, N)],
+    namespace: &[u16],
+    registry: &BTreeMap<Vec<u16>, &N>,
+    path: &[Vec<u16>],
+    depth: usize,
+    visited: &mut usize,
+    ctx: &mut Context<'_>,
+) -> Result<Verdict, EngineError> {
+    let Some(items_schema) = member(members, "items") else {
+        return Ok(Verdict::Uninterpretable);
+    };
+    let N::Array(items) = default_value else {
+        return Ok(Verdict::Reject(Mismatch::Primitive));
+    };
+    if items.len() > ctx.limits().max_values.saturating_sub(*visited) {
+        return Err(limit("Avro default-check element limit exceeded"));
+    }
+    let mut rejection: Option<Mismatch> = None;
+    let mut uninterpretable = false;
+    for item in items {
+        merge_verdict(
+            &mut rejection,
+            &mut uninterpretable,
+            interpret(item, items_schema, namespace, registry, path, depth + 1, visited, ctx)?,
+        );
+    }
+    Ok(final_verdict(rejection, uninterpretable))
+}
+
+/// Every value of a map default must conform to `values`, resolved in the
+/// enclosing namespace scope.
+#[allow(clippy::too_many_arguments)]
+fn map_default(
+    default_value: &N,
+    members: &[(Utf16, N)],
+    namespace: &[u16],
+    registry: &BTreeMap<Vec<u16>, &N>,
+    path: &[Vec<u16>],
+    depth: usize,
+    visited: &mut usize,
+    ctx: &mut Context<'_>,
+) -> Result<Verdict, EngineError> {
+    let Some(values_schema) = member(members, "values") else {
+        return Ok(Verdict::Uninterpretable);
+    };
+    let N::Object(entries) = default_value else {
+        return Ok(Verdict::Reject(Mismatch::Primitive));
+    };
+    if entries.len() > ctx.limits().max_values.saturating_sub(*visited) {
+        return Err(limit("Avro default-check entry limit exceeded"));
+    }
+    let mut rejection: Option<Mismatch> = None;
+    let mut uninterpretable = false;
+    for (_, value) in entries {
+        merge_verdict(
+            &mut rejection,
+            &mut uninterpretable,
+            interpret(value, values_schema, namespace, registry, path, depth + 1, visited, ctx)?,
+        );
+    }
+    Ok(final_verdict(rejection, uninterpretable))
+}
+
+/// A fixed default must be a string of exactly `size` characters, each within
+/// the 255-code-unit range Avro encodes per character.
+fn fixed_verdict(default_value: &N, definition: &[(Utf16, N)]) -> Verdict {
+    let Some(N::Number(token)) = member(definition, "size") else {
+        return Verdict::Uninterpretable;
+    };
+    let Ok(size) = token.parse::<usize>() else {
+        return Verdict::Uninterpretable;
+    };
+    let N::String(text) = default_value else {
+        return Verdict::Reject(Mismatch::Primitive);
+    };
+    let units = text.units();
+    if units.len() != size || units.iter().any(|unit| *unit > 0xff) {
+        Verdict::Reject(Mismatch::Primitive)
+    } else {
+        Verdict::Conforms
+    }
+}
+
+fn kind_verdict(default_value: &N, primitive: &[u16]) -> Verdict {
     let conforms = if eq(primitive, b"null") {
         matches!(default_value, N::Null)
     } else if eq(primitive, b"boolean") {
         matches!(default_value, N::Boolean(_))
-    } else if one_of(primitive, &["int", "long", "float", "double"]) {
+    } else if eq(primitive, b"int") {
+        integer_default(default_value, i32::MIN as i128, i32::MAX as i128)
+    } else if eq(primitive, b"long") {
+        integer_default(default_value, i64::MIN as i128, i64::MAX as i128)
+    } else if one_of(primitive, &["float", "double"]) {
         matches!(default_value, N::Number(_))
     } else if one_of(primitive, &["string", "bytes"]) {
         matches!(default_value, N::String(_))
     } else {
         // Unreachable for registered primitives; conservative retention.
-        return None;
+        return Verdict::Uninterpretable;
     };
     if conforms {
-        None
+        Verdict::Conforms
     } else {
-        Some(Mismatch::Primitive)
+        Verdict::Reject(Mismatch::Primitive)
     }
 }
 
-fn symbols_mismatch(default_value: &N, definition: &[(Utf16, N)]) -> Option<Mismatch> {
-    let symbols = match member(definition, "symbols") {
-        Some(N::Array(symbols)) => symbols,
-        _ => return None,
+/// An int or long default must be an integer value inside the carrier range;
+/// fractional numbers such as `1.5` are avsc-compiler failures, while float and
+/// double accept any JSON number.
+fn integer_default(default_value: &N, min: i128, max: i128) -> bool {
+    let N::Number(token) = default_value else {
+        return false;
     };
-    if symbols.is_empty() || !symbols.iter().all(|symbol| matches!(symbol, N::String(_))) {
+    integral_value(token).is_some_and(|value| (min..=max).contains(&value))
+}
+
+/// Integer value of a JSON number token: bare integers plus decimal forms whose
+/// fractional digits are all zero. Exponent forms stay non-integer here rather
+/// than being silently accepted.
+fn integral_value(token: &str) -> Option<i128> {
+    if let Ok(value) = token.parse::<i128>() {
+        return Some(value);
+    }
+    let (integer_part, fraction_part) = token.split_once('.')?;
+    if fraction_part.is_empty() || !fraction_part.bytes().all(|byte| byte == b'0') {
         return None;
     }
-    let default_value = match default_value {
-        N::String(text) => text,
-        _ => return Some(Mismatch::EnumSymbols),
+    integer_part.parse::<i128>().ok()
+}
+
+fn symbols_verdict(default_value: &N, definition: &[(Utf16, N)]) -> Verdict {
+    let Some(N::Array(symbols)) = member(definition, "symbols") else {
+        return Verdict::Uninterpretable;
+    };
+    if symbols.is_empty() || !symbols.iter().all(|symbol| matches!(symbol, N::String(_))) {
+        return Verdict::Uninterpretable;
+    }
+    let N::String(text) = default_value else {
+        return Verdict::Reject(Mismatch::EnumSymbols);
     };
     if symbols
         .iter()
-        .any(|symbol| matches!(symbol, N::String(text) if text == default_value))
+        .any(|symbol| matches!(symbol, N::String(candidate) if candidate == text))
     {
-        None
+        Verdict::Conforms
     } else {
-        Some(Mismatch::EnumSymbols)
+        Verdict::Reject(Mismatch::EnumSymbols)
+    }
+}
+
+fn merge_verdict(rejection: &mut Option<Mismatch>, uninterpretable: &mut bool, verdict: Verdict) {
+    match verdict {
+        Verdict::Conforms => {}
+        Verdict::Reject(mismatch) => {
+            if rejection.is_none() {
+                *rejection = Some(mismatch);
+            }
+        }
+        Verdict::Uninterpretable => *uninterpretable = true,
+    }
+}
+
+fn final_verdict(rejection: Option<Mismatch>, uninterpretable: bool) -> Verdict {
+    if let Some(mismatch) = rejection {
+        Verdict::Reject(mismatch)
+    } else if uninterpretable {
+        Verdict::Uninterpretable
+    } else {
+        Verdict::Conforms
     }
 }
 
@@ -592,9 +928,98 @@ mod tests {
     }
 
     #[test]
-    fn container_and_record_defaults_stay_uninterpreted() {
-        let root = r#"{"type":"record","name":"R","fields":[{"name":"tags","type":{"type":"array","items":"string"},"default":["a"]},{"name":"meta","type":{"type":"map","values":"int"},"default":{"a":1}},{"name":"point","type":{"type":"record","name":"P","fields":[{"name":"x","type":"int"}]},"default":{}},{"name":"opt","type":[{"type":"array","items":"string"},"null"],"default":["a"]}]}"#;
-        assert!(check(root, &[]).is_empty());
+    fn array_defaults_are_interpreted_element_by_element() {
+        let good = r#"{"type":"record","name":"R","fields":[{"name":"tags","type":{"type":"array","items":"string"},"default":["a","b"]}]}"#;
+        assert!(check(good, &[]).is_empty());
+        let bad = r#"{"type":"record","name":"R","fields":[{"name":"tags","type":{"type":"array","items":"string"},"default":[1]}]}"#;
+        let findings = check(bad, &[]);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(
+            findings[0].path,
+            vec![seg("fields"), seg("0"), seg("default")]
+        );
+        assert!(findings[0]
+            .message
+            .to_utf8()
+            .unwrap()
+            .contains("does not match its declared type"));
+        // A wrong-kind element nested through map values also fails.
+        let nested = r#"{"type":"record","name":"R","fields":[{"name":"meta","type":{"type":"map","values":{"type":"array","items":"int"}},"default":{"a":[1,"two"]}}]}"#;
+        assert_eq!(check(nested, &[]).len(), 1);
+    }
+
+    #[test]
+    fn map_defaults_check_every_value_against_the_values_schema() {
+        let good = r#"{"type":"record","name":"R","fields":[{"name":"meta","type":{"type":"map","values":"int"},"default":{"a":1}}]}"#;
+        assert!(check(good, &[]).is_empty());
+        let bad = r#"{"type":"record","name":"R","fields":[{"name":"meta","type":{"type":"map","values":"int"},"default":{"a":"one"}}]}"#;
+        let findings = check(bad, &[]);
+        assert_eq!(findings.len(), 1);
+        assert!(findings[0]
+            .message
+            .to_utf8()
+            .unwrap()
+            .contains("does not match its declared type"));
+    }
+
+    #[test]
+    fn record_defaults_recursively_check_retained_field_defaults() {
+        let fields = r#"{"type":"record","name":"P","fields":[{"name":"x","type":"int"},{"name":"label","type":"string"}]}"#;
+        let good = format!(r#"{{"type":"record","name":"R","fields":[{{"name":"point","type":{fields},"default":{{"x":1,"label":"here"}}}}]}}"#);
+        assert!(check(&good, &[]).is_empty());
+        let bad = format!(r#"{{"type":"record","name":"R","fields":[{{"name":"point","type":{fields},"default":{{"x":1,"label":7}}}}]}}"#);
+        let findings = check(&bad, &[]);
+        assert_eq!(findings.len(), 1);
+        assert!(findings[0]
+            .message
+            .to_utf8()
+            .unwrap()
+            .contains("does not match its declared type"));
+        // A retained member without a declared field cannot be interpreted.
+        let unknown = r#"{"type":"record","name":"R","fields":[{"name":"point","type":{"type":"record","name":"P","fields":[{"name":"x","type":"int"}]},"default":{"extra":1}}]}"#;
+        assert_eq!(check(unknown, &[]).len(), 1);
+    }
+
+    #[test]
+    fn fixed_defaults_must_be_strings_of_exactly_size_characters() {
+        let good = r#"{"type":"record","name":"R","fields":[{"name":"md5","type":{"type":"fixed","name":"MD5","size":3},"default":"abc"}]}"#;
+        assert!(check(good, &[]).is_empty());
+        let short = r#"{"type":"record","name":"R","fields":[{"name":"md5","type":{"type":"fixed","name":"MD5","size":3},"default":"ab"}]}"#;
+        assert_eq!(check(short, &[]).len(), 1);
+        // One code unit above 255 exceeds the fixed byte budget per character.
+        let wide = r#"{"type":"record","name":"R","fields":[{"name":"uid","type":{"type":"fixed","name":"U","size":1},"default":"\u0100"}]}"#;
+        assert_eq!(check(wide, &[]).len(), 1);
+    }
+
+    #[test]
+    fn unresolved_named_defaults_stay_findings_not_silent_drops() {
+        let root = r#"{"type":"record","name":"R","fields":[{"name":"ref","type":"shop.Missing","default":"x"}]}"#;
+        let findings = check(root, &[]);
+        assert_eq!(findings.len(), 1);
+        assert!(findings[0]
+            .message
+            .to_utf8()
+            .unwrap()
+            .contains("could not be interpreted"));
+    }
+
+    #[test]
+    fn int_and_long_defaults_must_be_integer_values_in_range() {
+        let fractional = r#"{"type":"record","name":"R","fields":[{"name":"n","type":"int","default":1.5},{"name":"big","type":"long","default":2.5}]}"#;
+        let findings = check(fractional, &[]);
+        assert_eq!(findings.len(), 2);
+        assert!(findings.iter().all(|finding| finding
+            .message
+            .to_utf8()
+            .unwrap()
+            .contains("does not match its declared type")));
+        let out_of_range = r#"{"type":"record","name":"R","fields":[{"name":"n","type":"int","default":2147483648},{"name":"big","type":"long","default":9223372036854775808}]}"#;
+        assert_eq!(check(out_of_range, &[]).len(), 2);
+        let floats = r#"{"type":"record","name":"R","fields":[{"name":"f","type":"float","default":1.5},{"name":"d","type":"double","default":-0.25}]}"#;
+        assert!(check(floats, &[]).is_empty());
+        // Decimal forms with zero fractional digits remain integer-valued.
+        let integral = r#"{"type":"record","name":"R","fields":[{"name":"n","type":"int","default":3.0}]}"#;
+        assert!(check(integral, &[]).is_empty());
     }
 
     #[test]
