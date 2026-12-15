@@ -36,4 +36,5 @@ packages = ["src/umf_migration_runtime"]
 "../umf_access/src/umf_access/lifecycle/roles.py" = "umf_migration_runtime/roles.py"
 "../umf_access/src/umf_access/lifecycle/seeds.py" = "umf_migration_runtime/seeds.py"
 "../umf_access/src/umf_access/lifecycle/table_boundary.py" = "umf_migration_runtime/table_boundary.py"
+"../umf_access/src/umf_access/lifecycle/tolerated_names.py" = "umf_migration_runtime/tolerated_names.py"
 "../umf_access/src/umf_access/lifecycle/witness.py" = "umf_migration_runtime/witness.py"
