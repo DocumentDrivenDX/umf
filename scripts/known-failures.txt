@@ -16,8 +16,6 @@ tests/actions/assessment.test.ts
 tests/actions/corpus.test.ts
 # [validation-missing] strict reference admission no longer throws for a key expression with component input 'id-value' (expected a throw)
 tests/actions/interpreter.test.ts
-# US-016-AC9: IPC file/stream boundaries agree with native PyA: expected false, got true @ t(captureArrowIpc(input,{id:'bad'}));expect(result.bytesAccountedFor).toBe(false);expect(result.diag
-tests/arrow/ipc-layout.test.ts
 # [avro-semantics-unchecked] US-007-AC7: explicit ordered dependencies resolve native nam: UmfError: [{"code":"SEMANTICS_UNCHECKED","path":"/modules/0/elements/0/extensions/umf.avro","severity":"warning","message":"Structure checked
 tests/avro/bundle.test.ts
 # [avro-semantics-unchecked] US-007-AC2: precise long defaults and newer union defaults r: expected true, got false @ mportAvroSchema(simple,{id:'edit'});expect(inspectAvro(doc).complete).toBe(true);
