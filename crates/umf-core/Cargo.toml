@@ -1,6 +1,6 @@
 [package]
 name = "umf-core"
-version = "0.10.19"
+version = "0.10.20"
 edition = "2021"
 rust-version = "1.90"
 license = "MIT OR Apache-2.0"
