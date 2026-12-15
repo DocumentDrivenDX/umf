@@ -45,12 +45,15 @@ test('UTF-8 aggregate source/request and full receipt ceilings refuse without tr
 });
 test('byte traversal matches native JSON escapes/UTF8 and oversized whole values refuse with LIMIT',()=>{
  for(const value of [null,true,false,0,1e-7,1e21,{'雪🙂\"\\': ['\b\t\n\f\r\u0000', '\ud800','\udc00', '\ud800\udc00', 'é']},['a',{'nested':[]}]] as any[]){const bytes=new TextEncoder().encode(JSON.stringify(value)).length;expect(boundedJsonBytes(value,bytes)).toBe(bytes);expect(()=>boundedJsonBytes(value,bytes-1)).toThrow();}
- // ADR-006: executable semantics live in Rust and the Node binding transfers
- // requests through umf.core-wire/1, so the host serializes before refusal and
- // can only observe the LIMIT code here; this assertion proves refusal only.
- // CONTRACT-053's requirement that the oversized pair refuse without truncation
- // is observable at the engine boundary instead: Err(LIMIT) returns no receipt
- // and leaves caller-retained bytes intact, proved by
+ // Where the byte-budget guarantee lives now (CONTRACT-053): in Rust, in
+ // crates/umf-core/src/csv_boolean_lexical.rs -- budget()/bytes() count compact
+ // JSON UTF-8 bytes directly over the value tree and abort as soon as the running
+ // total crosses 4,000,000, measuring BEFORE any whole-value serialization exists;
+ // the engine never serializes an oversized pair or receipt at all, and both
+ // ceilings (pair at entry, complete receipt after assembly) are enforced there.
+ // On this Node path the host still performs its umf.core-wire/1 transfer before
+ // calling the engine (ADR-006), so the observable result here is the LIMIT code
+ // alone; the no-truncation refusal itself is proved engine-side by
  // crates/umf-core/tests/r5_csv_boolean_lexical.rs
  // (oversized_pair_and_receipt_ceilings_refuse_with_limit_without_truncation).
  let code='';try{validateCsvBooleanLexical(source,{...request('true'),sourceContext:'x'.repeat(8_000_000)});}catch(error:any){code=error.code;}
