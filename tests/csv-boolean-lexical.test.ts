@@ -46,8 +46,13 @@ test('UTF-8 aggregate source/request and full receipt ceilings refuse without tr
 test('byte traversal matches native JSON escapes/UTF8 and oversized whole values refuse with LIMIT',()=>{
  for(const value of [null,true,false,0,1e-7,1e21,{'雪🙂\"\\': ['\b\t\n\f\r\u0000', '\ud800','\udc00', '\ud800\udc00', 'é']},['a',{'nested':[]}]] as any[]){const bytes=new TextEncoder().encode(JSON.stringify(value)).length;expect(boundedJsonBytes(value,bytes)).toBe(bytes);expect(()=>boundedJsonBytes(value,bytes-1)).toThrow();}
  // ADR-006: executable semantics live in Rust and the Node binding transfers
- // requests through umf.core-wire/1, so the host serializes before refusal;
- // CONTRACT-053 still requires the oversized pair to refuse without truncation.
+ // requests through umf.core-wire/1, so the host serializes before refusal and
+ // can only observe the LIMIT code here; this assertion proves refusal only.
+ // CONTRACT-053's requirement that the oversized pair refuse without truncation
+ // is observable at the engine boundary instead: Err(LIMIT) returns no receipt
+ // and leaves caller-retained bytes intact, proved by
+ // crates/umf-core/tests/r5_csv_boolean_lexical.rs
+ // (oversized_pair_and_receipt_ceilings_refuse_with_limit_without_truncation).
  let code='';try{validateCsvBooleanLexical(source,{...request('true'),sourceContext:'x'.repeat(8_000_000)});}catch(error:any){code=error.code;}
  expect(code).toBe('LIMIT');
 });

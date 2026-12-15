@@ -234,3 +234,41 @@ fn final_receipt_copy_enforces_envelope_depth_and_control_failure_provenance() {
     assert_eq!(error.code, "HOST_FAILURE");
     assert!(error.is_control_failure());
 }
+
+#[test]
+fn oversized_pair_and_receipt_ceilings_refuse_with_limit_without_truncation() {
+    let e = engine();
+    let s = source();
+    // CONTRACT-053: serialized UTF-8 JSON of the source/request pair must stay
+    // within 4,000,000 bytes and excess MUST refuse without truncation. At the
+    // engine boundary this is observable as Err(LIMIT): the operation returns no
+    // receipt at all, so no truncated content can ever be accepted, and the
+    // caller-retained request survives byte-identical instead of being shortened.
+    let mut oversized_request = request("true");
+    *get_mut(&mut oversized_request, "sourceContext").unwrap() =
+        Value::string_utf8(&"x".repeat(4_000_000));
+    let untouched = oversized_request.clone();
+    let error = validate_csv_boolean_lexical(
+        &s,
+        &oversized_request,
+        &e,
+        &mut Context::ordinary(),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, "LIMIT");
+    assert_eq!(oversized_request, untouched);
+    // The same ceiling governs complete receipts at verification admission: an
+    // inflated retained context refuses with LIMIT rather than a truncated receipt.
+    let receipt =
+        validate_csv_boolean_lexical(&s, &request("true"), &e, &mut Context::ordinary()).unwrap();
+    let mut inflated_receipt = receipt.clone();
+    *get_mut(get_mut(&mut inflated_receipt, "request").unwrap(), "sourceContext").unwrap() =
+        Value::string_utf8(&"雪".repeat(1_400_000));
+    let error = prepare_csv_boolean_lexical_verification(
+        &inflated_receipt,
+        &e,
+        &mut Context::ordinary(),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, "LIMIT");
+}
