@@ -1101,6 +1101,7 @@ pub fn default_conformance_diagnostics(
             None => pointer.extend(b"/root".iter().map(|byte| *byte as u16)),
             Some(index) => {
                 pointer.extend(b"/dependencies".iter().map(|byte| *byte as u16));
+                pointer.push(b'/' as u16);
                 pointer.extend(index.to_string().bytes().map(u16::from));
                 pointer.extend(b"/root".iter().map(|byte| *byte as u16));
             }
