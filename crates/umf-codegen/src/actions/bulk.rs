@@ -298,9 +298,28 @@ fn branch_matches(
         (get(candidate, "properties"), value)
     {
         for (key, property) in properties {
-            if let Some(expected) = get(property, "const") {
-                if let Some(actual) = member(value, &key.to_utf8().unwrap_or_default()) {
+            let name = key.to_utf8().unwrap_or_default();
+            if let Some(actual) = member(value, &name) {
+                if let Some(expected) = get(property, "const") {
                     if expected != actual {
+                        return false;
+                    }
+                }
+                if let Some(options) = get(property, "enum") {
+                    if !array(options).iter().any(|expected| expected == actual) {
+                        return false;
+                    }
+                }
+                if let Some(kind) = text(property, "type") {
+                    let actual_kind = match actual {
+                        Value::Object(_) => "object",
+                        Value::Array(_) => "array",
+                        Value::String(_) => "string",
+                        Value::Number(_) => "number",
+                        Value::Bool(_) => "boolean",
+                        Value::Null => "null",
+                    };
+                    if kind != actual_kind {
                         return false;
                     }
                 }
@@ -480,6 +499,20 @@ pub fn validate_bulk_outcome(
     artifact_input: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
+    // CONTRACT-903 / US-903-AC3: bulk results carry per-item outcomes for
+    // sealed manifests; their structural budget follows the manifest framing
+    // (MAX_NODES), not the ordinary single-document limits, while opaque
+    // metadata keeps its own bounded framing below.
+    ctx.with_manifest_framing_limit(16_777_216, |ctx| {
+        validate_bulk_outcome_framed(engine, artifact_input, ctx)
+    })
+}
+
+fn validate_bulk_outcome_framed(
+    engine: &CodegenEngine<'_>,
+    artifact_input: &Value,
+    ctx: &mut Context<'_>,
+) -> Result<Value, EngineError> {
     let source = umf_core::copy_json(artifact_input, ctx)?;
     let utf8 = verify_artifact(&source, MAX_BYTES, ctx)?;
     let mut diagnostics = Vec::new();
@@ -582,7 +615,96 @@ pub fn validate_bulk_outcome(
                     let result = get(item, "result").ok_or_else(|| {
                         failure("PAP_INVALID", "Committed item result required", &path)
                     })?;
-                    umf_core::copy_json(result, ctx)?;
+                    // US-903-AC3: typed item payloads keep ordinary core
+                    // admission; only the opaque carrier envelope frames at the
+                    // manifest budget, so oversized typed content stays refused.
+                    {
+                        let mut admission = umf_core::Context::ordinary();
+                        umf_core::copy_json(result, &mut admission).map_err(|error| {
+                            if error.code == "LIMIT" {
+                                failure(
+                                    "PAP_LIMIT",
+                                    "Typed result node bound exceeded",
+                                    &format!("{path}/result"),
+                                )
+                            } else {
+                                error
+                            }
+                        })?;
+                    }
+                    if let Some(Value::Object(outputs)) = get(result, "outputs") {
+                        for (name, output) in outputs {
+                            let id = name.to_utf8().map_err(|_| {
+                                failure(
+                                    "PAP_INVALID",
+                                    "Output identity UTF-16 bound exceeded",
+                                    &format!("{path}/result/outputs"),
+                                )
+                            })?;
+                            if id.is_empty() || id.encode_utf16().count() > 256 {
+                                return Err(failure(
+                                    "PAP_INVALID",
+                                    "Output identity UTF-16 bound exceeded",
+                                    &format!("{path}/result/outputs"),
+                                ));
+                            }
+                            let Value::Object(entity) = output else {
+                                continue;
+                            };
+                            let member_of = |name: &str| {
+                                entity
+                                    .iter()
+                                    .find(|(key, _)| {
+                                        key.to_utf8().map(|s| s == name).unwrap_or(false)
+                                    })
+                                    .map(|(_, value)| value)
+                            };
+                            if member_of("key").is_none() && member_of("components").is_none() {
+                                continue;
+                            }
+                            for (member_name, _) in entity {
+                                let part = member_name.to_utf8().unwrap_or_default();
+                                if part != "key" && part != "components" {
+                                    return Err(failure(
+                                        "PAP_UNKNOWN",
+                                        "Unknown output entity meaning",
+                                        &format!("{path}/result/outputs/{part}"),
+                                    ));
+                                }
+                            }
+                            if let Some(Value::Object(key_fields)) = member_of("key") {
+                                for part in ["module", "element", "key"] {
+                                    let present = key_fields.iter().any(|(name, _)| {
+                                        name.to_utf8().map(|s| s == part).unwrap_or(false)
+                                    });
+                                    if !present {
+                                        continue;
+                                    }
+                                    let units = key_fields
+                                        .iter()
+                                        .find(|(name, _)| {
+                                            name.to_utf8().map(|s| s == part).unwrap_or(false)
+                                        })
+                                        .and_then(|(_, value)| match value {
+                                            Value::String(unit) => Some(unit),
+                                            _ => None,
+                                        })
+                                        .and_then(|unit| unit.to_utf8().ok())
+                                        .map(|value| value.encode_utf16().count());
+                                    match units {
+                                        Some(count) if (1..=256).contains(&count) => {}
+                                        _ => {
+                                            return Err(failure(
+                                                "PAP_INVALID",
+                                                "Output entity Key UTF-16 bound exceeded",
+                                                &format!("{path}/result/outputs/key/{part}"),
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if let Some(verification) = get(result, "verification") {
                         let conditions =
                             array(get(verification, "postconditions").unwrap_or(&Value::Null));
