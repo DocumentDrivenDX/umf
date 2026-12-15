@@ -19,7 +19,7 @@ import pytest
 
 import psycopg
 from psycopg import sql
-from umf_access.lifecycle import CatalogError, verify_native_privileges
+from umf_access.lifecycle import CatalogError, privileges, verify_native_privileges
 from umf_codegen import compile_table_deployment
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -240,6 +240,18 @@ def test_an_event_trigger_function_in_another_language_is_refused(admin, world, 
                f"ALTER FUNCTION public.lb_other() OWNER TO {PLATFORM}"]
     assert _attempt(admin, world, sorted([*LAKEBASE, "public.lb_other()"]), before=before)[1] \
         == "tolerated-function-invalid"
+
+
+def test_an_undecidable_predicate_still_counts_as_external_authority(admin, world):
+    """Without a plpgsql language row the predicate is NULL, not false; the per-role check alone must refuse."""
+    cfg = _bundle(world, LAKEBASE)["configuration"]
+    with admin.transaction(force_rollback=True):
+        oid = admin.execute("SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s", (cfg["personRole"],)).fetchone()[0]
+        admin.execute("SET LOCAL search_path=pg_catalog")
+        check = (privileges._EXTERNAL, privileges._external_parameters(oid, cfg))
+        assert admin.execute(*check).fetchone() == (False,)
+        admin.execute("ALTER LANGUAGE plpgsql RENAME TO lb_renamed_language")
+        assert admin.execute(*check).fetchone() == (True,)
 
 
 def test_the_allowed_language_refuses_a_direct_call(admin, world):

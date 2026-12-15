@@ -3,7 +3,7 @@
 use std::{fs, path::Path};
 use umf_codegen::value::member;
 use umf_codegen::{CodegenEngine, CodegenResources};
-use umf_core::serialization::{read_json_value, write_json_value, Format};
+use umf_core::serialization::{read_json_value, Format};
 use umf_core::{Context, ResourceSet, Utf16, Value};
 
 fn root() -> std::path::PathBuf {
@@ -25,42 +25,6 @@ fn obj(fields: Vec<(&str, Value)>) -> Value {
             .map(|(key, value)| (Utf16::from(key), value))
             .collect(),
     )
-}
-#[allow(dead_code)]
-fn arr<'a>(value: &'a mut Value, name: &str) -> &'a mut Vec<Value> {
-    let Value::Object(fields) = value else {
-        panic!("expected object")
-    };
-    let value = fields
-        .iter_mut()
-        .find(|(key, _)| key == &Utf16::from(name))
-        .map(|(_, v)| v)
-        .unwrap();
-    let Value::Array(values) = value else {
-        panic!("expected array {name}")
-    };
-    values
-}
-#[allow(dead_code)]
-fn child_mut<'a>(value: &'a mut Value, name: &str) -> &'a mut Value {
-    let Value::Object(fields) = value else {
-        panic!("expected object")
-    };
-    fields
-        .iter_mut()
-        .find(|(key, _)| key == &Utf16::from(name))
-        .map(|(_, value)| value)
-        .unwrap_or_else(|| panic!("missing {name}"))
-}
-fn set(value: &mut Value, name: &str, replacement: Value) {
-    let Value::Object(fields) = value else {
-        panic!("expected object")
-    };
-    if let Some((_, value)) = fields.iter_mut().find(|(key, _)| key == &Utf16::from(name)) {
-        *value = replacement;
-    } else {
-        fields.push((Utf16::from(name), replacement));
-    }
 }
 fn resources() -> CodegenResources {
     let tables = load("spec/extensions/tables/package.json");
