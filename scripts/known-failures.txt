@@ -42,8 +42,6 @@ tests/core/selection.test.ts
 tests/csv-boolean-lexical.test.ts
 # Spark Delta 4 target binding is typed and original property : assertion fails @ relation',relation:['local','schema','bad'],location:'/tmp/bad'})).toThrow();
 tests/delta/ddl.test.ts
-# [limits] US-018-AC9: inspection bounds leave uninspected source intac: UmfCoreError: JSON structural value limit exceeded
-tests/delta/log.test.ts
 # US-018-AC18: explicit V1/V2 Parquet checkpoint recovery agre: assertion fails @ ParquetCheckpoint(e.checkpoint,e.sources,e.spec,e.sidecars);expect(r).toEqual(e);expect(check(r)).to
 tests/delta/parquet-checkpoint.test.ts
 # US-018-AC16: native sidecar checkpoints recover states and r: expected true, got false @ d=>d.code==='DELTA_PARQUET_CONVERSION'&&d.message.includes('int96'))).toBe(true);expect(r.sidecars).
