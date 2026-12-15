@@ -142,6 +142,17 @@ struct ManifestFramingScope<'ctx, 'cap> {
     framing: bool,
 }
 
+/// CONTRACT-903 independent frozen-manifest framing budget: one opaque
+/// carrier frames at most this many JSON nodes nested no deeper than this
+/// many levels, whatever the host ceilings are.
+pub const FRAMING_MAX_NODES: usize = 1_000_000;
+pub const FRAMING_MAX_DEPTH: usize = 64;
+/// The frozen manifest carrier itself caps at 16 MiB of UTF-8 source.
+const MANIFEST_FRAMING_MAX_TEXT_UNITS: usize = 16 * 1024 * 1024;
+/// CONTRACT-904 bulk outcome envelope; only bulk-result framing may raise
+/// the clamp above the manifest carrier bound.
+const BULK_RESULT_FRAMING_MAX_TEXT_UNITS: usize = 96 * 1024 * 1024;
+
 impl Drop for ManifestFramingScope<'_, '_> {
     fn drop(&mut self) {
         self.context.limits = self.original;
@@ -394,18 +405,42 @@ impl<'a> Context<'a> {
 
     /// Temporarily applies the independent frozen-manifest framing budget
     /// (CONTRACT-903): one manifest carrier frames at most 1,000,000 JSON
-    /// nodes and carries its own text allowance for the original carrier.
-    /// Independently typed core documents keep ordinary admission limits
-    /// outside this window; every counter and host capability stays attached
-    /// to this Context and the original ceilings restore on unwind.
+    /// nodes nested no deeper than 64 levels and carries its own text
+    /// allowance for the opaque carrier source. Independently typed core
+    /// documents and separately supplied originals keep ordinary admission
+    /// limits outside this window; every counter and host capability stays
+    /// attached to this Context and the original ceilings restore on unwind.
     pub fn with_manifest_framing_limit<T>(
         &mut self,
         text_units: usize,
         operation: impl FnOnce(&mut Context<'a>) -> T,
     ) -> T {
+        self.with_structural_framing_scope(text_units, MANIFEST_FRAMING_MAX_TEXT_UNITS, operation)
+    }
+
+    /// Frames one portable bulk-result aggregate for transport (CONTRACT-
+    /// 904). The structural budget matches frozen-manifest framing; only the
+    /// bulk outcome envelope raises the source-text ceiling to its 96 MiB
+    /// bound. Counters and host capabilities stay attached to this Context
+    /// and the original ceilings restore on unwind.
+    pub fn with_bulk_result_framing_limit<T>(
+        &mut self,
+        text_units: usize,
+        operation: impl FnOnce(&mut Context<'a>) -> T,
+    ) -> T {
+        self.with_structural_framing_scope(text_units, BULK_RESULT_FRAMING_MAX_TEXT_UNITS, operation)
+    }
+
+    fn with_structural_framing_scope<T>(
+        &mut self,
+        text_units: usize,
+        clamp: usize,
+        operation: impl FnOnce(&mut Context<'a>) -> T,
+    ) -> T {
         let original = self.limits;
-        self.limits.max_text_units = text_units.min(32 * 1024 * 1024);
-        self.limits.max_values = 1_000_000;
+        self.limits.max_text_units = text_units.min(clamp);
+        self.limits.max_values = FRAMING_MAX_NODES;
+        self.limits.max_depth = self.limits.max_depth.min(FRAMING_MAX_DEPTH);
         self.manifest_framing = true;
         let scope = ManifestFramingScope {
             context: self,

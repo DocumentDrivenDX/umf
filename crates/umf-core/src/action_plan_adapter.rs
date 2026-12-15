@@ -239,6 +239,10 @@ impl ActionPlanRuntime {
         let mut diagnostics = Vec::new();
         let validation = (|| {
             let manifest = parsed?;
+            // CONTRACT-903: separately supplied original core documents keep
+            // ordinary core admission, so they resolve and validate outside
+            // the opaque carrier frame instead of inside its inflated window.
+            let mut admission = Context::ordinary();
             let framing_limits = field(
                 field(plan_inspection, "plan")
                     .filter(|value| !matches!(value, Value::Null))
@@ -258,10 +262,20 @@ impl ActionPlanRuntime {
                     return Err(err("PAP_LIMIT", "Original plan manifest limit exceeded"));
                 }
             }
-                validate_schema(&self.manifest_schema, &manifest, "PAP_INVALID", ctx).map_err(|failure| {
-                manifest_value = None;
-                failure
-            })?;
+                // The carrier instance already passed the framing parser, which
+                // caps it at the CONTRACT-903 structural depth budget. The schema
+                // walker's own $ref/keyword accounting can add a few levels above
+                // the instance depth, so grant a bounded allowance for this walk;
+                // source admission stays at the framing ceiling and the allowance
+                // restores afterward.
+                let schema_walk = ctx.with_schema_depth_allowance(
+                    crate::context::FRAMING_MAX_DEPTH + 16,
+                    |ctx| validate_schema(&self.manifest_schema, &manifest, "PAP_INVALID", ctx),
+                );
+                if let Err(failure) = schema_walk {
+                    manifest_value = None;
+                    return Err(failure);
+                }
             manifest_value = Some(copy_json(&manifest, ctx)?);
             plan_value = Some(copy_json(plan_inspection, ctx)?);
             reject_unknown_members(
@@ -308,7 +322,14 @@ impl ActionPlanRuntime {
                 &["id", "version"],
                 "PAP_UNKNOWN",
             )?;
-            validate_schema(&self.inspection_schema, plan_inspection, "PAP_INVALID", ctx)?;
+            // The inspection output retains the admitted carrier verbatim, so
+            // its schema walk meets the same $ref-offset accounting above the
+            // framing depth cap; output validation must not be stricter than
+            // the source admission window that produced it.
+            ctx.with_schema_depth_allowance(
+                crate::context::FRAMING_MAX_DEPTH + 16,
+                |ctx| validate_schema(&self.inspection_schema, plan_inspection, "PAP_INVALID", ctx),
+            )?;
             if bool_field(plan_inspection, "eligible") != Some(true) {
                 return Err(err("PAP_ACTION", "Original plan is ineligible"));
             }
@@ -332,7 +353,7 @@ impl ActionPlanRuntime {
             let action_pin =
                 field(plan, "action").ok_or_else(|| err("PAP_INVALID", "Action pin missing"))?;
             let (document, action, _, _, action_path, warnings) =
-                self.resolve_originals(model_pin, action_pin, models, actions, ctx)?;
+                self.resolve_originals(model_pin, action_pin, models, actions, &mut admission)?;
             let bound = first_set_subset(
                 &document,
                 &action,
@@ -445,11 +466,25 @@ impl ActionPlanRuntime {
                     &self.engine,
                     &self.registry,
                     &mut NativeActionCapabilities,
-                    ctx,
+                    &mut admission,
                 )?)
             };
             for (index, item) in items.iter().enumerate() {
                 let path = format!("/items/{index}");
+                // CONTRACT-903: typed items keep ordinary core admission
+                // inside the carrier frame; oversized typed content stays
+                // refused even when it fits the framing budget.
+                copy_json(item, &mut admission).map_err(|failure| {
+                    if failure.code == "LIMIT" {
+                        EngineError::new(
+                            "PAP_LIMIT",
+                            Utf16::from(format!("{path}/item")),
+                            "Typed item node bound exceeded",
+                        )
+                    } else {
+                        failure
+                    }
+                })?;
                 reject_unknown_members(
                     item,
                     &["ordinal", "entity", "guard", "inputs", "expectedVersions"],
@@ -530,7 +565,9 @@ impl ActionPlanRuntime {
                 let mut native_capabilities = NativeActionCapabilities;
                 // One shared source validation per manifest carrier: every item
                 // encodes against the identical original document, so the
-                // custody diagnostics are computed once and reused per item.
+                // custody diagnostics are computed once and reused per item;
+                // that full document validation also carries the receipt's
+                // source conformance for the whole loop.
                 let tuple = crate::core_key_tuple::core_key_tuple_hex(
                     &document,
                     key,
@@ -539,7 +576,7 @@ impl ActionPlanRuntime {
                     &self.engine,
                     &self.registry,
                     &mut native_capabilities,
-                    ctx,
+                    &mut admission,
                     key_tuple_diagnostics.as_ref().map(|ds| ds.as_slice()),
                 )?;
                 if !tuple_keys.insert(tuple) {
@@ -621,11 +658,12 @@ impl ActionPlanRuntime {
             ("eligible", Value::Bool(diagnostics.is_empty())),
             ("diagnostics", Value::Array(diagnostics)),
         ]);
-        validate_schema(
-            &self.manifest_inspection_schema,
-            &result,
-            "PAP_INVALID",
-            ctx,
+        // Same boundary rationale as the admit walks above: the result retains
+        // the admitted carrier verbatim, so its schema walk must not be stricter
+        // than the framing window that sourced it.
+        ctx.with_schema_depth_allowance(
+            crate::context::FRAMING_MAX_DEPTH + 16,
+            |ctx| validate_schema(&self.manifest_inspection_schema, &result, "PAP_INVALID", ctx),
         )?;
         Ok(result)
     }

@@ -6,7 +6,7 @@ use umf_core::{
     action_plan_adapter::{
         ActionPlanPendingInspection, ActionPlanRuntime, ActionPlanSelectionRequest,
     },
-    context::TransportUsage,
+    context::{TransportUsage, FRAMING_MAX_DEPTH},
     Context, EngineError, Utf16, Value,
 };
 
@@ -116,9 +116,16 @@ pub fn execute_wire_with_session(
             }
             // CONTRACT-903: a frozen manifest carrier frames at most 1,000,000
             // JSON nodes; transport encoding of its inspection/seal response
-            // carries the same independent structural budget.
+            // carries the same independent structural budget. The response
+            // envelope wraps the admitted carrier in one more JSON layer, so
+            // the transport walk gets a small depth margin above the manifest's
+            // own 64-level budget instead of rejecting content the admission
+            // window legitimately retained.
             let encoded = if manifest_carrier_op {
-                ctx.with_manifest_framing_limit(16_777_216, |ctx| encode(&output, ctx))
+                ctx.with_manifest_framing_limit(16_777_216, |ctx| {
+                    ctx.with_schema_depth_allowance(FRAMING_MAX_DEPTH + 8,
+                        |ctx| encode(&output, ctx))
+                })
             } else {
                 encode(&output, &mut ctx)
             };

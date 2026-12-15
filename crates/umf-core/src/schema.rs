@@ -4430,14 +4430,18 @@ impl CompiledSchema {
             None => path.units().to_vec(),
         };
         let cached = self.framing_resource_cache.lock().unwrap_or_else(|e|e.into_inner()).get(&key).cloned();
-        if let Some((work, locator)) = cached {
-            if ctx.charged_work().checked_add(work).is_some() {
-                ctx.charge_work_u64(work, path.clone())?;
-                return Ok(locator.map(|(index, root_path)| {
-                    let root = match index { None => &*self.schema, Some(index) => self.catalogue_entries().get(index).expect("immutable resource locator").1 };
-                    (root, root_path)
-                }));
-            }
+        if let Some((_recorded, locator)) = cached {
+            // Custody must reflect this lookup's own traversal, not the work
+            // some other full path paid when the base-keyed memo was recorded;
+            // charge exactly what the uncached admission charges on entry.
+            ctx.charge_work_u64(
+                (path.len() as u64).saturating_mul(2).saturating_add(1),
+                path.clone(),
+            )?;
+            return Ok(locator.map(|(index, root_path)| {
+                let root = match index { None => &*self.schema, Some(index) => self.catalogue_entries().get(index).expect("immutable resource locator").1 };
+                (root, root_path)
+            }));
         }
         let before = ctx.charged_work();
         let result = self.dynamic_resource_unindexed_uncached(path, ctx)?;
