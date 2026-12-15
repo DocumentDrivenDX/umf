@@ -923,6 +923,17 @@ fn dashboard_semantics(
                 );
                 continue;
             }
+            if !eq(dataset.and_then(|value| get(value, "kind")), "dataset") {
+                push(
+                    &mut out,
+                    path,
+                    "DASHBOARD_REFERENCE",
+                    &format!("/targets/{index}/dataset"),
+                    "Reference must denote a dataset",
+                    Severity::Error,
+                );
+                continue;
+            }
             let field_value = dataset.and_then(|ds| {
                 get(
                     get(ds, "fields").unwrap_or(&Value::Null),
