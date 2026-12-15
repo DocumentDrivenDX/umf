@@ -1,13 +1,13 @@
 {
   "releaseSeries": "0.10",
-  "sdkVersion": "0.10.19",
+  "sdkVersion": "0.10.20",
   "coreVersion": "0.10.0",
   "actionsVersion": "0.1.0",
   "sagaVersion": "0.1.0",
   "ownership": "UMF repository and shared semantic engine; hosts own execution",
-  "pythonVersion": "0.10.19",
-  "version": "0.10.19",
-  "rustVersion": "0.10.19",
-  "nodeVersion": "0.10.19",
-  "codegenVersion": "0.10.19"
+  "pythonVersion": "0.10.20",
+  "version": "0.10.20",
+  "rustVersion": "0.10.20",
+  "nodeVersion": "0.10.20",
+  "codegenVersion": "0.10.20"
 }
