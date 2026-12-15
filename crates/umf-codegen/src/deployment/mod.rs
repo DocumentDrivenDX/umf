@@ -535,7 +535,8 @@ fn parse_configuration(value: &Value, ctx: &mut Context<'_>) -> Result<Value, Re
         "batchRole",
         "groupRoles",
     ];
-    let optional = usize::from(member(&value, "independentExtensions").is_some());
+    let optional = usize::from(member(&value, "independentExtensions").is_some())
+        + usize::from(member(&value, "toleratedFunctions").is_some());
     if members.len() != keys.len() + optional || keys.iter().any(|key| member(&value, key).is_none())
     {
         return Err(Refusal::unsupported(
@@ -544,6 +545,7 @@ fn parse_configuration(value: &Value, ctx: &mut Context<'_>) -> Result<Value, Re
         ));
     }
     independent_extensions(&value, ctx)?;
+    tolerated_functions(&value, ctx)?;
     let module = string_member(&value, "module")
         .filter(|s| !s.is_empty())
         .ok_or_else(|| {
@@ -654,6 +656,95 @@ fn parse_configuration(value: &Value, ctx: &mut Context<'_>) -> Result<Value, Re
         }
     }
     Ok(value)
+}
+
+/// The decoded schema of a `schema.function(argument types)` name, or `None`
+/// when the text is not that shape. Each of the two leading identifiers is
+/// either quoted (`"..."`, `""` for a quote, nonempty) or unquoted lower-case
+/// (`[a-z_][a-z0-9_]*`, the only form PostgreSQL prints unquoted); the argument
+/// list is any text up to the final `)`, because the live catalog comparison
+/// proves it exactly.
+fn canonical_function_schema(text: &str) -> Option<String> {
+    fn identifier(rest: &str) -> Option<(String, &str)> {
+        if let Some(quoted) = rest.strip_prefix('"') {
+            let mut decoded = String::new();
+            let mut chars = quoted.char_indices();
+            while let Some((index, c)) = chars.next() {
+                if c != '"' {
+                    decoded.push(c);
+                } else if quoted[index + 1..].starts_with('"') {
+                    decoded.push('"');
+                    chars.next();
+                } else {
+                    return (!decoded.is_empty()).then(|| (decoded, &quoted[index + 1..]));
+                }
+            }
+            return None;
+        }
+        let end = rest
+            .find(|c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'))
+            .unwrap_or(rest.len());
+        let (name, tail) = rest.split_at(end);
+        (!name.is_empty() && !name.starts_with(|c: char| c.is_ascii_digit()))
+            .then(|| (name.to_string(), tail))
+    }
+    let (schema, rest) = identifier(text)?;
+    let (_, rest) = identifier(rest.strip_prefix('.')?)?;
+    rest.starts_with('(').then_some(())?;
+    rest.ends_with(')').then_some(schema)
+}
+
+/// Operator-named platform functions whose PUBLIC `EXECUTE` the native
+/// privilege check tolerates (CONTRACT-081). Entries are the exact canonical
+/// `pg_catalog.regprocedure` text of a function outside the install schema,
+/// at most 512 characters.
+/// The list is part of the configuration and therefore of its digest: it is
+/// never defaulted, never a pattern, and ordered so one set has one digest.
+fn tolerated_functions(
+    configuration: &Value,
+    ctx: &mut Context<'_>,
+) -> Result<Vec<String>, Refusal> {
+    let path = "/configuration/toleratedFunctions";
+    let Some(entries) = member(configuration, "toleratedFunctions") else {
+        return Ok(Vec::new());
+    };
+    let shape = "Expected a nonempty, strictly ascending array of at most 64 exact schema.function(argument types) names";
+    let entries = array_items(entries)
+        .filter(|entries| !entries.is_empty() && entries.len() <= 64)
+        .ok_or_else(|| Refusal::unsupported(path, shape))?;
+    let schema = string_member(configuration, "schema")
+        .and_then(|s| s.to_utf8().ok())
+        .unwrap_or_default();
+    let mut out: Vec<String> = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let Value::String(text) = entry else {
+            return Err(Refusal::unsupported(path, shape));
+        };
+        ctx.charge_work(text.len().saturating_add(16), Utf16::default())
+            .map_err(Refusal::from_error)?;
+        let text = text
+            .to_utf8()
+            .map_err(|_| Refusal::unsupported(path, "Invalid function name Unicode"))?;
+        let function_schema = canonical_function_schema(&text);
+        let lower = function_schema.as_deref().unwrap_or_default().to_ascii_lowercase();
+        if text.chars().count() > 512
+            || function_schema.is_none()
+            || text.chars().any(|c| matches!(c, '*' | '%' | '\0') || c.is_control())
+            || lower.starts_with("pg_")
+            || lower == "information_schema"
+            || function_schema.as_deref() == Some(schema.as_str())
+        {
+            return Err(Refusal::unsupported(
+                path,
+                "Expected exact schema.function(argument types) names outside the install schema and system schemas, without wildcards",
+            ));
+        }
+        if out.last().is_some_and(|last| last.as_str() >= text.as_str()) {
+            return Err(Refusal::unsupported(path, shape));
+        }
+        out.push(text);
+    }
+    Ok(out)
 }
 
 /// Host-asserted extension identities whose payloads do not change generated

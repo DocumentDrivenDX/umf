@@ -4,6 +4,16 @@ Releases are cut by pushing a tag `umf-vX.Y.Z` (see AGENTS.md). Rust, SDK, `umf-
 `umf-access` share one version. The UMF document format version (currently 0.10.0) is separate.
 Earlier detail is in git history and on the GitHub Releases page.
 
+## Unreleased
+
+- Table deployment configuration accepts an explicit operator allow-list `toleratedFunctions`
+  (`CONTRACT-081`, refs #201): exact `schema.function(argument types)` names whose PUBLIC `EXECUTE` the native
+  privilege check accepts, so installs pass on platforms such as Databricks Lakebase that ship PUBLIC-executable
+  grant helpers. It is part of the configuration digest, applies only to the function clause, and every entry
+  must be a `plpgsql` function returning `event_trigger`, with no setting other than `search_path`, executable
+  through `PUBLIC` and not owned by or reaching a configured role (including through role membership), else
+  `tolerated-function-invalid`. The operator trusts the named function's body and owner.
+
 ## [0.10.19] - 2026-12-12
 
 - `@documentdrivendx/umf-core` now runs in Node and Bun on Windows x64 and ARM64. It automatically uses the
