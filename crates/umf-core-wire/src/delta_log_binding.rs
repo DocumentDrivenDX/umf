@@ -105,7 +105,16 @@ fn execute_context(input: &str, mut ctx: Context<'_>) -> String {
             }
             _ => return Err(fail("REQUEST", "Unknown Delta log operation")),
         };
-        super::encode(&value, &mut ctx)
+        // CONTRACT-018-delta bounds inspection at 10,000 lines with at most one
+        // diagnostic per inspected line, so the largest legitimate report (for
+        // example 10,000 blank lines, roughly 110,000 tree values) exceeds the
+        // ordinary 100,000-value structural cap while remaining contract-
+        // bounded. Serialize the trusted core-generated report under the
+        // independent tagged-transport bounds like sibling bindings do; work
+        // charging and host controls stay cumulative on this Context and the
+        // ordinary admission limits are restored afterwards, so semantic
+        // operations and fixed-resource reuse keep their ordinary profile.
+        ctx.with_tagged_transport_limit(|ctx| super::encode(&value, ctx))
     })();
     super::result_envelope(result)
 }
