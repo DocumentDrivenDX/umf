@@ -7,8 +7,10 @@
 //! range), enums accept one of their symbols, array defaults check every
 //! element against `items`, map defaults check every value against `values`,
 //! record and error defaults check every retained member against its declared
-//! field, fixed defaults must be strings of exactly `size` characters, and
-//! union defaults must agree with the FIRST union branch. Named references
+//! field and reject a declared field the default omits without a default of its
+//! own, fixed defaults must be strings of exactly `size` characters, and union
+//! defaults must agree with the FIRST union branch (also for unions nested
+//! inside array items, map values and record members). Named references
 //! resolve through the collected registry. Anything the profile rejects or
 //! cannot interpret — including unresolved names — is reported as
 //! `AVRO_VALIDATOR_LIMIT` data rather than silently accepted, so a document
@@ -41,6 +43,8 @@ enum Mismatch {
     Primitive,
     /// The default string is not one of the enum's symbols.
     EnumSymbols,
+    /// A record default omits a declared field that has no default of its own.
+    MissingField,
 }
 
 /// Outcome of checking one present default against one declared carrier.
@@ -193,6 +197,25 @@ fn check_node(
                     }
                 }
             }
+            // An enum declaration's own retained default member compiles against
+            // its symbols exactly like a field default; report failures instead
+            // of dropping them unchecked.
+            if eq(ty, b"enum") {
+                if let Some(default_value) = member(members, "default") {
+                    let verdict = symbols_verdict(default_value, members);
+                    if !matches!(verdict, Verdict::Conforms) {
+                        let name = string(member(members, "name"))
+                            .map(|name| String::from_utf16_lossy(name.units()))
+                            .unwrap_or_default();
+                        let subject = if name.is_empty() {
+                            "Enum".to_string()
+                        } else {
+                            format!("Enum '{name}'")
+                        };
+                        emit_default_finding(out, ctx, path, &subject, false, verdict, dependency)?;
+                    }
+                }
+            }
             // Recurse through every retained member so inline records, union
             // branches and container items reach their own field defaults.
             let child_namespace = child_namespace(node, members, namespace);
@@ -267,24 +290,50 @@ fn check_field_default(
     if matches!(verdict, Verdict::Conforms) {
         return Ok(());
     }
-    if out.len() >= ctx.limits().max_values {
-        return Err(limit("Avro default-check diagnostic limit exceeded"));
-    }
     let name = string(member(members, "name"))
         .map(|name| String::from_utf16_lossy(name.units()))
         .unwrap_or_else(|| "field".to_string());
+    emit_default_finding(
+        out,
+        ctx,
+        path,
+        &format!("Field '{name}'"),
+        matches!(type_node, N::Array(_)),
+        verdict,
+        dependency,
+    )
+}
+
+/// Record one non-conforming default as an `AVRO_VALIDATOR_LIMIT` finding under
+/// `<path>/default`; `union_typed` selects the first-branch wording.
+#[allow(clippy::too_many_arguments)]
+fn emit_default_finding(
+    out: &mut Vec<DefaultFinding>,
+    ctx: &mut Context<'_>,
+    path: &Vec<Vec<u16>>,
+    subject: &str,
+    union_typed: bool,
+    verdict: Verdict,
+    dependency: Option<usize>,
+) -> Result<(), EngineError> {
+    if out.len() >= ctx.limits().max_values {
+        return Err(limit("Avro default-check diagnostic limit exceeded"));
+    }
     let message = match verdict {
-        Verdict::Reject(Mismatch::Primitive) if matches!(type_node, N::Array(_)) => {
-            format!("Field '{name}' default does not match the first union branch")
+        Verdict::Reject(Mismatch::Primitive) if union_typed => {
+            format!("{subject} default does not match the first union branch")
         }
         Verdict::Reject(Mismatch::Primitive) => {
-            format!("Field '{name}' default does not match its declared type")
+            format!("{subject} default does not match its declared type")
+        }
+        Verdict::Reject(Mismatch::MissingField) => {
+            format!("{subject} default omits a field that has no default of its own")
         }
         Verdict::Reject(Mismatch::EnumSymbols) => {
-            format!("Field '{name}' default is not one of the enum symbols")
+            format!("{subject} default is not one of the enum symbols")
         }
         Verdict::Uninterpretable => format!(
-            "Field '{name}' default could not be interpreted by the bounded validation profile; retained exactly"
+            "{subject} default could not be interpreted by the bounded validation profile; retained exactly"
         ),
         Verdict::Conforms => return Ok(()),
     };
@@ -493,10 +542,13 @@ fn named_default(
         return Ok(symbols_verdict(default_value, members));
     }
     if one_of(inner.units(), &["record", "error"]) {
+        // Inner names resolve inside the definition's own namespace scope, not
+        // the reference site's; the full registry name carries that scope.
+        let definition_namespace = namespace_of(&full);
         return record_default(
             default_value,
             definition,
-            namespace,
+            definition_namespace.as_slice(),
             registry,
             path,
             depth,
@@ -511,7 +563,9 @@ fn named_default(
 }
 
 /// Every retained member of a record default must match its declared field;
-/// a member without a matching field cannot be interpreted and stays a finding.
+/// a member without a matching field cannot be interpreted and stays a finding,
+/// and a declared field the default omits without a default of its own is an
+/// avsc-compiler rejection. Members apply the union first-branch rule too.
 #[allow(clippy::too_many_arguments)]
 fn record_default(
     default_value: &N,
@@ -554,7 +608,7 @@ fn record_default(
         merge_verdict(
             &mut rejection,
             &mut uninterpretable,
-            interpret(
+            match_type(
                 value,
                 type_node,
                 field_namespace.as_slice(),
@@ -566,11 +620,28 @@ fn record_default(
             )?,
         );
     }
+    // avsc 5.7.9 rejects a record default that omits a declared field unless
+    // that field carries a default of its own.
+    for field in fields {
+        let N::Object(field_members) = field else {
+            return Ok(Verdict::Uninterpretable);
+        };
+        let Some(field_name) = string(member(field_members, "name")) else {
+            return Ok(Verdict::Uninterpretable);
+        };
+        let retained = members.iter().any(|(key, _)| key == field_name);
+        if !retained && member(field_members, "default").is_none() {
+            if rejection.is_none() {
+                rejection = Some(Mismatch::MissingField);
+            }
+        }
+    }
     Ok(final_verdict(rejection, uninterpretable))
 }
 
 /// Every element of an array default must conform to `items`; containers do not
-/// introduce namespaces, so elements resolve in the enclosing scope.
+/// introduce namespaces, so elements resolve in the enclosing scope. A union
+/// `items` carrier applies the first-branch rule per element.
 #[allow(clippy::too_many_arguments)]
 fn array_default(
     default_value: &N,
@@ -597,14 +668,24 @@ fn array_default(
         merge_verdict(
             &mut rejection,
             &mut uninterpretable,
-            interpret(item, items_schema, namespace, registry, path, depth + 1, visited, ctx)?,
+            match_type(
+                item,
+                items_schema,
+                namespace,
+                registry,
+                path,
+                depth + 1,
+                visited,
+                ctx,
+            )?,
         );
     }
     Ok(final_verdict(rejection, uninterpretable))
 }
 
 /// Every value of a map default must conform to `values`, resolved in the
-/// enclosing namespace scope.
+/// enclosing namespace scope. A union `values` carrier applies the first-branch
+/// rule per value.
 #[allow(clippy::too_many_arguments)]
 fn map_default(
     default_value: &N,
@@ -631,7 +712,16 @@ fn map_default(
         merge_verdict(
             &mut rejection,
             &mut uninterpretable,
-            interpret(value, values_schema, namespace, registry, path, depth + 1, visited, ctx)?,
+            match_type(
+                value,
+                values_schema,
+                namespace,
+                registry,
+                path,
+                depth + 1,
+                visited,
+                ctx,
+            )?,
         );
     }
     Ok(final_verdict(rejection, uninterpretable))
@@ -691,18 +781,38 @@ fn integer_default(default_value: &N, min: i128, max: i128) -> bool {
     integral_value(token).is_some_and(|value| (min..=max).contains(&value))
 }
 
-/// Integer value of a JSON number token: bare integers plus decimal forms whose
-/// fractional digits are all zero. Exponent forms stay non-integer here rather
-/// than being silently accepted.
+/// Integer value of a JSON number token: bare integers, decimal forms whose
+/// fractional digits vanish, and exponent forms such as `1e2` whose scaled
+/// value is integral. Fractional results stay non-integer here rather than
+/// being silently accepted.
 fn integral_value(token: &str) -> Option<i128> {
     if let Ok(value) = token.parse::<i128>() {
         return Some(value);
     }
-    let (integer_part, fraction_part) = token.split_once('.')?;
-    if fraction_part.is_empty() || !fraction_part.bytes().all(|byte| byte == b'0') {
+    let (mantissa, exponent_token) = token.split_once(['e', 'E']).unwrap_or((token, "0"));
+    let exponent: i32 = exponent_token.parse().ok()?;
+    let (integer_digits, fraction_digits) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let negative = integer_digits.starts_with('-');
+    let digits: String = integer_digits
+        .trim_start_matches(['-', '+'])
+        .chars()
+        .chain(fraction_digits.chars())
+        .collect();
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
     }
-    integer_part.parse::<i128>().ok()
+    let mut value = digits.parse::<i128>().ok()?;
+    let shift = exponent - fraction_digits.len() as i32;
+    if shift >= 0 {
+        value = value.checked_mul(10i128.checked_pow(shift as u32)?)?;
+    } else {
+        let divisor = 10i128.checked_pow((-shift) as u32)?;
+        if value % divisor != 0 {
+            return None;
+        }
+        value /= divisor;
+    }
+    Some(if negative { -value } else { value })
 }
 
 fn symbols_verdict(default_value: &N, definition: &[(Utf16, N)]) -> Verdict {
@@ -965,9 +1075,13 @@ mod tests {
     #[test]
     fn record_defaults_recursively_check_retained_field_defaults() {
         let fields = r#"{"type":"record","name":"P","fields":[{"name":"x","type":"int"},{"name":"label","type":"string"}]}"#;
-        let good = format!(r#"{{"type":"record","name":"R","fields":[{{"name":"point","type":{fields},"default":{{"x":1,"label":"here"}}}}]}}"#);
+        let good = format!(
+            r#"{{"type":"record","name":"R","fields":[{{"name":"point","type":{fields},"default":{{"x":1,"label":"here"}}}}]}}"#
+        );
         assert!(check(&good, &[]).is_empty());
-        let bad = format!(r#"{{"type":"record","name":"R","fields":[{{"name":"point","type":{fields},"default":{{"x":1,"label":7}}}}]}}"#);
+        let bad = format!(
+            r#"{{"type":"record","name":"R","fields":[{{"name":"point","type":{fields},"default":{{"x":1,"label":7}}}}]}}"#
+        );
         let findings = check(&bad, &[]);
         assert_eq!(findings.len(), 1);
         assert!(findings[0]
@@ -1018,7 +1132,8 @@ mod tests {
         let floats = r#"{"type":"record","name":"R","fields":[{"name":"f","type":"float","default":1.5},{"name":"d","type":"double","default":-0.25}]}"#;
         assert!(check(floats, &[]).is_empty());
         // Decimal forms with zero fractional digits remain integer-valued.
-        let integral = r#"{"type":"record","name":"R","fields":[{"name":"n","type":"int","default":3.0}]}"#;
+        let integral =
+            r#"{"type":"record","name":"R","fields":[{"name":"n","type":"int","default":3.0}]}"#;
         assert!(check(integral, &[]).is_empty());
     }
 
@@ -1060,5 +1175,105 @@ mod tests {
         assert_eq!(findings.len(), 1);
         // Field order addresses fields; names never enter the pointer.
         assert_eq!(findings[0].path[1], seg("0"));
+    }
+
+    #[test]
+    fn record_default_omitting_a_field_without_default_is_a_violation() {
+        // avsc 5.7.9 rejects a record default that omits a declared field which
+        // has no default of its own; the finding replaces silent completeness.
+        let omitting = r#"{"type":"record","name":"R","fields":[{"name":"point","type":{"type":"record","name":"P","fields":[{"name":"x","type":"int"}]},"default":{}}]}"#;
+        let findings = check(omitting, &[]);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(
+            findings[0].path,
+            vec![seg("fields"), seg("0"), seg("default")]
+        );
+        assert!(findings[0]
+            .message
+            .to_utf8()
+            .unwrap()
+            .contains("omits a field"));
+        // A field that carries its own default may be omitted from the record
+        // default, while omitting a field that lacks one stays a violation even
+        // when other retained members conform.
+        let defaulted = r#"{"type":"record","name":"R","fields":[{"name":"point","type":{"type":"record","name":"P","fields":[{"name":"x","type":"int","default":0},{"name":"y","type":"int","default":2}]},"default":{"x":1}}]}"#;
+        assert!(check(defaulted, &[]).is_empty());
+        let partial = r#"{"type":"record","name":"R","fields":[{"name":"point","type":{"type":"record","name":"P","fields":[{"name":"x","type":"int","default":0},{"name":"y","type":"int"}]},"default":{"x":1}}]}"#;
+        assert_eq!(check(partial, &[]).len(), 1);
+        let omitting_defaulted = r#"{"type":"record","name":"R","fields":[{"name":"point","type":{"type":"record","name":"P","fields":[{"name":"x","type":"int","default":0}]},"default":{}}]}"#;
+        assert!(check(omitting_defaulted, &[]).is_empty());
+    }
+
+    #[test]
+    fn nested_union_defaults_follow_the_first_branch_rule() {
+        // A union inside a record member compiles against its FIRST branch:
+        // {"id":null} against ["null","int"] conforms exactly like the top-level
+        // case, while array items and map values apply the same rule.
+        let good = r#"{"type":"record","name":"R","fields":[{"name":"point","type":{"type":"record","name":"P","fields":[{"name":"id","type":["null","int"],"default":null}]},"default":{"id":null}}]}"#;
+        assert!(check(good, &[]).is_empty());
+        let bad_member = r#"{"type":"record","name":"R","fields":[{"name":"wrap","type":{"type":"record","name":"W","fields":[{"name":"inner","type":["string","null"],"default":"x"}]},"default":{"inner":null}}]}"#;
+        let findings = check(bad_member, &[]);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(
+            findings[0].path,
+            vec![seg("fields"), seg("0"), seg("default")]
+        );
+        let union_items = r#"{"type":"record","name":"R","fields":[{"name":"tags","type":{"type":"array","items":["null","string"]},"default":[null]}]}"#;
+        assert!(check(union_items, &[]).is_empty());
+        let bad_items = r#"{"type":"record","name":"R","fields":[{"name":"tags","type":{"type":"array","items":["null","string"]},"default":["x"]}]}"#;
+        assert_eq!(check(bad_items, &[]).len(), 1);
+        let union_values = r#"{"type":"record","name":"R","fields":[{"name":"meta","type":{"type":"map","values":["null","int"]},"default":{"a":null}}]}"#;
+        assert!(check(union_values, &[]).is_empty());
+    }
+
+    #[test]
+    fn enum_declaration_default_outside_symbols_is_a_violation() {
+        // An inline enum whose retained default member sits outside its symbols
+        // is reported even though the field default itself conforms.
+        let root = r#"{"type":"record","name":"R","fields":[{"name":"s","type":{"type":"enum","name":"E","symbols":["A","B"],"default":"C"},"default":"A"}]}"#;
+        let findings = check(root, &[]);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(
+            findings[0].path,
+            vec![seg("fields"), seg("0"), seg("type"), seg("default")]
+        );
+        assert!(findings[0]
+            .message
+            .to_utf8()
+            .unwrap()
+            .contains("not one of the enum symbols"));
+        let inside = r#"{"type":"record","name":"R","fields":[{"name":"s","type":{"type":"enum","name":"E","symbols":["A","B"],"default":"A"},"default":"A"}]}"#;
+        assert!(check(inside, &[]).is_empty());
+    }
+
+    #[test]
+    fn named_record_inner_names_resolve_in_the_definitions_namespace() {
+        // P lives in shop and refers to shop.Color; referencing it from another
+        // namespace must not drag the reference site's namespace into P's scope.
+        let dep = r#"{"type":"record","name":"Shop","namespace":"shop","fields":[{"type":"record","name":"P","fields":[{"name":"c","type":"Color","default":"RED"}]},{"type":"enum","name":"Color","symbols":["RED","BLUE"]}]}"#;
+        let root = r#"{"type":"record","name":"R","namespace":"elsewhere","fields":[{"name":"p","type":"shop.P","default":{}}]}"#;
+        assert!(check(root, &[dep]).is_empty());
+        let wrong_symbol = r#"{"type":"record","name":"R","namespace":"elsewhere","fields":[{"name":"p","type":"shop.P","default":{"c":"GREEN"}}]}"#;
+        assert_eq!(check(wrong_symbol, &[dep]).len(), 1);
+    }
+
+    #[test]
+    fn exponent_integer_tokens_are_accepted_for_int_and_long() {
+        // 1e2 is the integer 100 and 1.5e3 the integer 1500 under the avsc
+        // profile, while genuinely fractional exponents stay rejections.
+        let integral = r#"{"type":"record","name":"R","fields":[{"name":"n","type":"int","default":1e2},{"name":"big","type":"long","default":1.5e3}]}"#;
+        assert!(check(integral, &[]).is_empty());
+        let fractional =
+            r#"{"type":"record","name":"R","fields":[{"name":"n","type":"int","default":1.5e0}]}"#;
+        let findings = check(fractional, &[]);
+        assert_eq!(findings.len(), 1);
+        assert!(findings[0]
+            .message
+            .to_utf8()
+            .unwrap()
+            .contains("does not match its declared type"));
+        assert_eq!(integral_value("1e2"), Some(100));
+        assert_eq!(integral_value("-2E-1"), None);
+        assert_eq!(integral_value("3.50e1"), Some(35));
     }
 }
