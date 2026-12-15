@@ -2258,6 +2258,10 @@ pub(crate) fn numeric_interval_admitted(
         if number.bits() != target {
             return Ok(false);
         }
+        if target == 0 {
+            // A one-bit signed domain peaks at zero, whose radix-2 form holds no ones.
+            return Ok(number.is_zero());
+        }
         ctx.charge_work_u64(target, Utf16::default())?;
         Ok(number.to_str_radix(2).bytes().all(|b| b == b'1'))
     };
