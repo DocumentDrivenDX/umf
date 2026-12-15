@@ -290,7 +290,9 @@ fn branch_matches(
             Value::Bool(_) => "boolean",
             Value::Null => "null",
         };
-        if kind != actual {
+        // A JSON Schema "integer" discriminator matches a JSON number: core
+        // numbers carry no separate integer wire form.
+        if kind != actual && !(kind == "integer" && actual == "number") {
             return false;
         }
     }
@@ -319,7 +321,8 @@ fn branch_matches(
                         Value::Bool(_) => "boolean",
                         Value::Null => "null",
                     };
-                    if kind != actual_kind {
+                    // Same integer~number correspondence as the top-level check.
+                    if kind != actual_kind && !(kind == "integer" && actual_kind == "number") {
                         return false;
                     }
                 }
@@ -501,9 +504,10 @@ pub fn validate_bulk_outcome(
 ) -> Result<Value, EngineError> {
     // CONTRACT-903 / US-903-AC3: bulk results carry per-item outcomes for
     // sealed manifests; their structural budget follows the manifest framing
-    // (MAX_NODES), not the ordinary single-document limits, while opaque
-    // metadata keeps its own bounded framing below.
-    ctx.with_manifest_framing_limit(16_777_216, |ctx| {
+    // (MAX_NODES / depth 64), while the opaque outcome envelope itself may
+    // reach the full 96 MiB artifact bound, so only this caller raises the
+    // source-text clamp above the frozen-manifest carrier bound.
+    ctx.with_bulk_result_framing_limit(MAX_BYTES, |ctx| {
         validate_bulk_outcome_framed(engine, artifact_input, ctx)
     })
 }

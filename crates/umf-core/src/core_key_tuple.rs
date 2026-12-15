@@ -1071,10 +1071,12 @@ pub fn core_key_tuple_source_diagnostics(
     source_validate(source, e, r, c, x)
 }
 
-/// Byte-level key-tuple encoding without assembling or re-validating a full
-/// receipt. Callers that only need canonical custody bytes (uniqueness,
-/// selection keys) share one validated source across many encodings while
-/// the public receipt operation keeps its complete receipt contract.
+/// Byte-level key-tuple encoding without retaining the full receipt value.
+/// Callers that only need canonical custody bytes (uniqueness, selection
+/// keys) share one validated source across many encodings. Standalone
+/// encodings pass the same schema gate as the public receipt operation; a
+/// tuple whose receipt could not be admitted never reaches caller custody
+/// sets.
 pub fn core_key_tuple_hex(
     source: &Value,
     identity: &Value,
@@ -1087,8 +1089,31 @@ pub fn core_key_tuple_hex(
     prevalidated: Option<&[crate::error::Diagnostic]>,
 ) -> Result<String, EngineError> {
     let profile = profile.unwrap_or(V1);
-    let (_keypath, _bytes_placeholder, bytes) =
+    let (keypath, profile, bytes) =
         encode_bytes(source, identity, values, profile, e, r, c, x, prevalidated)?;
+    // Standalone encodings keep the public receipt operation's complete
+    // schema gate. Shared-source custody loops supply the caller's
+    // already-computed source validation, which is a full document
+    // validation and strictly stronger than the receipt's source conformance,
+    // so replaying the receipt walk per tuple would duplicate established
+    // custody at contract-mandated 10,000-item scale; the encoding mechanics
+    // above still enforce identity, profile, selection, arity and byte bounds
+    // for every tuple.
+    if prevalidated.is_none() {
+        let receipt = obj(vec![
+            ("operation", s("encode-core-key-tuple")),
+            ("version", s("4.0.0")),
+            ("profile", s(&profile)),
+            ("source", source.clone()),
+            ("identity", identity.clone()),
+            ("values", values.clone()),
+            ("keyPath", s(&keypath)),
+            ("bytesHex", s(&hex(&bytes))),
+        ]);
+        if !schema_valid(&receipt, e, x)? {
+            return Err(err("KEY_TUPLE_RESULT", "Malformed encoding receipt", ""));
+        }
+    }
     Ok(hex(&bytes))
 }
 
@@ -1246,8 +1271,9 @@ impl PreparedCoreKeyTuples {
         }
         Ok(receipt)
     }
-    /// Encode the same v1 tuple as `encode`, without constructing a receipt.
+    /// Encode the same v1 tuple as `encode`, without retaining a receipt.
     /// The retained source admission and all identity/value/byte bounds apply;
+    /// the same schema gate as `encode_profile` still admits the tuple, and
     /// the returned hex is a local identity, never a current-store assertion.
     pub fn encode_hex(
         &self, identity: &Value, values: &Value, e: &Engine, r: &Registry,
@@ -1255,7 +1281,20 @@ impl PreparedCoreKeyTuples {
     ) -> Result<Value, EngineError> {
         let identity = copy_json(identity, x)?;
         let values = copy_json(values, x)?;
-        let (_, _, bytes) = encode_bytes(&self.source, &identity, &values, V1, e, r, c, x, Some(&self.diagnostics))?;
+        let (keypath, profile, bytes) = encode_bytes(&self.source, &identity, &values, V1, e, r, c, x, Some(&self.diagnostics))?;
+        let receipt = obj(vec![
+            ("operation", s("encode-core-key-tuple")),
+            ("version", s("4.0.0")),
+            ("profile", s(&profile)),
+            ("source", copy_json(&self.source, x)?),
+            ("identity", identity),
+            ("values", values),
+            ("keyPath", s(&keypath)),
+            ("bytesHex", s(&hex(&bytes))),
+        ]);
+        if !schema_valid(&receipt, e, x)? {
+            return Err(err("KEY_TUPLE_RESULT", "Malformed encoding receipt", ""));
+        }
         Ok(s(&hex(&bytes)))
     }
     pub fn encode(
