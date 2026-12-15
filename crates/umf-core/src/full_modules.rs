@@ -54,6 +54,7 @@ pub mod avro_record_type_candidate;
 pub mod avro_record_type_classifier;
 #[cfg(feature = "embedded-adapters")]
 pub mod avro_record_type_recovery;
+pub mod avro_defaults;
 pub mod avro_semantics;
 #[cfg(feature = "embedded-adapters")]
 pub mod avro_tablespec_projection;
