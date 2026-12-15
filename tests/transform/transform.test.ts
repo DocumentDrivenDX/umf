@@ -12,6 +12,14 @@ const TRANSFORM_ID = 'umf.transform';
 
 const transformRegistry = () => new Registry().register(manifest as ExtensionPackage);
 
+type ModuleExtensions = NonNullable<Document['modules'][number]['extensions']>;
+
+const moduleExtensions = (doc: Document, index: number): ModuleExtensions => {
+  const extensions = doc.modules[index]?.extensions;
+  if (!extensions) throw new Error(`Module at index ${index} must carry extensions`);
+  return extensions;
+};
+
 const validDocument = (): Document => ({
   umf: '0.10.0',
   id: 'orders-pipeline',
@@ -140,7 +148,7 @@ test('invalid stage, source kind, survivorship strategy, scope, and missing requ
 
   for (const payload of invalidModulePayloads) {
     const doc = validDocument();
-    doc.modules[0]!.extensions[TRANSFORM_ID] = payload as Document['modules'][number]['extensions'][string];
+    moduleExtensions(doc, 0)[TRANSFORM_ID] = payload as ModuleExtensions[string];
     expect(validateDocument(doc, registry).valid).toBe(false);
   }
 
@@ -175,10 +183,10 @@ test('unknown vocabularies and unknown extension members are preserved losslessl
   for (const format of ['json', 'yaml'] as const) {
     const restored = readDocument(writeDocument(source, format), format);
     expect(restored.vocabularies.future).toEqual({version: '2.0.0'});
-    expect(restored.modules[0]!.extensions.future).toEqual({customPipelineHint: 'preserve-me'});
+    expect(moduleExtensions(restored, 0).future).toEqual({customPipelineHint: 'preserve-me'});
     expect(restored.modules[0]!.elements[1]!.extensions.future).toEqual({domainHint: 'calendar-date'});
 
-    const modTransform = restored.modules[0]!.extensions[TRANSFORM_ID] as Record<string, unknown>;
+    const modTransform = moduleExtensions(restored, 0)[TRANSFORM_ID] as Record<string, unknown>;
     expect(modTransform.futureModuleExtension).toEqual({retained: true});
     const elTransform = restored.modules[0]!.elements[1]!.extensions[TRANSFORM_ID] as Record<string, unknown>;
     expect(elTransform.futureElementMeta).toEqual({lineageTag: 'v1'});
@@ -283,7 +291,7 @@ test('0.2.0 compiler members validate at module and element scope and round-trip
 
 test('0.2.0 rejects malformed compiler members, joins without a condition, and mixed scopes', () => {
   const registry = transformRegistry();
-  const goldExt = () => compilerDocument().modules[1]!.extensions[TRANSFORM_ID] as Record<string, unknown>;
+  const goldExt = () => moduleExtensions(compilerDocument(), 1)[TRANSFORM_ID] as Record<string, unknown>;
 
   const invalidModulePayloads: unknown[] = [
     {...goldExt(), joins: [{alias: 'o', on: 'c.id = o.id'}]}, // missing required join table
@@ -309,7 +317,7 @@ test('0.2.0 rejects malformed compiler members, joins without a condition, and m
   ];
   for (const payload of invalidModulePayloads) {
     const doc = compilerDocument();
-    doc.modules[1]!.extensions[TRANSFORM_ID] = payload as Document['modules'][number]['extensions'][string];
+    moduleExtensions(doc, 1)[TRANSFORM_ID] = payload as ModuleExtensions[string];
     expect(validateDocument(doc, registry).valid).toBe(false);
   }
 
@@ -359,7 +367,7 @@ test('0.2.0 stage aliases, tableName, stage-level survivorship, source.mode and 
   ];
   for (const payload of validModulePayloads) {
     const doc = compilerDocument();
-    doc.modules[1]!.extensions[TRANSFORM_ID] = payload as Document['modules'][number]['extensions'][string];
+    moduleExtensions(doc, 1)[TRANSFORM_ID] = payload as ModuleExtensions[string];
     expect(validateDocument(doc, registry).valid).toBe(true);
     for (const format of ['json', 'yaml'] as const) {
       const roundTripped = readDocument(writeDocument(doc, format), format);
@@ -392,7 +400,7 @@ test('0.2.0 rejects malformed aliases, tableName, survivorship, source.mode and 
   ];
   for (const payload of invalidModulePayloads) {
     const doc = compilerDocument();
-    doc.modules[1]!.extensions[TRANSFORM_ID] = payload as Document['modules'][number]['extensions'][string];
+    moduleExtensions(doc, 1)[TRANSFORM_ID] = payload as ModuleExtensions[string];
     expect(validateDocument(doc, registry).valid).toBe(false);
   }
 

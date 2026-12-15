@@ -130,6 +130,116 @@ jobs:
           python3 scripts/registry/workspace-crates.py prepare --source . --version "$version" \
             --include-core --directory "$RUNNER_TEMP/workspace-crates"
 
+  # The npm package has no Windows addon and runs on its WASM build there (ADR-006). This packs the SDK as npm
+  # ships it and checks the WASM route on Linux; windows-package then installs the same tarball on Windows.
+  # The SDK build takes about 20 minutes, so a pull request or a push to main runs both jobs only when it
+  # touches the files below. Nightly, manual and release runs always do, which covers every other change.
+  windows-package-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      run: ${{ steps.changes.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: changes
+        name: Did the package or its WASM route change?
+        run: |
+          run=true
+          if [[ "$GITHUB_EVENT_NAME" == pull_request || "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == push ]] &&
+            git diff --quiet HEAD^1 HEAD -- package.json bun.lock bindings/core \
+              src/index-node-v4.ts src/index-browser-v4.ts fixtures/metamodel/current-conformance.json \
+              'scripts/package-sdk*' scripts/sdk-node-entry.ts scripts/loader-contract-assets.ts \
+              scripts/registry/package-npm-candidate.py scripts/registry/check-npm-runtime.mjs
+          then run=false; fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+      - uses: oven-sh/setup-bun@v2
+        if: steps.changes.outputs.run == 'true'
+        with:
+          bun-version: 1.4.3
+      - uses: actions/setup-node@v4
+        if: steps.changes.outputs.run == 'true'
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        if: steps.changes.outputs.run == 'true'
+        with:
+          python-version: '3.11'
+      - uses: dtolnay/rust-toolchain@master
+        if: steps.changes.outputs.run == 'true'
+        with:
+          toolchain: 1.90.0
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        if: steps.changes.outputs.run == 'true'
+        with:
+          shared-key: windows-package
+      - name: Build the SDK and pack it as npm ships it
+        if: steps.changes.outputs.run == 'true'
+        env:
+          UMF_SDK_CARGO_TARGET: ${{ github.workspace }}/target
+        run: |
+          cargo install wasm-bindgen-cli --locked --version 0.2.100
+          cargo fetch --locked
+          bun install --frozen-lockfile
+          bun run build:sdk
+          python3 scripts/registry/package-npm-candidate.py --install-check .cache/sdk-distribution/umf-sdk.tgz --output npm-package
+      - name: Conformance on Linux, with the addon and then on WASM without it
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          mkdir "$RUNNER_TEMP/consumer" && cd "$RUNNER_TEMP/consumer"
+          echo '{"private":true,"type":"module"}' > package.json
+          npm install --ignore-scripts --no-audit --no-fund "$GITHUB_WORKSPACE"/npm-package/*.tgz
+          cp "$GITHUB_WORKSPACE/scripts/registry/check-npm-runtime.mjs" .
+          cases="$GITHUB_WORKSPACE/fixtures/metamodel/current-conformance.json"
+          for host in node bun; do "$host" check-npm-runtime.mjs native "$cases"; done
+          rm node_modules/@documentdrivendx/umf-core/dist/*.node
+          for host in node bun; do UMF_INTERNAL_FORCE_WASM=1 "$host" check-npm-runtime.mjs wasm "$cases"; done
+      - uses: actions/upload-artifact@v4
+        if: steps.changes.outputs.run == 'true'
+        with:
+          name: windows-package
+          path: npm-package/*.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  # A user's install: no settings, and the package picks WASM by itself.
+  windows-package:
+    needs: windows-package-build
+    if: needs.windows-package-build.outputs.run == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            fixtures/metamodel
+            scripts/registry
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-package
+          path: npm-package
+      - name: Install the package and run the conformance cases in Node and Bun
+        run: |
+          mkdir consumer && cd consumer
+          echo '{"private":true,"type":"module"}' > package.json
+          npm install --ignore-scripts --no-audit --no-fund ../npm-package/*.tgz
+          cp ../scripts/registry/check-npm-runtime.mjs .
+          for host in node bun; do "$host" check-npm-runtime.mjs wasm ../fixtures/metamodel/current-conformance.json; done
+
   rust:
     needs: rust-build
     runs-on: ubuntu-24.04

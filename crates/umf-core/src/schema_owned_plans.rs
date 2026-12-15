@@ -73,9 +73,16 @@ fn read_plan<K: Ord, V: Clone>(
     }
     Ok(cache.get(key).cloned())
 }
-fn publish_plan<K: Ord, V>(cache: &Mutex<BTreeMap<K, V>>, admitted_count: usize, key: K, value: V) {
+fn publish_plan<K: Ord, V>(
+    cache: &Mutex<BTreeMap<K, V>>,
+    admitted_count: usize,
+    key: K,
+    value: V,
+    owner: &CompiledSchema,
+    buffers: usize,
+) {
     let mut cache = cache.lock().unwrap_or_else(|e| e.into_inner());
-    if cache.len() <= admitted_count {
+    if cache.len() <= admitted_count && owner.lookup_budget.reserve(buffers) {
         cache.insert(key, value);
     }
 }
@@ -272,7 +279,8 @@ impl OwnerPlans {
                 .saturating_add(1),
             Utf16::default(),
         )?;
-        publish_plan(&self.frames, count, key, Arc::clone(&plan));
+        let buffers = key.0.buffer_bytes().saturating_add(plan.path.buffer_bytes());
+        publish_plan(&self.frames, count, key, Arc::clone(&plan), owner, buffers);
         Ok(plan.path.clone())
     }
     fn node_inner(
@@ -348,6 +356,10 @@ impl OwnerPlans {
         } else {
             None
         };
+        let mut buffers = keywords.capacity().saturating_mul(std::mem::size_of::<Option<String>>())
+            .saturating_add(order.as_ref().map_or(0, |order| {
+                order.capacity().saturating_mul(std::mem::size_of::<(usize, usize)>())
+            }));
         for (index, (name, _)) in members.iter().enumerate() {
             ctx.charge_work(
                 name.len().saturating_mul(3).saturating_add(1),
@@ -355,7 +367,11 @@ impl OwnerPlans {
             )?;
             #[cfg(test)]
             if let Some(observer) = event.as_deref_mut() { observer("node-keyword-decode"); }
-            keywords.push(name.to_utf8().ok());
+            let keyword = name.to_utf8().ok();
+            if let Some(keyword) = &keyword {
+                buffers = buffers.saturating_add(keyword.capacity()).saturating_add(32);
+            }
+            keywords.push(keyword);
             if let Some(order) = &mut order {
                 order.push((compiler_keyword_rank(name), index));
             }
@@ -385,7 +401,7 @@ impl OwnerPlans {
         if let Some(observer) = event.as_deref_mut() { observer("node-publication-attempt"); }
         // The original callback-free size guard may decline publication after
         // reentry. This event never promises a store occurred under a stale bound.
-        publish_plan(&self.nodes, count, key, Arc::clone(&plan));
+        publish_plan(&self.nodes, count, key, Arc::clone(&plan), owner, buffers);
         Ok(Some(plan))
     }
     fn resolve_eval_inner<'a>(
@@ -440,7 +456,9 @@ impl OwnerPlans {
             Utf16::default(),
         )?;
         let cursor=clone_owner_cursor(Some(&plan.target),ctx)?;
-        publish_plan(&self.evaluations, count, key, Arc::clone(&plan));
+        let buffers = key.0.buffer_bytes().saturating_add(key.1.buffer_bytes())
+            .saturating_add(plan.path.buffer_bytes());
+        publish_plan(&self.evaluations, count, key, Arc::clone(&plan), owner, buffers);
         Ok((target, plan.path.clone(), id_applied,cursor))
     }
     fn resolve_inner<'a>(
@@ -501,7 +519,10 @@ impl OwnerPlans {
             Utf16::default(),
         )?;
         let cursor=clone_owner_cursor(Some(&plan.target),ctx)?;
-        publish_plan(&self.references, count, key, Arc::clone(&plan));
+        let buffers = key.0.buffer_bytes().saturating_add(key.1.buffer_bytes())
+            .saturating_add(key.2.as_ref().map_or(0, String::capacity))
+            .saturating_add(plan.path.buffer_bytes());
+        publish_plan(&self.references, count, key, Arc::clone(&plan), owner, buffers);
         Ok((target, plan.path.clone(),cursor))
     }
 }

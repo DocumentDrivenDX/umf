@@ -1,6 +1,6 @@
 {
   "name": "@umf/core-rust-wasm",
-  "version": "0.10.18",
+  "version": "0.10.19",
   "private": true,
   "type": "module",
   "main": "index.js",
@@ -11,6 +11,7 @@
     "copy-json-host-input.js",
     "loader.js",
     "loader-node.js",
+    "intel-mac.js",
     "copy-json-host-input.d.ts",
     "src/*.js",
     "src/shared-sources.json",

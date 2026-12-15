@@ -13,19 +13,33 @@ Earlier detail is in git history and on the GitHub Releases page.
   must be a `plpgsql` function returning `event_trigger`, with no setting other than `search_path`, executable
   through `PUBLIC` and not owned by or reaching a configured role (including through role membership), else
   `tolerated-function-invalid`. The operator trusts the named function's body and owner.
-- Prepared PostgreSQL migrations (`CONTRACT-081`): `umf-migration-runtime` applies an approved
-  `umf.prepared-table-migrations/2` artifact without the compiler. The runtime recomputes each plan
-  digest and deployment bundle digest from the RFC8785 body, refuses `umf.prepared-table-migrations/1`,
-  and threads `file_digest` through so a source-applied migration can be replayed.
-- `umf.transform` `0.2.0` (`CONTRACT-086`) also accepts the compiler's `role`/`layer` aliases of `stage`
-  (`stage` wins, then `role`, then `layer`), top-level `tableName` (`output.tableName` wins), and
-  stage-level `survivorship` (`strategy`, `partitionBy`, `orderBy` array, `rules`), kept apart from
-  field-level `derivation.survivorship`; `source` gains `mode` (`snapshot`/`incremental`/`merge`) and
-  `ingestion` gains `orderBy`.
-- Renumbered the `umf.transform` contract from `CONTRACT-084` to `CONTRACT-086`
-  (`docs/helix/02-design/contracts/CONTRACT-086-transform.md`). `CONTRACT-084` belongs to core JSON values and sets
-  (#180), which claimed it first; #197 had reused the number. References in contracts, the package's `semantics` path
-  and this changelog now use `CONTRACT-086`.
+
+## [0.10.19] - 2026-12-12
+
+- `@documentdrivendx/umf-core` now runs in Node and Bun on Windows x64 and ARM64. It automatically uses the
+  bundled WebAssembly engine for document validation and portable SDK operations, including the
+  `loader-contract` and `runtime/wasm` entry points. Windows gets no native Node addon, Python wheels, or
+  CLI binary from this release. `createPostgresqlSqlEngine()` reports `WASM_CAPABILITY_UNAVAILABLE` on Windows.
+  Linux and Apple silicon Macs still use the native addon. Intel Macs are unsupported. (#212)
+- One engine can check many documents with the same registry faster. It reuses compiled registry and schema
+  work within fixed limits, preserving validation results when it has to recompute. (#214)
+- Fixed the npm `loader-contract` import in Node and Bun. The WebAssembly SDK now uses `UmfError` for action
+  and record-type errors, returns plain objects for parsed Access dates and times, and returns a `Buffer`
+  when writing Protobuf descriptor sets in Node and Bun. (#212)
+- Concurrent Access requests to reserve the same generation context now wait up to 30 seconds, so one
+  reservation can finish before the next checks the journal. (#213)
+- Deploy approved PostgreSQL migrations without installing the compiler. The standalone
+  `umf-migration-runtime` wheel is attached to the GitHub Release. It verifies the plan and bundle digests
+  before applying `umf.prepared-table-migrations/2`, requires old `/1` artifacts to be prepared again, and
+  preserves the source file digest for replay. (#196)
+- The `umf.transform` 0.2.0 schema accepts the compiler's `role` and `layer` aliases for `stage`, a top-level
+  `tableName`, stage-level survivorship rules, `source.mode`, and `ingestion.orderBy`. Explicit `stage` takes
+  precedence over `role`, then `layer`. `output.tableName` takes precedence over the top-level name. The contract is now `CONTRACT-086`. (#206)
+- Security policy comparisons use typed values and apply the configured actions to ownership changes. Disclosure,
+  query, and write checks enforce their documented work and text limits. Protection functions support range buckets
+  and calendar-date truncation, require explicit decimal precision and scale, and identify the affected fields in
+  diagnostics. Identity transport preserves endpoint dependencies in nested associations. Disclosure callers may need
+  smaller batches for columns with allowed values. (#211)
 
 ## [0.10.18] - 2026-12-09
 
@@ -52,9 +66,6 @@ Earlier detail is in git history and on the GitHub Releases page.
   runtime implementation workspace in `DocumentDrivenDX/umf-transform`; cross-referenced `CONTRACT-030`
   (`umf.tablespec`) as the legacy TableSpec v1.0 bridge.
 - Refreshed generated metamodel and action-plan identity digests for release qualification.
-
-## [0.10.16] - 2026-12-08
-
 - Transactional actions v2, bounded set effects, and transactional `emit` (#199, refs #198): added proposed
   contracts `CONTRACT-911` (`umf.actions.tx/2`), `CONTRACT-912` (`umf.actions.sets/1`), and `CONTRACT-913`
   (`umf.actions.emit/1`); additive Draft 2020-12 schemas under `spec/extensions/actions/` (`tx-v2`, `sets`,
@@ -77,7 +88,7 @@ Earlier detail is in git history and on the GitHub Releases page.
   run the same 165 decision vectors (`crates/umf-core/tests/fixtures/workflow/decisions.json`).
   `prepare_intervention` was Rust-only at this point; the follow-ups below expose it.
 - `PreparedWorkflow.effectRevisions` is typed `list[list[str]]` in Python (it decoded as lists, not tuples).
-- Follow-ups to the decision-function bindings (all within the unreleased surface; none of it has shipped in a release):
+- Decision-function binding changes first released in 0.10.17:
   - Run-state workflows: findings for run-state values at effect and wait steps now point into the request's `record`
     member (`/record/attempts`, `/current/record/attempts`), not at a `/runState/...` path that does not exist in the
     request. `record` is documented as the merged snapshot for such workflows.

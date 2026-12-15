@@ -12,6 +12,14 @@ const QUALITY_ID = 'umf.quality';
 
 const qualityRegistry = () => new Registry().register(manifest as ExtensionPackage);
 
+type ModuleExtensions = NonNullable<Document['modules'][number]['extensions']>;
+
+const moduleExtensions = (doc: Document, index: number): ModuleExtensions => {
+  const extensions = doc.modules[index]?.extensions;
+  if (!extensions) throw new Error(`Module at index ${index} must carry extensions`);
+  return extensions;
+};
+
 const validDocument = (): Document => ({
   umf: '0.10.0',
   id: 'orders-quality',
@@ -150,7 +158,7 @@ test('invalid severity, stage, contextualNullability values, scope, and missing 
 
   for (const payload of invalidModulePayloads) {
     const doc = validDocument();
-    doc.modules[0]!.extensions[QUALITY_ID] = payload as Document['modules'][number]['extensions'][string];
+    moduleExtensions(doc, 0)[QUALITY_ID] = payload as ModuleExtensions[string];
     expect(validateDocument(doc, registry).valid).toBe(false);
   }
 
@@ -189,9 +197,9 @@ test('unknown vocabularies and unknown quality members are preserved losslessly'
   for (const format of ['json', 'yaml'] as const) {
     const restored = readDocument(writeDocument(source, format), format);
     expect(restored.vocabularies.future).toEqual({version: '1.0.0'});
-    expect(restored.modules[0]!.extensions.future).toEqual({customQualitySetting: 'keep'});
+    expect(moduleExtensions(restored, 0).future).toEqual({customQualitySetting: 'keep'});
 
-    const modQuality = restored.modules[0]!.extensions[QUALITY_ID] as Record<string, unknown>;
+    const modQuality = moduleExtensions(restored, 0)[QUALITY_ID] as Record<string, unknown>;
     expect(modQuality.futureSuiteField).toEqual({retained: true});
     const elQuality = restored.modules[0]!.elements[0]!.extensions[QUALITY_ID] as Record<string, unknown>;
     expect(elQuality.futureElementField).toEqual({preserved: 1});

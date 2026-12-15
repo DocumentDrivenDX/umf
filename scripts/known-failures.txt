@@ -4,8 +4,6 @@
 # failing assertion or error, tagged with the likely shared cause. Fix the behaviour (or, where the new behaviour is
 # intended, the test) and remove the line.
 
-# malformed guard versions return source-qualified errors: expected "/rows/0/guard/version", got "" @ or).toBeInstanceOf(api.UmfError);expect((error as api.UmfError).code).toBe('LIMIT');expect((error as
-tests/actions-manifest-construction.test.ts
 # [bounds] validateBulkOutcome accepts an output entity key whose module is 129 emoji (expected valid=false, got true)
 tests/actions-manifest.test.ts
 # [admission-throws] retain_unknown: source retained and relevant unknown blocks,: UmfError: Artifact digest mismatch
@@ -22,10 +20,6 @@ tests/actions/interpreter.test.ts
 tests/arrow/ipc-layout.test.ts
 # [avro-semantics-unchecked] US-007-AC7: explicit ordered dependencies resolve native nam: UmfError: [{"code":"SEMANTICS_UNCHECKED","path":"/modules/0/elements/0/extensions/umf.avro","severity":"warning","message":"Structure checked
 tests/avro/bundle.test.ts
-# [avro-semantics-unchecked] US-007-AC6: pinned Apache schema corpus survives with per-fi: UmfError: [{"code":"SEMANTICS_UNCHECKED","path":"/modules/0/elements/0/extensions/umf.avro","severity":"warning","message":"Structure checked
-tests/avro/corpus.test.ts
-# [avro-semantics-unchecked] CONTRACT-007 native syntax schema describes every schema con: UmfError: [{"code":"SEMANTICS_UNCHECKED","path":"/modules/0/elements/0/extensions/umf.avro","severity":"warning","message":"Structure checked
-tests/avro/native-schema.test.ts
 # [avro-semantics-unchecked] US-007-AC2: precise long defaults and newer union defaults r: expected true, got false @ mportAvroSchema(simple,{id:'edit'});expect(inspectAvro(doc).complete).toBe(true);
 tests/avro/native.test.ts
 # [avro-semantics-unchecked] editing an Avro temporal annotation no longer throws 'All present semantics...' (expected a throw)
@@ -34,34 +28,18 @@ tests/avro/temporal-metadata.test.ts
 tests/catalog-resource-profile.test.ts
 # semantic work exhaustion no longer refuses: returns 900+ 'Existing definition or unsupported structure differs' diagnostics instead
 tests/core-evolution.test.ts
-# [yaml-roundtrip] YAML writer emits a block scalar without an indentation indicator, so a string with leading spaces reads back changed (data loss)
-tests/core/core.test.ts
 # [limits] deep unknown native content survives TableSpec receipt verif: UmfCoreError: Schema evaluation depth exceeded
 tests/core/deep-json-equality.test.ts
 # [number-profile] decimal admission uses exact binary value rather than shorte: UmfCoreError: Number outside the core interoperable numeric profile
 tests/core/javascript-numeric.test.ts
 # [admission-throws] validateDocument throws AdmissionError 'JSON nesting exceeds the admission limit' where a diagnostic result is expected
 tests/core/key-ideals.test.ts
-# US-024-AC4: explicit YAML 1.1 preserves underscored boundari: expected "{"max":9223372036854775807,"min":-922337203685477, got "{"max":"9_223_372_036_854_775_807","min":"-9_223_ @ expect(renderTree(parseNativeYaml(text,{version:'1
-tests/core/native-json.test.ts
-# single exclusive bounds reject integer and decimal domain ex: expected false, got true @ expect(validateDocument(invalid).valid).toBe(false);
-tests/core/schema-properties-review.test.ts
 # CONTRACT-001 malformed queries and unresolved core sources f: assertion fails @ rn ['Customer'];}};expect(()=>selectCoreElements(mixed,query as any)).toThrow('accessors');expect(in
 tests/core/selection.test.ts
-# early byte traversal matches native JSON escapes/UTF8 and ne: expected "LIMIT", got undefined @ expect(code).toBe('LIMIT');expect(fullSeria
-tests/csv-boolean-lexical.test.ts
-# : placement, reference, field, aggregation, encoding, filter: DASHBOARD_REFERENCE
-tests/dashboard/profile.test.ts
-# Spark Delta 4 target binding is typed and original property : assertion fails @ relation',relation:['local','schema','bad'],location:'/tmp/bad'})).toThrow();
-tests/delta/ddl.test.ts
-# [limits] US-018-AC9: inspection bounds leave uninspected source intac: UmfCoreError: JSON structural value limit exceeded
-tests/delta/log.test.ts
 # US-018-AC18: explicit V1/V2 Parquet checkpoint recovery agre: assertion fails @ ParquetCheckpoint(e.checkpoint,e.sources,e.spec,e.sidecars);expect(r).toEqual(e);expect(check(r)).to
 tests/delta/parquet-checkpoint.test.ts
 # US-018-AC16: native sidecar checkpoints recover states and r: expected true, got false @ d=>d.code==='DELTA_PARQUET_CONVERSION'&&d.message.includes('int96'))).toBe(true);expect(r.sidecars).
 tests/delta/sidecars.test.ts
-# real process interruption before and after publication commi: expected true, got false @ true;break;}await new Promise(r=>setTimeout(r,20));}expect(isReady).toBe(true);
-tests/domain-packs/loader-runner.test.ts
 # : lookup snapshots, atomic failures and explicit shared-runt: assertion fails @ egister(manifest as ExtensionPackage,fixtureSemantics,{kinds:true})).toThrow('shared native/WASM');
 tests/extension-kinds/composition.test.ts
 # US-027-AC2: exact unknown source, scope, interpretation guar: expected "candidate", got "blocked"
@@ -86,20 +64,14 @@ tests/jsonld/from-rdf.test.ts
 tests/jsonld/legacy.test.ts
 # expansion fails with 'Invalid @nest value' where a result containing 'nested value' is expected
 tests/jsonld/nest.test.ts
-# US-026-AC17: edited exact tokens remain archived while binar: expected true, got false @ (d=>d.code==='JSONLD_RDF_NUMBER_LOSS'&&d.path==='/0/urn:p/0/@value')).toBe(true);
-tests/jsonld/numeric-rdf.test.ts
 # G01 preserves an unchanged future default while the fill onl: expected "compiled", got "blocked" @ expect(result.status).toBe('compiled');if(result.sta
 tests/lifecycle/g01-fill.test.ts
 # G02 preserves the existing optional-field fill/tighten pair : expected "compiled", got "blocked" @ =='compiled')expect(result.plan.steps.map(step=>step.phaseOperation)).toEqual(['add-column','target-
 tests/lifecycle/g02-derived-fill.test.ts
-# G02 temporal native packet contains independently compiled c: expected 0, got 1 @ expect(result.exitCode).toBe(0);if(result.exitCode!==0)
-tests/lifecycle/g02-temporal-native-fixture.test.ts
 # G03 preserves the historical .2 missing-predecessor refusal : expected "Version 0.2 phased plans require a previous insta, got "Phased plans require a previous installed source; @ expect(result.status==='blocked'&&result.diagnosti
 tests/lifecycle/g03-defaults.test.ts
 # G11 binds changed CHECK subjects and orders their removal/ad: {"status":"blocked","diagnostics":[{"code":"TABLE_MIGRATION_OPTIONS","path":"/next/source","message":"G11 replacement changes unselected source meanin
 tests/lifecycle/g11-field-replacement.test.ts
-# US-024-AC4: every pinned metamodel source and metadata candi: expected "a11f98bbaed863b1e8b3a1b981a65820f702aad0dd4a1d461, got "172ff6c7ad7ede2fed5f54aee22dfbb8ae9c39fca9869329c @ expect(getLinkmlDocumentNode(d,'/types/int64/minim
-tests/linkml/metamodel.test.ts
 # US-024-AC8: pinned local scalar induction matches every comp: expected "blocked", got "resolved" @ rce)).toBe(raw);if(q.status==='induction-blocked'){expect(r.status).toBe('blocked');expect(r.fields)
 tests/linkml/slot-corpus.test.ts
 # US-024-AC7: malformed/coercing fields or missing slots block: expected "blocked", got "resolved" @ format:'json'}),r=inspectLinkmlSlotValues(d,'C','s');expect(r.status).toBe('blocked');expect(r.field
@@ -112,8 +84,6 @@ tests/odcs/rename.test.ts
 tests/openapi/dynamic.test.ts
 # US-011-AC13: target mismatches, cycles and unsupported scope: assertion fails @ eference(fixture({name:'id',in:'query'}),{...request,kind:'header'})).toThrow('must have required pr
 tests/openapi/references.test.ts
-# US-029 declaration corpus agrees with independent explicit R: assertion fails @ arations(readDocument(writeDocument(d,c.format),c.format));expect(v).toEqual(c.view);expect(exportOw
-tests/owl/declarations.test.ts
 # CONTRACT-035 Arrow refinements require explicit losses even : assertion fails @ ult.issues.filter(i=>i.code.startsWith('ARROW_')))expect(issue.path).toMatch(/^\/key_value_metadata\
 tests/parquet/avro-arrow-loss.test.ts
 # CONTRACT-035 nested Parquet shapes preserve nullable lists, : expected true, got false @ .toBe('null');else expect(Array.isArray(type.items.fields[1].type)).toBe(c.native.type.valueNullable
@@ -122,8 +92,6 @@ tests/parquet/avro-projection.test.ts
 tests/postgresql/avro-projection.test.ts
 # US-015-AC6: ambiguity and unknown representation data are pr: UmfError: Duplicate qualified relation
 tests/postgresql/catalog.test.ts
-# CONTRACT-015 exact catalog integers prevent false scalar cla: assertion fails @ expect(()=>proposePostgresqlCatalogEdit(original,path,replacement)).toThrow('POSTGRESQL_CATALOG_INTE
-tests/postgresql/integer-tokens.test.ts
 # US-015-AC3: unknown AST and representation fields cannot dis: assertion fails @ =='SELECT FALSE;')await expect(exportPostgresqlSql(doc,raw)).rejects.toThrow('drop or change');
 tests/postgresql/native.test.ts
 # : entity SDL, scalar wrappers and schema-mode import: UmfError: Only scalar fields can be lowered
@@ -132,36 +100,10 @@ tests/projections/ddd-graphql-entities.test.ts
 tests/projections/ddd-postgresql-tables-indexes.test.ts
 # : stale table policy entries block before DDL emission: assertion fails @ await expect(project(fixture.binding,missing)).rejects.toThrow('Field type policy has
 tests/projections/ddd-postgresql-tables.test.ts
-# US-025-AC5: full official Turtle corpus, expected graphs and: assertion fails @ );expect(native.datasetIsomorphic).toBe(true);expect(getRdfQuads(d)).toEqual(c.terms);expect(exportR
-tests/rdf/turtle.test.ts
-# [limits] canonical atomic disclosure batch retains fold provenance th: UmfCoreError: resource-exhausted: literal text budget exceeded
-tests/security/catalog-disclosure-batch.test.ts
-# [limits] whole catalog recipes share the parameter ledger and clear p: UmfCoreError: resource-exhausted: literal text budget exceeded
-tests/security/catalog-program.test.ts
-# current products action extension survives explicit source c: SECURITY_CORE_EXTENSION_REGISTRY_REQUIRED
-tests/security/core-extension-closure.test.ts
-# endpoint identity selection reaches nested association targe: assertion fails @ expect(result.records.map(r=>r.type.elementId)).toEqual(['Assignment','Ownersh
-tests/security/identity-transport.test.ts
-# [admission-throws] envelope inspection preserves uninterpreted payload and neve: TypeError: Attempted to assign to readonly property.
-tests/security/protection/catalog.test.ts
-# bounds and shared literal work refuse atomically, with no in: expected "refused", got "validated-disclosure" @ used=(f:ReturnType<typeof fixture>)=>{const r=run(f);expect(r.status).toBe('refused');expect(r.batch
-tests/security/protection/disclosure.test.ts
-# [bounds] resolveSecurityProtectionDomains accepts an oversized (4 MB) closure document: status 'resolved-domains', expected 'refused' with PROTECTION_DOMAIN_BOUND
-tests/security/protection/domains.test.ts
-# partial uses Unicode scalars without overlap and exposes sho: expected "transformed", got "refused" @ expect(ready(f).status).toBe('reference-ready');const
-tests/security/protection/functions.test.ts
-# ownership policy-change action cannot borrow permission from: false
-tests/security/write.test.ts
-# public package mutation cannot weaken the original prototype: expected false, got true @ expect(validateDocument(invalid,semanticTypesRegistry()).valid).toBe(false);
-tests/semantic-types/semantic-types.test.ts
 # US-028 malformed Core constraint lists never produce a confo: expected "blocked", got "evaluated" @ pes,data,{id:'r',blankNodePolicy:'disjoint-inputs'});expect(r.status).toBe('evaluated');expect(r.eng
 tests/shacl/lists.test.ts
 # US-017-AC2: parameter diagnostics preserve source and distin: assertion fails @ ter(d=>!['SPARK_NATIVE_UNVERIFIED'].includes(d.code)).map(d=>d.code)).toEqual(expected[i]!.map(s=>'S
 tests/spark/parameters.test.ts
-# CONTRACT-031 malformed captures reject and future type ident: assertion fails @ ;expect(()=>importSqlServerCatalog(JSON.stringify(input),{id:'bad'})).toThrow('SQLSERVER_CAPTURE_STR
-tests/sqlserver/catalog.test.ts
-# CONTRACT-031 declared catalog integers cannot be rounded int: assertion fails @ expect(()=>proposeSqlServerCatalogEdit(original,path,replacement)).toThrow('SQLSERVER_INTEGER');
-tests/sqlserver/integer-tokens.test.ts
 # US-013-AC6: invalid compilation and unresolved selections ca: UmfError: Compiler returned a different root count
 tests/typespec/semantic.test.ts
 # US-007-AC9 explicit Avro candidates preserve logical annotat: TypeError: undefined is not an object (evaluating 'unresolved.validation.complete')
@@ -174,14 +116,8 @@ tests/delta/multipart.test.ts
 tests/jsonld/unicode-iri.test.ts
 # US-011-AC2: candidate edits validate object structure and re: UmfCoreError: Unknown tagged representation fields prevent native rendering
 tests/openapi/native.test.ts
-# CONTRACT-015 DDL type inventory respects native edits, unkno: expected "blocked", got "observed" @ 80000').document;expect(getPostgresqlDdlDeclarations(version).status).toBe('blocked');expect(check(g
-tests/postgresql/declarations.test.ts
 # : core Field availability controls SDL wrappers: assertion fails @ expect(()=>project(fixture.logical,policy)).toThrow('cannot ignore a core F
 tests/projections/ddd-graphql-core-fields.test.ts
-# both removed and added retargeting anchors must be explicitl: expected "permit", got "indeterminate" @ e',type:ref('Resource'),key:[{string:'r2'}]});expect(run(f).decision).toBe('permit');
-tests/security/catalog-write.test.ts
-# [limits] typed parameters apply original literal semantics atomically: UmfCoreError: Literal does not match scalar family
-tests/security/protection/query-properties.test.ts
 # US-017-AC2: field-local collation warnings distinguish targe: assertion fails @ tics.filter(d=>d.code.startsWith('SPARK_COLLATION_')).map(d=>d.code)).toEqual(expected[c.id]!.map(s=
 tests/spark/collations.test.ts
 # US-017-AC5: nested structs own independent metadata and poin: assertion fails @ Field(original,{...options,fieldPointer:'/fields/0/metadata/other'})).toThrow('actual StructField');
@@ -204,5 +140,3 @@ tests/uuid-native-projection.test.ts
 tests/uuid-mixed-model.test.ts
 # CONTRACT-031 v3 requires observations; older, unavailable an: assertion fails @ t(()=>importSqlServerCatalog(JSON.stringify(missing),{id:'missing'})).toThrow('STRUCTURE');missing.p
 tests/sqlserver/indexes.test.ts
-# US-028 Core target sets match native SPARQL across official : assertion fails @ prefix+text,options);expect(()=>getShaclTargetNodes(d,iri('s'),data)).toThrow();expect(exportShaclTu
-tests/shacl/targets.test.ts

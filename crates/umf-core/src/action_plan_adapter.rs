@@ -608,27 +608,106 @@ impl ActionPlanRuntime {
         if rows.len() > number(field(limits, "maxItems")).unwrap_or(0.0) as usize {
             return Err(err("PAP_LIMIT", "Selected rows exceed original plan limit"));
         }
-        let mut items = Vec::with_capacity(rows.len());
-        let mut key_receipts = Vec::with_capacity(rows.len());
+        let max_manifest_bytes =
+            number(field(limits, "maxManifestBytes")).unwrap_or(0.0) as usize;
         let plan_inputs =
             field(plan, "inputs").ok_or_else(|| err("PAP_INVALID", "Plan inputs missing"))?;
         let entity_parameter = text(field(plan_inputs, "entityParameter"))
             .ok_or_else(|| err("PAP_ACTION", "Entity parameter missing"))?;
+        let plan_assignments = array_field(plan_inputs, "assignments")
+            .ok_or_else(|| err("PAP_INVALID", "Plan assignments missing"))?;
         let execution =
             field(plan, "execution").ok_or_else(|| err("PAP_INVALID", "Execution missing"))?;
+        let action_header = field(request, "action")
+            .ok_or_else(|| err("PAP_INVALID", "Action header missing"))?;
+        let manifest_basis = field(request, "basis")
+            .ok_or_else(|| err("PAP_INVALID", "Manifest basis missing"))?;
+        let plan_source = field(plan_inspection, "source")
+            .ok_or_else(|| err("PAP_INVALID", "Plan inspection source missing"))?;
+        // Enforce byte bounds on the fixed envelope and repeated plan-constant
+        // expansion before copying per-row values or serializing output (CONTRACT-902/903).
+        const ENVELOPE_OVERHEAD: usize =
+            r#"{"action":,"basis":,"batches":[],"items":[],"plan":,"protocol":"umf.actions.manifest/1"}"#
+                .len();
+        let mut running_bytes = ENVELOPE_OVERHEAD;
+        if running_bytes > max_manifest_bytes {
+            return Err(err(
+                "PAP_LIMIT",
+                "Manifest serialized JSON exceeds byte limit",
+            ));
+        }
+        bounded_json_utf8_bytes(plan_source, &mut running_bytes, max_manifest_bytes)?;
+        bounded_json_utf8_bytes(action_header, &mut running_bytes, max_manifest_bytes)?;
+        bounded_json_utf8_bytes(manifest_basis, &mut running_bytes, max_manifest_bytes)?;
+        let mut assignments_bytes_per_row = 0usize;
+        if !rows.is_empty() {
+            for assignment in plan_assignments {
+                let input = text(field(assignment, "input"))
+                    .ok_or_else(|| err("PAP_INVALID", "Assignment input missing"))?;
+                let value = field(assignment, "value")
+                    .ok_or_else(|| err("PAP_INVALID", "Assignment value missing"))?;
+                // Each assignment contributes `,<input>:<value>` inside `item.inputs`.
+                assignments_bytes_per_row = assignments_bytes_per_row.checked_add(2).ok_or_else(
+                    || err("PAP_LIMIT", "Manifest serialized JSON exceeds byte limit"),
+                )?;
+                bounded_string_utf8_bytes(
+                    &Utf16::from(input),
+                    &mut assignments_bytes_per_row,
+                    max_manifest_bytes,
+                )?;
+                bounded_json_utf8_bytes(value, &mut assignments_bytes_per_row, max_manifest_bytes)?;
+            }
+            let repeated_assignments = rows
+                .len()
+                .checked_mul(assignments_bytes_per_row)
+                .ok_or_else(|| err("PAP_LIMIT", "Manifest serialized JSON exceeds byte limit"))?;
+            if running_bytes.saturating_add(repeated_assignments) > max_manifest_bytes {
+                return Err(err(
+                    "PAP_LIMIT",
+                    "Manifest serialized JSON exceeds byte limit",
+                ));
+            }
+        }
+        let mut items = Vec::with_capacity(rows.len());
+        let mut key_receipts = Vec::with_capacity(rows.len());
         let frames = array(&bound.frames).unwrap_or(&[]);
         for (ordinal, row) in rows.iter().enumerate() {
             reject_unknown_members(row, &["entity", "guard", "keyReceipt"], "PAP_INVALID")?;
             let entity = field(row, "entity")
-                .ok_or_else(|| err("PAP_INVALID", "Selected entity missing"))?;
+                .filter(|v| matches!(v, Value::Object(_)))
+                .ok_or_else(|| {
+                    EngineError::new(
+                        "PAP_INVALID",
+                        Utf16::from(format!("/rows/{ordinal}/entity")),
+                        "Selected entity missing",
+                    )
+                })?;
             reject_unknown_members(entity, &["key", "components"], "PAP_INVALID")?;
-            let guard =
-                field(row, "guard").ok_or_else(|| err("PAP_INVALID", "Selected guard missing"))?;
+            let guard = field(row, "guard")
+                .filter(|v| matches!(v, Value::Object(_)))
+                .ok_or_else(|| {
+                    EngineError::new(
+                        "PAP_INVALID",
+                        Utf16::from(format!("/rows/{ordinal}/guard")),
+                        "Selected guard missing",
+                    )
+                })?;
             let version = text(field(guard, "version"))
                 .filter(|v| !v.is_empty() && v.encode_utf16().count() <= 256)
-                .ok_or_else(|| err("PAP_INVALID", "Bounded original guard version required"))?;
-            let receipt = field(row, "keyReceipt")
-                .ok_or_else(|| err("PAP_INVALID", "Original Core Key receipt required"))?;
+                .ok_or_else(|| {
+                    EngineError::new(
+                        "PAP_INVALID",
+                        Utf16::from(format!("/rows/{ordinal}/guard/version")),
+                        "Bounded original guard version required",
+                    )
+                })?;
+            let receipt = field(row, "keyReceipt").ok_or_else(|| {
+                EngineError::new(
+                    "PAP_INVALID",
+                    Utf16::from(format!("/rows/{ordinal}/keyReceipt")),
+                    "Original Core Key receipt required",
+                )
+            })?;
             let mut native_capabilities = NativeActionCapabilities;
             let verified = crate::core_key_tuple::verify_core_key_tuple(
                 receipt,
@@ -643,8 +722,9 @@ impl ActionPlanRuntime {
             let key = field(entity, "key")
                 .ok_or_else(|| err("PAP_INVALID", "Selected entity Key missing"))?;
             if !json_equal(identity, &bound.target, ctx)? || !json_equal(key, &bound.target, ctx)? {
-                return Err(err(
+                return Err(EngineError::new(
                     "PAP_GUARD",
+                    Utf16::from(format!("/rows/{ordinal}")),
                     "Original selected Key receipt identity mismatch",
                 ));
             }
@@ -661,19 +741,31 @@ impl ActionPlanRuntime {
                 ctx,
             )?;
             if field(&selected, "bytesHex") != field(&verified, "bytesHex") {
-                return Err(err(
+                return Err(EngineError::new(
                     "PAP_GUARD",
+                    Utf16::from(format!("/rows/{ordinal}")),
                     "Original selected Key receipt tuple mismatch",
                 ));
             }
+            // Charge this item's entity, guard and repeated constant bytes before copying them.
+            running_bytes = running_bytes
+                .checked_add(assignments_bytes_per_row)
+                .ok_or_else(|| err("PAP_LIMIT", "Manifest serialized JSON exceeds byte limit"))?;
+            if running_bytes > max_manifest_bytes {
+                return Err(err(
+                    "PAP_LIMIT",
+                    "Manifest serialized JSON exceeds byte limit",
+                ));
+            }
+            bounded_json_utf8_bytes(entity, &mut running_bytes, max_manifest_bytes)?;
+            bounded_json_utf8_bytes(entity, &mut running_bytes, max_manifest_bytes)?;
+            bounded_json_utf8_bytes(guard, &mut running_bytes, max_manifest_bytes)?;
             key_receipts.push(verified);
             let mut input_fields = vec![(
                 Utf16::from(entity_parameter.as_str()),
                 copy_json(entity, ctx)?,
             )];
-            for assignment in array_field(plan_inputs, "assignments")
-                .ok_or_else(|| err("PAP_INVALID", "Plan assignments missing"))?
-            {
+            for assignment in plan_assignments {
                 let input = text(field(assignment, "input"))
                     .ok_or_else(|| err("PAP_INVALID", "Assignment input missing"))?;
                 input_fields.push((
@@ -721,38 +813,26 @@ impl ActionPlanRuntime {
             .collect();
         let manifest = object(vec![
             ("protocol", s("umf.actions.manifest/1")),
-            (
-                "plan",
-                copy_json(field(plan_inspection, "source").unwrap(), ctx)?,
-            ),
-            (
-                "action",
-                copy_json(
-                    field(request, "action")
-                        .ok_or_else(|| err("PAP_INVALID", "Action header missing"))?,
-                    ctx,
-                )?,
-            ),
-            (
-                "basis",
-                copy_json(
-                    field(request, "basis")
-                        .ok_or_else(|| err("PAP_INVALID", "Manifest basis missing"))?,
-                    ctx,
-                )?,
-            ),
+            ("plan", copy_json(plan_source, ctx)?),
+            ("action", copy_json(action_header, ctx)?),
+            ("basis", copy_json(manifest_basis, ctx)?),
             ("items", Value::Array(items)),
             ("batches", Value::Array(batches)),
         ]);
         validate_schema(&self.manifest_schema, &manifest, "PAP_INVALID", ctx)?;
+        let mut exact_bytes = 0usize;
+        bounded_json_utf8_bytes(&manifest, &mut exact_bytes, max_manifest_bytes)?;
         let mut canonical = copy_json(&manifest, ctx)?;
         sort_object_keys(&mut canonical);
         let utf8_units = serialization::stringify_compact(&canonical)?;
         let utf8 = utf8_units
             .to_utf8()
             .map_err(|_| err("PAP_INVALID", "Canonical manifest contains invalid Unicode"))?;
-        if utf8.len() > number(field(limits, "maxManifestBytes")).unwrap_or(0.0) as usize {
-            return Err(err("PAP_LIMIT", "Manifest byte limit exceeded"));
+        if utf8.len() > max_manifest_bytes {
+            return Err(err(
+                "PAP_LIMIT",
+                "Manifest serialized JSON exceeds byte limit",
+            ));
         }
         let artifact = object(vec![
             ("mediaType", s("application/json")),
@@ -3571,6 +3651,128 @@ fn error_as_plan_diagnostic(error: EngineError) -> Value {
         "Original declaration, profile, or input was refused",
     )
 }
+fn bounded_json_utf8_bytes(
+    value: &Value,
+    total: &mut usize,
+    max: usize,
+) -> Result<(), EngineError> {
+    let add = |n: usize, total: &mut usize| -> Result<(), EngineError> {
+        *total = total
+            .checked_add(n)
+            .ok_or_else(|| err("PAP_LIMIT", "Manifest serialized JSON exceeds byte limit"))?;
+        if *total > max {
+            Err(err(
+                "PAP_LIMIT",
+                "Manifest serialized JSON exceeds byte limit",
+            ))
+        } else {
+            Ok(())
+        }
+    };
+    match value {
+        Value::Null => add(4, total)?,
+        Value::Bool(b) => add(if *b { 4 } else { 5 }, total)?,
+        Value::Number(n) => {
+            if !n.is_finite() {
+                return Err(err("PAP_INVALID", "Non-finite number"));
+            }
+            add(crate::ecma_number_to_string(*n).len(), total)?;
+        }
+        Value::String(s) => bounded_string_utf8_bytes(s, total, max)?,
+        Value::Array(items) => {
+            add(2 + items.len().saturating_sub(1), total)?;
+            for item in items {
+                bounded_json_utf8_bytes(item, total, max)?;
+            }
+        }
+        Value::Object(fields) => {
+            add(2 + fields.len().saturating_sub(1), total)?;
+            for (key, val) in fields {
+                bounded_string_utf8_bytes(key, total, max)?;
+                add(1, total)?;
+                bounded_json_utf8_bytes(val, total, max)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn bounded_string_utf8_bytes(
+    value: &Utf16,
+    total: &mut usize,
+    max: usize,
+) -> Result<(), EngineError> {
+    let mut n = 2usize;
+    let units = value.units();
+    let mut i = 0;
+    while i < units.len() {
+        let x = units[i];
+        n = n.saturating_add(match x {
+            0x22 | 0x5c | 8 | 9 | 10 | 12 | 13 => 2,
+            0..=31 => 6,
+            0xd800..=0xdbff if i + 1 < units.len() && (0xdc00..=0xdfff).contains(&units[i + 1]) => {
+                i += 1;
+                4
+            }
+            0xd800..=0xdfff => 6,
+            _ if x < 128 => 1,
+            _ if x < 2048 => 2,
+            _ => 3,
+        });
+        i += 1;
+        if n.saturating_add(*total) > max {
+            return Err(err(
+                "PAP_LIMIT",
+                "Manifest serialized JSON exceeds byte limit",
+            ));
+        }
+    }
+    *total = total
+        .checked_add(n)
+        .ok_or_else(|| err("PAP_LIMIT", "Manifest serialized JSON exceeds byte limit"))?;
+    if *total > max {
+        Err(err(
+            "PAP_LIMIT",
+            "Manifest serialized JSON exceeds byte limit",
+        ))
+    } else {
+        Ok(())
+    }
+}
+
 fn err(code: &str, message: &str) -> EngineError {
     EngineError::new(code, Utf16::default(), message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bounded_json_utf8_bytes_matches_stringify_compact_and_stops_at_limit() {
+        let value = object(vec![
+            ("ascii", s("hello\"\\\n\t\x01")),
+            ("bmp", s("café 日本語")),
+            ("astral", s("🚀")),
+            ("num", Value::Number(42.5)),
+            ("flags", Value::Array(vec![Value::Bool(true), Value::Bool(false), Value::Null])),
+        ]);
+        let exact = serialization::stringify_compact(&value)
+            .unwrap()
+            .to_utf8()
+            .unwrap()
+            .len();
+        let mut measured = 0usize;
+        bounded_json_utf8_bytes(&value, &mut measured, exact).unwrap();
+        assert_eq!(measured, exact);
+
+        let mut over = 0usize;
+        let failure = bounded_json_utf8_bytes(&value, &mut over, exact - 1).unwrap_err();
+        assert_eq!(failure.code, "PAP_LIMIT");
+        assert!(failure
+            .message
+            .to_utf8()
+            .unwrap()
+            .contains("serialized JSON exceeds byte limit"));
+    }
 }

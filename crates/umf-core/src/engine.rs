@@ -9,7 +9,10 @@ use crate::{
     value::{copy_json, Utf16, Value},
 };
 pub use crate::resource_set::{OwnedResourceSet, ResourceSet};
-use std::sync::Arc;
+use std::{
+    collections::{BTreeSet, VecDeque},
+    sync::{Arc, Mutex},
+};
 #[derive(Clone, Debug)]
 pub struct SemanticContext {
     pub document: Value,
@@ -73,6 +76,92 @@ pub struct Engine {
     program: PreparedProgram,
     policy: PreparedPolicy,
     pub(crate) key_tuple_schema: Arc<std::sync::OnceLock<crate::resource_cache::Fixed<CompiledSchema>>>,
+    wire_registries: Arc<Mutex<VecDeque<WireRegistryEntry>>>,
+}
+
+#[derive(Debug)]
+struct WireRegistryEntry {
+    key: Box<str>,
+    registry: Arc<WireRegistry>,
+    estimated_bytes: usize,
+}
+
+/// Result of binding-owned registry admission. Native token identities come
+/// from the request bytes. Host callbacks are provided afresh on every call.
+#[doc(hidden)]
+#[derive(Debug)]
+pub struct WireRegistry {
+    pub registry: Registry,
+    pub native_tokens: BTreeSet<u64>,
+    pub admission_work: u64,
+}
+
+impl Engine {
+    // The engine reserves this full allowance for each retained schema.
+    const WIRE_SCHEMA_LOOKUP_BUDGET: usize = 1024 * 1024;
+
+    // Leave headroom under the retained-memory target for estimating compiled schemas.
+    const WIRE_REGISTRY_BUDGET: usize = 24 * 1024 * 1024;
+
+    // Retained wire requests share the same immutable engine resources. The
+    // cache lock covers only byte comparisons and publication, never admission
+    // or invocation of a host callback.
+    #[doc(hidden)]
+    pub fn cached_wire_registry(&self, bytes: &str) -> Option<Arc<WireRegistry>> {
+        let cache = self
+            .wire_registries
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        cache
+            .iter()
+            .find(|entry| entry.key.as_ref() == bytes)
+            .map(|entry| Arc::clone(&entry.registry))
+    }
+
+    #[doc(hidden)]
+    pub fn cache_wire_registry(
+        &self,
+        bytes: &str,
+        registry: &Arc<WireRegistry>,
+        estimated_bytes: usize,
+    ) {
+        const CAPACITY: usize = 4;
+        let schemas = registry.registry.entries();
+        let estimated_bytes = estimated_bytes.saturating_add(
+            schemas.len().saturating_mul(Self::WIRE_SCHEMA_LOOKUP_BUDGET),
+        );
+        if estimated_bytes > Self::WIRE_REGISTRY_BUDGET {
+            return;
+        }
+        let limit = Self::WIRE_SCHEMA_LOOKUP_BUDGET;
+        if !schemas.iter().all(|entry| entry.schema().lookup_caches_fit(limit))
+            || !schemas.iter().all(|entry| entry.schema().limit_lookup_caches(limit)) {
+            return;
+        }
+        let mut evicted = Vec::new();
+        {
+            let mut cache = self
+                .wire_registries
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if cache.iter().any(|entry| entry.key.as_ref() == bytes) {
+                return;
+            }
+            let mut total = estimated_bytes
+                + cache.iter().map(|entry| entry.estimated_bytes).sum::<usize>();
+            while cache.len() == CAPACITY || total > Self::WIRE_REGISTRY_BUDGET {
+                let entry = cache.pop_front().expect("registry budget includes an existing entry");
+                total -= entry.estimated_bytes;
+                evicted.push(entry);
+            }
+            cache.push_back(WireRegistryEntry {
+                key: bytes.into(),
+                registry: Arc::clone(registry),
+                estimated_bytes,
+            });
+        }
+        drop(evicted);
+    }
 }
 
 struct SourceCapabilities<'a> {
@@ -864,6 +953,7 @@ impl Engine {
             program,
             policy: literal,
             key_tuple_schema: Arc::new(std::sync::OnceLock::new()),
+            wire_registries: Arc::default(),
         })
     }
     pub fn validate_document(
@@ -1686,4 +1776,74 @@ fn normalized_structural_message(
             error.message.clone()
         }
     })
+}
+
+#[cfg(test)]
+mod wire_lookup_budget_tests {
+    use super::*;
+    use crate::serialization::{read_json_value, Format};
+
+    fn json(text: &str, ctx: &mut Context<'_>) -> Value {
+        read_json_value(&text.encode_utf16().collect::<Vec<_>>(), Format::Json, ctx).unwrap()
+    }
+
+    #[test]
+    fn retained_registry_applies_schema_lookup_budget() {
+        let ctx = &mut Context::catalog();
+        let inputs = ResourceSet::new(
+            json(include_str!("../../../spec/core/schema.json"), ctx),
+            json(
+                include_str!("../../../spec/core/semantic-type-reference.schema.json"),
+                ctx,
+            ),
+            json(
+                include_str!("../../../spec/core/extension-package.schema.json"),
+                ctx,
+            ),
+            json(
+                include_str!("../../../spec/metamodel/generated/core-constraints.json"),
+                ctx,
+            ),
+            json(
+                include_str!("../../../spec/metamodel/generated/domain-policy.json"),
+                ctx,
+            ),
+        );
+        let engine = Engine::new(inputs, ctx).unwrap();
+        let mut registry = engine.registry(ctx).unwrap();
+        registry
+            .register_extension_owned(
+                Utf16::from("inventory"),
+                Utf16::from("1.0.0"),
+                vec![Utf16::from("document")],
+                json(
+                    r##"{"$id":"urn:umf:test:inventory","$defs":{"quantity":{"type":"integer"}},"properties":{"available":{"$ref":"#/$defs/quantity"}}}"##,
+                    ctx,
+                ),
+                false,
+                None,
+                engine.package_schema(),
+                &engine.schema_resources_with_context(ctx).unwrap(),
+                ctx,
+            )
+            .unwrap();
+        assert_eq!(registry.entries()[0].schema().lookup_cache_limit(), None);
+
+        let registry = Arc::new(WireRegistry {
+            registry,
+            native_tokens: BTreeSet::new(),
+            admission_work: 0,
+        });
+        engine.cache_wire_registry("inventory", &registry, 1024);
+        let retained = engine.cached_wire_registry("inventory").unwrap();
+        let schema = retained.registry.entries()[0].schema();
+        let ctx = &mut Context::ordinary_construction();
+        let document = json(r#"{"available":4}"#, ctx);
+        assert!(schema.validate(&document, ctx).unwrap().is_empty());
+        assert_eq!(
+            schema.lookup_cache_limit(),
+            Some(Engine::WIRE_SCHEMA_LOOKUP_BUDGET)
+        );
+        assert!(schema.lookup_caches_fit(Engine::WIRE_SCHEMA_LOOKUP_BUDGET));
+    }
 }
