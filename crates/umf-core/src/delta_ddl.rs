@@ -1081,11 +1081,6 @@ fn generate_delta_ddl_profile(
         "delta.logRetentionDuration",
     ];
     for (key, value) in &properties {
-        if spark_local
-            && ["delta.targetFileSize", "delta.parquet.compression.codec"].contains(&key.as_str())
-        {
-            continue;
-        }
         if !allowed.contains(&key.as_str())
             || !value
                 .bytes()
@@ -1149,6 +1144,13 @@ fn generate_delta_ddl_profile(
                 "DELTA_DDL_UNSUPPORTED",
                 "Unsupported retention interval",
             ));
+        }
+        if spark_local
+            && ["delta.targetFileSize", "delta.parquet.compression.codec"].contains(&key.as_str())
+        {
+            // Validated above by the Delta-definition contract; realized separately
+            // as an unrealized hint or writer setting, never as local TBLPROPERTIES.
+            continue;
         }
         property_sql.push(assembled_text("'", &[key, "'='", value], "", "'", ctx)?);
     }
