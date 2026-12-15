@@ -645,6 +645,116 @@ fn inspect_document_representation(
     Ok(diagnostics)
 }
 
+/// Number tokens outside the exact JavaScript integer range cannot be host-
+/// interpreted without loss; they remain exact in the native tree. Fractional
+/// and exponent forms were interpretable approximately by the predecessor host
+/// profile and stay within range here.
+fn token_within_exact_js_range(token: &str) -> bool {
+    let digits = token.strip_prefix('-').unwrap_or(token);
+    match digits.parse::<u128>() {
+        Ok(value) => value <= 9_007_199_254_740_991,
+        Err(_) => !digits.bytes().all(|byte| byte.is_ascii_digit()),
+    }
+}
+
+/// Scan retained native trees for semantics the bounded host profile retains
+/// but cannot interpret: exact integer tokens beyond the JavaScript range and
+/// union-typed field defaults (an Avro 1.12 allowance the predecessor validator
+/// could not compile). Both stay exact in the native tree; reporting them keeps
+/// SDK-level completeness honest so conservative edits refuse uninterpreted
+/// input instead of silently discarding meaning.
+fn scan_native_interpretation(
+    node: &NativeJsonNode,
+    path: &Utf16,
+    diagnostics: &mut Vec<Diagnostic>,
+    ctx: &mut Context<'_>,
+) -> Result<(), EngineError> {
+    ctx.charge_work(path.len().saturating_add(1), path.clone())?;
+    match node {
+        NativeJsonNode::Number(token) => {
+            if !token_within_exact_js_range(token) {
+                metadata_warning(
+                    diagnostics,
+                    "AVRO_NUMERIC",
+                    path.clone(),
+                    "Exact native tokens retained; host interpretation is unavailable",
+                    ctx,
+                )?;
+            }
+        }
+        NativeJsonNode::Object(members) => {
+            // A field object whose type is a union and which carries a default
+            // uses an Avro 1.12 rule the bounded validator profile cannot compile.
+            if matches!(node_member(node, "type"), Some(NativeJsonNode::Array(_)))
+                && node_member(node, "default").is_some()
+            {
+                metadata_warning(
+                    diagnostics,
+                    "AVRO_VALIDATOR_LIMIT",
+                    path.clone(),
+                    "Union-typed field default exceeds the bounded validator profile; retained exactly",
+                    ctx,
+                )?;
+            }
+            for (key, value) in members {
+                ctx.charge_text(key.len(), path.clone())?;
+                let location = append_path(path, &pointer_segment(key, ctx)?, ctx)?;
+                scan_native_interpretation(value, &location, diagnostics, ctx)?;
+            }
+        }
+        NativeJsonNode::Array(items) => {
+            for (index, item) in items.iter().enumerate() {
+                let index = Utf16::from(index.to_string());
+                let location = append_path(path, &index, ctx)?;
+                scan_native_interpretation(item, &location, diagnostics, ctx)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn inspect_native_interpretation(
+    document: &Value,
+    ctx: &mut Context<'_>,
+) -> Result<Vec<Diagnostic>, EngineError> {
+    let payload = avro_document_payload(document, ctx)?;
+    let root = NativeJsonTree::from_tagged_value(required(payload, "root")?, ctx)?;
+    let dependencies = parse_tree_dependencies(field(payload, "dependencies"), ctx)?;
+    let mut diagnostics = Vec::new();
+    scan_native_interpretation(root.root(), &Utf16::from("/root"), &mut diagnostics, ctx)?;
+    for (index, (_, tree)) in dependencies.iter().enumerate() {
+        let index = Utf16::from(index.to_string());
+        let path = append_path(&Utf16::from("/dependencies"), &index, ctx)?;
+        let path = append_path(&path, &Utf16::from("root"), ctx)?;
+        scan_native_interpretation(tree.root(), &path, &mut diagnostics, ctx)?;
+    }
+    Ok(diagnostics)
+}
+
+/// Merge the two Rust inspection phases with representation and native
+/// interpretation findings into the SDK report. US-007-AC3: the report is
+/// complete when every present semantic is interpreted or explicitly retained
+/// within the bounded profile. Profile-scope notices and retained scalar
+/// defaults describe declared scope rather than loss; every other finding
+/// blocks completeness (CONTRACT-007 admission clause).
+fn sdk_inspection(document: &Value, ctx: &mut Context<'_>) -> Result<Validation, EngineError> {
+    let inspection = avro_document::inspect_avro_document(document, ctx)?;
+    let mut validation = merge_inspection(inspection);
+    if validation.valid {
+        validation.diagnostics.extend(inspect_document_representation(document, ctx)?);
+        validation
+            .diagnostics
+            .extend(inspect_native_interpretation(document, ctx)?);
+    }
+    validation.complete = validation.valid
+        && validation.diagnostics.iter().all(|diagnostic| {
+            diagnostic.code == Utf16::from("AVRO_PROFILE_LIMIT")
+                || diagnostic.code == Utf16::from("AVRO_DEFAULT_UNINSPECTED")
+        });
+    Ok(validation)
+}
+
 fn execute(request_value: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     let op = text(field(request_value, "op"), "op")?;
     let op = op
@@ -687,16 +797,7 @@ fn execute(request_value: &Value, ctx: &mut Context<'_>) -> Result<Value, Engine
         }
         "avro.inspect" => {
             let document = required(request_value, "document")?;
-            let inspection = avro_document::inspect_avro_document(document, ctx)?;
-            let mut validation = merge_inspection(inspection);
-            if validation.valid {
-                let extra = inspect_document_representation(document, ctx)?;
-                if !extra.is_empty() {
-                    validation.complete = false;
-                    validation.diagnostics.extend(extra);
-                }
-            }
-            validation_value(validation, ctx)
+            validation_value(sdk_inspection(document, ctx)?, ctx)
         }
         "avro.fields" => {
             let root = NativeJsonTree::from_tagged_value(required(request_value, "root")?, ctx)?;
@@ -785,6 +886,18 @@ fn execute(request_value: &Value, ctx: &mut Context<'_>) -> Result<Value, Engine
         }
         "avro.editNode" | "avro.proposeNodeEdit" => {
             let document = required(request_value, "document")?;
+            if op == "avro.editNode" {
+                // Conservative edits retain the pre-port gate: every present
+                // semantic must be interpreted before the change.
+                let validation = sdk_inspection(document, ctx)?;
+                if !validation.valid || !validation.complete {
+                    return Err(EngineError::new(
+                        "UNSAFE_EDIT",
+                        Utf16::default(),
+                        "All present semantics must be validated before editing",
+                    ));
+                }
+            }
             let path = text(field(request_value, "path"), "path")?;
             let replacement = text(field(request_value, "replacementJson"), "replacementJson")?;
             let dependency_id = field(request_value, "dependencyId")
@@ -798,10 +911,20 @@ fn execute(request_value: &Value, ctx: &mut Context<'_>) -> Result<Value, Engine
                 ctx,
             )?;
             if op == "avro.editNode" {
-                field(&proposal, "document")
+                let edited = field(&proposal, "document")
                     .map(|document| umf_core::value::copy_json(document, ctx))
                     .transpose()?
-                    .ok_or_else(|| request("Avro edit proposal has no document"))
+                    .ok_or_else(|| request("Avro edit proposal has no document"))?;
+                // The edited content must stay completely interpreted as well.
+                let validation = sdk_inspection(&edited, ctx)?;
+                if !validation.valid || !validation.complete {
+                    return Err(EngineError::new(
+                        "INVALID_EDIT",
+                        Utf16::default(),
+                        "Edited Avro content retains uninterpreted semantics",
+                    ));
+                }
+                Ok(edited)
             } else {
                 Ok(proposal)
             }
