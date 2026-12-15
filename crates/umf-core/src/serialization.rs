@@ -28,75 +28,89 @@ pub fn stringify_compact_metered(
     value: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Utf16, EngineError> {
-    let units = measure_json(value, ctx)?;
+    let mut remaining = usize::MAX;
+    measure_json(value, &mut remaining, ctx)?;
+    let units = usize::MAX - remaining;
     ctx.charge_work(units, Utf16::default())?;
     let mut out = String::with_capacity(units);
     write_json(value, &mut out)?;
     Ok(Utf16::from(out))
 }
 
-fn measure_json(value: &Value, ctx: &mut Context<'_>) -> Result<usize, EngineError> {
+/// Admit the compact JSON text size without serializing the value.
+pub(crate) fn check_compact_json_text_limit(
+    value: &Value,
+    ctx: &mut Context<'_>,
+) -> Result<(), EngineError> {
+    let mut remaining = ctx.limits().max_text_units;
+    measure_json(value, &mut remaining, ctx)
+}
+
+fn subtract_json_units(remaining: &mut usize, units: usize) -> Result<(), EngineError> {
+    *remaining = remaining
+        .checked_sub(units)
+        .ok_or_else(|| fail("LIMIT", "Serialized JSON text exceeds limit"))?;
+    Ok(())
+}
+
+fn measure_json(
+    value: &Value,
+    remaining: &mut usize,
+    ctx: &mut Context<'_>,
+) -> Result<(), EngineError> {
     ctx.charge_work(1, Utf16::default())?;
-    let add = |a: usize, b: usize| {
-        a.checked_add(b)
-            .ok_or_else(|| fail("LIMIT", "Serialized length overflow"))
-    };
     match value {
-        Value::Null => Ok(4),
-        Value::Bool(true) => Ok(4),
-        Value::Bool(false) => Ok(5),
-        Value::Number(n) => Ok(crate::ecma_number_to_string(*n).encode_utf16().count()),
-        Value::String(s) => measure_string(s, ctx),
+        Value::Null | Value::Bool(true) => subtract_json_units(remaining, 4),
+        Value::Bool(false) => subtract_json_units(remaining, 5),
+        Value::Number(n) => subtract_json_units(remaining, crate::ecma_number_to_string(*n).len()),
+        Value::String(s) => measure_string(s, remaining, ctx),
         Value::Array(items) => {
-            let mut n = 2usize;
-            for (i, item) in items.iter().enumerate() {
-                if i > 0 {
-                    n = add(n, 1)?;
-                }
-                n = add(n, measure_json(item, ctx)?)?;
+            subtract_json_units(remaining, 2 + items.len().saturating_sub(1))?;
+            for item in items {
+                measure_json(item, remaining, ctx)?;
             }
-            Ok(n)
+            Ok(())
         }
         Value::Object(items) => {
             ctx.charge_work_u64(order_work(items.len()), Utf16::default())?;
-            let mut n = 2usize;
-            for (i, (key, item)) in items.iter().enumerate() {
-                if i > 0 {
-                    n = add(n, 1)?;
-                }
-                n = add(n, measure_string(key, ctx)?)?;
-                n = add(n, 1)?;
-                n = add(n, measure_json(item, ctx)?)?;
+            subtract_json_units(remaining, 2 + items.len().saturating_sub(1))?;
+            for (key, item) in items {
+                measure_string(key, remaining, ctx)?;
+                subtract_json_units(remaining, 1)?;
+                measure_json(item, remaining, ctx)?;
             }
-            Ok(n)
+            Ok(())
         }
     }
 }
-fn measure_string(value: &Utf16, ctx: &mut Context<'_>) -> Result<usize, EngineError> {
+fn measure_string(
+    value: &Utf16,
+    remaining: &mut usize,
+    ctx: &mut Context<'_>,
+) -> Result<(), EngineError> {
     let u = value.units();
-    let mut n = 2usize;
+    // Every original code unit contributes at least one unit, plus the quotes.
+    subtract_json_units(remaining, u.len() + 2)?;
     let mut i = 0;
     while i < u.len() {
         if i % 1024 == 0 {
             poll_output(ctx)?;
         }
         let unit = u[i];
-        let add = match unit {
-            0x22 | 0x5c | 0x08 | 0x0c | 0x0a | 0x0d | 0x09 => 2,
-            0..=0x1f => 6,
+        let escape_extra = match unit {
+            0x22 | 0x5c | 0x08 | 0x0c | 0x0a | 0x0d | 0x09 => 1,
+            0..=0x1f => 5,
             0xd800..=0xdbff if i + 1 < u.len() && (0xdc00..=0xdfff).contains(&u[i + 1]) => {
                 i += 1;
-                2
+                0
             }
-            0xd800..=0xdfff => 6,
-            _ => 1,
+            0xd800..=0xdfff => 5,
+            _ => 0,
         };
-        n = n
-            .checked_add(add)
-            .ok_or_else(|| fail("LIMIT", "Serialized length overflow"))?;
+        subtract_json_units(remaining, escape_extra)?;
         i += 1;
     }
-    Ok(n)
+    Ok(())
 }
 
 /// Parse the YAML 1.2 event stream into the UMF value model. Aliases, tags,
