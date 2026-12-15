@@ -209,7 +209,7 @@ try {
   if(!umf.exportGraphqlSchema(gqlEdited).includes('String!')||!umf.exportGraphqlBundle(gqlEdited).diagnostics.some((d:any)=>d.code==='GRAPHQL_SOURCE_LAYOUT'))throw new Error('GraphQL browser edit failed');
   const avroText='{"type":"record","name":"BrowserRecord","fields":[{"name":"id","type":"int","default":1}]}';
   const avro=umf.importAvroSchema(avroText,{id:'browser-avro'});
-  const assertAvroInspection=(document:any)=>{const inspected=umf.inspectAvro(document);if(!inspected.valid||inspected.complete||!inspected.diagnostics.some((d:any)=>d.code==='AVRO_PROFILE_LIMIT')||!inspected.diagnostics.some((d:any)=>d.code==='AVRO_DEFAULT_UNINSPECTED'))throw new Error('Avro bounded inspection changed or overclaimed semantics: '+JSON.stringify(inspected));};
+  const assertAvroInspection=(document:any)=>{const inspected=umf.inspectAvro(document);if(!inspected.valid||!inspected.complete||!inspected.diagnostics.some((d:any)=>d.code==='AVRO_PROFILE_LIMIT')||!inspected.diagnostics.some((d:any)=>d.code==='AVRO_DEFAULT_UNINSPECTED'))throw new Error('Avro bounded inspection changed or overclaimed semantics: '+JSON.stringify(inspected));};
   assertAvroInspection(avro);
   const avroEdited=umf.editAvroNode(avro,'/fields/0/default','2');
   if(JSON.parse(umf.exportAvroSchema(avroEdited)).fields[0].default!==2)throw new Error('Avro browser edit failed');
