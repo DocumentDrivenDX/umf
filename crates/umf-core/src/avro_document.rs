@@ -6,10 +6,11 @@
 //! object-container operations.
 
 use crate::{
+    avro_defaults::check_field_defaults,
     avro_fields::{derive_avro_fields, AvroDependency, AvroFieldMetadata},
     avro_semantics::{inspect_schema, Dependency as InspectionDependency},
     context::Context,
-    engine::{Capabilities, Engine, ResourceSet, SemanticContext},
+    engine::{Capabilities, CapabilityError, Engine, ResourceSet, SemanticContext},
     error::{Diagnostic, EngineError, Severity, Validation},
     native_json::NativeJsonTree,
     registry::Registry,
@@ -22,6 +23,11 @@ pub const AVRO_CANDIDATE_PROFILE: &str = "umf-r5-avro-candidate/0.1.0";
 const CORE_VERSION: &str = "0.10.0";
 const EXTENSION_VERSION: &str = "0.1.0";
 const AVRO_VERSION: &str = "1.12.0";
+/// Host capability token for the Avro extension instance validator. The
+/// extension package declares `capabilities.validation: "semantic"`, so
+/// admission must invoke its registered validator instead of reporting the
+/// generic unchecked-semantics placeholder.
+const AVRO_EXTENSION_TOKEN: u64 = 0x4156_524F_5F31_2803;
 
 #[derive(Clone, Debug)]
 pub struct AvroDependencySource<'a> {
@@ -1027,12 +1033,93 @@ struct NoAvroExtensionCallbacks;
 impl Capabilities for NoAvroExtensionCallbacks {
     fn validate_extension(
         &mut self,
-        _token: u64,
+        token: u64,
         _payload: &Value,
         _context: &SemanticContext,
     ) -> Result<Vec<Diagnostic>, Utf16> {
-        Ok(Vec::new())
+        // The metered context-aware path owns the Avro semantic checks; a
+        // context-free call cannot interpret field defaults honestly, so it is
+        // refused instead of silently dropping present semantics.
+        if token == AVRO_EXTENSION_TOKEN {
+            Err(Utf16::from("Avro semantic validation requires the context-aware validator"))
+        } else {
+            Err(Utf16::from("Unexpected Avro document capability"))
+        }
     }
+
+    fn validate_extension_with_context(
+        &mut self,
+        token: u64,
+        payload: &Value,
+        context: &SemanticContext,
+        ctx: &mut Context<'_>,
+    ) -> Result<Vec<Diagnostic>, CapabilityError> {
+        if token != AVRO_EXTENSION_TOKEN {
+            return Err(CapabilityError::Host(Utf16::from(
+                "Unexpected Avro document capability",
+            )));
+        }
+        default_conformance_diagnostics(payload, context.path.units(), ctx)
+            .map_err(CapabilityError::Engine)
+    }
+}
+
+/// Report every field default the bounded avsc 5.7.9 profile cannot compile as
+/// `AVRO_VALIDATOR_LIMIT` data (CONTRACT-007 reserves that code for validator
+/// failures). Non-conforming defaults keep SDK reports incomplete so
+/// conservative edits refuse them; nothing here mutates or certifies source
+/// content, and uninterpretable defaults stay retained exactly.
+pub fn default_conformance_diagnostics(
+    payload: &Value,
+    base: &[u16],
+    ctx: &mut Context<'_>,
+) -> Result<Vec<Diagnostic>, EngineError> {
+    let Value::Object(fields) = payload else {
+        return Ok(Vec::new());
+    };
+    let Some(root_value) = optional_field(fields, "root") else {
+        return Ok(Vec::new());
+    };
+    let root = NativeJsonTree::from_tagged_value(root_value, ctx)?;
+    let mut trees = Vec::new();
+    if let Some(Value::Array(items)) = optional_field(fields, "dependencies") {
+        ctx.charge_work(items.len(), Utf16::default())?;
+        for item in items {
+            if let Value::Object(dependency) = item {
+                if let Some(dependency_root) = optional_field(dependency, "root") {
+                    trees.push(NativeJsonTree::from_tagged_value(dependency_root, ctx)?);
+                }
+            }
+        }
+    }
+    let references: Vec<&NativeJsonTree> = trees.iter().collect();
+    let findings = check_field_defaults(&root, &references, ctx)?;
+    let mut diagnostics = Vec::with_capacity(findings.len());
+    for finding in findings {
+        let mut pointer = base.to_vec();
+        match finding.dependency {
+            None => pointer.extend(b"/root".iter().map(|byte| *byte as u16)),
+            Some(index) => {
+                pointer.extend(b"/dependencies".iter().map(|byte| *byte as u16));
+                pointer.push(b'/' as u16);
+                pointer.extend(index.to_string().bytes().map(u16::from));
+                pointer.extend(b"/root".iter().map(|byte| *byte as u16));
+            }
+        }
+        for segment in finding.path {
+            pointer.push(b'/' as u16);
+            pointer.extend(segment);
+        }
+        diagnostics.push(Diagnostic {
+            code: Utf16::from("AVRO_VALIDATOR_LIMIT"),
+            path: Utf16::new(pointer),
+            python_source_path: false,
+            message: finding.message,
+            severity: Severity::Warning,
+            python_text_origin: None,
+        });
+    }
+    Ok(diagnostics)
 }
 
 /// Validate the complete current-core document envelope and its registered
@@ -1132,7 +1219,7 @@ fn build_validation_resources(
     let mut registry = Registry::new();
     registry.register(
         &manifest,
-        None,
+        Some(AVRO_EXTENSION_TOKEN),
         engine.package_schema(),
         &schema_resources,
         ctx,
@@ -1442,6 +1529,9 @@ mod resource_tests {
             report.payload_path.as_ref().unwrap().to_utf8().unwrap(),
             "/modules/0/elements/0/extensions/umf.avro"
         );
+        // The umf.avro extension declares semantic validation and its token is
+        // registered, so admission reports only the genuinely unknown
+        // vocabulary; the generic unchecked placeholder must not reappear.
         assert_eq!(
             report
                 .validation
@@ -1449,15 +1539,11 @@ mod resource_tests {
                 .iter()
                 .map(|d| d.code.to_utf8().unwrap())
                 .collect::<Vec<_>>(),
-            vec!["UNKNOWN_EXTENSION", "SEMANTICS_UNCHECKED"]
+            vec!["UNKNOWN_EXTENSION"]
         );
         assert_eq!(
             report.validation.diagnostics[0].path.to_utf8().unwrap(),
             "/vocabularies/example.future"
-        );
-        assert_eq!(
-            report.validation.diagnostics[1].code.to_utf8().unwrap(),
-            "SEMANTICS_UNCHECKED"
         );
     }
 

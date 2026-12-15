@@ -16,12 +16,6 @@ tests/actions/assessment.test.ts
 tests/actions/corpus.test.ts
 # [validation-missing] strict reference admission no longer throws for a key expression with component input 'id-value' (expected a throw)
 tests/actions/interpreter.test.ts
-# [avro-semantics-unchecked] US-007-AC7: explicit ordered dependencies resolve native nam: UmfError: [{"code":"SEMANTICS_UNCHECKED","path":"/modules/0/elements/0/extensions/umf.avro","severity":"warning","message":"Structure checked
-tests/avro/bundle.test.ts
-# [avro-semantics-unchecked] US-007-AC2: precise long defaults and newer union defaults r: expected true, got false @ mportAvroSchema(simple,{id:'edit'});expect(inspectAvro(doc).complete).toBe(true);
-tests/avro/native.test.ts
-# [avro-semantics-unchecked] editing an Avro temporal annotation no longer throws 'All present semantics...' (expected a throw)
-tests/avro/temporal-metadata.test.ts
 # [limits] catalog opt-in retains the ordinary profile and restores it : UmfError: Source structural limit exceeded
 tests/catalog-resource-profile.test.ts
 # semantic work exhaustion no longer refuses: returns 900+ 'Existing definition or unsupported structure differs' diagnostics instead
