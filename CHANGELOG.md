@@ -4,15 +4,34 @@ Releases are cut by pushing a tag `umf-vX.Y.Z` (see AGENTS.md). Rust, SDK, `umf-
 `umf-access` share one version. The UMF document format version (currently 0.10.0) is separate.
 Earlier detail is in git history and on the GitHub Releases page.
 
-## Unreleased
+## [0.10.20] - 2026-12-15
 
 - Table deployment configuration accepts an explicit operator allow-list `toleratedFunctions`
-  (`CONTRACT-081`, refs #201): exact `schema.function(argument types)` names whose PUBLIC `EXECUTE` the native
+  (`CONTRACT-081`, #201): exact `schema.function(argument types)` names whose PUBLIC `EXECUTE` the native
   privilege check accepts, so installs pass on platforms such as Databricks Lakebase that ship PUBLIC-executable
   grant helpers. It is part of the configuration digest, applies only to the function clause, and every entry
   must be a `plpgsql` function returning `event_trigger`, with no setting other than `search_path`, executable
   through `PUBLIC` and not owned by or reaching a configured role (including through role membership), else
-  `tolerated-function-invalid`. The operator trusts the named function's body and owner.
+  `tolerated-function-invalid`. The operator trusts the named function's body and owner. (#207)
+- SHACL target selection follows `rdf:type` and `rdfs:subClassOf` for implicit class targets, keeps first-seen order,
+  removes duplicate target classes, and rejects blank `sh:targetNode` values. The pinned SHACL/OWL engine is reused
+  under default limits, and RDF exports no longer validate the same document twice. (#217)
+- Action manifest construction names the failing row (`/rows/{ordinal}`, including `guard/version`) in refusals, and
+  enforces `maxManifestBytes` before it expands or serializes rows. That refusal's code is now `PAP_LIMIT`,
+  previously `LIMIT`. (#218)
+- A PostgreSQL catalog capture with an inexact `serverVersion` is refused with `POSTGRESQL_CATALOG_INTEGER`,
+  previously `POSTGRESQL_CATALOG_CAPTURE`. A column dimension written as any exact zero is read as scalar. (#221)
+- `getPostgresqlDdlDeclarations` reports `blocked` instead of `observed` for an unrecognized parser or
+  representation version and for invalid known AST fields. (#223)
+- Bit128 carrier schema and model projections again refuse with `LIMIT` when the whole result exceeds the JSON
+  text bound. (#225)
+- Explicit YAML 1.1 reads underscored floats such as `1_000.000_001` as numbers. A dashboard filter target that is
+  not a dataset is refused with `DASHBOARD_REFERENCE`. (#226)
+- Delta log inspection reports of the size `CONTRACT-018` requires now pass the wire layer. Delta DDL refuses invalid
+  `delta.targetFileSize` and codec properties. An empty interval on a one-bit signed integer, such as an exclusive
+  minimum with a maximum of zero, is refused. (#227)
+- Test files that had been skipped run again, and nightly test failures were fixed, with no change to the
+  product. (#216, #219, #220, #222, #224)
 
 ## [0.10.19] - 2026-12-12
 
