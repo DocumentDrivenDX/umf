@@ -97,6 +97,12 @@ pub fn execute_wire_with_session(
                     usage.constraint_steps().saturating_add(decode_steps),
                 );
             }
+            let manifest_carrier_op = field(&request, "op")
+                .and_then(|value| text(Some(value)).ok())
+                .map(|op| {
+                    op == "actions.inspectManifest" || op == "actions.constructManifest"
+                })
+                .unwrap_or(false);
             let output = execute(session, &request, &mut ctx)?;
             if active.is_none() {
                 active = pending_token(&output);
@@ -108,7 +114,15 @@ pub fn execute_wire_with_session(
                     }
                 }
             }
-            match encode(&output, &mut ctx) {
+            // CONTRACT-903: a frozen manifest carrier frames at most 1,000,000
+            // JSON nodes; transport encoding of its inspection/seal response
+            // carries the same independent structural budget.
+            let encoded = if manifest_carrier_op {
+                ctx.with_manifest_framing_limit(16_777_216, |ctx| encode(&output, ctx))
+            } else {
+                encode(&output, &mut ctx)
+            };
+            match encoded {
                 Ok(encoded) => Ok(encoded),
                 Err(e) => {
                     if let Some(token) = pending_token(&output) {

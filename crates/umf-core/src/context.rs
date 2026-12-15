@@ -72,6 +72,7 @@ pub struct Context<'a> {
     work_phase_observer: Option<&'a std::cell::Cell<&'static str>>,
     constructor_root_observer: Option<&'a std::cell::Cell<&'static str>>,
     full_branch_diagnostics: bool,
+    manifest_framing: bool,
 }
 
 /// Work accumulated by transport decoders for one host operation.
@@ -130,6 +131,22 @@ impl Drop for SchemaDepthScope<'_, '_> {
 struct AggregateTextScope<'ctx, 'cap> {
     context: &'ctx mut Context<'cap>,
     original: usize,
+}
+
+/// Restores the ordinary source-text bound after parsing a bounded aggregate
+/// archive. The frozen-manifest framing scope stores the full original limit
+/// set so both text and structural budgets resume together.
+struct ManifestFramingScope<'ctx, 'cap> {
+    context: &'ctx mut Context<'cap>,
+    original: Limits,
+    framing: bool,
+}
+
+impl Drop for ManifestFramingScope<'_, '_> {
+    fn drop(&mut self) {
+        self.context.limits = self.original;
+        self.context.manifest_framing = self.framing;
+    }
 }
 
 /// Restores the ordinary tree value ceiling after admitting one or more
@@ -214,6 +231,7 @@ impl<'a> Context<'a> {
             work_phase_observer: None,
             constructor_root_observer: None,
             full_branch_diagnostics: false,
+            manifest_framing: false,
         })
     }
 
@@ -374,6 +392,29 @@ impl<'a> Context<'a> {
         operation(&mut *scope.context)
     }
 
+    /// Temporarily applies the independent frozen-manifest framing budget
+    /// (CONTRACT-903): one manifest carrier frames at most 1,000,000 JSON
+    /// nodes and carries its own text allowance for the original carrier.
+    /// Independently typed core documents keep ordinary admission limits
+    /// outside this window; every counter and host capability stays attached
+    /// to this Context and the original ceilings restore on unwind.
+    pub fn with_manifest_framing_limit<T>(
+        &mut self,
+        text_units: usize,
+        operation: impl FnOnce(&mut Context<'a>) -> T,
+    ) -> T {
+        let original = self.limits;
+        self.limits.max_text_units = text_units.min(32 * 1024 * 1024);
+        self.limits.max_values = 1_000_000;
+        self.manifest_framing = true;
+        let scope = ManifestFramingScope {
+            context: self,
+            original,
+            framing: false,
+        };
+        operation(&mut *scope.context)
+    }
+
     /// Temporarily allow the independently bounded catalog value budget while
     /// admitting trusted engine resources. Ordinary input admission resumes
     /// before the caller performs its semantic operation.
@@ -447,6 +488,11 @@ impl<'a> Context<'a> {
         let prior = std::mem::replace(&mut self.full_branch_diagnostics, true);
         let scope = Scope { ctx: self, prior };
         operation(scope.ctx)
+    }
+
+    /// True while an opaque manifest carrier frames at its own budget.
+    pub(crate) fn manifest_framing(&self) -> bool {
+        self.manifest_framing
     }
 
     pub(crate) fn can_optimize_discarded_schema_errors(&self) -> bool {

@@ -1058,6 +1058,40 @@ pub fn encode_core_key_tuple(
     }
     Ok(receipt)
 }
+/// Source-level key-tuple custody diagnostics computed once for a shared
+/// source document, so repeated encodings over the same document do not
+/// re-validate identical bytes per encoding.
+pub fn core_key_tuple_source_diagnostics(
+    source: &Value,
+    e: &Engine,
+    r: &Registry,
+    c: &mut dyn Capabilities,
+    x: &mut Context<'_>,
+) -> Result<Vec<crate::error::Diagnostic>, EngineError> {
+    source_validate(source, e, r, c, x)
+}
+
+/// Byte-level key-tuple encoding without assembling or re-validating a full
+/// receipt. Callers that only need canonical custody bytes (uniqueness,
+/// selection keys) share one validated source across many encodings while
+/// the public receipt operation keeps its complete receipt contract.
+pub fn core_key_tuple_hex(
+    source: &Value,
+    identity: &Value,
+    values: &Value,
+    profile: Option<&str>,
+    e: &Engine,
+    r: &Registry,
+    c: &mut dyn Capabilities,
+    x: &mut Context<'_>,
+    prevalidated: Option<&[crate::error::Diagnostic]>,
+) -> Result<String, EngineError> {
+    let profile = profile.unwrap_or(V1);
+    let (_keypath, _bytes_placeholder, bytes) =
+        encode_bytes(source, identity, values, profile, e, r, c, x, prevalidated)?;
+    Ok(hex(&bytes))
+}
+
 pub fn verify_core_key_tuple(
     receipt: &Value,
     current: &Value,
