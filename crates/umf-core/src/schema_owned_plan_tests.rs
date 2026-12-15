@@ -17,6 +17,74 @@ fn compiled(source: &str) -> CompiledSchema {
     })
     .unwrap()
 }
+
+#[test]
+fn lookup_budget_preserves_validation_results() {
+    let source = r##"{
+        "$id":"https://plans.test/inventory",
+        "type":"object",
+        "$defs":{"detail":{"type":"object","properties":{"quantity":{"type":"integer"}}}},
+        "properties":{"available":{"$ref":"#/$defs/detail"},"ordered":{"$ref":"#/$defs/detail"}}
+    }"##;
+    let ordinary = compiled(source);
+    let bounded = compiled(source);
+    let snapshot = |schema: &CompiledSchema| {
+        let plans = schema.owner_plans.as_ref().unwrap();
+        [
+            plans.references.lock().unwrap().len(),
+            plans.evaluations.lock().unwrap().len(),
+            plans.nodes.lock().unwrap().len(),
+            plans.frames.lock().unwrap().len(),
+            schema.dynamic_resource_cache.lock().unwrap().len(),
+            schema.dynamic_anchor_cache.lock().unwrap().len(),
+        ]
+    };
+    let baseline = bounded.lookup_budget.0.lock().unwrap().bytes;
+    let before = snapshot(&bounded);
+    assert!(bounded.limit_lookup_caches(baseline));
+    let valid = json(r#"{"available":{"quantity":4},"ordered":{"quantity":2}}"#);
+    let invalid = json(r#"{"available":{"quantity":"unknown"},"ordered":{"quantity":2}}"#);
+    for (value, valid) in [(&valid, true), (&invalid, false), (&valid, true)] {
+        let expected = ordinary.validate(value, &mut Context::ordinary_construction()).unwrap();
+        let actual = bounded.validate(value, &mut Context::ordinary_construction()).unwrap();
+        assert_eq!(actual, expected);
+        assert_eq!(actual.is_empty(), valid);
+    }
+    let after = snapshot(&ordinary);
+    assert_eq!(snapshot(&bounded), before);
+    assert_eq!(bounded.lookup_budget.0.lock().unwrap().bytes, baseline);
+    assert!(after[1] > before[1]);
+    assert!(after[3] > before[3]);
+    eprintln!("retained lookup counts before={before:?} after={after:?}");
+}
+
+#[test]
+fn lookup_budget_also_covers_resource_and_anchor_lookups() {
+    let owner = compiled(r##"{
+        "$id":"https://plans.test/tree",
+        "$dynamicAnchor":"node",
+        "type":"object",
+        "properties":{"branch":{"$dynamicRef":"#node"}}
+    }"##);
+    // Cloning leaves the source available and exercises the lookup fallback
+    // without the optional construction index.
+    let ordinary = owner.clone();
+    let bounded = owner.clone();
+    assert!(bounded.limit_lookup_caches(0));
+    let data = json(r#"{"branch":{"branch":{}}}"#);
+    let expected = ordinary.validate(&data, &mut Context::ordinary_construction()).unwrap();
+    assert!(expected.is_empty());
+    assert_eq!(bounded.validate(&data, &mut Context::ordinary_construction()).unwrap(), expected);
+
+    let counts = (
+        ordinary.dynamic_resource_cache.lock().unwrap().len(),
+        ordinary.dynamic_anchor_cache.lock().unwrap().len(),
+    );
+    assert!(counts.0 > 0 && counts.1 > 0);
+    assert!(bounded.dynamic_resource_cache.lock().unwrap().is_empty());
+    assert!(bounded.dynamic_anchor_cache.lock().unwrap().is_empty());
+    eprintln!("fallback lookup counts after validation={counts:?}");
+}
 #[test]
 fn planned_pointer_and_unplanned_resolver_have_identical_targets_paths_and_id_flags() {
     let owner = compiled(

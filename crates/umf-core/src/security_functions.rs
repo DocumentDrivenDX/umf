@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bounded candidate for five pure V2 protection reference recipes.
+//! Bounded candidate for pure V2 protection reference recipes.
 //!
 //! This module composes source/domain/parameter candidates. It makes no policy,
 //! authorization, native-custody, or canonical-write decision.
@@ -23,28 +23,6 @@ fn member<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
 fn text(value: &Value) -> Option<String> {
     match value {
         Value::String(value) => value.to_utf8().ok(),
-        _ => None,
-    }
-}
-
-fn exact_count(value: &Value, name: &str) -> Option<usize> {
-    let token = member(value, "integerToken").and_then(text)?;
-    let parsed = token.parse::<u16>().ok()?;
-    (parsed <= 4096).then_some(usize::from(parsed)).or_else(|| {
-        let _ = name;
-        None
-    })
-}
-
-fn unicode_scalars(value: &Utf16) -> Option<Vec<char>> {
-    char::decode_utf16(value.units().iter().copied())
-        .collect::<Result<Vec<_>, _>>()
-        .ok()
-}
-
-fn string_value(value: &Value) -> Option<&Utf16> {
-    match member(value, "string")? {
-        Value::String(value) => Some(value),
         _ => None,
     }
 }
@@ -238,17 +216,6 @@ pub fn inspect_candidate_literal(
     ]))
 }
 
-fn json_string_content_units(value: &str) -> usize {
-    value
-        .chars()
-        .map(|ch| match ch {
-            '"' | '\\' | '\u{0008}' | '\u{000c}' | '\n' | '\r' | '\t' => 2,
-            ch if ch <= '\u{001f}' => 6,
-            ch => ch.len_utf16(),
-        })
-        .sum()
-}
-
 fn item(value: Option<&Value>, index: usize) -> Option<&Value> {
     match value? {
         Value::Array(values) => values.get(index),
@@ -289,50 +256,6 @@ fn error_diagnostic(error: &EngineError) -> Value {
         ("message".into(), Value::String(error.message.clone())),
         ("severity".into(), Value::string_utf8("error")),
     ])
-}
-
-/// Match the public function's per-literal text/canonical bounds before schema
-/// validation. Work is charged while walking so the bound cannot require an
-/// unmetered deep traversal or clone.
-enum LiteralAdmissionError {
-    FunctionBound(&'static str),
-    Engine(EngineError),
-}
-
-fn bounded_literal(value: &Value, context: &mut Context<'_>) -> Result<(), LiteralAdmissionError> {
-    let mut pending = vec![value];
-    let mut text_units = 0usize;
-    while let Some(current) = pending.pop() {
-        context
-            .charge_work(1, Utf16::default())
-            .map_err(LiteralAdmissionError::Engine)?;
-        match current {
-            Value::String(text) => text_units = text_units.saturating_add(text.len()),
-            Value::Array(items) => pending.extend(items),
-            Value::Object(fields) => {
-                for (key, child) in fields {
-                    text_units = text_units.saturating_add(key.len());
-                    pending.push(child);
-                }
-            }
-            _ => {}
-        }
-        if text_units > 4096 {
-            return Err(LiteralAdmissionError::FunctionBound(
-                "resource-exhausted: literal text exceeds4096 units",
-            ));
-        }
-    }
-    if crate::security_logic::canonical_json_units(value, 0).is_none_or(|size| size > 4096) {
-        return Err(LiteralAdmissionError::FunctionBound(
-            "resource-exhausted: canonical literal exceeds4096 UTF-16 units",
-        ));
-    }
-    Ok(())
-}
-
-fn literal_bound_diagnostic(message: &str) -> Value {
-    diagnostic("PROTECTION_FUNCTION_BOUND", "", message, "error")
 }
 
 fn has_errors(diagnostics: &[Value]) -> bool {
@@ -415,55 +338,6 @@ fn same_reference(left: &Value, right: &Value) -> bool {
         .all(|name| member(left, name) == member(right, name))
 }
 
-fn scalar_field(field: &Value) -> bool {
-    member(field, "kind").and_then(text).as_deref() == Some("field")
-        && member(field, "cardinality").and_then(text).as_deref() == Some("one")
-        && matches!(
-            member(field, "scalarType").and_then(text).as_deref(),
-            Some("boolean" | "integer" | "decimal" | "string" | "binary")
-        )
-        && matches!(
-            member(field, "nullability").and_then(text).as_deref(),
-            Some("required" | "absent-allowed")
-        )
-        && member(field, "item").is_none()
-        && member(field, "itemType").is_none()
-        && member(field, "references")
-            .is_none_or(|value| matches!(value, Value::Array(items) if items.is_empty()))
-}
-
-fn find_field<'a>(closure: &'a Value, reference: &Value) -> Option<(&'a Value, &'a Value)> {
-    let document_id = member(reference, "documentId")?;
-    let module_id = member(reference, "moduleId")?;
-    let element_id = member(reference, "elementId")?;
-    let Value::Array(documents) = member(closure, "documents")? else {
-        return None;
-    };
-    for entry in documents {
-        let document = member(entry, "document")?;
-        if member(document, "id") != Some(document_id) {
-            continue;
-        }
-        let Value::Array(modules) = member(document, "modules")? else {
-            continue;
-        };
-        for module in modules {
-            if member(module, "id") != Some(module_id) {
-                continue;
-            }
-            let Value::Array(elements) = member(module, "elements")? else {
-                continue;
-            };
-            for element in elements {
-                if member(element, "id") == Some(element_id) {
-                    return Some((document, element));
-                }
-            }
-        }
-    }
-    None
-}
-
 fn fail(diagnostics: &mut Vec<Value>, code: &str, message: &str) {
     diagnostics.push(diagnostic(code, "", message, "error"));
 }
@@ -500,10 +374,11 @@ pub fn evaluate_security_protection_function_candidate(
     let mut selection = Value::Null;
     let mut input = Value::Null;
     let mut value = Value::Null;
-    let mut input_domain = Value::Null;
-    let mut output_domain = Value::Null;
+    let input_domain = Value::Null;
+    let output_domain = Value::Null;
     match copy_json(selection_input, context) {
         Ok(copy) => selection = copy,
+        Err(error) if error.is_control_failure() => return Err(error),
         Err(error) => {
             diagnostics.push(error_diagnostic(&error));
             return Ok(finish(
@@ -664,6 +539,8 @@ pub fn evaluate_security_protection_function_candidate(
             | "mask/partial"
             | "mask/fixed-length-redact"
             | "generalize/prefix-only"
+            | "generalize/range-bucket"
+            | "generalize/truncate-date"
     ) {
         fail(
             &mut diagnostics,
@@ -704,256 +581,18 @@ pub fn evaluate_security_protection_function_candidate(
             diagnostics,
         ));
     }
-    let Some((input_document, input_field)) = find_field(&closure, input_ref) else {
-        fail(
-            &mut diagnostics,
-            "PROTECTION_FUNCTION",
-            "Exact qualified Field missing",
-        );
-        return Ok(finish(
-            "refused",
-            &policy,
-            &catalog,
-            &closure,
-            &selection,
-            &input,
-            &value,
-            &input_domain,
-            &output_domain,
-            diagnostics,
-        ));
-    };
-    let Some((output_document, output_field)) = find_field(&closure, output_ref) else {
-        fail(
-            &mut diagnostics,
-            "PROTECTION_FUNCTION",
-            "Exact qualified Field missing",
-        );
-        return Ok(finish(
-            "refused",
-            &policy,
-            &catalog,
-            &closure,
-            &selection,
-            &input,
-            &value,
-            &input_domain,
-            &output_domain,
-            diagnostics,
-        ));
-    };
-    if !scalar_field(input_field) || !scalar_field(output_field) {
-        fail(
-            &mut diagnostics,
-            "PROTECTION_FUNCTION",
-            "Explicit scalar-one Field with known value/nullability semantics required",
-        );
-        return Ok(finish(
-            "refused",
-            &policy,
-            &catalog,
-            &closure,
-            &selection,
-            &input,
-            &value,
-            &input_domain,
-            &output_domain,
-            diagnostics,
-        ));
-    }
-    input_domain = input_ref.clone();
-    output_domain = output_ref.clone();
-    let parameters_list: &[Value] = match member(transform, "parameters") {
-        Some(Value::Array(parameters)) => parameters,
-        _ => &[],
-    };
-    let expected_parameters: &[&str] = match operation.as_str() {
-        "mask/constant" => &["value"],
-        "mask/null-out" => &[],
-        "mask/partial" => &["prefix", "suffix", "padding", "unit"],
-        "mask/fixed-length-redact" => &["length", "padding", "unit"],
-        "generalize/prefix-only" => &["length", "unit"],
-        _ => &[],
-    };
-    let names: Vec<_> = parameters_list
-        .iter()
-        .filter_map(|parameter| member(parameter, "name").and_then(text))
-        .collect();
-    let exact_names = names.len() == parameters_list.len()
-        && names.len() == expected_parameters.len()
-        && expected_parameters
-            .iter()
-            .all(|expected| names.iter().any(|name| name == expected));
-    if !exact_names {
-        fail(
-            &mut diagnostics,
-            "PROTECTION_FUNCTION",
-            "Exact function-specific parameter-name set required",
-        );
-    }
-    let argument = |name: &str| {
-        parameters_list
-            .iter()
-            .find(|parameter| member(parameter, "name").and_then(text).as_deref() == Some(name))
-    };
-    let constant = argument("value").and_then(|parameter| member(parameter, "value"));
-    let string_recipe = matches!(
-        operation.as_str(),
-        "mask/partial" | "mask/fixed-length-redact" | "generalize/prefix-only"
-    );
-    if string_recipe {
-        for name in expected_parameters {
-            let family = if matches!(*name, "prefix" | "suffix" | "length") {
-                "integer"
-            } else {
-                "string"
-            };
-            let Some(parameter) = argument(name) else {
-                continue;
-            };
-            let reference = member(parameter, "field").unwrap_or(&Value::Null);
-            let Some((_, parameter_field)) = find_field(&closure, reference) else {
-                fail(
-                    &mut diagnostics,
-                    "PROTECTION_FUNCTION",
-                    "Exact qualified Field missing",
-                );
-                continue;
-            };
-            if !scalar_field(parameter_field) {
-                fail(
-                    &mut diagnostics,
-                    "PROTECTION_FUNCTION",
-                    "Explicit scalar-one Field with known value/nullability semantics required",
-                );
-            } else if member(parameter_field, "scalarType")
-                .and_then(text)
-                .as_deref()
-                != Some(family)
-            {
-                fail(
-                    &mut diagnostics,
-                    "PROTECTION_FUNCTION",
-                    &format!("Parameter {name} requires {family} domain"),
-                );
-            }
-        }
-    }
-    let count_value = |name: &str| -> Option<usize> {
-        let parameter = argument(name)?;
-        let field_ref = member(parameter, "field")?;
-        let (_, field) = find_field(&closure, field_ref)?;
-        if member(field, "scalarType").and_then(text).as_deref() != Some("integer") {
-            return Some(0);
-        }
-        let value = member(parameter, "value")?;
-        exact_count(value, name)
-    };
-    let mut prefix_count = None;
-    let mut suffix_count = None;
-    let mut output_length = None;
-    let mut padding = None;
-    if string_recipe {
-        if member(input_field, "scalarType").and_then(text).as_deref() != Some("string")
-            || member(output_field, "scalarType").and_then(text).as_deref() != Some("string")
-        {
-            fail(
-                &mut diagnostics,
-                "PROTECTION_FUNCTION",
-                "String reference function requires string input/output",
-            );
-        }
-        let unit = argument("unit")
-            .and_then(|parameter| member(parameter, "value"))
-            .and_then(string_value)
-            .and_then(|value| value.to_utf8().ok());
-        if unit.as_deref() != Some("unicode-scalar") {
-            fail(
-                &mut diagnostics,
-                "PROTECTION_FUNCTION",
-                "Explicit unicode-scalar unit required",
-            );
-        }
-        if operation == "mask/partial" {
-            prefix_count = count_value("prefix");
-            suffix_count = count_value("suffix");
-            if prefix_count.is_none() {
-                fail(
-                    &mut diagnostics,
-                    "PROTECTION_FUNCTION",
-                    "Count prefix outside0..4096",
-                );
-            }
-            if suffix_count.is_none() {
-                fail(
-                    &mut diagnostics,
-                    "PROTECTION_FUNCTION",
-                    "Count suffix outside0..4096",
-                );
-            }
-        } else {
-            output_length = count_value("length");
-            if output_length.is_none() {
-                fail(
-                    &mut diagnostics,
-                    "PROTECTION_FUNCTION",
-                    "Count length outside0..4096",
-                );
-            }
-        }
-        if operation != "generalize/prefix-only" {
-            let raw_padding = argument("padding")
-                .and_then(|parameter| member(parameter, "value"))
-                .and_then(string_value);
-            padding = raw_padding.and_then(unicode_scalars);
-            if padding.as_ref().is_none_or(|value| value.len() != 1) {
-                fail(
-                    &mut diagnostics,
-                    "PROTECTION_FUNCTION",
-                    "Padding must be exactly one Unicode scalar",
-                );
-            }
-        }
-    }
-    if has_errors(&diagnostics) {
-        return Ok(finish(
-            "refused",
-            &policy,
-            &catalog,
-            &closure,
-            &selection,
-            &input,
-            &value,
-            &input_domain,
-            &output_domain,
-            diagnostics,
-        ));
-    }
-
-    let engine = crate::security_parameters::core_engine()?;
-    let output_value = constant.unwrap_or(&Value::Null);
-    if !string_recipe {
-        if let Err(error) = bounded_literal(output_value, context) {
-            diagnostics.push(match error {
-                LiteralAdmissionError::FunctionBound(message) => literal_bound_diagnostic(message),
-                LiteralAdmissionError::Engine(error) => error_diagnostic(&error),
-            });
-            return Ok(finish(
-                "refused",
-                &policy,
-                &catalog,
-                &closure,
-                &selection,
-                &input,
-                &value,
-                &input_domain,
-                &output_domain,
-                diagnostics,
-            ));
-        }
-        if let Err(error) =
-            engine.check_schema_literal_public(output_document, output_field, output_value, context)
-        {
+    let recipe = match crate::security_catalog_recipe::run_catalog_recipe(
+        &closure,
+        transform,
+        evaluate.then_some(&input),
+        100_000,
+        100_000,
+        context,
+        || diagnostics.push(reference_warning()),
+    ) {
+        Ok(recipe) => recipe,
+        Err(error) if error.is_control_failure() => return Err(error),
+        Err(error) => {
             diagnostics.push(error_diagnostic(&error));
             return Ok(finish(
                 "refused",
@@ -963,230 +602,42 @@ pub fn evaluate_security_protection_function_candidate(
                 &selection,
                 &input,
                 &value,
-                &input_domain,
-                &output_domain,
+                input_ref,
+                output_ref,
                 diagnostics,
             ));
         }
-    }
-    diagnostics.push(reference_warning());
-    if !evaluate {
-        return Ok(finish(
-            "reference-ready",
-            &policy,
-            &catalog,
-            &closure,
-            &selection,
-            &input,
-            &value,
-            &input_domain,
-            &output_domain,
-            diagnostics,
-        ));
-    }
-    if let Err(error) = bounded_literal(&input, context) {
-        diagnostics.push(match error {
-            LiteralAdmissionError::FunctionBound(message) => literal_bound_diagnostic(message),
-            LiteralAdmissionError::Engine(error) => error_diagnostic(&error),
-        });
-        return Ok(finish(
-            "refused",
-            &policy,
-            &catalog,
-            &closure,
-            &selection,
-            &input,
-            &value,
-            &input_domain,
-            &output_domain,
-            diagnostics,
-        ));
-    }
-    if let Err(error) =
-        engine.check_schema_literal_public(input_document, input_field, &input, context)
-    {
-        diagnostics.push(error_diagnostic(&error));
-        return Ok(finish(
-            "refused",
-            &policy,
-            &catalog,
-            &closure,
-            &selection,
-            &input,
-            &value,
-            &input_domain,
-            &output_domain,
-            diagnostics,
-        ));
-    }
-    value = if operation == "mask/constant" {
-        output_value.clone()
-    } else if input == Value::Null {
-        Value::Null
-    } else if string_recipe {
-        let Some(input_text) = string_value(&input).and_then(unicode_scalars) else {
-            diagnostics.push(diagnostic(
-                "CORE_SCHEMA_PROPERTIES",
-                "",
-                "Unpaired Unicode surrogate",
-                "error",
-            ));
-            return Ok(finish(
-                "refused",
-                &policy,
-                &catalog,
-                &closure,
-                &selection,
-                &input,
-                &value,
-                &input_domain,
-                &output_domain,
-                diagnostics,
-            ));
-        };
-        let start: String;
-        let end: String;
-        let middle: usize;
-        if operation == "generalize/prefix-only" {
-            let count = output_length.unwrap_or(0);
-            start = input_text.iter().take(count).collect();
-            end = String::new();
-            middle = 0;
-        } else if operation == "mask/partial" {
-            let prefix = prefix_count.unwrap_or(0);
-            let suffix = suffix_count
-                .unwrap_or(0)
-                .min(input_text.len().saturating_sub(prefix));
-            start = input_text.iter().take(prefix).collect();
-            end = input_text
-                .iter()
-                .skip(input_text.len().saturating_sub(suffix))
-                .collect();
-            middle = input_text
-                .len()
-                .saturating_sub(prefix.min(input_text.len()) + suffix);
-        } else {
-            start = String::new();
-            end = String::new();
-            middle = output_length.unwrap_or(0);
-        }
-        let padding_text: String = padding
-            .as_ref()
-            .map(|items| items.iter().collect())
-            .unwrap_or_default();
-        let encoded = 13usize
-            .saturating_add(json_string_content_units(&start))
-            .saturating_add(json_string_content_units(&end))
-            .saturating_add(json_string_content_units(&padding_text).saturating_mul(middle));
-        if operation != "generalize/prefix-only" && encoded > 4096 {
-            diagnostics.push(literal_bound_diagnostic(
-                "resource-exhausted: string output exceeds4096 canonical UTF-16 units",
-            ));
-            return Ok(finish(
-                "refused",
-                &policy,
-                &catalog,
-                &closure,
-                &selection,
-                &input,
-                &value,
-                &input_domain,
-                &output_domain,
-                diagnostics,
-            ));
-        }
-        let mut output = String::with_capacity(encoded);
-        output.push_str(&start);
-        if operation != "generalize/prefix-only" {
-            for _ in 0..middle {
-                output.push_str(&padding_text);
-            }
-        }
-        output.push_str(&end);
-        Value::Object(vec![(
-            Utf16::from("string"),
-            Value::String(Utf16::from(output)),
-        )])
-    } else {
-        Value::Null
     };
-    if let Err(error) = bounded_literal(&value, context) {
-        diagnostics.push(match error {
-            LiteralAdmissionError::FunctionBound(message) => literal_bound_diagnostic(message),
-            LiteralAdmissionError::Engine(error) => error_diagnostic(&error),
-        });
-        return Ok(finish(
-            "refused",
-            &policy,
-            &catalog,
-            &closure,
-            &selection,
-            &input,
-            &Value::Null,
-            &input_domain,
-            &output_domain,
-            diagnostics,
-        ));
-    }
-    if let Err(error) =
-        engine.check_schema_literal_public(output_document, output_field, &value, context)
-    {
-        diagnostics.push(error_diagnostic(&error));
-        return Ok(finish(
-            "refused",
-            &policy,
-            &catalog,
-            &closure,
-            &selection,
-            &input,
-            &Value::Null,
-            &input_domain,
-            &output_domain,
-            diagnostics,
-        ));
-    }
-    Ok(finish(
-        "transformed",
+    value = member(&recipe, "value").cloned().unwrap_or(Value::Null);
+    let mut result = finish(
+        if evaluate {
+            "transformed"
+        } else {
+            "reference-ready"
+        },
         &policy,
         &catalog,
         &closure,
         &selection,
         &input,
         &value,
-        &input_domain,
-        &output_domain,
+        input_ref,
+        output_ref,
         diagnostics,
-    ))
+    );
+    if let Value::Object(fields) = &mut result {
+        if let Some((_, profile)) = fields
+            .iter_mut()
+            .find(|(name, _)| name.equals_str("valueProfile"))
+        {
+            *profile = member(&recipe, "valueProfile")
+                .cloned()
+                .unwrap_or(Value::Null);
+        }
+    }
+    Ok(result)
 }
 
 fn disposition_field(disposition: &Value) -> &Value {
     member(disposition, "field").unwrap_or(&Value::Null)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{LiteralAdmissionError, bounded_literal};
-    use crate::{Context, Utf16, Value};
-
-    #[test]
-    fn literal_walk_preserves_a_smaller_host_budget_failure() {
-        let mut host_control = |_amount| {
-            Err(crate::EngineError::new(
-                "HOST_LIMIT",
-                Utf16::default(),
-                "caller budget reached",
-            ))
-        };
-        let mut context = Context::ordinary().with_host_control(&mut host_control);
-        let error = bounded_literal(&Value::string_utf8("small"), &mut context).unwrap_err();
-        match error {
-            LiteralAdmissionError::Engine(error) => {
-                assert_eq!(error.code, "HOST_LIMIT");
-                assert_eq!(error.message.to_utf8().unwrap(), "caller budget reached");
-            }
-            LiteralAdmissionError::FunctionBound(message) => {
-                panic!("unexpected function bound: {message}")
-            }
-        }
-    }
 }

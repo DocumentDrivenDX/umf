@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Shared strict tagged UTF-16/binary64 transport codec.
 use std::collections::BTreeSet;
+use std::ops::Range;
 use std::sync::Arc;
 
 use umf_core::{copy_json, Context, EngineError, Limits, ResourceProfile, Utf16, Value};
@@ -11,7 +12,7 @@ enum Json {
     Number(serde_json::Number),
     String(String),
     Array(Vec<Json>),
-    Object(Vec<(String, Json)>),
+    Object(Vec<(String, Json)>, Range<usize>),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -31,6 +32,7 @@ enum ParseFrame {
         state: ParseState,
     },
     Object {
+        start: usize,
         fields: Vec<(String, Json)>,
         seen: BTreeSet<String>,
         pending: Option<String>,
@@ -39,10 +41,10 @@ enum ParseFrame {
 }
 
 impl ParseFrame {
-    fn close(self) -> Json {
+    fn close(self, end: usize) -> Json {
         match self {
             Self::Array { items, .. } => Json::Array(items),
-            Self::Object { fields, .. } => Json::Object(fields),
+            Self::Object { start, fields, .. } => Json::Object(fields, start..end),
         }
     }
 }
@@ -120,6 +122,7 @@ impl JsonParser<'_> {
                     ));
                 }
                 stack.push(ParseFrame::Object {
+                    start: self.offset - 1,
                     fields: Vec::new(),
                     seen: BTreeSet::new(),
                     pending: None,
@@ -237,7 +240,7 @@ fn parse_json_bounded(source: &[u8], ctx: &Context<'_>) -> Result<Json, EngineEr
                 if state == ParseState::FirstOrEnd && source.get(parser.offset) == Some(&b']') {
                     parser.offset += 1;
                     attach(
-                        stack.pop().expect("array frame").close(),
+                        stack.pop().expect("array frame").close(parser.offset),
                         &mut stack,
                         &mut root,
                     )?;
@@ -252,7 +255,7 @@ fn parse_json_bounded(source: &[u8], ctx: &Context<'_>) -> Result<Json, EngineEr
                 if state == ParseState::FirstKeyOrEnd && source.get(parser.offset) == Some(&b'}') {
                     parser.offset += 1;
                     attach(
-                        stack.pop().expect("object frame").close(),
+                        stack.pop().expect("object frame").close(parser.offset),
                         &mut stack,
                         &mut root,
                     )?;
@@ -303,7 +306,7 @@ fn parse_json_bounded(source: &[u8], ctx: &Context<'_>) -> Result<Json, EngineEr
                     Some(b']') => {
                         parser.offset += 1;
                         attach(
-                            stack.pop().expect("array frame").close(),
+                            stack.pop().expect("array frame").close(parser.offset),
                             &mut stack,
                             &mut root,
                         )?;
@@ -325,7 +328,7 @@ fn parse_json_bounded(source: &[u8], ctx: &Context<'_>) -> Result<Json, EngineEr
                     Some(b'}') => {
                         parser.offset += 1;
                         attach(
-                            stack.pop().expect("object frame").close(),
+                            stack.pop().expect("object frame").close(parser.offset),
                             &mut stack,
                             &mut root,
                         )?;
@@ -344,10 +347,22 @@ fn parse_json_bounded(source: &[u8], ctx: &Context<'_>) -> Result<Json, EngineEr
 }
 
 pub fn decode(wire_json: &str, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
+    decode_with_member_bytes(wire_json, None, ctx).map(|(value, _)| value)
+}
+
+/// Decode normally and also borrow the exact source bytes of a root member's
+/// tagged value. The whole request must be admitted before returning the bytes.
+#[doc(hidden)]
+pub fn decode_with_member_bytes<'a>(
+    wire_json: &'a str,
+    member: Option<&str>,
+    ctx: &mut Context<'_>,
+) -> Result<(Value, Option<&'a str>), EngineError> {
     preflight(wire_json.as_bytes(), ctx)?;
     let json = parse_json_bounded(wire_json.as_bytes(), ctx)?;
-    let value = decode_node(json, true)?;
-    copy_json(&value, ctx)
+    let mut span = None;
+    let value = decode_node(json, true, member.map(|key| (key, &mut span)))?;
+    Ok((copy_json(&value, ctx)?, span.map(|span| &wire_json[span])))
 }
 
 /// Admit a tagged host value whose numbers are opaque to the core document
@@ -356,7 +371,7 @@ pub fn decode(wire_json: &str, ctx: &mut Context<'_>) -> Result<Value, EngineErr
 pub fn decode_host_value(wire_json: &str, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     preflight(wire_json.as_bytes(), ctx)?;
     let json = parse_json_bounded(wire_json.as_bytes(), ctx)?;
-    let value = decode_node(json, false)?;
+    let value = decode_node(json, false, None)?;
     umf_core::value::copy_host_value(&value, ctx)
 }
 
@@ -585,7 +600,11 @@ impl JsonPointerPath {
     }
 }
 
-fn decode_node(node: Json, require_core_numbers: bool) -> Result<Value, EngineError> {
+fn decode_node(
+    node: Json,
+    require_core_numbers: bool,
+    mut root_member: Option<(&str, &mut Option<Range<usize>>)>,
+) -> Result<Value, EngineError> {
     enum Task {
         Visit(Json, JsonPointerPath),
         BuildArray(usize),
@@ -615,6 +634,8 @@ fn decode_node(node: Json, require_core_numbers: bool) -> Result<Value, EngineEr
                 values.push(Value::object(members, path.to_utf16())?);
             }
             Task::Visit(node, path) => {
+                // The first Visit task is the only one that can supply a span.
+                let mut selected_member = root_member.take();
                 let mut fields = as_object(node)?;
                 let kind = match remove_field(&mut fields, "kind")? {
                     Json::String(kind) => kind,
@@ -701,6 +722,13 @@ fn decode_node(node: Json, require_core_numbers: bool) -> Result<Value, EngineEr
                             let key =
                                 Arc::<[u16]>::from(read_units(remove_field(&mut fields, "key")?)?);
                             let value = remove_field(&mut fields, "value")?;
+                            if let (Some((target, span)), Json::Object(_, range)) =
+                                (&mut selected_member, &value)
+                            {
+                                if key.iter().copied().eq(target.encode_utf16()) {
+                                    **span = Some(range.clone());
+                                }
+                            }
                             ensure_empty(fields)?;
                             child_paths.push(path.child(Arc::clone(&key)));
                             keys.push(key);
@@ -724,7 +752,7 @@ fn decode_node(node: Json, require_core_numbers: bool) -> Result<Value, EngineEr
 
 fn as_object(value: Json) -> Result<Vec<(String, Json)>, EngineError> {
     match value {
-        Json::Object(fields) => Ok(fields),
+        Json::Object(fields, _) => Ok(fields),
         _ => Err(fail("WIRE_FORMAT", "Expected member object")),
     }
 }

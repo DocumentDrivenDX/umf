@@ -480,7 +480,24 @@ fn declarations_inner(doc: &Value, c: &mut Context<'_>) -> Result<Value, EngineE
 pub fn declarations(doc: &Value, c: &mut Context<'_>) -> Result<Value, EngineError> {
     let r = runtime(c)?;
     let report = crate::postgresql_sql_runtime::inspect_postgresql_sql(doc, c)?;
-    if get(&report, "valid") != Some(&Value::Bool(true)) {
+    // CONTRACT-015: invalid known AST fields and unrecognized parser or
+    // representation versions block observation. The version scan mirrors
+    // postgresql_authored_projection.rs: any POSTGRESQL_VERSION or
+    // POSTGRESQL_REPRESENTATION diagnostic from inspection blocks, so a tree
+    // whose parser version differs from the pinned backend (such as 180000
+    // against the engine 170004) cannot be observed.
+    let mut unavailable = !matches!(get(&report, "valid"), Some(Value::Bool(true)));
+    if let Some(Value::Array(diagnostics)) = get(&report, "diagnostics") {
+        for diagnostic in diagnostics {
+            if matches!(
+                get(diagnostic, "code").and_then(s),
+                Some(code) if code == &u("POSTGRESQL_VERSION") || code == &u("POSTGRESQL_REPRESENTATION")
+            ) {
+                unavailable = true;
+            }
+        }
+    }
+    if unavailable {
         return Ok(obj(vec![
             ("status", t("blocked")),
             ("complete", Value::Bool(false)),
@@ -493,6 +510,40 @@ pub fn declarations(doc: &Value, c: &mut Context<'_>) -> Result<Value, EngineErr
         ]));
     }
     validate_doc(doc, &r, c)?;
+    // CONTRACT-015: invalid known AST fields also block observation, reported
+    // as POSTGRESQL_DDL_AST errors over the retained inspection diagnostics;
+    // unknown native content stays preserved and uninterpreted.
+    let tree = tagged_plain(doc, c)?;
+    let ast = crate::postgresql_sql_runtime::validate_postgresql_ast(&tree, c)?;
+    if get(&ast, "valid") != Some(&Value::Bool(true)) {
+        let mut diagnostics = match get(&report, "diagnostics") {
+            Some(Value::Array(items)) => items.clone(),
+            _ => Vec::new(),
+        };
+        if let Some(Value::Array(errors)) = get(&ast, "errors") {
+            for error in errors {
+                diagnostics.push(obj(vec![
+                    ("code", t("POSTGRESQL_DDL_AST")),
+                    (
+                        "path",
+                        Value::String(text(error, "instancePath").cloned().unwrap_or_else(|| u(""))),
+                    ),
+                    ("severity", t("error")),
+                    (
+                        "message",
+                        Value::String(text(error, "message").cloned().unwrap_or_else(|| u(""))),
+                    ),
+                ]));
+            }
+        }
+        return Ok(obj(vec![
+            ("status", t("blocked")),
+            ("complete", Value::Bool(false)),
+            ("declarations", Value::Array(Vec::new())),
+            ("unhandled", Value::Array(Vec::new())),
+            ("diagnostics", Value::Array(diagnostics)),
+        ]));
+    }
     declarations_inner(doc, c)
 }
 pub fn prepare_parser_request(

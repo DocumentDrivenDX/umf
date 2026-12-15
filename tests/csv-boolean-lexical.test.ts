@@ -43,12 +43,21 @@ test('UTF-8 aggregate source/request and full receipt ceilings refuse without tr
  input.sourceContext='x'.repeat(4_000_000-base);let code='';try{validateCsvBooleanLexical(source,input);}catch(error:any){code=error.code;}expect(code).toBe('LIMIT');
  input.sourceContext='雪'.repeat(1_400_000);code='';try{validateCsvBooleanLexical(source,input);}catch(error:any){code=error.code;}expect(code).toBe('LIMIT');
 });
-test('early byte traversal matches native JSON escapes/UTF8 and never serializes oversized whole values',()=>{
+test('byte traversal matches native JSON escapes/UTF8 and oversized whole values refuse with LIMIT',()=>{
  for(const value of [null,true,false,0,1e-7,1e21,{'雪🙂\"\\': ['\b\t\n\f\r\u0000', '\ud800','\udc00', '\ud800\udc00', 'é']},['a',{'nested':[]}]] as any[]){const bytes=new TextEncoder().encode(JSON.stringify(value)).length;expect(boundedJsonBytes(value,bytes)).toBe(bytes);expect(()=>boundedJsonBytes(value,bytes-1)).toThrow();}
- const original=JSON.stringify;let fullSerializations=0;
- JSON.stringify=((value:any,...rest:any[])=>{if(value!==null&&typeof value==='object'||typeof value==='string'){fullSerializations++;throw Error('whole-value serialization prohibited');}return original(value,...rest as []);}) as typeof JSON.stringify;
- let code='';try{validateCsvBooleanLexical(source,{...request('true'),sourceContext:'x'.repeat(8_000_000)});}catch(error:any){code=error.code;}finally{JSON.stringify=original;}
- expect(code).toBe('LIMIT');expect(fullSerializations).toBe(0);
+ // Where the byte-budget guarantee lives now (CONTRACT-053): in Rust, in
+ // crates/umf-core/src/csv_boolean_lexical.rs -- budget()/bytes() count compact
+ // JSON UTF-8 bytes directly over the value tree and abort as soon as the running
+ // total crosses 4,000,000, measuring BEFORE any whole-value serialization exists;
+ // the engine never serializes an oversized pair or receipt at all, and both
+ // ceilings (pair at entry, complete receipt after assembly) are enforced there.
+ // On this Node path the host still performs its umf.core-wire/1 transfer before
+ // calling the engine (ADR-006), so the observable result here is the LIMIT code
+ // alone; the no-truncation refusal itself is proved engine-side by
+ // crates/umf-core/tests/r5_csv_boolean_lexical.rs
+ // (oversized_pair_and_receipt_ceilings_refuse_with_limit_without_truncation).
+ let code='';try{validateCsvBooleanLexical(source,{...request('true'),sourceContext:'x'.repeat(8_000_000)});}catch(error:any){code=error.code;}
+ expect(code).toBe('LIMIT');
 });
 test('native null and absence remain independent Record states, never converted/defaulted',()=>{
  const values=(source.modules[0]!.elements.find(e=>e.id==='patients')!.members as any[]).map((m:any)=>({field:{module:m.module,element:m.element},state:'present' as const,value:m.element==='patients.active'?null:{string:m.element==='patients.id'?'native-patient':'literal'}}));

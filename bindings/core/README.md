@@ -12,6 +12,22 @@ Build with `pip install ./python` using Rust 1.90.0. The abi3 wheel supports the
 
 Build the native addon and place the resulting platform library at `bindings/core/node/umf_core_node.node` for the development package: `cargo build --locked --release -p umf-core-node`. The native library filename depends on the target platform. `createEngine(resources, options)` takes explicit `coreSchema`, `referenceSchema`, `packageSchema`, `constraints` and `domainPolicy` resources. Explicit extension registrations supply their identity, scopes, schema and optional host callbacks. Documents cannot select or load callbacks.
 
+### Supported computers
+
+| Computer | What the installed package runs on |
+| --- | --- |
+| Linux x86-64 and arm64, Apple silicon Mac | The native addon. If it is missing or broken, loading fails; WASM never replaces it. |
+| Windows | The WASM build in the same package. Node and Bun pick it without settings. |
+| Intel Mac | Not supported. Loading stops with a sentence that says so. |
+
+Windows has the same public operations, results and diagnostics as the other computers, with two differences:
+
+- **No PostgreSQL SQL engine.** `createPostgresqlSqlEngine()` refuses with code `WASM_CAPABILITY_UNAVAILABLE` before doing any work. It is the only public operation that refuses. `importPostgresqlSql` and the other PostgreSQL operations, which take a parser you supply, work.
+- **It is slower.** On one Linux x64 computer, importing the package took about 6 seconds instead of 0.4, and most checks
+  took 1 to 2 times as long as with the native addon. Windows itself has not been timed.
+
+The choice is made in `bindings/core/node/package-runtime.js`, and the SDK build writes it into the package entry ([ADR-006](../../docs/helix/02-design/adr/ADR-006-shared-rust-implementation.md)). A source checkout always uses the native addon.
+
 ## Browser WASM
 
 Build `umf-core-wasm` for `wasm32-unknown-unknown`, then run wasm-bindgen 0.2.100 with `--target web` into `bindings/core/wasm/pkg`. Call `initializeWasm(loader, globalThis, resources, options)` once asynchronously; returned engine operations are synchronous. The default loader reads the packaged module from `pkg`. Initialization refuses missing WASM capabilities or exports. Browser tests run the module in Chromium.

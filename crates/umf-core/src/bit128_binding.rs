@@ -5,7 +5,7 @@ use crate::{
     engine::{Capabilities, Engine, ResourceSet, SemanticContext},
     error::{Diagnostic, EngineError, Severity, Validation},
     registry::Registry,
-    serialization::{read_json_value, Format},
+    serialization::{check_compact_json_text_limit, read_json_value, Format},
     value::{Utf16, Value},
 };
 
@@ -3361,7 +3361,9 @@ pub fn project_carrier_schema(
     if status != "blocked" {
         result.push((key("candidate"), candidate));
     }
-    Ok(Value::Object(result))
+    let result = Value::Object(result);
+    check_compact_json_text_limit(&result, ctx)?;
+    Ok(result)
 }
 
 pub fn recover_carrier_projection(
@@ -3446,7 +3448,8 @@ fn json_text(value: &Value) -> String {
 
 #[cfg(test)]
 mod utf16_render_tests {
-    use super::{json_text, Utf16, Value};
+    use super::{check_compact_json_text_limit, json_text, Context, Utf16, Value};
+    use crate::context::Limits;
 
     #[test]
     fn json_text_retains_isolated_surrogates_in_unknown_names_and_values() {
@@ -3455,6 +3458,41 @@ mod utf16_render_tests {
             Value::String(Utf16::new(vec![b'y' as u16, 0xdc00])),
         )]);
         assert_eq!(json_text(&value), r#"{"x\ud800":"y\udc00"}"#);
+    }
+
+    #[test]
+    fn projection_budget_counts_compact_json_utf16_across_retained_archives() {
+        let empty = r#"{"archiveA":"","archiveB":"","\ud800":["😀\"\\\n\u0001\udc00",1e-7,true,null]}"#;
+        let limit = Limits::ordinary().max_text_units;
+        let archive_a_len = limit / 2;
+        let archive_b_len = limit - archive_a_len - empty.encode_utf16().count();
+        let report = |extra| {
+            Value::Object(vec![
+                (
+                    Utf16::from("archiveA"),
+                    Value::String(Utf16::new(vec![u16::from(b'x'); archive_a_len])),
+                ),
+                (
+                    Utf16::from("archiveB"),
+                    Value::String(Utf16::new(vec![u16::from(b'x'); archive_b_len + extra])),
+                ),
+                (
+                    Utf16::new(vec![0xd800]),
+                    Value::Array(vec![
+                        Value::String(Utf16::new(vec![
+                            0xd83d, 0xde00, 0x22, 0x5c, 0x0a, 1, 0xdc00,
+                        ])),
+                        Value::Number(1e-7),
+                        Value::Bool(true),
+                        Value::Null,
+                    ]),
+                ),
+            ])
+        };
+        check_compact_json_text_limit(&report(0), &mut Context::ordinary()).unwrap();
+        let error =
+            check_compact_json_text_limit(&report(1), &mut Context::ordinary()).unwrap_err();
+        assert_eq!(error.code, "LIMIT");
     }
 }
 
@@ -5300,9 +5338,9 @@ pub fn project_model(
             ]),
         ));
     }
-    Ok(Value::Object(
-        fields.into_iter().map(|(k, v)| (key(k), v)).collect(),
-    ))
+    let result = object_value(fields);
+    check_compact_json_text_limit(&result, ctx)?;
+    Ok(result)
 }
 
 /// Recompute a model proposal from its retained UMF source and reject stale or

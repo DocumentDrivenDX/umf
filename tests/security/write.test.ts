@@ -2,6 +2,7 @@
 import {test,expect} from 'bun:test';
 import {evaluateSecurityWrite} from '../../src/index-node-v4';
 import {writeFixture} from './write-fixture';
+import {ref} from './fixture';
 const run=(f:ReturnType<typeof writeFixture>)=>evaluateSecurityWrite(f.policy,f.resolution,f.profile,{operation:'update',original:f.original,proposed:f.proposed}).decision;
 // @covers US-057-AC1
 test('writes require both states and exact field permission; admission has no effects',()=>{
@@ -30,6 +31,20 @@ test('incomplete states, mixed authority and changed authorization facts refuse'
     expect(run(f),mutation).toBe('indeterminate');
   }
 });
+// @covers US-057-AC7
+test('ownership grants cannot authorize an altered projection on a retained row',()=>{
+  const f=writeFixture();
+  for(const rule of f.policy.rules)rule.condition={op:'literal',value:true};
+  for(const state of [f.original,f.proposed]){
+    const coverage=state.cut.coverage.find(entry=>entry.type.elementId==='Ownership')!;
+    coverage.fields=coverage.fields.filter(field=>field.elementId!=='ownerId');
+  }
+  expect(run(f)).toBe('permit');
+  const owner=f.proposed.cut.facts.find(row=>row.type.elementId==='Ownership')!;
+  owner.fields=owner.fields.filter(entry=>entry.field.elementId!=='ownerId');
+  expect(run(f)).toBe('indeterminate');
+});
+
 // @covers US-057-AC1
 test('create and delete admit only their declared state shape',()=>{
   const f=writeFixture();
@@ -167,4 +182,25 @@ test('numeric ownership equivalence avoids special actions while actual changes 
   expect(run(f)).toBe('permit');
   f.proposed.cut.facts.find(fact=>fact.type.elementId==='Ownership')!.fields.find(field=>field.field.elementId==='ownerProject')!.value={integerToken:'200'};
   expect(run(f)).toBe('deny');writer.actions.push('change-owner');expect(run(f)).toBe('deny');writer.actions.push('change-policy');expect(run(f)).toBe('permit');
+});
+
+test('retained ownership rows distinguish null from explicit absence',()=>{
+  for(const [before,after] of [['null','null'],['absent','absent'],['value','null'],['null','absent']] as const){
+    const f=writeFixture();
+    for(const rule of f.policy.rules)rule.condition={op:'literal',value:true};
+    const field=ref('ownerNote'),elements=f.resolution.documents[0]!.document.modules[0]!.elements;
+    elements.find(e=>e.kind==='record'&&e.id==='Ownership')!.members!.push({module:'m',element:field.elementId});
+    elements.push({id:field.elementId,kind:'field',scalarType:'string',cardinality:'one',nullability:'absent-allowed',extensions:{}});
+    f.resolution.ontology.associations.find(a=>a.type.elementId==='Ownership')!.fields.push({ref:field,protection:'unprotected'});
+    for(const [state,kind] of [[f.original,before],[f.proposed,after]] as const){
+      const owner=state.cut.facts.find(row=>row.type.elementId==='Ownership')!;
+      state.cut.coverage.find(entry=>entry.type.elementId==='Ownership')!.fields.push(field);
+      if(kind==='absent')owner.absent.push(field);
+      else owner.fields.push({field,value:kind==='null'?null:{string:'project note'}});
+    }
+    const writer=f.policy.rules.find(rule=>rule.id==='writer')!;
+    writer.actions=writer.actions.filter(action=>action!=='change-owner');
+    expect(run(f),`${before} to ${after}`).toBe(before===after?'permit':'deny');
+    if(before!==after){writer.actions.push('change-owner');expect(run(f)).toBe('permit');}
+  }
 });

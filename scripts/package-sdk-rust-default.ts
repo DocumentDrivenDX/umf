@@ -13,6 +13,7 @@ import {assertSameSourceInventory} from './rust-migration/r8/source-inventory.mj
 import {copySourceSnapshotFile} from './rust-migration/r8/copy-source-snapshot';
 import {normalizeSdkDeclarations} from './sdk-declarations';
 import {sharedSdkBrowserWasm,writeLoaderContractRuntimeAssets} from './loader-contract-assets';
+import {writeNodeEntry} from './sdk-node-entry';
 
 const workspaceRoot=process.cwd();
 let root=workspaceRoot;
@@ -169,6 +170,7 @@ try{
   join(root,'.cargo/config.toml'),
   join(root,'scripts/package-sdk-rust-default.ts'),
   join(root,'scripts/sdk-declarations.ts'),
+  join(root,'scripts/sdk-node-entry.ts'),
   join(root,'scripts/build.ts'),
   join(root,'scripts/actions-plan-identity.ts'),
   join(root,'scripts/check-metamodel-self.ts'),
@@ -345,11 +347,12 @@ try{
  const wasmPlugin=sharedSdkBrowserWasm(source=>freshWasmImports.add(source));
  await buildNodeWasmRuntime(root,sagaWasm);
  const builds=[
-  await Bun.build({entrypoints:['src/index-node-v4.ts'],outdir:dist,naming:'umf-node.js',target:'node',format:'esm'}),
+  await Bun.build({entrypoints:['src/index-node-v4.ts'],outdir:dist,naming:'umf-node-native.js',target:'node',format:'esm'}),
   await Bun.build({entrypoints:['src/index-browser-v4.ts'],outdir:dist,naming:'umf-browser.js',target:'browser',format:'esm',plugins:[wasmPlugin]}),
  ];
  for(const build of builds)if(!build.success)throw new Error(build.logs.join('\n'));
  if(!freshWasmImports.has('browser-root')||!freshWasmImports.has('wasm-index'))throw new Error('Browser bundles did not consume the fresh wasm-bindgen glue through both direct root and WASM adapter imports');
+ await writeNodeEntry(dist,root);
  await checkCoreDistribution(dist);
 
  const compiled=[...await filesUnder(dist)].sort();
