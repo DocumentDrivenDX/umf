@@ -26,7 +26,9 @@ export interface LegacyTableMigrationOptions {
  reviewedChanges?:ReviewedChangeMarker[];
  validations?:{table:string;constraint:string;kind:'check'|'foreignKey'}[];
 }
-export type TableMigrationOptions=LegacyTableMigrationOptions|G04MigrationOptions;
+/** Changes only an installation's `toleratedFunctions` list: the exact names added and removed, ascending (CONTRACT-081). */
+export interface ToleratedFunctionsChangeOptions {version:'umf.table-migration-options/0.8';toleratedFunctions:{add:string[];remove:string[]}}
+export type TableMigrationOptions=LegacyTableMigrationOptions|G04MigrationOptions|ToleratedFunctionsChangeOptions;
 export interface MigrationReview {code:'SCOPED_BACKFILL'|'POLICY_CHANGE_REVIEW'|'IRREVERSIBLE_COLUMN_PURGE'|'IRREVERSIBLE_FIELD_CONVERSION';path:string;message:string}
 
 export type MigrationPhaseTransaction='required'|'forbidden';
@@ -72,7 +74,7 @@ export interface TableMigrationStep extends Omit<TableDeploymentStep,'transactio
 type LegacyPhaseOperation=Exclude<NonNullable<TableMigrationStep['phaseOperation']>,'capture-originals'|'convert-field'|'validate-conversion'>;
 export type LegacyTableMigrationStep=Omit<TableMigrationStep,'kind'|'phaseOperation'> & {kind:Exclude<TableMigrationStep['kind'],'conversion'>;phaseOperation?:LegacyPhaseOperation};
 export interface TableMigrationPlan extends TableMigrationRequest {
- version:'umf.table-migration/0.1'|'umf.table-migration/0.2'|'umf.table-migration/0.3'|'umf.table-migration/0.4'|'umf.table-migration/0.5'|'umf.table-migration/0.6'|'umf.table-migration/0.7';canonicalization:'RFC8785';
+ version:'umf.table-migration/0.1'|'umf.table-migration/0.2'|'umf.table-migration/0.3'|'umf.table-migration/0.4'|'umf.table-migration/0.5'|'umf.table-migration/0.6'|'umf.table-migration/0.7'|'umf.table-migration/0.8';canonicalization:'RFC8785';
  fromBundleDigest:string|null;toBundleDigest:string;steps:TableMigrationStep[];
  phases?:TableMigrationPhase[];executionProfile?:TableMigrationExecutionProfile;
  approvalProfile?:{version:'umf.table-migration-approval/0.1';relation:'umf_lifecycle_approvals';ownerOnly:true};
@@ -80,7 +82,7 @@ export interface TableMigrationPlan extends TableMigrationRequest {
  requiresApproval:true;nativeQualified:false;digest:string;review?:MigrationReview[];
 }
 export type TableMigrationResult={status:'compiled';plan:TableMigrationPlan;diagnostics:[]}|{status:'blocked';diagnostics:Diagnostic[]};
-type LegacyMigrationVersion=Exclude<TableMigrationPlan['version'],'umf.table-migration/0.7'>;
+type LegacyMigrationVersion=Exclude<TableMigrationPlan['version'],'umf.table-migration/0.7'|'umf.table-migration/0.8'>;
 export type LegacyTableMigrationPlan=Omit<TableMigrationPlan,'version'|'options'> & {version:LegacyMigrationVersion;options?:LegacyTableMigrationOptions};
 export type G04TableMigrationPlan=Omit<TableMigrationPlan,'version'|'options'> & {version:'umf.table-migration/0.7';options:G04MigrationOptions};
 export type LegacyTableMigrationResult={status:'compiled';plan:LegacyTableMigrationPlan;diagnostics:[]}|{status:'blocked';diagnostics:Diagnostic[]};

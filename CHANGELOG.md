@@ -4,6 +4,14 @@ Releases are cut by pushing a tag `umf-vX.Y.Z` (see AGENTS.md). Rust, SDK, `umf-
 `umf-access` share one version. The UMF document format version (currently 0.10.0) is separate.
 Earlier detail is in git history and on the GitHub Releases page.
 
+## Unreleased
+
+- The `toleratedFunctions` list of an existing installation can be changed with an explicit, approved migration
+  that does nothing else (`umf.table-migration-options/0.8`, `CONTRACT-081`). It names the exact functions added and
+  removed, proves each one as at install, and is recorded in the installation's history. Other migrations still
+  refuse a changed list. Upgrade every tool that verifies the installation first: 0.10.20 and earlier refuse a
+  history that contains such a change. (#231)
+
 ## [0.10.20] - 2026-12-15
 
 - Table deployment configuration accepts an explicit operator allow-list `toleratedFunctions`

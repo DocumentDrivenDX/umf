@@ -10,7 +10,7 @@ import re
 from typing import Any
 
 from .catalog import CatalogError
-from .ledger import _apply_table_migration, _inspect_table_history
+from .ledger import TOLERATED_CHANGE, _apply_table_migration, _inspect_table_history
 from .witness import _json_bytes
 
 _VERSION = "umf.prepared-table-migrations/2"
@@ -52,6 +52,25 @@ def _content_digest(value: object) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def _changes_only_tolerated_functions(plan: dict[str, Any]) -> bool:
+    """The compiler's rule for a 0.8 plan: one source, no effects, and the exact names added and removed."""
+    if plan["previous"] is None:
+        return False
+
+    def split(bundle: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+        rest = {key: item for key, item in bundle.items() if key not in ("configurationDigest", "bundleDigest")}
+        configuration = dict(rest["configuration"])
+        names = configuration.pop("toleratedFunctions", [])
+        return {**rest, "configuration": configuration}, names
+
+    (before, old), (after, new) = split(plan["previous"]), split(plan["next"])
+    return before == after and old != new and plan["steps"] == [] and plan["options"] == {
+        "version": "umf.table-migration-options/0.8",
+        "toleratedFunctions": {"add": [name for name in new if name not in old],
+                               "remove": [name for name in old if name not in new]},
+    }
+
+
 def _validate_chain(plans: object) -> None:
     if type(plans) is not list or not 1 <= len(plans) <= _MAX_PLANS:
         raise ValueError("migration plan count differs")
@@ -62,7 +81,7 @@ def _validate_chain(plans: object) -> None:
             raise ValueError("migration plan shape differs")
         next_bundle = plan["next"]
         if (
-            plan.get("version") != "umf.table-migration/0.1"
+            plan.get("version") not in ("umf.table-migration/0.1", TOLERATED_CHANGE)
             or plan["id"] in ids
             or not _digest(plan["digest"])
             or not _digest(plan["toBundleDigest"])
@@ -70,7 +89,8 @@ def _validate_chain(plans: object) -> None:
             or plan["fromBundleDigest"] != (previous["toBundleDigest"] if previous else None)
             or plan["predecessor"] != ({"id": previous["id"], "digest": previous["digest"]} if previous else None)
             or plan["previous"] != (previous["next"] if previous else None)
-            or (previous is not None and next_bundle["configuration"] != previous["next"]["configuration"])
+            or (not _changes_only_tolerated_functions(plan) if plan["version"] == TOLERATED_CHANGE
+                else previous is not None and next_bundle["configuration"] != previous["next"]["configuration"])
         ):
             raise ValueError("migration artifact chain differs")
         bundle_body = {key: item for key, item in next_bundle.items() if key != "bundleDigest"}
