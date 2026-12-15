@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use umf_core::{
-    avro_document::{import_schema, inspect_avro_document},
+    avro_document::{import_schema, inspect_avro_document, AvroDependencySource},
     Context, Utf16, Value,
 };
 
@@ -63,4 +63,43 @@ fn admitted_non_avro_document_has_no_native_report_or_payload_path() {
     assert!(report.admission.valid, "{:?}", report.admission.diagnostics);
     assert!(report.native_inspection.is_none());
     assert!(report.payload_path.is_none());
+}
+
+/// A default-conformance finding inside an ordered dependency must address the
+/// dependency tree with RFC 6901 segments (`/dependencies/0/root/...`), never a
+/// concatenated `/dependencies0/root` shape.
+#[test]
+fn dependency_default_finding_points_at_the_dependency_root() {
+    let dependency_json = r#"{"type":"record","name":"Dep","fields":[{"name":"id","type":"int","default":"bad"}]}"#;
+    let root_json = r#""Dep""#;
+    let id = Utf16::from("root");
+    let dependency_id = Utf16::from("dep.avsc");
+    let document = import_schema(
+        &id,
+        &root_json.encode_utf16().collect::<Vec<_>>(),
+        &[AvroDependencySource {
+            id: &dependency_id,
+            schema_json: &dependency_json.encode_utf16().collect::<Vec<_>>(),
+        }],
+        &mut Context::ordinary(),
+    )
+    .unwrap();
+    let report = inspect_avro_document(&document, &mut Context::ordinary()).unwrap();
+    let limits: Vec<String> = report
+        .admission
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.code.to_utf8().unwrap() == "AVRO_VALIDATOR_LIMIT")
+        .map(|diagnostic| diagnostic.path.to_utf8().unwrap())
+        .collect();
+    assert!(
+        limits
+            .iter()
+            .any(|path| path.contains("/dependencies/0/root/fields/0/default")),
+        "{limits:?}"
+    );
+    assert!(
+        !limits.iter().any(|path| path.contains("/dependencies0")),
+        "{limits:?}"
+    );
 }
