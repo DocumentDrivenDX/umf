@@ -44,7 +44,7 @@ EXISTS(SELECT FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid
 EXISTS(SELECT FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
  WHERE n.nspname!~'^pg_' AND n.nspname<>'information_schema'
  AND pg_catalog.has_function_privilege(%s::pg_catalog.oid,p.oid,'EXECUTE')
- AND NOT ({tolerable})) OR
+ AND ({tolerable}) IS NOT TRUE) OR
 EXISTS(SELECT FROM pg_catalog.pg_foreign_server s WHERE pg_catalog.has_server_privilege(%s::pg_catalog.oid,s.oid,'USAGE')) OR
 EXISTS(SELECT FROM pg_catalog.pg_foreign_data_wrapper f WHERE pg_catalog.has_foreign_data_wrapper_privilege(%s::pg_catalog.oid,f.oid,'USAGE')) OR
 EXISTS(SELECT FROM pg_catalog.pg_largeobject_metadata l WHERE pg_catalog.has_largeobject_privilege(%s::pg_catalog.oid,l.oid,'SELECT,UPDATE'))"""
@@ -63,6 +63,8 @@ EXISTS(SELECT FROM pg_catalog.pg_largeobject_metadata l WHERE pg_catalog.has_lar
 #   * PUBLIC holds EXECUTE, and no ACL entry other than PUBLIC reaches a
 #     configured role, directly or through any role membership;
 #   * no configured role owns it or is a member of its owner.
+# `_EXTERNAL` exempts only `IS TRUE`, so an unknown answer (no plpgsql language row)
+# still counts as external authority.
 # What it does not pin: the body, and which role outside the configured roles
 # owns it. CONTRACT-081 states that the operator trusts those.
 # Names are compared with `regprocedure::text`, which omits the schema of a
