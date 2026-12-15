@@ -472,8 +472,15 @@ impl YamlBuilder for NativeYamlBuilder {
         if let Some(number) = native_yaml_integer_profile(raw, self.yaml_11) {
             return Ok(Node::Number(number));
         }
-        if native_yaml_float(raw) {
-            let number = normalize_native_yaml_float(raw).ok_or_else(|| {
+        if native_yaml_float_profile(raw, self.yaml_11) {
+            let cleaned;
+            let candidate = if self.yaml_11 && raw.contains('_') {
+                cleaned = raw.replace('_', "");
+                &cleaned
+            } else {
+                raw
+            };
+            let number = normalize_native_yaml_float(candidate).ok_or_else(|| {
                 fail("NATIVE_YAML_NUMBER", "Unsupported exact numeric spelling")
             })?;
             return Ok(Node::Number(number));
@@ -630,6 +637,20 @@ fn native_yaml_float(raw: &str) -> bool {
             && native_yaml_float_mantissa(mantissa, true);
     }
     native_yaml_float_mantissa(body, false)
+}
+
+fn native_yaml_float_profile(raw: &str, yaml_11: bool) -> bool {
+    if yaml_11 && raw.contains('_') {
+        let digits = raw.strip_prefix('+').or_else(|| raw.strip_prefix('-')).unwrap_or(raw);
+        // YAML 1.1 decimal separators; quoted scalars and YAML 1.2 stay strings.
+        // Leave other unsupported numeric spellings uninterpreted, never round.
+        if digits.as_bytes().first().is_some_and(|b| matches!(b, b'1'..=b'9'))
+            && digits.bytes().all(|b| b.is_ascii_digit() || b == b'_' || b == b'.' || b == b'e' || b == b'E') {
+            return native_yaml_float(&raw.replace('_', ""));
+        }
+        return false;
+    }
+    native_yaml_float(raw)
 }
 
 fn native_yaml_float_mantissa(body: &str, exponent: bool) -> bool {

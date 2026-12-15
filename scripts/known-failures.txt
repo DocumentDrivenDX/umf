@@ -34,16 +34,12 @@ tests/core/deep-json-equality.test.ts
 tests/core/javascript-numeric.test.ts
 # [admission-throws] validateDocument throws AdmissionError 'JSON nesting exceeds the admission limit' where a diagnostic result is expected
 tests/core/key-ideals.test.ts
-# US-024-AC4: explicit YAML 1.1 preserves underscored boundari: expected "{"max":9223372036854775807,"min":-922337203685477, got "{"max":"9_223_372_036_854_775_807","min":"-9_223_ @ expect(renderTree(parseNativeYaml(text,{version:'1
-tests/core/native-json.test.ts
 # single exclusive bounds reject integer and decimal domain ex: expected false, got true @ expect(validateDocument(invalid).valid).toBe(false);
 tests/core/schema-properties-review.test.ts
 # CONTRACT-001 malformed queries and unresolved core sources f: assertion fails @ rn ['Customer'];}};expect(()=>selectCoreElements(mixed,query as any)).toThrow('accessors');expect(in
 tests/core/selection.test.ts
 # early byte traversal matches native JSON escapes/UTF8 and ne: expected "LIMIT", got undefined @ expect(code).toBe('LIMIT');expect(fullSeria
 tests/csv-boolean-lexical.test.ts
-# : placement, reference, field, aggregation, encoding, filter: DASHBOARD_REFERENCE
-tests/dashboard/profile.test.ts
 # Spark Delta 4 target binding is typed and original property : assertion fails @ relation',relation:['local','schema','bad'],location:'/tmp/bad'})).toThrow();
 tests/delta/ddl.test.ts
 # [limits] US-018-AC9: inspection bounds leave uninspected source intac: UmfCoreError: JSON structural value limit exceeded
