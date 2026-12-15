@@ -658,11 +658,12 @@ fn token_within_exact_js_range(token: &str) -> bool {
 }
 
 /// Scan retained native trees for semantics the bounded host profile retains
-/// but cannot interpret: exact integer tokens beyond the JavaScript range and
-/// union-typed field defaults (an Avro 1.12 allowance the predecessor validator
-/// could not compile). Both stay exact in the native tree; reporting them keeps
-/// SDK-level completeness honest so conservative edits refuse uninterpreted
-/// input instead of silently discarding meaning.
+/// but cannot interpret: exact integer tokens beyond the JavaScript range.
+/// They stay exact in the native tree; reporting them keeps SDK-level
+/// completeness honest so conservative edits refuse uninterpreted input
+/// instead of silently discarding meaning. Field-default conformance is owned
+/// by the admitted semantic validator, which reports every default the avsc
+/// 5.7.9 profile cannot compile as `AVRO_VALIDATOR_LIMIT` (CONTRACT-007).
 fn scan_native_interpretation(
     node: &NativeJsonNode,
     path: &Utf16,
@@ -683,19 +684,6 @@ fn scan_native_interpretation(
             }
         }
         NativeJsonNode::Object(members) => {
-            // A field object whose type is a union and which carries a default
-            // uses an Avro 1.12 rule the bounded validator profile cannot compile.
-            if matches!(node_member(node, "type"), Some(NativeJsonNode::Array(_)))
-                && node_member(node, "default").is_some()
-            {
-                metadata_warning(
-                    diagnostics,
-                    "AVRO_VALIDATOR_LIMIT",
-                    path.clone(),
-                    "Union-typed field default exceeds the bounded validator profile; retained exactly",
-                    ctx,
-                )?;
-            }
             for (key, value) in members {
                 ctx.charge_text(key.len(), path.clone())?;
                 let location = append_path(path, &pointer_segment(key, ctx)?, ctx)?;
@@ -737,10 +725,12 @@ fn inspect_native_interpretation(
 /// complete when every present semantic is interpreted or explicitly retained
 /// within the bounded profile. Profile-scope notices and retained scalar
 /// defaults describe declared scope rather than loss; every other finding
-/// blocks completeness (CONTRACT-007 admission clause).
+/// blocks completeness (CONTRACT-007 admission clause), including any
+/// default-conformance limit reported during admission.
 fn sdk_inspection(document: &Value, ctx: &mut Context<'_>) -> Result<Validation, EngineError> {
     let inspection = avro_document::inspect_avro_document(document, ctx)?;
     let mut validation = merge_inspection(inspection);
+    augment_compiler_failures(&mut validation);
     if validation.valid {
         validation.diagnostics.extend(inspect_document_representation(document, ctx)?);
         validation
@@ -753,6 +743,36 @@ fn sdk_inspection(document: &Value, ctx: &mut Context<'_>) -> Result<Validation,
                 || diagnostic.code == Utf16::from("AVRO_DEFAULT_UNINSPECTED")
         });
     Ok(validation)
+}
+
+/// Structural failures the avsc 5.7.9 compiler class refuses — unresolved
+/// named references in the supplied order and duplicate native declarations —
+/// are additionally reported as `AVRO_VALIDATOR_LIMIT`, the code CONTRACT-007
+/// reserves for validator compilation failures. The bounded profile never runs
+/// avsc itself, so the notice states the retention fact rather than claiming a
+/// compiler ran.
+fn augment_compiler_failures(validation: &mut Validation) {
+    let triggers: Vec<Diagnostic> = validation
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| {
+            diagnostic.code == Utf16::from("AVRO_UNRESOLVED_NAME")
+                || diagnostic.code == Utf16::from("AVRO_DUPLICATE_NAME")
+        })
+        .cloned()
+        .collect();
+    for trigger in triggers {
+        validation.diagnostics.push(Diagnostic {
+            code: Utf16::from("AVRO_VALIDATOR_LIMIT"),
+            path: trigger.path,
+            python_source_path: false,
+            message: Utf16::from(
+                "Native schema could not be interpreted by the bounded validation profile; retained exactly",
+            ),
+            severity: Severity::Warning,
+            python_text_origin: None,
+        });
+    }
 }
 
 fn execute(request_value: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
@@ -785,6 +805,11 @@ fn execute(request_value: &Value, ctx: &mut Context<'_>) -> Result<Value, Engine
             let dependencies = parse_tree_dependencies(field(payload, "dependencies"), ctx)?;
             let validation = inspect_trees(&root, &dependencies, ctx)?;
             let mut diagnostics = inspect_payload_representation(payload, ctx)?;
+            // The registry validator shares the admitted semantic checks so
+            // every surface reports the same non-conforming field defaults.
+            diagnostics.extend(umf_core::avro_document::default_conformance_diagnostics(
+                payload, &[], ctx,
+            )?);
             inspect_schema_metadata(root.root(), &Utf16::from("/root"), &mut diagnostics, ctx)?;
             for (index, (_, tree)) in dependencies.iter().enumerate() {
                 let index = Utf16::from(index.to_string());
