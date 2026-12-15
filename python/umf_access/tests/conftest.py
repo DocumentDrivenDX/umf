@@ -41,6 +41,7 @@ NEEDS_LOCAL_POSTGRES_OR_BUN = [
     "test_join_refinement.py",
     "test_generation_authority_physical_binding.py",
     "test_tolerated_functions_native.py",
+    "test_tolerated_change_native.py",
 ]
 
 collect_ignore = NEEDS_GENERATED_CLIENT_OR_WEFT + NEEDS_LOCAL_POSTGRES_OR_BUN

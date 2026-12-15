@@ -133,3 +133,49 @@ def test_recomputed_digest_matches_a_frozen_compiler_plan():
     assert _content_digest({key: item for key, item in plan.items() if key != "digest"}) == plan["digest"]
     bundle = plan["next"]
     assert _content_digest({key: item for key, item in bundle.items() if key != "bundleDigest"}) == bundle["bundleDigest"]
+
+
+def _chain(*, configuration, version="umf.table-migration/0.8", options=None, steps=()):
+    """An artifact whose second plan moves from one tolerated name to another, with every digest recomputed."""
+    body = json.loads(artifact(next={"canonicalization": "RFC8785", "source": "one", "configuration": {
+        "ownerRole": "owner", "toleratedFunctions": ["public.a()"]}}))
+    first = body["plans"][0]
+    bundle = {"canonicalization": "RFC8785", "source": "one", "configuration": configuration}
+    bundle["bundleDigest"] = _pin(bundle)
+    second = {
+        "id": "second", "version": version, "canonicalization": "RFC8785",
+        "previous": first["next"], "next": bundle,
+        "predecessor": {"id": first["id"], "digest": first["digest"]},
+        "fromBundleDigest": first["toBundleDigest"], "toBundleDigest": bundle["bundleDigest"],
+        "seedExecution": "none", "steps": list(steps),
+        "options": options or {"version": "umf.table-migration-options/0.8",
+                               "toleratedFunctions": {"add": ["public.b()"], "remove": ["public.a()"]}},
+    }
+    second["digest"] = _pin(second)
+    body["plans"].append(second)
+    return json.dumps(body).encode(), second["digest"]
+
+
+OTHER_LIST = {"ownerRole": "owner", "toleratedFunctions": ["public.b()"]}
+
+
+def _describe(payload, approved):
+    return describe_prepared_table_migration(
+        payload, trusted_artifact_digest=hashlib.sha256(payload).hexdigest(), approved_digest=approved)
+
+
+def test_a_prepared_chain_accepts_an_explicit_tolerated_function_change():
+    assert _describe(*_chain(configuration=OTHER_LIST))["migrationId"] == "second"
+
+
+@pytest.mark.parametrize("changes", [
+    {"version": "umf.table-migration/0.1"},
+    {"configuration": {**OTHER_LIST, "ownerRole": "another"}},
+    {"configuration": {"ownerRole": "owner", "toleratedFunctions": ["public.a()"]}},
+    {"configuration": {"ownerRole": "owner", "toleratedFunctions": ["public.b()", "public.c()"]}},
+    {"options": {"version": "umf.table-migration-options/0.8", "toleratedFunctions": {"add": ["public.b()"], "remove": []}}},
+    {"steps": [{"kind": "index", "transaction": "required", "sql": "test statement"}]},
+], ids=["ordinary-plan", "another-role", "unchanged", "undeclared-name", "undeclared-removal", "with-effects"])
+def test_a_prepared_chain_refuses_any_other_configuration_change(changes):
+    with pytest.raises(CatalogError, match="migration-artifact-refused"):
+        _describe(*_chain(**{"configuration": OTHER_LIST, **changes}))

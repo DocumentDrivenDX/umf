@@ -110,6 +110,19 @@ discovery function above to author review markers, then compile the request.
 predecessors and the final source. A trusted file manifest can bind original file
 bytes; a rehashed plan alone does not provide host authority.
 
+To change the `toleratedFunctions` list of an existing installation, compile a
+migration that changes nothing else. `next` is the installed source compiled with
+the new list, and the options name the exact difference:
+
+```json
+{"version": "umf.table-migration-options/0.8",
+ "toleratedFunctions": {"add": ["public.new_platform_helper()"], "remove": []}}
+```
+
+Review the names, then apply with `umf-table apply --plan ... --approved-digest ...
+--expected-head ...`. Later upgrades use the new configuration. CONTRACT-081
+("Changing the tolerated list of an installation") has the rules and limits.
+
 `umf-table apply` preserves the recorded v0.1/v0.2 runner routes. For v0.3
 plans, first record a durable host approval, then apply using that exact receipt:
 
