@@ -410,7 +410,7 @@ jobs:
         run: |
           chmod +x "$UMF_NATIVE_PREBUILT_DIR/umf"
           python -m pip install --upgrade pip
-          python -m pip install pytest pytest-xdist 'ruff==0.17.1' packaging 'hatchling>=1.27,<2' 'psycopg[binary]' 'cryptography==50.0.2'
+          python -m pip install pytest pytest-xdist 'ruff==0.17.1' packaging 'hatchling>=1.27,<2' 'psycopg[binary]' 'cryptography==50.0.2' 'jsonschema==4.26.0'
           python -m pip install ./python ./python/umf_codegen ./python/umf_access
           python -m pip install --no-deps ./python/umf_access_generated_executor
       - name: Prepared migration applies and replays on PostgreSQL 18
@@ -437,6 +437,16 @@ jobs:
       - run: ruff check --select E9,F63,F7,F82 python  # real errors only (syntax, undefined names); style rules are not gated
       # xdist, one worker per file: the serial run took 13-15 minutes.
       - run: python -m pytest -q -p no:cacheprovider -n 4 --dist loadfile python/tests python/umf_codegen/tests python/umf_access/tests tools/tests
+      # The run above covers the D1 target on SQLite. This repeats it on the D1 that Wrangler runs locally,
+      # which adds internal tables of its own. It needs no Cloudflare account.
+      - name: D1 target on local D1
+        if: matrix.python == '3.11'
+        env:
+          UMF_D1_WRANGLER: ${{ runner.temp }}/wrangler
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          npm install --prefix "$UMF_D1_WRANGLER" --no-audit --no-fund wrangler@4.175.0
+          python -m pytest -q -p no:cacheprovider python/umf_access/tests/test_d1_*.py
       # The generated-access executor package (formerly its own workflow); stdlib only.
       - working-directory: python/umf_access_generated_executor
         run: PYTHONPATH=src python -m unittest discover -s tests

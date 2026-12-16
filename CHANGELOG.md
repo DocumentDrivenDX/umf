@@ -6,6 +6,16 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Build artifacts for Cloudflare D1 from a UMF source (`CONTRACT-081`). `umf-prepare-d1`, `umf-prepare-d1-writes`
+  and `umf-prepare-d1-migration` issue `umf.d1-read/1`, `umf.d1-write/1` and `umf.d1-migration/1`, and
+  `umf_access.d1` installs, inspects and migrates a database without a compiler. The target covers a small subset:
+  required string, Boolean and Decimal(8,2) Fields, one string Key, one owner Field, and ownership that the
+  application enforces. Anything else is refused when the artifact is built.
+- D1 migrations that rename or change columns accept the internal `_cf_` tables that D1 adds itself, such as
+  `_cf_METADATA`. Artifacts from pre-release builds accept only `_cf_KV` and fail on such a database; prepare the
+  migration again. Read and write artifacts are unchanged. Tested on SQLite and on Wrangler's local D1, not on
+  managed D1.
+
 ## [0.10.21] - 2026-12-15
 
 - Table deployment configuration accepts an operator list `toleratedGrantees` (`CONTRACT-081`): exact names of
