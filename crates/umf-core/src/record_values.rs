@@ -281,11 +281,16 @@ fn admit_record_source(
 /// [`PreparedCoreRecordValues::evaluate`] matches
 /// [`validate_core_record_values`] minus the embedded `source` key: same keys
 /// in the same order, same values, and identical errors (`code`, `path`,
-/// `message`) for every record that does not hit a structural limit. The one
-/// allowed difference is the structural-limit case: the public API validates
-/// the result with the embedded source, while `evaluate` validates the body
-/// only, so a record whose body plus source exceeds `max_values` is refused by
-/// the public API and accepted here.
+/// `message`). Identity and values cross the same owned-tree admission as the
+/// public API's input copies, so refusals such as duplicate keys, non-core
+/// numbers and tree limits match exactly. One difference is intentional and
+/// pinned by tests rather than closed: the public API validates the finished
+/// result together with the embedded source, while `evaluate` validates only
+/// the body, so a deeply nested source (the frozen `depthCase`, refused at
+/// `/source/x-deep` past `max_depth`) or a body plus source exceeding
+/// `max_values` is refused by the public API and accepted here. Bulk callers
+/// that must mirror the public refusal apply their own limit check to the
+/// returned body.
 pub struct PreparedCoreRecordValues {
     source: Value,
     document_validation: Validation,
@@ -308,7 +313,10 @@ impl PreparedCoreRecordValues {
     }
 
     /// Evaluate one record: no document validation, no source copy, no receipt.
-    /// The caller supplies one `Context` per thread; `&self` is shared.
+    /// Identity and values are admitted with `validate_json`, which shares
+    /// `copy_json`'s accounting, precedence and errors, so refusals such as
+    /// duplicate keys or non-core numbers match the public API exactly. The
+    /// caller supplies one `Context` per thread; `&self` is shared.
     pub fn evaluate(
         &self,
         engine: &Engine,
@@ -316,6 +324,8 @@ impl PreparedCoreRecordValues {
         values: &Value,
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
+        validate_json(identity, ctx)?;
+        validate_json(values, ctx)?;
         let body = evaluate_core_record_values_body(
             engine,
             &self.source,
