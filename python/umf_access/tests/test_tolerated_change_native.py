@@ -24,6 +24,9 @@ from psycopg import sql
 from umf_access.build.migrations import prepare_table_migrations
 from umf_access.lifecycle import (
     CatalogError,
+    MigrationRequest,
+    PsycopgMigrationHost,
+    apply_migration_on_host,
     apply_prepared_table_migration,
     apply_table_migration,
     inspect_prepared_table_history,
@@ -253,6 +256,35 @@ def test_the_prepared_runtime_applies_the_same_change(blocked):
     history = blocked.run(lambda: inspect_prepared_table_history(
         blocked.db, payload, trusted_artifact_digest=pin, expected_head=result["headDigest"], person_roles=()))
     assert history["generation"] == 2
+
+
+def test_the_change_is_refused_after_a_durable_approval(installed):
+    """An installation whose head records a durable host approval needs a successor that does too (CONTRACT-081)."""
+    db = installed.db
+    plan = installed.plan(installed.bundle(LAKEBASE, revised=True), {
+        "version": "umf.table-migration-options/0.3", "backfills": [], "concurrentIndexes": [],
+        "reviewedChanges": [], "validations": []})
+    assert plan["version"] == "umf.table-migration/0.3"
+    file_digest, terms = "1" * 64, {"qualification_profile": "fabricated-v1", "evidence_digest": "2" * 64}
+    db.execute(sql.SQL("SET ROLE {}").format(sql.Identifier(installed.cfg["ownerRole"])))
+    db.execute("SET search_path=pg_catalog")
+    host = PsycopgMigrationHost(db, person_roles=(), target_profile="local-postgresql18", installation_id="fabricated")
+    receipt = host.record_approval(MigrationRequest(plan, installed.head, file_digest), decision="approved", **terms)
+    result = apply_migration_on_host(host, plan, expected_head=installed.head, file_digest=file_digest,
+                                     approval_id=receipt.receipt_id, **terms)
+    db.execute("RESET ROLE")
+    db.execute("RESET search_path")
+    assert result["status"] == "committed"
+    installed.plans.append(plan)
+    installed.head = result["headDigest"]
+    assert installed.inspect()["generation"] == 2
+
+    db.execute(CREATE_HELPER)
+    db.execute(OWN_HELPER)
+    change = installed.plan(installed.bundle(LONGER, revised=True), _change(add=[HELPER]))
+    assert installed.apply(change) == "catalog-mismatch"
+    db.execute(DROP_HELPER)
+    assert installed.inspect()["generation"] == 2  # nothing was recorded
 
 
 def test_the_public_cli_changes_the_list(world, blocked, cli_database, tmp_path):  # noqa: F811

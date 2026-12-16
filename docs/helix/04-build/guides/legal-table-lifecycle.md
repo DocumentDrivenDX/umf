@@ -126,6 +126,21 @@ keeps whatever the platform granted it, including write, and application roles c
 call every accepted function of a tolerated extension. Read CONTRACT-081 ("Tolerated
 platform grantees" and "Tolerated extensions") before listing one.
 
+With the lists in place, a check can still refuse because a configured role, a
+`--person-role` or the principal of a correspondence probe owns something they
+accept, or is a member of its owner:
+
+| Refusal | Likely ownership cause | Remedy |
+| --- | --- | --- |
+| `tolerated-extension-invalid` | It owns the listed extension. | Create the extension as an identity that is never passed as a checked person or batch principal, such as the login that runs the install, and make no checked identity a member of it. |
+| `external-authority-present` | It owns a function of the listed extension. | Revoke its membership in the platform role that owns the extension's functions. |
+| `tolerated-function-invalid` | It owns a function in `toleratedFunctions`. | Revoke its membership in the platform role that owns the trigger functions. |
+
+Create the extension before `SET ROLE` to the owner role, because the owner role may
+not own it either. These codes have other causes too: an extension that is not
+installed, an unlisted function that `PUBLIC` can execute, or a listed function that
+does not exist. CONTRACT-081 ("Ownership refusals and their remedy") has the details.
+
 To change the `toleratedFunctions`, `toleratedGrantees` or `toleratedExtensions` list
 of an existing installation, compile a
 migration that changes nothing else. `next` is the installed source compiled with
