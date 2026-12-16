@@ -27,6 +27,7 @@ from umf_access.build.migrations import prepare_table_migrations
 from umf_access.lifecycle import (
     apply_prepared_table_migration,
     inspect_prepared_table_history,
+    inspect_table_history,
     prepare_table_correspondence,
     read_table_head,
 )
@@ -150,6 +151,59 @@ def test_platform_roles_and_an_extension_are_listed_together(platform):
     platform.advance(platform.plan(platform.bundle(ROLES, toleratedExtensions=["pg_trgm"])))
     platform.advance(platform.plan(platform.bundle(ROLES, toleratedExtensions=["pg_trgm"], revised=True)))
     assert platform.inspect()["generation"] == 2
+
+
+def test_the_installing_login_may_own_the_listed_extension(platform, cli_database, tmp_path):  # noqa: F811
+    """The measured platform state: the login creates a trusted extension, so it owns the extension
+    while a platform administrator owns the functions. The login is a member of the owner role."""
+    login, trigger_owner, people = "plat_provisioner", "plat_trigger_owner", {"person": PERSON, "batch": "plat_test_batch"}
+    db = platform.db
+    for role, options in ((login, "LOGIN CREATEROLE CREATEDB"), (trigger_owner, "NOLOGIN SUPERUSER"), (people["batch"], "LOGIN")):
+        db.execute(f"CREATE ROLE {role} {options}")
+    platform.named(f"GRANT {{ownerRole}}, {{personRole}}, {{batchRole}} TO {login} WITH INHERIT TRUE, SET TRUE")
+    platform.named(f"GRANT {SUPER} TO {login}")  # the login may also belong to a listed role
+    platform.named(f"GRANT {{personRole}} TO {PERSON}")
+    platform.named(f"GRANT {{batchRole}} TO {people['batch']}")
+    db.execute(f"ALTER FUNCTION {FUNCTION} OWNER TO {trigger_owner}")
+    db.execute(f"GRANT CREATE ON DATABASE {db.info.dbname} TO {login}")
+    db.execute(f"GRANT CREATE ON SCHEMA public TO {login}")
+
+    dsn = psycopg.conninfo.make_conninfo(cli_database, user=login)
+    with psycopg.connect(dsn, autocommit=True) as session:
+        session.execute("CREATE EXTENSION pg_trgm WITH SCHEMA public VERSION '1.3'")
+        owners = session.execute(
+            "SELECT DISTINCT e.extowner::regrole::text, p.proowner::regrole::text FROM pg_extension e JOIN pg_depend d "
+            "ON d.refobjid=e.oid AND d.deptype='e' AND d.classid='pg_proc'::regclass JOIN pg_proc p ON p.oid=d.objid "
+            "WHERE e.extname='pg_trgm'").fetchall()
+        assert len(owners) == 1 and owners[0][0] == login and owners[0][1] != login
+
+        install = platform.plan(platform.bundle(ROLES, toleratedExtensions=["pg_trgm"]))
+        path = tmp_path / "plan.json"
+        path.write_text(json.dumps(install))
+        code, out, err = _cli(["apply", "--plan", str(path), "--approved-digest", install["digest"], "--expected-head",
+                               "initial", "--person-role", PERSON, "--dsn", dsn])
+        assert code == 0 and json.loads(out)["status"] == "committed", (out, err)
+
+        platform.db = session  # from here on every call runs in the login's own session
+        platform.plans, platform.head = [install], json.loads(out)["headDigest"]
+        session.execute("ALTER EXTENSION pg_trgm UPDATE")
+        platform.advance(platform.plan(platform.bundle(ROLES, toleratedExtensions=["pg_trgm"], revised=True)))
+        bundle = platform.plans[-1]["next"]
+
+        def inspect(*person_roles):
+            return platform.run(lambda: inspect_table_history(session, bundle, person_roles=person_roles))
+
+        assert inspect(PERSON)["generation"] == 2
+        assert platform.run(lambda: read_table_head(session, bundle, platform.reference))["generation"] == 2
+        # The login is not a person: it reaches the owner role, which was refused before the lists existed.
+        assert inspect(login) == "role-scope-mismatch"
+
+    for audience, principal in people.items():
+        probe = prepare_table_correspondence(bundle, platform.reference, principal_role=principal, audience=audience)
+        with db.transaction():
+            db.execute(f"SET LOCAL ROLE {principal}")
+            db.execute("SET LOCAL search_path=pg_catalog")
+            assert _run(db, probe.steps())["nativeTableCorrespondenceVerified"] is True
 
 
 def test_the_public_cli_installs_with_the_list(platform, cli_database, tmp_path):  # noqa: F811
