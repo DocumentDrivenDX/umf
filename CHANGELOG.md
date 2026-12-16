@@ -17,10 +17,12 @@ Earlier detail is in git history and on the GitHub Releases page.
   on every check, so an extension update needs no change of the list. `SECURITY DEFINER` members, other objects of
   the extension and every function outside it are still refused. (#234)
 - The `toleratedFunctions`, `toleratedGrantees` and `toleratedExtensions` lists of an existing installation can be
-  changed with an explicit, approved migration that does nothing else (`umf.table-migration-options/0.8`, `CONTRACT-081`). It names the exact
-  entries added and removed, proves each one as at install, and is recorded in the installation's history. Other migrations still
-  refuse a changed list. Upgrade every tool that verifies the installation first: 0.10.20 and earlier refuse a
-  history that contains such a change. (#231)
+  changed with an explicit, approved migration that does nothing else (`umf.table-migration-options/0.8`,
+  `CONTRACT-081`). It names the exact entries added and removed, proves each one as at install, and is recorded in
+  the installation's history. Other migrations still refuse a changed list. Upgrade every tool that verifies the
+  installation first: 0.10.20 and earlier refuse a history that contains such a change. (#231)
+- A `toleratedFunctions` entry is also refused (`tolerated-function-invalid`) when a person or batch principal being
+  checked owns the function or is a member of its owner. Previously only the configured roles were checked. (#234)
 
 ## [0.10.20] - 2026-12-15
 

@@ -71,7 +71,7 @@ EXISTS(SELECT FROM pg_catalog.pg_largeobject_metadata l WHERE pg_catalog.has_lar
 #   * its only function settings, if any, are search_path;
 #   * PUBLIC holds EXECUTE, and no ACL entry other than PUBLIC reaches a
 #     configured role, directly or through any role membership;
-#   * no configured role owns it or is a member of its owner.
+#   * no configured role or checked person owns it or is a member of its owner.
 # `_EXTERNAL` exempts only `IS TRUE`, so an unknown answer (no plpgsql language row)
 # still counts as external authority.
 # What it does not pin: the body, and which role outside the configured roles
@@ -81,7 +81,7 @@ EXISTS(SELECT FROM pg_catalog.pg_largeobject_metadata l WHERE pg_catalog.has_lar
 # point first requires `current_schemas(false) == ['pg_catalog']` (see
 # `_installation_verified` and `head.py`); a native test pins it.
 # The last two conditions are shared with the extension rule below.
-# Parameters: configured roles, configured roles.
+# Parameters: owners refused (configured roles and checked principals), configured roles.
 _PUBLIC_ONLY = """NOT EXISTS(SELECT FROM pg_catalog.pg_roles r WHERE r.rolname=ANY(%s::pg_catalog.text[])
   AND pg_catalog.pg_has_role(r.oid,p.proowner,'MEMBER'))
  AND EXISTS(SELECT FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) x
@@ -89,7 +89,7 @@ _PUBLIC_ONLY = """NOT EXISTS(SELECT FROM pg_catalog.pg_roles r WHERE r.rolname=A
  AND NOT EXISTS(SELECT FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) x,
   pg_catalog.pg_roles r WHERE x.grantee<>0 AND r.rolname=ANY(%s::pg_catalog.text[])
   AND pg_catalog.pg_has_role(r.oid,x.grantee,'MEMBER'))"""
-# Parameters: names, install schema, configured roles, configured roles.
+# Parameters: names, install schema, then those of `_PUBLIC_ONLY`.
 _TOLERABLE = """(p.oid::pg_catalog.regprocedure::pg_catalog.text = ANY(%s::pg_catalog.text[])
  AND n.nspname<>%s AND p.prokind='f'
  AND p.prorettype='pg_catalog.event_trigger'::pg_catalog.regtype::pg_catalog.oid
@@ -101,7 +101,7 @@ _TOLERABLE = """(p.oid::pg_catalog.regprocedure::pg_catalog.text = ANY(%s::pg_ca
 # it is a member (pg_depend type 'e') of a listed extension that no configured role owns or
 # belongs to the owner of, runs with its caller's rights, lies outside the install schema, and
 # meets `_PUBLIC_ONLY`. Membership is read on every check, so an extension update needs no change
-# of the list. Parameters: install schema, names, configured roles (three times).
+# of the list. Parameters: install schema, names, refused owners, then those of `_PUBLIC_ONLY`.
 _EXTENSION_OWNER = """NOT EXISTS(SELECT FROM pg_catalog.pg_roles r WHERE r.rolname=ANY(%s::pg_catalog.text[])
   AND pg_catalog.pg_has_role(r.oid,e.extowner,'MEMBER'))"""
 _MEMBER = """(NOT p.prosecdef AND n.nspname<>%s AND EXISTS(SELECT FROM pg_catalog.pg_depend d
@@ -137,16 +137,16 @@ def _configured_roles(configuration: dict[str, Any]) -> list[str]:
     return roles
 
 
-def _tolerated_query(configuration: dict[str, Any]) -> tuple[str, tuple[Any, ...]] | None:
+def _tolerated_query(configuration: dict[str, Any], principals: tuple[str, ...]) -> tuple[str, tuple[Any, ...]] | None:
     names = _tolerated_functions(configuration)
     if not names:
         return None
-    return _TOLERATED, _tolerable_parameters(configuration, names)
+    return _TOLERATED, _tolerable_parameters(configuration, names, principals)
 
 
-def _tolerable_parameters(configuration: dict[str, Any], names: list[str]) -> tuple[Any, ...]:
+def _tolerable_parameters(configuration: dict[str, Any], names: list[str], principals: tuple[str, ...]) -> tuple[Any, ...]:
     roles = _configured_roles(configuration)
-    return (names, configuration['schema'], roles, roles)
+    return (names, configuration['schema'], [*roles, *principals], roles)
 
 
 def _tolerated_extensions(configuration: dict[str, Any]) -> list[str]:
@@ -159,28 +159,30 @@ def _tolerated_extensions(configuration: dict[str, Any]) -> list[str]:
     return names
 
 
-def _extension_query(configuration: dict[str, Any]) -> tuple[str, tuple[Any, ...]] | None:
+def _extension_query(configuration: dict[str, Any], principals: tuple[str, ...]) -> tuple[str, tuple[Any, ...]] | None:
     names = _tolerated_extensions(configuration)
-    return (_EXTENSIONS, (names, _configured_roles(configuration))) if names else None
+    return (_EXTENSIONS, (names, [*_configured_roles(configuration), *principals])) if names else None
 
 
-def _verify_tolerated_extensions(connection: Any, configuration: dict[str, Any], code: str) -> None:
-    query = _extension_query(configuration)
+def _verify_tolerated_extensions(connection: Any, configuration: dict[str, Any], principals: tuple[str, ...], code: str) -> None:
+    query = _extension_query(configuration, principals)
     if query is not None and _one(connection,*query) != (len(_tolerated_extensions(configuration)),):
         raise CatalogError(code)
 
 
-def _external_parameters(role_id: Any, configuration: dict[str, Any]) -> tuple[Any, ...]:
+def _external_parameters(role_id: Any, configuration: dict[str, Any], principals: tuple[str, ...]) -> tuple[Any, ...]:
+    """`principals` are the checked people; like the configured roles, they may own nothing the lists accept."""
     roles = _configured_roles(configuration)
+    owners = [*roles, *principals]
     return (role_id,configuration['schema'],role_id,configuration['schema'],role_id,role_id,
             configuration['schema'],role_id,role_id,
-            *_tolerable_parameters(configuration, _tolerated_functions(configuration)),
-            configuration['schema'],_tolerated_extensions(configuration),roles,roles,roles,
+            *_tolerable_parameters(configuration, _tolerated_functions(configuration), principals),
+            configuration['schema'],_tolerated_extensions(configuration),owners,owners,roles,
             role_id,role_id,role_id)
 
 
-def _verify_tolerated_functions(connection: Any, configuration: dict[str, Any], code: str) -> None:
-    query = _tolerated_query(configuration)
+def _verify_tolerated_functions(connection: Any, configuration: dict[str, Any], principals: tuple[str, ...], code: str) -> None:
+    query = _tolerated_query(configuration, principals)
     if query is not None and _one(connection,*query) != (len(_tolerated_functions(configuration)),):
         raise CatalogError(code)
 
@@ -267,12 +269,12 @@ def _verify_native_privileges(connection, bundle, *, person_roles, statement_tim
             raise CatalogError('identity-privileges-unqualified')
         owner_id=_one(connection,'SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s',(owner,))[0]
         schema_id=_one(connection,'SELECT oid FROM pg_catalog.pg_namespace WHERE nspname=%s',(schema,))[0]
-        _verify_tolerated_functions(connection,cfg,'tolerated-function-invalid')
+        _verify_tolerated_functions(connection,cfg,person_roles,'tolerated-function-invalid')
         _verify_tolerated_grantees(connection,cfg,person_roles,'tolerated-grantee-invalid')
-        _verify_tolerated_extensions(connection,cfg,'tolerated-extension-invalid')
+        _verify_tolerated_extensions(connection,cfg,person_roles,'tolerated-extension-invalid')
         for name in (owner,cfg['personRole'],cfg['batchRole']):
             oid=_one(connection,'SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s',(name,))[0]
-            if _one(connection,_EXTERNAL,_external_parameters(oid,cfg)) != (False,):
+            if _one(connection,_EXTERNAL,_external_parameters(oid,cfg,person_roles)) != (False,):
                 raise CatalogError('external-authority-present')
         # Fresh scratch relations may not inherit grants absent from source.
         defaults=_all(connection,"""SELECT x.grantee,x.is_grantable FROM pg_catalog.pg_default_acl d,

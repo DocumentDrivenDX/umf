@@ -250,12 +250,12 @@ FROM pg_catalog.aclexplode(pg_catalog.acldefault('n',%s::pg_catalog.oid))""", (o
     if actual_acl != sorted(expected_acl):
         raise CatalogError('phase-schema-privilege-mismatch')
     verify_native_role_scope(connection, bundle, person_roles=person_roles)
-    _verify_tolerated_functions(connection, cfg, 'phase-tolerated-function-invalid')
+    _verify_tolerated_functions(connection, cfg, person_roles, 'phase-tolerated-function-invalid')
     _verify_tolerated_grantees(connection, cfg, person_roles, 'phase-tolerated-grantee-invalid')
-    _verify_tolerated_extensions(connection, cfg, 'phase-tolerated-extension-invalid')
+    _verify_tolerated_extensions(connection, cfg, person_roles, 'phase-tolerated-extension-invalid')
     for name in (cfg['ownerRole'],cfg['personRole'],cfg['batchRole']):
         role_id = _one(connection, 'SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s', (name,))[0]
-        if _one(connection, _EXTERNAL, _external_parameters(role_id, cfg)) != (False,):
+        if _one(connection, _EXTERNAL, _external_parameters(role_id, cfg, person_roles)) != (False,):
             raise CatalogError('phase-external-authority-present')
 
 

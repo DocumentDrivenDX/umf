@@ -193,6 +193,25 @@ def test_an_application_role_cannot_be_listed_or_belong_to_a_listed_role(platfor
         assert isinstance(platform.apply(plan), str)  # the role scope or the list proof refuses, whichever is first
 
 
+@pytest.mark.parametrize("key", ["ownerRole", "personRole", "batchRole", "groupRole"])
+def test_a_head_read_proves_the_listed_roles_too(installed, key):
+    """A listed role's grants reach an application role through a membership given after the install."""
+    bundle = installed.plans[-1]["next"]
+
+    def read():
+        return installed.run(lambda: read_table_head(installed.db, bundle, installed.reference))
+
+    assert read()["generation"] == 1
+    with installed.db.transaction(force_rollback=True):
+        installed.named(f"GRANT {SUPER} TO {{{key}}}")
+        assert read() == "tolerated-grantee-invalid"
+    with installed.db.transaction(force_rollback=True):  # through another role
+        installed.named(f"GRANT {SUPER} TO {EXTRA}")
+        installed.named(f"GRANT {EXTRA} TO {{{key}}}")
+        assert read() == "tolerated-grantee-invalid"
+    assert read()["generation"] == 1
+
+
 def test_a_person_role_cannot_be_a_listed_role(installed):
     cfg = installed.plans[-1]["next"]["configuration"]
     _verify_tolerated_grantees(installed.db, cfg, (PERSON,), "code")
