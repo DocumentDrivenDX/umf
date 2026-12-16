@@ -192,7 +192,7 @@ fn frame_is_callable_and_applies_supported_options() {
 }
 
 #[test]
-fn generalized_rdf_conversion_is_callable_and_blocks_blank_predicates() {
+fn generalized_rdf_conversion_is_callable_and_projects_blank_predicates() {
     let named = generalized_dataset(
         r#"[{"subject":{"termType":"NamedNode","value":"https://example.test/s"},"predicate":{"termType":"NamedNode","value":"https://schema.org/name"},"object":{"termType":"Literal","value":"Ada","datatype":{"termType":"NamedNode","value":"http://www.w3.org/2001/XMLSchema#string"}},"graph":{"termType":"DefaultGraph","value":""}}]"#,
     );
@@ -224,11 +224,11 @@ fn generalized_rdf_conversion_is_callable_and_blocks_blank_predicates() {
     let blank_predicate = generalized_dataset(
         r#"[{"subject":{"termType":"NamedNode","value":"https://example.test/s"},"predicate":{"termType":"BlankNode","value":"p0"},"object":{"termType":"Literal","value":"x","datatype":{"termType":"NamedNode","value":"http://www.w3.org/2001/XMLSchema#string"}},"graph":{"termType":"DefaultGraph","value":""}}]"#,
     );
-    let blocked = call(
+    let projected = call(
         "jsonld.fromGeneralizedRdf",
         [
             ("document", blank_predicate),
-            ("id", Value::string_utf8("blocked")),
+            ("id", Value::string_utf8("blank-predicate")),
             ("baseIRI", Value::string_utf8("https://example.test/")),
             ("processingMode", Value::string_utf8("json-ld-1.1")),
             ("lossPolicy", Value::string_utf8("report")),
@@ -236,10 +236,10 @@ fn generalized_rdf_conversion_is_callable_and_blocks_blank_predicates() {
     )
     .unwrap();
     assert_eq!(
-        field(&blocked, "status"),
-        Some(&Value::string_utf8("blocked"))
+        field(&projected, "status"),
+        Some(&Value::string_utf8("candidate"))
     );
-    assert!(field(&blocked, "candidate").is_none());
+    assert!(field(&projected, "candidate").is_some());
 
     let mut ctx = Context::ordinary();
     let runtime = RdfRuntime::new(&mut ctx).unwrap();
