@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Prepared UMF D1 person-write companion",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "readSha256",
+    "head",
+    "install",
+    "guard",
+    "record",
+    "observe",
+    "tables"
+  ],
+  "properties": {
+    "version": {
+      "const": "umf.d1-write/1"
+    },
+    "readSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "head": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "install": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100000
+      }
+    },
+    "guard": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100000
+    },
+    "record": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100000
+    },
+    "observe": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100000
+    },
+    "tables": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 98,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "fields",
+              "insert",
+              "update",
+              "delete"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+              },
+              "fields": {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 95,
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                },
+                "additionalProperties": {
+                  "enum": [
+                    "string",
+                    "boolean",
+                    "decimal2"
+                  ]
+                }
+              },
+              "insert": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100000
+              },
+              "update": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100000
+              },
+              "delete": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100000
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "fields",
+              "command",
+              "update"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+              },
+              "fields": {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 1,
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                },
+                "additionalProperties": {
+                  "enum": [
+                    "string",
+                    "boolean",
+                    "decimal2"
+                  ]
+                }
+              },
+              "command": {
+                "type": "string",
+                "minLength": 1
+              },
+              "update": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100000
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

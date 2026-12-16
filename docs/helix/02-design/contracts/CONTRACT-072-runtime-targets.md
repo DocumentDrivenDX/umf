@@ -394,6 +394,13 @@ catalog_target)` takes a local Spark session with Delta. Adapters:
 - for reads, surface native exceptions unchanged; for actions and bulk commands,
   classify them as CONTRACT-073 states, wrapping unclassified native errors in `ActionFailed` only after positive known rollback; uncertain settlement remains Indeterminate. Errors never become empty results.
 
+### D1 artifacts
+
+D1 is not a `catalog_target`. A host executes the pinned `umf.d1-read/1` and `umf.d1-write/1` artifacts of
+[CONTRACT-081](CONTRACT-081-table-lifecycle.md#cloudflare-d1-target) over its own D1 binding and binds the owner
+from its verified person. `umf_access.d1` installs, inspects and migrates a database through a batch callback that
+the host supplies. The module itself uses only the standard library and opens no connection.
+
 ### Conformance suite
 
 `umf_access.conformance` is a reusable test suite every target adapter MUST pass

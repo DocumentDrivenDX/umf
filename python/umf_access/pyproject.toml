@@ -18,6 +18,9 @@ sql-containment = ["pglast==7.20"]
 
 [project.scripts]
 umf-access = "umf_access.build.catalog:main"
+umf-prepare-d1 = "umf_access.build.d1:main"
+umf-prepare-d1-writes = "umf_access.build.d1_writes:main"
+umf-prepare-d1-migration = "umf_access.build.d1_migrations:main"
 umf-table = "umf_access.lifecycle.cli:main"
 umf-sql-check = "umf_access.lifecycle.sql_containment_cli:main"
 
