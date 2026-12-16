@@ -67,7 +67,7 @@ file_digest = hashlib.sha256(b"prepared native fixture").hexdigest()
 
 with psycopg.connect(args.dsn, autocommit=True) as admin:
     created: list[str] = []
-    schema_created = helper_created = False
+    schema_created = helper_created = extension_created = False
     try:
         for role in roles:
             admin.execute(sql.SQL(
@@ -148,7 +148,8 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
                 return str(error)
 
         def change(plans, names, *, add=(), remove=(), key="toleratedFunctions"):
-            listed = {**cfg, **({key: names} if names else {})}
+            listed = {**{name: item for name, item in plans[-1]["next"]["configuration"].items() if name != key},
+                      **({key: names} if names else {})}
             result = compile_table_migration(
                 migration_id=f"{len(plans) + 1:03}", previous_bundle=plans[-1]["next"],
                 next_bundle=compile_table_deployment(text, configuration=listed)["bundle"],
@@ -195,8 +196,24 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
         check("the-listed-grantee-is-accepted", not inspect_refused(listed, fourth["headDigest"]))
         grant(stranger)
         check("a-grant-to-any-other-role-is-still-refused", inspect_refused(listed, fourth["headDigest"]))
+        admin.execute(sql.SQL("REVOKE ALL ON ALL TABLES IN SCHEMA {} FROM {}").format(schema, sql.Identifier(stranger)))
+
+        # The platform owns an extension whose functions PUBLIC can execute (#234).
+        if admin.execute("SELECT count(*) FROM pg_extension WHERE extname='pg_trgm'").fetchone() == (0,):
+            admin.execute("CREATE EXTENSION pg_trgm WITH SCHEMA public VERSION '1.3'")
+            extension_created = True
+            check("an-unlisted-extension-is-refused",
+                  prepared(inspect_prepared_table_history, listed, expected_head=fourth["headDigest"]) == "external-authority-present")
+            extended = change(listed, ["pg_trgm"], add=["pg_trgm"], key="toleratedExtensions")
+            fifth = prepared(apply_prepared_table_migration, extended, approved_digest=extended[-1]["digest"],
+                             expected_head=fourth["headDigest"])
+            check("an-approved-change-adds-the-extension", type(fifth) is dict and fifth["generation"] == 5)
+            admin.execute("ALTER EXTENSION pg_trgm UPDATE")
+            check("functions-added-by-an-extension-update-are-accepted", not inspect_refused(extended, fifth["headDigest"]))
     finally:
         admin.execute("RESET ROLE")
+        if extension_created:
+            admin.execute("DROP EXTENSION pg_trgm")
         if helper_created:
             admin.execute(sql.SQL("DROP FUNCTION {}()").format(helper))
         if schema_created:

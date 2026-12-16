@@ -54,7 +54,7 @@ test('a bundle carrying toleratedFunctions satisfies the machine schema, and the
  for(const bad of [[],['public.*()'],['public.f'],['pg_catalog.f()'],[`${configuration.schema}.f()`],['public.z()','public.a()']])expect(compile(source(),{...configuration,toleratedFunctions:bad}).status).toBe('blocked');
 });
 
-test('a bundle carrying toleratedGrantees satisfies the machine schema, and the schema refuses what the compiler refuses',()=>{
+test('a bundle carrying toleratedGrantees or toleratedExtensions satisfies the machine schema, and the schema refuses what the compiler refuses',()=>{
  const validator=createValidator();validator.addSchema(tableSchema);const validate=validator.compile(deploymentSchema);
  const names=['Odd role."name"','plat_reader_16408','plat_super'];
  const bundle=compiled(source(),{...configuration,toleratedGrantees:names});
@@ -64,6 +64,10 @@ test('a bundle carrying toleratedGrantees satisfies the machine schema, and the 
   expect(validate(withList(bad))).toBe(false);expect(compile(source(),{...configuration,toleratedGrantees:bad}).status).toBe('blocked');
  }
  for(const bad of [[1],'plat_super'])expect(validate(withList(bad))).toBe(false);
+ const extended=compiled(source(),{...configuration,toleratedExtensions:['pg_trgm','vector']});expect(validate(extended)).toBe(true);
+ for(const bad of [[],['a','a'],['*'],['vec%'],[''],['x'.repeat(64)]]){
+  expect(validate({...extended,configuration:{...extended.configuration,toleratedExtensions:bad}})).toBe(false);expect(compile(source(),{...configuration,toleratedExtensions:bad}).status).toBe('blocked');
+ }
  // The schema cannot express the order, the byte length or the configured roles; the compiler refuses them.
  for(const bad of [['b','a'],['é'.repeat(32)],[configuration.ownerRole],[configuration.personRole],[configuration.batchRole]])expect(compile(source(),{...configuration,toleratedGrantees:bad}).status).toBe('blocked');
 });

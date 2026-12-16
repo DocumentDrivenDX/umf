@@ -177,7 +177,9 @@ GRANTEES = {"ownerRole": "owner", "toleratedFunctions": ["public.a()"], "tolerat
     {"configuration": GRANTEES, "options": _options(toleratedGrantees=(["plat_a", "plat_b"], []))},
     {"configuration": {**GRANTEES, **OTHER_LIST}, "options": _options(
         toleratedFunctions=(["public.b()"], ["public.a()"]), toleratedGrantees=(["plat_a", "plat_b"], []))},
-], ids=["functions", "grantees", "both"])
+    {"configuration": {"ownerRole": "owner", "toleratedFunctions": ["public.a()"], "toleratedExtensions": ["vector"]},
+     "options": _options(toleratedExtensions=(["vector"], []))},
+], ids=["functions", "grantees", "both", "extensions"])
 def test_a_prepared_chain_accepts_an_explicit_tolerated_list_change(changes):
     assert _describe(*_chain(**changes))["migrationId"] == "second"
 

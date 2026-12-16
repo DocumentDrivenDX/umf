@@ -346,7 +346,39 @@ fn tolerated_grantees_are_exact_digest_bound_and_refused_otherwise() {
 }
 
 #[test]
-fn one_change_plan_carries_either_tolerated_list_or_both() {
+fn tolerated_extensions_are_exact_digest_bound_and_refused_otherwise() {
+    let resources = resources();
+    let engine = CodegenEngine::new(&resources);
+    let (text, base) = fixture();
+    let with = |list: Option<Value>| {
+        let mut configuration = base.clone();
+        if let Some(list) = list {
+            set(&mut configuration, "toleratedExtensions", list);
+        }
+        compile(&engine, &text, &configuration)
+    };
+    let listed = |list: &[&str]| Some(Value::Array(names(list).unwrap()));
+    let digest = |result: &Value| {
+        assert!(compiled(result), "{result:?}");
+        member(member(result, "bundle").unwrap(), "configurationDigest").unwrap().clone()
+    };
+    assert_ne!(digest(&with(None)), digest(&with(listed(&["pg_trgm", "vector"]))));
+    for (label, list) in [
+        ("empty", Some(Value::Array(vec![]))),
+        ("not a string", Some(Value::Array(vec![Value::Bool(true)]))),
+        ("unsorted", listed(&["vector", "pg_trgm"])),
+        ("duplicate", listed(&["vector", "vector"])),
+        ("empty name", listed(&[""])),
+        ("wildcard", listed(&["*"])),
+        ("pattern", listed(&["vec%"])),
+        ("over 63 bytes", listed(&["é".repeat(32).as_str()])),
+    ] {
+        assert!(!compiled(&with(list)), "{label} must be refused");
+    }
+}
+
+#[test]
+fn one_change_plan_carries_any_of_the_tolerated_lists() {
     let resources = resources();
     let engine = CodegenEngine::new(&resources);
     let (text, base) = fixture();
@@ -404,6 +436,19 @@ fn one_change_plan_carries_either_tolerated_list_or_both() {
         assert_eq!(&engine.verify_table_migration(plan, &mut Context::ordinary()).unwrap(), plan);
         assert!(!compiled(&request(previous, next, None)), "an ordinary migration must not change the list");
     }
+    let mut vector = base.clone();
+    set(&mut vector, "toleratedExtensions", Value::Array(names(&["vector"]).unwrap()));
+    let vector = compile(&engine, &text, &vector);
+    let vector = member(&vector, "bundle").unwrap();
+    let add = obj(vec![
+        ("version", Value::string_utf8("umf.table-migration-options/0.8")),
+        ("toleratedExtensions", obj(vec![
+            ("add", Value::Array(names(&["vector"]).unwrap())),
+            ("remove", Value::Array(vec![])),
+        ])),
+    ]);
+    assert!(compiled(&request(&none, vector, Some(&add))));
+    assert!(!compiled(&request(&none, vector, None)));
     for (label, previous, next, options) in [
         ("undeclared list", &none, &both, options(Some([&[f], &[]]), None)),
         ("unchanged list declared", &role, &both, options(Some([&[f], &[]]), Some([&[], &[]]))),

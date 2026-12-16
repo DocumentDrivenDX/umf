@@ -537,7 +537,8 @@ fn parse_configuration(value: &Value, ctx: &mut Context<'_>) -> Result<Value, Re
     ];
     let optional = usize::from(member(&value, "independentExtensions").is_some())
         + usize::from(member(&value, "toleratedFunctions").is_some())
-        + usize::from(member(&value, "toleratedGrantees").is_some());
+        + usize::from(member(&value, "toleratedGrantees").is_some())
+        + usize::from(member(&value, "toleratedExtensions").is_some());
     if members.len() != keys.len() + optional || keys.iter().any(|key| member(&value, key).is_none())
     {
         return Err(Refusal::unsupported(
@@ -657,6 +658,7 @@ fn parse_configuration(value: &Value, ctx: &mut Context<'_>) -> Result<Value, Re
         }
     }
     tolerated_grantees(&value, &principals, ctx)?;
+    tolerated_extensions(&value, ctx)?;
     Ok(value)
 }
 
@@ -750,36 +752,61 @@ fn tolerated_functions(
 }
 
 /// Operator-named platform roles whose privileges on the installation's own objects the
-/// native checks ignore (CONTRACT-081): exact role names, strictly ascending, at most 32,
-/// never `PUBLIC`, a `pg_` role or one of the configured `principals`.
+/// native checks ignore (CONTRACT-081): never `PUBLIC`, a `pg_` role or one of the
+/// configured `principals`.
 fn tolerated_grantees(
     configuration: &Value,
     principals: &BTreeSet<Vec<u16>>,
     ctx: &mut Context<'_>,
 ) -> Result<(), Refusal> {
-    let Some(entries) = member(configuration, "toleratedGrantees") else {
+    exact_names(
+        configuration,
+        "toleratedGrantees",
+        "Expected a nonempty, strictly ascending array of at most 32 exact role names, without wildcards, PUBLIC, pg_ roles or configured roles",
+        |role| {
+            !is_system_role(role)
+                && !principals.contains(role.units())
+                && role.to_utf8().is_ok_and(|text| !text.eq_ignore_ascii_case("public"))
+        },
+        ctx,
+    )
+}
+
+/// Operator-named extensions whose member functions the native checks accept (CONTRACT-081).
+fn tolerated_extensions(configuration: &Value, ctx: &mut Context<'_>) -> Result<(), Refusal> {
+    exact_names(
+        configuration,
+        "toleratedExtensions",
+        "Expected a nonempty, strictly ascending array of at most 32 exact extension names, without wildcards",
+        |_| true,
+        ctx,
+    )
+}
+
+/// An optional list of 1 to 32 strictly ascending native names without wildcards.
+fn exact_names(
+    configuration: &Value,
+    key: &str,
+    shape: &str,
+    allowed: impl Fn(&Utf16) -> bool,
+    ctx: &mut Context<'_>,
+) -> Result<(), Refusal> {
+    let Some(entries) = member(configuration, key) else {
         return Ok(());
     };
-    let refused = || {
-        Refusal::unsupported(
-            "/configuration/toleratedGrantees",
-            "Expected a nonempty, strictly ascending array of at most 32 exact role names, without wildcards, PUBLIC, pg_ roles or configured roles",
-        )
-    };
+    let refused = || Refusal::unsupported(format!("/configuration/{key}"), shape);
     let entries = array_items(entries)
         .filter(|entries| !entries.is_empty() && entries.len() <= 32)
         .ok_or_else(refused)?;
     let mut last: Option<String> = None;
     for entry in entries {
-        let Value::String(role) = entry else {
+        let Value::String(name) = entry else {
             return Err(refused());
         };
-        let text = role.to_utf8().map_err(|_| refused())?;
-        if !valid_native_identifier(role, ctx)?
+        let text = name.to_utf8().map_err(|_| refused())?;
+        if !valid_native_identifier(name, ctx)?
             || text.chars().any(|c| matches!(c, '*' | '%') || c.is_control())
-            || text.eq_ignore_ascii_case("public")
-            || is_system_role(role)
-            || principals.contains(role.units())
+            || !allowed(name)
             || last.as_ref().is_some_and(|last| *last >= text)
         {
             return Err(refused());

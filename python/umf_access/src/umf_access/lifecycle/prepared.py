@@ -11,14 +11,15 @@ from typing import Any
 
 from .catalog import CatalogError
 from .ledger import TOLERATED_CHANGE, _apply_table_migration, _inspect_table_history
-from .tolerated_names import valid_tolerated_grantees, valid_tolerated_names
+from .tolerated_names import valid_tolerated_extensions, valid_tolerated_grantees, valid_tolerated_names
 from .witness import _json_bytes
 
 _VERSION = "umf.prepared-table-migrations/2"
 _TARGET = {"profile": "postgresql18", "major": 18}
 _MAX_BYTES = 32 * 1024 * 1024
 _MAX_PLANS = 128
-_TOLERATED_LISTS = {"toleratedFunctions": valid_tolerated_names, "toleratedGrantees": valid_tolerated_grantees}
+_TOLERATED_LISTS = {"toleratedFunctions": valid_tolerated_names, "toleratedGrantees": valid_tolerated_grantees,
+                    "toleratedExtensions": valid_tolerated_extensions}
 
 
 def _digest(value: object) -> bool:
@@ -57,7 +58,7 @@ def _content_digest(value: object) -> str:
 def _changes_only_tolerated_lists(plan: dict[str, Any]) -> bool:
     """The compiler's rule for a 0.8 plan: one source, no effects, and the exact names added and removed per changed list.
 
-    Both lists must be valid, so they are ascending and so are the names added and removed.
+    Every list must be valid, so they are ascending and so are the names added and removed.
     """
     if plan["previous"] is None or any(
             key in bundle["configuration"] and not valid(bundle["configuration"][key])

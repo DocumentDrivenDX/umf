@@ -15,7 +15,7 @@ from .head import _head_steps, _normalized, _operation_head_steps, prepare_table
 from .head_view import HEAD
 from .ledger_schema import HISTORY
 from .outcome_schema import OUTCOMES, _outcome_steps
-from .privileges import _EXTERNAL, _external_parameters, _grantee_query, _tolerated_query
+from .privileges import _EXTERNAL, _extension_query, _external_parameters, _grantee_query, _tolerated_query
 from .probe import _Query
 from .roles import _role_scope_steps
 from .table_boundary import TABLE_BOUNDARY
@@ -150,6 +150,9 @@ WHERE c.relnamespace=%s AND c.relkind NOT IN ('i','I') ORDER BY c.relname""",(sc
     grantees = _grantee_query(cfg,(principal,))
     if grantees is not None and (yield _Query('one',*grantees)) != (len(cfg['toleratedGrantees']),):
         raise CatalogError('tolerated-grantee-invalid')
+    extensions = _extension_query(cfg)
+    if extensions is not None and (yield _Query('one',*extensions)) != (len(cfg['toleratedExtensions']),):
+        raise CatalogError('tolerated-extension-invalid')
     for role in (cfg['ownerRole'],cfg['personRole'],cfg['batchRole']):
         oid = roles['identities'][role]
         if (yield _Query('one',_EXTERNAL,_external_parameters(oid,cfg))) != (False,):

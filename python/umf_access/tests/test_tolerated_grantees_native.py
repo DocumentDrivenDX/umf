@@ -65,8 +65,8 @@ def platform_roles(admin, world):  # noqa: F811
 
 
 class Platform(Installation):
-    def bundle(self, grantees, *, functions=(FUNCTION,), revised=False):
-        cfg = {**self.cfg, **({"toleratedFunctions": list(functions)} if functions else {}),
+    def bundle(self, grantees, *, functions=(FUNCTION,), revised=False, **lists):
+        cfg = {**self.cfg, **lists, **({"toleratedFunctions": list(functions)} if functions else {}),
                **({"toleratedGrantees": list(grantees)} if grantees else {})}
         result = compile_table_deployment(self._revised() if revised else self.text, configuration=cfg)
         assert result["status"] == "compiled", result
@@ -141,6 +141,15 @@ def test_the_prepared_path_installs_and_inspects(platform):
         platform.db, payload, trusted_artifact_digest=hashlib.sha256(payload).hexdigest(),
         expected_head=result["headDigest"], person_roles=()))
     assert history["generation"] == 1
+
+
+def test_platform_roles_and_an_extension_are_listed_together(platform):
+    """The configuration in the lifecycle guide: three roles and one extension (here with the trigger function)."""
+    platform.db.execute("CREATE EXTENSION pg_trgm")
+    assert platform.apply(platform.plan(platform.bundle(ROLES))) == "external-authority-present"
+    platform.advance(platform.plan(platform.bundle(ROLES, toleratedExtensions=["pg_trgm"])))
+    platform.advance(platform.plan(platform.bundle(ROLES, toleratedExtensions=["pg_trgm"], revised=True)))
+    assert platform.inspect()["generation"] == 2
 
 
 def test_the_public_cli_installs_with_the_list(platform, cli_database, tmp_path):  # noqa: F811

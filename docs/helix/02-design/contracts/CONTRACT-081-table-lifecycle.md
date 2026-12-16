@@ -296,7 +296,7 @@ and uncertain write outcome, without returning raw database diagnostics.
 ### Binding, output and installed authority
 
 Deployment configuration is trusted host input:
-`{module,schema,ownerRole,personRole,batchRole,groupRoles,independentExtensions?,toleratedFunctions?,toleratedGrantees?}`. The selected module owns every generated table in the bundle. Native schema and role names
+`{module,schema,ownerRole,personRole,batchRole,groupRoles,independentExtensions?,toleratedFunctions?,toleratedGrantees?,toleratedExtensions?}`. The selected module owns every generated table in the bundle. Native schema and role names
 are not supplied by generated wire calls. The owner is a separate non-login
 install role. Runtime roles MUST NOT own plugin tables or have superuser,
 BYPASSRLS, CREATEROLE, database/schema creation or access to another plugin's
@@ -414,8 +414,8 @@ exactly those roles with `toleratedGrantees: ["platform_admin", "platform_reader
   configured owner, person, batch and group roles are refused by the compiler at
   `/configuration/toleratedGrantees`.
 - The list is part of the retained configuration and its digests, like
-  `toleratedFunctions`. The two lists are independent: one does not imply the
-  other, and a platform whose trigger function is executable by `PUBLIC` needs both.
+  `toleratedFunctions`. The lists are independent: one does not imply another, and
+  a platform whose trigger function is executable by `PUBLIC` needs both.
 - The checks leave out an access-list entry only when its grantee is exactly a
   listed role. This covers the install schema and the tables, views and columns in
   it: the model tables and UMF's own head, history, outcome, approval and progress
@@ -446,19 +446,52 @@ configured roles only, so a tolerated role can still read it. The list binds nam
 not role OIDs: a role that is dropped and created again under the same name is
 tolerated. List a role only if the platform operator is trusted with the data.
 
+**Tolerated extensions.** An extension the platform owns can bring many functions
+that `PUBLIC` can execute and the operator cannot revoke, which refuses with
+`external-authority-present`. `toleratedFunctions` does not accept them, because it
+accepts only event-trigger functions, and their signatures change with each
+extension update. The operator may accept the functions of exactly the named
+extensions with `toleratedExtensions: ["vector"]`:
+
+- Each entry is one exact extension name, as stored in `pg_extension`, of at most
+  63 UTF-8 bytes. Wildcards, patterns, the size and the order follow the rules for
+  `toleratedGrantees`, there are no default names, and the list is bound by the same
+  digests.
+- A function is accepted only when all of this holds in the statement that decides
+  whether a role has external authority: it is a member of a listed extension (a
+  `pg_depend` entry of type `e`, not a mere dependency), it runs with its caller's
+  rights (`SECURITY INVOKER`), it lies outside the install schema, `PUBLIC` holds
+  `EXECUTE` and no other ACL entry reaches a configured role, and no configured role
+  owns the function or the extension or is a member of either owner.
+- Everything else is refused as before: functions beside the extension, functions of
+  an extension that is not listed, `SECURITY DEFINER` members, and the extension's
+  tables, views, sequences, foreign servers and foreign data wrappers.
+- Membership is read from the catalog on every check. An extension update that adds
+  or removes functions therefore needs no change of the list, and later checks and
+  upgrades pass.
+- Every check proves each entry again and refuses with `tolerated-extension-invalid`
+  (`phase-tolerated-extension-invalid` in a migration phase) when the extension is not
+  installed, or a configured role owns it or is a member of its owner.
+
+What is not protected. UMF does not inspect what the member functions do, including
+those a later update adds, or the extension's version. The configured roles can call
+them. Some extensions have functions that reach other databases, files or the
+network; list an extension only if the application roles may use all of it.
+
 **Changing the tolerated lists of an installation.** A platform can add a
-PUBLIC-executable function, drop a listed one, or start granting to another role
-after the install. Every check under the installed lists then refuses, correctly.
-The operator changes `toleratedFunctions`, `toleratedGrantees` or both with a
-migration that does nothing else:
+PUBLIC-executable function or extension, drop a listed one, or start granting to
+another role after the install. Every check under the installed lists then refuses, correctly.
+The operator changes `toleratedFunctions`, `toleratedGrantees`,
+`toleratedExtensions` or several of them with a migration that does nothing else:
 
 - The request carries `options: {version:"umf.table-migration-options/0.8",
   toleratedFunctions?:{add:[...],remove:[...]},
-  toleratedGrantees?:{add:[...],remove:[...]}}`, with a member for each list that
+  toleratedGrantees?:{add:[...],remove:[...]},
+  toleratedExtensions?:{add:[...],remove:[...]}}`, with a member for each list that
   changes and none for a list that does not, and compiles to a
   `umf.table-migration/0.8` plan (`migration-0.8.schema.json`) with no steps,
   seeds or phases. `previous` and `next` MUST be the same bundle apart from
-  those two lists and the two digests that cover them, and `add` and `remove`
+  those three lists and the two digests that cover them, and `add` and `remove`
   MUST be the exact difference, each in ascending order. Anything else refuses
   with `TABLE_MIGRATION_OPTIONS`. Names follow the grammars above, so there are
   no wildcards. Removing every name of a list removes its configuration member.
@@ -472,8 +505,9 @@ migration that does nothing else:
   catalog, privileges, roles and stored witness), but under the new lists, because
   the installed ones may be the reason for the change. This is the only difference
   from another migration. Each name in the new lists is proved by the rules above
-  (`tolerated-function-invalid`, `tolerated-grantee-invalid`); a function they do not
-  name (`external-authority-present`) and a grant to a role they do not name are
+  (`tolerated-function-invalid`, `tolerated-grantee-invalid`,
+  `tolerated-extension-invalid`); a function they do not
+  cover (`external-authority-present`) and a grant to a role they do not name are
   refused. A replay of an applied change is verified under the lists of the current
   head, never under its own.
 - A removed name is enforced by the change itself and by every later check. While a
