@@ -488,6 +488,35 @@ those a later update adds, or the extension's version. The configured roles can 
 them. Some extensions have functions that reach other databases, files or the
 network; list an extension only if the application roles may use all of it.
 
+**Ownership refusals and their remedy.** The configured roles are always checked.
+The checked principals are the people passed as `person_roles` (`--person-role`) and
+the one person or batch principal of a correspondence probe. When one of these owns
+something the lists accept, or is a member of its owner, the check refuses, because
+that identity could replace what the application roles or the install then run:
+
+| What it owns, or whose owner it is a member of | Refusal |
+| --- | --- |
+| A listed extension | `tolerated-extension-invalid` |
+| A member function of a listed extension | `external-authority-present` |
+| A function in `toleratedFunctions` | `tolerated-function-invalid` |
+
+A migration phase reports the same codes with the prefix `phase-`. If several apply,
+the function list is reported first, then the extension list, then external authority.
+Each code also has the other causes described above.
+
+The remedy is in the roles, not in the lists:
+
+- Create the extension as an identity that is never passed as a checked person or
+  batch principal, and make no configured role or checked principal a member of it.
+  The login that runs the install may be that identity: it may own the extension and
+  be a member of the owner role, because UMF does not check it. Do not create the
+  extension after `SET ROLE` to the owner role, which would make that role its owner.
+- Make no configured role or checked principal a member of the platform role that
+  owns the trigger functions or the extension's functions. Revoke such a membership.
+
+Passing the installing login itself as a person refuses earlier with
+`role-scope-mismatch`, because it reaches the owner role.
+
 **Changing the tolerated lists of an installation.** A platform can add a
 PUBLIC-executable function or extension, drop a listed one, or start granting to
 another role after the install. Every check under the installed lists then refuses, correctly.
