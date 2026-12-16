@@ -2127,11 +2127,8 @@ fn shacl_list_values(
     let mut cursor = copy_json(head, ctx)?;
     for _ in 0..10_000 {
         ctx.charge_work(1, Utf16::default())?;
-        if text(member(&cursor, "kind")) == Some(&u("iri"))
-            && text(member(&cursor, "value")) == Some(&u(&format!("{rdf}nil")))
-        {
-            return Ok(result);
-        }
+        let is_nil = text(member(&cursor, "kind")) == Some(&u("iri"))
+            && text(member(&cursor, "value")) == Some(&u(&format!("{rdf}nil")));
         let cursor_key = term_key_metered(&cursor, ctx)?;
         if !seen.insert(cursor_key) {
             return Err(EngineError::new(
@@ -2148,22 +2145,41 @@ fn shacl_list_values(
                 continue;
             }
             match text(member(member(quad, "predicate"), "value")) {
+                // RDF set semantics: a repeated identical triple collapses to one occurrence.
                 Some(predicate) if predicate == &u(&format!("{rdf}first")) => {
-                    if first.is_some() {
-                        first = Some(&Value::Null);
-                        break;
+                    let object = member(quad, "object").unwrap_or(&Value::Null);
+                    match first {
+                        None => first = Some(object),
+                        Some(previous) if term_eq(previous, object) => {}
+                        Some(_) => {
+                            first = Some(&Value::Null);
+                            break;
+                        }
                     }
-                    first = member(quad, "object");
                 }
                 Some(predicate) if predicate == &u(&format!("{rdf}rest")) => {
-                    if rest.is_some() {
-                        rest = Some(&Value::Null);
-                        break;
+                    let object = member(quad, "object").unwrap_or(&Value::Null);
+                    match rest {
+                        None => rest = Some(object),
+                        Some(previous) if term_eq(previous, object) => {}
+                        Some(_) => {
+                            rest = Some(&Value::Null);
+                            break;
+                        }
                     }
-                    rest = member(quad, "object");
                 }
                 _ => (),
             }
+        }
+        if is_nil {
+            if first.is_some() || rest.is_some() {
+                return Err(EngineError::new(
+                    "SHACL_ENGINE_UNSUPPORTED",
+                    Utf16::default(),
+                    "rdf:nil cannot have list values",
+                ));
+            }
+            return Ok(result);
         }
         if first.is_none_or(|term| matches!(term, Value::Null))
             || rest.is_none_or(|term| matches!(term, Value::Null))
@@ -2183,6 +2199,125 @@ fn shacl_list_values(
         Utf16::default(),
         "SHACL list exceeds 10,000 cells",
     ))
+}
+
+/// Check every Core constraint-component list before evaluation, mirroring the
+/// retired TypeScript pre-pass: a malformed list blocks the whole run even when
+/// the constraint itself would never be evaluated (for example sh:ignoredProperties
+/// on an open shape).
+fn check_shacl_constraint_lists(
+    sq: &[Value],
+    ctx: &mut Context<'_>,
+) -> Result<(), EngineError> {
+    let rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+    let first_predicate = u(&format!("{rdf}first"));
+    let rest_predicate = u(&format!("{rdf}rest"));
+    let nil = u(&format!("{rdf}nil"));
+    let uses: BTreeSet<Utf16> = ["in", "languageIn", "ignoredProperties", "and", "or", "xone"]
+        .iter()
+        .map(|local| u(&format!("http://www.w3.org/ns/shacl#{local}")))
+        .collect();
+    // RDF set semantics: repeated identical triples collapse into one cell member.
+    let mut cells: BTreeMap<
+        Vec<u16>,
+        (BTreeMap<Vec<u16>, Value>, BTreeMap<Vec<u16>, Value>),
+    > = BTreeMap::new();
+    for quad in sq {
+        ctx.charge_work(1, Utf16::default())?;
+        let Some(predicate) = text(member(member(quad, "predicate"), "value")) else {
+            continue;
+        };
+        if predicate != &first_predicate && predicate != &rest_predicate {
+            continue;
+        }
+        let Some(subject) = member(quad, "subject") else {
+            continue;
+        };
+        let subject_key = term_key_metered(subject, ctx)?;
+        let object = member(quad, "object").unwrap_or(&Value::Null);
+        let object_key = term_key_metered(object, ctx)?;
+        let cell = cells.entry(subject_key).or_default();
+        if predicate == &first_predicate {
+            cell.0.entry(object_key).or_insert_with(|| object.clone());
+        } else {
+            cell.1.entry(object_key).or_insert_with(|| object.clone());
+        }
+    }
+    let mut checked: BTreeSet<Vec<u16>> = BTreeSet::new();
+    let mut work = 0usize;
+    for quad in sq {
+        ctx.charge_work(1, Utf16::default())?;
+        let Some(predicate) = text(member(member(quad, "predicate"), "value")) else {
+            continue;
+        };
+        if !uses.contains(predicate) {
+            continue;
+        }
+        let mut node = member(quad, "object").cloned().unwrap_or(Value::Null);
+        let mut seen: BTreeSet<Vec<u16>> = BTreeSet::new();
+        loop {
+            work += 1;
+            if work > 100_000 {
+                return Err(EngineError::new(
+                    "SHACL_LIST",
+                    Utf16::default(),
+                    "Constraint list traversal exceeds 100,000 steps",
+                ));
+            }
+            let kind = text(member(&node, "kind"));
+            if kind == Some(&u("literal")) {
+                return Err(EngineError::new(
+                    "SHACL_LIST",
+                    Utf16::default(),
+                    "Constraint list cells must be IRIs or blank nodes",
+                ));
+            }
+            let id = term_key_metered(&node, ctx)?;
+            let cell = cells.get(&id);
+            if kind == Some(&u("iri")) && text(member(&node, "value")) == Some(&nil) {
+                if cell.is_some() {
+                    return Err(EngineError::new(
+                        "SHACL_LIST",
+                        Utf16::default(),
+                        "rdf:nil must not have rdf:first or rdf:rest",
+                    ));
+                }
+                break;
+            }
+            if checked.contains(&id) {
+                break;
+            }
+            if !seen.insert(id.clone()) {
+                return Err(EngineError::new(
+                    "SHACL_LIST",
+                    Utf16::default(),
+                    "Constraint list has a cycle",
+                ));
+            }
+            let rest_value = match cell {
+                None => {
+                    return Err(EngineError::new(
+                        "SHACL_LIST",
+                        Utf16::default(),
+                        "Each constraint list cell needs exactly one rdf:first and rdf:rest",
+                    ))
+                }
+                Some((firsts, rests)) if firsts.len() != 1 || rests.len() != 1 => {
+                    return Err(EngineError::new(
+                        "SHACL_LIST",
+                        Utf16::default(),
+                        "Each constraint list cell needs exactly one rdf:first and rdf:rest",
+                    ))
+                }
+                Some((_, rests)) => rests.values().next().cloned(),
+            };
+            node = rest_value.unwrap_or(Value::Null);
+        }
+        for id in seen {
+            checked.insert(id);
+        }
+    }
+    Ok(())
 }
 
 fn shacl_literal_length(
@@ -4270,6 +4405,7 @@ pub fn propose_shacl_engine_validation_sync(
                 ctx,
             )?;
         }
+        check_shacl_constraint_lists(&sq, ctx)?;
         for quad in &sq {
             ctx.charge_work(1, Utf16::default())?;
             let Some(predicate) = text(member(member(quad, "predicate"), "value")) else {

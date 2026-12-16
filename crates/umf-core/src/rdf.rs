@@ -2693,7 +2693,12 @@ pub fn propose_generalized_rdf_quad_edit(
         tree.tagged_value_preserving_extras(ctx)?;
     set_payload(&mut next, GR_EXT, p)?;
     let validation = inspect_generalized_rdf_document(rt, &next, ctx)?;
-    if !validation.valid {
+    if !validation.valid
+        || validation.diagnostics.iter().any(|diagnostic| {
+            diagnostic.code == key("GENERALIZED_RDF_ENCODING")
+                || diagnostic.code == key("GENERALIZED_RDF_UNSUPPORTED")
+        })
+    {
         return Err(error("GENERALIZED_RDF_EDIT", "Edited dataset is invalid"));
     }
     Ok((next, validation))
