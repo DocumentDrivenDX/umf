@@ -98,6 +98,8 @@ def _closed_catalog_guard(guard: str, tables: list[str]) -> str:
     # receipt table, SQLite autoindexes and D1's own tables. D1 adds internal
     # tables such as _cf_KV and _cf_METADATA without notice and refuses every
     # user object whose name starts with _cf_, so the prefix identifies them.
+    # ANALYZE and PRAGMA optimize create sqlite_stat tables. SQLite reserves the
+    # name and refuses indexes and triggers on them.
     from .d1_writes import _DDL as write_receipt_ddl
 
     names = ", ".join(map(_literal, [*tables, "umf_d1_history"]))
@@ -107,6 +109,7 @@ def _closed_catalog_guard(guard: str, tables: list[str]) -> str:
         f"(type = 'table' AND name IN ({names})) "
         "OR (type = 'index' AND sql IS NULL) "
         "OR (type IN ('table', 'index') AND substr(tbl_name, 1, 4) = '_cf_') "
+        "OR (type = 'table' AND substr(name, 1, 11) = 'sqlite_stat') "
         f"OR (type = 'table' AND name = 'umf_d1_write_receipts' AND sql = {_literal(write_receipt_ddl)})))"
     )
 

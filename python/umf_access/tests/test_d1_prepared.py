@@ -41,6 +41,19 @@ def test_artifact_bytes_are_stable():
         digest(write)
         == "27747e33b1e379cf108e7e464475f53f175886482d1c78b0823ff8f0f110bafe"
     )
+    declared = edited(declare_payload_update)
+    read = prepare_d1_read(declared, policy=POLICY)
+    write = prepare_d1_writes(
+        declared, read, policy=POLICY, writable_fields={"Note": ["payload"]}
+    )
+    assert (
+        digest(read)
+        == "5dccbd61293ce421ec9836fc8cadd09e95a519b2a1702853fa164e35b4ae3167"
+    )
+    assert (
+        digest(write)
+        == "8272adcc55df6e0ea70dd8a63fc5dc030a859f6c83ea1b378e4025e3ba3e0f3d"
+    )
 
 
 def test_artifacts_match_their_published_schemas():

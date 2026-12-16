@@ -60,4 +60,6 @@ predecessor's. The one that succeeds tells you which schema is installed.
 
 A refused migration reports `NOT NULL constraint failed: umf_d1_history.head` and changes nothing. The usual
 cause is an object that the model does not declare, such as a view, an index or another table. List them with
-`SELECT type, name FROM sqlite_schema`. D1's own `_cf_` tables are accepted.
+`SELECT type, name FROM sqlite_schema`. D1's own `_cf_` tables and the `sqlite_stat` tables that `PRAGMA optimize`
+creates are accepted. The `d1_migrations` table that `wrangler d1 migrations` creates is not, so do not use that
+command on a database that UMF migrates.

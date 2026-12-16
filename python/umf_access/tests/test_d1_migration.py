@@ -250,14 +250,58 @@ def test_untracked_objects_stop_a_rewrite(installed, create, drop):
 
 
 @pytest.mark.parametrize("installed", ["rename"], indirect=True)
-def test_d1_tables_may_not_carry_dependencies_on_the_model(installed):
+@pytest.mark.parametrize(
+    "create",
+    [
+        "CREATE TRIGGER outsider AFTER INSERT ON _cf_KV BEGIN DELETE FROM notes; END",
+        "CREATE VIEW _cf_outsider AS SELECT payload FROM notes",
+        "CREATE TABLE _CF_outsider (id TEXT)",
+    ],
+)
+def test_reserved_prefix_admits_only_d1_tables_and_indexes(installed, create):
     if installed.database.local_d1:
-        pytest.skip("D1 refuses to create this trigger")
-    installed.database.run(
-        "CREATE TRIGGER outsider AFTER INSERT ON _cf_KV BEGIN DELETE FROM notes; END"
-    )
+        pytest.skip("D1 refuses to create this object")
+    installed.database.run("CREATE INDEX internal ON _cf_KV(value)", create)
     with pytest.raises(BatchError):
         migrate(installed.database, installed.migration, installed.head)
+    installed.database.run(f"DROP {' '.join(create.split()[1:3])}")
+    migrate(installed.database, installed.migration, installed.head)
+
+
+def test_planner_statistics_do_not_stop_a_migration(installed):
+    database = installed.database
+    database.run("ANALYZE")
+    [tables] = database.run(
+        "SELECT name FROM sqlite_schema WHERE substr(name, 1, 11) = 'sqlite_stat'"
+    )
+    assert {"name": "sqlite_stat1"} in tables
+    migrate(database, installed.migration, installed.head)
+    expected = {"row": 7, "id": "a", "owner": "one", **installed.note}
+    assert database.run(installed.select) == [[expected]]
+
+
+@pytest.mark.parametrize("installed", ["change-columns"], indirect=True)
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "UPDATE notes SET label = 'other'",
+        "DELETE FROM tasks",
+        "INSERT INTO notes SELECT 'b', owner, amount, payload, label FROM notes",
+    ],
+)
+def test_rebuild_compares_every_copied_row(installed, damage):
+    async def damaged_copy(statements):
+        first_drop = next(
+            index for index, sql in enumerate(statements) if sql.startswith("DROP")
+        )
+        # The comparison is the statement before the staged tables are dropped.
+        return await installed.database.batch(
+            (*statements[: first_drop - 1], damage, *statements[first_drop - 1 :])
+        )
+
+    with pytest.raises(BatchError):
+        migrate(installed.database, installed.migration, installed.head, damaged_copy)
+    installed.assert_unchanged()
 
 
 @pytest.mark.parametrize("installed", ["add-table"], indirect=True)

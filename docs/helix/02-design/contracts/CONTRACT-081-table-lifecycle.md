@@ -1438,6 +1438,8 @@ any object the model does not account for. Exactly these are accepted besides th
 
 - the exact write receipt table;
 - automatic indexes;
+- `sqlite_stat` tables, which `ANALYZE` and `PRAGMA optimize` create. SQLite reserves the name and refuses
+  indexes and triggers on them;
 - tables and indexes of tables whose name starts with `_cf_`. D1 keeps internal tables under this prefix
   (`_cf_KV`, `_cf_METADATA`), adds them without notice, and refuses user objects that use it. A fixed list of
   names would break migrations whenever D1 adds one. A trigger on such a table is still refused.
