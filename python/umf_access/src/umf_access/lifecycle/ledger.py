@@ -30,7 +30,7 @@ from .privileges import _verify_native_privileges
 from .seeds import _apply_seeds
 from .witness import _capture_witness, _entry_digest
 
-# A plan whose only effect is another `toleratedFunctions` or `toleratedGrantees` list (CONTRACT-081).
+# A plan whose only effect is to change the `tolerated*` configuration lists (CONTRACT-081).
 TOLERATED_CHANGE = 'umf.table-migration/0.8'
 _MAX_ENTRIES = 128
 _MAX_HISTORY_BYTES = 32*1024*1024

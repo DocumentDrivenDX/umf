@@ -20,7 +20,13 @@ from .ledger import (
 from .ledger_schema import HISTORY, _verify_history_schema
 from .outcome_schema import OUTCOMES, _verify_outcomes
 from .phase_fence import _head_grants, _verify_phase_head
-from .privileges import _EXTERNAL, _external_parameters, _verify_tolerated_functions, _verify_tolerated_grantees
+from .privileges import (
+    _EXTERNAL,
+    _external_parameters,
+    _verify_tolerated_extensions,
+    _verify_tolerated_functions,
+    _verify_tolerated_grantees,
+)
 from .progress import (
     PROGRESS,
     _assert_progress_binding,
@@ -246,6 +252,7 @@ FROM pg_catalog.aclexplode(pg_catalog.acldefault('n',%s::pg_catalog.oid))""", (o
     verify_native_role_scope(connection, bundle, person_roles=person_roles)
     _verify_tolerated_functions(connection, cfg, 'phase-tolerated-function-invalid')
     _verify_tolerated_grantees(connection, cfg, person_roles, 'phase-tolerated-grantee-invalid')
+    _verify_tolerated_extensions(connection, cfg, 'phase-tolerated-extension-invalid')
     for name in (cfg['ownerRole'],cfg['personRole'],cfg['batchRole']):
         role_id = _one(connection, 'SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s', (name,))[0]
         if _one(connection, _EXTERNAL, _external_parameters(role_id, cfg)) != (False,):

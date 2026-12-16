@@ -46,6 +46,7 @@ class TableDeploymentConfiguration(TypedDict):
     independentExtensions: NotRequired[list[IndependentTableExtension]]
     toleratedFunctions: NotRequired[list[str]]
     toleratedGrantees: NotRequired[list[str]]
+    toleratedExtensions: NotRequired[list[str]]
 
 
 class TableDeploymentDiagnostic(TypedDict):

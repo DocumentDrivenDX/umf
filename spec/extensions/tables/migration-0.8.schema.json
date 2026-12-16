@@ -19,7 +19,8 @@
       "properties": {
         "version": {"const": "umf.table-migration-options/0.8"},
         "toleratedFunctions": {"type": "object", "properties": {"add": {"$ref": "#/$defs/functions"}, "remove": {"$ref": "#/$defs/functions"}}, "required": ["add", "remove"], "additionalProperties": false},
-        "toleratedGrantees": {"type": "object", "properties": {"add": {"$ref": "#/$defs/grantees"}, "remove": {"$ref": "#/$defs/grantees"}}, "required": ["add", "remove"], "additionalProperties": false}
+        "toleratedGrantees": {"type": "object", "properties": {"add": {"$ref": "#/$defs/names"}, "remove": {"$ref": "#/$defs/names"}}, "required": ["add", "remove"], "additionalProperties": false},
+        "toleratedExtensions": {"type": "object", "properties": {"add": {"$ref": "#/$defs/names"}, "remove": {"$ref": "#/$defs/names"}}, "required": ["add", "remove"], "additionalProperties": false}
       },
       "required": ["version"],
       "minProperties": 2,
@@ -35,6 +36,6 @@
   "$defs": {
     "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "functions": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "maxLength": 512}},
-    "grantees": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"type": "string", "maxLength": 63}}
+    "names": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"type": "string", "maxLength": 63}}
   }
 }

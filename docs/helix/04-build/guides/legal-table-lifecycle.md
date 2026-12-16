@@ -110,18 +110,27 @@ discovery function above to author review markers, then compile the request.
 predecessors and the final source. A trusted file manifest can bind original file
 bytes; a rehashed plan alone does not provide host authority.
 
-If a managed PostgreSQL platform grants on every new table to its own roles, the
-install refuses with `outcome-privilege-mismatch` or `privilege-mismatch`. Name
-those roles exactly in the deployment configuration, sorted:
-`"toleratedGrantees": ["platform_admin", "platform_reader_16408"]`. A tolerated role
-keeps whatever the platform granted it, including write. Read CONTRACT-081
-("Tolerated platform grantees") before listing one.
+A managed PostgreSQL platform may grant on every new table to its own roles, which
+refuses the install with `outcome-privilege-mismatch` or `privilege-mismatch`. It may
+also own an extension whose functions `PUBLIC` can execute, which refuses with
+`external-authority-present`. Name exactly those roles and extensions in the
+deployment configuration, each list sorted:
 
-To change the `toleratedFunctions` or `toleratedGrantees` list of an existing
-installation, compile a
+```json
+{"toleratedGrantees": ["platform_admin", "platform_reader_16408", "platform_writer_16408"],
+ "toleratedExtensions": ["vector"]}
+```
+
+These are members of the configuration object beside `ownerRole`. A tolerated role
+keeps whatever the platform granted it, including write, and application roles can
+call every accepted function of a tolerated extension. Read CONTRACT-081 ("Tolerated
+platform grantees" and "Tolerated extensions") before listing one.
+
+To change the `toleratedFunctions`, `toleratedGrantees` or `toleratedExtensions` list
+of an existing installation, compile a
 migration that changes nothing else. `next` is the installed source compiled with
-the new list, and the options name the exact difference (add a `toleratedGrantees`
-member in the same form when that list changes):
+the new list, and the options name the exact difference (one member
+in this form for each list that changes):
 
 ```json
 {"version": "umf.table-migration-options/0.8",

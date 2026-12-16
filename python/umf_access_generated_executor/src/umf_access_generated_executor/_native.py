@@ -14,7 +14,11 @@ from umf_access_generated_executor._canonical import (
     parse_json,
 )
 from umf_access_generated_executor._errors import GeneratedExecutionError
-from umf_access_generated_executor._tolerated_names import valid_tolerated_grantees, valid_tolerated_names
+from umf_access_generated_executor._tolerated_names import (
+    valid_tolerated_extensions,
+    valid_tolerated_grantees,
+    valid_tolerated_names,
+)
 from umf_access_generated_executor._values import (
     GeneratedFiles,
     GeneratedManifest,
@@ -69,6 +73,10 @@ def _check_configuration(value: object) -> Mapping[str, object]:
         required.add("toleratedGrantees")
         if not valid_tolerated_grantees(value["toleratedGrantees"]):
             raise ValueError("native tolerated grantees must be a bounded sorted array of exact role names")
+    if isinstance(value, Mapping) and "toleratedExtensions" in value:
+        required.add("toleratedExtensions")
+        if not valid_tolerated_extensions(value["toleratedExtensions"]):
+            raise ValueError("native tolerated extensions must be a bounded sorted array of exact extension names")
     return _object(value, required, "native configuration")
 
 
