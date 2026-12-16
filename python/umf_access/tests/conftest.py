@@ -32,7 +32,8 @@ NEEDS_GENERATED_CLIENT_OR_WEFT = [
     "test_truss_related_metadata.py",
 ]
 
-# These need the pgserver local PostgreSQL profile (a pgserver-pgNN wheel) or `bun`.
+# These need the pgserver local PostgreSQL profile (a pgserver-pgNN wheel) or `bun`. CI runs the
+# `test_tolerated_*_native.py` files in their own job (`python-tolerated-native`).
 NEEDS_LOCAL_POSTGRES_OR_BUN = [
     "test_owner_authority.py",
     "test_original_control_lease.py",
@@ -41,6 +42,8 @@ NEEDS_LOCAL_POSTGRES_OR_BUN = [
     "test_join_refinement.py",
     "test_generation_authority_physical_binding.py",
     "test_tolerated_functions_native.py",
+    "test_tolerated_grantees_native.py",
+    "test_tolerated_extensions_native.py",
     "test_tolerated_change_native.py",
 ]
 

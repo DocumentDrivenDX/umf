@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import uuid4
 
-from .catalog import _COLUMNS, CatalogError, _all, _execute, _one, _q
+from .catalog import _COLUMNS, _UNTOLERATED, CatalogError, _all, _execute, _one, _q, _tolerated_grantees
 from .ledger_schema import HISTORY
 from .probe import _Query, _run
 
@@ -36,11 +36,11 @@ def _head_oid_steps(schema: str, name: str=HEAD):
     return None if row is None else row[0]
 
 
-def _head_shape(connection: Any, schema: str, name: str = HEAD) -> dict[str, Any] | None:
-    return _run(connection, _head_shape_steps(schema,name))
+def _head_shape(connection: Any, schema: str, grantees: list[str], name: str = HEAD) -> dict[str, Any] | None:
+    return _run(connection, _head_shape_steps(schema,grantees,name))
 
 
-def _head_shape_steps(schema: str, name: str=HEAD):
+def _head_shape_steps(schema: str, grantees: list[str], name: str=HEAD):
     oid = (yield from _head_oid_steps(schema, name))
     if oid is None:
         return None
@@ -49,8 +49,8 @@ def _head_shape_steps(schema: str, name: str=HEAD):
         raise CatalogError('head-view-catalog-mismatch')
     rules = (yield _Query('all', 'SELECT rulename,ev_type,is_instead,ev_enabled\nFROM pg_catalog.pg_rewrite WHERE ev_class=%s ORDER BY rulename', (oid,)))
     dependencies = (yield _Query('all', "SELECT d.refclassid,\nCASE WHEN d.refclassid='pg_catalog.pg_class'::pg_catalog.regclass AND d.refobjid=%s\nTHEN 'self' ELSE d.refobjid::pg_catalog.text END,d.refobjsubid,d.deptype\nFROM pg_catalog.pg_depend d JOIN pg_catalog.pg_rewrite r ON r.oid=d.objid\nWHERE d.classid='pg_catalog.pg_rewrite'::pg_catalog.regclass AND r.ev_class=%s\nORDER BY 1,2,3,4", (oid, oid)))
-    acl = (yield _Query('all', "SELECT grantor,grantee,privilege_type,is_grantable\nFROM pg_catalog.pg_class c,LATERAL pg_catalog.aclexplode(COALESCE(c.relacl,pg_catalog.acldefault('r',c.relowner)))\nWHERE c.oid=%s ORDER BY 1,2,3,4", (oid,)))
-    column_acl = (yield _Query('all', 'SELECT a.attname,x.grantor,x.grantee,x.privilege_type,x.is_grantable\nFROM pg_catalog.pg_attribute a,LATERAL pg_catalog.aclexplode(a.attacl) x\nWHERE a.attrelid=%s ORDER BY 1,2,3,4,5', (oid,)))
+    acl = (yield _Query('all', "SELECT x.grantor,x.grantee,x.privilege_type,x.is_grantable\nFROM pg_catalog.pg_class c,LATERAL pg_catalog.aclexplode(COALESCE(c.relacl,pg_catalog.acldefault('r',c.relowner))) x\nWHERE c.oid=%s"+_UNTOLERATED+" ORDER BY 1,2,3,4", (oid,grantees)))
+    column_acl = (yield _Query('all', 'SELECT a.attname,x.grantor,x.grantee,x.privilege_type,x.is_grantable\nFROM pg_catalog.pg_attribute a,LATERAL pg_catalog.aclexplode(a.attacl) x\nWHERE a.attrelid=%s'+_UNTOLERATED+' ORDER BY 1,2,3,4,5', (oid,grantees)))
     return {'state': state, 'columns': (yield _Query('all', _COLUMNS, (schema, name))), 'rules': rules, 'definition': (yield _Query('one', 'SELECT pg_catalog.pg_get_viewdef(%s::pg_catalog.oid,true)', (oid,)))[0], 'dependencies': dependencies, 'acl': acl, 'columnAcl': column_acl}
 
 
@@ -58,7 +58,8 @@ def _verify_head_view(connection: Any, source: dict[str, Any]) -> bool:
     """Administrative source proof, not a first-observed definition fingerprint."""
     cfg = source['configuration']
     schema = cfg['schema']
-    before = _head_shape(connection,schema)
+    grantees = _tolerated_grantees(cfg)
+    before = _head_shape(connection,schema,grantees)
     if before is None:
         return False
     actual = before
@@ -72,10 +73,10 @@ FROM pg_catalog.aclexplode(pg_catalog.acldefault('r',%s::pg_catalog.oid))''',(ow
         raise CatalogError('head-view-privilege-mismatch')
     temporary = 'umf_verify_'+uuid4().hex
     _create_head_view(connection,source,temporary)
-    if actual != _head_shape(connection,schema,temporary):
+    if actual != _head_shape(connection,schema,grantees,temporary):
         raise CatalogError('head-view-catalog-mismatch')
     _execute(connection,'LOCK TABLE '+_q(schema)+'.'+_q(HEAD)+' IN ACCESS SHARE MODE')
-    if actual != _head_shape(connection,schema):
+    if actual != _head_shape(connection,schema,grantees):
         raise CatalogError('head-view-catalog-mismatch')
     _execute(connection,'DROP VIEW '+_q(schema)+'.'+_q(temporary))
     return True

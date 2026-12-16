@@ -15,6 +15,7 @@ from typing import Any
 from uuid import uuid4
 
 from .catalog import (
+    _UNTOLERATED,
     CatalogError,
     _all,
     _columns,
@@ -23,6 +24,7 @@ from .catalog import (
     _index_shapes,
     _one,
     _q,
+    _tolerated_grantees,
 )
 
 APPROVAL_PROFILE = {
@@ -210,6 +212,7 @@ def _verify_approval_relation(connection: Any, source: dict[str, Any], *,
                               create: bool = False) -> bool:
     """Verify exact selected receipt schema, owner-only ACL and catalog shape."""
     schema, owner = source["configuration"]["schema"], source["configuration"]["ownerRole"]
+    grantees = _tolerated_grantees(source["configuration"])
     relation = APPROVAL_PROFILE["relation"]
     state = _one(connection, _APPROVAL_STATE, (schema, relation))
     if state is None:
@@ -232,12 +235,12 @@ def _verify_approval_relation(connection: Any, source: dict[str, Any], *,
         raise CatalogError("approval-catalog-mismatch")
     actual_acl = _all(connection, """SELECT x.grantor,x.grantee,x.privilege_type,x.is_grantable
 FROM pg_catalog.pg_class c,LATERAL pg_catalog.aclexplode(COALESCE(c.relacl,pg_catalog.acldefault('r',c.relowner))) x
-WHERE c.oid=%s ORDER BY 1,2,3,4""", (relation_id,))
+WHERE c.oid=%s""" + _UNTOLERATED + " ORDER BY 1,2,3,4", (relation_id, grantees))
     expected_acl = _all(connection, """SELECT grantor,grantee,privilege_type,is_grantable
 FROM pg_catalog.aclexplode(pg_catalog.acldefault('r',%s::pg_catalog.oid)) ORDER BY 1,2,3,4""", (owner_id,))
     if (actual_acl != expected_acl
             or _one(connection, """SELECT count(*) FROM pg_catalog.pg_attribute a,
-LATERAL pg_catalog.aclexplode(a.attacl) x WHERE a.attrelid=%s""", (relation_id,)) != (0,)):
+LATERAL pg_catalog.aclexplode(a.attacl) x WHERE a.attrelid=%s""" + _UNTOLERATED, (relation_id, grantees)) != (0,)):
         raise CatalogError("approval-privilege-mismatch")
     temporary = "umf_verify_" + uuid4().hex
     aliases = _create_approval_relation(connection, schema, temporary)
@@ -257,6 +260,7 @@ def _approval_shape(connection: Any, source: dict[str, Any]) -> dict[str, Any]:
     from .catalog import _COLUMNS, _CONSTRAINTS, _INDEXES
 
     schema, relation = source["configuration"]["schema"], APPROVAL_PROFILE["relation"]
+    grantees = _tolerated_grantees(source["configuration"])
     if not _verify_approval_relation(connection, source):
         raise CatalogError("approval-catalog-mismatch")
     state = _one(connection, _APPROVAL_STATE, (schema, relation))
@@ -265,10 +269,10 @@ def _approval_shape(connection: Any, source: dict[str, Any]) -> dict[str, Any]:
     relation_oid = state[13]
     table_acl = _all(connection, """SELECT x.grantor,x.grantee,x.privilege_type,x.is_grantable
 FROM pg_catalog.pg_class c,LATERAL pg_catalog.aclexplode(COALESCE(c.relacl,pg_catalog.acldefault('r',c.relowner))) x
-WHERE c.oid=%s ORDER BY 1,2,3,4""", (relation_oid,))
+WHERE c.oid=%s""" + _UNTOLERATED + " ORDER BY 1,2,3,4", (relation_oid, grantees))
     column_acl = _all(connection, """SELECT a.attname,x.grantor,x.grantee,x.privilege_type,x.is_grantable
 FROM pg_catalog.pg_attribute a,LATERAL pg_catalog.aclexplode(a.attacl) x
-WHERE a.attrelid=%s ORDER BY 1,2,3,4,5""", (relation_oid,))
+WHERE a.attrelid=%s""" + _UNTOLERATED + " ORDER BY 1,2,3,4,5", (relation_oid, grantees))
     return {
         "state": list(state),
         "columns": _all(connection, _COLUMNS, (schema, relation)),
@@ -279,7 +283,7 @@ WHERE a.attrelid=%s ORDER BY 1,2,3,4,5""", (relation_oid,))
     }
 
 
-def _approval_shape_steps(schema: str):
+def _approval_shape_steps(schema: str, grantees: list[str]):
     """Read-only pg_catalog observer for ordinary generated head clients."""
     from .catalog import _COLUMNS, _CONSTRAINTS, _INDEXES
     from .probe import _Query
@@ -291,10 +295,10 @@ def _approval_shape_steps(schema: str):
     relation_oid = state[13]
     table_acl = yield _Query("all", """SELECT x.grantor,x.grantee,x.privilege_type,x.is_grantable
 FROM pg_catalog.pg_class c,LATERAL pg_catalog.aclexplode(COALESCE(c.relacl,pg_catalog.acldefault('r',c.relowner))) x
-WHERE c.oid=%s ORDER BY 1,2,3,4""", (relation_oid,))
+WHERE c.oid=%s""" + _UNTOLERATED + " ORDER BY 1,2,3,4", (relation_oid, grantees))
     column_acl = yield _Query("all", """SELECT a.attname,x.grantor,x.grantee,x.privilege_type,x.is_grantable
 FROM pg_catalog.pg_attribute a,LATERAL pg_catalog.aclexplode(a.attacl) x
-WHERE a.attrelid=%s ORDER BY 1,2,3,4,5""", (relation_oid,))
+WHERE a.attrelid=%s""" + _UNTOLERATED + " ORDER BY 1,2,3,4,5", (relation_oid, grantees))
     return {
         "state": list(state),
         "columns": (yield _Query("all", _COLUMNS, (schema, relation))),

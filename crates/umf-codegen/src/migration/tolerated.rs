@@ -1,18 +1,26 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Operator change of an installation's `toleratedFunctions` list (CONTRACT-081, options 0.8).
+//! Operator change of an installation's `toleratedFunctions`, `toleratedGrantees` and
+//! `toleratedExtensions` lists (CONTRACT-081, options 0.8).
 //!
 //! The plan has no DDL, seeds or other effects. It is admitted only when the two verified
-//! bundles are equal apart from the list, and the options name that exact difference.
+//! bundles are equal apart from those lists, and the options name that exact difference.
 use super::*;
 
 pub(super) const OPTIONS: &str = "umf.table-migration-options/0.8";
 pub(super) const PLAN: &str = "umf.table-migration/0.8";
+const LISTS: [&str; 3] = [
+    "toleratedFunctions",
+    "toleratedGrantees",
+    "toleratedExtensions",
+];
 
-/// The bundle without the list and the two digests that cover it.
-fn without_list(bundle: &Value) -> Value {
+/// The bundle without the lists and the two digests that cover them.
+fn without_lists(bundle: &Value) -> Value {
     let mut rest = without(bundle, &["configurationDigest", "bundleDigest"]);
     if let Some(configuration) = member_mut(&mut rest, "configuration") {
-        remove_member(configuration, "toleratedFunctions");
+        for key in LISTS {
+            remove_member(configuration, key);
+        }
     }
     rest
 }
@@ -37,7 +45,7 @@ pub(super) fn compile(
     let Some(previous) = previous else {
         return fail(
             "/previous",
-            "A tolerated-function change requires an installed predecessor",
+            "A tolerated-list change requires an installed predecessor",
         );
     };
     // Four walks of each bundle: copy, strip, compare and emit.
@@ -45,40 +53,38 @@ pub(super) fn compile(
         charge_tree(previous, ctx)?;
         charge_tree(next, ctx)?;
     }
-    if !eq(&without_list(previous), &without_list(next), ctx)? {
+    if !eq(&without_lists(previous), &without_lists(next), ctx)? {
         return fail(
             "/next",
-            "A tolerated-function change may differ from the installed bundle only in toleratedFunctions",
+            "A tolerated-list change may differ from the installed bundle only in toleratedFunctions, toleratedGrantees and toleratedExtensions",
         );
     }
-    let list = |bundle| {
-        items(get(bundle, "configuration").and_then(|value| get(value, "toleratedFunctions")))
+    let list = |bundle, key| {
+        items(get(bundle, "configuration").and_then(|value| get(value, key)))
     };
-    let (old, new) = (list(previous), list(next));
-    if old == new {
-        return fail(
-            "/next/configuration/toleratedFunctions",
-            "The tolerated-function list is unchanged",
-        );
-    }
-    let expected = object(vec![
-        ("version", s(OPTIONS)),
-        (
-            "toleratedFunctions",
-            object(vec![
+    let mut expected = vec![("version", s(OPTIONS))];
+    for key in LISTS {
+        let (old, new) = (list(previous, key), list(next, key));
+        if old != new {
+            let changed = vec![
                 ("add", difference(new, old)),
                 ("remove", difference(old, new)),
-            ]),
-        ),
-    ]);
+            ];
+            expected.push((key, object(changed)));
+        }
+    }
+    if expected.len() == 1 {
+        return fail("/next/configuration", "The tolerated lists are unchanged");
+    }
+    let expected = object(expected);
     if !eq(
         get(input, "options").unwrap_or(&Value::Null),
         &expected,
         ctx,
     )? {
         return fail(
-            "/options/toleratedFunctions",
-            "Expected the exact names added to and removed from the installed list, in ascending order",
+            "/options",
+            "Expected, for each changed list only, the exact names added to and removed from the installed list, in ascending order",
         );
     }
     let mut body = object(vec![
@@ -104,7 +110,7 @@ pub(super) fn compile(
         return Err(error(
             "TABLE_MIGRATION_UNSUPPORTED",
             "",
-            "Migration plan exceeds24MB",
+            "Migration plan exceeds 24MB",
         ));
     }
     let plan_digest = digest(&body, ctx)?;

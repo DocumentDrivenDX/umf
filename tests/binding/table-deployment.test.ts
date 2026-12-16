@@ -54,6 +54,24 @@ test('a bundle carrying toleratedFunctions satisfies the machine schema, and the
  for(const bad of [[],['public.*()'],['public.f'],['pg_catalog.f()'],[`${configuration.schema}.f()`],['public.z()','public.a()']])expect(compile(source(),{...configuration,toleratedFunctions:bad}).status).toBe('blocked');
 });
 
+test('a bundle carrying toleratedGrantees or toleratedExtensions satisfies the machine schema, and the schema refuses what the compiler refuses',()=>{
+ const validator=createValidator();validator.addSchema(tableSchema);const validate=validator.compile(deploymentSchema);
+ const names=['Odd role."name"','plat_reader_16408','plat_super'];
+ const bundle=compiled(source(),{...configuration,toleratedGrantees:names});
+ expect(bundle.configuration.toleratedGrantees).toEqual(names);expect(validate(bundle)).toBe(true);expect(bundle.configurationDigest).not.toBe(compiled().configurationDigest);
+ const withList=(list:unknown)=>({...structuredClone(bundle),configuration:{...structuredClone(bundle.configuration),toleratedGrantees:list}}) as any;
+ for(const bad of [[],Array.from({length:33},(_,i)=>`plat_${String(i).padStart(2,'0')}`),['a','a'],['plat_*'],['plat_%'],['public'],['PUBLIC'],['pg_monitor'],[''],['a\u0000'],['x'.repeat(64)]]){
+  expect(validate(withList(bad))).toBe(false);expect(compile(source(),{...configuration,toleratedGrantees:bad}).status).toBe('blocked');
+ }
+ for(const bad of [[1],'plat_super'])expect(validate(withList(bad))).toBe(false);
+ const extended=compiled(source(),{...configuration,toleratedExtensions:['pg_trgm','vector']});expect(validate(extended)).toBe(true);
+ for(const bad of [[],['a','a'],['*'],['vec%'],[''],['x'.repeat(64)]]){
+  expect(validate({...extended,configuration:{...extended.configuration,toleratedExtensions:bad}})).toBe(false);expect(compile(source(),{...configuration,toleratedExtensions:bad}).status).toBe('blocked');
+ }
+ // The schema cannot express the order, the byte length or the configured roles; the compiler refuses them.
+ for(const bad of [['b','a'],['é'.repeat(32)],[configuration.ownerRole],[configuration.personRole],[configuration.batchRole]])expect(compile(source(),{...configuration,toleratedGrantees:bad}).status).toBe('blocked');
+});
+
 test('configuration refuses shared/system schemas, principal collisions, unknowns and NUL',()=>{
  for(const config of [{...configuration,schema:'public'},{...configuration,schema:'pg_temp'},{...configuration,batchRole:configuration.personRole},{...configuration,groupRoles:{group:configuration.ownerRole}},{...configuration,unknown:true},{...configuration,ownerRole:'bad\0role'},{...configuration,schema:'é'.repeat(32)}])expect(compile(source(),config).status).toBe('blocked');
 });

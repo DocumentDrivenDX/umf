@@ -16,6 +16,7 @@ from .catalog import (
     _one,
     _q,
     _q_bound,
+    _tolerated_grantees,
 )
 from .ledger_schema import _metadata_shape_steps
 from .probe import _Query, _run
@@ -44,8 +45,8 @@ _BOUNDARY = """SELECT EXISTS(SELECT FROM pg_catalog.pg_trigger WHERE tgrelid=%s)
 EXISTS(SELECT FROM pg_catalog.pg_constraint WHERE confrelid=%s)"""
 
 
-def _outcome_shape_steps(schema, name=OUTCOMES):
-    shape = yield from _metadata_shape_steps(schema,name)
+def _outcome_shape_steps(schema, grantees, name=OUTCOMES):
+    shape = yield from _metadata_shape_steps(schema,name,grantees)
     if shape is None:return None
     oid = shape['state'][13]
     shape['policies'] = yield _Query('all',_POLICIES,(oid,))
@@ -53,8 +54,8 @@ def _outcome_shape_steps(schema, name=OUTCOMES):
     return shape
 
 
-def _outcome_shape(connection, schema):
-    return _run(connection,_outcome_shape_steps(schema))
+def _outcome_shape(connection, schema, grantees):
+    return _run(connection,_outcome_shape_steps(schema,grantees))
 
 
 def _create_outcomes(connection, source, name=OUTCOMES):
@@ -80,7 +81,8 @@ def _create_outcomes(connection, source, name=OUTCOMES):
 def _verify_outcomes(connection, source):
     """Administrative proof against the original fixed schema on the same server."""
     cfg=source['configuration'];schema=cfg['schema']
-    actual=_outcome_shape(connection,schema)
+    grantees=_tolerated_grantees(cfg)
+    actual=_outcome_shape(connection,schema,grantees)
     if actual is None:return False
     state=actual['state']
     if tuple(state[:12])!=('r','p',cfg['ownerRole'],True,True,False,False,False,'d',False,False,True):
@@ -89,7 +91,7 @@ def _verify_outcomes(connection, source):
     if am!=_one(connection,"SELECT oid FROM pg_catalog.pg_am WHERE amname='heap'")[0]:
         raise CatalogError('outcome-catalog-mismatch')
     _execute(connection,'LOCK TABLE '+_q(schema)+'.'+_q(OUTCOMES)+' IN ACCESS EXCLUSIVE MODE')
-    if _outcome_shape(connection,schema)!=actual or actual['boundary']!=(False,False) or actual['columnAcl']:
+    if _outcome_shape(connection,schema,grantees)!=actual or actual['boundary']!=(False,False) or actual['columnAcl']:
         raise CatalogError('outcome-catalog-mismatch')
     acl=_all(connection,"""SELECT grantor,grantee,privilege_type,is_grantable
 FROM pg_catalog.aclexplode(pg_catalog.acldefault('r',%s::pg_catalog.oid))""",(owner_id,))
@@ -99,7 +101,7 @@ FROM pg_catalog.aclexplode(pg_catalog.acldefault('r',%s::pg_catalog.oid))""",(ow
     if actual['acl']!=sorted(acl):raise CatalogError('outcome-privilege-mismatch')
     temporary='umf_verify_'+uuid4().hex
     aliases=_create_outcomes(connection,source,temporary)
-    scratch=_run(connection,_outcome_shape_steps(schema,temporary))
+    scratch=_run(connection,_outcome_shape_steps(schema,grantees,temporary))
     if (_columns(connection,schema,OUTCOMES)!=_columns(connection,schema,temporary)
             or _constraint_shapes(connection,schema,OUTCOMES,{})!=_constraint_shapes(connection,schema,temporary,aliases)
             or _index_shapes(connection,schema,OUTCOMES,{})!=_index_shapes(connection,schema,temporary,aliases)

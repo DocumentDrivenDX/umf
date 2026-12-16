@@ -11,12 +11,15 @@ from typing import Any
 
 from .catalog import CatalogError
 from .ledger import TOLERATED_CHANGE, _apply_table_migration, _inspect_table_history
+from .tolerated_names import valid_tolerated_extensions, valid_tolerated_grantees, valid_tolerated_names
 from .witness import _json_bytes
 
 _VERSION = "umf.prepared-table-migrations/2"
 _TARGET = {"profile": "postgresql18", "major": 18}
 _MAX_BYTES = 32 * 1024 * 1024
 _MAX_PLANS = 128
+_TOLERATED_LISTS = {"toleratedFunctions": valid_tolerated_names, "toleratedGrantees": valid_tolerated_grantees,
+                    "toleratedExtensions": valid_tolerated_extensions}
 
 
 def _digest(value: object) -> bool:
@@ -52,23 +55,30 @@ def _content_digest(value: object) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def _changes_only_tolerated_functions(plan: dict[str, Any]) -> bool:
-    """The compiler's rule for a 0.8 plan: one source, no effects, and the exact names added and removed."""
-    if plan["previous"] is None:
+def _changes_only_tolerated_lists(plan: dict[str, Any]) -> bool:
+    """The compiler's rule for a 0.8 plan: one source, no effects, and the exact names added and removed per changed list.
+
+    Every list must be valid, so they are ascending and so are the names added and removed.
+    """
+    if plan["previous"] is None or any(
+            key in bundle["configuration"] and not valid(bundle["configuration"][key])
+            for bundle in (plan["previous"], plan["next"]) for key, valid in _TOLERATED_LISTS.items()):
         return False
 
-    def split(bundle: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    def split(bundle: dict[str, Any]) -> tuple[dict[str, Any], dict[str, list[str]]]:
         rest = {key: item for key, item in bundle.items() if key not in ("configurationDigest", "bundleDigest")}
         configuration = dict(rest["configuration"])
-        names = configuration.pop("toleratedFunctions", [])
-        return {**rest, "configuration": configuration}, names
+        lists = {key: configuration.pop(key, []) for key in _TOLERATED_LISTS}
+        return {**rest, "configuration": configuration}, lists
 
     (before, old), (after, new) = split(plan["previous"]), split(plan["next"])
-    return before == after and old != new and plan["steps"] == [] and plan["options"] == {
-        "version": "umf.table-migration-options/0.8",
-        "toleratedFunctions": {"add": [name for name in new if name not in old],
-                               "remove": [name for name in old if name not in new]},
+    changes = {
+        key: {"add": [name for name in new[key] if name not in old[key]],
+              "remove": [name for name in old[key] if name not in new[key]]}
+        for key in old if old[key] != new[key]
     }
+    return before == after and changes != {} and plan["steps"] == [] and plan["options"] == {
+        "version": "umf.table-migration-options/0.8", **changes}
 
 
 def _validate_chain(plans: object) -> None:
@@ -89,7 +99,7 @@ def _validate_chain(plans: object) -> None:
             or plan["fromBundleDigest"] != (previous["toBundleDigest"] if previous else None)
             or plan["predecessor"] != ({"id": previous["id"], "digest": previous["digest"]} if previous else None)
             or plan["previous"] != (previous["next"] if previous else None)
-            or (not _changes_only_tolerated_functions(plan) if plan["version"] == TOLERATED_CHANGE
+            or (not _changes_only_tolerated_lists(plan) if plan["version"] == TOLERATED_CHANGE
                 else previous is not None and next_bundle["configuration"] != previous["next"]["configuration"])
         ):
             raise ValueError("migration artifact chain differs")

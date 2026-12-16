@@ -431,6 +431,46 @@ jobs:
       - working-directory: python/umf_access_generated_executor
         run: PYTHONPATH=src python -m unittest discover -s tests
 
+  # The tolerated-list refusal matrices. Each worker starts its own PostgreSQL 18 cluster on a Unix
+  # socket, so this job needs the server binaries rather than a service container.
+  python-tolerated-native:
+    needs: python-native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-native
+          path: ${{ runner.temp }}/python-native
+      - name: PostgreSQL 18 server binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          echo 'create_main_cluster = false' | sudo tee -a /etc/postgresql-common/createcluster.conf
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-18 postgresql-plperl-18
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+      - name: Install the Python packages from source
+        env:
+          UMF_NATIVE_PREBUILT_DIR: ${{ runner.temp }}/python-native
+        run: |
+          chmod +x "$UMF_NATIVE_PREBUILT_DIR/umf"
+          python -m pip install --upgrade pip
+          python -m pip install pytest pytest-xdist 'psycopg[binary]'
+          python -m pip install ./python ./python/umf_codegen ./python/umf_access
+      # --noconftest: conftest.py leaves these files out of the job above, which has no server binaries.
+      # The files skip without PostgreSQL 18, so check for it first.
+      - name: Tolerated functions, grantees and extensions on PostgreSQL 18
+        run: |
+          initdb --version | grep -F ' 18.'
+          python -m pytest -q -p no:cacheprovider --noconftest -n 4 python/umf_access/tests/test_tolerated_*_native.py
+
   # The quarantined files, informationally (they are expected to fail; see scripts/known-failures.txt).
   quarantine:
     if: github.workflow == 'ci' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')

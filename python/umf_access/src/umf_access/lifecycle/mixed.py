@@ -7,7 +7,7 @@ import json
 import re
 
 from .approval import APPROVAL_PROFILE, _verify_approval_relation
-from .catalog import CatalogError, _all, _execute, _installation, _one, _q
+from .catalog import _UNTOLERATED, CatalogError, _all, _execute, _installation, _one, _q, _tolerated_grantees
 from .concurrent import _index_state
 from .head_view import HEAD
 from .ledger import (
@@ -20,7 +20,13 @@ from .ledger import (
 from .ledger_schema import HISTORY, _verify_history_schema
 from .outcome_schema import OUTCOMES, _verify_outcomes
 from .phase_fence import _head_grants, _verify_phase_head
-from .privileges import _EXTERNAL, _external_parameters, _verify_tolerated_functions
+from .privileges import (
+    _EXTERNAL,
+    _external_parameters,
+    _verify_tolerated_extensions,
+    _verify_tolerated_functions,
+    _verify_tolerated_grantees,
+)
 from .progress import (
     PROGRESS,
     _assert_progress_binding,
@@ -235,7 +241,7 @@ JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=%s AND c.
     schema_id = _one(connection, 'SELECT oid FROM pg_catalog.pg_namespace WHERE nspname=%s', (schema,))[0]
     actual_acl = _all(connection, """SELECT x.grantor,x.grantee,x.privilege_type,x.is_grantable
 FROM pg_catalog.pg_namespace n,LATERAL pg_catalog.aclexplode(COALESCE(n.nspacl,pg_catalog.acldefault('n',n.nspowner))) x
-WHERE n.oid=%s ORDER BY 1,2,3,4""", (schema_id,))
+WHERE n.oid=%s"""+_UNTOLERATED+' ORDER BY 1,2,3,4', (schema_id,_tolerated_grantees(cfg)))
     expected_acl = _all(connection, """SELECT grantor,grantee,privilege_type,is_grantable
 FROM pg_catalog.aclexplode(pg_catalog.acldefault('n',%s::pg_catalog.oid))""", (owner_id,))
     for key in ('personRole','batchRole'):
@@ -244,10 +250,12 @@ FROM pg_catalog.aclexplode(pg_catalog.acldefault('n',%s::pg_catalog.oid))""", (o
     if actual_acl != sorted(expected_acl):
         raise CatalogError('phase-schema-privilege-mismatch')
     verify_native_role_scope(connection, bundle, person_roles=person_roles)
-    _verify_tolerated_functions(connection, cfg, 'phase-tolerated-function-invalid')
+    _verify_tolerated_functions(connection, cfg, person_roles, 'phase-tolerated-function-invalid')
+    _verify_tolerated_grantees(connection, cfg, person_roles, 'phase-tolerated-grantee-invalid')
+    _verify_tolerated_extensions(connection, cfg, person_roles, 'phase-tolerated-extension-invalid')
     for name in (cfg['ownerRole'],cfg['personRole'],cfg['batchRole']):
         role_id = _one(connection, 'SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s', (name,))[0]
-        if _one(connection, _EXTERNAL, _external_parameters(role_id, cfg)) != (False,):
+        if _one(connection, _EXTERNAL, _external_parameters(role_id, cfg, person_roles)) != (False,):
             raise CatalogError('phase-external-authority-present')
 
 
