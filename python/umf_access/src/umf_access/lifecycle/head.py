@@ -13,10 +13,11 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, cast
 
-from .catalog import CatalogError, _q, _q_bound
+from .catalog import CatalogError, _q, _q_bound, _tolerated_grantees
 from .head_view import HEAD, _head_oid, _head_oid_steps, _head_shape, _head_shape_steps
 from .ledger_schema import _history_shape, _history_shape_steps
 from .outcome_schema import _outcome_shape, _outcome_shape_steps
+from .privileges import _grantee_query
 from .probe import _Query, _run
 from .witness import _json_bytes
 
@@ -36,15 +37,15 @@ def _normalized(value: Any) -> Any:
 
 def _issue_reference(connection: Any, source: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
     """Call only after full original-source native verification under install lock."""
-    schema = source['configuration']['schema']
+    schema, grantees = source['configuration']['schema'], _tolerated_grantees(source['configuration'])
     reference = _normalized({'version':'umf.table-installation/0.1',
         'bundleDigest':source['bundleDigest'],'sourceDigest':source['sourceDigest'],
         'configurationDigest':source['configurationDigest'],'generation':entry['position'],
         'headDigest':entry['entryDigest'],'planDigest':entry['plan']['digest'],
-        'headRelationOid':_head_oid(connection,schema),'headShape':_head_shape(connection,schema),
-        'historyShape':_history_shape(connection,schema),
+        'headRelationOid':_head_oid(connection,schema),'headShape':_head_shape(connection,schema,grantees),
+        'historyShape':_history_shape(connection,schema,grantees),
         'nativeWitness':entry['witness']})
-    outcome_shape=_outcome_shape(connection,schema)
+    outcome_shape=_outcome_shape(connection,schema,grantees)
     if outcome_shape is not None:
         reference.update(version='umf.table-installation/0.2',outcomeShape=_normalized(outcome_shape))
     if entry['plan'].get('version') in ('umf.table-migration/0.3','umf.table-migration/0.4','umf.table-migration/0.5'):
@@ -165,7 +166,7 @@ def read_table_head(connection: Any, bundle: dict[str, object], reference: dict[
 
 
 def _head_steps(source, expected, statement_timeout_ms, lock_timeout_ms):
-    schema = source['configuration']['schema']
+    schema, grantees = source['configuration']['schema'], _tolerated_grantees(source['configuration'])
     previous = (yield _Query('one', "SELECT pg_catalog.current_setting('statement_timeout'),pg_catalog.current_setting('lock_timeout')", ()))
     yield _Query('one', "SELECT pg_catalog.set_config('statement_timeout',%s,true),pg_catalog.set_config('lock_timeout',%s,true)", (str(statement_timeout_ms), str(lock_timeout_ms)))
     state = (yield _Query('one', "SELECT current_user,pg_catalog.current_schemas(false),\npg_catalog.current_setting('server_version_num')::pg_catalog.int4,\npg_catalog.current_setting('row_security'),pg_catalog.current_setting('session_replication_role'),\npg_catalog.current_setting('server_encoding'),pg_catalog.current_setting('transaction_isolation')", ()))
@@ -173,32 +174,37 @@ def _head_steps(source, expected, statement_timeout_ms, lock_timeout_ms):
         raise CatalogError('head-context-mismatch')
     lock = int.from_bytes(hashlib.sha256(('umf.table-lifecycle/0.1\x00' + schema).encode()).digest()[:8], 'big', signed=True)
     yield _Query('one', 'SELECT pg_catalog.pg_advisory_xact_lock_shared(%s)', (lock,))
-    if (yield from _head_oid_steps(schema)) != expected['headRelationOid'] or _normalized((yield from _head_shape_steps(schema))) != expected['headShape']:
+    # The shapes below leave out the listed roles, so prove the list first. The reader itself may
+    # be an administrator who reaches such a role; correspondence checks its own principal.
+    proof = _grantee_query(source['configuration'],())
+    if proof is not None and (yield _Query('one',*proof)) != (len(grantees),):
+        raise CatalogError('tolerated-grantee-invalid')
+    if (yield from _head_oid_steps(schema)) != expected['headRelationOid'] or _normalized((yield from _head_shape_steps(schema,grantees))) != expected['headShape']:
         raise CatalogError('head-view-catalog-mismatch')
-    if _normalized((yield from _history_shape_steps(schema))) != expected['historyShape']:
+    if _normalized((yield from _history_shape_steps(schema,grantees))) != expected['historyShape']:
         raise CatalogError('history-catalog-mismatch')
-    if _normalized((yield from _outcome_shape_steps(schema))) != expected.get('outcomeShape'):
+    if _normalized((yield from _outcome_shape_steps(schema,grantees))) != expected.get('outcomeShape'):
         raise CatalogError('outcome-catalog-mismatch')
     if expected['version'] == 'umf.table-installation/0.3':
         from .approval import _approval_shape_steps
 
-        if _normalized((yield from _approval_shape_steps(schema))) != expected['approvalShape']:
+        if _normalized((yield from _approval_shape_steps(schema,grantees))) != expected['approvalShape']:
             raise CatalogError('approval-catalog-mismatch')
     yield _Query('execute', 'LOCK TABLE ' + _q(schema) + '.' + _q(HEAD) + ' IN ACCESS SHARE MODE', ())
     location = (yield _Query('one', 'SELECT d.oid,d.datname,n.oid,n.nspowner\nFROM pg_catalog.pg_database d,pg_catalog.pg_namespace n\nWHERE d.datname=pg_catalog.current_database() AND n.nspname=%s', (schema,)))
     witness = expected['nativeWitness']
     if location is None or list(location[:2]) != witness.get('database') or list(location[2:]) != witness.get('schema') or (state[2] != witness.get('serverVersion')):
         raise CatalogError('installation-location-mismatch')
-    if (yield from _head_oid_steps(schema)) != expected['headRelationOid'] or _normalized((yield from _head_shape_steps(schema))) != expected['headShape']:
+    if (yield from _head_oid_steps(schema)) != expected['headRelationOid'] or _normalized((yield from _head_shape_steps(schema,grantees))) != expected['headShape']:
         raise CatalogError('head-view-catalog-mismatch')
-    if _normalized((yield from _history_shape_steps(schema))) != expected['historyShape']:
+    if _normalized((yield from _history_shape_steps(schema,grantees))) != expected['historyShape']:
         raise CatalogError('history-catalog-mismatch')
-    if _normalized((yield from _outcome_shape_steps(schema))) != expected.get('outcomeShape'):
+    if _normalized((yield from _outcome_shape_steps(schema,grantees))) != expected.get('outcomeShape'):
         raise CatalogError('outcome-catalog-mismatch')
     if expected['version'] == 'umf.table-installation/0.3':
         from .approval import _approval_shape_steps
 
-        if _normalized((yield from _approval_shape_steps(schema))) != expected['approvalShape']:
+        if _normalized((yield from _approval_shape_steps(schema,grantees))) != expected['approvalShape']:
             raise CatalogError('approval-catalog-mismatch')
     relation = _q(schema) + '.' + _q(HEAD)
     row = (yield _Query('one', 'SELECT generation,head_digest,plan_digest,bundle_digest,source_digest,\nconfiguration_digest,pg_catalog.octet_length(native_witness::pg_catalog.text) FROM ' + relation, ()))

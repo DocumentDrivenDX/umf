@@ -30,7 +30,7 @@ from .privileges import _verify_native_privileges
 from .seeds import _apply_seeds
 from .witness import _capture_witness, _entry_digest
 
-# A plan whose only effect is another `toleratedFunctions` list (CONTRACT-081).
+# A plan whose only effect is to change the `tolerated*` configuration lists (CONTRACT-081).
 TOLERATED_CHANGE = 'umf.table-migration/0.8'
 _MAX_ENTRIES = 128
 _MAX_HISTORY_BYTES = 32*1024*1024
@@ -195,8 +195,8 @@ def _apply_table_migration(connection,plan,*,approved_digest,expected_head,perso
             installed = history[-1]
             if (source_plan['version'] == TOLERATED_CHANGE and not matches
                     and source_plan['fromBundleDigest'] == installed['plan']['toBundleDigest']):
-                # The installed list may be the reason for this change, so verify the same
-                # installed source, catalog, roles and witness under the approved new list.
+                # The installed lists may be the reason for this change, so verify the same
+                # installed source, catalog, roles and witness under the approved new lists.
                 # The plan verifier already proved that the two bundles differ in nothing else.
                 # A replay is never verified this way: a later change may have removed the names.
                 installed = {**installed,'plan':{**installed['plan'],'next':source_plan['next']}}

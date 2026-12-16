@@ -248,7 +248,7 @@ def test_an_undecidable_predicate_still_counts_as_external_authority(admin, worl
     with admin.transaction(force_rollback=True):
         oid = admin.execute("SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s", (cfg["personRole"],)).fetchone()[0]
         admin.execute("SET LOCAL search_path=pg_catalog")
-        check = (privileges._EXTERNAL, privileges._external_parameters(oid, cfg))
+        check = (privileges._EXTERNAL, privileges._external_parameters(oid, cfg, ()))
         assert admin.execute(*check).fetchone() == (False,)
         admin.execute("ALTER LANGUAGE plpgsql RENAME TO lb_renamed_language")
         assert admin.execute(*check).fetchone() == (True,)
