@@ -20,7 +20,7 @@ def configuration(**extra):
 
 def test_absent_list_tolerates_nothing():
     assert privileges._tolerated_functions(configuration()) == []
-    assert privileges._tolerated_query(configuration()) is None
+    assert privileges._tolerated_query(configuration(), ()) is None
 
 
 @pytest.mark.parametrize("bad", [[NAMES[1], NAMES[0]], [NAMES[0], NAMES[0]], [1], "public.f()", ["a"] * 65,
@@ -33,10 +33,10 @@ def test_malformed_lists_are_refused(bad):
 
 
 def test_external_parameters_line_up_with_the_statement_and_scope_the_list_to_functions():
-    parameters = privileges._external_parameters(7, configuration(toleratedFunctions=NAMES))
+    parameters = privileges._external_parameters(7, configuration(toleratedFunctions=NAMES), ("alice",))
     assert len(parameters) == privileges._EXTERNAL.count("%s")
     roles = ["note_owner", "note_person", "note_batch", "note_billing_admin"]
-    assert parameters[9:13] == (NAMES, "note_inventory", roles, roles)
+    assert parameters[9:13] == (NAMES, "note_inventory", [*roles, "alice"], roles)
     statement = privileges._EXTERNAL
     function_clause = statement[statement.index("pg_catalog.pg_proc"):statement.index("pg_foreign_server")]
     assert privileges._TOLERABLE in function_clause
@@ -44,10 +44,10 @@ def test_external_parameters_line_up_with_the_statement_and_scope_the_list_to_fu
 
 
 def test_query_covers_install_roles_and_schema():
-    statement, parameters = privileges._tolerated_query(configuration(toleratedFunctions=NAMES))
+    statement, parameters = privileges._tolerated_query(configuration(toleratedFunctions=NAMES), ("alice",))
     assert statement is privileges._TOLERATED
     roles = ["note_owner", "note_person", "note_batch", "note_billing_admin"]
-    assert parameters == (NAMES, "note_inventory", roles, roles)
+    assert parameters == (NAMES, "note_inventory", [*roles, "alice"], roles)
 
 
 @pytest.mark.parametrize("found,ok", [(2, True), (1, False), (0, False)])
@@ -55,10 +55,10 @@ def test_privilege_check_refuses_unless_every_name_qualifies(monkeypatch, found,
     monkeypatch.setattr(privileges, "_one", lambda connection, statement, parameters=(): (found,))
     cfg = configuration(toleratedFunctions=NAMES)
     if ok:
-        privileges._verify_tolerated_functions(object(), cfg, "tolerated-function-invalid")
+        privileges._verify_tolerated_functions(object(), cfg, (), "tolerated-function-invalid")
     else:
         with pytest.raises(CatalogError, match="phase-x"):
-            privileges._verify_tolerated_functions(object(), cfg, "phase-x")
+            privileges._verify_tolerated_functions(object(), cfg, (), "phase-x")
 
 
 def drive(cfg, qualifying, external=False):
@@ -89,7 +89,7 @@ def test_correspondence_applies_the_same_list():
     cfg = configuration(toleratedFunctions=NAMES)
     asked = drive(cfg, qualifying=2)
     external = [q for q in asked if q.statement is privileges._EXTERNAL]
-    assert len(external) == 3 and all(q.parameters[9] == NAMES and q.parameters[11] == q.parameters[12] for q in external)
+    assert len(external) == 3 and all(q.parameters[9] == NAMES and q.parameters[11] == [*q.parameters[12], "somebody"] for q in external)
     assert sum(q.statement is privileges._TOLERATED for q in asked) == 1
 
 

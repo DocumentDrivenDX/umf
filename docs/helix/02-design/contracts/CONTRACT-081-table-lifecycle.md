@@ -365,7 +365,8 @@ objects to platform roles). The operator may accept exactly those functions with
   - Its function settings are empty or `search_path` alone.
   - `PUBLIC` holds `EXECUTE`, and no ACL entry other than `PUBLIC` reaches any
     configured role, directly or through any role membership.
-  - No configured role owns it or is a member of its owner.
+  - No configured role, and no person or batch principal being checked, owns it or
+    is a member of its owner.
 
   It may be `SECURITY INVOKER` or `SECURITY DEFINER`. The exemption and the
   exclusion use the same predicate, so they are decided on the same catalog rows.
@@ -429,22 +430,29 @@ exactly those roles with `toleratedGrantees: ["platform_admin", "platform_reader
 - Every check proves each entry again and refuses with `tolerated-grantee-invalid`
   (`phase-tolerated-grantee-invalid` in a migration phase) when the role does not
   exist, or when a configured role or a person or batch principal being checked is
-  that role or a member of it, directly or through other roles.
+  that role or a member of it, directly or through other roles. A head read
+  (`read_table_head`) proves the configured roles; it does not check the role that
+  reads, which may be an administrator. The short per-operation observation compares
+  no access lists and proves no list.
 - The list accepts explicit grants only. Default privileges that apply to the
   owner's new objects are still refused (`default-privilege-mismatch`), as is
   external authority of the configured roles. The separate row-original and
   generation-ingress stores do not use the list and keep their exact checks.
 
 What is not protected. A tolerated role keeps everything the platform granted it,
-including write. It may be able to read, change and delete application rows,
-grant its privileges to others, and change UMF's own history and outcome
-records. Row-level security limits its row access only if the role does not bypass
-it, and never limits `TRUNCATE`, which `ALL` includes; the
-history relation has no row-level security. UMF neither revokes nor reports these privileges, and a later increase is
-not detected. During a fenced migration phase UMF withholds the head from the
-configured roles only, so a tolerated role can still read it. The list binds names,
-not role OIDs: a role that is dropped and created again under the same name is
-tolerated. List a role only if the platform operator is trusted with the data.
+including write. It may be able to read, change and delete application rows and
+grant its privileges to others. It may also be able to change or erase UMF's own
+audit records: the history, outcome, approval and progress relations. UMF then
+cannot rely on them as evidence against that role. Row-level security limits its row
+access only if the role does not bypass it, and never limits `TRUNCATE`, which `ALL`
+includes; the history relation has no row-level security. UMF neither revokes nor
+reports these privileges, and a later increase is not detected. A role outside the
+configured roles and the checked principals that is made a member of a tolerated role
+inherits all of this, and no check detects it. During a fenced migration phase UMF
+withholds the head from the configured roles only, so a tolerated role can still read
+it. The list binds names, not role OIDs: a role that is dropped and created again
+under the same name is tolerated. List a role only if the platform operator is
+trusted with the data and the audit records.
 
 **Tolerated extensions.** An extension the platform owns can bring many functions
 that `PUBLIC` can execute and the operator cannot revoke, which refuses with
@@ -462,7 +470,8 @@ extensions with `toleratedExtensions: ["vector"]`:
   `pg_depend` entry of type `e`, not a mere dependency), it runs with its caller's
   rights (`SECURITY INVOKER`), it lies outside the install schema, `PUBLIC` holds
   `EXECUTE` and no other ACL entry reaches a configured role, and no configured role
-  owns the function or the extension or is a member of either owner.
+  or checked person or batch principal owns the function or the extension or is a
+  member of either owner.
 - Everything else is refused as before: functions beside the extension, functions of
   an extension that is not listed, `SECURITY DEFINER` members, and the extension's
   tables, views, sequences, foreign servers and foreign data wrappers.
@@ -471,7 +480,8 @@ extensions with `toleratedExtensions: ["vector"]`:
   upgrades pass.
 - Every check proves each entry again and refuses with `tolerated-extension-invalid`
   (`phase-tolerated-extension-invalid` in a migration phase) when the extension is not
-  installed, or a configured role owns it or is a member of its owner.
+  installed, or a configured role or checked principal owns it or is a member of its
+  owner.
 
 What is not protected. UMF does not inspect what the member functions do, including
 those a later update adds, or the extension's version. The configured roles can call

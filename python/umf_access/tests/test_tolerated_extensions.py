@@ -20,15 +20,15 @@ def test_malformed_lists_are_refused(bad):
 
 def test_absent_list_tolerates_nothing_and_asks_no_query():
     assert privileges._tolerated_extensions(configuration()) == []
-    assert privileges._extension_query(configuration()) is None
+    assert privileges._extension_query(configuration(), ()) is None
 
 
 def test_the_list_reaches_only_the_function_clause():
     cfg = configuration(toleratedExtensions=NAMES)
-    parameters = privileges._external_parameters(7, cfg)
+    parameters = privileges._external_parameters(7, cfg, ("alice",))
     statement = privileges._EXTERNAL
     assert len(parameters) == statement.count("%s")
-    assert parameters[13:18] == ("note_inventory", NAMES, ROLES, ROLES, ROLES)
+    assert parameters[13:18] == ("note_inventory", NAMES, [*ROLES, "alice"], [*ROLES, "alice"], ROLES)
     clause = statement[statement.index("pg_catalog.pg_proc p JOIN"):statement.index("pg_foreign_server")]
     assert privileges._MEMBER in clause and statement.count(privileges._MEMBER) == 1
 
@@ -39,8 +39,8 @@ def test_every_listed_extension_must_qualify(monkeypatch, found, ok):
     monkeypatch.setattr(privileges, "_one", lambda connection, *query: asked.append(query) or (found,))
     cfg = configuration(toleratedExtensions=NAMES)
     if ok:
-        privileges._verify_tolerated_extensions(object(), cfg, "phase-x")
+        privileges._verify_tolerated_extensions(object(), cfg, ("alice",), "phase-x")
     else:
         with pytest.raises(CatalogError, match="phase-x"):
-            privileges._verify_tolerated_extensions(object(), cfg, "phase-x")
-    assert asked == [(privileges._EXTENSIONS, (NAMES, ROLES))]
+            privileges._verify_tolerated_extensions(object(), cfg, ("alice",), "phase-x")
+    assert asked == [(privileges._EXTENSIONS, (NAMES, [*ROLES, "alice"]))]

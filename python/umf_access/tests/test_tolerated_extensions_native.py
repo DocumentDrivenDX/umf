@@ -18,7 +18,7 @@ from test_tolerated_functions_native import (  # noqa: F401 -- `admin`, `world` 
 
 import psycopg
 from psycopg import sql
-from umf_access.lifecycle import CatalogError, prepare_table_correspondence
+from umf_access.lifecycle import CatalogError, inspect_table_history, prepare_table_correspondence
 from umf_access.lifecycle.probe import _run
 from umf_codegen import compile_table_deployment
 
@@ -129,6 +129,51 @@ def test_only_the_functions_of_the_named_extension_are_accepted(installed):
         installed.db.execute(PLAIN)
         installed.db.execute(MEMBER)
         assert installed.inspect()["generation"] == 1
+
+
+PERSON = "ext_test_person"
+TRIGGER = "public.platform_trigger()"
+OWN = {
+    "the extension": (f"UPDATE pg_extension SET extowner='{PERSON}'::regrole WHERE extname='{EXTENSION}'", INVALID),
+    "the extension, through a membership": (
+        f"UPDATE pg_extension SET extowner='{EXTRA}'::regrole WHERE extname='{EXTENSION}'; GRANT {EXTRA} TO {PERSON}", INVALID),
+    "a member function": (f"{PLAIN}; {MEMBER}; ALTER FUNCTION public.plain(integer) OWNER TO {PERSON}", OTHER_AUTHORITY),
+    "a listed event-trigger function": (f"ALTER FUNCTION {TRIGGER} OWNER TO {PERSON}", "tolerated-function-invalid"),
+}
+
+
+def test_a_checked_person_cannot_own_what_the_lists_accept(database):
+    """The owner could replace the body, which the application roles and the install then run."""
+    database.db.execute(f"DROP ROLE IF EXISTS {PERSON}")
+    database.db.execute(f"CREATE ROLE {PERSON} LOGIN")
+    database.named(f"GRANT {{personRole}} TO {PERSON}")
+    database.db.execute(f"CREATE FUNCTION {TRIGGER} RETURNS event_trigger LANGUAGE plpgsql AS $$BEGIN NULL; END$$")
+    database.advance(database.plan(database.bundle([EXTENSION], functions=[TRIGGER])))
+    bundle = database.plans[-1]["next"]
+    probe = prepare_table_correspondence(bundle, database.reference, principal_role=PERSON, audience="person")
+
+    def inspect():
+        return database.run(lambda: inspect_table_history(database.db, bundle, person_roles=(PERSON,)))
+
+    def correspond():
+        try:
+            with database.db.transaction():
+                database.db.execute(f"SET LOCAL ROLE {PERSON}")
+                database.db.execute("SET LOCAL search_path=pg_catalog")
+                return _run(database.db, probe.steps())
+        except CatalogError as error:
+            return str(error)
+
+    assert inspect()["generation"] == 1
+    found = {}
+    for label, (statements, code) in OWN.items():
+        with database.db.transaction(force_rollback=True):
+            for statement in statements.split("; "):
+                database.db.execute(statement)
+            found[label] = (inspect(), correspond())
+    # Compared together, so one failure shows every gap.
+    assert {label: tuple(item if isinstance(item, str) else "accepted" for item in pair) for label, pair in found.items()} \
+        == {label: (code, code) for label, (_, code) in OWN.items()}
 
 
 def test_the_list_changes_only_with_the_explicit_migration(installed):

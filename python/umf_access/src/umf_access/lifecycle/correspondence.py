@@ -144,18 +144,18 @@ WHERE c.relnamespace=%s AND c.relkind NOT IN ('i','I') ORDER BY c.relname""",(sc
         names=sorted([*names,(APPROVAL_PROFILE['relation'],)])
     if inventory != names:
         raise CatalogError('catalog-mismatch')
-    tolerated = _tolerated_query(cfg)
+    tolerated = _tolerated_query(cfg,(principal,))
     if tolerated is not None and (yield _Query('one',*tolerated)) != (len(cfg['toleratedFunctions']),):
         raise CatalogError('tolerated-function-invalid')
     grantees = _grantee_query(cfg,(principal,))
     if grantees is not None and (yield _Query('one',*grantees)) != (len(cfg['toleratedGrantees']),):
         raise CatalogError('tolerated-grantee-invalid')
-    extensions = _extension_query(cfg)
+    extensions = _extension_query(cfg,(principal,))
     if extensions is not None and (yield _Query('one',*extensions)) != (len(cfg['toleratedExtensions']),):
         raise CatalogError('tolerated-extension-invalid')
     for role in (cfg['ownerRole'],cfg['personRole'],cfg['batchRole']):
         oid = roles['identities'][role]
-        if (yield _Query('one',_EXTERNAL,_external_parameters(oid,cfg))) != (False,):
+        if (yield _Query('one',_EXTERNAL,_external_parameters(oid,cfg,(principal,)))) != (False,):
             raise CatalogError('external-authority-present')
 
 

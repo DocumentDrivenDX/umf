@@ -17,6 +17,7 @@ from .catalog import CatalogError, _q, _q_bound, _tolerated_grantees
 from .head_view import HEAD, _head_oid, _head_oid_steps, _head_shape, _head_shape_steps
 from .ledger_schema import _history_shape, _history_shape_steps
 from .outcome_schema import _outcome_shape, _outcome_shape_steps
+from .privileges import _grantee_query
 from .probe import _Query, _run
 from .witness import _json_bytes
 
@@ -173,6 +174,11 @@ def _head_steps(source, expected, statement_timeout_ms, lock_timeout_ms):
         raise CatalogError('head-context-mismatch')
     lock = int.from_bytes(hashlib.sha256(('umf.table-lifecycle/0.1\x00' + schema).encode()).digest()[:8], 'big', signed=True)
     yield _Query('one', 'SELECT pg_catalog.pg_advisory_xact_lock_shared(%s)', (lock,))
+    # The shapes below leave out the listed roles, so prove the list first. The reader itself may
+    # be an administrator who reaches such a role; correspondence checks its own principal.
+    proof = _grantee_query(source['configuration'],())
+    if proof is not None and (yield _Query('one',*proof)) != (len(grantees),):
+        raise CatalogError('tolerated-grantee-invalid')
     if (yield from _head_oid_steps(schema)) != expected['headRelationOid'] or _normalized((yield from _head_shape_steps(schema,grantees))) != expected['headShape']:
         raise CatalogError('head-view-catalog-mismatch')
     if _normalized((yield from _history_shape_steps(schema,grantees))) != expected['historyShape']:
