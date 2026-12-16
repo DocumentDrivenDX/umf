@@ -533,6 +533,33 @@ The remedy is in the roles, not in the lists:
 Passing the installing login itself as a person refuses earlier with
 `role-scope-mismatch`, because it reaches the owner role.
 
+When a listed extension already exists and a checked principal or configured role
+owns it, use the first of these that applies:
+
+1. The identity is only a member of the owner: revoke that membership.
+2. The identity is not a real person or batch principal of the application: use a
+   separate login for that work and stop passing this one. Do not leave out a real
+   principal to make the check pass; its ownership is then no longer detected.
+3. Move the ownership. PostgreSQL has no `ALTER EXTENSION ... OWNER TO`, but
+   `REASSIGN OWNED BY old_role TO new_role` changes the owner of the extension and
+   keeps the extension and its data. It also moves everything else `old_role` owns in
+   the current database, and any database or tablespace it owns, so list those objects
+   first. The role that runs it needs membership in both roles.
+   When `old_role` is the configured owner role (the extension was created after
+   `SET ROLE` to it), this includes the installation's own schema, tables, indexes and
+   views, and later checks refuse the installation. Then either do not use this
+   option, or move those objects back to the owner role in the same transaction with
+   `ALTER SCHEMA`, `ALTER TABLE` and `ALTER VIEW ... OWNER TO` (an index follows its
+   table). Do not move them back with a second `REASSIGN OWNED`, which would also
+   return the extension.
+4. Recreate the extension as an allowed identity. `DROP EXTENSION` refuses while other
+   objects depend on it. `DROP EXTENSION ... CASCADE` drops those objects: every column
+   of the extension's types **with its data**, and the indexes and views that use them.
+   Recreating the extension does not bring them back. Back up and plan the restore
+   first. If UMF's own tables lose a column, later checks refuse the installation.
+
+Do not use `CASCADE` only to change the owner.
+
 **Changing the tolerated lists of an installation.** A platform can add a
 PUBLIC-executable function or extension, drop a listed one, or start granting to
 another role after the install. Every check under the installed lists then refuses, correctly.

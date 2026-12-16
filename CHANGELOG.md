@@ -16,7 +16,7 @@ Earlier detail is in git history and on the GitHub Releases page.
   migration again. Read and write artifacts are unchanged. Tested on SQLite and on Wrangler's local D1, not on
   managed D1.
 
-## [0.10.21] - 2026-12-15
+## [0.10.21] - 2026-12-16
 
 - Table deployment configuration accepts an operator list `toleratedGrantees` (`CONTRACT-081`): exact names of
   platform roles whose privileges on the installation's schema, tables and views the native checks ignore. Installs
