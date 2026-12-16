@@ -827,17 +827,71 @@ fn native_array(node: Option<&NativeJsonNode>) -> Option<&[NativeJsonNode]> {
         _ => None,
     }
 }
-fn native_number(node: Option<&NativeJsonNode>) -> Option<i64> {
-    match node {
-        Some(NativeJsonNode::Number(n)) => {
-            let value = n.parse::<f64>().ok()?;
-            if value.fract() != 0.0 || value.abs() > 9_007_199_254_740_991.0 {
-                return None;
-            }
-            Some(value as i64)
-        }
-        _ => None,
+/// CONTRACT-033: selected decimal precision/scale and embedding dimensions are
+/// checked against their exact source numeric tokens before interpretation.
+/// Returns the integer only when the retained literal is an exact interoperable
+/// integer: fractions that round to integers, underflow, unsafe integer
+/// magnitudes and negative zero are refused, while exact integer decimal or
+/// exponent spellings remain usable.
+fn exact_qualifier(node: Option<&NativeJsonNode>) -> Option<i64> {
+    const MAX_SAFE: i64 = 9_007_199_254_740_991;
+    let NativeJsonNode::Number(lit) = node? else { return None };
+    let (negative, body) = match lit.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, lit.as_str()),
+    };
+    let (mantissa, exp) = match body.split_once(['e', 'E']) {
+        Some((m, e)) => (m, e.parse::<i32>().ok()?),
+        None => (body, 0),
+    };
+    let (int_part, frac_part) = match mantissa.split_once('.') {
+        Some((a, b)) => (a, b),
+        None => (mantissa, ""),
+    };
+    if int_part.is_empty() && frac_part.is_empty() {
+        return None;
     }
+    if !int_part.bytes().all(|c| c.is_ascii_digit())
+        || !frac_part.bytes().all(|c| c.is_ascii_digit())
+    {
+        return None;
+    }
+    let digits = format!("{int_part}{frac_part}");
+    // Exact value is digits * 10^shift; integral only when the dropped tail is zero.
+    let shift = exp - frac_part.len() as i32;
+    let effective: &str = if shift >= 0 {
+        digits.as_str()
+    } else {
+        let cut = (-shift) as usize;
+        if cut > digits.len() || !digits.as_bytes()[digits.len() - cut..].iter().all(|&c| c == b'0') {
+            return None;
+        }
+        &digits[..digits.len() - cut]
+    };
+    let trimmed = effective.trim_start_matches('0');
+    if negative && trimmed.is_empty() {
+        return None;
+    }
+    if trimmed.is_empty() {
+        return Some(0);
+    }
+    let mut value: i64 = 0;
+    for digit in trimmed.bytes() {
+        value = value
+            .checked_mul(10)
+            .and_then(|v| v.checked_add(i64::from(digit - b'0')))?;
+    }
+    // Apply a positive exponent shift before the safe-integer check so that
+    // spellings like 1e3 project as 1000 instead of their mantissa, while
+    // unsafe magnitudes such as 1e16 stay refused.
+    if shift > 0 {
+        let factor = 10i64.checked_pow(shift as u32)?;
+        value = value.checked_mul(factor)?;
+    }
+    if value > MAX_SAFE {
+        return None;
+    }
+    Some(if negative { -value } else { value })
 }
 fn native_truthy(node: Option<&NativeJsonNode>) -> bool {
     match node {
@@ -997,7 +1051,7 @@ pub fn project_tablespec_to_avro(
             vec![]
         } {
             if matches!(native_member(col, name), Some(NativeJsonNode::Number(_)))
-                && native_number(native_member(col, name)).is_none()
+                && exact_qualifier(native_member(col, name)).is_none()
             {
                 fatal = true;
                 faults = true;
@@ -1032,8 +1086,8 @@ pub fn project_tablespec_to_avro(
             }
             "boolean" if data_type == "BOOLEAN" => ty = Some(string("boolean")),
             "decimal" if data_type == "DECIMAL" => {
-                let p = native_number(native_member(col, "precision"));
-                let s = native_number(native_member(col, "scale"));
+                let p = exact_qualifier(native_member(col, "precision"));
+                let s = exact_qualifier(native_member(col, "scale"));
                 if p.is_none_or(|p| p < 1 || p > 1000)
                     || s.is_none_or(|s| s < 0 || s > p.unwrap_or(0))
                 {
@@ -1067,7 +1121,7 @@ pub fn project_tablespec_to_avro(
                 push_issue(&mut issues,at.clone(),"TIMESTAMP_REPRESENTATION","representation-change","Caller selects instant/local-wall-clock microseconds; native parsing, timezone, range and precision correspondence is not established");
             }
             "embedding-float32" if data_type == "EMBEDDING" => {
-                let dimension = native_number(native_member(col, "dimension"));
+                let dimension = exact_qualifier(native_member(col, "dimension"));
                 let nullable_items = match get(binding, "itemsNullable") {
                     Some(Value::Bool(v)) => Some(*v),
                     _ => None,
@@ -1202,3 +1256,49 @@ pub fn project_tablespec_to_avro(
 
 // Keep imported helpers used by exact native-number qualification visible to
 // the compiler without converting arbitrary native strings through UTF-8.
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn qualifier(token: &str) -> Option<i64> {
+        let node = NativeJsonNode::Number(token.to_string());
+        exact_qualifier(Some(&node))
+    }
+
+    #[test]
+    fn exact_qualifier_applies_positive_exponent_shifts() {
+        assert_eq!(qualifier("1e3"), Some(1_000));
+        assert_eq!(qualifier("1E+3"), Some(1_000));
+        assert_eq!(qualifier("1.5e1"), Some(15));
+        assert_eq!(qualifier("2.5e2"), Some(250));
+        assert_eq!(qualifier("1e6"), Some(1_000_000));
+    }
+
+    #[test]
+    fn exact_qualifier_blocks_unsafe_positive_exponents() {
+        // 1e16 exceeds MAX_SAFE once the shift is applied, so it must be refused.
+        assert_eq!(qualifier("1e16"), None);
+        assert_eq!(qualifier("9.1e15"), None);
+        // Safe magnitudes stay usable, including when spelled with an exponent
+        // (9e15 <= MAX_SAFE).
+        assert_eq!(qualifier("9007199254740991"), Some(9_007_199_254_740_991));
+        assert_eq!(qualifier("9e15"), Some(9_000_000_000_000_000));
+    }
+
+    #[test]
+    fn exact_qualifier_accepts_exact_zero_exponent_spellings() {
+        assert_eq!(qualifier("1e0"), Some(1));
+        assert_eq!(qualifier("1e-0"), Some(1));
+        assert_eq!(qualifier("8.00e0"), Some(8));
+    }
+
+    #[test]
+    fn exact_qualifier_keeps_existing_refusals() {
+        // Fractions that round to integers and underflow stay refused.
+        assert_eq!(qualifier("1.0000000000000000001"), None);
+        assert_eq!(qualifier("1e-400"), None);
+        assert_eq!(qualifier("-0"), None);
+        assert_eq!(qualifier("1.5"), None);
+    }
+}

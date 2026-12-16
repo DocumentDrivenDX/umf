@@ -30,14 +30,16 @@ fn is_gen_delim(c: char) -> bool {
 	matches!(c, ':' | '/' | '?' | '#' | '[' | ']' | '@')
 }
 
-// Checks if the input term is an IRI ending with a gen-delim character, or a blank node identifier.
-fn is_gen_delim_or_blank<T, B>(
+// JSON-LD 1.1 keeps stricter prefix rules than the legacy 1.0 processing:
+// a colon-free term may act as a compact IRI prefix only when its mapping
+// ends with a general delimiter. Blank-node-identifier prefixes are a
+// JSON-LD 1.0 retention and stay literal under 1.1 (US-026-AC6).
+fn is_gen_delim_mapping<T, B>(
 	vocabulary: &impl VocabularyMut<Iri = T, BlankId = B>,
 	t: &Term<T, B>,
 ) -> bool {
 	match t {
-		Term::Id(Id::Valid(ValidId::Blank(_))) => true,
-        Term::Id(Id::Invalid(value)) if colon_qualified(value) => value.chars().last().is_some_and(is_gen_delim),
+		Term::Id(Id::Invalid(value)) if colon_qualified(value) => value.chars().last().is_some_and(is_gen_delim),
 		Term::Id(Id::Valid(ValidId::Iri(id))) => {
 			if let Some(c) = vocabulary.iri(id).unwrap().as_str().chars().last() {
 				is_gen_delim(c)
@@ -442,7 +444,7 @@ where
 									// `definition` to true.
 									if !key.as_str().contains(':')
 										&& !key.as_str().contains('/') && (simple_term || options.processing_mode == ProcessingMode::JsonLd1_0)
-										&& (options.processing_mode == ProcessingMode::JsonLd1_0 || is_gen_delim_or_blank(
+										&& (options.processing_mode == ProcessingMode::JsonLd1_0 || is_gen_delim_mapping(
 											env.vocabulary,
 											definition.value.as_ref().unwrap(),
 										)) {
