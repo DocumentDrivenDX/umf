@@ -164,8 +164,22 @@ def _describe(payload, approved):
         payload, trusted_artifact_digest=hashlib.sha256(payload).hexdigest(), approved_digest=approved)
 
 
-def test_a_prepared_chain_accepts_an_explicit_tolerated_function_change():
-    assert _describe(*_chain(configuration=OTHER_LIST))["migrationId"] == "second"
+def _options(**lists):
+    return {"version": "umf.table-migration-options/0.8",
+            **{key: {"add": add, "remove": remove} for key, (add, remove) in lists.items()}}
+
+
+GRANTEES = {"ownerRole": "owner", "toleratedFunctions": ["public.a()"], "toleratedGrantees": ["plat_a", "plat_b"]}
+
+
+@pytest.mark.parametrize("changes", [
+    {"configuration": OTHER_LIST},
+    {"configuration": GRANTEES, "options": _options(toleratedGrantees=(["plat_a", "plat_b"], []))},
+    {"configuration": {**GRANTEES, **OTHER_LIST}, "options": _options(
+        toleratedFunctions=(["public.b()"], ["public.a()"]), toleratedGrantees=(["plat_a", "plat_b"], []))},
+], ids=["functions", "grantees", "both"])
+def test_a_prepared_chain_accepts_an_explicit_tolerated_list_change(changes):
+    assert _describe(*_chain(**changes))["migrationId"] == "second"
 
 
 @pytest.mark.parametrize("changes", [
@@ -175,7 +189,15 @@ def test_a_prepared_chain_accepts_an_explicit_tolerated_function_change():
     {"configuration": {"ownerRole": "owner", "toleratedFunctions": ["public.b()", "public.c()"]}},
     {"options": {"version": "umf.table-migration-options/0.8", "toleratedFunctions": {"add": ["public.b()"], "remove": []}}},
     {"steps": [{"kind": "index", "transaction": "required", "sql": "test statement"}]},
-], ids=["ordinary-plan", "another-role", "unchanged", "undeclared-name", "undeclared-removal", "with-effects"])
+    {"configuration": {**OTHER_LIST, "toleratedGrantees": ["plat_a"]}},
+    {"options": _options(toleratedFunctions=(["public.b()"], ["public.a()"]), toleratedGrantees=([], []))},
+    {"configuration": {"ownerRole": "owner", "toleratedFunctions": ["public.c()", "public.b()"]},
+     "options": _options(toleratedFunctions=(["public.c()", "public.b()"], ["public.a()"]))},
+    {"configuration": {**GRANTEES, "toleratedGrantees": ["plat_b", "plat_a"]},
+     "options": _options(toleratedGrantees=(["plat_b", "plat_a"], []))},
+    {"configuration": {**GRANTEES, "toleratedGrantees": ["PUBLIC"]}, "options": _options(toleratedGrantees=(["PUBLIC"], []))},
+], ids=["ordinary-plan", "another-role", "unchanged", "undeclared-name", "undeclared-removal", "with-effects",
+        "undeclared-list", "unchanged-list-declared", "unsorted-functions", "unsorted-grantees", "public-grantee"])
 def test_a_prepared_chain_refuses_any_other_configuration_change(changes):
     with pytest.raises(CatalogError, match="migration-artifact-refused"):
         _describe(*_chain(**{"configuration": OTHER_LIST, **changes}))

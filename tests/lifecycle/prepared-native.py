@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Apply, replay and inspect prepared migrations on PostgreSQL 18, including a tolerated-function change.
+"""Apply, replay and inspect prepared migrations on PostgreSQL 18, including changes of the tolerated lists.
 
 The compiler runs only while issuing the artifact. Application, replay and
 lost-response inspection go through the prepared entry points.
@@ -49,8 +49,8 @@ cfg = {
     "groupRoles": {"billing_admin": prefix + "billing"},
 }
 alice, bob = prefix + "alice", prefix + "bob"
-platform = prefix + "platform"
-roles = [cfg["ownerRole"], cfg["personRole"], cfg["batchRole"], cfg["groupRoles"]["billing_admin"], alice, bob, platform]
+platform, stranger = prefix + "platform", prefix + "stranger"
+roles = [cfg["ownerRole"], cfg["personRole"], cfg["batchRole"], cfg["groupRoles"]["billing_admin"], alice, bob, platform, stranger]
 helper, helper_name = sql.Identifier("public", prefix + "helper"), f"public.{prefix}helper()"
 document = without_seeds(json.loads((args.fixtures / "initial.json").read_text()))
 text = json.dumps(document, separators=(",", ":")).replace("legal_alice", alice).replace("legal_bob", bob)
@@ -147,14 +147,14 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
             except CatalogError as error:
                 return str(error)
 
-        def change(plans, names, *, add=(), remove=()):
-            listed = {**cfg, **({"toleratedFunctions": names} if names else {})}
+        def change(plans, names, *, add=(), remove=(), key="toleratedFunctions"):
+            listed = {**cfg, **({key: names} if names else {})}
             result = compile_table_migration(
                 migration_id=f"{len(plans) + 1:03}", previous_bundle=plans[-1]["next"],
                 next_bundle=compile_table_deployment(text, configuration=listed)["bundle"],
                 predecessor={"id": plans[-1]["id"], "digest": plans[-1]["digest"]},
                 options={"version": "umf.table-migration-options/0.8",
-                         "toleratedFunctions": {"add": list(add), "remove": list(remove)}},
+                         key: {"add": list(add), "remove": list(remove)}},
             )
             assert result["status"] == "compiled", result
             return [*plans, result["plan"]]
@@ -175,6 +175,26 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
         helper_created = False
         third = prepared(apply_prepared_table_migration, removed, **removal)
         check("the-name-is-removed", type(third) is dict and third["generation"] == 3)
+
+        # The platform grants on the installation's objects to its own role (#234).
+        schema = sql.Identifier(cfg["schema"])
+
+        def grant(role):
+            admin.execute(sql.SQL("GRANT ALL ON ALL TABLES IN SCHEMA {} TO {} WITH GRANT OPTION").format(
+                schema, sql.Identifier(role)))
+
+        def inspect_refused(plans, expected_head):
+            return type(prepared(inspect_prepared_table_history, plans, expected_head=expected_head)) is str
+
+        grant(platform)
+        check("an-unlisted-platform-grant-is-refused", inspect_refused(removed, third["headDigest"]))
+        listed = change(removed, [platform], add=[platform], key="toleratedGrantees")
+        fourth = prepared(apply_prepared_table_migration, listed, approved_digest=listed[-1]["digest"],
+                          expected_head=third["headDigest"])
+        check("an-approved-change-adds-the-grantee", type(fourth) is dict and fourth["generation"] == 4)
+        check("the-listed-grantee-is-accepted", not inspect_refused(listed, fourth["headDigest"]))
+        grant(stranger)
+        check("a-grant-to-any-other-role-is-still-refused", inspect_refused(listed, fourth["headDigest"]))
     finally:
         admin.execute("RESET ROLE")
         if helper_created:

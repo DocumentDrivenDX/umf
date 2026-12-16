@@ -26,9 +26,9 @@ export interface LegacyTableMigrationOptions {
  reviewedChanges?:ReviewedChangeMarker[];
  validations?:{table:string;constraint:string;kind:'check'|'foreignKey'}[];
 }
-/** Changes only an installation's `toleratedFunctions` list: the exact names added and removed, ascending (CONTRACT-081). */
-export interface ToleratedFunctionsChangeOptions {version:'umf.table-migration-options/0.8';toleratedFunctions:{add:string[];remove:string[]}}
-export type TableMigrationOptions=LegacyTableMigrationOptions|G04MigrationOptions|ToleratedFunctionsChangeOptions;
+/** Changes only an installation's tolerated lists: for each changed list, the exact names added and removed, ascending (CONTRACT-081). */
+export interface ToleratedListsChangeOptions {version:'umf.table-migration-options/0.8';toleratedFunctions?:{add:string[];remove:string[]};toleratedGrantees?:{add:string[];remove:string[]}}
+export type TableMigrationOptions=LegacyTableMigrationOptions|G04MigrationOptions|ToleratedListsChangeOptions;
 export interface MigrationReview {code:'SCOPED_BACKFILL'|'POLICY_CHANGE_REVIEW'|'IRREVERSIBLE_COLUMN_PURGE'|'IRREVERSIBLE_FIELD_CONVERSION';path:string;message:string}
 
 export type MigrationPhaseTransaction='required'|'forbidden';

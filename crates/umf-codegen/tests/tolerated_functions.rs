@@ -271,7 +271,8 @@ fn an_explicit_change_plan_is_the_only_way_to_change_the_list() {
         ("another name", &two, three.clone(), change(&["public.other()"], &[])),
         ("wildcard", &two, three.clone(), change(&["public.*"], &[])),
         ("reversed direction", &two, three.clone(), change(&[], &[c])),
-        ("unsorted", &one, three.clone(), change(&[c, b], &[])),
+        ("unsorted addition", &one, three.clone(), change(&[c, b], &[])),
+        ("unsorted removal", &three, one.clone(), change(&[], &[c, b])),
         ("unchanged list", &two, two.clone(), change(&[], &[])),
         ("no predecessor", &Value::Null, three.clone(), change(&LAKEBASE, &[])),
         ("another role", &two, bundle(&text, &other_role), change(&[c], &[])),
@@ -286,6 +287,8 @@ fn an_explicit_change_plan_is_the_only_way_to_change_the_list() {
     for (label, previous, next, options) in refused {
         let result = request(previous, &next, Some(options));
         assert!(!compiled(&result), "{label} must be refused: {result:?}");
+    }
+}
 
 #[test]
 fn tolerated_grantees_are_exact_digest_bound_and_refused_otherwise() {
@@ -339,5 +342,75 @@ fn tolerated_grantees_are_exact_digest_bound_and_refused_otherwise() {
         ("group role", roles(&["note_billing_admin"])),
     ] {
         assert!(!compiled(&with(list)), "{label} must be refused");
+    }
+}
+
+#[test]
+fn one_change_plan_carries_either_tolerated_list_or_both() {
+    let resources = resources();
+    let engine = CodegenEngine::new(&resources);
+    let (text, base) = fixture();
+    let listed = |functions: &[&str], grantees: &[&str]| {
+        let mut configuration = base.clone();
+        for (key, list) in [("toleratedFunctions", functions), ("toleratedGrantees", grantees)] {
+            if !list.is_empty() {
+                set(&mut configuration, key, Value::Array(names(list).unwrap()));
+            }
+        }
+        let result = compile(&engine, &text, &configuration);
+        assert!(compiled(&result), "{result:?}");
+        member(&result, "bundle").unwrap().clone()
+    };
+    let options = |functions: Option<[&[&str]; 2]>, grantees: Option<[&[&str]; 2]>| {
+        let mut fields = vec![("version", Value::string_utf8("umf.table-migration-options/0.8"))];
+        for (key, change) in [("toleratedFunctions", functions), ("toleratedGrantees", grantees)] {
+            fields.extend(change.map(|[add, remove]| {
+                (key, obj(vec![
+                    ("add", Value::Array(names(add).unwrap())),
+                    ("remove", Value::Array(names(remove).unwrap())),
+                ]))
+            }));
+        }
+        obj(fields)
+    };
+    let request = |previous: &Value, next: &Value, options: Option<&Value>| {
+        let mut fields = vec![
+            ("id", Value::string_utf8("002")),
+            ("predecessor", obj(vec![
+                ("id", Value::string_utf8("001")),
+                ("digest", Value::string_utf8(&"a".repeat(64))),
+            ])),
+            ("previous", previous.clone()),
+            ("next", next.clone()),
+        ];
+        fields.extend(options.map(|options| ("options", options.clone())));
+        engine
+            .compile_table_migration(&obj(fields), &mut Context::ordinary())
+            .unwrap()
+    };
+    let f = LAKEBASE[0];
+    let (none, role, both) = (listed(&[], &[]), listed(&[], &["plat_a"]), listed(&[f], &["plat_a"]));
+    for (previous, next, options) in [
+        (&none, &role, options(None, Some([&["plat_a"], &[]]))),
+        (&role, &none, options(None, Some([&[], &["plat_a"]]))),
+        (&role, &listed(&[], &["plat_b"]), options(None, Some([&["plat_b"], &["plat_a"]]))),
+        (&role, &both, options(Some([&[f], &[]]), None)),
+        (&none, &both, options(Some([&[f], &[]]), Some([&["plat_a"], &[]]))),
+    ] {
+        let result = request(previous, next, Some(&options));
+        assert!(compiled(&result), "{result:?}");
+        let plan = member(&result, "plan").unwrap();
+        assert_eq!(member(plan, "options"), Some(&options));
+        assert_eq!(&engine.verify_table_migration(plan, &mut Context::ordinary()).unwrap(), plan);
+        assert!(!compiled(&request(previous, next, None)), "an ordinary migration must not change the list");
+    }
+    for (label, previous, next, options) in [
+        ("undeclared list", &none, &both, options(Some([&[f], &[]]), None)),
+        ("unchanged list declared", &role, &both, options(Some([&[f], &[]]), Some([&[], &[]]))),
+        ("another role", &none, &role, options(None, Some([&["plat_b"], &[]]))),
+        ("nothing declared", &none, &role, options(None, None)),
+        ("nothing changed", &role, &role, options(None, None)),
+    ] {
+        assert!(!compiled(&request(previous, next, Some(&options))), "{label} must be refused");
     }
 }
