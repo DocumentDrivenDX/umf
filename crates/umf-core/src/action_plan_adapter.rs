@@ -262,22 +262,24 @@ impl ActionPlanRuntime {
                     return Err(err("PAP_LIMIT", "Original plan manifest limit exceeded"));
                 }
             }
-                // The carrier instance already passed the framing parser, which
-                // caps it at the CONTRACT-903 structural depth budget. The schema
-                // walker's own $ref/keyword accounting can add a few levels above
-                // the instance depth, so grant a bounded allowance for this walk;
-                // source admission stays at the framing ceiling and the allowance
-                // restores afterward.
-                let schema_walk = ctx.with_schema_depth_allowance(
-                    crate::context::FRAMING_MAX_DEPTH + 16,
-                    |ctx| validate_schema(&self.manifest_schema, &manifest, "PAP_INVALID", ctx),
-                );
-                if let Err(failure) = schema_walk {
-                    manifest_value = None;
-                    return Err(failure);
-                }
+            // The parsed carrier is retained verbatim only once admitted: a
+            // refused instance must never ride along in the inspection result.
             manifest_value = Some(copy_json(&manifest, ctx)?);
             plan_value = Some(copy_json(plan_inspection, ctx)?);
+            // The carrier instance already passed the framing parser, which
+            // caps it at the CONTRACT-903 structural depth budget. The schema
+            // walker's own $ref/keyword accounting can add a few levels above
+            // the instance depth, so grant a bounded allowance for this walk;
+            // source admission stays at the framing ceiling and the allowance
+            // restores afterward.
+            let schema_walk = ctx.with_schema_depth_allowance(
+                crate::context::FRAMING_MAX_DEPTH + 16,
+                |ctx| validate_schema(&self.manifest_schema, &manifest, "PAP_INVALID", ctx),
+            );
+            if let Err(failure) = schema_walk {
+                manifest_value = None;
+                return Err(failure);
+            }
             reject_unknown_members(
                 &manifest,
                 &[
@@ -646,7 +648,10 @@ impl ActionPlanRuntime {
             Ok(())
         })();
         if let Err(failure) = validation {
-            if failure.is_control_failure() {
+            // A discarded or unverified inspection claim carries no authorized
+            // original plan, so its manifest refusals surface as the pinned
+            // source-qualified error instead of a diagnostic-only result.
+            if failure.is_control_failure() || matches!(plan_inspection, Value::Null) {
                 return Err(failure);
             }
             diagnostics.push(error_as_plan_diagnostic(failure));
