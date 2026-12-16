@@ -349,8 +349,9 @@ objects to platform roles). The operator may accept exactly those functions with
   point already refuses with `install-authority-required` (or the head-state
   refusal) unless the effective schema list is exactly `pg_catalog`.
 - The list is part of the retained configuration and its `configurationDigest`
-  and `bundleDigest`. Changing it is a different installation, and
-  verification recompiles under the same list.
+  and `bundleDigest`, and verification recompiles under the same list. An
+  existing installation changes it only through the explicit change below; any
+  other migration whose configuration differs is refused.
 - It applies only to the `EXECUTE`-on-function clause. Table, column, sequence,
   schema-creation, schema ACL, foreign server, FDW, large-object and
   database-`CREATE` authority, and every function not named, remain refused.
@@ -396,6 +397,42 @@ event-trigger functions; this has not been verified on a live Lakebase database.
 A helper in another language or with another setting stays refused. A function
 created by another UMF-based store is tolerated only if the operator names it
 and it meets the same conditions.
+
+**Changing the tolerated list of an installation.** A platform can add a
+PUBLIC-executable function, or drop a listed one, after the install. Every
+check under the installed list then refuses, correctly. The operator changes the
+list with a migration that does nothing else:
+
+- The request carries `options: {version:"umf.table-migration-options/0.8",
+  toleratedFunctions:{add:[...],remove:[...]}}` and compiles to a
+  `umf.table-migration/0.8` plan (`migration-0.8.schema.json`) with no steps,
+  seeds or phases. `previous` and `next` MUST be the same bundle apart from
+  `toleratedFunctions` and the two digests that cover it, and `add` and `remove`
+  MUST be the exact difference, each in ascending order. Anything else refuses
+  with `TABLE_MIGRATION_OPTIONS`. Names follow the grammar above, so there are
+  no wildcards. Removing every name removes the member.
+- It never happens implicitly. Every other options profile, and a request without
+  options, still refuses a changed list at `/next/configuration`.
+- Application needs the exact approved plan digest and expected head, like any
+  migration, and appends its own history entry holding both bundles and the names
+  added and removed. The bundle, configuration and head digests change, so earlier
+  installation references stop matching and hosts must take the new one.
+- The installed generation is verified completely before the change (source,
+  catalog, privileges, roles and stored witness), but under the new list, because
+  the installed list may be the reason for the change. This is the only difference
+  from another migration. Each name in the new list is proved by the rules above
+  (`tolerated-function-invalid`), and a function it does not name is refused
+  (`external-authority-present`). A replay of an applied change is verified under
+  the list of the current head, never under its own.
+- A removed name is enforced by the change itself and by every later check. While a
+  configured role can still execute the function, the removal is refused.
+- The prepared runtime applies the same plans. Without a compiler it repeats the
+  rule that the two bundles differ only in the declared names.
+- An installation whose head selects the durable approval profile requires a
+  successor that selects it too, so a 0.8 plan is refused there
+  (`catalog-mismatch`). That combination is not supported yet.
+- UMF 0.10.20 and earlier refuse a history that contains a 0.8 entry. Upgrade every
+  tool that verifies the installation before the first change.
 
 The table lifecycle compiler validates module-level `umf.access` 0.1.0 against
 its shipped structural schema. Compilation of a selected module carrying that

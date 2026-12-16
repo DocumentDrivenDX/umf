@@ -10,6 +10,7 @@ import {createValidator} from '../../src/validation/schema';
 import deploymentSchema from '../../spec/extensions/tables/deployment.schema.json';
 import tableSchema from '../../spec/extensions/tables/schema.json';
 import migrationSchema from '../../spec/extensions/tables/migration.schema.json';
+import toleratedChangeSchema from '../../spec/extensions/tables/migration-0.8.schema.json';
 import fixture from './fixtures/table-lifecycle-note.json';
 import legacyPolicyMigration from './fixtures/legacy-policy-migration-v0.1.json';
 import {appendedTableSource as appended,indexedTableSource as indexed} from '../unified/table-migration-fixture';
@@ -163,4 +164,14 @@ test('seed sets append immutably and source approval binds their exact ordered v
  expect(compiled.plan.steps).toEqual([]);expect(compiled.plan.seedExecution).toEqual({version:'umf.table-seed-execution/0.1',sets:['second']});
  for(const change of [(d:any)=>d.modules[0].extensions['umf.tables'].seedSets.shift(),(d:any)=>d.modules[0].extensions['umf.tables'].seedSets[0].conflict='ignore',(d:any)=>d.modules[0].extensions['umf.tables'].seedSets.reverse()]){const d=structuredClone(next);change(d);expect(compileTableMigration(request(d)).status).toBe('blocked');}
  const forged=structuredClone(compiled.plan);forged.seedExecution={version:'umf.table-seed-execution/0.1',sets:['first']};const {digest,...body}=forged;forged.digest=hashCanonical(body);expect(()=>verifyTableMigration(forged)).toThrow();
+});
+test('an explicit tolerated-function change matches its closed schema; other migrations keep refusing a changed list',()=>{
+ const deployed=(toleratedFunctions?:string[])=>{const r=compileTableDeployment({text:JSON.stringify(source()),configuration:{...configuration,...(toleratedFunctions&&{toleratedFunctions})}});if(r.status!=='compiled')throw Error(JSON.stringify(r));return r.bundle;};
+ const request=(options?:TableMigrationRequest['options']):TableMigrationRequest=>({id:'002',predecessor:{id:'001',digest:'a'.repeat(64)},previous:deployed(['public.a()']),next:deployed(['public.b()']),...(options&&{options})});
+ const change=(add:string[],remove:string[])=>({version:'umf.table-migration-options/0.8' as const,toleratedFunctions:{add,remove}});
+ const r=compileTableMigration(request(change(['public.b()'],['public.a()'])));if(r.status!=='compiled')throw Error(JSON.stringify(r));
+ expect(r.plan.steps).toEqual([]);expect(verifyTableMigration(r.plan)).toEqual(r.plan);
+ const v=createValidator();v.addSchema(tableSchema);v.addSchema(deploymentSchema);const validate=v.compile(toleratedChangeSchema);
+ expect(validate(r.plan)).toBe(true);for(const bad of [{...r.plan,extra:1},{...r.plan,requiresApproval:false},{...r.plan,steps:[{}]},{...r.plan,options:{version:'umf.table-migration-options/0.8'}}])expect(validate(bad)).toBe(false);
+ for(const options of [undefined,change(['public.b()'],[]),change([],['public.a()'])])expect(compileTableMigration(request(options)).status).toBe('blocked');
 });

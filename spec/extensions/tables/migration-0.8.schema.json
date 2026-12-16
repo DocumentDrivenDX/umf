@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:umf:table-migration:0.8",
+  "title": "Operator change of an installation's tolerated-function list",
+  "type": "object",
+  "properties": {
+    "version": {"const": "umf.table-migration/0.8"},
+    "canonicalization": {"const": "RFC8785"},
+    "id": {"type": "string", "minLength": 1, "maxLength": 256},
+    "predecessor": {"type": "object", "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 256}, "digest": {"$ref": "#/$defs/digest"}}, "required": ["id", "digest"], "additionalProperties": false},
+    "previous": {"$ref": "urn:umf:table-deployment:0.1"},
+    "next": {"$ref": "urn:umf:table-deployment:0.1"},
+    "fromBundleDigest": {"$ref": "#/$defs/digest"},
+    "toBundleDigest": {"$ref": "#/$defs/digest"},
+    "steps": {"type": "array", "maxItems": 0},
+    "seedExecution": {"const": "none"},
+    "options": {"type": "object", "properties": {"version": {"const": "umf.table-migration-options/0.8"}, "toleratedFunctions": {"type": "object", "properties": {"add": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "maxLength": 512}}, "remove": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "maxLength": 512}}}, "required": ["add", "remove"], "additionalProperties": false}}, "required": ["version", "toleratedFunctions"], "additionalProperties": false},
+    "review": {"type": "array", "maxItems": 0},
+    "requiresApproval": {"const": true},
+    "nativeQualified": {"const": false},
+    "digest": {"$ref": "#/$defs/digest"}
+  },
+  "required": ["version", "canonicalization", "id", "predecessor", "previous", "next", "fromBundleDigest", "toBundleDigest", "steps", "seedExecution", "options", "review", "requiresApproval", "nativeQualified", "digest"],
+  "additionalProperties": false,
+  "$defs": {"digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}
+}
