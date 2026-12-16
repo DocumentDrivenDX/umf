@@ -14,6 +14,7 @@ from typing import Any, cast
 from uuid import uuid4
 
 from .table_boundary import TABLE_BOUNDARY
+from .tolerated_names import valid_tolerated_grantees
 
 
 class CatalogError(RuntimeError):
@@ -22,6 +23,23 @@ class CatalogError(RuntimeError):
     def __init__(self, message: str, *, sqlstate: str | None = None):
         super().__init__(message)
         self.sqlstate = sqlstate
+
+
+# Appended to every query that reads the ACL (`x`) of an object the install owns. It leaves out
+# entries whose grantee is exactly an operator-named role (CONTRACT-081 "Tolerated platform
+# grantees"). PUBLIC is not a role row, so a PUBLIC entry is never left out. Parameter: names.
+_UNTOLERATED = """ AND NOT EXISTS(SELECT FROM pg_catalog.pg_roles t
+ WHERE t.oid=x.grantee AND t.rolname=ANY(%s::pg_catalog.text[]))"""
+
+
+def _tolerated_grantees(configuration: dict[str, Any]) -> list[str]:
+    """The operator's role list, bound by the configuration digest; empty when absent."""
+    if 'toleratedGrantees' not in configuration:
+        return []
+    names = configuration['toleratedGrantees']
+    if type(names) is not list or not valid_tolerated_grantees(names):
+        raise CatalogError('tolerated-grantee-invalid')
+    return names
 
 
 def _q(value: str) -> str:

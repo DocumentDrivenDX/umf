@@ -66,7 +66,7 @@ def drive(cfg, qualifying, external=False):
     source = {"configuration": cfg, "expectedCatalog": {"tables": [{"name": "notes"}]}}
     expected = {"nativeWitness": {"schema": (10, 1)}, "version": "umf.table-installation/0.2"}
     roles = {"identities": {cfg["personRole"]: 2, cfg["batchRole"]: 3, cfg["ownerRole"]: 1}}
-    steps = _schema_privileges(source, expected, roles)
+    steps = _schema_privileges(source, expected, roles, "somebody")
     asked = []
     answers = iter([[(1, 2, "USAGE", False), (1, 3, "USAGE", False)], [],
                     sorted([("notes",), (HEAD,), (HISTORY,)])])

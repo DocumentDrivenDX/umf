@@ -10,12 +10,12 @@ import hashlib
 import json
 from typing import Any, Literal
 
-from .catalog import CatalogError
+from .catalog import _UNTOLERATED, CatalogError, _tolerated_grantees
 from .head import _head_steps, _normalized, _operation_head_steps, prepare_table_head
 from .head_view import HEAD
 from .ledger_schema import HISTORY
 from .outcome_schema import OUTCOMES, _outcome_steps
-from .privileges import _EXTERNAL, _external_parameters, _tolerated_query
+from .privileges import _EXTERNAL, _external_parameters, _grantee_query, _tolerated_query
 from .probe import _Query
 from .roles import _role_scope_steps
 from .table_boundary import TABLE_BOUNDARY
@@ -117,12 +117,12 @@ def _table_boundaries(source, expected):
             raise CatalogError('table-boundary-mismatch')
 
 
-def _schema_privileges(source, expected, roles):
+def _schema_privileges(source, expected, roles, principal):
     cfg = source['configuration'];schema = cfg['schema']
     schema_id,owner_id = expected['nativeWitness']['schema']
     actual = yield _Query('all',"""SELECT x.grantor,x.grantee,x.privilege_type,x.is_grantable
 FROM pg_catalog.pg_namespace n,LATERAL pg_catalog.aclexplode(COALESCE(n.nspacl,pg_catalog.acldefault('n',n.nspowner))) x
-WHERE n.oid=%s ORDER BY 1,2,3,4""",(schema_id,))
+WHERE n.oid=%s"""+_UNTOLERATED+' ORDER BY 1,2,3,4',(schema_id,_tolerated_grantees(cfg)))
     acl = yield _Query('all',"""SELECT grantor,grantee,privilege_type,is_grantable
 FROM pg_catalog.aclexplode(pg_catalog.acldefault('n',%s::pg_catalog.oid))""",(owner_id,))
     for role in (cfg['personRole'],cfg['batchRole']):
@@ -139,7 +139,7 @@ WHERE c.relnamespace=%s AND c.relkind NOT IN ('i','I') ORDER BY c.relname""",(sc
 
         if (expected.get('approvalProfile') != APPROVAL_PROFILE
                 or expected.get('approvalPlanDigest') != expected.get('planDigest')
-                or _normalized((yield from _approval_shape_steps(schema))) != expected.get('approvalShape')):
+                or _normalized((yield from _approval_shape_steps(schema,_tolerated_grantees(cfg)))) != expected.get('approvalShape')):
             raise CatalogError('approval-catalog-mismatch')
         names=sorted([*names,(APPROVAL_PROFILE['relation'],)])
     if inventory != names:
@@ -147,6 +147,9 @@ WHERE c.relnamespace=%s AND c.relkind NOT IN ('i','I') ORDER BY c.relname""",(sc
     tolerated = _tolerated_query(cfg)
     if tolerated is not None and (yield _Query('one',*tolerated)) != (len(cfg['toleratedFunctions']),):
         raise CatalogError('tolerated-function-invalid')
+    grantees = _grantee_query(cfg,(principal,))
+    if grantees is not None and (yield _Query('one',*grantees)) != (len(cfg['toleratedGrantees']),):
+        raise CatalogError('tolerated-grantee-invalid')
     for role in (cfg['ownerRole'],cfg['personRole'],cfg['batchRole']):
         oid = roles['identities'][role]
         if (yield _Query('one',_EXTERNAL,_external_parameters(oid,cfg))) != (False,):
@@ -162,7 +165,7 @@ def _correspondence_steps(source, expected, principal, audience, statement_timeo
     yield from _table_boundaries(source,expected)
     if (yield from _witness_steps(source)) != expected['nativeWitness']:
         raise CatalogError('installed-generation-mismatch')
-    yield from _schema_privileges(source,expected,roles)
+    yield from _schema_privileges(source,expected,roles,principal)
     # Metadata checks cannot demand SELECT on deliberately denied tables. The
     # shared module lock excludes compliant migrations; native statements take
     # their own selected-table locks. External privileged changes require the

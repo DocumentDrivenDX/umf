@@ -10,7 +10,16 @@ from __future__ import annotations
 from typing import Any
 from uuid import uuid4
 
-from .catalog import CatalogError, _all, _execute, _installation, _one, _q
+from .catalog import (
+    _UNTOLERATED,
+    CatalogError,
+    _all,
+    _execute,
+    _installation,
+    _one,
+    _q,
+    _tolerated_grantees,
+)
 from .head_view import HEAD, _verify_head_view
 from .ledger_schema import HISTORY, _verify_history_schema
 from .outcome_schema import OUTCOMES, _verify_outcomes
@@ -20,13 +29,13 @@ from .tolerated_names import valid_tolerated_names
 _TABLE_ACL = """SELECT x.grantor,x.grantee,x.privilege_type,x.is_grantable
 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace,
 LATERAL pg_catalog.aclexplode(COALESCE(c.relacl,pg_catalog.acldefault('r',c.relowner))) x
-WHERE n.nspname=%s AND c.relname=%s ORDER BY 1,2,3,4"""
+WHERE n.nspname=%s AND c.relname=%s"""+_UNTOLERATED+' ORDER BY 1,2,3,4'
 
 _COLUMN_ACL = """SELECT a.attname,x.grantor,x.grantee,x.privilege_type,x.is_grantable
 FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid=a.attrelid
 JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace,
 LATERAL pg_catalog.aclexplode(a.attacl) x
-WHERE n.nspname=%s AND c.relname=%s AND a.attnum>0 AND NOT a.attisdropped ORDER BY 1,2,3,4,5"""
+WHERE n.nspname=%s AND c.relname=%s AND a.attnum>0 AND NOT a.attisdropped"""+_UNTOLERATED+' ORDER BY 1,2,3,4,5'
 
 _EXTERNAL = """SELECT
 pg_catalog.has_database_privilege(%s::pg_catalog.oid,pg_catalog.current_database(),'CREATE') OR
@@ -136,8 +145,29 @@ def _verify_tolerated_functions(connection: Any, configuration: dict[str, Any], 
         raise CatalogError(code)
 
 
+# Counts the operator-named tolerated grantees that exist and that no application role is or belongs
+# to: the grants of such a role would reach the application (`MEMBER` is true for the role itself).
+# Parameters: names, application roles.
+_GRANTEES = """SELECT pg_catalog.count(*) FROM pg_catalog.pg_roles t
+WHERE t.rolname=ANY(%s::pg_catalog.text[]) AND NOT EXISTS(SELECT FROM pg_catalog.pg_roles r
+ WHERE r.rolname=ANY(%s::pg_catalog.text[]) AND pg_catalog.pg_has_role(r.oid,t.oid,'MEMBER'))"""
+
+
+def _grantee_query(configuration: dict[str, Any], principals: tuple[str, ...]) -> tuple[str, tuple[Any, ...]] | None:
+    names = _tolerated_grantees(configuration)
+    if not names:
+        return None
+    return _GRANTEES, (names, [*_configured_roles(configuration), *principals])
+
+
+def _verify_tolerated_grantees(connection: Any, configuration: dict[str, Any], principals: tuple[str, ...], code: str) -> None:
+    query = _grantee_query(configuration, principals)
+    if query is not None and _one(connection,*query) != (len(_tolerated_grantees(configuration)),):
+        raise CatalogError(code)
+
+
 def _table_acl(connection: Any, source: dict[str, Any], table: dict[str, Any]) -> None:
-    schema = source['configuration']['schema']
+    schema, grantees = source['configuration']['schema'], _tolerated_grantees(source['configuration'])
     columns = [c for c in source['expectedCatalog']['columns'] if c['table'] == table['id']]
     if any(c['identity'] for c in columns):
         raise CatalogError('identity-privileges-unqualified')
@@ -158,7 +188,7 @@ def _table_acl(connection: Any, source: dict[str, Any], table: dict[str, Any]) -
         before, after = step['sql'].split(marker)
         _execute(connection, before+' ON TABLE '+reference+' '+after)
     for statement in (_TABLE_ACL, _COLUMN_ACL):
-        if _all(connection,statement,(schema,table['name'])) != _all(connection,statement,(schema,temporary)):
+        if _all(connection,statement,(schema,table['name'],grantees)) != _all(connection,statement,(schema,temporary,grantees)):
             raise CatalogError('privilege-mismatch')
     _execute(connection,'DROP TABLE '+reference)
 
@@ -198,6 +228,7 @@ def _verify_native_privileges(connection, bundle, *, person_roles, statement_tim
         owner_id=_one(connection,'SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s',(owner,))[0]
         schema_id=_one(connection,'SELECT oid FROM pg_catalog.pg_namespace WHERE nspname=%s',(schema,))[0]
         _verify_tolerated_functions(connection,cfg,'tolerated-function-invalid')
+        _verify_tolerated_grantees(connection,cfg,person_roles,'tolerated-grantee-invalid')
         for name in (owner,cfg['personRole'],cfg['batchRole']):
             oid=_one(connection,'SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s',(name,))[0]
             if _one(connection,_EXTERNAL,_external_parameters(oid,cfg)) != (False,):
@@ -210,7 +241,7 @@ AND d.defaclobjtype IN ('r','S')""",(owner_id,schema_id))
             raise CatalogError('default-privilege-mismatch')
         actual=_all(connection,"""SELECT x.grantor,x.grantee,x.privilege_type,x.is_grantable
 FROM pg_catalog.pg_namespace n,LATERAL pg_catalog.aclexplode(COALESCE(n.nspacl,pg_catalog.acldefault('n',n.nspowner))) x
-WHERE n.oid=%s ORDER BY 1,2,3,4""",(schema_id,))
+WHERE n.oid=%s"""+_UNTOLERATED+' ORDER BY 1,2,3,4',(schema_id,_tolerated_grantees(cfg)))
         expected=_all(connection,"""SELECT grantor,grantee,privilege_type,is_grantable
 FROM pg_catalog.aclexplode(pg_catalog.acldefault('n',%s::pg_catalog.oid))""",(owner_id,))
         for name in (cfg['personRole'],cfg['batchRole']):

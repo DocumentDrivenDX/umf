@@ -7,7 +7,7 @@ import json
 from typing import Any, cast
 
 from .catalog import _COLUMNS as _COLUMN_QUERY
-from .catalog import _CONSTRAINTS, _INDEXES, _POLICY, CatalogError
+from .catalog import _CONSTRAINTS, _INDEXES, _POLICY, CatalogError, _tolerated_grantees
 from .privileges import _COLUMN_ACL, _TABLE_ACL
 from .probe import _Query, _run
 
@@ -49,7 +49,7 @@ def _capture_witness(connection: Any, source: dict[str, Any]) -> dict[str, Any]:
 
 
 def _witness_steps(source: dict[str, Any]) -> dict[str, Any]:
-    schema = source['configuration']['schema']
+    schema, grantees = source['configuration']['schema'], _tolerated_grantees(source['configuration'])
     # Native expression trees retain typed constants without locale/timezone deparsing.
     # Keep existing non-domain witness0.1 bytes unchanged.
     exact_nodes=any(check['id'].startswith('domain:') for check in source['expectedCatalog']['checks'])
@@ -64,7 +64,7 @@ def _witness_steps(source: dict[str, Any]) -> dict[str, Any]:
         for audience in ('person', 'batch'):
             for command in ('select', 'insert', 'update', 'delete'):
                 policies.append([audience, command, (yield _Query('one', _POLICY, (schema, name, 'umf_' + audience + '_' + command)))])
-        tables.append({'id': table['id'], 'relation': relation, 'columns': (yield _Query('all', column_query, (schema, name))), 'constraints': (yield _Query('all', constraint_query, (schema, name))), 'indexes': (yield _Query('all', _INDEXES, (schema, name))), 'tableAcl': (yield _Query('all', _TABLE_ACL, (schema, name))), 'columnAcl': (yield _Query('all', _COLUMN_ACL, (schema, name))), 'policies': policies})
+        tables.append({'id': table['id'], 'relation': relation, 'columns': (yield _Query('all', column_query, (schema, name))), 'constraints': (yield _Query('all', constraint_query, (schema, name))), 'indexes': (yield _Query('all', _INDEXES, (schema, name))), 'tableAcl': (yield _Query('all', _TABLE_ACL, (schema, name, grantees))), 'columnAcl': (yield _Query('all', _COLUMN_ACL, (schema, name, grantees))), 'policies': policies})
     role_rows = []
     for role_name in roles:
         role_rows.append((yield _Query('one', 'SELECT oid,rolname FROM pg_catalog.pg_roles WHERE rolname=%s', (role_name,))))

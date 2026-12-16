@@ -8,6 +8,7 @@ from typing import Any
 from uuid import uuid4
 
 from .catalog import (
+    _UNTOLERATED,
     CatalogError,
     _all,
     _columns,
@@ -16,6 +17,7 @@ from .catalog import (
     _index_shapes,
     _one,
     _q,
+    _tolerated_grantees,
 )
 
 PROGRESS = 'umf_lifecycle_progress'
@@ -422,6 +424,7 @@ def _create_progress(connection: Any, schema: str, name: str = PROGRESS) -> dict
 def _verify_progress_schema(connection: Any, source: dict[str, Any], *, create: bool = False) -> bool:
     """Exact schema, owner, heap, constraints, indexes and default ACL check."""
     schema, owner = source['configuration']['schema'], source['configuration']['ownerRole']
+    grantees = _tolerated_grantees(source['configuration'])
     state = _one(connection, _STATE, (schema, PROGRESS))
     if state is None:
         if not create:
@@ -440,11 +443,11 @@ def _verify_progress_schema(connection: Any, source: dict[str, Any], *, create: 
         raise CatalogError('progress-catalog-mismatch')
     actual_acl = _all(connection, """SELECT x.grantor,x.grantee,x.privilege_type,x.is_grantable
 FROM pg_catalog.pg_class c,LATERAL pg_catalog.aclexplode(COALESCE(c.relacl,pg_catalog.acldefault('r',c.relowner))) x
-WHERE c.oid=%s ORDER BY 1,2,3,4""", (relation_id,))
+WHERE c.oid=%s"""+_UNTOLERATED+' ORDER BY 1,2,3,4', (relation_id,grantees))
     expected_acl = _all(connection, """SELECT grantor,grantee,privilege_type,is_grantable
 FROM pg_catalog.aclexplode(pg_catalog.acldefault('r',%s::pg_catalog.oid)) ORDER BY 1,2,3,4""", (owner_id,))
     if actual_acl != expected_acl or _one(connection, """SELECT count(*) FROM pg_catalog.pg_attribute a,
-LATERAL pg_catalog.aclexplode(a.attacl) x WHERE a.attrelid=%s""", (relation_id,)) != (0,):
+LATERAL pg_catalog.aclexplode(a.attacl) x WHERE a.attrelid=%s"""+_UNTOLERATED, (relation_id,grantees)) != (0,):
         raise CatalogError('progress-privilege-mismatch')
     temporary = 'umf_verify_'+uuid4().hex
     aliases = _create_progress(connection, schema, temporary)
