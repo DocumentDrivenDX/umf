@@ -7,6 +7,8 @@ These tests import generated client packages (``commerce``, ``search_docs``; pro
 the fast CI job; each is listed here so the gap is visible. Fix = generate the packages in a
 prepared environment and remove the entry.
 """
+import os
+
 import pytest
 
 NEEDS_GENERATED_CLIENT_OR_WEFT = [
@@ -61,3 +63,18 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if item.nodeid.split("tests/", 1)[-1] in NEEDS_GENERATED_CASES:
             item.add_marker(pytest.mark.skip(reason="needs the generated `commerce` client package"))
+
+
+@pytest.fixture(params=["sqlite", "local-d1"])
+def d1_database(request, tmp_path):
+    """SQLite always; Wrangler's local D1 when UMF_D1_WRANGLER names its install directory."""
+    from d1_database import LocalD1Database, SqliteDatabase
+
+    if request.param == "sqlite":
+        database = SqliteDatabase()
+    elif wrangler := os.environ.get("UMF_D1_WRANGLER"):
+        database = LocalD1Database(wrangler, tmp_path)
+    else:
+        pytest.skip("set UMF_D1_WRANGLER to run on local D1; CI does")
+    yield database
+    database.close()

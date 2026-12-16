@@ -19,6 +19,22 @@ ddx:
       kind: informed_by
     - id: SD-007
       kind: informed_by
+  schemas:
+    - id: umf.d1-read
+      version: "1"
+      title: Build-issued D1 read and initial installation artifact
+      path: docs/helix/02-design/contracts/schemas/d1-read-1.schema.json
+      schemaFormat: json-schema
+    - id: umf.d1-write
+      version: "1"
+      title: Build-issued D1 person-write companion
+      path: docs/helix/02-design/contracts/schemas/d1-write-1.schema.json
+      schemaFormat: json-schema
+    - id: umf.d1-migration
+      version: "1"
+      title: Build-issued D1 forward migration
+      path: docs/helix/02-design/contracts/schemas/d1-migration-1.schema.json
+      schemaFormat: json-schema
 ---
 
 # CONTRACT-081: Declared table lifecycle
@@ -1352,6 +1368,84 @@ Live keyset paging is explicitly distinct from a held snapshot; cursors bind
 query, source, deployment, principal and policy generation. Incompatible changes
 refuse continuation. Exact command wire shapes extend CONTRACT-079 before their
 implementation; this section does not substitute unspecified operations for them.
+
+## Cloudflare D1 target
+
+The build can project the same source onto Cloudflare D1, a hosted SQLite. It issues three artifacts, each
+pinned by its SHA-256: `umf.d1-read/1`, `umf.d1-write/1` and `umf.d1-migration/1`. They contain fixed,
+parameterized SQL. Neither a request nor an installation loads a compiler. The source bytes keep their
+`postgresql18/0.1` declarations.
+
+### Authorization placement
+
+D1 has no row-level security. The caller MUST select the policy `worker-owner/1` explicitly, which states that
+the application enforces ownership: every statement filters by the declared owner Field, and the host binds
+the owner from its verified person. Code that holds the D1 binding can bypass this, so the deployment MUST give
+the binding only to trusted code. The target has no batch identity and no delegated writes.
+
+### Supported source
+
+| Part | Supported |
+| --- | --- |
+| Fields | Required string (`TEXT`), Boolean (`INTEGER` 0/1), Decimal(8,2) (`INTEGER` cents, range checked) |
+| Keys | One primary Key of one string Field |
+| Policy | `native-rls` with one owner Field for every person operation, batch select only |
+| Relationships | Required forward foreign key, `restrict` on delete; a join needs the same owner on both sides |
+| Commands | At most one declared single-row update of one string Field per Record |
+
+The build MUST refuse anything else, including secondary indexes, checks, seeds, search, other extensions and
+unmapped elements. Table names starting with `sqlite_` or `umf_d1_` are reserved.
+
+### Installation and reads
+
+One atomic batch on the primary creates the tables and records the **head**, a digest of the source, the policy
+and the exact DDL. Each read runs in a batch with the artifact's guard, which proves the head and the installed
+DDL of every modeled table. A secondary index or trigger on a modeled table fails the guard. After an uncertain
+response, inspect the head on a fresh primary session before doing anything else.
+
+The bytes of the read and write artifacts for a given source are part of this contract, because the head and the
+DDL are stored in, or compared with, installed databases. A change to them needs a new artifact version.
+
+### Person writes
+
+The build issues writes only for Records and Fields that the caller lists. Inserts and updates take the complete
+set of writable Fields, or, for a declared update, only its Field. Owner and Key cannot be changed. A foreign key
+that a write sets MUST be the Key, and its target MUST belong to the same person.
+
+The mutation, its receipt and the observation share one batch. A receipt is identified by person, operation and
+invocation key. Replaying a key changes nothing and returns the first receipt. Comparing the route and input
+digest stored in the receipt is the host's duty. Receipts survive migrations.
+
+### Forward migrations
+
+A migration artifact pins the predecessor and successor sources and heads. The runner verifies its digest and
+the predecessor head it was given, and then sends one atomic batch that checks the live predecessor, applies the
+change, updates the head and checks the successor. Any failure rolls back the whole batch.
+
+| Change | Rule |
+| --- | --- |
+| Add tables | Existing declarations and DDL are unchanged |
+| Rename tables or columns | Record and Field identities are unchanged; the new name is unused in the predecessor |
+| Add a column | Needs an exact constant for existing rows |
+| Remove a column | Needs explicit approval to discard its values |
+| Convert a column | Needs approval; string to or from Boolean (`0`, `1`) or Decimal(8,2) (`-1.50`); one inexact value aborts |
+
+Column changes rebuild every table, keep row IDs, and compare the copied rows in both directions before dropping
+the old tables. Keys, owners, foreign keys, policies and relationships cannot change.
+
+Renames and column changes make SQLite rewrite dependent objects, so they MUST refuse a database that contains
+any object the model does not account for. Exactly these are accepted besides the modeled tables and the head table:
+
+- the exact write receipt table;
+- automatic indexes;
+- tables and indexes of tables whose name starts with `_cf_`. D1 keeps internal tables under this prefix
+  (`_cf_KV`, `_cf_METADATA`), adds them without notice, and refuses user objects that use it. A fixed list of
+  names would break migrations whenever D1 adds one. A trigger on such a table is still refused.
+
+### Verification
+
+CI runs install, read, write, migration, drift and rollback cases on SQLite and on the D1 that Wrangler runs
+locally (`python/umf_access/tests/test_d1_*.py`). CI does not run managed Cloudflare D1.
 
 ## Precedence and Compatibility
 
