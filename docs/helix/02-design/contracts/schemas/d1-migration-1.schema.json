@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Prepared UMF D1 forward migration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "policy",
+    "module",
+    "previousSourceSha256",
+    "sourceSha256",
+    "previousHead",
+    "head",
+    "statements",
+    "guard"
+  ],
+  "properties": {
+    "version": {
+      "const": "umf.d1-migration/1"
+    },
+    "policy": {
+      "const": "worker-owner/1"
+    },
+    "module": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+    },
+    "previousSourceSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "sourceSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "previousHead": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "head": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "statements": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100000
+      }
+    },
+    "guard": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100000
+    }
+  }
+}
