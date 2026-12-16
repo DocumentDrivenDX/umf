@@ -6,23 +6,36 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+## [0.10.21] - 2026-12-15
+
 - Table deployment configuration accepts an operator list `toleratedGrantees` (`CONTRACT-081`): exact names of
   platform roles whose privileges on the installation's schema, tables and views the native checks ignore. Installs
   can then pass on a managed PostgreSQL platform that grants on every new object to its own roles. Any other
   unexpected grant is still refused, and a listed role that does not exist, or that an application role is or
   belongs to, refuses with `tolerated-grantee-invalid`. A tolerated role keeps whatever the platform granted it,
-  including write. (#234)
+  including write. (#235)
 - Table deployment configuration accepts an operator list `toleratedExtensions` (`CONTRACT-081`): exact names of
   extensions whose member functions the native checks accept although `PUBLIC` can execute them. Membership is read
   on every check, so an extension update needs no change of the list. `SECURITY DEFINER` members, other objects of
-  the extension and every function outside it are still refused. (#234)
+  the extension and every function outside it are still refused. (#235)
+- **Operators:** the identity that creates a listed extension must never be passed as a checked person or batch
+  principal (`person_roles`, `--person-role`, or the principal of a correspondence probe). A check refuses when a
+  checked principal or configured role owns, or is a member of the owner of, a listed extension
+  (`tolerated-extension-invalid`), one of its functions (`external-authority-present`) or a function in
+  `toleratedFunctions` (`tolerated-function-invalid`). The login that runs the install may own the extension. (#235)
+- The owner check of `toleratedFunctions` is stricter than in 0.10.20, which checked only the configured roles. A
+  configuration that 0.10.20 accepted now refuses with `tolerated-function-invalid` when a checked person or batch
+  principal owns a listed function or is a member of its owner. (#235)
 - The `toleratedFunctions`, `toleratedGrantees` and `toleratedExtensions` lists of an existing installation can be
   changed with an explicit, approved migration that does nothing else (`umf.table-migration-options/0.8`,
   `CONTRACT-081`). It names the exact entries added and removed, proves each one as at install, and is recorded in
   the installation's history. Other migrations still refuse a changed list. Upgrade every tool that verifies the
-  installation first: 0.10.20 and earlier refuse a history that contains such a change. (#231)
-- A `toleratedFunctions` entry is also refused (`tolerated-function-invalid`) when a person or batch principal being
-  checked owns the function or is a member of its owner. Previously only the configured roles were checked. (#234)
+  installation first: 0.10.20 and earlier refuse a history that contains such a change. (#232, #235)
+- Avro documents are checked semantically again. Field defaults that do not conform to their type are reported,
+  integers outside the exact range are reported with `AVRO_NUMERIC`, and defaults the bounded profile cannot decide
+  with `AVRO_VALIDATOR_LIMIT`, instead of a general `SEMANTICS_UNCHECKED`. `avro.editNode` refuses unsafe and invalid
+  edits again. (#230)
+- `inspectArrowIpcLayout` no longer reports `bytesAccountedFor: true` for a capture whose framing failed. (#229)
 
 ## [0.10.20] - 2026-12-15
 
