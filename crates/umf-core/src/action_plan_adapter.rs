@@ -190,16 +190,96 @@ impl ActionPlanRuntime {
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
         const MANIFEST_MAX: usize = 16_777_216;
-        let source = read_artifact_source(artifact, MANIFEST_MAX, ctx)?;
+        // CONTRACT-903: one frozen manifest carrier frames at most 1,000,000
+        // JSON nodes with its own text allowance; independently typed core
+        // documents keep ordinary admission limits outside this window.
+        ctx.with_manifest_framing_limit(MANIFEST_MAX, |ctx| {
+            self.inspect_manifest_carrier(
+                artifact,
+                plan_inspection,
+                models,
+                actions,
+                ctx,
+            )
+        })
+    }
+
+    fn inspect_manifest_carrier(
+        &self,
+        artifact: &Value,
+        plan_inspection: &Value,
+        models: &Value,
+        actions: &Value,
+        ctx: &mut Context<'_>,
+    ) -> Result<Value, EngineError> {
+        const MANIFEST_MAX: usize = 16_777_216;
+        let source = match read_artifact_source(artifact, MANIFEST_MAX, ctx) {
+            Ok(source) => source,
+            Err(failure) if failure.code == "PAP_INTEGRITY" => {
+                return Ok(object(vec![
+                    ("manifest", Value::Null),
+                    ("source", copy_json(artifact, ctx)?),
+                    ("plan", copy_json(plan_inspection, ctx)?),
+                    ("eligible", Value::Bool(false)),
+                    (
+                        "diagnostics",
+                        Value::Array(vec![plan_diagnostic(
+                            "PAP_INTEGRITY",
+                            "",
+                            "Artifact digest mismatch",
+                        )]),
+                    ),
+                ]));
+            }
+            Err(failure) => return Err(failure),
+        };
         let parsed = parse_artifact(&source, ctx);
         let mut manifest_value = None;
         let mut plan_value = None;
         let mut diagnostics = Vec::new();
         let validation = (|| {
             let manifest = parsed?;
+            // CONTRACT-903: separately supplied original core documents keep
+            // ordinary core admission, so they resolve and validate outside
+            // the opaque carrier frame instead of inside its inflated window.
+            let mut admission = Context::ordinary();
+            let framing_limits = field(
+                field(plan_inspection, "plan")
+                    .filter(|value| !matches!(value, Value::Null))
+                    .unwrap_or(&Value::Null),
+                "limits",
+            );
+            if let Some(limits) = framing_limits {
+                let max_items = number(field(limits, "maxItems")).unwrap_or(-1.0) as usize;
+                let max_bytes = number(field(limits, "maxManifestBytes")).unwrap_or(-1.0) as usize;
+                if array_field(&manifest, "items").is_some_and(|items| items.len() > max_items) {
+                    return Err(err(
+                        "PAP_LIMIT",
+                        "Original plan manifest item limit exceeded",
+                    ));
+                }
+                if text(field(&source, "utf8")).is_some_and(|utf8| utf8.len() > max_bytes) {
+                    return Err(err("PAP_LIMIT", "Original plan manifest limit exceeded"));
+                }
+            }
+            // The parsed carrier is retained verbatim only once admitted: a
+            // refused instance must never ride along in the inspection result.
             manifest_value = Some(copy_json(&manifest, ctx)?);
             plan_value = Some(copy_json(plan_inspection, ctx)?);
-            validate_schema(&self.manifest_schema, &manifest, "PAP_INVALID", ctx)?;
+            // The carrier instance already passed the framing parser, which
+            // caps it at the CONTRACT-903 structural depth budget. The schema
+            // walker's own $ref/keyword accounting can add a few levels above
+            // the instance depth, so grant a bounded allowance for this walk;
+            // source admission stays at the framing ceiling and the allowance
+            // restores afterward.
+            let schema_walk = ctx.with_schema_depth_allowance(
+                crate::context::FRAMING_MAX_DEPTH + 16,
+                |ctx| validate_schema(&self.manifest_schema, &manifest, "PAP_INVALID", ctx),
+            );
+            if let Err(failure) = schema_walk {
+                manifest_value = None;
+                return Err(failure);
+            }
             reject_unknown_members(
                 &manifest,
                 &[
@@ -244,7 +324,14 @@ impl ActionPlanRuntime {
                 &["id", "version"],
                 "PAP_UNKNOWN",
             )?;
-            validate_schema(&self.inspection_schema, plan_inspection, "PAP_INVALID", ctx)?;
+            // The inspection output retains the admitted carrier verbatim, so
+            // its schema walk meets the same $ref-offset accounting above the
+            // framing depth cap; output validation must not be stricter than
+            // the source admission window that produced it.
+            ctx.with_schema_depth_allowance(
+                crate::context::FRAMING_MAX_DEPTH + 16,
+                |ctx| validate_schema(&self.inspection_schema, plan_inspection, "PAP_INVALID", ctx),
+            )?;
             if bool_field(plan_inspection, "eligible") != Some(true) {
                 return Err(err("PAP_ACTION", "Original plan is ineligible"));
             }
@@ -268,7 +355,7 @@ impl ActionPlanRuntime {
             let action_pin =
                 field(plan, "action").ok_or_else(|| err("PAP_INVALID", "Action pin missing"))?;
             let (document, action, _, _, action_path, warnings) =
-                self.resolve_originals(model_pin, action_pin, models, actions, ctx)?;
+                self.resolve_originals(model_pin, action_pin, models, actions, &mut admission)?;
             let bound = first_set_subset(
                 &document,
                 &action,
@@ -373,8 +460,33 @@ impl ActionPlanRuntime {
                 );
             }
             let expected_frames = array(&bound.frames).unwrap_or(&[]);
+            let key_tuple_diagnostics = if items.is_empty() {
+                None
+            } else {
+                Some(crate::core_key_tuple::core_key_tuple_source_diagnostics(
+                    &document,
+                    &self.engine,
+                    &self.registry,
+                    &mut NativeActionCapabilities,
+                    &mut admission,
+                )?)
+            };
             for (index, item) in items.iter().enumerate() {
                 let path = format!("/items/{index}");
+                // CONTRACT-903: typed items keep ordinary core admission
+                // inside the carrier frame; oversized typed content stays
+                // refused even when it fits the framing budget.
+                copy_json(item, &mut admission).map_err(|failure| {
+                    if failure.code == "LIMIT" {
+                        EngineError::new(
+                            "PAP_LIMIT",
+                            Utf16::from(format!("{path}/item")),
+                            "Typed item node bound exceeded",
+                        )
+                    } else {
+                        failure
+                    }
+                })?;
                 reject_unknown_members(
                     item,
                     &["ordinal", "entity", "guard", "inputs", "expectedVersions"],
@@ -453,7 +565,12 @@ impl ActionPlanRuntime {
                 let components = field(entity, "components")
                     .ok_or_else(|| err("PAP_INVALID", "Key components missing"))?;
                 let mut native_capabilities = NativeActionCapabilities;
-                let receipt = crate::core_key_tuple::encode_core_key_tuple(
+                // One shared source validation per manifest carrier: every item
+                // encodes against the identical original document, so the
+                // custody diagnostics are computed once and reused per item;
+                // that full document validation also carries the receipt's
+                // source conformance for the whole loop.
+                let tuple = crate::core_key_tuple::core_key_tuple_hex(
                     &document,
                     key,
                     components,
@@ -461,10 +578,9 @@ impl ActionPlanRuntime {
                     &self.engine,
                     &self.registry,
                     &mut native_capabilities,
-                    ctx,
+                    &mut admission,
+                    key_tuple_diagnostics.as_ref().map(|ds| ds.as_slice()),
                 )?;
-                let tuple = text(field(&receipt, "bytesHex"))
-                    .ok_or_else(|| err("PAP_INVALID", "Key tuple bytes missing"))?;
                 if !tuple_keys.insert(tuple) {
                     return Err(EngineError::new(
                         "PAP_SELECTION",
@@ -532,7 +648,10 @@ impl ActionPlanRuntime {
             Ok(())
         })();
         if let Err(failure) = validation {
-            if failure.is_control_failure() {
+            // A discarded or unverified inspection claim carries no authorized
+            // original plan, so its manifest refusals surface as the pinned
+            // source-qualified error instead of a diagnostic-only result.
+            if failure.is_control_failure() || matches!(plan_inspection, Value::Null) {
                 return Err(failure);
             }
             diagnostics.push(error_as_plan_diagnostic(failure));
@@ -544,11 +663,12 @@ impl ActionPlanRuntime {
             ("eligible", Value::Bool(diagnostics.is_empty())),
             ("diagnostics", Value::Array(diagnostics)),
         ]);
-        validate_schema(
-            &self.manifest_inspection_schema,
-            &result,
-            "PAP_INVALID",
-            ctx,
+        // Same boundary rationale as the admit walks above: the result retains
+        // the admitted carrier verbatim, so its schema walk must not be stricter
+        // than the framing window that sourced it.
+        ctx.with_schema_depth_allowance(
+            crate::context::FRAMING_MAX_DEPTH + 16,
+            |ctx| validate_schema(&self.manifest_inspection_schema, &result, "PAP_INVALID", ctx),
         )?;
         Ok(result)
     }
@@ -856,6 +976,22 @@ impl ActionPlanRuntime {
     }
 
     pub fn assess_manifest(
+        &self,
+        supplied: &Value,
+        fresh: &Value,
+        capabilities: &Value,
+        plan_assessment: &Value,
+        ctx: &mut Context<'_>,
+    ) -> Result<Value, EngineError> {
+        // CONTRACT-903: assessment carries the frozen manifest inspection, so it
+        // frames at the same manifest carrier budget as inspection itself.
+        const MANIFEST_MAX: usize = 16_777_216;
+        ctx.with_manifest_framing_limit(MANIFEST_MAX, |ctx| {
+            self.assess_manifest_framed(supplied, fresh, capabilities, plan_assessment, ctx)
+        })
+    }
+
+    fn assess_manifest_framed(
         &self,
         supplied: &Value,
         fresh: &Value,
