@@ -289,6 +289,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      # The protobuf tests compile native/protobuf on first use; an explicit toolchain and a
+      # once-per-job prebuild keep the cold download/compile out of individual test budgets.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: native/protobuf/go.mod
+      - name: Prebuild the protobuf compiler helper
+        working-directory: native/protobuf
+        run: go build -o "$RUNNER_TEMP/umf-protobuf-helper" .
       - name: Pinned Protobuf compiler and behavioral oracle
         run: |
           curl -fsSL -o "$RUNNER_TEMP/protoc.zip" https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protoc-36.2-linux-x86_64.zip
@@ -331,6 +339,8 @@ jobs:
       # scripts/slow-tests.txt lists the files that only the nightly job runs; scripts/known-failures.txt
       # the ones that currently fail and are quarantined (see the PR description).
       - name: Tests (shard ${{ matrix.shard }} of 24)
+        env:
+          UMF_PROTOBUF_HELPER: ${{ runner.temp }}/umf-protobuf-helper
         run: bun scripts/run-tests.ts --jobs 2 --keep-going --exclude-file scripts/slow-tests.txt --exclude-file scripts/known-failures.txt --shard ${{ matrix.shard }}/24
 
   # The Python extension and CLI, compiled once per run with the cargo command python/hatch_build.py

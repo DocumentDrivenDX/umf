@@ -3047,8 +3047,11 @@ pub fn propose_generalized_rdf_to_jsonld(
     let mut groups: BTreeMap<Option<Utf16>, BTreeMap<Utf16, Vec<(Utf16, Value)>>> = BTreeMap::new();
     let mut raw_json_tokens = Vec::<(String, String)>::new();
     ctx.charge_work(quads.len(), Utf16::default())?;
-    let allow_blank_predicate =
-        processing_mode == &Utf16::from("json-ld-1.0") && loss_policy == &Utf16::from("report");
+    // Generalized datasets may carry blank-node predicates in any term position;
+    // they project as "_:label" keys, mirroring the retired TypeScript engine whose
+    // patched fromRDF serialized every predicate through _nodeId regardless of mode
+    // or loss policy.
+    let allow_blank_predicate = true;
     let mut seen_quads = BTreeSet::new();
     for quad in &quads {
         let identity = generalized_quad_identity(quad, ctx)?;
@@ -5619,7 +5622,7 @@ mod jsonld_rdf_projection_tests {
     }
 
     #[test]
-    fn generalized_blank_predicate_returns_blocked_report() {
+    fn generalized_blank_predicate_projects_as_underscore_label() {
         let mut ctx = Context::ordinary();
         let jsonld_runtime = JsonLdRuntime::new(&mut ctx).unwrap();
         let rdf_runtime = crate::rdf::RdfRuntime::new(&mut ctx).unwrap();
@@ -5647,9 +5650,9 @@ mod jsonld_rdf_projection_tests {
         .unwrap();
         assert_eq!(
             string(field(&report, "status")),
-            Some(&Utf16::from("blocked"))
+            Some(&Utf16::from("candidate"))
         );
-        assert!(field(&report, "candidate").is_none());
+        assert!(field(&report, "candidate").is_some());
 
         let report = propose_generalized_rdf_to_jsonld(
             &rdf,
