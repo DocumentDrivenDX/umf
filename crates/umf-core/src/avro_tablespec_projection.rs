@@ -827,17 +827,59 @@ fn native_array(node: Option<&NativeJsonNode>) -> Option<&[NativeJsonNode]> {
         _ => None,
     }
 }
-fn native_number(node: Option<&NativeJsonNode>) -> Option<i64> {
-    match node {
-        Some(NativeJsonNode::Number(n)) => {
-            let value = n.parse::<f64>().ok()?;
-            if value.fract() != 0.0 || value.abs() > 9_007_199_254_740_991.0 {
-                return None;
-            }
-            Some(value as i64)
-        }
-        _ => None,
+/// CONTRACT-033: selected decimal precision/scale and embedding dimensions are
+/// checked against their exact source numeric tokens before interpretation.
+/// Returns the integer only when the retained literal is an exact interoperable
+/// integer: fractions that round to integers, underflow, unsafe integer
+/// magnitudes and negative zero are refused, while exact integer decimal or
+/// exponent spellings remain usable.
+fn exact_qualifier(node: Option<&NativeJsonNode>) -> Option<i64> {
+    const MAX_SAFE: i64 = 9_007_199_254_740_991;
+    let NativeJsonNode::Number(lit) = node? else { return None };
+    let (negative, body) = match lit.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, lit.as_str()),
+    };
+    let (mantissa, exp) = match body.split_once(['e', 'E']) {
+        Some((m, e)) => (m, e.parse::<i32>().ok()?),
+        None => (body, 0),
+    };
+    let (int_part, frac_part) = match mantissa.split_once('.') {
+        Some((a, b)) => (a, b),
+        None => (mantissa, ""),
+    };
+    if int_part.is_empty() && frac_part.is_empty() {
+        return None;
     }
+    if !int_part.bytes().all(|c| c.is_ascii_digit())
+        || !frac_part.bytes().all(|c| c.is_ascii_digit())
+    {
+        return None;
+    }
+    let digits = format!("{int_part}{frac_part}");
+    // Exact value is digits * 10^shift; integral only when the dropped tail is zero.
+    let shift = exp - frac_part.len() as i32;
+    let effective: &str = if shift >= 0 {
+        digits.as_str()
+    } else {
+        let cut = (-shift) as usize;
+        if cut > digits.len() || !digits.as_bytes()[digits.len() - cut..].iter().all(|&c| c == b'0') {
+            return None;
+        }
+        &digits[..digits.len() - cut]
+    };
+    let trimmed = effective.trim_start_matches('0');
+    if negative && trimmed.is_empty() {
+        return None;
+    }
+    if trimmed.is_empty() {
+        return Some(0);
+    }
+    let value: i64 = trimmed.parse().ok()?;
+    if value > MAX_SAFE {
+        return None;
+    }
+    Some(if negative { -value } else { value })
 }
 fn native_truthy(node: Option<&NativeJsonNode>) -> bool {
     match node {
@@ -997,7 +1039,7 @@ pub fn project_tablespec_to_avro(
             vec![]
         } {
             if matches!(native_member(col, name), Some(NativeJsonNode::Number(_)))
-                && native_number(native_member(col, name)).is_none()
+                && exact_qualifier(native_member(col, name)).is_none()
             {
                 fatal = true;
                 faults = true;
@@ -1032,8 +1074,8 @@ pub fn project_tablespec_to_avro(
             }
             "boolean" if data_type == "BOOLEAN" => ty = Some(string("boolean")),
             "decimal" if data_type == "DECIMAL" => {
-                let p = native_number(native_member(col, "precision"));
-                let s = native_number(native_member(col, "scale"));
+                let p = exact_qualifier(native_member(col, "precision"));
+                let s = exact_qualifier(native_member(col, "scale"));
                 if p.is_none_or(|p| p < 1 || p > 1000)
                     || s.is_none_or(|s| s < 0 || s > p.unwrap_or(0))
                 {
@@ -1067,7 +1109,7 @@ pub fn project_tablespec_to_avro(
                 push_issue(&mut issues,at.clone(),"TIMESTAMP_REPRESENTATION","representation-change","Caller selects instant/local-wall-clock microseconds; native parsing, timezone, range and precision correspondence is not established");
             }
             "embedding-float32" if data_type == "EMBEDDING" => {
-                let dimension = native_number(native_member(col, "dimension"));
+                let dimension = exact_qualifier(native_member(col, "dimension"));
                 let nullable_items = match get(binding, "itemsNullable") {
                     Some(Value::Bool(v)) => Some(*v),
                     _ => None,
