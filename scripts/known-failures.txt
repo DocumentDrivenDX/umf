@@ -32,8 +32,6 @@ tests/delta/parquet-checkpoint.test.ts
 tests/delta/sidecars.test.ts
 # : lookup snapshots, atomic failures and explicit shared-runt: assertion fails @ egister(manifest as ExtensionPackage,fixtureSemantics,{kinds:true})).toThrow('shared native/WASM');
 tests/extension-kinds/composition.test.ts
-# US-027-AC2: exact unknown source, scope, interpretation guar: expected "candidate", got "blocked"
-tests/generalized-rdf/dataset.test.ts
 # [limits] US-009-AC7: pinned upstream full schema survives JSON/YAML a: UmfCoreError: Serialized text limit exceeded
 tests/graphql/corpus.test.ts
 # US-009-AC3: invalid native schemas and destructive AST edits: assertion fails @ a:Int="bad"):String }'])expect(()=>importGraphqlSchema(s,{id:'bad'})).toThrow();
@@ -50,8 +48,6 @@ tests/jsonld/flatten.test.ts
 tests/jsonld/framing.test.ts
 # [number-profile] US-026-AC12: complete fromRDF corpus, archives, exact offici: UmfCoreError: Number outside the core interoperable numeric profile
 tests/jsonld/from-rdf.test.ts
-# US-026-AC6: legacy IRI mapping and prefixes respect the sele: expected "candidate", got "blocked"
-tests/jsonld/legacy.test.ts
 # expansion fails with 'Invalid @nest value' where a result containing 'nested value' is expected
 tests/jsonld/nest.test.ts
 # G01 preserves an unchanged future default while the fill onl: expected "compiled", got "blocked" @ expect(result.status).toBe('compiled');if(result.sta
@@ -62,14 +58,6 @@ tests/lifecycle/g02-derived-fill.test.ts
 tests/lifecycle/g03-defaults.test.ts
 # G11 binds changed CHECK subjects and orders their removal/ad: {"status":"blocked","diagnostics":[{"code":"TABLE_MIGRATION_OPTIONS","path":"/next/source","message":"G11 replacement changes unselected source meanin
 tests/lifecycle/g11-field-replacement.test.ts
-# US-024-AC8: pinned local scalar induction matches every comp: expected "blocked", got "resolved" @ rce)).toBe(raw);if(q.status==='induction-blocked'){expect(r.status).toBe('blocked');expect(r.fields)
-tests/linkml/slot-corpus.test.ts
-# US-024-AC7: malformed/coercing fields or missing slots block: expected "blocked", got "resolved" @ format:'json'}),r=inspectLinkmlSlotValues(d,'C','s');expect(r.status).toBe('blocked');expect(r.field
-tests/linkml/slot-values.test.ts
-# US-023-AC5: relationship reports preserve source, atomic pai: expected true, got false @ .r.relationships.flatMap(x=>x.diagnostics)].some(x=>x.code===c.code)).toBe(true);for(const row of r.
-tests/odcs/relationships.test.ts
-# US-023-AC6: renames preserve ordered endpoints and native ev: expected "candidate", got "blocked" @ pect(collision.diagnostics.some(x=>x.code==='ODCS_RENAME_COLLISION')).toBe(true);expect(check(collis
-tests/odcs/rename.test.ts
 # US-011-AC20: missing, invalid and mismatched evaluation cont: assertion fails @ amicReference(doc(),{pointer,evaluationScope:[uri('tree')+'#node']})).toThrow('fragment-free');
 tests/openapi/dynamic.test.ts
 # US-011-AC13: target mismatches, cycles and unsupported scope: assertion fails @ eference(fixture({name:'id',in:'query'}),{...request,kind:'header'})).toThrow('must have required pr
@@ -90,8 +78,6 @@ tests/projections/ddd-graphql-entities.test.ts
 tests/projections/ddd-postgresql-tables-indexes.test.ts
 # : stale table policy entries block before DDL emission: assertion fails @ await expect(project(fixture.binding,missing)).rejects.toThrow('Field type policy has
 tests/projections/ddd-postgresql-tables.test.ts
-# US-028 malformed Core constraint lists never produce a confo: expected "blocked", got "evaluated" @ pes,data,{id:'r',blankNodePolicy:'disjoint-inputs'});expect(r.status).toBe('evaluated');expect(r.eng
-tests/shacl/lists.test.ts
 # US-017-AC2: parameter diagnostics preserve source and distin: assertion fails @ ter(d=>!['SPARK_NATIVE_UNVERIFIED'].includes(d.code)).map(d=>d.code)).toEqual(expected[i]!.map(s=>'S
 tests/spark/parameters.test.ts
 # US-013-AC6: invalid compilation and unresolved selections ca: UmfError: Compiler returned a different root count
@@ -116,8 +102,6 @@ tests/spark/rename.test.ts
 tests/spark/schema.test.ts
 # CONTRACT-031 old coverage, malformed sections, duplicate obs: assertion fails @ t(()=>importSqlServerCatalog(JSON.stringify(missing),{id:'missing'})).toThrow('STRUCTURE');
 tests/sqlserver/constraints.test.ts
-# CONTRACT-033 interpreted numeric qualifiers cannot round int: expected "blocked", got "projected" @ t result=projectTableSpecToAvro(source,policy);expect(result.status).toBe('blocked');expect(result.t
-tests/tablespec/avro-integers.test.ts
 # CONTRACT-030 split bundle rejects ambiguous or unmapped chan: assertion fails @ importTableSpecBundle({'table.yaml':files['table.yaml']},{id:'bad'})).toThrow('at least one');
 tests/tablespec/split.test.ts
 # file/model bundles retain unenforced Keys/relations and pair: UmfCoreError: Duplicate object key

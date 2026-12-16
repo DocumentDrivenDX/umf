@@ -1882,7 +1882,11 @@ pub fn propose_odcs_element_rename(
     if diagnostics.iter().any(|d|matches!(as_string(field(d,"code")),Some(c) if c==key("ODCS_NATIVE_SCHEMA")||c==key("ODCS_REPRESENTATION"))){push_diag(&mut diagnostics,"ODCS_RENAME_SOURCE","","Resolve native-shape or representation uncertainty before relationship-aware rename","error");return Ok(odcs_rename_result(source,"blocked",None,changes,diagnostics));}
     let path = as_string(field(target, "path")).unwrap_or_default();
     let node = field(target, "node").unwrap_or(&Value::Null);
-    let name = tagged_string(node, "name");
+    let name = if text_is(field(node, "kind"), "object") {
+        field(node, "members").and_then(|m| tagged_string(m, "name"))
+    } else {
+        None
+    };
     let Some(name) = name else {
         push_diag(
             &mut diagnostics,
@@ -2442,10 +2446,10 @@ fn walk_odcs_relationship_node(
                             } else {
                                 child_pointer(&rp, &key("from"), ctx)?
                             };
-                            let frompath = if scope == "property" {
-                                Some(path.clone())
+                            let (frompath, from_errors) = if scope == "property" {
+                                (Some(path.clone()), Vec::new())
                             } else {
-                                resolve_odcs_path(source, &left[j], runtime, ctx)?
+                                odcs_endpoint_lookup(source, &left[j], runtime, ctx)?
                             };
                             let tp = if right.len() > 1 {
                                 child_pointer(
@@ -2456,22 +2460,19 @@ fn walk_odcs_relationship_node(
                             } else {
                                 child_pointer(&rp, &key("to"), ctx)?
                             };
-                            let to_path = resolve_odcs_path(source, &right[j], runtime, ctx)?;
-                            let from_missing = frompath.is_none();
-                            match (frompath, to_path) {
-                                (Some(a), Some(b)) => candidate_pairs.push(Value::Object(vec![
-                                    (key("fromPath"), Value::String(a)),
-                                    (key("toPath"), Value::String(b)),
-                                ])),
-                                _ => {
-                                    let bad_path = if from_missing { fp } else { tp };
-                                    push_diag(
-                                        &mut rd,
-                                        "ODCS_RELATIONSHIP_REFERENCE",
-                                        &lossy(&bad_path),
-                                        "Relationship endpoint did not resolve",
-                                        "error",
-                                    );
+                            let (to_path, to_errors) =
+                                odcs_endpoint_lookup(source, &right[j], runtime, ctx)?;
+                            if let (Some(a), Some(b)) = (&frompath, &to_path) {
+                                candidate_pairs.push(Value::Object(vec![
+                                    (key("fromPath"), Value::String(a.clone())),
+                                    (key("toPath"), Value::String(b.clone())),
+                                ]));
+                            } else {
+                                if frompath.is_none() {
+                                    push_odcs_endpoint_errors(&mut rd, &fp, &from_errors);
+                                }
+                                if to_path.is_none() {
+                                    push_odcs_endpoint_errors(&mut rd, &tp, &to_errors);
                                 }
                             }
                         }
@@ -2543,18 +2544,72 @@ fn walk_odcs_relationship_node(
     }
     Ok(())
 }
-fn resolve_odcs_path(
+/// Resolve one relationship endpoint like the retired TypeScript adapter:
+/// an unresolvable reference republishes the reference report's own error
+/// diagnostics at the endpoint instead of one generic blocking code.
+fn odcs_endpoint_lookup(
     source: &Value,
     reference: &Utf16,
     runtime: &ContractRuntime,
     ctx: &mut Context<'_>,
-) -> Result<Option<Utf16>, EngineError> {
+) -> Result<(Option<Utf16>, Vec<(Utf16, Utf16)>), EngineError> {
+    if reference.is_empty() || reference.len() > 4096 {
+        return Ok((
+            None,
+            vec![(
+                key("ODCS_RELATIONSHIP_REFERENCE"),
+                key("Expected nonempty reference of at most 4096 characters"),
+            )],
+        ));
+    }
     let out = match resolve_odcs_reference(source, reference, &key("foreignKey"), runtime, ctx) {
         Ok(out) => out,
         Err(e) if e.is_control_failure() => return Err(e),
-        Err(_) => return Ok(None),
+        Err(_) => return Ok((None, Vec::new())),
     };
-    Ok(field(&out, "target").and_then(|t| as_string(field(t, "path"))))
+    let path = field(&out, "target").and_then(|t| as_string(field(t, "path")));
+    let mut errors = Vec::new();
+    if path.is_none() {
+        if let Some(diagnostics) = arr(field(&out, "diagnostics")) {
+            for d in diagnostics {
+                if text_is(field(d, "severity"), "error") {
+                    if let (Some(code), Some(message)) = (
+                        as_string(field(d, "code")),
+                        as_string(field(d, "message")),
+                    ) {
+                        errors.push((code, message));
+                    }
+                }
+            }
+        }
+    }
+    Ok((path, errors))
+}
+
+fn push_odcs_endpoint_errors(
+    diagnostics: &mut Vec<Value>,
+    path: &Utf16,
+    errors: &[(Utf16, Utf16)],
+) {
+    if errors.is_empty() {
+        push_diag(
+            diagnostics,
+            "ODCS_RELATIONSHIP_REFERENCE",
+            &lossy(path),
+            "Expected nonempty reference of at most 4096 characters",
+            "error",
+        );
+        return;
+    }
+    for (code, message) in errors {
+        push_diag(
+            diagnostics,
+            &lossy(code),
+            &lossy(path),
+            &lossy(message),
+            "error",
+        );
+    }
 }
 
 const LINKML_SCALAR_FIELDS: &[(&str, &str)] = &[
@@ -2701,6 +2756,12 @@ pub fn inspect_linkml_slot_values(
         base = globalmap.and_then(|m| m.iter().find(|(k, _)| k == slot_name).map(|(_, v)| v));
     }
     let Some(base) = base else {
+        fail(
+            &mut diagnostics,
+            &mut status,
+            &lossy(&base_path),
+            "Expected supplied declaration object",
+        );
         return Ok(slot_values_result(
             source,
             class_name,
@@ -2872,10 +2933,16 @@ pub fn inspect_linkml_slot_values(
         let mut todo = ordered.clone();
         let mut decls = Vec::<(Utf16, &NativeJsonNode, Utf16)>::new();
         while let Some(name) = todo.pop() {
+            let p = child_pointer(&child_pointer(&key(""), &key("slots"), ctx)?, &name, ctx)?;
             let Some(decl) = globalmap.iter().find(|(k, _)| k == &name).map(|(_, v)| v) else {
+                fail(
+                    &mut diagnostics,
+                    &mut status,
+                    &lossy(&p),
+                    "Expected supplied declaration object",
+                );
                 continue;
             };
-            let p = child_pointer(&child_pointer(&key(""), &key("slots"), ctx)?, &name, ctx)?;
             decls.push((name.clone(), decl, p.clone()));
             let mut parents = Vec::new();
             if let Some(mixins) = object_member(decl, "mixins") {
