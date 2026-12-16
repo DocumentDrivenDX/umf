@@ -36,6 +36,13 @@ Earlier detail is in git history and on the GitHub Releases page.
   with `AVRO_VALIDATOR_LIMIT`, instead of a general `SEMANTICS_UNCHECKED`. `avro.editNode` refuses unsafe and invalid
   edits again. (#230)
 - `inspectArrowIpcLayout` no longer reports `bytesAccountedFor: true` for a capture whose framing failed. (#229)
+- `umf-core` exposes `PreparedCoreRecordValues`: `prepare` validates a core 0.10.0 source document once against
+  the built-in registry, and `evaluate` checks each record against it without revalidating the document, copying
+  the source, or building a receipt, so bulk loaders pay per-record cost instead of per-record document validation.
+  Results match `validate_core_record_values` minus its embedded `source`, key-for-key and error-for-error; the one
+  intentional difference is the structural-limit boundary, where the public API refuses a result whose body plus
+  source exceeds `max_values` while the prepared evaluator accepts a body that fits on its own. Requested by Truss
+  for its bulk loader (slice U).
 
 ## [0.10.20] - 2026-12-15
 

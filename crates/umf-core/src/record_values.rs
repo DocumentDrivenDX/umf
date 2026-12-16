@@ -4,7 +4,7 @@
 use crate::{
     context::Context,
     engine::{Capabilities, Engine},
-    error::{Diagnostic, EngineError, Severity},
+    error::{Diagnostic, EngineError, Severity, Validation},
     host_json::{copy_host_json, HostHandle, HostJsonReflection},
     registry::Registry,
     value::{copy_json, validate_json, Utf16, Value},
@@ -235,23 +235,7 @@ pub fn validate_core_record_values_admitted(
     values: Value,
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    if get(&source, "umf") != Some(&s("0.10.0")) {
-        return Err(make_error(
-            "CORE_RECORD_VALUE_SOURCE",
-            "Valid current core 0.10.0 source required",
-            "",
-        ));
-    }
-    let mut caps = NoCapabilities;
-    let document_validation =
-        engine.validate_document(&source, &Registry::default(), &mut caps, ctx)?;
-    if !document_validation.valid {
-        return Err(make_error(
-            "CORE_RECORD_VALUE_SOURCE",
-            "Valid current core 0.10.0 source required",
-            "",
-        ));
-    }
+    let document_validation = admit_record_source(engine, &source, ctx)?;
     let body = evaluate_core_record_values_body(
         engine,
         &source,
@@ -262,6 +246,87 @@ pub fn validate_core_record_values_admitted(
         false,
     )?;
     finalize_record_result(with_full_record_source(body, &source), ctx)
+}
+
+/// The source gate shared by [`validate_core_record_values_admitted`] and
+/// [`PreparedCoreRecordValues::prepare`]: current 0.10.0 format plus one whole
+/// document validation whose result the caller may reuse per record.
+fn admit_record_source(
+    engine: &Engine,
+    source: &Value,
+    ctx: &mut Context<'_>,
+) -> Result<Validation, EngineError> {
+    if get(source, "umf") != Some(&s("0.10.0")) {
+        return Err(make_error(
+            "CORE_RECORD_VALUE_SOURCE",
+            "Valid current core 0.10.0 source required",
+            "",
+        ));
+    }
+    let mut caps = NoCapabilities;
+    let document_validation =
+        engine.validate_document(source, &Registry::default(), &mut caps, ctx)?;
+    if !document_validation.valid {
+        return Err(make_error(
+            "CORE_RECORD_VALUE_SOURCE",
+            "Valid current core 0.10.0 source required",
+            "",
+        ));
+    }
+    Ok(document_validation)
+}
+
+/// A core record-value evaluator prepared once per source document so bulk
+/// callers validate the document once and evaluate every record against it.
+/// [`PreparedCoreRecordValues::evaluate`] matches
+/// [`validate_core_record_values`] minus the embedded `source` key: same keys
+/// in the same order, same values, and identical errors (`code`, `path`,
+/// `message`) for every record that does not hit a structural limit. The one
+/// allowed difference is the structural-limit case: the public API validates
+/// the result with the embedded source, while `evaluate` validates the body
+/// only, so a record whose body plus source exceeds `max_values` is refused by
+/// the public API and accepted here.
+pub struct PreparedCoreRecordValues {
+    source: Value,
+    document_validation: Validation,
+}
+
+impl PreparedCoreRecordValues {
+    /// Validate the source document once. Errors exactly like
+    /// `validate_core_record_values_admitted` does today: `CORE_RECORD_VALUE_SOURCE`
+    /// for a non-0.10.0 or invalid source.
+    pub fn prepare(
+        engine: &Engine,
+        source: Value,
+        ctx: &mut Context<'_>,
+    ) -> Result<Self, EngineError> {
+        let document_validation = admit_record_source(engine, &source, ctx)?;
+        Ok(Self {
+            source,
+            document_validation,
+        })
+    }
+
+    /// Evaluate one record: no document validation, no source copy, no receipt.
+    /// The caller supplies one `Context` per thread; `&self` is shared.
+    pub fn evaluate(
+        &self,
+        engine: &Engine,
+        identity: &Value,
+        values: &Value,
+        ctx: &mut Context<'_>,
+    ) -> Result<Value, EngineError> {
+        let body = evaluate_core_record_values_body(
+            engine,
+            &self.source,
+            identity,
+            values,
+            &self.document_validation,
+            ctx,
+            false,
+        )?;
+        finalize_record_result(body, ctx)
+    }
 }
 
 /// Host-owned `umf.host-json/1` admission followed by the same core semantics.

@@ -173,3 +173,75 @@ fn admitted_snapshot_path_uses_same_semantics_without_recopying_host_values() {
     .unwrap();
     assert_eq!(actual, expected);
 }
+
+// --- Prepared evaluator (Truss bulk-load slice U) -------------------------
+
+use umf_core::{EngineError, PreparedCoreRecordValues};
+
+/// The prepared type holds owned `Value`/`Validation` data only; pin its
+/// thread-safety at compile time (Truss bulk-load slice U, requirement 2).
+fn assert_send_sync<T: Send + Sync>() {}
+
+fn serialized(value: &Value) -> String {
+    umf_core::serialization::stringify_compact(value)
+        .unwrap()
+        .to_utf8()
+        .unwrap()
+}
+
+#[test]
+fn prepared_evaluator_matches_public_api_on_frozen_fixtures() {
+    assert_send_sync::<PreparedCoreRecordValues>();
+    let packet = parse(include_str!(
+        "../../../tests/rust-core/fixtures/r5-record-values/frozen-typescript.json"
+    ));
+    let Value::Array(cases) = get(&packet, "cases").unwrap() else {
+        panic!("cases")
+    };
+    let engine = engine();
+    for case in cases {
+        let id = string(get(case, "id")).unwrap().to_utf8().unwrap();
+        let source = get(case, "source").unwrap().clone();
+        let identity = get(case, "identity").unwrap();
+        let values = get(case, "values").unwrap();
+        let public = umf_core::record_values::validate_core_record_values(
+            &engine,
+            &source,
+            identity,
+            values,
+            &mut Context::ordinary(),
+        );
+        let prepared = PreparedCoreRecordValues::prepare(
+            &engine,
+            source.clone(),
+            &mut Context::ordinary(),
+        )
+        .and_then(|prepared| {
+            prepared.evaluate(&engine, identity, values, &mut Context::ordinary())
+        });
+        match (public, prepared) {
+            (Ok(public), Ok(evaluated)) => {
+                let Value::Object(fields) = &public else {
+                    panic!("{id}: object result")
+                };
+                let stripped = Value::Object(
+                    fields
+                        .iter()
+                        .filter(|(name, _)| name != &Utf16::from("source"))
+                        .cloned()
+                        .collect(),
+                );
+                assert_eq!(serialized(&stripped), serialized(&evaluated), "{id}");
+            }
+            (Err(public), Err(evaluated)) => {
+                let same = |left: &EngineError, right: &EngineError| {
+                    assert_eq!(left.code, right.code, "{id}");
+                    assert_eq!(left.path, right.path, "{id}");
+                    assert_eq!(left.message, right.message, "{id}");
+                };
+                same(&public, &evaluated);
+            }
+            _ => panic!("{id}: prepared and public APIs disagree on success"),
+        }
+    }
+}
