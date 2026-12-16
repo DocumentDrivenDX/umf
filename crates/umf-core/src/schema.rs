@@ -311,6 +311,9 @@ pub struct CompiledSchema {
     python_resource_roots: std::collections::BTreeMap<usize, PythonResourceLocator>,
     // Locators, never borrowed addresses; clones start with empty caches.
     dynamic_resource_cache: Mutex<std::collections::BTreeMap<Vec<u16>, (u64, Option<(Option<usize>, Utf16)>)>>,
+    // Manifest-framing membership memo keyed by base URI before '#'; clones
+    // start empty and only ever record immutable owner-relative locators.
+    framing_resource_cache: Mutex<std::collections::BTreeMap<Vec<u16>, (u64, Option<(Option<usize>, Utf16)>)>>,
     dynamic_anchor_cache:
         Mutex<std::collections::BTreeMap<usize, Arc<Vec<(Vec<u16>, Utf16, usize)>>>>,
 }
@@ -377,7 +380,7 @@ impl Clone for CompiledSchema {
             python_exact_values: self.python_exact_values.clone(),
             python_reference_targets: self.python_reference_targets.clone(),
             python_resource_roots: self.python_resource_roots.clone(),
-            dynamic_resource_cache: Mutex::new(Default::default()), dynamic_anchor_cache: Mutex::new(std::collections::BTreeMap::new()),
+            dynamic_resource_cache: Mutex::new(Default::default()), framing_resource_cache: Mutex::new(Default::default()), dynamic_anchor_cache: Mutex::new(std::collections::BTreeMap::new()),
         }
     }
 }
@@ -503,7 +506,7 @@ impl CompiledSchema {
             python_text_origins: Default::default(), python_member_keys: Default::default(),
             python_source_strings: Default::default(), python_source_keys: Default::default(),
             python_exact_values: Default::default(), python_reference_targets: Default::default(),
-            python_resource_roots: Default::default(), dynamic_resource_cache: Mutex::new(Default::default()), dynamic_anchor_cache: Mutex::new(Default::default()) })
+            python_resource_roots: Default::default(), dynamic_resource_cache: Mutex::new(Default::default()), framing_resource_cache: Mutex::new(Default::default()), dynamic_anchor_cache: Mutex::new(Default::default()) })
     }
 }
 
@@ -1743,7 +1746,7 @@ impl CompiledSchema {
             python_exact_values: self.python_exact_values.clone(),
             python_reference_targets: self.python_reference_targets.clone(),
             python_resource_roots: self.python_resource_roots.clone(),
-            dynamic_resource_cache: Mutex::new(Default::default()), dynamic_anchor_cache: Mutex::new(std::collections::BTreeMap::new()),
+            dynamic_resource_cache: Mutex::new(Default::default()), framing_resource_cache: Mutex::new(Default::default()), dynamic_anchor_cache: Mutex::new(std::collections::BTreeMap::new()),
         })
     }
     fn compile_pattern(
@@ -2194,7 +2197,7 @@ impl CompiledSchema {
             python_exact_values: std::collections::BTreeMap::new(),
             python_reference_targets: std::collections::BTreeMap::new(),
             python_resource_roots: std::collections::BTreeMap::new(),
-            dynamic_resource_cache: Mutex::new(Default::default()), dynamic_anchor_cache: Mutex::new(std::collections::BTreeMap::new()),
+            dynamic_resource_cache: Mutex::new(Default::default()), framing_resource_cache: Mutex::new(Default::default()), dynamic_anchor_cache: Mutex::new(std::collections::BTreeMap::new()),
         };
         if eligible {
             ctx.charge_work(1,Utf16::default())?;
@@ -4380,7 +4383,16 @@ impl CompiledSchema {
     }
     fn dynamic_resource_unindexed<'a>(&'a self,path:&Utf16,ctx:&mut Context<'_>)->Result<Option<(&'a Value,Utf16)>,EngineError> {
         let eligible = ctx.can_optimize_discarded_schema_errors() && ctx.limits() == crate::Limits::ordinary();
-        if !eligible { return self.dynamic_resource_unindexed_uncached(path, ctx); }
+        if !eligible {
+            // Opaque manifest carriers frame at their own budget; membership in
+            // the catalogue depends only on the base URI, so a base-keyed memo
+            // keeps those lookups at hash speed without touching ordinary
+            // admission or work custody semantics.
+            if ctx.manifest_framing() {
+                return self.dynamic_resource_framed(path, ctx);
+            }
+            return self.dynamic_resource_unindexed_uncached(path, ctx);
+        }
         let cached = self.dynamic_resource_cache.lock().unwrap_or_else(|e|e.into_inner()).get(path.units()).cloned();
         if let Some((work, locator)) = cached {
             if ctx.charged_work().checked_add(work).is_some() {
@@ -4412,6 +4424,44 @@ impl CompiledSchema {
         }
         Ok(result)
     }
+    fn dynamic_resource_framed<'a>(&'a self,path:&Utf16,ctx:&mut Context<'_>)->Result<Option<(&'a Value,Utf16)>,EngineError> {
+        let key: Vec<u16> = match path.units().iter().position(|unit| *unit == 35) {
+            Some(hash) => path.units()[..hash].to_vec(),
+            None => path.units().to_vec(),
+        };
+        let cached = self.framing_resource_cache.lock().unwrap_or_else(|e|e.into_inner()).get(&key).cloned();
+        if let Some((_recorded, locator)) = cached {
+            // Custody must reflect this lookup's own traversal, not the work
+            // some other full path paid when the base-keyed memo was recorded;
+            // charge exactly what the uncached admission charges on entry.
+            ctx.charge_work_u64(
+                (path.len() as u64).saturating_mul(2).saturating_add(1),
+                path.clone(),
+            )?;
+            return Ok(locator.map(|(index, root_path)| {
+                let root = match index { None => &*self.schema, Some(index) => self.catalogue_entries().get(index).expect("immutable resource locator").1 };
+                (root, root_path)
+            }));
+        }
+        let before = ctx.charged_work();
+        let result = self.dynamic_resource_unindexed_uncached(path, ctx)?;
+        let locator = match &result {
+            None => Some(None),
+            Some((root, root_path)) if std::ptr::eq(*root, &*self.schema) => Some(Some((None, root_path.clone()))),
+            Some((root, root_path)) => self.catalogue_entries().iter().position(|(_,v)|std::ptr::eq(v,*root)).map(|index|Some((Some(index),root_path.clone()))),
+        };
+        if let Some(locator) = locator {
+            let mut cache = self.framing_resource_cache.lock().unwrap_or_else(|e| e.into_inner());
+            let bytes = key.len().saturating_mul(2).saturating_add(
+                locator.as_ref().map_or(0, |(_, path)| path.buffer_bytes()),
+            );
+            if !cache.contains_key(&key) && self.lookup_budget.reserve(bytes) {
+                cache.insert(key, (ctx.charged_work() - before, locator));
+            }
+        }
+        Ok(result)
+    }
+
     fn dynamic_resource_unindexed_uncached<'a>(&'a self,path:&Utf16,ctx:&mut Context<'_>)->Result<Option<(&'a Value,Utf16)>,EngineError> {
         ctx.charge_work_u64(
             (path.len() as u64).saturating_mul(2).saturating_add(1),
@@ -8314,7 +8364,7 @@ fn validate_schema_against_metaschema_mode(
         python_exact_values: std::collections::BTreeMap::new(),
         python_reference_targets: std::collections::BTreeMap::new(),
         python_resource_roots: std::collections::BTreeMap::new(),
-        dynamic_resource_cache: Mutex::new(Default::default()), dynamic_anchor_cache: Mutex::new(std::collections::BTreeMap::new()),
+        dynamic_resource_cache: Mutex::new(Default::default()), framing_resource_cache: Mutex::new(Default::default()), dynamic_anchor_cache: Mutex::new(std::collections::BTreeMap::new()),
     };
     if state.is_some() {
         ctx.charge_work(1,Utf16::default())?;
