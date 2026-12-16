@@ -179,3 +179,112 @@ fn name_grammar_and_length_follow_canonical_postgresql_text() {
     // The install schema is refused even when written quoted.
     assert!(!accepted(&["\"note_inventory\".f()".to_string()]));
 }
+
+fn set(value: &mut Value, key: &str, replacement: Value) {
+    let Value::Object(fields) = value else { panic!("object") };
+    fields.retain(|(name, _)| name != &Utf16::from(key));
+    fields.push((Utf16::from(key), replacement));
+}
+
+fn change(add: &[&str], remove: &[&str]) -> Value {
+    obj(vec![
+        ("version", Value::string_utf8("umf.table-migration-options/0.8")),
+        (
+            "toleratedFunctions",
+            obj(vec![
+                ("add", Value::Array(names(add).unwrap())),
+                ("remove", Value::Array(names(remove).unwrap())),
+            ]),
+        ),
+    ])
+}
+
+#[test]
+fn an_explicit_change_plan_is_the_only_way_to_change_the_list() {
+    let resources = resources();
+    let engine = CodegenEngine::new(&resources);
+    let (text, base) = fixture();
+    let bundle = |text: &str, configuration: &Value| {
+        let result = compile(&engine, text, configuration);
+        assert!(compiled(&result), "{result:?}");
+        member(&result, "bundle").unwrap().clone()
+    };
+    let listed = |list: &[&str]| {
+        bundle(&text, &with_tolerated(base.clone(), if list.is_empty() { None } else { names(list) }))
+    };
+    let request = |previous: &Value, next: &Value, options: Option<Value>| {
+        let predecessor = obj(vec![
+            ("id", Value::string_utf8("001")),
+            ("digest", Value::string_utf8(&"a".repeat(64))),
+        ]);
+        let mut fields = vec![
+            ("id", Value::string_utf8("002")),
+            ("predecessor", if previous == &Value::Null { Value::Null } else { predecessor }),
+            ("previous", previous.clone()),
+            ("next", next.clone()),
+        ];
+        fields.extend(options.map(|options| ("options", options)));
+        engine
+            .compile_table_migration(&obj(fields), &mut Context::ordinary())
+            .unwrap()
+    };
+    let [a, b, c] = LAKEBASE;
+    let (two, three) = (listed(&[a, b]), listed(&LAKEBASE));
+
+    for (previous, next, options) in [
+        (&two, &three, change(&[c], &[])),
+        (&three, &two, change(&[], &[c])),
+        (&two, &listed(&[b, c]), change(&[c], &[a])),
+        (&listed(&[]), &three, change(&LAKEBASE, &[])),
+        (&three, &listed(&[]), change(&[], &LAKEBASE)),
+    ] {
+        let result = request(previous, next, Some(options.clone()));
+        assert!(compiled(&result), "{result:?}");
+        let plan = member(&result, "plan").unwrap();
+        assert_eq!(member(plan, "version"), Some(&Value::string_utf8("umf.table-migration/0.8")));
+        assert_eq!(member(plan, "steps"), Some(&Value::Array(vec![])));
+        assert_eq!(member(plan, "options"), Some(&options));
+        assert_eq!(member(plan, "requiresApproval"), Some(&Value::Bool(true)));
+        assert_eq!(&engine.verify_table_migration(plan, &mut Context::ordinary()).unwrap(), plan);
+        let mut edited = plan.clone();
+        set(&mut edited, "options", change(&[], &[]));
+        assert!(engine.verify_table_migration(&edited, &mut Context::ordinary()).is_err());
+    }
+
+    // Without the explicit change, a different list is still another installation.
+    let ordinary = obj(vec![
+        ("version", Value::string_utf8("umf.table-migration-options/0.1")),
+        ("backfills", Value::Array(vec![])),
+        ("concurrentIndexes", Value::Array(vec![])),
+    ]);
+    for options in [None, Some(ordinary)] {
+        assert!(!compiled(&request(&two, &three, options)));
+    }
+
+    let mut other_role = with_tolerated(base.clone(), names(&LAKEBASE));
+    set(&mut other_role, "ownerRole", Value::string_utf8("another_owner"));
+    let mut extra = change(&[c], &[]);
+    set(&mut extra, "backfills", Value::Array(vec![]));
+    let one = listed(&[a]);
+    let refused = [
+        ("omitted name", &two, three.clone(), change(&[], &[])),
+        ("another name", &two, three.clone(), change(&["public.other()"], &[])),
+        ("wildcard", &two, three.clone(), change(&["public.*"], &[])),
+        ("reversed direction", &two, three.clone(), change(&[], &[c])),
+        ("unsorted", &one, three.clone(), change(&[c, b], &[])),
+        ("unchanged list", &two, two.clone(), change(&[], &[])),
+        ("no predecessor", &Value::Null, three.clone(), change(&LAKEBASE, &[])),
+        ("another role", &two, bundle(&text, &other_role), change(&[c], &[])),
+        (
+            "other source bytes",
+            &two,
+            bundle(&format!("{text} "), &with_tolerated(base.clone(), names(&LAKEBASE))),
+            change(&[c], &[]),
+        ),
+        ("another option", &two, three.clone(), extra),
+    ];
+    for (label, previous, next, options) in refused {
+        let result = request(previous, &next, Some(options));
+        assert!(!compiled(&result), "{label} must be refused: {result:?}");
+    }
+}

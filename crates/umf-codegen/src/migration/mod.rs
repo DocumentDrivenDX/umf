@@ -10,6 +10,7 @@ mod evolution;
 mod g03;
 mod g04_compile;
 mod g06;
+mod tolerated;
 use crate::{
     canonical::canonical_json_admitted,
     resources::CodegenEngine,
@@ -2368,6 +2369,18 @@ impl CodegenEngine<'_> {
                 Err(error) => Ok(portable_blocked(&error, ctx)?),
             };
         }
+        if get(input, "options")
+            .and_then(|options| get(options, "version"))
+            .and_then(text)
+            .as_deref()
+            == Some(tolerated::OPTIONS)
+        {
+            return match tolerated::compile(input, previous.as_ref(), &bundle, ctx) {
+                Ok(result) => Ok(result),
+                Err(error) if error.is_control_failure() => Err(error),
+                Err(error) => Ok(portable_blocked(&error, ctx)?),
+            };
+        }
         let options =
             match migration_options(get(input, "options"), previous.as_ref(), &bundle, ctx) {
                 Ok(value) => value,
@@ -3307,6 +3320,7 @@ impl CodegenEngine<'_> {
                     | "umf.table-migration/0.5"
                     | "umf.table-migration/0.6"
                     | "umf.table-migration/0.7"
+                    | tolerated::PLAN
             )
         ) {
             return Err(error(

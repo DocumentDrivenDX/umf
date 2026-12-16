@@ -30,6 +30,8 @@ from .privileges import _verify_native_privileges
 from .seeds import _apply_seeds
 from .witness import _capture_witness, _entry_digest
 
+# A plan whose only effect is another `toleratedFunctions` list (CONTRACT-081).
+TOLERATED_CHANGE = 'umf.table-migration/0.8'
 _MAX_ENTRIES = 128
 _MAX_HISTORY_BYTES = 32*1024*1024
 
@@ -188,9 +190,17 @@ def _apply_table_migration(connection,plan,*,approved_digest,expected_head,perso
         history = _history_rows(connection,schema,verify_plan) if exists else []
         if exists and not history:
             raise CatalogError('ledger-history-missing')
-        if history and not prebuilt_indexes and not phases_applied:
-            _verify_installed(connection,history[-1],person_roles,statement_timeout_ms,lock_timeout_ms,installation)
         matches = [entry for entry in history if entry['plan']['id'] == source_plan['id']]
+        if history and not prebuilt_indexes and not phases_applied:
+            installed = history[-1]
+            if (source_plan['version'] == TOLERATED_CHANGE and not matches
+                    and source_plan['fromBundleDigest'] == installed['plan']['toBundleDigest']):
+                # The installed list may be the reason for this change, so verify the same
+                # installed source, catalog, roles and witness under the approved new list.
+                # The plan verifier already proved that the two bundles differ in nothing else.
+                # A replay is never verified this way: a later change may have removed the names.
+                installed = {**installed,'plan':{**installed['plan'],'next':source_plan['next']}}
+            _verify_installed(connection,installed,person_roles,statement_timeout_ms,lock_timeout_ms,installation)
         if matches:
             entry = matches[0]
             if trusted_plans is not None and (
