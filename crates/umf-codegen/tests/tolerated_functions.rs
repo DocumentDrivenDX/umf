@@ -286,5 +286,58 @@ fn an_explicit_change_plan_is_the_only_way_to_change_the_list() {
     for (label, previous, next, options) in refused {
         let result = request(previous, &next, Some(options));
         assert!(!compiled(&result), "{label} must be refused: {result:?}");
+
+#[test]
+fn tolerated_grantees_are_exact_digest_bound_and_refused_otherwise() {
+    let resources = resources();
+    let engine = CodegenEngine::new(&resources);
+    let (text, base) = fixture();
+    let with = |list: Option<Value>| {
+        let mut configuration = base.clone();
+        let Value::Object(fields) = &mut configuration else { panic!("object") };
+        fields.extend(list.map(|list| (Utf16::from("toleratedGrantees"), list)));
+        compile(&engine, &text, &configuration)
+    };
+    let roles = |list: &[&str]| Some(Value::Array(names(list).unwrap()));
+    let digest = |result: &Value, key: &str| {
+        assert!(compiled(result), "{result:?}");
+        member(member(result, "bundle").unwrap(), key).unwrap().clone()
+    };
+    let plain = with(None);
+    let named = with(roles(&["platform_reader_16408", "platform_superuser"]));
+    for key in ["configurationDigest", "bundleDigest"] {
+        assert_ne!(digest(&plain, key), digest(&named, key), "{key}");
+    }
+    assert_eq!(digest(&plain, "steps"), digest(&named, "steps"));
+    engine
+        .verify_table_deployment(member(&named, "bundle").unwrap(), &mut Context::ordinary())
+        .unwrap();
+    assert!(compiled(&with(roles(&["Odd role.\"name\""]))));
+    assert!(compiled(&with(roles(&["é".repeat(31).as_str()]))));
+
+    let many: Vec<String> = (0..33).map(|i| format!("role_{i:02}")).collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    assert!(compiled(&with(roles(&many[..32]))));
+    for (label, list) in [
+        ("empty", Some(Value::Array(vec![]))),
+        ("not an array", Some(Value::string_utf8("platform"))),
+        ("not a string", Some(Value::Array(vec![Value::Bool(true)]))),
+        ("too many", roles(&many)),
+        ("unsorted", roles(&["b", "a"])),
+        ("duplicate", roles(&["a", "a"])),
+        ("empty name", roles(&[""])),
+        ("over 63 bytes", roles(&["é".repeat(32).as_str()])),
+        ("wildcard", roles(&["platform_*"])),
+        ("pattern", roles(&["platform_%"])),
+        ("control character", roles(&["a\n"])),
+        ("public", roles(&["public"])),
+        ("PUBLIC", roles(&["PUBLIC"])),
+        ("system role", roles(&["pg_read_all_data"])),
+        ("owner role", roles(&["note_owner"])),
+        ("person role", roles(&["note_person"])),
+        ("batch role", roles(&["note_batch"])),
+        ("group role", roles(&["note_billing_admin"])),
+    ] {
+        assert!(!compiled(&with(list)), "{label} must be refused");
     }
 }

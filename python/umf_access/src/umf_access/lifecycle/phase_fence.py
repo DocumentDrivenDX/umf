@@ -10,7 +10,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from uuid import uuid4
 
-from .catalog import CatalogError, _execute, _one, _q
+from .catalog import CatalogError, _execute, _one, _q, _tolerated_grantees
 from .head_view import HEAD, _create_head_view, _head_shape
 
 
@@ -24,10 +24,11 @@ def _head_grants(connection, source, enabled):
 def _verify_phase_head(connection, source):
     """Accept only original fixed head shape, either live or exactly fenced."""
     cfg=source['configuration'];schema=cfg['schema']
-    actual=_head_shape(connection,schema)
+    grantees=_tolerated_grantees(cfg)
+    actual=_head_shape(connection,schema,grantees)
     temporary='umf_verify_'+uuid4().hex
     _create_head_view(connection,source,temporary)
-    expected=_head_shape(connection,schema,temporary)
+    expected=_head_shape(connection,schema,grantees,temporary)
     if actual == expected:
         _execute(connection,'DROP VIEW '+_q(schema)+'.'+_q(temporary))
         return

@@ -8,6 +8,8 @@ export interface TableDeploymentConfiguration {
  independentExtensions?:{id:string;version:string}[];
  /** Operator-named platform functions whose PUBLIC EXECUTE the native privilege check tolerates: exact, sorted `schema.function(argument types)` names (CONTRACT-081). */
  toleratedFunctions?:string[];
+ /** Operator-named platform roles whose privileges on the installation's own objects are ignored: exact, sorted role names (CONTRACT-081). */
+ toleratedGrantees?:string[];
 }
 export interface TableDeploymentStep {
  id:string;kind:'table'|'foreignKey'|'index'|'policy'|'grant'|'comment';sourcePath:string;

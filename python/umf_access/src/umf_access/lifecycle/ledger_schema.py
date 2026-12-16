@@ -15,6 +15,7 @@ from .catalog import (
     _INDEXES as _NATIVE_INDEXES,
 )
 from .catalog import (
+    _UNTOLERATED,
     CatalogError,
     _all,
     _columns,
@@ -23,6 +24,7 @@ from .catalog import (
     _index_shapes,
     _one,
     _q,
+    _tolerated_grantees,
 )
 from .probe import _Query, _run
 
@@ -55,21 +57,21 @@ FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespac
 JOIN pg_catalog.pg_roles r ON r.oid=c.relowner WHERE n.nspname=%s AND c.relname=%s"""
 
 
-def _history_shape(connection: Any, schema: str) -> dict[str, Any] | None:
-    return _run(connection, _history_shape_steps(schema))
+def _history_shape(connection: Any, schema: str, grantees: list[str]) -> dict[str, Any] | None:
+    return _run(connection, _history_shape_steps(schema,grantees))
 
 
-def _history_shape_steps(schema: str):
-    return (yield from _metadata_shape_steps(schema,HISTORY))
+def _history_shape_steps(schema: str, grantees: list[str]):
+    return (yield from _metadata_shape_steps(schema,HISTORY,grantees))
 
 
-def _metadata_shape_steps(schema: str, name: str):
+def _metadata_shape_steps(schema: str, name: str, grantees: list[str]):
     """Read-only snapshot; issuers must first reparse the fixed original schema."""
     state = (yield _Query('one', _STATE, (schema, name)))
     if state is None:
         return None
     oid = state[13]
-    return {'state': state, 'columns': (yield _Query('all', _COLUMN_QUERY, (schema, name))), 'constraints': (yield _Query('all', _NATIVE_CONSTRAINTS, (schema, name))), 'indexes': (yield _Query('all', _NATIVE_INDEXES, (schema, name))), 'acl': (yield _Query('all', "SELECT grantor,grantee,privilege_type,is_grantable\nFROM pg_catalog.pg_class c,LATERAL pg_catalog.aclexplode(COALESCE(c.relacl,pg_catalog.acldefault('r',c.relowner)))\nWHERE c.oid=%s ORDER BY 1,2,3,4", (oid,))), 'columnAcl': (yield _Query('all', 'SELECT a.attname,x.grantor,x.grantee,x.privilege_type,x.is_grantable\nFROM pg_catalog.pg_attribute a,LATERAL pg_catalog.aclexplode(a.attacl) x\nWHERE a.attrelid=%s ORDER BY 1,2,3,4,5', (oid,)))}
+    return {'state': state, 'columns': (yield _Query('all', _COLUMN_QUERY, (schema, name))), 'constraints': (yield _Query('all', _NATIVE_CONSTRAINTS, (schema, name))), 'indexes': (yield _Query('all', _NATIVE_INDEXES, (schema, name))), 'acl': (yield _Query('all', "SELECT x.grantor,x.grantee,x.privilege_type,x.is_grantable\nFROM pg_catalog.pg_class c,LATERAL pg_catalog.aclexplode(COALESCE(c.relacl,pg_catalog.acldefault('r',c.relowner))) x\nWHERE c.oid=%s"+_UNTOLERATED+" ORDER BY 1,2,3,4", (oid,grantees))), 'columnAcl': (yield _Query('all', 'SELECT a.attname,x.grantor,x.grantee,x.privilege_type,x.is_grantable\nFROM pg_catalog.pg_attribute a,LATERAL pg_catalog.aclexplode(a.attacl) x\nWHERE a.attrelid=%s'+_UNTOLERATED+' ORDER BY 1,2,3,4,5', (oid,grantees)))}
 
 
 def _create_history(connection: Any, schema: str, name: str = HISTORY) -> dict[str, str]:
@@ -86,6 +88,7 @@ def _create_history(connection: Any, schema: str, name: str = HISTORY) -> dict[s
 def _verify_history_schema(connection: Any, source: dict[str, Any]) -> bool:
     """Caller holds the administrative scope; verify even before reading payload."""
     schema, owner = source['configuration']['schema'], source['configuration']['ownerRole']
+    grantees = _tolerated_grantees(source['configuration'])
     query = _STATE
     state = _one(connection,query,(schema,HISTORY))
     if state is None:
@@ -100,11 +103,11 @@ def _verify_history_schema(connection: Any, source: dict[str, Any]) -> bool:
         raise CatalogError('ledger-catalog-mismatch')
     actual = _all(connection,"""SELECT x.grantor,x.grantee,x.privilege_type,x.is_grantable
 FROM pg_catalog.pg_class c,LATERAL pg_catalog.aclexplode(COALESCE(c.relacl,pg_catalog.acldefault('r',c.relowner))) x
-WHERE c.oid=%s ORDER BY 1,2,3,4""",(relation_id,))
+WHERE c.oid=%s"""+_UNTOLERATED+' ORDER BY 1,2,3,4',(relation_id,grantees))
     expected = _all(connection,"""SELECT grantor,grantee,privilege_type,is_grantable
 FROM pg_catalog.aclexplode(pg_catalog.acldefault('r',%s::pg_catalog.oid)) ORDER BY 1,2,3,4""",(owner_id,))
     if actual != expected or _one(connection,"""SELECT count(*) FROM pg_catalog.pg_attribute a,
-LATERAL pg_catalog.aclexplode(a.attacl) x WHERE a.attrelid=%s""",(relation_id,)) != (0,):
+LATERAL pg_catalog.aclexplode(a.attacl) x WHERE a.attrelid=%s"""+_UNTOLERATED,(relation_id,grantees)) != (0,):
         raise CatalogError('ledger-privilege-mismatch')
     temporary = 'umf_verify_'+uuid4().hex
     aliases = _create_history(connection,schema,temporary)
