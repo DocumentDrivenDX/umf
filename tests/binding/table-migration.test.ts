@@ -175,3 +175,11 @@ test('an explicit tolerated-function change matches its closed schema; other mig
  expect(validate(r.plan)).toBe(true);for(const bad of [{...r.plan,extra:1},{...r.plan,requiresApproval:false},{...r.plan,steps:[{}]},{...r.plan,options:{version:'umf.table-migration-options/0.8'}}])expect(validate(bad)).toBe(false);
  for(const options of [undefined,change(['public.b()'],[]),change([],['public.a()'])])expect(compileTableMigration(request(options)).status).toBe('blocked');
 });
+test('a tolerated-list change carries the grantee list in the same closed schema',()=>{
+ const deployed=(toleratedGrantees?:string[])=>{const r=compileTableDeployment({text:JSON.stringify(source()),configuration:{...configuration,...(toleratedGrantees&&{toleratedGrantees})}});if(r.status!=='compiled')throw Error(JSON.stringify(r));return r.bundle;};
+ const options={version:'umf.table-migration-options/0.8' as const,toleratedGrantees:{add:['plat_a'],remove:[]}};
+ const r=compileTableMigration({id:'002',predecessor:{id:'001',digest:'a'.repeat(64)},previous:deployed(),next:deployed(['plat_a']),options});if(r.status!=='compiled')throw Error(JSON.stringify(r));
+ expect(r.plan.options).toEqual(options);expect(verifyTableMigration(r.plan)).toEqual(r.plan);
+ const v=createValidator();v.addSchema(tableSchema);v.addSchema(deploymentSchema);const validate=v.compile(toleratedChangeSchema);
+ expect(validate(r.plan)).toBe(true);expect(validate({...r.plan,options:{...options,toleratedGrantees:{add:['plat_a']}}})).toBe(false);
+});

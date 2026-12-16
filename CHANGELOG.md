@@ -6,9 +6,15 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
-- The `toleratedFunctions` list of an existing installation can be changed with an explicit, approved migration
-  that does nothing else (`umf.table-migration-options/0.8`, `CONTRACT-081`). It names the exact functions added and
-  removed, proves each one as at install, and is recorded in the installation's history. Other migrations still
+- Table deployment configuration accepts an operator list `toleratedGrantees` (`CONTRACT-081`): exact names of
+  platform roles whose privileges on the installation's schema, tables and views the native checks ignore. Installs
+  can then pass on a managed PostgreSQL platform that grants on every new object to its own roles. Any other
+  unexpected grant is still refused, and a listed role that does not exist, or that an application role is or
+  belongs to, refuses with `tolerated-grantee-invalid`. A tolerated role keeps whatever the platform granted it,
+  including write. (#234)
+- The `toleratedFunctions` and `toleratedGrantees` lists of an existing installation can be changed with an explicit,
+  approved migration that does nothing else (`umf.table-migration-options/0.8`, `CONTRACT-081`). It names the exact
+  entries added and removed, proves each one as at install, and is recorded in the installation's history. Other migrations still
   refuse a changed list. Upgrade every tool that verifies the installation first: 0.10.20 and earlier refuse a
   history that contains such a change. (#231)
 

@@ -296,7 +296,7 @@ and uncertain write outcome, without returning raw database diagnostics.
 ### Binding, output and installed authority
 
 Deployment configuration is trusted host input:
-`{module,schema,ownerRole,personRole,batchRole,groupRoles,independentExtensions?,toleratedFunctions?}`. The selected module owns every generated table in the bundle. Native schema and role names
+`{module,schema,ownerRole,personRole,batchRole,groupRoles,independentExtensions?,toleratedFunctions?,toleratedGrantees?}`. The selected module owns every generated table in the bundle. Native schema and role names
 are not supplied by generated wire calls. The owner is a separate non-login
 install role. Runtime roles MUST NOT own plugin tables or have superuser,
 BYPASSRLS, CREATEROLE, database/schema creation or access to another plugin's
@@ -398,19 +398,70 @@ A helper in another language or with another setting stays refused. A function
 created by another UMF-based store is tolerated only if the operator names it
 and it meets the same conditions.
 
-**Changing the tolerated list of an installation.** A platform can add a
-PUBLIC-executable function, or drop a listed one, after the install. Every
-check under the installed list then refuses, correctly. The operator changes the
-list with a migration that does nothing else:
+**Tolerated platform grantees.** A managed PostgreSQL platform may attach an
+event trigger that grants privileges on every new schema, table or view to its
+own roles, for example `SELECT` to reader roles and `ALL WITH GRANT OPTION` to a
+platform administrator. UMF compares the complete access lists of the objects it
+installs, so it refuses such an install (`outcome-privilege-mismatch`, or
+`privilege-mismatch` when the schema has the grants too). The operator may accept
+exactly those roles with `toleratedGrantees: ["platform_admin", "platform_reader_16408"]`:
+
+- Each entry is one exact role name, as stored in `pg_roles`, of at most 63 UTF-8
+  bytes. If the platform puts a suffix in a role's name, the operator writes the
+  full name. There are no wildcards or patterns (`*`, `%` and control characters
+  are refused) and no default names. The array, when present, is non-empty, has at
+  most 32 entries and is strictly ascending. `PUBLIC`, `pg_` roles and the
+  configured owner, person, batch and group roles are refused by the compiler at
+  `/configuration/toleratedGrantees`.
+- The list is part of the retained configuration and its digests, like
+  `toleratedFunctions`. The two lists are independent: one does not imply the
+  other, and a platform whose trigger function is executable by `PUBLIC` needs both.
+- The checks leave out an access-list entry only when its grantee is exactly a
+  listed role. This covers the install schema and the tables, views and columns in
+  it: the model tables and UMF's own head, history, outcome, approval and progress
+  relations. The same rule applies at install, upgrade, replay, migration phases,
+  inspection, head reads and the correspondence probe. The entries left out
+  are also left out of the stored witness and installation reference, so a later
+  platform grant to a listed role, or its removal, is not drift.
+- Any other unexpected grant is still refused with the code it had before: to a
+  role that is not listed, to `PUBLIC`, to a configured role, and one that a listed
+  role makes to somebody else by using its grant option.
+- Every check proves each entry again and refuses with `tolerated-grantee-invalid`
+  (`phase-tolerated-grantee-invalid` in a migration phase) when the role does not
+  exist, or when a configured role or a person or batch principal being checked is
+  that role or a member of it, directly or through other roles.
+- The list accepts explicit grants only. Default privileges that apply to the
+  owner's new objects are still refused (`default-privilege-mismatch`), as is
+  external authority of the configured roles. The separate row-original and
+  generation-ingress stores do not use the list and keep their exact checks.
+
+What is not protected. A tolerated role keeps everything the platform granted it,
+including write. It may be able to read, change and delete application rows,
+grant its privileges to others, and change UMF's own history and outcome
+records. Row-level security limits its row access only if the role does not bypass
+it, and never limits `TRUNCATE`, which `ALL` includes; the
+history relation has no row-level security. UMF neither revokes nor reports these privileges, and a later increase is
+not detected. During a fenced migration phase UMF withholds the head from the
+configured roles only, so a tolerated role can still read it. The list binds names,
+not role OIDs: a role that is dropped and created again under the same name is
+tolerated. List a role only if the platform operator is trusted with the data.
+
+**Changing the tolerated lists of an installation.** A platform can add a
+PUBLIC-executable function, drop a listed one, or start granting to another role
+after the install. Every check under the installed lists then refuses, correctly.
+The operator changes `toleratedFunctions`, `toleratedGrantees` or both with a
+migration that does nothing else:
 
 - The request carries `options: {version:"umf.table-migration-options/0.8",
-  toleratedFunctions:{add:[...],remove:[...]}}` and compiles to a
+  toleratedFunctions?:{add:[...],remove:[...]},
+  toleratedGrantees?:{add:[...],remove:[...]}}`, with a member for each list that
+  changes and none for a list that does not, and compiles to a
   `umf.table-migration/0.8` plan (`migration-0.8.schema.json`) with no steps,
   seeds or phases. `previous` and `next` MUST be the same bundle apart from
-  `toleratedFunctions` and the two digests that cover it, and `add` and `remove`
+  those two lists and the two digests that cover them, and `add` and `remove`
   MUST be the exact difference, each in ascending order. Anything else refuses
-  with `TABLE_MIGRATION_OPTIONS`. Names follow the grammar above, so there are
-  no wildcards. Removing every name removes the member.
+  with `TABLE_MIGRATION_OPTIONS`. Names follow the grammars above, so there are
+  no wildcards. Removing every name of a list removes its configuration member.
 - It never happens implicitly. Every other options profile, and a request without
   options, still refuses a changed list at `/next/configuration`.
 - Application needs the exact approved plan digest and expected head, like any
@@ -418,14 +469,16 @@ list with a migration that does nothing else:
   added and removed. The bundle, configuration and head digests change, so earlier
   installation references stop matching and hosts must take the new one.
 - The installed generation is verified completely before the change (source,
-  catalog, privileges, roles and stored witness), but under the new list, because
-  the installed list may be the reason for the change. This is the only difference
-  from another migration. Each name in the new list is proved by the rules above
-  (`tolerated-function-invalid`), and a function it does not name is refused
-  (`external-authority-present`). A replay of an applied change is verified under
-  the list of the current head, never under its own.
+  catalog, privileges, roles and stored witness), but under the new lists, because
+  the installed ones may be the reason for the change. This is the only difference
+  from another migration. Each name in the new lists is proved by the rules above
+  (`tolerated-function-invalid`, `tolerated-grantee-invalid`); a function they do not
+  name (`external-authority-present`) and a grant to a role they do not name are
+  refused. A replay of an applied change is verified under the lists of the current
+  head, never under its own.
 - A removed name is enforced by the change itself and by every later check. While a
-  configured role can still execute the function, the removal is refused.
+  configured role can still execute the function, or the role still holds a grant on
+  the installation's objects, the removal is refused.
 - The prepared runtime applies the same plans. Without a compiler it repeats the
   rule that the two bundles differ only in the declared names.
 - An installation whose head selects the durable approval profile requires a
