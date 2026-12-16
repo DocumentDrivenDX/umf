@@ -15,7 +15,7 @@ test('US-017-AC5: nested structs own independent metadata and pointers select ac
  const original=doc(field('parent',{type:'struct',fields:[field('child','string',{child:'spark.UTF8_LCASE'})]}));
  const parent=renameSparkField(original,{...options,name:'renamed_parent'});expect(JSON.parse(exportSparkSchema(parent.document)).fields[0].type.fields[0].metadata.__COLLATIONS).toEqual({child:'spark.UTF8_LCASE'});
  const child=renameSparkField(original,{...options,fieldPointer:'/fields/0/type/fields/0',name:'renamed_child'});expect(JSON.parse(exportSparkSchema(child.document)).fields[0].type.fields[0].metadata.__COLLATIONS).toEqual({renamed_child:'spark.UTF8_LCASE'});
- expect(()=>renameSparkField(original,{...options,fieldPointer:'/fields/0/metadata/other'})).toThrow('actual StructField');
+ expect(()=>renameSparkField(original,{...options,fieldPointer:'/fields/0/metadata/other'})).toThrow('must select a StructField');
 });
 test('US-017-AC5: unresolved collation paths block instead of dropping or guessing their meaning',()=>{
  for(const f of [field('old','integer',{old:'spark.UTF8_LCASE'}),field('old','string',{other:'spark.UTF8_LCASE'})])expect(()=>renameSparkField(doc(f),options)).toThrow('does not resolve');

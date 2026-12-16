@@ -78,8 +78,6 @@ tests/projections/ddd-graphql-entities.test.ts
 tests/projections/ddd-postgresql-tables-indexes.test.ts
 # : stale table policy entries block before DDL emission: assertion fails @ await expect(project(fixture.binding,missing)).rejects.toThrow('Field type policy has
 tests/projections/ddd-postgresql-tables.test.ts
-# US-017-AC2: parameter diagnostics preserve source and distin: assertion fails @ ter(d=>!['SPARK_NATIVE_UNVERIFIED'].includes(d.code)).map(d=>d.code)).toEqual(expected[i]!.map(s=>'S
-tests/spark/parameters.test.ts
 # US-013-AC6: invalid compilation and unresolved selections ca: UmfError: Compiler returned a different root count
 tests/typespec/semantic.test.ts
 # US-007-AC9 explicit Avro candidates preserve logical annotat: TypeError: undefined is not an object (evaluating 'unresolved.validation.complete')
@@ -96,8 +94,6 @@ tests/openapi/native.test.ts
 tests/projections/ddd-graphql-core-fields.test.ts
 # US-017-AC2: field-local collation warnings distinguish targe: assertion fails @ tics.filter(d=>d.code.startsWith('SPARK_COLLATION_')).map(d=>d.code)).toEqual(expected[c.id]!.map(s=
 tests/spark/collations.test.ts
-# US-017-AC5: nested structs own independent metadata and poin: assertion fails @ Field(original,{...options,fieldPointer:'/fields/0/metadata/other'})).toThrow('actual StructField');
-tests/spark/rename.test.ts
 # US-017-AC1: native schema cases preserve exact source throug: expected true, got false @ ctSpark(udt).diagnostics.some(d=>d.code==='SPARK_UDT_UNINTERPRETED')).toBe(true);expect(exportSparkS
 tests/spark/schema.test.ts
 # CONTRACT-031 old coverage, malformed sections, duplicate obs: assertion fails @ t(()=>importSqlServerCatalog(JSON.stringify(missing),{id:'missing'})).toThrow('STRUCTURE');
