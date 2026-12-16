@@ -3,8 +3,13 @@ import {expect, test} from 'bun:test';
 import {importProtobufSources, exportProtobufSources, readDescriptorSet, writeDescriptorSet, proposeProtobufDescriptorEdit} from '../../src/index-node-v4';
 import type {DescriptorNode} from '../../src/adapters/protobuf/descriptor-types';
 
+// CI prebuilds this helper once per job and points UMF_PROTOBUF_HELPER at the binary; locally the
+// fallback `go run .` compiles on first use. Keeping the cold download/compile out of the test's own
+// budget is what keeps this route deterministic under shard contention.
+const helper=process.env.UMF_PROTOBUF_HELPER;
+
 async function runNative(input: object) {
-  const process = Bun.spawn(['go', 'run', '.'], {
+  const process = Bun.spawn(helper ? [helper] : ['go', 'run', '.'], {
     cwd: 'native/protobuf',
     stdin: new Blob([JSON.stringify(input)]),
     stdout: 'pipe',
