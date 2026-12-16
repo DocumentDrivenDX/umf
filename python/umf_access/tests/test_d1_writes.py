@@ -96,6 +96,33 @@ def test_declared_update_exposes_only_its_field(d1_database):
     ]
 
 
+def test_declared_update_is_owner_scoped(d1_database):
+    source = edited(declare_payload_update)
+    artifact = _installed(d1_database, source, {"Note": ["payload"]})
+    d1_database.run(
+        "INSERT INTO notes VALUES ('a', 'one', 1, 5, 'mine'), ('b', 'two', 1, 5, 'theirs')"
+    )
+    values = ("taken", "a", "two")
+    assert _invoke(d1_database, artifact, "Note", "update", values, "k", "two") == 0
+    assert d1_database.run("SELECT payload FROM notes ORDER BY id") == [
+        [{"payload": "mine"}, {"payload": "theirs"}]
+    ]
+
+
+def test_declared_update_replay_changes_nothing(d1_database):
+    source = edited(declare_payload_update)
+    artifact = _installed(d1_database, source, {"Note": ["payload"]})
+    d1_database.run("INSERT INTO notes VALUES ('a', 'one', 1, 5, 'before')")
+    for payload in ("first", "replayed"):
+        values = (payload, "a", "one")
+        assert _invoke(d1_database, artifact, "Note", "update", values, "k") == 1
+    assert d1_database.run("SELECT payload FROM notes") == [[{"payload": "first"}]]
+    # The receipt belongs to one person and key, so a new key applies.
+    values = ("second", "a", "one")
+    assert _invoke(d1_database, artifact, "Note", "update", values, "k2") == 1
+    assert d1_database.run("SELECT payload FROM notes") == [[{"payload": "second"}]]
+
+
 def test_unauthorized_write_shapes_are_refused():
     read = prepare_d1_read(SOURCE, policy=POLICY)
     for writable in ({}, {"Other": ["x"]}):
