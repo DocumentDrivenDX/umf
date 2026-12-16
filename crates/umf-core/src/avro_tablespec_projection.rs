@@ -875,7 +875,19 @@ fn exact_qualifier(node: Option<&NativeJsonNode>) -> Option<i64> {
     if trimmed.is_empty() {
         return Some(0);
     }
-    let value: i64 = trimmed.parse().ok()?;
+    let mut value: i64 = 0;
+    for digit in trimmed.bytes() {
+        value = value
+            .checked_mul(10)
+            .and_then(|v| v.checked_add(i64::from(digit - b'0')))?;
+    }
+    // Apply a positive exponent shift before the safe-integer check so that
+    // spellings like 1e3 project as 1000 instead of their mantissa, while
+    // unsafe magnitudes such as 1e16 stay refused.
+    if shift > 0 {
+        let factor = 10i64.checked_pow(shift as u32)?;
+        value = value.checked_mul(factor)?;
+    }
     if value > MAX_SAFE {
         return None;
     }
@@ -1244,3 +1256,49 @@ pub fn project_tablespec_to_avro(
 
 // Keep imported helpers used by exact native-number qualification visible to
 // the compiler without converting arbitrary native strings through UTF-8.
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn qualifier(token: &str) -> Option<i64> {
+        let node = NativeJsonNode::Number(token.to_string());
+        exact_qualifier(Some(&node))
+    }
+
+    #[test]
+    fn exact_qualifier_applies_positive_exponent_shifts() {
+        assert_eq!(qualifier("1e3"), Some(1_000));
+        assert_eq!(qualifier("1E+3"), Some(1_000));
+        assert_eq!(qualifier("1.5e1"), Some(15));
+        assert_eq!(qualifier("2.5e2"), Some(250));
+        assert_eq!(qualifier("1e6"), Some(1_000_000));
+    }
+
+    #[test]
+    fn exact_qualifier_blocks_unsafe_positive_exponents() {
+        // 1e16 exceeds MAX_SAFE once the shift is applied, so it must be refused.
+        assert_eq!(qualifier("1e16"), None);
+        assert_eq!(qualifier("9.1e15"), None);
+        // Safe magnitudes stay usable, including when spelled with an exponent
+        // (9e15 <= MAX_SAFE).
+        assert_eq!(qualifier("9007199254740991"), Some(9_007_199_254_740_991));
+        assert_eq!(qualifier("9e15"), Some(9_000_000_000_000_000));
+    }
+
+    #[test]
+    fn exact_qualifier_accepts_exact_zero_exponent_spellings() {
+        assert_eq!(qualifier("1e0"), Some(1));
+        assert_eq!(qualifier("1e-0"), Some(1));
+        assert_eq!(qualifier("8.00e0"), Some(8));
+    }
+
+    #[test]
+    fn exact_qualifier_keeps_existing_refusals() {
+        // Fractions that round to integers and underflow stay refused.
+        assert_eq!(qualifier("1.0000000000000000001"), None);
+        assert_eq!(qualifier("1e-400"), None);
+        assert_eq!(qualifier("-0"), None);
+        assert_eq!(qualifier("1.5"), None);
+    }
+}
