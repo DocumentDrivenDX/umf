@@ -54,7 +54,13 @@ def main(argv):
     for path in ["package.json", "bindings/core/node/package.json", "bindings/core/wasm/package.json"]:
         sub(path, r'^(  "version": ")' + lit + '"', r"\g<1>" + new + '"')
     members = re.findall(r'"([^"]+)"', re.search(r"members\s*=\s*\[(.*?)\]", (ROOT / "Cargo.toml").read_text(), re.S)[1])
-    bindings = ["bindings/core/node", "bindings/core/python", "bindings/core/wasm", "bindings/pack-tools/wasm"]
+    bindings = [
+        "bindings/core/node",
+        "bindings/core/python",
+        "bindings/core/wasm",
+        "bindings/core/wasm-abi",
+        "bindings/pack-tools/wasm",
+    ]
     for member in members + bindings:
         sub(f"{member}/Cargo.toml", r'^(version = ")' + lit + '"', r"\g<1>" + new + '"')
     lock = ROOT / "Cargo.lock"

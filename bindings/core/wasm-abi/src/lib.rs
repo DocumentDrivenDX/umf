@@ -57,6 +57,35 @@
 //! cannot force unbounded allocation; larger spans are refused as
 //! `BAD_ARGUMENT` before any copy happens.
 //!
+//! # Output reading and allocation
+//!
+//! Each export writes its compact JSON envelope into the output span as one
+//! all-or-nothing write and returns its status separately; there is no
+//! written-length channel because the status decides what happened: `OK` means
+//! the full envelope was written, every other status means the span holds
+//! either the named error envelope or nothing this call wrote at all. Hosts
+//! that pass zero-filled memory may read the envelope as the prefix up to the
+//! first NUL byte (compact JSON never contains a raw NUL); hosts that track
+//! their own buffers may instead parse the self-terminating JSON value directly.
+//!
+//! This ABI deliberately exports no allocator: the guest retains no
+//! host-visible allocations. Input spans describe memory the host already
+//! placed in the guest linear memory, prepared state is owned by opaque
+//! handles inside the guest, and envelopes are written only into host-provided
+//! spans, so nothing escapes that the host cannot release on its own schedule.
+//!
+//! # Failure modes and panics
+//!
+//! Every input path validates explicitly and reports a named status/envelope
+//! instead of panicking, and the finish/drop paths apply the same span and
+//! handle validation as the exports themselves. On native builds (host tests),
+//! [`guard`] converts an unexpected panic into `PREPARED_ABI_INTERNAL`. On
+//! wasm32-unknown-unknown guests built with the default `panic = "abort"`,
+//! unwinding across the FFI boundary is unavailable, so a residual guest bug
+//! traps the instance: hosts must treat a trap as the failure signal for that
+//! call, discard the instance, and recreate it to continue. No known input can
+//! reach that state.
+//!
 //! # Handles and ownership
 //!
 //! `umf_prepared_prepare` validates caller-supplied resources against their
@@ -75,6 +104,12 @@
 //! a downstream guest build; the resource object must carry `coreSchema`,
 //! `referenceSchema`, `packageSchema`, `constraints`, and `domainPolicy` as
 //! objects, and no unexpected members are accepted.
+//!
+//! A handle becomes visible to the host only together with its receipt: the
+//! prepare implementation commits the table entry after the receipt envelope
+//! has been written successfully, so a refused (`BAD_ARGUMENT`,
+//! `DIGEST_MISMATCH`, engine errors) or undeliverable (`OUT_OF_SPACE`) prepare
+//! never leaves an unreachable engine registered.
 //!
 //! A single source document may be evaluated many times; each evaluate/encode
 //! call parses fresh identity/values text through the metered admission path,
@@ -162,12 +197,23 @@ fn abi_error(code: &str, message: &str) -> EngineError {
 }
 
 /// Runs an ABI body, converting any guest panic into the named internal error
-/// instead of trapping across the FFI boundary.
+/// instead of trapping across the FFI boundary. Native hosts support unwinding;
+/// wasm32-unknown-unknown release guests use `panic = "abort"`, where the
+/// guard is inert and a panic traps the instance (see the module's failure-mode
+/// contract). All known input paths validate explicitly and return named errors.
+#[cfg(not(target_arch = "wasm32"))]
 fn guard<T>(body: impl FnOnce() -> Result<T, EngineError>) -> Result<T, EngineError> {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)) {
         Ok(inner) => inner,
         Err(_) => Err(abi_error(CODE_INTERNAL, "guest panicked")),
     }
+}
+
+/// wasm32-unknown-unknown builds with `panic = "abort"` cannot unwind, so the
+/// guard documents the trap-as-failure contract and stays transparent.
+#[cfg(target_arch = "wasm32")]
+fn guard<T>(body: impl FnOnce() -> Result<T, EngineError>) -> Result<T, EngineError> {
+    body()
 }
 
 /// Reads a UTF-8 span into owned text. Zero length with a null pointer reads
@@ -258,16 +304,20 @@ fn ok_envelope(result: Value, ctx: &mut Context<'_>) -> Result<String, EngineErr
     serialize_text(&envelope, ctx)
 }
 
+/// Converts engine text lossily: unpaired surrogates become U+FFFD instead of
+/// blanking the field, so named diagnostics always carry their content rather
+/// than silently losing meaning.
+fn text_lossy(value: &Utf16) -> String {
+    String::from_utf16_lossy(value.units())
+}
+
 fn error_envelope(error: &EngineError, ctx: &mut Context<'_>) -> Result<String, EngineError> {
     let envelope = obj(vec![
         ("profile", text(PROFILE)),
         ("status", text("error")),
         ("code", text(&error.code)),
-        ("path", text(&error.path.to_utf8().unwrap_or_default())),
-        (
-            "message",
-            text(&error.message.to_utf8().unwrap_or_default()),
-        ),
+        ("path", text(&text_lossy(&error.path))),
+        ("message", text(&text_lossy(&error.message))),
     ]);
     serialize_text(&envelope, ctx)
 }
@@ -283,17 +333,23 @@ fn serialize_text(value: &Value, ctx: &mut Context<'_>) -> Result<String, Engine
 }
 
 /// Writes `bytes` into the output span all-or-nothing. Returns false when the
-/// bytes do not fit; the span is then left untouched.
+/// bytes do not fit or no writable destination exists; the span is then left
+/// untouched. Empty bytes with any capacity succeed without writing.
 fn write_output(out: *mut u8, out_cap: u32, bytes: &[u8]) -> bool {
     if bytes.len() > out_cap as usize {
         return false;
     }
-    if !bytes.is_empty() && !out.is_null() {
-        // SAFETY: the caller contract guarantees `out_cap` writable bytes at
-        // `out` for the duration of the call, and `bytes.len() <= out_cap`.
-        unsafe {
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, bytes.len());
-        }
+    if bytes.is_empty() {
+        return true;
+    }
+    if out.is_null() {
+        // A nonzero contract with no writable destination cannot accept bytes.
+        return false;
+    }
+    // SAFETY: the caller contract guarantees `out_cap` writable bytes at
+    // `out` for the duration of the call, and `bytes.len() <= out_cap`.
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, bytes.len());
     }
     true
 }
@@ -307,9 +363,18 @@ fn status_for(error: &EngineError) -> i32 {
     }
 }
 
-/// Finishes a call: writes the success envelope, or the named error envelope,
-/// into the output span and maps the outcome to its status.
-fn finish(result: Result<String, EngineError>, out: *mut u8, out_cap: u32) -> i32 {
+/// Validates the output span: a capacity above zero requires a live pointer.
+fn output_span_valid(out: *mut u8, out_cap: u32) -> bool {
+    out_cap == 0 || !out.is_null()
+}
+
+/// Emits an already-computed result — or the named error envelope — into the
+/// output span. Span validation applies to every branch, including errors, so
+/// a null destination is never reported as a successful write.
+fn emit(result: Result<String, EngineError>, out: *mut u8, out_cap: u32) -> i32 {
+    if !output_span_valid(out, out_cap) {
+        return STATUS_BAD_ARGUMENT;
+    }
     let body = match result {
         Ok(body) => body,
         Err(error) => {
@@ -321,14 +386,17 @@ fn finish(result: Result<String, EngineError>, out: *mut u8, out_cap: u32) -> i3
             }
         }
     };
-    if out_cap > 0 && out.is_null() {
-        return STATUS_BAD_ARGUMENT;
-    }
     if write_output(out, out_cap, body.as_bytes()) {
         STATUS_OK
     } else {
         STATUS_OUT_OF_SPACE
     }
+}
+
+/// Finishes a call: writes the success envelope, or the named error envelope,
+/// into the output span and maps the outcome to its status.
+fn finish(result: Result<String, EngineError>, out: *mut u8, out_cap: u32) -> i32 {
+    emit(result, out, out_cap)
 }
 
 fn lookup(handle: u64) -> Result<Arc<PreparedEntry>, EngineError> {
@@ -361,7 +429,9 @@ fn take_resource(
 }
 
 /// Prepares record-value evaluation and key-tuple encoding from one verified
-/// source document.
+/// source document. Returns the reserved handle number, the prepared entry, and
+/// the receipt value; the caller commits the handle only after delivering the
+/// receipt, so refusals and undeliverable receipts never retain the engine.
 #[allow(clippy::too_many_arguments)] // One (ptr, len, digest-ptr, digest-len) pair per input plus output span.
 fn prepare_impl(
     source_ptr: *const u8,
@@ -373,7 +443,7 @@ fn prepare_impl(
     resources_digest_ptr: *const u8,
     resources_digest_len: u32,
     ctx: &mut Context<'_>,
-) -> Result<Value, EngineError> {
+) -> Result<(u64, PreparedEntry, Value), EngineError> {
     let source_text = read_span(source_ptr, source_len, "source")?;
     require_nonempty(&source_text, "source")?;
     verify_digest(source_text.as_bytes(), source_digest_ptr, source_digest_len)?;
@@ -425,26 +495,30 @@ fn prepare_impl(
         ctx,
     )?;
 
+    // Reserve the handle number here, but commit the table entry only after
+    // the receipt has been delivered (see umf_prepared_prepare): every refusal
+    // above propagates before insertion, and an undeliverable receipt cannot
+    // strand the engine behind a handle the host never learns.
     let handle = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed);
-    lock_table().insert(
+    Ok((
         handle,
-        Arc::new(PreparedEntry {
+        PreparedEntry {
             engine,
             registry,
             values,
             keys,
-        }),
-    );
-    Ok(obj(vec![
-        ("handle", Value::Number(handle as f64)),
-        ("sourceDigest", text(&sha256_hex(source_text.as_bytes()))),
-        (
-            "resourcesDigest",
-            text(&sha256_hex(resources_text.as_bytes())),
-        ),
-        ("sourceFormat", text(SOURCE_FORMAT)),
-        ("keyTupleProfile", text(KEY_TUPLE_PROFILE)),
-    ]))
+        },
+        obj(vec![
+            ("handle", Value::Number(handle as f64)),
+            ("sourceDigest", text(&sha256_hex(source_text.as_bytes()))),
+            (
+                "resourcesDigest",
+                text(&sha256_hex(resources_text.as_bytes())),
+            ),
+            ("sourceFormat", text(SOURCE_FORMAT)),
+            ("keyTupleProfile", text(KEY_TUPLE_PROFILE)),
+        ]),
+    ))
 }
 
 /// Reports guest name/version, ABI profile, source format, and key-tuple
@@ -490,9 +564,9 @@ pub unsafe extern "C" fn umf_prepared_prepare(
     out: *mut u8,
     out_cap: u32,
 ) -> i32 {
-    let result = guard(move || {
+    let prepared = guard(move || {
         let mut ctx = Context::ordinary_construction();
-        prepare_impl(
+        let (handle, entry, receipt) = prepare_impl(
             source_ptr,
             source_len,
             source_digest_ptr,
@@ -502,10 +576,27 @@ pub unsafe extern "C" fn umf_prepared_prepare(
             resources_digest_ptr,
             resources_digest_len,
             &mut ctx,
-        )
-        .and_then(|receipt| ok_envelope(receipt, &mut ctx))
+        )?;
+        let body = ok_envelope(receipt, &mut ctx)?;
+        Ok((handle, entry, body))
     });
-    finish(result, out, out_cap)
+    match prepared {
+        Ok((handle, entry, body)) => {
+            // Validate the destination BEFORE committing: a null or undersized
+            // span must never leave the prepared engine registered behind a
+            // receipt the host never received.
+            if !output_span_valid(out, out_cap) {
+                return STATUS_BAD_ARGUMENT;
+            }
+            if write_output(out, out_cap, body.as_bytes()) {
+                lock_table().insert(handle, Arc::new(entry));
+                STATUS_OK
+            } else {
+                STATUS_OUT_OF_SPACE
+            }
+        }
+        Err(error) => finish(Err(error), out, out_cap),
+    }
 }
 
 /// Evaluates one prepared record-values identity through the handle's prepared
@@ -581,15 +672,23 @@ pub unsafe extern "C" fn umf_prepared_encode_key(
     finish(result, out, out_cap)
 }
 
-/// Drops a prepared handle, releasing its engine and prepared state. Dropping
-/// an unknown or already-dropped handle returns `INVALID_HANDLE`.
+/// Drops a prepared handle, releasing its engine and prepared state. The only
+/// input is the handle integer, and every branch is total: the table lock
+/// recovers from poison, removal is infallible, and handle 0 was never
+/// inserted, so unknown, zero, and already-dropped handles all report
+/// `INVALID_HANDLE`. The guard keeps the panic contract uniform with the other
+/// exports on native builds.
 #[no_mangle]
 pub extern "C" fn umf_prepared_drop(handle: u64) -> i32 {
-    if lock_table().remove(&handle).is_some() {
-        STATUS_OK
-    } else {
-        STATUS_INVALID_HANDLE
-    }
+    guard(|| Ok(lock_table().remove(&handle).is_some()))
+        .map(|removed| {
+            if removed {
+                STATUS_OK
+            } else {
+                STATUS_INVALID_HANDLE
+            }
+        })
+        .unwrap_or_else(|internal| status_for(&internal))
 }
 
 #[cfg(test)]
@@ -624,6 +723,15 @@ mod tests {
         format!(
             r#"{{"coreSchema":{CORE_SCHEMA},"referenceSchema":{REFERENCE_SCHEMA},"packageSchema":{PACKAGE_SCHEMA},"constraints":{CONSTRAINTS},"domainPolicy":{DOMAIN_POLICY}}}"#
         )
+    }
+
+    /// Serializes tests that mutate the process-wide handle table so count
+    /// and leakage assertions stay deterministic under parallel execution.
+    fn series_lock() -> std::sync::MutexGuard<'static, ()> {
+        static SERIES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        SERIES
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     struct AbiOutput {
@@ -737,6 +845,7 @@ mod tests {
 
     #[test]
     fn prepared_value_abi_parity() {
+        let _series = series_lock();
         let (handle, engine, source) = prepare_via_abi();
 
         // Native prepared evaluation on the same fixture and invented record.
@@ -820,6 +929,7 @@ mod tests {
 
     #[test]
     fn prepared_key_abi_exact_bytes() {
+        let _series = series_lock();
         let (handle, engine, source) = prepare_with(KEY_SOURCE);
 
         // Native prepared key-tuple encoding is the reference carrier.
@@ -905,6 +1015,7 @@ mod tests {
 
     #[test]
     fn invalid_handle_is_refused() {
+        let _series = series_lock();
         let (handle, _engine, _source) = prepare_via_abi();
 
         // Handle zero and never-issued handles are refused by name.
@@ -1001,6 +1112,7 @@ mod tests {
     #[test]
     #[allow(clippy::redundant_closure)] // extern "C" fn items do not implement Fn*.
     fn revisions_and_out_of_space_are_reported() {
+        let _series = series_lock();
         let output = call(|out, cap| umf_prepared_revisions(out, cap), 1 << 16);
         assert_eq!(output.status, STATUS_OK, "{}", output.body);
         let envelope = parse_body(&output.body);
@@ -1032,5 +1144,271 @@ mod tests {
         );
         assert_eq!(output.status, STATUS_OUT_OF_SPACE);
         assert_eq!(umf_prepared_drop(handle), STATUS_OK);
+    }
+
+    /// Refused or undeliverable prepares must not register the engine: the
+    /// handle commits only together with a delivered receipt.
+    #[test]
+    fn refused_prepares_do_not_leak_handles() {
+        let _series = series_lock();
+        let resources = resources_blob();
+        let source_digest = sha256_hex(FIXTURE_SOURCE.as_bytes());
+        let resources_digest = sha256_hex(resources.as_bytes());
+        let table_len = || lock_table().len();
+        let baseline = table_len();
+
+        // Undersized output: OUT_OF_SPACE, and the engine is not registered.
+        let output = call(
+            |out, cap| unsafe {
+                umf_prepared_prepare(
+                    FIXTURE_SOURCE.as_ptr(),
+                    FIXTURE_SOURCE.len() as u32,
+                    source_digest.as_ptr(),
+                    source_digest.len() as u32,
+                    resources.as_ptr(),
+                    resources.len() as u32,
+                    resources_digest.as_ptr(),
+                    resources_digest.len() as u32,
+                    out,
+                    cap,
+                )
+            },
+            8,
+        );
+        assert_eq!(output.status, STATUS_OUT_OF_SPACE);
+        assert_eq!(
+            table_len(),
+            baseline,
+            "OUT_OF_SPACE must not retain the handle"
+        );
+
+        // Null destination with nonzero capacity: BAD_ARGUMENT, still no leak.
+        let status = unsafe {
+            umf_prepared_prepare(
+                FIXTURE_SOURCE.as_ptr(),
+                FIXTURE_SOURCE.len() as u32,
+                source_digest.as_ptr(),
+                source_digest.len() as u32,
+                resources.as_ptr(),
+                resources.len() as u32,
+                resources_digest.as_ptr(),
+                resources_digest.len() as u32,
+                std::ptr::null_mut(),
+                1 << 20,
+            )
+        };
+        assert_eq!(status, STATUS_BAD_ARGUMENT);
+        assert_eq!(
+            table_len(),
+            baseline,
+            "null output must not retain the handle"
+        );
+
+        // Digest mismatch refuses before any state exists.
+        let wrong_digest = "0".repeat(64);
+        let output = call(
+            |out, cap| unsafe {
+                umf_prepared_prepare(
+                    FIXTURE_SOURCE.as_ptr(),
+                    FIXTURE_SOURCE.len() as u32,
+                    wrong_digest.as_ptr(),
+                    wrong_digest.len() as u32,
+                    resources.as_ptr(),
+                    resources.len() as u32,
+                    resources_digest.as_ptr(),
+                    resources_digest.len() as u32,
+                    out,
+                    cap,
+                )
+            },
+            1 << 20,
+        );
+        assert_eq!(output.status, STATUS_DIGEST_MISMATCH);
+        assert_eq!(
+            table_len(),
+            baseline,
+            "digest refusal must not retain the handle"
+        );
+
+        // A successful prepare still registers exactly one handle.
+        let good = call(
+            |out, cap| unsafe {
+                umf_prepared_prepare(
+                    FIXTURE_SOURCE.as_ptr(),
+                    FIXTURE_SOURCE.len() as u32,
+                    source_digest.as_ptr(),
+                    source_digest.len() as u32,
+                    resources.as_ptr(),
+                    resources.len() as u32,
+                    resources_digest.as_ptr(),
+                    resources_digest.len() as u32,
+                    out,
+                    cap,
+                )
+            },
+            1 << 20,
+        );
+        assert_eq!(good.status, STATUS_OK, "{}", good.body);
+        assert_eq!(table_len(), baseline + 1);
+        let good_envelope = parse_body(&good.body);
+        let receipt = field(&good_envelope, "result").expect("prepare receipt");
+        let handle = match field(receipt, "handle").expect("handle member") {
+            Value::Number(number) => *number as u64,
+            other => panic!("handle must be numeric, got {other:?}"),
+        };
+        assert_eq!(umf_prepared_drop(handle), STATUS_OK);
+        assert_eq!(table_len(), baseline);
+    }
+
+    /// Every export enforces the same output-span rule: a null destination
+    /// with nonzero capacity is BAD_ARGUMENT, on success and error alike.
+    #[test]
+    fn null_output_is_refused_on_every_export() {
+        let _series = series_lock();
+        let (handle, _engine, _source) = prepare_via_abi();
+
+        let status = unsafe {
+            umf_prepared_evaluate(
+                handle,
+                ITEM_IDENTITY.as_ptr(),
+                ITEM_IDENTITY.len() as u32,
+                GOOD_RECORD.as_ptr(),
+                GOOD_RECORD.len() as u32,
+                std::ptr::null_mut(),
+                1 << 20,
+            )
+        };
+        assert_eq!(status, STATUS_BAD_ARGUMENT, "null out on evaluate");
+
+        let status = umf_prepared_revisions(std::ptr::null_mut(), 1 << 16);
+        assert_eq!(status, STATUS_BAD_ARGUMENT, "null out on revisions");
+
+        // Zero capacity cannot hold an envelope even with a null pointer.
+        let status = umf_prepared_revisions(std::ptr::null_mut(), 0);
+        assert_eq!(
+            status, STATUS_OUT_OF_SPACE,
+            "zero capacity cannot hold an envelope"
+        );
+
+        assert_eq!(umf_prepared_drop(handle), STATUS_OK);
+    }
+
+    /// One handle serves many evaluations and encodings: a second invented
+    /// record and a second key tuple stay exact against the native engines.
+    #[test]
+    fn second_record_and_key_tuple_on_same_handle() {
+        let _series = series_lock();
+        const SECOND_RECORD: &str = r#"[{"field":{"module":"fixture","element":"label"},"state":"present","value":{"string":"Sprocket"}}]"#;
+        const KEY_VALUES_2: &str = r#"[{"string":"cog-0002"}]"#;
+
+        let (handle, engine, source) = prepare_via_abi();
+        let mut native_ctx = Context::ordinary_construction();
+        let identity = parse_document(ITEM_IDENTITY, &mut native_ctx).expect("identity parses");
+        let prepared = PreparedCoreRecordValues::prepare(&engine, source, &mut native_ctx)
+            .expect("native prepare succeeds");
+        let second_values =
+            parse_document(SECOND_RECORD, &mut native_ctx).expect("second record parses");
+        let expected = prepared
+            .evaluate(&engine, &identity, &second_values, &mut native_ctx)
+            .expect("native second evaluation succeeds");
+        let output = call(
+            |out, cap| unsafe {
+                umf_prepared_evaluate(
+                    handle,
+                    ITEM_IDENTITY.as_ptr(),
+                    ITEM_IDENTITY.len() as u32,
+                    SECOND_RECORD.as_ptr(),
+                    SECOND_RECORD.len() as u32,
+                    out,
+                    cap,
+                )
+            },
+            1 << 20,
+        );
+        assert_eq!(output.status, STATUS_OK, "{}", output.body);
+        let envelope = parse_body(&output.body);
+        let actual = field(&envelope, "result")
+            .expect("second evaluation result")
+            .clone();
+        let expected_text = stringify_compact(&expected).expect("native serializes");
+        let actual_text = stringify_compact(&actual).expect("ABI serializes");
+        assert_eq!(
+            expected_text.to_utf8().expect("native text"),
+            actual_text.to_utf8().expect("ABI text"),
+            "second record must agree exactly with the native evaluator"
+        );
+        assert_eq!(umf_prepared_drop(handle), STATUS_OK);
+
+        // A second, distinct key tuple encodes byte-exactly as well.
+        let (key_handle, key_engine, key_source) = prepare_with(KEY_SOURCE);
+        let registry = key_engine
+            .registry(&mut native_ctx)
+            .expect("registry builds");
+        let key_identity = parse_document(KEY_IDENTITY, &mut native_ctx).expect("key identity");
+        let key_values_2 = parse_document(KEY_VALUES_2, &mut native_ctx).expect("key values 2");
+        let prepared_keys = core_key_tuple::prepare_core_key_tuples(
+            &key_source,
+            &key_engine,
+            &registry,
+            &mut NoExtensionHost,
+            &mut native_ctx,
+        )
+        .expect("native key prepare succeeds");
+        let expected_hex = match prepared_keys
+            .encode_hex(
+                &key_identity,
+                &key_values_2,
+                &key_engine,
+                &registry,
+                &mut NoExtensionHost,
+                &mut native_ctx,
+            )
+            .expect("native key encode succeeds")
+        {
+            Value::String(utf16) => utf16.to_utf8().expect("native hex is UTF-8"),
+            other => panic!("expected hex string, got {other:?}"),
+        };
+        let output = call(
+            |out, cap| unsafe {
+                umf_prepared_encode_key(
+                    key_handle,
+                    KEY_IDENTITY.as_ptr(),
+                    KEY_IDENTITY.len() as u32,
+                    KEY_VALUES_2.as_ptr(),
+                    KEY_VALUES_2.len() as u32,
+                    out,
+                    cap,
+                )
+            },
+            1 << 20,
+        );
+        assert_eq!(output.status, STATUS_OK, "{}", output.body);
+        let actual_hex = as_text(field(&parse_body(&output.body), "result").expect("encoded hex"));
+        assert_eq!(actual_hex, expected_hex, "second tuple must be byte-exact");
+        assert_eq!(umf_prepared_drop(key_handle), STATUS_OK);
+    }
+
+    /// Unpaired surrogates in named diagnostics degrade lossily to U+FFFD
+    /// instead of blanking the field, preserving meaning across the boundary.
+    #[test]
+    fn odd_surrogates_in_error_text_are_lossy_not_blank() {
+        // Invented diagnostic text carrying lone surrogates.
+        let odd_message = Utf16::new(vec![0x63u16, 0x6Fu16, 0x67u16, 0xD800, 0x21]);
+        let odd_path = Utf16::new(vec![0x2Fu16, 0xDFFF]);
+        let error = EngineError::new("TEST_ODD", odd_path, odd_message);
+        let envelope = error_envelope(&error, &mut Context::ordinary_construction())
+            .expect("odd diagnostics still serialize");
+        let parsed = parse_body(&envelope);
+        let message = as_text(field(&parsed, "message").unwrap());
+        assert!(!message.trim().is_empty(), "message must not blank out");
+        assert!(
+            message.contains('\u{fffd}'),
+            "lone surrogate must degrade to U+FFFD, got {message:?}"
+        );
+        let path = as_text(field(&parsed, "path").unwrap());
+        assert!(
+            path.contains('\u{fffd}'),
+            "lone low surrogate must degrade to U+FFFD, got {path:?}"
+        );
     }
 }
