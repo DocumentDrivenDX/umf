@@ -25,6 +25,8 @@ exercises it.
 - Rust parity and retirement of the remaining TypeScript compatibility paths (`docs/helix/04-build/rust-migration-plan.md`).
 - Schema migrations: field additions, requiredness, defaults, backfill, removals and type changes
   (`docs/helix/02-design/solution-designs/SD-007-schema-migrations.md`).
+- One shared database role with a signed person: proposed design, nothing implemented
+  (`docs/helix/02-design/solution-designs/SD-034-shared-role-signed-person.md`).
 - Saga and Actions: native execution conformance stays with the consumers; the vocabularies and assessment are here
   (`docs/helix/05-deploy/sagas.md`).
 - Domain packs and the Pack Tools generator: more pack inputs and targets (`docs/helix/01-frame/domain-pack-roadmap.md`).

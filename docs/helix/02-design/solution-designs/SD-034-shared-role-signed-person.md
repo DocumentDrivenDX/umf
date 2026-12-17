@@ -1,0 +1,324 @@
+---
+ddx:
+  id: SD-034
+  type: solution-design
+  activity: design
+  status: draft
+  authoring:
+    home: repo
+  links:
+    - id: ADR-008
+      kind: informed_by
+    - id: FEAT-033
+      kind: informed_by
+    - id: CONTRACT-079
+      kind: informed_by
+    - id: CONTRACT-081
+      kind: informed_by
+    - id: SPIKE-010
+      kind: informed_by
+    - id: TD-056
+      kind: informed_by
+---
+
+# SD-034: Shared database role with a signed person
+
+**Status:** proposed. Documents only; no code implements this yet. The decision
+is [ADR-008](../adr/ADR-008-shared-role-signed-person.md) and the exact rules are
+in [CONTRACT-087](../contracts/CONTRACT-087-signed-identity.md).
+
+## 1. The model
+
+| Term | Meaning |
+| --- | --- |
+| Host | The server process that signs people in and calls UMF |
+| Role | PostgreSQL's word for an account |
+| Owner role | The role that owns the tables. Nobody signs in as it |
+| Runtime role | The role in effect while a person's request runs. One role, many people |
+| Batch role | The role for the application's own work, with no person present |
+| In-app role | A name the application uses for what someone may do, such as `editor`. It is not a database role |
+| Signed identity | The host's statement of who this transaction is for, with a signature |
+
+The tables already belong to one owner role, and that does not change. What
+belongs to individuals today is *access*: each person has a database role that
+inherits the rights of the configured `personRole`. In the new model nobody has
+one. The runtime role is `personRole` itself.
+
+For each transaction the host:
+
+1. switches to the runtime role;
+2. states the person, their in-app roles and their groups, signed;
+3. runs the operation.
+
+The host binds groups from the identity store to in-app roles. A new member of a
+group needs no preparation in the database.
+
+## 2. What "owner" means for a row
+
+"Owner" has two meanings, and they now separate completely.
+
+- **Owner of a table** is a database role. It can change the table.
+- **Owner of a row** is text in a column. It names a person, as the host states
+  them. It is not a database account and gives no database rights.
+
+A rule with `kind: owner` compares that column with the signed person, byte for
+byte. The `currentPrincipal` value, which a command can write into a row, becomes
+the signed person too. So a row still shows which individual made it.
+
+The host chooses the text that names a person. It must never be reused for
+someone else, so it should be the identity store's permanent id and not an email
+address. When a person leaves, their rows keep their name and stay unreachable to
+others under the owner rule.
+
+**Rows owned by an individual today** hold the name of that person's database
+role. New installations have none. Existing ones keep working unchanged under the
+per-person model. They move only through the conversion in section 9.
+
+## 3. The signed identity
+
+**Who signs.** The host, after it has authenticated the person.
+
+**What is signed.** The kind (person or batch), the person, their in-app roles,
+their groups, the schema, the database connection, the transaction's start time
+and an expiry.
+
+**How it travels.** In a transaction-local PostgreSQL setting named
+`umf.identity`.
+
+**How it is verified.** Functions in the installation's schema recompute the
+signature and check every member. Row rules call those functions. The functions
+run with the owner role's rights, so they can read the key while the runtime role
+cannot.
+
+**The signature.** HMAC-SHA-256, a standard way to sign with a shared secret key.
+PostgreSQL's built-in `sha256` is enough to compute it, so no extension is needed.
+
+**Bound to one transaction.** The host asks the database for its connection number
+and transaction start time, then signs them. Without this, a value seen once works
+again until it expires. Other SQL could even leave it on the connection, and the
+next request that forgot to state a person would run as the previous one. With the
+binding, both attempts are errors.
+
+The extra question is cheap. On a read it fits into the statement that already
+makes the transaction read-only. A write needs one more statement.
+
+**Expiry.** The expiry counts from the database's start time, so a difference
+between the two machines' clocks does not matter. It limits how long a long
+transaction can keep using old groups. It is checked when each statement starts.
+
+### When the value is wrong
+
+| Value | Result |
+| --- | --- |
+| Not stated, or empty | Error |
+| Not signed, changed, or signed with another key | Error |
+| Expired | Error |
+| From another connection or transaction | Error |
+| A person's value under the batch role, or the reverse | Error |
+
+PostgreSQL runs a row rule only when it has a row to check. If a table is empty, or
+a lookup by key finds nothing, the rule never runs and no error appears. So rules
+alone cannot promise an error. UMF's session therefore verifies the value **before
+every operation**, and no UMF call can return zero rows because the identity was
+bad. SQL that bypasses UMF can still get an empty answer in that one case. It
+learns no row from it.
+
+### Cost
+
+The rule must wrap each call as `(SELECT function())`. PostgreSQL then verifies
+once per rule and query, not once per row. The difference is large: called per row,
+a big table takes hundreds of times longer. The functions must also be marked
+`PARALLEL RESTRICTED`; the default marking stops PostgreSQL from using several
+workers for any query on the table. A test must check the plan and count the calls.
+
+## 4. The key
+
+| Question | Answer |
+| --- | --- |
+| Where is it? | In the host's secret store, and in a table in the installation's schema |
+| Who can read the table? | The owner role and its members, superusers, and roles with the built-in `pg_read_all_data` right |
+| Who cannot? | The runtime role, the batch role and the host's database login |
+| Is it shared? | No. Each installation has its own key, separate from the keys for cursors and saved results |
+| How is it changed? | Add the new key, switch the host, remove the old one. At most two are active |
+
+The stored form is as sensitive as the key. It is also in database backups and
+copies, so a restored copy needs a new key before use.
+
+A managed PostgreSQL service may grant its own roles rights on every new table. The
+installer removes those grants from the key table and then checks who can still
+read it. Any other reader stops the installation unless the operator names that
+role in a separate list. The general `toleratedGrantees` list does not cover the
+key.
+
+The owner role owns the key table and the functions. A separate role for the key
+would add little, because the owner role can already replace the rules.
+
+## 5. Rules
+
+| Rule | Today | Shared model |
+| --- | --- | --- |
+| `owner` | Column equals the database role | Column equals the signed person |
+| `memberOfRole` | Person's role belongs to a configured database role | The signed in-app roles include the name |
+| `memberOf` | Row names a configured database role the person belongs to | Row names a group in the signed groups |
+| `allow` | Always true | True after the identity is verified |
+| `deny` | Always false | Unchanged |
+
+Every rule except `deny` verifies the identity first, including `allow`.
+Otherwise an `allow` rule would work with no person stated.
+
+In-app roles are signed by the host and are not bound to groups in the database
+configuration. A change of binding then needs no migration. The configuration lists
+the in-app role names, so a misspelled name in a rule is refused at build time.
+
+**The batch role.** Batch rules often allow everything. The host's login can switch
+to the batch role, so other SQL on the connection could too. Batch rules must
+therefore verify a signed identity of kind `batch`. The check must raise an error;
+a check that only returns false would give zero rows silently. A separate login for
+batch work is a good second barrier.
+
+## 6. Sessions
+
+**Many people, one role.** Today `SessionPolicy` refuses two people with the same
+role. The shared model gets its own policy type, which names one runtime role and
+one batch role and has no list of people. The old type keeps its refusal.
+
+**End-of-transaction check.** UMF already checks at the end that the role and
+settings did not change. It will also check that `umf.identity` is exactly the value
+it set. A value changed and changed back cannot have shown another person's rows,
+because the other value had no signature.
+
+**One identity per transaction.** If the caller owns the transaction and opens UMF
+several times in it, every use must state the same person. Two valid values in one
+transaction could be swapped.
+
+**Read-only transactions** work. Stating and verifying an identity writes nothing.
+
+**Page cursors** stay tied to the person, and now also to the signed in-app roles
+and groups. A change of groups ends the paging with an error, as today.
+
+## 7. Saved results
+
+UMF saves the result of each write under a key from the caller, so a retry does not
+run twice. The saved row is protected by the number of the database role. With one
+shared role, everybody's rows would carry the same number, and the rule would show
+them to everyone.
+
+The shared model stores the kind and the person instead, and its rule compares them
+with the signed identity. The lookup key already contains the person; the role
+number is dropped from it.
+
+Saved results have no expiry today. That stays.
+
+A retry after the person's groups changed is refused, as today. It is never run
+again. The host should sign only groups the application uses, so that unrelated
+changes do not cause this.
+
+## 8. Keeping the documents honest
+
+UMF's documents refuse a caller-set setting as proof of identity:
+
+- [SPIKE-010](../spikes/SPIKE-010-security-result-coverage.md): "a caller-settable
+  session parameter cannot become trusted context".
+- [TD-056](../technical-designs/TD-056-security-bindings.md): client-written
+  settings "cannot choose another subject".
+- [CONTRACT-081](../contracts/CONTRACT-081-table-lifecycle.md), generation ingress:
+  "No new GUC grants authority." (GUC is PostgreSQL's internal name for a setting.)
+
+All three stay as they are. In this design the setting grants nothing. Anyone may
+set it, and any value without a valid signature is an error. The signature is the
+proof, and the setting only carries it.
+
+TD-056 says a shared service login "requires a separately qualified trusted subject
+context". SPIKE-010 says a later profile "must provide that implementation and
+evidence". This design proposes such a context for `umf.tables` row rules. It does
+not claim to satisfy `umf.security`, which those two documents govern.
+
+**What evidence qualifies it.** All of these, on each supported PostgreSQL service:
+
+1. Every bad value in section 3 is refused, by UMF's session and by the rules.
+2. The runtime role, batch role and host login cannot read the key.
+3. A value does not work in a later transaction, whether that begins after a commit,
+   an error, a cancel or a connection reuse.
+4. Other SQL cannot become another person or use the batch role.
+5. The installed functions, rules and key table match the compiled source exactly.
+6. Two independent implementations agree on fixed signing examples.
+
+Until then the profile is described as proposed, with no support claim.
+
+**What is lost.** We should say this plainly.
+
+- The database no longer tells people apart by itself. If the host signs the wrong
+  person, the database believes it.
+- Code in the host process that can read the key can sign as anyone. A signing
+  service outside the process hides the key, but such code could still ask it to
+  sign.
+- PostgreSQL's own logs show the shared role, not the person. The person is in row
+  columns and saved results.
+- A person's access no longer ends by disabling a database account. It ends when the
+  host stops signing for them.
+
+**What is gained.** Today the host's login can switch to every person's role, so any
+SQL on its connection can become anyone. With the signature it cannot.
+
+## 9. Existing installations
+
+New installations come first. Conversion is the last slice, and only if real data
+exists by then. With only test data, install again.
+
+Conversion does four things:
+
+1. **Stop writes.** End the old sessions and settle every write with an unknown
+   result. A retry that crosses the conversion would look for its saved result under
+   a new key, miss it, and run the write twice.
+2. **Translate stored names.** The operator supplies a list from each old role name
+   to one person. UMF finds the affected columns: those used by `owner` rules, those
+   written by `currentPrincipal`, and group columns used by `memberOf`. A name that
+   is not in the list stops the conversion. UMF never guesses, and never merges two
+   people.
+3. **Keep the old saved results.** UMF also looks under the old key for converted
+   people. A late retry then finds its old result and is refused, not run again.
+4. **Switch the rules** in the same transaction, so the old and new rules are never
+   mixed.
+
+A column that is part of a Key or foreign key is refused at first. If anything
+fails, the transaction rolls back and the old model is still in force. Old personal
+roles are removed later, by the operator.
+
+## 10. Changes outside this repository
+
+The Weft compiler writes the SQL for commands, including the `currentPrincipal`
+value. It writes `CURRENT_USER` today, which would store the shared role's name. Weft
+must write the signed person instead. Until a Weft release does, the shared model
+refuses a source that uses `currentPrincipal`.
+
+The Cloudflare D1 target has no database roles and does not change.
+
+## 11. Slices
+
+The first four make one release. Before that, the profile cannot be selected.
+
+| Slice | Delivers | Tests that prove it |
+| --- | --- | --- |
+| 1. Signed value | Format, signer, fixed examples, verifying functions | Both implementations agree on every example. Not stated, changed, added group, wrong key, expired, other connection, other transaction and wrong kind each give an error. Names with commas, quotes and non-Latin letters survive exactly |
+| 2. New installation | Configuration, `owner` and `allow` rules, key table, catalog and access checks. Refuses rules of later slices | Someone never prepared reaches only their rows; a row for someone else is refused. An unstated person is an error under `allow`. The runtime role and login cannot read the key. An extra reader, changed function or extra grant stops the check. The plan verifies once per query and can still use parallel workers. Existing bundles are byte-identical |
+| 3. Sessions | Signing in each driver, start and end checks, one identity per transaction, cursors, key change | Two people stay apart, also with one prepared statement. A bad value is an error even on an empty table. Nothing carries over after reuse, commit, error or cancel, or when SQL sets the value for the whole session. Read-only transactions work. A second person in one transaction is refused. The old policy still refuses a shared role |
+| 4. Saved results | New storage and key, per person | A retry runs once. Another person with the same key cannot see or replay the result, also with direct SQL. An unstated person gets an error |
+| 5. Roles and groups | `memberOfRole` and `memberOf` | Stated groups decide; an unsigned extra group is an error; losing a group ends access in the next transaction; a role name not in the configuration is refused at build time |
+| 6. Batch role | Batch rules that verify | SQL in a person's transaction that switches to the batch role gets an error, not rows and not zero rows. A signed batch identity works. A batch value does not work for person rules |
+| 7. Current person in rows | Weft release, then the refusal is lifted | Rows written singly, in a batch and by copy name the signed person. An older Weft is refused |
+| 8. Managed service | A run on each managed service to be supported | The functions are allowed, the key has no unexpected reader, and slices 1 to 6 pass there |
+| 9. Conversion, if needed | Section 9 | Old rows keep their owners. An unknown name changes nothing. A retry across the conversion does not write twice. A failure leaves the old model working |
+
+## 12. Open questions
+
+| Question | Recommendation |
+| --- | --- |
+| Tie the value to its transaction, or accept reuse until a short expiry? | **Tie it.** It stops reuse and a value left on a connection. It costs nothing on reads and one small statement on writes |
+| Built-in `sha256`, or an extension? | **Built-in.** It needs no extension. An extension that checks public-key signatures would be better in one way: the database would hold no secret. Add it as a second format if a service needs it |
+| May a managed service restrict the functions, or let its own roles read the key? | **Possibly; nobody has checked one.** Run slice 8 before any promise about a service. Refuse an unexpected reader unless the operator names it |
+| Does the per-person model stay? | **Yes, as a supported profile, and it stays the default.** It is the only one where the database itself knows the person, and it suits people who connect directly. Review this after the shared model has been in real use |
+| Should the host sign in-app roles, or should the database map groups to them? | **The host signs them.** A changed mapping then needs no migration. The host is already trusted to sign the groups |
+| How long is a value valid? | **60 seconds, at most 300.** The transaction binding does the main work. The limit matters for long transactions |
+| Must batch work use a separate login? | **Recommend it, do not require it.** The signature already stops stray SQL |
+| Should a retry work after the person's groups changed? | **No, keep today's refusal.** It is safe, because nothing runs twice. Look again if it is a nuisance in use |
+| Conversion: rewrite old names, or let the host keep signing them? | **Rewrite.** Keeping them avoids touching rows, but needs a permanent private list of old names. Decide again if a table is too large to rewrite in one transaction |
