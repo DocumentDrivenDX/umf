@@ -694,7 +694,7 @@ fn reentry_unwind_and_error_then_success_use_fresh_stack_and_restore_context() {
                 &prior
             ));
         }
-        let bad = units(r#"{"x":[{"a/b~":-0}]}"#);
+        let bad = units(r#"{"x":[{"a/b~":9007199254740993}]}"#);
         let error = plain(&bad, outer).unwrap_err();
         assert_eq!(error, original(&bad).unwrap_err());
         assert_eq!(error.path, Utf16::from("/x/0/a~1b~0"));

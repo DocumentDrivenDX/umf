@@ -497,8 +497,9 @@ fn public_literal_operations_check_typed_wrappers_and_value_count_overflow() {
         &mut Context::ordinary(),
     ).unwrap();
     assert_eq!(diagnostics.len(), 1);
-    assert_eq!(diagnostics[0].path.to_utf8().unwrap(), "/min");
+    assert_eq!(diagnostics[0].path.to_utf8().unwrap(), "");
     assert_eq!(diagnostics[0].code.to_utf8().unwrap(), "CORE_SCHEMA_PROPERTIES");
+    assert_eq!(diagnostics[0].message.to_utf8().unwrap(), "Expected one typed literal wrapper");
 
     let mut too_many_values = Context::ordinary();
     assert_eq!(
