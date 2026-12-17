@@ -2,7 +2,7 @@
 import {resolve,join} from 'node:path';
 import {mkdir,cp,rm,copyFile,stat,readFile} from 'node:fs/promises';
 import {collectWasmCargoInputHashes, provenanceBytes, releaseManifestBytes} from '../../../../scripts/rust-migration/r7/schema-browser-provenance';
-import {copyVisualRuntime,visualRuntimeAsset} from '../../../../scripts/visual-runtime-assets';
+import {copyVisualRuntime,visualRuntimeAsset,workspaceCorePlugin} from '../../../../scripts/visual-runtime-assets';
 const source=import.meta.dir,site=resolve(source,'../microsite/dist'),repo=resolve(source,'../../../..');
 const output=resolve(process.argv[2]??join(repo,'dist/schema-browser'));
 const wasmBindgenPackage=process.env.UMF_SCHEMA_BROWSER_WASM_OUTPUT;
@@ -14,7 +14,7 @@ await rm(output,{recursive:true,force:true});await mkdir(join(output,'assets'),{
 for(const filename of ['umf_core_wasm.js','umf_core_wasm_bg.wasm']){const input=join(wasmBindgenPackage,filename);await copyFile(input,join(output,filename));await copyFile(input,join(output,'assets',filename));}
 await copyVisualRuntime(join(output,'assets/lini'));
 await copyVisualRuntime(join(output,'lini'));
-const visualWorker=await Bun.build({entrypoints:[join(source,'visual-worker.ts')],target:'browser',format:'esm',minify:true,metafile:true});
+const visualWorker=await Bun.build({entrypoints:[join(source,'visual-worker.ts')],target:'browser',format:'esm',plugins:[workspaceCorePlugin],minify:true,metafile:true});
 if(!visualWorker.success)throw Error(visualWorker.logs.join('\n'));
 for(const base of [output,join(output,'assets')])await Bun.write(join(base,'visual-worker.js'),await visualWorker.outputs[0]!.text());
 for(const name of ['package.json','README.md','LICENSE.md','LICENSE-MIT','LICENSE-APACHE','NOTICE','catalog.schema.json','HOST_CONTRACT.md','CHANGELOG.md'])await cp(join(source,name),join(output,name));

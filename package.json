@@ -145,6 +145,9 @@
     "typescript": "7.0.2",
     "typescript-api": "npm:typescript@5.9.3"
   },
+  "overrides": {
+    "@umf/core": "npm:@documentdrivendx/umf-core@0.10.21"
+  },
   "patchedDependencies": {
     "jsonld@9.0.0": "patches/jsonld@9.0.0.patch"
   },
