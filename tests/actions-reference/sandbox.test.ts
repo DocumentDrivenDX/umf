@@ -13,7 +13,7 @@ describe('actual isolated handler foundation',()=>{
    const value=await gateway.read('read-frame',{module:'m',element:'value'});
    await gateway.set('write-frame',[{field:{module:'m',element:'value'},value:{type:'integer',value:String(value)}}]);
    inputs.value=99;
-   return {value,writable,interfaces:Object.keys(os.networkInterfaces()),routes:routes.length,uid:process.getuid(),credentials:Object.keys(process.env).filter(key=>/DATABASE|POSTGRES|PGPASSWORD|TOKEN|SECRET/i.test(key)),mounts:fs.readFileSync('/proc/mounts','utf8').includes('/Users/erik')};
+   return {value,writable,interfaces:Object.keys(os.networkInterfaces()),routes:routes.length,uid:process.getuid(),credentials:Object.keys(process.env).filter(key=>/DATABASE|POSTGRES|PGPASSWORD|TOKEN|SECRET/i.test(key)),mounts:fs.readFileSync('/proc/mounts','utf8').includes('/Users/user')};
   `),inputs,(operation,args)=>{calls.push([operation,args]);return operation==='read'?7:'changed';});
   expect(result).toEqual({value:7,writable:false,interfaces:['lo'],routes:1,uid:65534,credentials:[],mounts:false});expect(inputs.value).toBe(7);expect(calls).toEqual([['read',['read-frame',{module:'m',element:'value'}]],['set',['write-frame',[{field:{module:'m',element:'value'},value:{type:'integer',value:'7'}}]]]]);
  },15000);

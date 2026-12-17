@@ -52,7 +52,7 @@ error: expect(received).toBe(expected)
 Expected: false
 Received: true
 
-      at <anonymous> (/home/erik/Projects/umf/tests/core/field-ideals.test.ts:36:86)
+      at <anonymous> (/home/user/Projects/umf/tests/core/field-ideals.test.ts:36:86)
 (fail) future envelope versions and unsafe getter inputs cannot be interpreted [4.38ms]
 
 tests/core/field-transition.test.ts:
@@ -84,7 +84,7 @@ error: expect(received).toBe(expected)
 Expected: false
 Received: true
 
-      at <anonymous> (/home/erik/Projects/umf/tests/core/nullability-ideals.test.ts:33:139)
+      at <anonymous> (/home/user/Projects/umf/tests/core/nullability-ideals.test.ts:33:139)
 (fail) unsafe getters and unsupported future versions cannot be interpreted [0.26ms]
 
 tests/core/nullability-transition.test.ts:
@@ -118,7 +118,7 @@ error: expect(received).toBe(expected)
 Expected: false
 Received: true
 
-      at <anonymous> (/home/erik/Projects/umf/tests/core/cardinality-ideals.test.ts:45:69)
+      at <anonymous> (/home/user/Projects/umf/tests/core/cardinality-ideals.test.ts:45:69)
 (fail) rollback retains later assertions separately and refuses forged receipts or changed identities [1.45ms]
 
 tests/core/cardinality-operations.test.ts:
@@ -357,9 +357,9 @@ ENOENT: no such file or directory, open 'dist/avro-facet-selection.js'
    errno: -2,
     code: "ENOENT"
 
-      at async <anonymous> (/home/erik/Projects/umf/scripts/core-ideals/field-conformance.ts:31:67)
-      at async verifyFieldEvidence (/home/erik/Projects/umf/scripts/core-ideals/field-conformance.ts:44:51)
-      at async <anonymous> (/home/erik/Projects/umf/tests/core-ideals/field-conformance.test.ts:13:23)
+      at async <anonymous> (/home/user/Projects/umf/scripts/core-ideals/field-conformance.ts:31:67)
+      at async verifyFieldEvidence (/home/user/Projects/umf/scripts/core-ideals/field-conformance.ts:44:51)
+      at async <anonymous> (/home/user/Projects/umf/tests/core-ideals/field-conformance.test.ts:13:23)
 (fail) current native/browser evidence fingerprints pass; changed inputs and missing evidence fail [7.37ms]
 (pass) group names and opaque scalar-like metadata do not assert records; legacy collisions remain recoverable [2.41ms]
 
@@ -449,11 +449,11 @@ ENOENT: no such file or directory, open 'dist/avro-facet-selection.js'
    errno: -2,
     code: "ENOENT"
 
-      at async <anonymous> (/home/erik/Projects/umf/scripts/core-ideals/nullability-conformance.ts:15:61)
-      at async hash (/home/erik/Projects/umf/scripts/core-ideals/nullability-conformance.ts:21:85)
-      at async verify (/home/erik/Projects/umf/scripts/core-ideals/nullability-conformance.ts:29:23)
-      at async verifyNullabilityEvidence (/home/erik/Projects/umf/scripts/core-ideals/nullability-conformance.ts:44:9)
-      at async <anonymous> (/home/erik/Projects/umf/tests/core-ideals/nullability-conformance.test.ts:8:23)
+      at async <anonymous> (/home/user/Projects/umf/scripts/core-ideals/nullability-conformance.ts:15:61)
+      at async hash (/home/user/Projects/umf/scripts/core-ideals/nullability-conformance.ts:21:85)
+      at async verify (/home/user/Projects/umf/scripts/core-ideals/nullability-conformance.ts:29:23)
+      at async verifyNullabilityEvidence (/home/user/Projects/umf/scripts/core-ideals/nullability-conformance.ts:44:9)
+      at async <anonymous> (/home/user/Projects/umf/tests/core-ideals/nullability-conformance.test.ts:8:23)
 (fail) Nullability gate requires current core and five native/browser evidence records [8.07ms]
 
 tests/core-ideals/cardinality-field-operations.test.ts:
@@ -566,9 +566,9 @@ AssertionError: fixtures/validation/cardinality-tablespec-browser.json: stale di
    operator: "strictEqual",
        code: "ERR_ASSERTION"
 
-      at verify (/home/erik/Projects/umf/scripts/core-ideals/cardinality-conformance.ts:31:59)
-      at verifyCardinalityEvidence (/home/erik/Projects/umf/scripts/core-ideals/cardinality-conformance.ts:56:3)
-      at /home/erik/Projects/umf/tests/core-ideals/cardinality-conformance.test.ts:9:12
+      at verify (/home/user/Projects/umf/scripts/core-ideals/cardinality-conformance.ts:31:59)
+      at verifyCardinalityEvidence (/home/user/Projects/umf/scripts/core-ideals/cardinality-conformance.ts:56:3)
+      at /home/user/Projects/umf/tests/core-ideals/cardinality-conformance.test.ts:9:12
       at processTicksAndRejections (native:7:39)
 (fail) Cardinality evidence gate rejects stale, missing, unsafe and failed proof [63.67ms]
 
@@ -760,10 +760,10 @@ ENOENT: no such file or directory, open 'dist/avro-facet-selection.js'
    errno: -2,
     code: "ENOENT"
 
-      at async <anonymous> (/home/erik/Projects/umf/scripts/core-ideals/facets-evidence.ts:8:85)
-      at async content (/home/erik/Projects/umf/scripts/core-ideals/facets-evidence.ts:28:41)
-      at async verifyFacetEvidence (/home/erik/Projects/umf/scripts/core-ideals/facets-evidence.ts:110:29)
-      at async <anonymous> (/home/erik/Projects/umf/tests/core-ideals/facets-evidence.test.ts:5:23)
+      at async <anonymous> (/home/user/Projects/umf/scripts/core-ideals/facets-evidence.ts:8:85)
+      at async content (/home/user/Projects/umf/scripts/core-ideals/facets-evidence.ts:28:41)
+      at async verifyFacetEvidence (/home/user/Projects/umf/scripts/core-ideals/facets-evidence.ts:110:29)
+      at async <anonymous> (/home/user/Projects/umf/tests/core-ideals/facets-evidence.test.ts:5:23)
 (fail) facet evidence requires all five accepted bindings without granting ideal admission [66.54ms]
 23 |  for (const [name, change, message] of cases) {
 24 |   const path = `fixtures/validation/${name}.json`;
@@ -777,7 +777,7 @@ error: expect(received).toThrow(expected)
 Expected substring: "stale"
 Received message: "ENOENT: no such file or directory, open 'dist/avro-facet-selection.js'"
 
-      at <anonymous> (/home/erik/Projects/umf/tests/core-ideals/facets-evidence.test.ts:28:143)
+      at <anonymous> (/home/user/Projects/umf/tests/core-ideals/facets-evidence.test.ts:28:143)
 (fail) facet evidence refuses missing, stale, failed, unsafe and incompatible proofs [214.99ms]
 
 tests/core-ideals/facets-conformance.test.ts:
@@ -794,10 +794,10 @@ ENOENT: no such file or directory, open 'dist/avro-facet-selection.js'
    errno: -2,
     code: "ENOENT"
 
-      at async <anonymous> (/home/erik/Projects/umf/scripts/core-ideals/facets-evidence.ts:8:85)
-      at async content (/home/erik/Projects/umf/scripts/core-ideals/facets-evidence.ts:28:41)
-      at async verifyFacetEvidence (/home/erik/Projects/umf/scripts/core-ideals/facets-evidence.ts:110:29)
-      at async <anonymous> (/home/erik/Projects/umf/tests/core-ideals/facets-conformance.test.ts:8:8)
+      at async <anonymous> (/home/user/Projects/umf/scripts/core-ideals/facets-evidence.ts:8:85)
+      at async content (/home/user/Projects/umf/scripts/core-ideals/facets-evidence.ts:28:41)
+      at async verifyFacetEvidence (/home/user/Projects/umf/scripts/core-ideals/facets-evidence.ts:110:29)
+      at async <anonymous> (/home/user/Projects/umf/tests/core-ideals/facets-conformance.test.ts:8:8)
 (fail) all five facet bindings preserve authored ideals, native refinements and explicit losses [30.71ms]
 
 9 tests failed:

@@ -41,7 +41,7 @@
 }
 {
   step: "tablespec",
-  command: [ "/Users/erik/Projects/tablespec/.venv/bin/python", "scripts/uuid/composition-tablespec.py" ],
+  command: [ "/Users/user/Projects/tablespec/.venv/bin/python", "scripts/uuid/composition-tablespec.py" ],
 }
 {
   step: "recovery",

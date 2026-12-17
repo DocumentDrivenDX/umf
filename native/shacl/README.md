@@ -21,7 +21,7 @@ bun scripts/shacl-schema.ts
 bun scripts/shacl.ts
 .cache/rdf-venv/bin/python scripts/shacl-oracle.py
 bun test tests/shacl
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/shacl-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/shacl-browser.ts
 ```
 
 The Python environment is a development oracle only; the public adapter runs as browser
@@ -85,7 +85,7 @@ bun scripts/shacl-numeric-engine.ts
 .cache/shacl-venv/bin/python scripts/shacl-validation-oracle.py
 .cache/shacl-venv/bin/python scripts/shacl-report-comparison.py
 bun test tests/shacl/engine.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/shacl-validation-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/shacl-validation-browser.ts
 ```
 
 All 98 Core booleans match official expectations. Mandatory-field report projection
@@ -120,7 +120,7 @@ booleans and qualified mandatory-field comparisons remain passing in Bun/native 
 Reproduce the new evidence with `bun scripts/shacl-exact-numeric.ts`,
 `.cache/shacl-venv/bin/python scripts/shacl-exact-numeric-oracle.py`,
 `bun test tests/shacl/numeric.test.ts tests/shacl/engine.test.ts`, and
-`UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/shacl-exact-numeric-browser.ts`.
+`UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/shacl-exact-numeric-browser.ts`.
 The numeric gap fixture now records both the unmodified engine's false pass and the UMF
 wrapper's corrected false result. Full report fidelity and remaining datatype/extension
 work are still required; no core promotion or overall completion is claimed.
@@ -146,7 +146,7 @@ semantics and remaining extensions/consumers are still required work.
 
 Reproduce with `python3 scripts/shacl-float-inputs.py`, `bun scripts/shacl-float.ts`,
 `python3 scripts/shacl-float-oracle.py`, `bun test tests/shacl/float.test.ts`, and
-`UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/shacl-float-browser.ts`.
+`UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/shacl-float-browser.ts`.
 The C oracle is development-only and requires the documented libc platform; the browser
 implementation is TypeScript/JavaScript with BigInt and DataView, not a native dependency.
 

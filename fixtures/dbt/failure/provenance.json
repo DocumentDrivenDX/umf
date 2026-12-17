@@ -1,15 +1,15 @@
 {
   "command": [
-    "/home/erik/Projects/umf/.cache/dbt-venv/bin/dbt",
+    "/home/user/Projects/umf/.cache/dbt-venv/bin/dbt",
     "build",
     "--project-dir",
-    "/home/erik/Projects/umf/native/dbt/failure-project",
+    "/home/user/Projects/umf/native/dbt/failure-project",
     "--profiles-dir",
-    "/home/erik/Projects/umf/native/dbt/failure-project",
+    "/home/user/Projects/umf/native/dbt/failure-project",
     "--target-path",
-    "/home/erik/Projects/umf/.cache/dbt-failure-target",
+    "/home/user/Projects/umf/.cache/dbt-failure-target",
     "--log-path",
-    "/home/erik/Projects/umf/.cache/dbt-failure-logs"
+    "/home/user/Projects/umf/.cache/dbt-failure-logs"
   ],
   "exitCode": 1,
   "statuses": {
@@ -66,15 +66,15 @@
     },
     {
       "path": "fixtures/dbt/failure/run-results.json",
-      "sha256": "23721a76e13e7980a3c88270e40b031888ee5945a4ecac16ce0aacbe4faefb60"
+      "sha256": "849a5b8cbfcebb0896c219845adc66ebae3e830c725ddc698279351fde939e96"
     },
     {
       "path": "fixtures/dbt/failure/manifest.json",
-      "sha256": "754babb24ae0d23f6b8f1876b95f5e807e0ea031d36131d30739403b99e71f63"
+      "sha256": "d8c28daa23507ae692e885db78483505e2fdacb8725e66e5e8e7195e965f2b87"
     },
     {
       "path": "fixtures/dbt/failure/command.log",
-      "sha256": "520b4b7f940b0665bdf7501cd04d25f008380c08f4e48f7bc374de02d5ac4f4a"
+      "sha256": "2ab3a40bf73c82e8520fd77bb95f36ccb1bc2fcabd620b9e053eff73dcd2527b"
     },
     {
       "path": "native/dbt/oracle-requirements.txt",

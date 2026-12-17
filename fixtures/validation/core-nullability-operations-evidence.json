@@ -33,7 +33,7 @@
     "bun run typecheck",
     "bun run test:schemas",
     "bun run build",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-nullability-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-nullability-browser.ts"
   ],
   "limits": [
     "Inspection provenance is unverified; reading a label does not infer author intent or a native absence representation.",

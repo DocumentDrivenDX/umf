@@ -47,7 +47,7 @@
     "bun run typecheck",
     "bun run test:schemas",
     "bun run build",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/nullability-parquet-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/nullability-parquet-browser.ts"
   ],
   "limits": [
     "Core 0.3.0 and explicit Field kind required; checked physical leaf and container topology, pinned Parquet IDL profile.",

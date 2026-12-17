@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Detach only an owned fixture type's extension membership; retain native IO."""
 
+import getpass
 import json
 import os
 import subprocess
@@ -18,6 +19,9 @@ from umf_access.targets import (
     binding_digest,
 )
 from umf_access.types import StrictModel
+
+# The peer-authenticated role must be the operating-system account that runs this script.
+LOGIN = getpass.getuser()
 
 
 class Empty(StrictModel):
@@ -92,7 +96,7 @@ try:
     artifact = entry.artifact()
     (out / "catalog.json").write_text(entry.artifact_json + "\n")
     command(pg_bin / "initdb", "-D", out / "data", "-U", "sdk_test", "-A", "trust", "--no-sync")
-    (out / "data/pg_hba.conf").write_text("local all erik peer\nlocal all sdk_test trust\nlocal all all reject\n")
+    (out / "data/pg_hba.conf").write_text(f"local all {LOGIN} peer\nlocal all sdk_test trust\nlocal all all reject\n")
     command(pg_bin / "pg_ctl", "-D", out / "data", "-l", out / "server.log", "-o",
             f"-F -k {out / 'socket'} -c listen_addresses='' -c extension_control_path={control} -p 55512", "-w", "start")
     started = True
@@ -100,12 +104,12 @@ try:
     with psycopg.connect(dsn + " user=sdk_test", autocommit=True) as admin:
         admin.execute("CREATE EXTENSION vector VERSION '0.8.7'")
         assert admin.execute(membership_sql).fetchall() == [("e",)]
-        admin.execute("CREATE ROLE erik LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS")
+        admin.execute(f"CREATE ROLE {LOGIN} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS")
         admin.execute("REVOKE CREATE ON SCHEMA public FROM PUBLIC")
         admin.execute("CREATE SCHEMA native_vector")
         admin.execute("CREATE TABLE native_vector.docs (id TEXT PRIMARY KEY, body TEXT NOT NULL, embedding public.vector(3) NOT NULL, count BIGINT NOT NULL, amount NUMERIC(38,10) NOT NULL, payload BYTEA NOT NULL)")
-        admin.execute("GRANT USAGE ON SCHEMA native_vector TO erik")
-        admin.execute("GRANT SELECT ON native_vector.docs TO erik")
+        admin.execute(f"GRANT USAGE ON SCHEMA native_vector TO {LOGIN}")
+        admin.execute(f"GRANT SELECT ON native_vector.docs TO {LOGIN}")
 
         def target(connection):
             observed = ObservedConnection(connection, artifact["dbapiSql"])
@@ -113,7 +117,7 @@ try:
                 "native_vector", binding_digest(artifact["binding"]),
                 (connection.info.server_version,), timedelta(seconds=5)), catalog_entries=(entry,))
 
-        with psycopg.connect(dsn + " user=erik") as connection:
+        with psycopg.connect(dsn + f" user={LOGIN}") as connection:
             observed, native = target(connection)
             native.verify()
             assert observed.data_calls == 0
@@ -127,7 +131,7 @@ try:
             assert admin.execute(membership_sql).fetchall() == []
             # Type identity and native IO still exist; membership alone changed.
             assert admin.execute("SELECT '[1,2,3]'::public.vector::text").fetchone() == ("[1,2,3]",)
-            with psycopg.connect(dsn + " user=erik") as connection:
+            with psycopg.connect(dsn + f" user={LOGIN}") as connection:
                 observed, native = target(connection)
                 try:
                     native.verify()
@@ -144,7 +148,7 @@ try:
                 admin.execute("ALTER EXTENSION vector ADD TYPE public.vector")
             restored = admin.execute(membership_sql).fetchall() == [("e",)]
             assert restored
-        with psycopg.connect(dsn + " user=erik") as connection:
+        with psycopg.connect(dsn + f" user={LOGIN}") as connection:
             observed, native = target(connection)
             native.verify()
             assert native.read(entry, Empty()) == [] and observed.data_calls == 1

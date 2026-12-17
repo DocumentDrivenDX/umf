@@ -139,7 +139,7 @@
       ],
       "exitCode": 1,
       "log": "fixtures/validation/relationship-integrated-refresh/facets-evidence-tests.log",
-      "logSha256": "49d99d72a4600aa59367e56d34b906e6cda8ef4db4260e09aa3679ff5ca5d19a",
+      "logSha256": "7aedf45858741b702f6f2ffdf9c7dbbfd813df5c8bfa3ed4b6d34d33977b16e5",
       "tests": 2,
       "failures": 1,
       "assertions": 23,
@@ -149,6 +149,6 @@
   "testOnlyQualification": {
     "ledger": "fixtures/validation/relationship-gate-test-only-qualification.json",
     "baselinePath": "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/conformance-runs.json",
-    "baselineSha256": "4ddb0160d811105d01ee9f8b266b50f0a27df6ad75b74bec0de19778be090fc7"
+    "baselineSha256": "77e878a3bbdb3a28af7acbc43d85a4aef9658280a1b19f952d2a975a2142411c"
   }
 }

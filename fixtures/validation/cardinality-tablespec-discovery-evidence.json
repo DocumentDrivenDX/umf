@@ -42,7 +42,7 @@
     "fixtures/validation/cardinality-tablespec-profile-native.json": "eb7ba215dfbed905d254ce85e1b35254ee4553f930c1de4f1256038153adcf67",
     "native/tablespec/cardinality-runtime/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     "native/tablespec/cardinality-runtime/generators.py": "1b4e0686f2f08d8149f29368e7b40f5b073265204e893bf439ae345b309ff9bd",
-    "native/tablespec/cardinality-runtime/sources.json": "66370e8d9a7f10a669ae34bfce1f6d2c757bb422285dcc78f1d415880852cda0",
+    "native/tablespec/cardinality-runtime/sources.json": "5265d50548fa6c82f39c0893953182179f7de9009c1be99f18dc8e7794632974",
     "scripts/core-ideals/cardinality-tablespec-profile-oracle.py": "98e2f0cf83ac361ce115fd6701621afaa12c221e28764c28b140a4839a2384d9",
     "scripts/core-ideals/cardinality-tablespec-profile-oracle.ts": "1942efa36ae4674be8ab38b5be0d62e0a9e857db27012a0f9e331c0025a93604"
   }

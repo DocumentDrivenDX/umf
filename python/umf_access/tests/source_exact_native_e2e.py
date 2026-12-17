@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Fresh empty-table schema admission; run only with an explicitly owned PG lease."""
 
+import getpass
 import json
 import os
 import subprocess
@@ -18,6 +19,9 @@ from umf_access.targets import (
     binding_digest,
 )
 from umf_access.types import StrictModel
+
+# The peer-authenticated role must be the operating-system account that runs this script.
+LOGIN = getpass.getuser()
 
 
 class Empty(StrictModel):
@@ -91,16 +95,16 @@ try:
     (out / "catalog.json").write_text(entry.artifact_json + "\n")
     artifact = entry.artifact()
     command(pg_bin / "initdb", "-D", out / "data", "-U", "sdk_test", "-A", "trust", "--no-sync")
-    (out / "data/pg_hba.conf").write_text("local all erik peer\nlocal all sdk_test trust\nlocal all all reject\n")
+    (out / "data/pg_hba.conf").write_text(f"local all {LOGIN} peer\nlocal all sdk_test trust\nlocal all all reject\n")
     command(pg_bin / "pg_ctl", "-D", out / "data", "-l", out / "server.log", "-o",
             f"-F -k {out / 'socket'} -c listen_addresses='' -p 55511", "-w", "start")
     started = True
     dsn = f"host={out / 'socket'} port=55511 dbname=postgres"
     with psycopg.connect(dsn + " user=sdk_test", autocommit=True) as admin:
-        admin.execute("CREATE ROLE erik LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS")
+        admin.execute(f"CREATE ROLE {LOGIN} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS")
         admin.execute("CREATE SCHEMA native_schema")
         admin.execute("REVOKE CREATE ON SCHEMA public FROM PUBLIC")
-        admin.execute("GRANT USAGE ON SCHEMA native_schema TO erik")
+        admin.execute(f"GRANT USAGE ON SCHEMA native_schema TO {LOGIN}")
         baseline = 'id TEXT COLLATE "C" PRIMARY KEY, status TEXT COLLATE "C", amount NUMERIC(12,2)'
         variants = {
             "baseline": baseline,
@@ -120,13 +124,13 @@ try:
         for name, columns in variants.items():
             admin.execute("DROP TABLE IF EXISTS native_schema.orders")
             admin.execute("CREATE TABLE native_schema.orders (" + columns + ")" + (" INHERITS (native_schema.parent)" if name == "inheritance" else ""))
-            admin.execute("GRANT SELECT ON native_schema.orders TO erik")
+            admin.execute(f"GRANT SELECT ON native_schema.orders TO {LOGIN}")
             native_oid = admin.execute("SELECT 'native_schema.orders'::regclass::oid").fetchone()[0]
             assert native_oid not in native_ids
             native_ids.add(native_oid)
             oracle = admin.execute("SELECT a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attgenerated,a.attidentity,pg_get_expr(d.adbin,d.adrelid),n.nspname,c.collname FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum LEFT JOIN pg_collation c ON c.oid=a.attcollation LEFT JOIN pg_namespace n ON n.oid=c.collnamespace WHERE a.attrelid='native_schema.orders'::regclass AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum").fetchall()
             assert admin.execute("SELECT count(*) FROM native_schema.orders").fetchone()[0] == 0
-            with psycopg.connect(dsn + " user=erik") as connection:
+            with psycopg.connect(dsn + f" user={LOGIN}") as connection:
                 observed = ObservedConnection(connection, artifact["dbapiSql"])
                 target = PostgresTarget(observed, PostgresConfiguration(
                     "native_schema", binding_digest(artifact["binding"]),

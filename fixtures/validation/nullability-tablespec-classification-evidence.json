@@ -9,8 +9,8 @@
     "bun run build",
     "bun test ./tests/core-ideals/nullability-tablespec.test.ts ./tests/core-ideals/field-tablespec.test.ts ./tests/core/nullability-ideals.test.ts ./tests/core/nullability-authoring.test.ts ./tests/core/nullability-transition.test.ts",
     "bun scripts/core-ideals/nullability-tablespec-corpus.ts",
-    "/home/erik/Projects/tablespec/.venv/bin/python scripts/core-ideals/nullability-tablespec-classification-oracle.py",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/nullability-tablespec-classification-browser.ts"
+    "/home/user/Projects/tablespec/.venv/bin/python scripts/core-ideals/nullability-tablespec-classification-oracle.py",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/nullability-tablespec-classification-browser.ts"
   ],
   "results": {
     "tests": 25,
@@ -58,7 +58,7 @@
     "fixtures/validation/nullability-tablespec-classification-native.json": "4311389c103b2938c50260936b9d2b8bee8815cd8e7a330c427c6d3e4c1c28f9",
     "fixtures/validation/nullability-tablespec-classification-tests.log": "42b24713f1258b88f8a63567177ddda14317e7028dbec6497a8f063a61777e98",
     "fixtures/validation/nullability-tablespec-classification.json": "0ea253630dc06294eba8339a6a4bf6a5e003092fc9628bce0e6cf9d59c2a631e",
-    "fixtures/validation/nullability-tablespec-prior-field-gate.log": "c26788d15b55ad48c642ff3fee6769289517e4f1f08d4d066bd6eda5f9c86da2",
+    "fixtures/validation/nullability-tablespec-prior-field-gate.log": "7fbf0ffed5f81473fe2400f00a1f46ff27576f5dfd8327f5ec94e2e4469c1078",
     "scripts/core-ideals/nullability-tablespec-cases.ts": "20c1955abb3157a9593be8d1b871f7886f236df2652867d04fd79ac3ec59eaf7",
     "scripts/core-ideals/nullability-tablespec-classification-browser.ts": "cedba5e53f3d057c75792e4e9232300036a97e118663a161ab067251b85ebb82",
     "scripts/core-ideals/nullability-tablespec-classification-oracle.py": "432428e2be1024e48f8a0ff61ff43a1b815976e0e3b2df0893ddafd42e62a2ad",

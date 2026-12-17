@@ -102,7 +102,7 @@
       }
     ],
     "fingerprints": 519,
-    "refreshSha256": "50b6b0c45d001e60a1e822a4b4c816c32487c34606394913eb448489880aae9b",
+    "refreshSha256": "85f1e1ff076860b1a6f58f8f0ec85c526481ed34b1956085155cbb547bcbb9bf",
     "idealAdmitted": false,
     "nativeEquivalence": false
   },
@@ -218,6 +218,6 @@
     "tests/core-ideals/key-evidence.test.ts": "4bcd562cd5269d29c425931eb6680a1d67c33c9490b21574176d03dc6efca0f7",
     "tests/core-ideals/key-authored-roundtrips.test.ts": "284cbc3514bc78b57ac59f6cc5325498e1259c4be1feb0713fafa5eb771356bc",
     "tests/core-ideals/key-native-roundtrips.test.ts": "1d292d7cd9f9f9716b12851b4bfaecd55bda0414350d5e57ed35fb858962499a",
-    "fixtures/validation/key-gate-refresh-evidence.json": "50b6b0c45d001e60a1e822a4b4c816c32487c34606394913eb448489880aae9b"
+    "fixtures/validation/key-gate-refresh-evidence.json": "85f1e1ff076860b1a6f58f8f0ec85c526481ed34b1956085155cbb547bcbb9bf"
   }
 }

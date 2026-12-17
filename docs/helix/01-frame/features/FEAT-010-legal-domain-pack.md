@@ -73,7 +73,7 @@ Uncalibrated staffing/rates and unreviewed legal clauses must not be described a
 
 ## Dependencies
 
-[FEAT-009](FEAT-009-domain-pack-catalog.md) owns shared catalog behavior. CONTRACT-052 supplies the shared draft manifest/schema-tooling surface; the integrated `umf.domain-pack` and `umf.dataset-source` 1.0.0 interfaces are reused; domain-specific extensions require separate design before build. Core/native schemas and independent bindings remain separately versioned. Source candidates: [Existing legal example](/Users/erik/Projects/tablespec/examples/legal/README.md).
+[FEAT-009](FEAT-009-domain-pack-catalog.md) owns shared catalog behavior. CONTRACT-052 supplies the shared draft manifest/schema-tooling surface; the integrated `umf.domain-pack` and `umf.dataset-source` 1.0.0 interfaces are reused; domain-specific extensions require separate design before build. Core/native schemas and independent bindings remain separately versioned. Source candidates: [Existing legal example](/Users/user/Projects/tablespec/examples/legal/README.md).
 
 ## Open Questions
 

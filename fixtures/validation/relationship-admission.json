@@ -6,7 +6,7 @@
   "historicalQualification": "PARTIALLY_REVALIDATED",
   "qualification": {
     "path": "fixtures/validation/relationship-gate-refresh.json",
-    "sha256": "d542c59b348c5665c6a021b2a899baa519ad499ba5a64d708fdb8148081faf7d",
+    "sha256": "02882d2a2682f22edc2b743c5051332edaaec301ee08671df67d17e745d5bee7",
     "versions": {
       "postgresql": 170004,
       "sqlserver": "16.0.4295.3",

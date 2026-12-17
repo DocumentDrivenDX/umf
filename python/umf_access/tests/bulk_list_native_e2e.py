@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
+import getpass
 import json
 import os
 import shutil
@@ -28,6 +29,9 @@ from umf_access.protocols import (
     ActionRefused,
 )
 
+# The peer-authenticated role must be the operating-system account that runs this script.
+LOGIN = getpass.getuser()
+
 pg = Path(os.environ["UMF_BULK_LIST_OUTPUT"])
 pg.mkdir(parents=True, exist_ok=False)
 (pg / "socket").mkdir()
@@ -51,7 +55,7 @@ try:
         bin / "initdb", "-D", pg / "data", "-U", "sdk_test", "-A", "trust", "--no-sync"
     )
     (pg / "data/pg_hba.conf").write_text(
-        "local all erik peer\nlocal all sdk_test trust\nlocal all deploy_actor trust\nlocal all all reject\n"
+        f"local all {LOGIN} peer\nlocal all sdk_test trust\nlocal all deploy_actor trust\nlocal all all reject\n"
     )
     command(
         bin / "pg_ctl",
@@ -68,10 +72,10 @@ try:
     base = f"host={pg / 'socket'} port=55503 dbname=postgres"
     admin = psycopg.connect(base + " user=sdk_test", autocommit=True)
     admin.execute(
-        "CREATE ROLE erik LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+        f"CREATE ROLE {LOGIN} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
     )
     admin.execute("CREATE ROLE native_approver NOLOGIN")
-    admin.execute("GRANT native_approver TO erik")
+    admin.execute(f"GRANT native_approver TO {LOGIN}")
     admin.execute(
         "CREATE ROLE deploy_actor LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
     )
@@ -82,8 +86,8 @@ try:
         'CREATE TABLE native_app.orders (id text COLLATE "C" PRIMARY KEY,status text COLLATE "C" NOT NULL)'
     )
     admin.execute("INSERT INTO native_app.orders VALUES ('o-1','draft')")
-    admin.execute("GRANT USAGE ON SCHEMA native_app TO erik")
-    admin.execute("GRANT SELECT,INSERT,UPDATE,DELETE ON native_app.orders TO erik")
+    admin.execute(f"GRANT USAGE ON SCHEMA native_app TO {LOGIN}")
+    admin.execute(f"GRANT SELECT,INSERT,UPDATE,DELETE ON native_app.orders TO {LOGIN}")
     scope = admin.execute(
         "SELECT system_identifier::text,(SELECT oid::text FROM pg_database WHERE datname=current_database()),pg_postmaster_start_time()::text FROM pg_control_system()"
     ).fetchone()
@@ -100,10 +104,10 @@ try:
         "CREATE FUNCTION native_app.sdk_scope() RETURNS TABLE(system_id text,database_oid text,epoch text) LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$ SELECT system_identifier::text,(SELECT oid::text FROM pg_database WHERE datname=current_database()),pg_postmaster_start_time()::text FROM pg_control_system() $$"
     )
     admin.execute("REVOKE ALL ON FUNCTION native_app.sdk_scope() FROM PUBLIC")
-    admin.execute("GRANT EXECUTE ON FUNCTION native_app.sdk_scope() TO erik")
+    admin.execute(f"GRANT EXECUTE ON FUNCTION native_app.sdk_scope() TO {LOGIN}")
     admin.execute("GRANT USAGE ON SCHEMA native_app TO deploy_actor")
     admin.execute(
-        "CREATE FUNCTION native_app.revoke_approver() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$ BEGIN PERFORM pg_advisory_xact_lock(8117003); REVOKE native_approver FROM erik; END $$"
+        f"CREATE FUNCTION native_app.revoke_approver() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$ BEGIN PERFORM pg_advisory_xact_lock(8117003); REVOKE native_approver FROM {LOGIN}; END $$"
     )
     admin.execute("REVOKE ALL ON FUNCTION native_app.revoke_approver() FROM PUBLIC")
     admin.execute(
@@ -271,7 +275,7 @@ try:
             roles = conn.execute(
                 "SELECT session_user::text,current_user::text,rolsuper,rolcreaterole,rolbypassrls FROM pg_roles WHERE rolname=session_user"
             ).fetchone()
-            assert roles == ("erik", "erik", False, False, False)
+            assert roles == (LOGIN, LOGIN, False, False, False)
             shape = conn.execute(
                 "SELECT relkind,relhasrules,relhastriggers,relowner=(SELECT oid FROM pg_roles WHERE rolname=session_user) FROM pg_class WHERE oid='native_app.orders'::regclass"
             ).fetchone()
@@ -296,7 +300,7 @@ try:
                 raise ActionRefused("NATIVE_SHAPE")
             observed = conn.execute("SELECT * FROM native_app.sdk_scope()").fetchone()
             assert observed == (scope[0], scope[1], epoch)
-            return NativeScope(store, epoch, "erik", "erik", self)
+            return NativeScope(store, epoch, LOGIN, LOGIN, self)
 
         def reconnect(self, conn, original, *, deadline):
             result = self.admit(conn, program.checked(), deadline=deadline)
@@ -306,7 +310,7 @@ try:
         def quarantine(self, conn, original):
             conn.close()
 
-    conn = psycopg.connect(base + " user=erik", **({"options": "-c search_path=pg_catalog,native_app,pg_temp"} if unqualified else {}))
+    conn = psycopg.connect(base + f" user={LOGIN}", **({"options": "-c search_path=pg_catalog,native_app,pg_temp"} if unqualified else {}))
     from pydantic import ValidationError
     from umf_access.postgres_bulk import PostgresBulkTarget
     from umf_access.protocols import ActionDenied
@@ -405,7 +409,7 @@ try:
     )
 
     before = rows()
-    admin.execute("REVOKE native_approver FROM erik")
+    admin.execute(f"REVOKE native_approver FROM {LOGIN}")
     try:
         queries.set_selected(
             target, ids=["o-1", "o-2"], before="all", after="not-written"
@@ -415,7 +419,7 @@ try:
     else:
         raise AssertionError("revoked actual native role permitted bulk list mutation")
     assert rows() == before and conn.info.transaction_status == 0
-    admin.execute("GRANT native_approver TO erik")
+    admin.execute(f"GRANT native_approver TO {LOGIN}")
     restored = queries.set_selected(
         target, ids=["o-2", "o-3"], before="all", after="restored"
     ).execute()
@@ -457,7 +461,7 @@ try:
 
         admin.execute("CREATE FUNCTION native_app.inject_schema_fault() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$ BEGIN ALTER TABLE native_app.orders ALTER COLUMN status SET DEFAULT 'injected'; END $$")
         admin.execute("REVOKE ALL ON FUNCTION native_app.inject_schema_fault() FROM PUBLIC")
-        admin.execute("GRANT EXECUTE ON FUNCTION native_app.inject_schema_fault() TO erik")
+        admin.execute(f"GRANT EXECUTE ON FUNCTION native_app.inject_schema_fault() TO {LOGIN}")
         update = program.checked()["effects"][0]["statement"]
         original_update_sql, _ = parameter_style(update["sql"], len(update["parameters"]))
 
@@ -518,8 +522,8 @@ try:
         admin.execute("CREATE SCHEMA shadow_app")
         admin.execute('CREATE TABLE shadow_app.orders (id TEXT COLLATE "C" PRIMARY KEY,status TEXT COLLATE "C" NOT NULL)')
         admin.execute("INSERT INTO shadow_app.orders VALUES ('o-1','shadow')")
-        admin.execute("GRANT USAGE ON SCHEMA shadow_app TO erik")
-        admin.execute("GRANT SELECT,UPDATE ON shadow_app.orders TO erik")
+        admin.execute(f"GRANT USAGE ON SCHEMA shadow_app TO {LOGIN}")
+        admin.execute(f"GRANT SELECT,UPDATE ON shadow_app.orders TO {LOGIN}")
         # The caller supplies neutral resolution before the original early
         # locks. A different initial relation cannot be silently retargeted by
         # the later host context callback: original held-OID guards must refuse.
@@ -530,7 +534,7 @@ try:
                 self.sql.append(sql)
                 return self.connection.execute(sql, *args, **kwargs)
         before = rows()
-        with psycopg.connect(base + " user=erik", options="-c search_path=pg_catalog,shadow_app,pg_temp") as wrong:
+        with psycopg.connect(base + f" user={LOGIN}", options="-c search_path=pg_catalog,shadow_app,pg_temp") as wrong:
             probe = InitialContextProbe(wrong)
             wrong_target = PostgresBulkTarget(probe, target.configuration, admission)
             wrong_plan = queries.set_selected(wrong_target, ids=["o-1"], before="shadow", after="forbidden")

@@ -32,11 +32,11 @@
     "scripts/core-ideals/field-tablespec-projection-browser.ts"
   ],
   [
-    "/home/erik/Projects/tablespec/.venv/bin/python",
+    "/home/user/Projects/tablespec/.venv/bin/python",
     "scripts/core-ideals/field-tablespec-oracle.py"
   ],
   [
-    "/home/erik/Projects/tablespec/.venv/bin/python",
+    "/home/user/Projects/tablespec/.venv/bin/python",
     "scripts/core-ideals/field-tablespec-projection-oracle.py"
   ],
   [
@@ -160,7 +160,7 @@
     "scripts/core-ideals/nullability-tablespec-corpus.ts"
   ],
   [
-    "/home/erik/Projects/tablespec/.venv/bin/python",
+    "/home/user/Projects/tablespec/.venv/bin/python",
     "scripts/core-ideals/nullability-tablespec-classification-oracle.py"
   ],
   [
@@ -172,7 +172,7 @@
     "scripts/core-ideals/nullability-tablespec-projection-corpus.ts"
   ],
   [
-    "/home/erik/Projects/tablespec/.venv/bin/python",
+    "/home/user/Projects/tablespec/.venv/bin/python",
     "scripts/core-ideals/nullability-tablespec-projection-oracle.py"
   ],
   [
@@ -180,7 +180,7 @@
     "scripts/core-ideals/nullability-tablespec-projection-browser.ts"
   ],
   [
-    "/home/erik/Projects/tablespec/.venv/bin/python",
+    "/home/user/Projects/tablespec/.venv/bin/python",
     "scripts/core-ideals/nullability-tablespec-execution-oracle.py"
   ],
   [

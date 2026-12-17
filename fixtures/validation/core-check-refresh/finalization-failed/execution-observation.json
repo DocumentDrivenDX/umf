@@ -30,7 +30,7 @@
       "log": "/private/tmp/umf-integrated-qualification-5c0b99e5-native.log",
       "logSha256": "f7d60c5f272deb3b996b0af891aeea247975cf89a45fad35f2d5b72447ae6a19",
       "generatedReports": {
-        "fixtures/validation/core-check-refresh/native-browser.json": "1c1836404c560ca0557d661df3bac92e3705c16a76f3e17d7533ab64b06b2249"
+        "fixtures/validation/core-check-refresh/native-browser.json": "154da1fa387818f581eb453126b35b4abff55b3b970dbb4d0145aef311757135"
       }
     },
     {

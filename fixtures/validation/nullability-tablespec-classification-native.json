@@ -5554,7 +5554,7 @@
   "sha256": {
     "fixtures/validation/nullability-tablespec-classification.json": "0ea253630dc06294eba8339a6a4bf6a5e003092fc9628bce0e6cf9d59c2a631e",
     "scripts/core-ideals/nullability-tablespec-classification-oracle.py": "432428e2be1024e48f8a0ff61ff43a1b815976e0e3b2df0893ddafd42e62a2ad",
-    "native/tablespec/sources.json": "be76ee57d9c1a2bd69a14d4a6ffea250509904d7187a19c6f20d4f3741cabd64"
+    "native/tablespec/sources.json": "fc3a09beccb23df3bb34e67b70a76d17abc25d07092b4e3daeaf83ff2635dadf"
   },
   "normalizedFingerprintAliases": {
     "scripts/core-ideals/nullability-tablespec-classification-oracle.py": [

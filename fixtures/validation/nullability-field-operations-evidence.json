@@ -7,7 +7,7 @@
     "bun run typecheck",
     "bun run test:schemas",
     "bun run build",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/nullability-field-operations-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/nullability-field-operations-browser.ts"
   ],
   "results": {
     "focused": {
@@ -55,7 +55,7 @@
     "scripts/core-ideals/nullability-field-operations-cases.ts": "67eb89901d385d3704e33878d888fbd4f84180872d3d684ed711c1aa830da7eb",
     "scripts/core-ideals/nullability-field-operations-browser.ts": "e1a42bab7009aef0603b834905059f145efe5c167e5dd728302976f69950ab19",
     "tests/core-ideals/nullability-field-operations.test.ts": "ea9bf7729be73885a0632fa2300a9389ed02aebf3e34d55b3b5fd4aba7d8cbec",
-    "fixtures/validation/nullability-field-operations-tests.log": "8629a5d3652f4b16ebc987b413f2f8e13987309ef4308fef959e8f2ffa79b93e",
+    "fixtures/validation/nullability-field-operations-tests.log": "7728fdc04d42f4152e1bdd461d0df8d1124ed55b6539f52443356559b7d5a525",
     "fixtures/validation/nullability-field-operations-targeted-tests.log": "785fab7a138c54e7d398d162eee75dda5b3d70015b93e53a8a13dd725011bb99",
     "fixtures/validation/nullability-field-operations-browser.json": "fef1cb818a3fbb187b7f34c86899d87cb83e1c55d2f3e5a8e3ed9951ebd0759a"
   }

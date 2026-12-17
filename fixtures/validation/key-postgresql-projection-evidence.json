@@ -63,8 +63,8 @@
     "bun run build:postgresql",
     "bun run test:schemas",
     "bun scripts/core-ideals/key-postgresql-oracle.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/key-postgresql-browser.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/key-postgresql-catalog-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/key-postgresql-browser.ts",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/key-postgresql-catalog-browser.ts"
   ],
   "schemas": 297,
   "extensionPackages": 50,

@@ -8,7 +8,7 @@
 {"step":7,"total":17,"key":"sqlserver","command":["/opt/homebrew/Cellar/bun/1.4.3/bin/bun","scripts/uuid/sql-model-oracle.ts","sqlserver"]}
 {"step":8,"total":17,"key":"artifacts","command":["/opt/homebrew/Cellar/bun/1.4.3/bin/bun","scripts/uuid/file-model-artifacts.ts"]}
 {"step":9,"total":17,"key":"files","command":["/tmp/umf-uuid-native-env/bin/python","scripts/uuid/file-model-oracle.py"]}
-{"step":10,"total":17,"key":"tablespec","command":["/Users/erik/Projects/tablespec/.venv/bin/python","scripts/uuid/tablespec-model-oracle.py"]}
+{"step":10,"total":17,"key":"tablespec","command":["/Users/user/Projects/tablespec/.venv/bin/python","scripts/uuid/tablespec-model-oracle.py"]}
 {"step":11,"total":17,"key":"nativeAdapters","command":["/opt/homebrew/Cellar/bun/1.4.3/bin/bun","scripts/uuid/native-adapter-roundtrips.ts"]}
 {"step":12,"total":17,"key":"returned","command":["/opt/homebrew/Cellar/bun/1.4.3/bin/bun","scripts/uuid/verify-returned.ts"]}
 {"step":13,"total":17,"key":"browser","command":["/opt/homebrew/Cellar/bun/1.4.3/bin/bun","scripts/uuid/model-browser.ts"]}

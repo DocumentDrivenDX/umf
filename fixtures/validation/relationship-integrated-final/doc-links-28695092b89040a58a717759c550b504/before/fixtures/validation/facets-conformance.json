@@ -21,27 +21,27 @@
     "records": [
       {
         "path": "fixtures/validation/facet-core-acceptance-evidence.json",
-        "sha256": "387df811eb6fd18fb1b83ce58bbbef8b962bfabf21c0223d66cd5601fd1449dc"
+        "sha256": "f2b872cea5e1c62b10921c10f0527d23baf739844fd113a6df7fecb47c6bd700"
       },
       {
         "path": "fixtures/validation/tablespec-facets-acceptance-evidence.json",
-        "sha256": "b09e2cb461cc8d8a5e91dd882f8545d236e3e01cc77faecacd6bcba95df2192d"
+        "sha256": "8d5dab557273384800bc936f002614dc286b0b958f16f51de0742cbd198dfbb7"
       },
       {
         "path": "fixtures/validation/postgresql-facets-acceptance-evidence.json",
-        "sha256": "26cf54aff962335526d16cc00c6d055673eb1722f8dc8be7bc7e2b245c70e448"
+        "sha256": "f51e053ee5c76b89387cb28acc03d762730e6e273c20200a49acc3ad146984e2"
       },
       {
         "path": "fixtures/validation/sqlserver-facets-acceptance-evidence.json",
-        "sha256": "e8393f61b71cdc385fa742334e194ef73e7963aa5c71ecf78791c4d9d84942da"
+        "sha256": "584722c41a070ae2f3447b0c92875155695e88b4e3a8591f3dae03f1d9eaca7a"
       },
       {
         "path": "fixtures/validation/avro-facets-acceptance-evidence.json",
-        "sha256": "21148141ede83d52ea13145384c4d63ddfee4cbef794f5988c03fa4e6b1e6071"
+        "sha256": "d11382d98071c896d0c43ea06c60cd9cfb44270267ed7a0d66cef25426202854"
       },
       {
         "path": "fixtures/validation/parquet-facets-acceptance-evidence.json",
-        "sha256": "d92a62f1a09a691ed1874875f84b135dbbba08e324f47c585f12d0003c4fd5b0"
+        "sha256": "7d90d8a98ae318b7bfca6f32ccd21f1bc074860d4eb08b01e0621727774fcabd"
       }
     ],
     "fingerprints": 20007,
@@ -160,18 +160,18 @@
     "scripts/core-ideals/facets-avro-projection-cases.ts": "2050e1ad1f5bef37f4552fd5f3cc2d0bc3ae317b766f6aadea748938e59ee85a",
     "src/core-ideals/facets-avro-projection.ts": "3d46081a77d4c0f22ba284fca09ce0a90c7eab955b4d49a7ccc352ca83c975a8",
     "spec/core/facets-avro-projection.schema.json": "3032f6daf14e6f80f352126f55a03278353a4bf38511038126f3e5615e3ca3f4",
-    "fixtures/validation/facet-core-acceptance-evidence.json": "387df811eb6fd18fb1b83ce58bbbef8b962bfabf21c0223d66cd5601fd1449dc",
-    "fixtures/validation/tablespec-facets-acceptance-evidence.json": "b09e2cb461cc8d8a5e91dd882f8545d236e3e01cc77faecacd6bcba95df2192d",
-    "fixtures/validation/postgresql-facets-acceptance-evidence.json": "26cf54aff962335526d16cc00c6d055673eb1722f8dc8be7bc7e2b245c70e448",
-    "fixtures/validation/sqlserver-facets-acceptance-evidence.json": "e8393f61b71cdc385fa742334e194ef73e7963aa5c71ecf78791c4d9d84942da",
-    "fixtures/validation/avro-facets-acceptance-evidence.json": "21148141ede83d52ea13145384c4d63ddfee4cbef794f5988c03fa4e6b1e6071",
-    "fixtures/validation/parquet-facets-acceptance-evidence.json": "d92a62f1a09a691ed1874875f84b135dbbba08e324f47c585f12d0003c4fd5b0",
+    "fixtures/validation/facet-core-acceptance-evidence.json": "f2b872cea5e1c62b10921c10f0527d23baf739844fd113a6df7fecb47c6bd700",
+    "fixtures/validation/tablespec-facets-acceptance-evidence.json": "8d5dab557273384800bc936f002614dc286b0b958f16f51de0742cbd198dfbb7",
+    "fixtures/validation/postgresql-facets-acceptance-evidence.json": "f51e053ee5c76b89387cb28acc03d762730e6e273c20200a49acc3ad146984e2",
+    "fixtures/validation/sqlserver-facets-acceptance-evidence.json": "584722c41a070ae2f3447b0c92875155695e88b4e3a8591f3dae03f1d9eaca7a",
+    "fixtures/validation/avro-facets-acceptance-evidence.json": "d11382d98071c896d0c43ea06c60cd9cfb44270267ed7a0d66cef25426202854",
+    "fixtures/validation/parquet-facets-acceptance-evidence.json": "7d90d8a98ae318b7bfca6f32ccd21f1bc074860d4eb08b01e0621727774fcabd",
     "fixtures/validation/field-gate-refresh-evidence.json": "3f6f6378c27f5c565f8b7719e25717a0b4205c2176988e6489300aea0c86d9ab"
   },
   "testOnlyQualification": {
     "ledger": "fixtures/validation/relationship-gate-test-only-qualification.json",
     "baselinePath": "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/facets-conformance.json",
-    "baselineSha256": "963d92bdc8f0561fe9935a7ed1feac9cd8e65845cb6d585accb3a8e0e073c0fa",
+    "baselineSha256": "c3289373d167324e750b85237e34a8f194a96a0b6371fcb52fc3b5e8251ab5cc",
     "scope": "Evidence hash closure only; semantic results and original execution logs retained"
   }
 }

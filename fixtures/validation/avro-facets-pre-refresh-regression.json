@@ -23,7 +23,7 @@
   "requiredResolution": "Rebuild and rerun qualified native/browser evidence, publish verified current records, then rerun all three conformance commands and tests. Do not treat this log as passing.",
   "log": "fixtures/validation/avro-facets-compatibility-tests.log",
   "sha256": {
-    "fixtures/validation/avro-facets-compatibility-tests.log": "a1c5e61b296cc4fb7e76596608e861bef8260b0703efbd5b4380ad7f00f0d256"
+    "fixtures/validation/avro-facets-compatibility-tests.log": "46647367b2fedea55e8f11e4320b3d40c7ae0040057d9d79918f702143535809"
   },
   "bindingAccepted": false,
   "nativeEquivalence": false

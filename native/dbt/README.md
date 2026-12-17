@@ -9,7 +9,7 @@ uv pip install --python .cache/dbt-venv/bin/python -r native/dbt/oracle-requirem
 .cache/dbt-venv/bin/python scripts/dbt-fixtures.py
 bun scripts/dbt-roundtrip.ts
 .cache/dbt-venv/bin/python scripts/dbt-oracle.py
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/dbt-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/dbt-browser.ts
 ```
 
 Use the local Chromium executable path when it differs. The fixture script disables anonymous
@@ -30,7 +30,7 @@ metadata and an executing signed-adjustment unit test:
 .cache/dbt-venv/bin/python scripts/dbt-fixtures.py --rich
 bun scripts/dbt-rich-roundtrip.ts
 .cache/dbt-venv/bin/python scripts/dbt-rich-oracle.py
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/dbt-rich-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/dbt-rich-browser.ts
 ```
 
 The build has six successes, five passing tests and two no-ops (exposure and saved query).
@@ -43,7 +43,7 @@ Dependency evidence uses dbt's own Manifest map builders:
 ```sh
 bun scripts/dbt-graph.ts
 .cache/dbt-venv/bin/python scripts/dbt-graph-oracle.py
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/dbt-graph-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/dbt-graph-browser.ts
 ```
 
 The report distinguishes resource and macro edges, retains duplicate occurrences and reports
@@ -55,7 +55,7 @@ Context selection evidence follows the graph generation:
 ```sh
 bun scripts/dbt-selection.ts
 .cache/dbt-venv/bin/python scripts/dbt-selection-oracle.py
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/dbt-selection-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/dbt-selection-browser.ts
 ```
 
 NetworkX 3.6.1 uses native dbt maps for independent reachability checks. UMF node/depth limits
@@ -71,7 +71,7 @@ build and docs-generation processes see the same local relations:
 .cache/dbt-venv/bin/python scripts/dbt-failure-fixtures.py
 bun scripts/dbt-artifact-roundtrip.ts
 .cache/dbt-venv/bin/python scripts/dbt-artifact-oracle.py
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/dbt-artifact-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/dbt-artifact-browser.ts
 ```
 
 The original fixture databases remain unchanged. The catalog's observed DOUBLE total_amount
@@ -85,7 +85,7 @@ Freshness fixtures deliberately include stale and broken queries. The generator 
 .cache/dbt-venv/bin/python scripts/dbt-freshness-fixtures.py
 bun scripts/dbt-freshness-roundtrip.ts
 .cache/dbt-venv/bin/python scripts/dbt-freshness-oracle.py
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/dbt-freshness-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/dbt-freshness-browser.ts
 ```
 
 The generator expects runner success=false and asserts four native outcomes. dbt 1.10.0 emits
@@ -115,7 +115,7 @@ bun scripts/dbt-semantic-schema.ts
 .cache/dbt-venv/bin/python scripts/dbt-semantic-fixtures.py
 bun scripts/dbt-semantic-roundtrip.ts
 .cache/dbt-venv/bin/python scripts/dbt-semantic-oracle.py
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/dbt-semantic-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/dbt-semantic-browser.ts
 ```
 
 The collector parses rich-project into a separate target without SQL execution. Native parser
@@ -131,7 +131,7 @@ parameter candidates:
 .cache/dbt-venv/bin/python scripts/dbt-semantic-fixtures.py --metrics
 bun scripts/dbt-semantic-metrics.ts
 .cache/dbt-venv/bin/python scripts/dbt-semantic-metrics-oracle.py
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/dbt-semantic-metrics-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/dbt-semantic-metrics-browser.ts
 ```
 
 The project parse must succeed. Subsequent candidates deliberately include three semantic-rule
@@ -144,7 +144,7 @@ The semantic field audit covers every pinned native model field with a finite bo
 ```sh
 .cache/dbt-venv/bin/python scripts/dbt-semantic-field-oracle.py
 bun test tests/dbt/semantic-fields.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/dbt-semantic-fields-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/dbt-semantic-fields-browser.ts
 ```
 
 The report distinguishes input shapes, native coercion/serialization and direct native field-call

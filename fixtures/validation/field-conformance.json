@@ -70,19 +70,19 @@
     "records": [
       {
         "path": "fixtures/validation/field-core-acceptance-evidence.json",
-        "sha256": "53f23d81ccb088c3ae3d69cf0cfeed9b590c790d642c420f348f4e01716ca9a3"
+        "sha256": "648762c96a8a55a81b7d3e9ff4924bd5ed480c82d9790227e118cfea4800fd1a"
       },
       {
         "path": "fixtures/validation/field-tablespec-acceptance-evidence.json",
-        "sha256": "76a688f114cf28bfce3dbec2b15c9067bfbf32dc0c86ee0c8c3603bb56c3a0a7"
+        "sha256": "6c26714b9a6c067f14d73f0f22a80c7f1f192fd872e48e777abfd9b5df19ca0a"
       },
       {
         "path": "fixtures/validation/field-postgresql-acceptance-evidence.json",
-        "sha256": "0e337843285f704f0c9a58edb8c09e6c440c5a5298e9a55db04e03bdd030f08d"
+        "sha256": "f0f5a554d4b9b7fddffd2959763b9267bbe479479f909a9e2136a9bf4bc59250"
       },
       {
         "path": "fixtures/validation/remaining-field-bindings-acceptance-evidence.json",
-        "sha256": "13586982d59706de760096c53971ad44d772f51e7267d2d9c1dd6bf2bc3d7bad"
+        "sha256": "14b840e3b48940b01c6c8173e671d7ec8c35bedf27d84ccfd398234949bc04c8"
       }
     ],
     "fingerprints": 9228,

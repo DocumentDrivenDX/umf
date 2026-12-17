@@ -29,7 +29,7 @@
     "bun run typecheck",
     "bun run build",
     "bun run test:schemas",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-field-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-field-browser.ts"
   ],
   "sha256": {
     "src/model/field-transition.ts": "41d11a22ccb68365e5cbe6f28b938cb328fb52690538e90d77ab9e3e0194e21d",

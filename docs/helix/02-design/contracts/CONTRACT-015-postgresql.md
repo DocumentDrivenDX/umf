@@ -273,7 +273,7 @@ tests, not in-place data migrations or general catalog-edit-to-DDL synchronizati
 Reproduce with `bun scripts/postgresql-ddl-edits.ts`,
 `bun scripts/postgresql-ddl-edits-oracle.ts`,
 `bun test tests/postgresql/ddl-edits.test.ts`, `bun run build:postgresql`, and
-`UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/postgresql-ddl-edits-browser.ts`.
+`UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/postgresql-ddl-edits-browser.ts`.
 The fixtures/postgresql/edits directory contains source/expected/candidate SQL, exact
 replacement paths, original/candidate documents, four fresh captures and fingerprinted
 native results. Chromium replays all six edits with the pinned WASM parser, matches two

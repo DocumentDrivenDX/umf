@@ -1,25 +1,25 @@
-{"testProcess":"tests/binding-uuid.test.ts","command":["/private/tmp/claude-501/-Users-erik-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/binding-uuid.test.ts"]}
+{"testProcess":"tests/binding-uuid.test.ts","command":["/private/tmp/claude-501/-Users-user-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/binding-uuid.test.ts"]}
 bun test v1.4.2 (744846f84)
 {"testProcess":"tests/binding-uuid.test.ts","exitCode":0,"pass":5,"fail":0,"assertions":62,"completeSummary":true,"logSha256":"f98a67f6ca00857e65510f9073dc3538a1e0da911e05b61128b030f948fb2968"}
-{"testProcess":"tests/bit128.test.ts","command":["/private/tmp/claude-501/-Users-erik-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/bit128.test.ts"]}
+{"testProcess":"tests/bit128.test.ts","command":["/private/tmp/claude-501/-Users-user-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/bit128.test.ts"]}
 bun test v1.4.2 (744846f84)
 {"testProcess":"tests/bit128.test.ts","exitCode":0,"pass":3,"fail":0,"assertions":4702,"completeSummary":true,"logSha256":"e05c1820c9b5fc90cb68b0e7b015956a959ef09ad9d241352910cc0b6bc3772c"}
-{"testProcess":"tests/core-uuid-key.test.ts","command":["/private/tmp/claude-501/-Users-erik-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/core-uuid-key.test.ts"]}
+{"testProcess":"tests/core-uuid-key.test.ts","command":["/private/tmp/claude-501/-Users-user-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/core-uuid-key.test.ts"]}
 bun test v1.4.2 (744846f84)
 {"testProcess":"tests/core-uuid-key.test.ts","exitCode":0,"pass":1,"fail":0,"assertions":397,"completeSummary":true,"logSha256":"81ca6a2d4fd851481353bd1dab92b39379558747bcb1ac7e8b8acc49410db047"}
-{"testProcess":"tests/core-uuid.test.ts","command":["/private/tmp/claude-501/-Users-erik-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/core-uuid.test.ts"]}
+{"testProcess":"tests/core-uuid.test.ts","command":["/private/tmp/claude-501/-Users-user-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/core-uuid.test.ts"]}
 bun test v1.4.2 (744846f84)
 {"testProcess":"tests/core-uuid.test.ts","exitCode":0,"pass":5,"fail":0,"assertions":47,"completeSummary":true,"logSha256":"95a320db002e3e4f6736200380e44b1ac33a7ea5c6db82f16874d3b2f9b8e672"}
-{"testProcess":"tests/uuid-file-model.test.ts","command":["/private/tmp/claude-501/-Users-erik-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/uuid-file-model.test.ts"]}
+{"testProcess":"tests/uuid-file-model.test.ts","command":["/private/tmp/claude-501/-Users-user-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/uuid-file-model.test.ts"]}
 bun test v1.4.2 (744846f84)
 {"testProcess":"tests/uuid-file-model.test.ts","exitCode":0,"pass":5,"fail":0,"assertions":81,"completeSummary":true,"logSha256":"be0d17c3249f12839a3451ca86018de697bff4df0cea07ccf7248772e536eb78"}
-{"testProcess":"tests/uuid-model.test.ts","command":["/private/tmp/claude-501/-Users-erik-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/uuid-model.test.ts"]}
+{"testProcess":"tests/uuid-model.test.ts","command":["/private/tmp/claude-501/-Users-user-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/uuid-model.test.ts"]}
 bun test v1.4.2 (744846f84)
 {"testProcess":"tests/uuid-model.test.ts","exitCode":0,"pass":6,"fail":0,"assertions":90,"completeSummary":true,"logSha256":"e961961bb7b1ce8a95659dab2736b0e739db31b03d63a283a0ea2d6f240de6e9"}
-{"testProcess":"tests/uuid-native-projection.test.ts","command":["/private/tmp/claude-501/-Users-erik-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/uuid-native-projection.test.ts"]}
+{"testProcess":"tests/uuid-native-projection.test.ts","command":["/private/tmp/claude-501/-Users-user-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/uuid-native-projection.test.ts"]}
 bun test v1.4.2 (744846f84)
 {"testProcess":"tests/uuid-native-projection.test.ts","exitCode":0,"pass":8,"fail":0,"assertions":61,"completeSummary":true,"logSha256":"b88933e7ec159b2f46d45ab0b5dd6314ab5c7d27ad3c7806d3d317b2f08916cf"}
-{"testProcess":"tests/uuid.test.ts","command":["/private/tmp/claude-501/-Users-erik-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/uuid.test.ts"]}
+{"testProcess":"tests/uuid.test.ts","command":["/private/tmp/claude-501/-Users-user-Projects-hohfeld--claude-worktrees-helix-bootstrap-setup-f77e53/2ceb1cef-019c-4f51-98fb-7d3b8a77c49e/scratchpad/bun142/bun-darwin-aarch64/bun","test","--timeout","30000","./tests/uuid.test.ts"]}
 bun test v1.4.2 (744846f84)
 {"testProcess":"tests/uuid.test.ts","exitCode":0,"pass":2,"fail":0,"assertions":1564,"completeSummary":true,"logSha256":"bc18ef1c0fe867e3e924f28f1570026d68d085c879930aa2699f86f21d2ad438"}
 

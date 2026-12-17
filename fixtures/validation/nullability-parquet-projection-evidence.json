@@ -33,7 +33,7 @@
     "bun run typecheck",
     "bun run test:schemas",
     "bun run build",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/nullability-parquet-projection-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/nullability-parquet-projection-browser.ts"
   ],
   "limits": [
     "Empty schema-bearing files only; native row writes are oracle evidence, not a UMF row conversion feature.",

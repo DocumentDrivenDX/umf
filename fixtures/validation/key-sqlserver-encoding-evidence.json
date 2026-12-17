@@ -33,7 +33,7 @@
   "checks": [
     "bun scripts/core-ideals/key-sqlserver-encoding-discovery.ts",
     "bun run typecheck",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/key-sqlserver-encoding-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/key-sqlserver-encoding-browser.ts"
   ],
   "projectionRequirements": [
     "For qualified bounded string/binary components, index persisted binary bytes together with DATALENGTH; direct native string/binary comparison collapses padding.",

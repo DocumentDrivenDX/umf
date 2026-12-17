@@ -31,27 +31,27 @@
     "records": [
       {
         "path": "fixtures/validation/nullability-core-acceptance-evidence.json",
-        "sha256": "a4b375bfef01ad139d29078587e3414944adacfd066dacf075cd8f08a16ae05b"
+        "sha256": "ca690fe15f5cb559d0925e54f5e9f34e25aab667bf412ba3afca979a06188090"
       },
       {
         "path": "fixtures/validation/tablespec-nullability-acceptance-evidence.json",
-        "sha256": "5e49d2668b8f0d7708b10e3c2d0b6b237738a183dd835f52277aa9a9f849d9a5"
+        "sha256": "d1fb23a03f6a8ba17525370f9708014a915fdbc77f6537037a9cec32ed0f5727"
       },
       {
         "path": "fixtures/validation/postgresql-nullability-acceptance-evidence.json",
-        "sha256": "fd7f48719fc7fbdc20208660ba230cf6d7b72c05039c49205014710ced9d85fc"
+        "sha256": "32911f385273eba88b309202412cca4c0a6ad201184f410d62a541d460d33eff"
       },
       {
         "path": "fixtures/validation/sqlserver-nullability-acceptance-evidence.json",
-        "sha256": "be5ed1f6d848561044d89217149e81d0dd33b132afbca601d301b0a3860c4921"
+        "sha256": "ff2f671cb903f1954928cf007ac3a0f5f0524f1e1fdb5d487ab64044c4aa8fc7"
       },
       {
         "path": "fixtures/validation/avro-nullability-acceptance-evidence.json",
-        "sha256": "5c630695a961a4faec1ff29ac5790942bfd444cb2e1e3db4cf009058d018f59a"
+        "sha256": "633562759403e2cf8ddc3ab42a896d8ee6054b82fa0b6db1d4d145d1fa8efaa0"
       },
       {
         "path": "fixtures/validation/parquet-nullability-acceptance-evidence.json",
-        "sha256": "4c96ecce942690f9482c8951a0f48a7171e3ded408cb4a465b8f3883ebf5869b"
+        "sha256": "aff2830508a5c053aee813fc430f63c1eee504e18287da06b37c1f3d9c63b664"
       }
     ],
     "fingerprints": 8688,
@@ -62,7 +62,7 @@
       "avro",
       "parquet"
     ],
-    "refreshSha256": "66984090da89b354652b533e050119fb3faf1d4e7334302a0371af47693dbe7a"
+    "refreshSha256": "32921759ed654d079c9f9132852cfbed9f153b4ac783daedd7d75136d3143da4"
   },
   "roundTrips": {
     "tablespec": {

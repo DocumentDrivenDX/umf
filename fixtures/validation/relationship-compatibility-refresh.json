@@ -38,11 +38,11 @@
       "scripts/core-ideals/field-tablespec-projection-browser.ts"
     ],
     [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/field-tablespec-oracle.py"
     ],
     [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/field-tablespec-projection-oracle.py"
     ],
     [
@@ -166,7 +166,7 @@
       "scripts/core-ideals/nullability-tablespec-corpus.ts"
     ],
     [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/nullability-tablespec-classification-oracle.py"
     ],
     [
@@ -178,7 +178,7 @@
       "scripts/core-ideals/nullability-tablespec-projection-corpus.ts"
     ],
     [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/nullability-tablespec-projection-oracle.py"
     ],
     [
@@ -186,7 +186,7 @@
       "scripts/core-ideals/nullability-tablespec-projection-browser.ts"
     ],
     [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/nullability-tablespec-execution-oracle.py"
     ],
     [
@@ -536,7 +536,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/field-tablespec-oracle.py"
       ],
       "exitCode": 0,
@@ -545,7 +545,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/field-tablespec-projection-oracle.py"
       ],
       "exitCode": 0,
@@ -568,7 +568,7 @@
       ],
       "exitCode": 0,
       "log": ".cache/relationship-compatibility-refresh/011.log",
-      "logSha256": "f66df645e8cf12e2d2982f997b020508ae0aacf649e632d05ca0d2d888ef9eb3"
+      "logSha256": "355ef7d573dfe13c6561022effdfc0fb9b24989ad4308dded419b62542a70bbf"
     },
     {
       "command": [
@@ -595,7 +595,7 @@
       ],
       "exitCode": 0,
       "log": ".cache/relationship-compatibility-refresh/014.log",
-      "logSha256": "f1616083eb465de5c048bd0aadf09fc0ce6a6945829678e76d7bde2b23b10899"
+      "logSha256": "2de3f363ba25d034d57ead9909ed96f665c0cc53a67583ceee8ca17cd4df2a3c"
     },
     {
       "command": [
@@ -622,7 +622,7 @@
       ],
       "exitCode": 0,
       "log": ".cache/relationship-compatibility-refresh/017.log",
-      "logSha256": "75c58aea0b05a27e693c6dce97fd370afdbfd9e91176be91134a32c5af3ce58f"
+      "logSha256": "518abb40a99f7a62f045a551ed3c849ea8740b176adde00c08fd57212cad23ef"
     },
     {
       "command": [
@@ -694,7 +694,7 @@
       ],
       "exitCode": 0,
       "log": ".cache/relationship-compatibility-refresh/025.log",
-      "logSha256": "48cda2681921b7cdb32aac841f8f846d787bdce304e91bd1d5471439a35186c4"
+      "logSha256": "63b06686d76bea932d217b8f45c8c9d62ed6454f5907929ff8ab5f4985839ea7"
     },
     {
       "command": [
@@ -824,7 +824,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-classification-oracle.py"
       ],
       "exitCode": 0,
@@ -851,7 +851,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-projection-oracle.py"
       ],
       "exitCode": 0,
@@ -869,7 +869,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-execution-oracle.py"
       ],
       "exitCode": 0,
@@ -1171,7 +1171,7 @@
       ],
       "exitCode": 0,
       "log": ".cache/relationship-compatibility-refresh/078.log",
-      "logSha256": "8ef4b0a6ea63347f14c7f947084c106a5239a2665c9a03dbc5187f1c6e126e9b"
+      "logSha256": "e33658bd6fa43c7288bbebd3619f2a24941560d9cd81523f875d0711625f55e3"
     },
     {
       "command": [
@@ -3203,12 +3203,12 @@
   "failedAttempts": [
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-execution-oracle.py"
       ],
       "exitCode": 1,
       "log": ".cache/relationship-compatibility-refresh/045-default-java-failure.log",
-      "logSha256": "8dcf0ef7045c66d91ec9dda5b73d0638952fa7bf01733d9e19945990ba11ea6d",
+      "logSha256": "738816f9fc9e0b8ed44b3fe0daff079cf15992cf0eaf160006d5c6b71988fa6a",
       "step": 45,
       "reason": "Spark startup getSubject failure under default Java; retried with installed OpenJDK 21.0.2"
     }
@@ -3216,7 +3216,7 @@
   "resume": {
     "fromStep": 45,
     "sourceSnapshotVerified": true,
-    "JAVA_HOME": "/home/erik/.local/share/mise/installs/java/openjdk-21.0.2",
+    "JAVA_HOME": "/home/user/.local/share/mise/installs/java/openjdk-21.0.2",
     "javaVersion": "21.0.2",
     "scope": "Retains 44 successful commands; retries failed native startup and executes every remaining command"
   }
