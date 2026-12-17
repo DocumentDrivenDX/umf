@@ -19,6 +19,22 @@ ddx:
       kind: informed_by
     - id: SD-007
       kind: informed_by
+  schemas:
+    - id: umf.d1-read
+      version: "1"
+      title: Build-issued D1 read and initial installation artifact
+      path: docs/helix/02-design/contracts/schemas/d1-read-1.schema.json
+      schemaFormat: json-schema
+    - id: umf.d1-write
+      version: "1"
+      title: Build-issued D1 person-write companion
+      path: docs/helix/02-design/contracts/schemas/d1-write-1.schema.json
+      schemaFormat: json-schema
+    - id: umf.d1-migration
+      version: "1"
+      title: Build-issued D1 forward migration
+      path: docs/helix/02-design/contracts/schemas/d1-migration-1.schema.json
+      schemaFormat: json-schema
 ---
 
 # CONTRACT-081: Declared table lifecycle
@@ -516,6 +532,36 @@ The remedy is in the roles, not in the lists:
 
 Passing the installing login itself as a person refuses earlier with
 `role-scope-mismatch`, because it reaches the owner role.
+
+When a listed extension already exists and a checked principal or configured role
+owns it, use the first of these that applies:
+
+1. The identity is only a member of the owner: revoke that membership.
+2. The identity is not a real person or batch principal of the application: use a
+   separate login for that work and stop passing this one. Do not leave out a real
+   principal to make the check pass; its ownership is then no longer detected.
+3. Move the ownership. PostgreSQL has no `ALTER EXTENSION ... OWNER TO`, but
+   `REASSIGN OWNED BY old_role TO new_role` changes the owner of the extension and
+   keeps the extension and its data. It also moves everything else `old_role` owns in
+   the current database, and any database or tablespace it owns, so list those objects
+   first. The role that runs it needs membership in both roles.
+   When `old_role` is the configured owner role (the extension was created after
+   `SET ROLE` to it), this includes the installation's own schema, tables, indexes and
+   views, and later checks refuse the installation. Then either do not use this
+   option, or move those objects back to the owner role in the same transaction with
+   `ALTER SCHEMA`, `ALTER TABLE` and `ALTER VIEW ... OWNER TO` (an index follows its
+   table). Do not move them back with a second `REASSIGN OWNED`, which would also
+   return the extension.
+   Unless a superuser runs it, `REASSIGN OWNED` also fails with
+   `permission denied for schema` when `old_role` owns the extension's functions and
+   `new_role` lacks `CREATE` on the schema that holds them.
+4. Recreate the extension as an allowed identity. `DROP EXTENSION` refuses while other
+   objects depend on it. `DROP EXTENSION ... CASCADE` drops those objects: every column
+   of the extension's types **with its data**, and the indexes and views that use them.
+   Recreating the extension does not bring them back. Back up and plan the restore
+   first. If UMF's own tables lose a column, later checks refuse the installation.
+
+Do not use `CASCADE` only to change the owner.
 
 **Changing the tolerated lists of an installation.** A platform can add a
 PUBLIC-executable function or extension, drop a listed one, or start granting to
@@ -1352,6 +1398,86 @@ Live keyset paging is explicitly distinct from a held snapshot; cursors bind
 query, source, deployment, principal and policy generation. Incompatible changes
 refuse continuation. Exact command wire shapes extend CONTRACT-079 before their
 implementation; this section does not substitute unspecified operations for them.
+
+## Cloudflare D1 target
+
+The build can project the same source onto Cloudflare D1, a hosted SQLite. It issues three artifacts, each
+pinned by its SHA-256: `umf.d1-read/1`, `umf.d1-write/1` and `umf.d1-migration/1`. They contain fixed,
+parameterized SQL. Neither a request nor an installation loads a compiler. The source bytes keep their
+`postgresql18/0.1` declarations.
+
+### Authorization placement
+
+D1 has no row-level security. The caller MUST select the policy `worker-owner/1` explicitly, which states that
+the application enforces ownership: every statement filters by the declared owner Field, and the host binds
+the owner from its verified person. Code that holds the D1 binding can bypass this, so the deployment MUST give
+the binding only to trusted code. The target has no batch identity and no delegated writes.
+
+### Supported source
+
+| Part | Supported |
+| --- | --- |
+| Fields | Required string (`TEXT`), Boolean (`INTEGER` 0/1), Decimal(8,2) (`INTEGER` cents, range checked) |
+| Keys | One primary Key of one string Field |
+| Policy | `native-rls` with one owner Field for every person operation, batch select only |
+| Relationships | Required forward foreign key, `restrict` on delete; a join needs the same owner on both sides |
+| Commands | At most one declared single-row update of one string Field per Record |
+
+The build MUST refuse anything else, including secondary indexes, checks, seeds, search, other extensions and
+unmapped elements. Table names starting with `sqlite_` or `umf_d1_` are reserved.
+
+### Installation and reads
+
+One atomic batch on the primary creates the tables and records the **head**, a digest of the source, the policy
+and the exact DDL. Each read runs in a batch with the artifact's guard, which proves the head and the installed
+DDL of every modeled table. A secondary index or trigger on a modeled table fails the guard. After an uncertain
+response, inspect the head on a fresh primary session before doing anything else.
+
+The bytes of the read and write artifacts for a given source are part of this contract, because the head and the
+DDL are stored in, or compared with, installed databases. A change to them needs a new artifact version.
+
+### Person writes
+
+The build issues writes only for Records and Fields that the caller lists. Inserts and updates take the complete
+set of writable Fields, or, for a declared update, only its Field. Owner and Key cannot be changed. A foreign key
+that a write sets MUST be the Key, and its target MUST belong to the same person.
+
+The mutation, its receipt and the observation share one batch. A receipt is identified by person, operation and
+invocation key. Replaying a key changes nothing and returns the first receipt. Comparing the route and input
+digest stored in the receipt is the host's duty. Receipts survive migrations.
+
+### Forward migrations
+
+A migration artifact pins the predecessor and successor sources and heads. The runner verifies its digest and
+the predecessor head it was given, and then sends one atomic batch that checks the live predecessor, applies the
+change, updates the head and checks the successor. Any failure rolls back the whole batch.
+
+| Change | Rule |
+| --- | --- |
+| Add tables | Existing declarations and DDL are unchanged |
+| Rename tables or columns | Record and Field identities are unchanged; the new name is unused in the predecessor |
+| Add a column | Needs an exact constant for existing rows |
+| Remove a column | Needs explicit approval to discard its values |
+| Convert a column | Needs approval; string to or from Boolean (`0`, `1`) or Decimal(8,2) (`-1.50`); one inexact value aborts |
+
+Column changes rebuild every table, keep row IDs, and compare the copied rows in both directions before dropping
+the old tables. Keys, owners, foreign keys, policies and relationships cannot change.
+
+Renames and column changes make SQLite rewrite dependent objects, so they MUST refuse a database that contains
+any object the model does not account for. Exactly these are accepted besides the modeled tables and the head table:
+
+- the exact write receipt table;
+- automatic indexes;
+- `sqlite_stat` tables, which `ANALYZE` and `PRAGMA optimize` create. SQLite reserves the name and refuses
+  indexes and triggers on them;
+- tables and indexes of tables whose name starts with `_cf_`. D1 keeps internal tables under this prefix
+  (`_cf_KV`, `_cf_METADATA`), adds them without notice, and refuses user objects that use it. A fixed list of
+  names would break migrations whenever D1 adds one. A trigger on such a table is still refused.
+
+### Verification
+
+CI runs install, read, write, migration, drift and rollback cases on SQLite and on the D1 that Wrangler runs
+locally (`python/umf_access/tests/test_d1_*.py`). CI does not run managed Cloudflare D1.
 
 ## Precedence and Compatibility
 

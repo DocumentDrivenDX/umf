@@ -141,6 +141,39 @@ not own it either. These codes have other causes too: an extension that is not
 installed, an unlisted function that `PUBLIC` can execute, or a listed function that
 does not exist. CONTRACT-081 ("Ownership refusals and their remedy") has the details.
 
+If the extension already exists and a checked identity owns it, do not start by
+dropping it: `DROP EXTENSION ... CASCADE` also drops every column of the extension's
+types, with its data. `REASSIGN OWNED BY old_role TO new_role` changes the owner and
+keeps the data, but moves everything else that role owns in the database too. Find the
+owner, and everything else it owns, first:
+
+```sql
+SELECT extname, extowner::regrole FROM pg_extension WHERE extname = 'vector';
+SELECT classid::regclass, objid, pg_describe_object(classid, objid, objsubid)
+FROM pg_shdepend
+WHERE refclassid = 'pg_authid'::regclass AND refobjid = 'old_role'::regrole AND deptype = 'o'
+  AND dbid IN (0, (SELECT oid FROM pg_database WHERE datname = current_database()));
+```
+
+If `old_role` is the configured owner role, because the extension was created after
+`SET ROLE` to it, `REASSIGN OWNED` also moves the installation's own schema, tables and
+views to `new_role`. Do not use it then, or move each of them back to the owner role in
+the same transaction:
+
+```sql
+BEGIN;
+REASSIGN OWNED BY owner_role TO new_role;
+ALTER SCHEMA install_schema OWNER TO owner_role;
+ALTER TABLE install_schema.some_table OWNER TO owner_role;  -- every table; indexes follow
+ALTER VIEW install_schema.some_view OWNER TO owner_role;    -- every view
+COMMIT;
+```
+
+Anything else the query listed for the owner role, other than the extension, must be
+moved back too.
+
+CONTRACT-081 lists the options in the order to try them.
+
 To change the `toleratedFunctions`, `toleratedGrantees` or `toleratedExtensions` list
 of an existing installation, compile a
 migration that changes nothing else. `next` is the installed source compiled with

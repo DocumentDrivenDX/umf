@@ -266,6 +266,7 @@ _EXPECTED_ROOT_TREES = {
     "bindings/core/python",
     "bindings/core/node",
     "bindings/core/wasm",
+    "bindings/core/wasm-abi",
     "bindings/pack-tools/wasm",
 }
 _EXPECTED_EXCLUDED_DIRS = {
