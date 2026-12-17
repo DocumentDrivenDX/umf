@@ -5,6 +5,21 @@ import composite from '../../fixtures/actions/composite-key.json';
 import {ReferenceActionStore} from '../../scripts/actions-reference/store';
 import {withReferenceStore} from './native-harness';
 import {encodeReferenceIdentity as identity,encodeReferenceJson as json,decodeReferenceJson as decode} from '../../scripts/actions-reference/codec';
+
+test('stored JSON and canonical identities preserve exact large values and signed zero',()=>{
+ const large=1e30,exact=BigInt(large).toString(),record={'2':-0,'10':large};
+ expect(json(record)).toBe(`{"2":-0,"10":${exact}}`);
+ expect(identity(record)).toBe(`{"10":${exact},"2":-0}`);
+ for(const serialized of [json(record),identity(record)]){
+  const decoded=decode(serialized) as typeof record;
+  expect(decoded['10']).toBe(large);
+  expect(Object.is(decoded['2'],-0)).toBe(true);
+ }
+ expect(()=>decode('{"x":9007199254740993}')).toThrow(expect.objectContaining({code:'REFERENCE_REPRESENTATION'}));
+ for(const value of [NaN,Infinity,-Infinity])for(const serialize of [json,identity])
+  expect(()=>serialize({value})).toThrow(expect.objectContaining({code:'NUMBER'}));
+});
+
 // Partial native foundation evidence only; complete US-901 criteria remain open.
 test('native store foundation enforces exact aliases, FKs, control serialization and atomic rollback',async()=>{
  await withReferenceStore(async(store,version)=>{
@@ -33,7 +48,7 @@ test('native lossless payloads and identity buckets preserve NUL/surrogates, lar
   // Force collision routing before any row is created; retained exact identity must remain authoritative.
   await store.sql.unsafe("create or replace function action_identity_lookup(value text) returns bytea language sql immutable strict as $$ select decode(repeat('00',32),'hex') $$").simple();
   const tuple=encodeCoreKeyTuple(composite,{module:'sales',element:'order',key:'pk'},[{string:'a'.repeat(300000)},{string:'b'.repeat(300000)}]);expect(tuple.bytesHex.length).toBeGreaterThan(1000000);
-  const sid=await store.create('s\u0000\ud800','tenant\ud801','epoch\u0000'),record=identity({module:'sales\u0000',element:'order\ud800'}),payload={literal:{string:'\u0000'},unknown:{'\ud800':'\ud801'}};
+  const sid=await store.create('s\u0000\ud800','tenant\ud801','epoch\u0000'),record=identity({module:'sales\u0000',element:'order\ud800'}),payload={literal:{string:'\u0000'},unknown:{'\ud800':'\ud801',large:1e30,signedZero:-0}};
   let entityId='',revisionId='';await store.transaction('s\u0000\ud800',async(tx,control)=>{expect(control.tenant).toBe('tenant\ud801');expect(control.epoch).toBe('epoch\u0000');const [entity]=await tx`insert into action_entity(store,identity,record,primary_key,fields,version) values (${control.id},${identity([record,'pk','large'])},${record},${tuple.bytesHex},${json(payload)},'v0') returning id::text`;entityId=entity.id;const [revision]=await tx`insert into action_revision(store,identity,lifecycle,source) values (${control.id},${identity(['sales','action','r1'])},'active',${json(payload)}) returning id::text`;revisionId=revision.id;});
   const [entity]=await store.sql`select fields,length(primary_key) as size from action_entity where store=${sid}`;expect(decode(entity.fields)).toEqual(payload);expect(entity.size).toBe(tuple.bytesHex.length);const [revision]=await store.sql`select source from action_revision where id=${revisionId}`;expect(decode(revision.source)).toEqual(payload);
   const token=Array.from({length:1024},(_,i)=>String.fromCharCode(0x800+i)).join('');expect(Buffer.byteLength(token)).toBe(3072);
