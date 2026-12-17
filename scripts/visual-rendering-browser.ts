@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import {mkdtemp} from 'node:fs/promises';
+import {copyFile,mkdtemp} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
-import {copyVisualRuntime,visualPackageIdentity} from './visual-runtime-assets';
+import {copyVisualRuntime,coreWasmFiles,coreWasmPackage,visualPackageIdentity,workspaceCorePlugin} from './visual-runtime-assets';
 const directory=await mkdtemp(join(tmpdir(),'umf-visual-consumer-'));
 for(const [source,destination]of [['tests/domain-packs/visual-browser-entry.ts','app.js'],['docs/helix/05-deploy/schema-browser/visual-worker.ts','visual-worker.js']]){
- const result=await Bun.build({entrypoints:[source!],target:'browser',format:'esm'});if(!result.success)throw Error(result.logs.join('\n'));await Bun.write(join(directory,destination!),result.outputs[0]!);
+ const result=await Bun.build({entrypoints:[source!],target:'browser',format:'esm',plugins:[workspaceCorePlugin]});if(!result.success)throw Error(result.logs.join('\n'));await Bun.write(join(directory,destination!),result.outputs[0]!);
 }
 await copyVisualRuntime(join(directory,'lini'));
+for(const name of coreWasmFiles)await copyFile(join(coreWasmPackage,name),join(directory,name));
 await Bun.write(join(directory,'components.css'),await Bun.file('docs/helix/05-deploy/schema-browser/components.css').bytes());
 await Bun.write(join(directory,'index.html'),`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self'; img-src 'self'; base-uri 'none'"><title>UMF visual consumer qualification</title><link rel="stylesheet" href="components.css"><script type="module" src="app.js"></script><body></body></html>`);
 const server=Bun.serve({hostname:'127.0.0.1',port:0,fetch(request){const path=new URL(request.url).pathname;return new Response(Bun.file(join(directory,path==='/'?'index.html':path)));}});
