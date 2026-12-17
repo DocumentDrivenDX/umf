@@ -113,32 +113,25 @@ fn contains_code(value: &Value, expected: &str) -> bool {
     }
 }
 #[test]
-fn all_nine_raw_apis_reject_duplicate_and_nonfinite_unselected_data() {
+fn all_nine_raw_apis_admit_unselected_numbers_and_reject_duplicate_keys() {
     let resources = resources();
     let engine = CodegenEngine::new(&resources);
-    for (invalid, code) in [
-        (
-            object(vec![("extra", Value::Null), ("extra", Value::Null)]),
-            "DUPLICATE_KEY",
-        ),
-        (object(vec![("extra", Value::Number(f64::NAN))]), "NUMBER"),
-        (
-            object(vec![(
-                "extra",
-                Value::Array(vec![Value::Number(f64::INFINITY)]),
-            )]),
-            "NUMBER",
-        ),
-    ] {
-        for operation in 0..9 {
-            let result = call(engine, operation, &invalid, &mut Context::ordinary());
-            let rejected = match &result {
-                Err(error) => error.code == code,
-                Ok(value) => contains_code(value, code),
-            };
-            assert!(
-                rejected,
-                "operation={operation} code={code} result={result:?}"
+    let duplicate = object(vec![("extra", Value::Null), ("extra", Value::Null)]);
+    let ordinary = object(vec![("extra", Value::Null)]);
+    for operation in 0..9 {
+        let result = call(engine, operation, &duplicate, &mut Context::ordinary());
+        let rejected = match &result {
+            Err(error) => error.code == "DUPLICATE_KEY",
+            Ok(value) => contains_code(value, "DUPLICATE_KEY"),
+        };
+        assert!(rejected, "operation={operation} result={result:?}");
+        let expected = call(engine, operation, &ordinary, &mut Context::ordinary());
+        for number in [-0.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 9_007_199_254_740_992.0] {
+            let input = object(vec![("extra", Value::Array(vec![Value::Number(number)]))]);
+            assert_eq!(
+                call(engine, operation, &input, &mut Context::ordinary()),
+                expected,
+                "operation={operation} number={number:?}"
             );
         }
     }

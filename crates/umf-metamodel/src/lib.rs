@@ -2630,11 +2630,14 @@ mod tests {
             9_007_199_254_740_992.0,
         ] {
             let shape = obj_shape("constant", vec![("value", Value::Number(number))]);
-            assert_eq!(
-                emit_shape(&shape, &[]).unwrap_err().code,
-                "NUMBER",
-                "number {number:?} must be refused at the public boundary"
-            );
+            let emitted = emit_shape(&shape, &[]).unwrap();
+            let Some(Value::Number(actual)) = get(&emitted, "const") else {
+                panic!("expected a numeric constant");
+            };
+            assert_eq!(actual.to_bits(), number.to_bits());
+            if !number.is_finite() {
+                assert_eq!(umf_core::serialization::stringify_compact(&emitted).unwrap_err().code, "NUMBER");
+            }
         }
 
         let exact_limit = obj_shape(

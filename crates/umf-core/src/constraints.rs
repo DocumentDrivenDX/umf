@@ -5095,32 +5095,16 @@ mod runtime_diagnostic_tests {
             "LIMIT"
         );
 
-        assert_eq!(
-            execute_constraints(
-                &Value::Number(f64::NAN),
+        for number in [-0.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 9_007_199_254_740_992.0] {
+            assert!(execute_constraints(
+                &Value::Number(number),
                 &program,
-                &empty_policy,
+                &object(vec![("opaque", Value::Number(number))]),
                 &registry,
                 &mut caps,
                 &mut Context::ordinary(),
-            )
-            .unwrap_err()
-            .code,
-            "NUMBER"
-        );
-        assert_eq!(
-            execute_constraints(
-                &Value::Null,
-                &program,
-                &object(vec![("unsafe", Value::Number(-0.0))]),
-                &registry,
-                &mut caps,
-                &mut Context::ordinary(),
-            )
-            .unwrap_err()
-            .code,
-            "NUMBER"
-        );
+            ).unwrap().is_empty());
+        }
         let literal_policy = object(vec![("literal", object(vec![]))]);
         assert_eq!(
             execute_constraints(

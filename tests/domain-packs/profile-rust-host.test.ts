@@ -32,8 +32,8 @@ test('profile host admission refuses all captured non-JSON shapes before dispatc
     base => { base.future = new Array(1); return base; },
     base => { const child: any = {}; child.self = child; base.future = child; return base; },
     base => { base.future = Number.NaN; return base; },
-    base => { base.future = -0; return base; },
-    base => { base.future = Number.MAX_SAFE_INTEGER + 1; return base; },
+    base => { base.future = Infinity; return base; },
+    base => { base.future = -Infinity; return base; },
     base => { let node: any = {}; const root = node; for (let i = 0; i < 130; i++) node = node.child = {}; base.future = root; return base; },
   ];
   let getters = 0;
@@ -56,6 +56,19 @@ test('profile host admission refuses all captured non-JSON shapes before dispatc
   expect(results).toHaveLength(10);
   expect(getters).toBe(0);
   expect(dispatched).toBe(0);
+});
+
+test('profile JSON preserves signed zero and exact integers above the safe range', () => {
+  const seen: string[] = [];
+  const inspector = createDomainPackProfileInspectionOperation(wire => {
+    seen.push(wire);
+    return JSON.stringify(status);
+  });
+  const future = {signedZero: -0, exactInteger: 1000000000000000100};
+  expect(inspector.inspectDomainPack({...pack(), future})).toEqual(status);
+  expect(seen[0]).toContain('"signedZero":-0');
+  expect(seen[0]).toContain('"exactInteger":1000000000000000128');
+  expect(JSON.parse(seen[0]!).future.signedZero).toBe(-0);
 });
 
 test('internal Rust failures map to the reference malformed-profile result; missing binding still fails at construction', () => {

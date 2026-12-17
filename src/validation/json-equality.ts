@@ -4,5 +4,6 @@
 export function canonicalJson(value:unknown):string {
  if(Array.isArray(value))return 'a['+value.map(canonicalJson).join(',')+']';
  if(value!==null&&typeof value==='object')return 'o{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+canonicalJson((value as Record<string,unknown>)[key])).join(',')+'}';
+ if(typeof value==='number')return String(value);
  return JSON.stringify(value);
 }

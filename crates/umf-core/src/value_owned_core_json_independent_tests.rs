@@ -130,8 +130,6 @@ fn real_complete_admission_then_actual_consumer_differs_from_bare_paid_validatio
 fn duplicates_depth_nodes_and_raw_utf16_precede_carrier_publication() {
     let limits = Context::catalog().limits();
     let mut cases = Vec::new();
-    cases.push((Value::Number(number), limits, "NUMBER", "#"));
-    }
     cases.push((
         Value::Object(vec![
             (Utf16::new(vec![0xd800]), Value::Null),
@@ -440,7 +438,10 @@ fn raw_extraction_and_borrowed_value_clone_destroy_reuse_and_require_new_admissi
         let Value::Object(fields) = &mut raw else {
             panic!("raw object")
         };
-        fields.push((Utf16::from("changed"), Value::Number(-0.0)));
+        fields.push((Utf16::from("changed"), Value::Object(vec![
+            (Utf16::default(), Value::Null),
+            (Utf16::default(), Value::Number(-0.0)),
+        ])));
         let expected = original(raw.clone(), "#", ctx.limits()).unwrap_err();
         let error = OwnedCoreJson::admit_native_resource(raw, op, ctx).unwrap_err();
         assert_eq!(error, expected);

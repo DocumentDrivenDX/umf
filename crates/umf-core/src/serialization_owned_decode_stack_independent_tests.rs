@@ -221,7 +221,7 @@ fn newly_decoded_raw_escaped_duplicate_keys_refuse_before_hostile_children() {
         );
         assert!(!effects.borrow().contains(&"owned-publication"));
     }
-    let source = units(r#"{"x":-0,"\u0078":null}"#);
+    let source = units(r#"{"x":9007199254740993,"\u0078":null}"#);
     let error = plain(&source, &mut Context::catalog()).unwrap_err();
     assert_eq!(error, original(&source).unwrap_err());
     assert_eq!(error.code, "NUMBER");
@@ -290,7 +290,7 @@ fn sibling_parent_stack_restoration_preserves_literal_values_and_original_error_
         assert_eq!(error.path, Utf16::from(path));
         assert_eq!(error.message, Utf16::from(message));
     }
-    let source = units(r#"{"\ud800":{"a/b~":-0}}"#);
+    let source = units(r#"{"\ud800":{"a/b~":9007199254740993}}"#);
     let error = plain(&source, &mut Context::catalog()).unwrap_err();
     assert_eq!(error, original(&source).unwrap_err());
     assert_eq!(
@@ -313,7 +313,7 @@ fn decimal_array_indices_cross_ten_and_restore_after_completed_siblings() {
             .count(),
         12
     );
-    let bad = units(r#"{"a/b~":[null,null,null,null,null,null,null,null,null,null,null,-0]}"#);
+    let bad = units(r#"{"a/b~":[null,null,null,null,null,null,null,null,null,null,null,9007199254740993]}"#);
     let error = plain(&bad, &mut Context::catalog()).unwrap_err();
     assert_eq!(error, original(&bad).unwrap_err());
     assert_eq!(error.code, "NUMBER");
@@ -631,7 +631,7 @@ fn reentry_unwind_and_error_then_success_use_fresh_stack_and_restore_context() {
     calls.set(0);
     entered.set(false);
     let bad_parent = units(
-        r#"{"parent":{"long-child-with-slash/tilde~and-many-units-to-force-relocation":{"leaf":[-0]}},"sibling":[null,true]}"#,
+        r#"{"parent":{"long-child-with-slash/tilde~and-many-units-to-force-relocation":{"leaf":[9007199254740993]}},"sibling":[null,true]}"#,
     );
     let mut ctx = Context::catalog().with_meter(&mut meter);
     let error = plain(&bad_parent, &mut ctx).unwrap_err();

@@ -1742,7 +1742,7 @@
           {
             "code": "ACTION_STRUCTURE",
             "path": "/action/preconditions/0/rule",
-            "message": "UmfError: Negative zero is outside the numeric profile",
+            "message": "UmfError: Unknown or missing expression member",
             "severity": "error"
           }
         ]

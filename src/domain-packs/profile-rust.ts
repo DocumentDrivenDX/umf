@@ -2,12 +2,14 @@
 // Default Node and browser wrapper. The TypeScript reference remains available
 // through the explicit ./reference route.
 import {copyJson} from '../model/json';
+import {exactJsonNumberToken} from '../model/internal/json-number';
 import {UmfError} from '../model/types';
 
 type Inspection={valid:boolean;complete:boolean;diagnostics:string[]};
 function wireJson(value:any):string {
   if(value===null)return 'null';
-  if(typeof value==='string'||typeof value==='number')return JSON.stringify(value);
+  if(typeof value==='string')return JSON.stringify(value);
+  if(typeof value==='number')return exactJsonNumberToken(value);
   if(typeof value==='boolean')return value?'true':'false';
   if(Array.isArray(value))return `[${value.map(wireJson).join(',')}]`;
   const fields:string[]=[];

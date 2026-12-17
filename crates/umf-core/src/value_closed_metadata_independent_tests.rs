@@ -351,7 +351,7 @@ fn no_metadata_and_ordinary_routes_preserve_original_callbacks_and_full_admissio
             );
         }
         for invalid in [
-            Value::Number(-0.0),
+            Value::Object(vec![(Utf16::from("duplicate"), Value::Null), (Utf16::from("duplicate"), Value::Number(-0.0))]),
             Value::Object(vec![
                 (Utf16::new(vec![0xd800]), Value::Null),
                 (Utf16::new(vec![0xd800]), Value::Number(f64::NAN)),
@@ -663,7 +663,10 @@ fn immutable_consumption_foreign_operation_limits_and_raw_copy_custody_remain_co
         let Value::Object(fields) = &mut raw else {
             panic!("raw")
         };
-        fields.push((Utf16::from("tamper"), Value::Number(-0.0)));
+        fields.push((Utf16::from("tamper"), Value::Object(vec![
+            (Utf16::default(), Value::Null),
+            (Utf16::default(), Value::Number(-0.0)),
+        ])));
         let expected = original(raw.clone(), "#", ctx.limits()).unwrap_err();
         assert_eq!(
             OwnedCoreJson::admit_factory_resource(raw, &Utf16::from("coreSchema"), op, ctx)

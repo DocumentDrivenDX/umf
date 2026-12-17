@@ -226,8 +226,8 @@ fn shared_completed_reader_fixture_errors_and_utf16_remain_real_parser_checks() 
         "{",
         "{} trailing",
         "\u{feff}{}",
-        "-0 trailing",
-        r#"{"a/b~":[-0]}"#,
+        "9007199254740993 trailing",
+        r#"{"a/b~":[9007199254740993]}"#,
         r#"{"x":0,"x":1e999}"#,
     ] {
         let source = units(text);
@@ -241,11 +241,11 @@ fn shared_completed_reader_fixture_errors_and_utf16_remain_real_parser_checks() 
             .unwrap_err();
         assert_eq!(actual, expected);
         assert!(!seen.borrow().contains(&"owned-publication"));
-        if text == "-0 trailing" {
+        if text == "9007199254740993 trailing" {
             assert_eq!(actual.code, "NUMBER");
             assert!(actual.path.units().is_empty());
         }
-        if text == r#"{"a/b~":[-0]}"# {
+        if text == r#"{"a/b~":[9007199254740993]}"# {
             assert_eq!(actual.code, "NUMBER");
             assert_eq!(actual.path, Utf16::from("/a~1b~0/0"));
         }

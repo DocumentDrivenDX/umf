@@ -92,11 +92,15 @@ def test_python_consumer_snapshot_preserves_python_string_and_number_origins():
         assert struct.unpack(">Q", struct.pack(">d", copied[key]))[0] == bits
 
 
-@pytest.mark.parametrize("value", [-0.0, float("inf"), float("nan"), 2**53])
-def test_copy_json_refuses_values_outside_the_interoperable_number_profile(value):
-    with pytest.raises(UmfCoreError) as raised:
-        copy_json(value)
-    assert raised.value.code in {"NUMBER", "WIRE_FORMAT"}
+@pytest.mark.parametrize("bits", [
+    0x8000_0000_0000_0000, 0x7FF0_0000_0000_0000, 0xFFF0_0000_0000_0000,
+    0x7FF8_0000_0000_0042, 0x4340_0000_0000_0000,
+])
+def test_copy_json_preserves_binary64_bits(bits):
+    raw = struct.pack(">Q", bits)
+    value = struct.unpack(">d", raw)[0]
+    assert struct.pack(">d", copy_json(value)) == raw
+    assert copy_json(2**53) == 2**53
 
 
 def test_copy_json_returns_an_isolated_snapshot():
@@ -234,13 +238,21 @@ def test_python_schema_consumer_preserves_codepoints_bigints_and_float_bits():
         schema_validator({"const": 2**10_000})
 
 
-@pytest.mark.parametrize("source_number", [-0.0, float("inf"), float("nan"), 2**53])
-def test_python_schema_source_keeps_the_predecessor_safe_number_profile(source_number):
+@pytest.mark.parametrize("source_number", [float("inf"), float("nan"), 2**53 + 1])
+def test_python_schema_source_requires_finite_exact_numbers(source_number):
     from umf.schemas import schema_validator
 
     with pytest.raises(UmfCoreError):
         schema_validator({"const": source_number})
 
+
+def test_python_schema_source_accepts_signed_zero_and_exact_large_integers():
+    from umf.schemas import schema_validator
+
+    assert schema_validator({"const": -0.0}).is_valid(-0.0)
+    validator = schema_validator({"const": 2**53})
+    assert validator.is_valid(2**53)
+    assert not validator.is_valid(2**53 + 1)
 
 def test_installed_python_cooperative_controls_are_polled_inside_rust_work():
     from umf import validate_document
