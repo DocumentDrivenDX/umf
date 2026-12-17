@@ -3,6 +3,7 @@ import {inspectHandlerState,inspectionFailure,armCleanupCommandTimeout,settlemen
 import {ReferenceHandlerLaunchOwner} from './launch-owner';
 import {createHash} from 'node:crypto';
 import {copyJson} from '../../src/model/json';
+import {exactJsonNumberToken} from '../../src/model/internal/json-number';
 import {UmfError} from '../../src/model/types';
 import {createReferenceHandlerTimingEmitter,type ReferenceHandlerTimingObservation,type ReferenceHandlerTimingObserver} from './timing';
 
@@ -13,12 +14,27 @@ const confinement=['--pull=never','--network=none','--read-only','--user','65534
 const runtime=['-i','HOME=/nonexistent','PATH=/usr/local/bin:/usr/bin:/bin','/usr/bin/timeout','--signal=KILL','10s','node','--max-old-space-size=64'] as const;
 export type ReferenceHandlerObservation={stage:'cleanup-diagnostic';container:string;reason:CleanupInspectionReason;initialState:{ExitCode:number;OOMKilled:boolean;Running:boolean}|null;finalState:{ExitCode:number;OOMKilled:boolean;Running:boolean}|null;elapsedMs:number;cleanupConfirmed:true}|{stage:'started';container:string}|{stage:'pending-cleanup';container:string;owner:string;cleanupConfirmed:false}|{stage:'finished';container:string;exitCode:number;oomKilled:boolean;cleanupConfirmed:true;initialState:{ExitCode:number;OOMKilled:boolean;Running:boolean}|null;attachExitCode:number|null;attachExitedBeforeInspect:boolean};
 const operations=new Set<ReferenceHandlerOperation>(['read','exists','linked','create','set','delete','link','unlink']);
+function protocolJson(value:unknown):string {
+ return JSON.stringify(value,(_key,item)=>typeof item==='number'
+  ? (JSON as typeof JSON & {rawJSON(token:string):unknown}).rawJSON(exactJsonNumberToken(item))
+  : item);
+}
+// The isolated bootstrap mirrors the number encoding without loading host modules.
 const bootstrap=String.raw`
 const readline=require('node:readline');
 const lines=readline.createInterface({input:process.stdin});
 let configuration, pending, sequence=0;
 process.stdout.write(JSON.stringify({kind:'ready',id:0,token:process.argv[1]})+'\n');
-function emit(message){process.stdout.write(JSON.stringify({...message,token:configuration.token})+'\n');}
+function emit(message){
+ const line=JSON.stringify({...message,token:configuration.token},(_key,value)=>{
+  if(typeof value!=='number')return value;
+  if(!Number.isFinite(value))throw Error('Non-finite number requires tagged encoding');
+  if(Object.is(value,-0))return JSON.rawJSON('-0');
+  if(Number.isInteger(value)&&!Number.isSafeInteger(value))return JSON.rawJSON(BigInt(value).toString());
+  return value;
+ });
+ process.stdout.write(line+'\n');
+}
 lines.on('line',async line=>{
  if(configuration){const response=JSON.parse(line);if(!pending||response.token!==configuration.token||response.id!==sequence)throw Error('Invalid supervisor response');const resolve=pending;pending=undefined;resolve(response);return;}
  configuration=JSON.parse(line);
@@ -52,7 +68,7 @@ export async function runReferenceHandler(program:ReferenceHandlerProgram,inputs
  const reportElapsedDeadline=()=>{if(!timeoutReported&&performance.now()>=deadline){timeoutReported=true;timing('execution-timeout');}};
  const withinDeadline=()=>{if(!active||performance.now()>=deadline){reportElapsedDeadline();active=false;abort('LIMIT','Handler absolute time bound exceeded');}};
  const timeout=new Promise<never>((_,reject)=>{timer=setTimeout(()=>{reportElapsedDeadline();active=false;creator.kill();child?.kill();reject(new UmfError('LIMIT','Handler time bound exceeded'));},timeoutMs);});
- const write=(value:unknown)=>{const line=JSON.stringify(value)+'\n';if(line.length>131072)abort('LIMIT','Supervisor message exceeds bound');// A handler that closed its stdin (or exited) can no longer receive the response: a protocol failure, not a host crash.
+ const write=(value:unknown)=>{let line:string;try{line=protocolJson(value)+'\n';}catch{return abort('FRAME_ACCESS','Handler payload is outside qualified JSON profile');}if(line.length>131072)abort('LIMIT','Supervisor message exceeds bound');// A handler that closed its stdin (or exited) can no longer receive the response: a protocol failure, not a host crash.
  try{child!.stdin!.write(line);const flushed=child!.stdin!.flush();if(flushed instanceof Promise)flushed.catch(()=>{});}catch{abort('FRAME_ACCESS','Handler closed its protocol channel');}};
  // Drain stderr with a hard bound; do not retain or expose handler-controlled diagnostics.
  const execute=(async()=>{
@@ -63,9 +79,9 @@ export async function runReferenceHandler(program:ReferenceHandlerProgram,inputs
   try{observe?.(Object.freeze({stage:'started' as const,container:name}));}catch{/* Instrumentation must not change execution. */}withinDeadline();
   const decoder=new TextDecoder('utf-8',{fatal:true});const decode=(chunk?:Uint8Array,stream=false)=>{try{return decoder.decode(chunk,{stream});}catch{return abort('FRAME_ACCESS','Malformed UTF-8 handler protocol');}};let buffered='',total=0,sequence=0,result:unknown,finished=false,ready=false,reportedFailure=false;
   for await(const chunk of child!.stdout as ReadableStream<Uint8Array>){withinDeadline();total+=chunk.byteLength;if(total>1048576)abort('LIMIT','Handler channel exceeds bound');buffered+=decode(chunk,true);if(buffered.length>131072)abort('LIMIT','Handler message exceeds bound');
-   let newline:number;while((newline=buffered.indexOf('\n'))>=0){withinDeadline();const line=buffered.slice(0,newline);buffered=buffered.slice(newline+1);let message:any;try{message=JSON.parse(line);}catch{abort('FRAME_ACCESS','Malformed handler protocol');}
-    if(!ready){if(!message||JSON.stringify(message)!==line||Object.keys(message).sort().join(',')!=='id,kind,token'||message.kind!=='ready'||message.id!==0||message.token!==token)abort('FRAME_ACCESS','Authenticated bootstrap readiness required');ready=true;timing('protocol-ready');withinDeadline();write({source:program.source,inputs:copiedInputs,token});continue;}
-    if(!active||finished||!message||Array.isArray(message)||JSON.stringify(message)!==line||message.token!==token||message.id!==sequence+1)abort('FRAME_ACCESS','Unauthenticated or out-of-order handler protocol');
+   let newline:number;while((newline=buffered.indexOf('\n'))>=0){withinDeadline();const line=buffered.slice(0,newline);buffered=buffered.slice(newline+1);let message:any,canonical:string;try{message=JSON.parse(line);canonical=protocolJson(message);}catch{return abort('FRAME_ACCESS','Malformed handler protocol');}
+    if(!ready){if(!message||canonical!==line||Object.keys(message).sort().join(',')!=='id,kind,token'||message.kind!=='ready'||message.id!==0||message.token!==token)abort('FRAME_ACCESS','Authenticated bootstrap readiness required');ready=true;timing('protocol-ready');withinDeadline();write({source:program.source,inputs:copiedInputs,token});continue;}
+    if(!active||finished||!message||Array.isArray(message)||canonical!==line||message.token!==token||message.id!==sequence+1)abort('FRAME_ACCESS','Unauthenticated or out-of-order handler protocol');
     if(message.kind==='call'){
      if(++sequence>256)abort('LIMIT','Handler operation bound exceeded');
      if(Object.keys(message).some(key=>!['kind','id','token','operation','args'].includes(key))||!operations.has(message.operation)||!Array.isArray(message.args))abort('FRAME_ACCESS','Undeclared handler gateway operation');

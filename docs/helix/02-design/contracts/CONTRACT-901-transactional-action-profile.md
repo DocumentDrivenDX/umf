@@ -375,6 +375,11 @@ Trusted registration alone is insufficient to claim enforced effects. Recipe
 execution uses the same capability. Final constraints/output/postconditions are
 checked before business changes and terminal outcome commit together.
 
+The reference handler's plain JSON channel preserves exact finite binary64
+values, including large integers and signed zero, under owner decision (item 54).
+Numeric text that would round and non-finite values fail with `FRAME_ACCESS`.
+CONTRACT-001 specifies tagged encoding for non-finite values.
+
 Known deadlock/serialization aborts may retry internally with the same token,
 maximum 3 total attempts, then failed/TRANSIENT_ABORT. An attempt with unknown
 commit status MUST reconcile by original token; it cannot be treated as a known

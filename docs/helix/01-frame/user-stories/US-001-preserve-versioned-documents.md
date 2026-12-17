@@ -54,8 +54,9 @@ fields, versions, errors and operations; no native vocabulary is implemented her
 ## Edge Cases
 
 Wrong vocabulary version is unknown, not a substitution. Missing semantic
-validator cannot be reported as semantic success. Native larger numeric domains
-remain unsupported by this envelope's numeric profile until explicitly encoded.
+validator cannot be reported as semantic success. Owner decision (item 54)
+admits all binary64 values, using tagged encoding for non-finite values.
+Native values that need greater precision use an exact token carrier.
 
 ## Test Scenarios
 
