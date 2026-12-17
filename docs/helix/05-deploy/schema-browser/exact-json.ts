@@ -1,5 +1,7 @@
 import {LIMITS} from '../../../../src/model/json';
+import {assertExactJsonNumber} from '../../../../src/model/internal/json-number';
 import type {NativeJson} from '../../../../src/model/native-json';
+import type {Json} from '../../../../src/model/types';
 /** Exact JSON token parser, including duplicate-key refusal and bounded nesting. */
 export function exactJson(text:string):NativeJson {
  if(text.length>LIMITS.maxTextLength)throw Error('Native JSON exceeds text limit');let i=0,count=0;const space=()=>{while(/[\x20\t\r\n]/.test(text[i]??'!'))i++;};
@@ -11,8 +13,20 @@ export function exactJson(text:string):NativeJson {
  const number=/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(text.slice(i));if(number){i+=number[0].length;return {kind:'number',value:number[0]};}throw Error('Invalid JSON value');};
  JSON.parse(text);const result=value(0);space();if(i!==text.length)throw Error('Trailing JSON content');return result;
 }
-/** Core JSON admission mirrors serialization's interoperable number profile. */
-export function exactJsonValue(text:string):import('../../../../src/model/types').Json {
- const decimal=(token:string)=>{const m=/^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(token)!;const digits=((m[2]||'')+(m[3]||'')).replace(/^0+/,'');if(!digits)return '0';const trimmed=digits.replace(/0+$/,'');return `${m[1]==='-'?'-':''}${trimmed}e${BigInt(m[4]||'0')-BigInt((m[3]||'').length)+BigInt(digits.length-trimmed.length)}`;};
- const convert=(n:NativeJson):any=>{switch(n.kind){case 'null':return null;case 'boolean':case 'string':return n.value;case 'number':{const v=Number(n.value);if(!Number.isFinite(v)||Object.is(v,-0)||Number.isInteger(v)&&!Number.isSafeInteger(v)||decimal(n.value)!==decimal(String(v)))throw Error('Number outside the exact interoperable profile');return v;}case 'array':return n.items.map(convert);case 'object':{const o=Object.create(null);for(const [k,v] of Object.entries(n.members))o[k]=convert(v);return o;}}};return convert(exactJson(text));
+/** Read finite binary64 values from JSON without changing the numeric token's meaning. */
+export function exactJsonValue(text:string):Json {
+ const convert=(n:NativeJson):Json=>{
+  switch(n.kind){
+   case 'null':return null;
+   case 'boolean':case 'string':return n.value;
+   case 'number':assertExactJsonNumber(n.value);return Number(n.value);
+   case 'array':return n.items.map(convert);
+   case 'object':{
+    const object:Record<string,Json>=Object.create(null);
+    for(const [key,value] of Object.entries(n.members))object[key]=convert(value);
+    return object;
+   }
+  }
+ };
+ return convert(exactJson(text));
 }

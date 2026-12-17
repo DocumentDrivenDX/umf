@@ -14,7 +14,21 @@ export function decimal(text: string): string {
 export function exactJsonNumberToken(value:number):string {
  if(!Number.isFinite(value))throw new UmfError('NUMBER','Non-finite number requires tagged encoding');
  if(Object.is(value,-0))return '-0';
- return Number.isInteger(value)&&!Number.isSafeInteger(value)?BigInt(value).toString():String(value);
+ const shortest=String(value);
+ if(Number.isInteger(value)&&!Number.isSafeInteger(value)){
+  const exact=BigInt(value).toString();
+  if(decimal(shortest)!==decimal(exact))return exact;
+ }
+ return shortest;
+}
+
+/** Binary64 identity token for canonical comparisons and digest preimages. */
+export function canonicalNumberToken(value:number):string {
+ if(Number.isFinite(value))return exactJsonNumberToken(value);
+ if(!Number.isNaN(value))return String(value);
+ const bits=new DataView(new ArrayBuffer(8));
+ bits.setFloat64(0,value,false);
+ return 'NaN:'+bits.getBigUint64(0,false).toString(16).padStart(16,'0');
 }
 /** Exact JSON-number admission for framed readers. */
 export function assertExactJsonNumber(token:string):void {

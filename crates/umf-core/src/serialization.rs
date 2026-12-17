@@ -59,8 +59,23 @@ pub(crate) fn document_number_token(value: f64) -> Result<String, EngineError> {
     if !value.is_finite() {
         return Err(fail("NUMBER", "Non-finite number requires tagged encoding"));
     }
+    Ok(finite_number_token(value))
+}
+
+/// Preserve binary64 identity in canonical comparisons and digest preimages.
+pub(crate) fn canonical_number_token(value: f64) -> String {
+    if value.is_nan() {
+        format!("NaN:{:016x}", value.to_bits())
+    } else if value.is_infinite() {
+        crate::ecma_number_to_string(value)
+    } else {
+        finite_number_token(value)
+    }
+}
+
+fn finite_number_token(value: f64) -> String {
     if value == 0.0 && value.is_sign_negative() {
-        return Ok("-0".to_owned());
+        return "-0".to_owned();
     }
     let shortest = crate::ecma_number_to_string(value);
     if value.abs() >= 9_007_199_254_740_992.0 {
@@ -68,10 +83,10 @@ pub(crate) fn document_number_token(value: f64) -> Result<String, EngineError> {
         // formatting can spell a different mathematical integer.
         let exact = format!("{value:.0}");
         if decimal_canonical(&shortest) != decimal_canonical(&exact) {
-            return Ok(exact);
+            return exact;
         }
     }
-    Ok(shortest)
+    shortest
 }
 
 fn measure_json(
