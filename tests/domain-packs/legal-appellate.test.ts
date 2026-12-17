@@ -156,12 +156,13 @@ test.skipIf(courtOriginals.absent.length>0)('complete export preserves original 
   // A complete pack directory: the checked-in pack plus the verified originals at their declared places.
   const whole=join(dir,'whole');await cp(root,whole,{recursive:true});
   for(const [path,file] of courtOriginals.present)await cp(file,join(whole,path.slice(root.length+1)));
+  // Verified cache files are read-only and a copy keeps that; the tampering step below replaces the file.
   const output=join(dir,'export');expect((await run(whole+'/pack.json',output)).code).toBe(0);
   const pack=await Bun.file(root+'/pack.json').json();for(const d of (await table('decisions')))expect(hash(await Bun.file(output+'/'+d.original_file).arrayBuffer())).toBe(d.sha256!);
   const copy=join(dir,'copy');await cp(whole,copy,{recursive:true});
   pack.sources.castillo.license.redistribution='unknown';await Bun.write(copy+'/pack.json',JSON.stringify(pack));
   expect((await run(copy+'/pack.json',join(dir,'denied'))).stderr).toContain('Source redistribution is not cleared');
-  pack.sources.castillo.license.redistribution='allowed';await Bun.write(copy+'/pack.json',JSON.stringify(pack));await Bun.write(copy+'/sources/castillo.pdf','%PDF altered');
+  pack.sources.castillo.license.redistribution='allowed';await Bun.write(copy+'/pack.json',JSON.stringify(pack));await rm(copy+'/sources/castillo.pdf');await Bun.write(copy+'/sources/castillo.pdf','%PDF altered');
   expect((await run(copy+'/pack.json',join(dir,'tampered'))).code).not.toBe(0);
  }finally{await rm(dir,{recursive:true,force:true});}
 },120000);
