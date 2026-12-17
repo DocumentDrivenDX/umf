@@ -40,7 +40,7 @@
   "commands": [
     "bun test tests/projections/ddd-graphql.test.ts tests/projections/ddd-graphql-core-fields.test.ts tests/projections/ddd-graphql-entities.test.ts",
     "bun scripts/projections/ddd-graphql-oracle.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/projections/ddd-graphql-browser.ts",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/projections/ddd-graphql-browser.ts",
     "bun run typecheck",
     "bun run build",
     "bun run test:schemas"

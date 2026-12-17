@@ -32,16 +32,16 @@
   LINE 5:     select umf_missing_fixture_function() as id
                      ^
 18:18:07  
-18:18:07    compiled code at /home/erik/Projects/umf/.cache/dbt-failure-target/compiled/umf_failure/models/broken.sql
+18:18:07    compiled code at /home/user/Projects/umf/.cache/dbt-failure-target/compiled/umf_failure/models/broken.sql
 18:18:07  
 18:18:07  Failure in test assert_failure (tests/assert_failure.sql)
 18:18:07    Got 1 result, configured to fail if != 0
 18:18:07  
-18:18:07    compiled code at /home/erik/Projects/umf/.cache/dbt-failure-target/compiled/umf_failure/tests/assert_failure.sql
+18:18:07    compiled code at /home/user/Projects/umf/.cache/dbt-failure-target/compiled/umf_failure/tests/assert_failure.sql
 18:18:07  
 18:18:07  Warning in test assert_warning (tests/assert_warning.sql)
 18:18:07  Got 1 result, configured to warn if != 0
 18:18:07  
-18:18:07    compiled code at /home/erik/Projects/umf/.cache/dbt-failure-target/compiled/umf_failure/tests/assert_warning.sql
+18:18:07    compiled code at /home/user/Projects/umf/.cache/dbt-failure-target/compiled/umf_failure/tests/assert_warning.sql
 18:18:07  
 18:18:07  Done. PASS=3 WARN=1 ERROR=2 SKIP=2 NO-OP=0 TOTAL=8

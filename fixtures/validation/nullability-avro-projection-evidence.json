@@ -27,8 +27,8 @@
     "bun run build",
     "bun test tests/core-ideals/nullability-avro-projection.test.ts tests/core-ideals/field-avro-projection.test.ts",
     "bun scripts/core-ideals/nullability-avro-projection-oracle.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/nullability-avro-projection-browser.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/nullability-avro-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/nullability-avro-projection-browser.ts",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/nullability-avro-browser.ts"
   ],
   "limits": [
     "Single Field with one of 15 explicit existing carriers; other semantics require residuals or strict refusal.",
@@ -40,7 +40,7 @@
     "Broader regression and five-system Field evidence refresh are required before final binding acceptance."
   ],
   "sha256": {
-    "/home/erik/Projects/umf/scripts/core-ideals/nullability-avro-projection-native.py": "10604b68ffb6df62784354fe06f6db3e4e9f26f9d2b2cbfb1b18c15fa4a90e96",
+    "/home/user/Projects/umf/scripts/core-ideals/nullability-avro-projection-native.py": "10604b68ffb6df62784354fe06f6db3e4e9f26f9d2b2cbfb1b18c15fa4a90e96",
     "dist/umf.js": "2a5ef707295f68dff2675e4fb3428575fb0dd410e960889852215dec8b490ffd",
     "fixtures/avro/nullability-cases.json": "d65a4b76f7d0cfb9bf993ea9b1e597d954c78a4e00fc185c75a0e3ea1ce239ca",
     "fixtures/validation/nullability-avro-browser.json": "9e2fb357063e1e48530f4f0096fb5e02c5be1d5d5e273a91ec0c084c1badb384",

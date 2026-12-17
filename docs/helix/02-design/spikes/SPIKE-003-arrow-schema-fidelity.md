@@ -64,7 +64,7 @@ or upstream corpora. The later IPC corpus below adds authored data evidence.
 Run `bun scripts/arrow-capabilities.ts`, then
 `.venv/bin/python scripts/arrow-schema-oracle.py`,
 `bun scripts/arrow-schema-reimport.ts`, and `bun scripts/arrow-boundaries.ts`.
-Browser reproduction uses `UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/arrow-browser-probe.ts`.
+Browser reproduction uses `UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/arrow-browser-probe.ts`.
 The Python dependency is pinned in scripts/oracle-requirements.txt. Native package source
 hashes are in native/arrow/runtime-manifest.json. Fixtures, source descriptors, IPC bytes
 and result reports are under fixtures/arrow/. Capability/reimport scripts fail if the
@@ -123,7 +123,7 @@ Reproduce with `.venv/bin/python scripts/arrow-ipc-inputs.py`,
 `bun scripts/arrow-ipc-inputs.ts`,
 `.venv/bin/python scripts/arrow-ipc-inputs.py --verify`, and
 `bun scripts/arrow-ipc-boundaries.ts`. Run the browser comparison with
-`UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/arrow-ipc-browser.ts`.
+`UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/arrow-ipc-browser.ts`.
 Outcome baselines fail on changes; hashes identify each generated source fixture.
 The native stages are included in the conformance runner. This evidence does not
 implement the public IPC archive package, validate unknown FlatBuffer fields, or

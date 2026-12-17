@@ -2,7 +2,7 @@
 /** Host-only native carrier discovery, not relationship binding acceptance. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-const python=process.env.UMF_TABLESPEC_PYTHON??'/home/erik/Projects/tablespec/.venv/bin/python';
+const python=process.env.UMF_TABLESPEC_PYTHON??'/home/user/Projects/tablespec/.venv/bin/python';
 const child=Bun.spawn([python,'scripts/core-ideals/relationship-tablespec-discovery-oracle.py'],{stdout:'inherit',stderr:'inherit'});
 assert.equal(await child.exited,0);
 const proof=await Bun.file('fixtures/validation/relationship-tablespec-discovery-native.json').json();

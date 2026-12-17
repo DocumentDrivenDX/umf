@@ -2,7 +2,7 @@
   "profile": "umf.metamodel.outputs/1",
   "provenance": {
     "modelSha256": "394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf",
-    "compilerSha256": "87fa17ad4f4a35528e4cb4abe85abd5c617802e771b524d485744c5b2b24d26e"
+    "compilerSha256": "641721469d822c86bebd8f2aa8429d90c095efd5dc7e4a2a948ecdba91aa4aa8"
   },
   "sources": {
     "spec/metamodel/umf.yaml": "394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf",
@@ -70,7 +70,7 @@
     "crates/umf-core/src/bit128_binding.rs": "a674b43405e9f581f7b149d880986619799158c84238e4e7719f5e7fbcfb5c1a",
     "crates/umf-core/src/bit128_dataset.rs": "4fc7f58a9ef72fd403721307380a577b6a8da41139b8bce337fcf64bde88e548",
     "crates/umf-core/src/bulk_actions.rs": "85fb79b3a9db85862ddfec5609ddd8b33406d53a2aaa088defeb94325f52f7dc",
-    "crates/umf-core/src/canonical_codegen_literals.rs": "0a8476a7ad236650db7ccd00de6e6f3a3c440ac844050eb46f4addb62a0d7ab0",
+    "crates/umf-core/src/canonical_codegen_literals.rs": "f70d702ea8fa9b93761ecfb95f576828da079d0b7da77cb8d1c57808a5ab38b2",
     "crates/umf-core/src/canonical_codegen_literals_independent_tests.rs": "2735babda0b6124af7b30ec143870508c7e723ef714cda7a75ce1ad7ce9a8d08",
     "crates/umf-core/src/canonical_codegen_resources.rs": "bfacfdd785bfbc249a0dbc47167f0cc76d316b298653fb1f332506bc58b596e6",
     "crates/umf-core/src/canonical_static_text_independent_tests.rs": "d2e48b3a114328c5e1b81be2f274ba5555242be807616cbf3f229042bed7b35d",
@@ -363,10 +363,10 @@
     "crates/umf-core/tests/exact_duration.rs": "bb9062741ea658733b2c9c02ac4f72448022ec70d8fa574f928333c5f00f969c",
     "crates/umf-core/tests/extension_kinds.rs": "de896d91dbb557ac5729fca357d80a6795e3c19980f5e7bd1bb5bab76c67c54f",
     "crates/umf-core/tests/fixtures/cpython-re/PSF-LICENSE.txt": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf",
-    "crates/umf-core/tests/fixtures/cpython-re/independent-boundaries.json": "91dd68657df6bc771dc3e3e639594d1403f59dbbfb2a29b8de86144124194e3e",
-    "crates/umf-core/tests/fixtures/cpython-re/independent-hex-boundaries.json": "a811b8282da50f469381cdc4169b972da58aded7b9d148313cc64f7719aa9c40",
+    "crates/umf-core/tests/fixtures/cpython-re/independent-boundaries.json": "3690276b7afbdabc0e49cdea26b1a95ce60931e57d21fd131033210fc558bb6d",
+    "crates/umf-core/tests/fixtures/cpython-re/independent-hex-boundaries.json": "d7490684431e982427e884a2856d8bcd99b89381f1d5be42495748b8c4504d08",
     "crates/umf-core/tests/fixtures/cpython-re/independent-hex-outcomes.tsv": "95c77e23a8852bdc317e6e1e65d325e2179c9ac12b7b45cafe747730161e8e94",
-    "crates/umf-core/tests/fixtures/cpython-re/independent-info-boundaries.json": "efed8109ef53d65311b736d2171df5a649f767a4566f9492139a574732197b32",
+    "crates/umf-core/tests/fixtures/cpython-re/independent-info-boundaries.json": "5a5b29bcb3045abfb30e96f2429e3e69bd8b014d0b98d6ceb36703ff5ff7ec82",
     "crates/umf-core/tests/fixtures/cpython-re/independent-info-outcomes.tsv": "e7240c15c4f9827a4dd5ee73e4003dce72fa15083b00618739efd131efc30e57",
     "crates/umf-core/tests/fixtures/cpython-re/independent-outcomes.tsv": "3e1926845dae0fbb48880e0d342e6b484771f7e2e9792ad2ae1163043bd8275d",
     "crates/umf-core/tests/fixtures/cpython-re/outcomes-3.11.tsv": "ff96895ef868a7fad06ffcbfb8c3446bd13aa9259d1141932c2a0963bfb54022",
@@ -1701,7 +1701,7 @@
     "crates/umf-core/src/bit128_binding.rs": "a674b43405e9f581f7b149d880986619799158c84238e4e7719f5e7fbcfb5c1a",
     "crates/umf-core/src/bit128_dataset.rs": "4fc7f58a9ef72fd403721307380a577b6a8da41139b8bce337fcf64bde88e548",
     "crates/umf-core/src/bulk_actions.rs": "85fb79b3a9db85862ddfec5609ddd8b33406d53a2aaa088defeb94325f52f7dc",
-    "crates/umf-core/src/canonical_codegen_literals.rs": "0a8476a7ad236650db7ccd00de6e6f3a3c440ac844050eb46f4addb62a0d7ab0",
+    "crates/umf-core/src/canonical_codegen_literals.rs": "f70d702ea8fa9b93761ecfb95f576828da079d0b7da77cb8d1c57808a5ab38b2",
     "crates/umf-core/src/canonical_codegen_literals_independent_tests.rs": "2735babda0b6124af7b30ec143870508c7e723ef714cda7a75ce1ad7ce9a8d08",
     "crates/umf-core/src/canonical_codegen_resources.rs": "bfacfdd785bfbc249a0dbc47167f0cc76d316b298653fb1f332506bc58b596e6",
     "crates/umf-core/src/canonical_static_text_independent_tests.rs": "d2e48b3a114328c5e1b81be2f274ba5555242be807616cbf3f229042bed7b35d",
@@ -1994,10 +1994,10 @@
     "crates/umf-core/tests/exact_duration.rs": "bb9062741ea658733b2c9c02ac4f72448022ec70d8fa574f928333c5f00f969c",
     "crates/umf-core/tests/extension_kinds.rs": "de896d91dbb557ac5729fca357d80a6795e3c19980f5e7bd1bb5bab76c67c54f",
     "crates/umf-core/tests/fixtures/cpython-re/PSF-LICENSE.txt": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf",
-    "crates/umf-core/tests/fixtures/cpython-re/independent-boundaries.json": "91dd68657df6bc771dc3e3e639594d1403f59dbbfb2a29b8de86144124194e3e",
-    "crates/umf-core/tests/fixtures/cpython-re/independent-hex-boundaries.json": "a811b8282da50f469381cdc4169b972da58aded7b9d148313cc64f7719aa9c40",
+    "crates/umf-core/tests/fixtures/cpython-re/independent-boundaries.json": "3690276b7afbdabc0e49cdea26b1a95ce60931e57d21fd131033210fc558bb6d",
+    "crates/umf-core/tests/fixtures/cpython-re/independent-hex-boundaries.json": "d7490684431e982427e884a2856d8bcd99b89381f1d5be42495748b8c4504d08",
     "crates/umf-core/tests/fixtures/cpython-re/independent-hex-outcomes.tsv": "95c77e23a8852bdc317e6e1e65d325e2179c9ac12b7b45cafe747730161e8e94",
-    "crates/umf-core/tests/fixtures/cpython-re/independent-info-boundaries.json": "efed8109ef53d65311b736d2171df5a649f767a4566f9492139a574732197b32",
+    "crates/umf-core/tests/fixtures/cpython-re/independent-info-boundaries.json": "5a5b29bcb3045abfb30e96f2429e3e69bd8b014d0b98d6ceb36703ff5ff7ec82",
     "crates/umf-core/tests/fixtures/cpython-re/independent-info-outcomes.tsv": "e7240c15c4f9827a4dd5ee73e4003dce72fa15083b00618739efd131efc30e57",
     "crates/umf-core/tests/fixtures/cpython-re/independent-outcomes.tsv": "3e1926845dae0fbb48880e0d342e6b484771f7e2e9792ad2ae1163043bd8275d",
     "crates/umf-core/tests/fixtures/cpython-re/outcomes-3.11.tsv": "ff96895ef868a7fad06ffcbfb8c3446bd13aa9259d1141932c2a0963bfb54022",
@@ -3278,15 +3278,15 @@
   },
   "outputs": {
     "spec/core/schema.json": {
-      "sha256": "7ffbe51a397d80120522a9261c4ec1f55afbb390d6351b6d595de6a6b56ec98e",
+      "sha256": "253b45a5b53af3d39fb3722ce8cd18606c3f33413b63d44b2e4849f7b2901139",
       "bytes": 45726
     },
     "spec/core/semantic-type-reference.schema.json": {
-      "sha256": "c0ac4ef1d27abc3aa629024ed9a752262663af1c6d2c00d7e2458603e2e23aca",
+      "sha256": "42d0a868c279761aaf1c484acaa4164d66d82a093827cb1ef92e0652840aab96",
       "bytes": 45847
     },
     "spec/core/extension-package.schema.json": {
-      "sha256": "6f08582a9dfd7c8fe74b6351381e2b8ba7c19d7431a45bfb38c4ebedd3c3038f",
+      "sha256": "c7e7e8a921a0771525378d2c7622368d1a79fdfb53a42202c4e6a960ece4cd54",
       "bytes": 45385
     },
     "spec/metamodel/package.json": {
@@ -3294,23 +3294,23 @@
       "bytes": 1376
     },
     "spec/metamodel/generated/core-constraints.json": {
-      "sha256": "300a480ab3e8efe38c0a3398869fea865944c9d5b66a2ccd8e87392d76354f97",
+      "sha256": "5f9d3e6a299e376896b8f4960280ddabdb51a5a0cea17f9ad6cec28f808276f3",
       "bytes": 196631
     },
     "spec/metamodel/generated/domain-policy.json": {
-      "sha256": "e607e24413fa6dd932f1f1fc1a8a1e83bad48c2a0495b3711580759bc5b9cc35",
+      "sha256": "935877be254845efb58e8b5230f6232b5e364db6d92f3928364b22f24e3893d0",
       "bytes": 15367
     },
     "spec/metamodel/generated/python-shapes.json": {
-      "sha256": "dfcc93555bf01ef990049c6527007c7da8fe59ef28b8c38767acf11919950fa2",
+      "sha256": "e7363feb526af600372d142d9a6a23dd6a757b9252245ccd7307f950cc30f36c",
       "bytes": 99558
     },
     "python/umf_access/src/umf_access/generated_core.py": {
-      "sha256": "ccca0767721bd20f673c3ad7930944a39fa67ffd94abc3e71b7384c82fd388fb",
+      "sha256": "9e0ce8701023511d7c0bf714838c0312f612ef37ff986b277141b9872b24c4d4",
       "bytes": 360
     },
     "src/generated/core-model.ts": {
-      "sha256": "e68706a2af884cedec2fadcda48cb0f08d6daa7051f9acdedd1a95f0428f3df0",
+      "sha256": "f9dc76674c2a9afd488f624e8e13c779a1a7f7fa62709b3657beb1b3154e056b",
       "bytes": 6764
     },
     "spec/core/facet-operation-v3.schema.json": {

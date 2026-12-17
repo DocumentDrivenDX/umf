@@ -223,7 +223,7 @@
   "testOnlyQualification": {
     "ledger": "fixtures/validation/relationship-gate-test-only-qualification.json",
     "baselinePath": "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/key-conformance.json",
-    "baselineSha256": "b7f74d9725c466bbc4882718cf81af2dc6cda77e38db42f8dd50e6cfacb426f5",
+    "baselineSha256": "2a2bab94a46debf4a715dd74699e0ca255cbbc521394b054aaab5655eb89e502",
     "scope": "Evidence hash closure only; semantic results and original execution logs retained"
   }
 }

@@ -58,7 +58,8 @@ wait variants. Build the browser package with `bun scripts/build-reference-wasm.
 
 ## Build handoff
 
-The [partial replay](https://gist.github.com/easel/dbe64f011eb6262a65e93cc515816da9/a6970fd9da09659422cd19d43baeb7f94ac98e6d)
+The partial replay (gist revision
+`a6970fd9da09659422cd19d43baeb7f94ac98e6d`)
 matches the fixture and reports model bounds. Its state caps and duration-rank
 abstraction limit the result to partial model evidence. Runtime conformance
 requires a complete fixture execution at an identified interpreter revision

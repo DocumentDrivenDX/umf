@@ -1,6 +1,6 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
 Running breadth-first search Model-Checking with fp 0 and seed 908 with 1 worker on 18 cores with 491MB heap and 64MB offheap memory [pid: 25774] (Mac OS X 27.0.1 aarch64, Eclipse Adoptium 21.0.13 x86_64, MSBDiskFPSet, DiskStateQueue).
-Parsing file /Users/erik/.codex/worktrees/38b0/umf/docs/helix/02-design/experiments/saga/formal/Admission.tla
+Parsing file /Users/user/.codex/worktrees/38b0/umf/docs/helix/02-design/experiments/saga/formal/Admission.tla
 Parsing file /private/var/folders/z0/kv_wlyps77b_txh08w55z99w0000gn/T/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module Admission

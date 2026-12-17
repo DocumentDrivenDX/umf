@@ -310,7 +310,7 @@ ingestion, together with core field/type promotion demonstrated by those systems
 Stop RDF/OWL expansion and RDF/XML spike work in the active queue. Retain their
 existing implementation/evidence; they are deferred requirements, not the next work.
 
-1. Pin and ingest the local TableSpec baseline at `/home/erik/Projects/tablespec`.
+1. Pin and ingest the local TableSpec baseline at `/home/user/Projects/tablespec`.
    Preserve its actual column model, checked-in schema, examples and unknown content.
    Resolve model/schema discrepancies with native validation evidence.
 2. Expose useful table/column metadata from PostgreSQL, SQL Server, Avro records
@@ -512,7 +512,7 @@ native support, the whole core metamodel, or the overall inventory.
 | `bun run typecheck` | Passed for portable source and separate tools/tests type environments |
 | `bun test` | 15 passed, 0 failed, 178 assertions, including 100 generated preservation examples |
 | `bun run test:conformance` | Passed at the earlier 14-test core checkpoint; same core suite now contains 15 tests and passed under `bun test` |
-| `UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun run test:browser` | Passed in Chromium 148.0.7778.0; built ESM round trip, unknown retention, invalid input rejection, absence of host globals and validated atomic edit |
+| `UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun run test:browser` | Passed in Chromium 148.0.7778.0; built ESM round trip, unknown retention, invalid input rejection, absence of host globals and validated atomic edit |
 | `bun run build` | Passed as part of browser verification; ESM, declarations and referenced schema assets emitted |
 
 Pinned tools: Bun 1.3.14, TypeScript 7.0.2, Ajv 8.20.0, yaml 2.9.1,
@@ -553,7 +553,7 @@ Validation executed with Bun 1.3.14:
   every case passes native expected vectors before and after round trip in at
   least one independent oracle. Reports retain Ajv's 24 baseline disagreements and
   11 compile failures, and Python's two unsupported Unicode-regex cases.
-- `UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun run test:browser`:
+- `UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun run test:browser`:
   Chromium 148.0.7778.0 passes all eight checks, including native round-trip,
   bound edit and exact-number preservation. The ESM bundle is 486,138 bytes.
 
@@ -2849,7 +2849,7 @@ booleans and qualified mandatory-field comparisons remain passing in Bun/native 
 Reproduce the new evidence with `bun scripts/shacl-exact-numeric.ts`,
 `.cache/shacl-venv/bin/python scripts/shacl-exact-numeric-oracle.py`,
 `bun test tests/shacl/numeric.test.ts tests/shacl/engine.test.ts`, and
-`UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/shacl-exact-numeric-browser.ts`.
+`UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/shacl-exact-numeric-browser.ts`.
 The numeric gap fixture now records both the unmodified engine's false pass and the UMF
 wrapper's corrected false result. Full report fidelity and remaining datatype/extension
 work are still required; no core promotion or overall completion is claimed.
@@ -2885,7 +2885,7 @@ semantics and remaining extensions/consumers are still required work.
 
 Reproduce with `python3 scripts/shacl-float-inputs.py`, `bun scripts/shacl-float.ts`,
 `python3 scripts/shacl-float-oracle.py`, `bun test tests/shacl/float.test.ts`, and
-`UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/shacl-float-browser.ts`.
+`UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/shacl-float-browser.ts`.
 The C oracle is development-only and requires the documented libc platform; the browser
 implementation is TypeScript/JavaScript with BigInt and DataView, not a native dependency.
 

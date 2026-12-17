@@ -53,7 +53,7 @@ schema correspondence checks remain unfinished.
 Reproduce with `.venv/bin/python scripts/parquet-arrow-schema-fixtures.py`,
 `bun test tests/parquet/arrow-schema.test.ts`,
 `.venv/bin/python scripts/parquet-arrow-schema-oracle.py`, and
-`UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/parquet-arrow-schema-browser.ts`.
+`UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/parquet-arrow-schema-browser.ts`.
 Evidence under fixtures/parquet/arrow-schema records native differences, malformed inputs,
 model recovery, native re-encoding comparisons and browser results. General IPC reading,
 all writer variants and cross-schema semantic equivalence are not established by this corpus.
@@ -113,7 +113,7 @@ Uninterpreted metadata containing old field names is intentionally retained and 
 Reproduce with `.venv/bin/python scripts/parquet-arrow-rename-fixtures.py`,
 `bun test tests/parquet/arrow-rename.test.ts`,
 `.venv/bin/python scripts/parquet-arrow-rename-oracle.py`, and
-`UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/parquet-arrow-rename-browser.ts`.
+`UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/parquet-arrow-rename-browser.ts`.
 Inputs, renamed/restored files, input-fingerprinted native results and browser evidence
 are under fixtures/parquet/arrow-rename.
 

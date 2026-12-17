@@ -8,16 +8,16 @@
     "jsonschema": "4.25.1"
   },
   "command": [
-    "/home/erik/Projects/umf/.cache/dbt-venv/bin/dbt",
+    "/home/user/Projects/umf/.cache/dbt-venv/bin/dbt",
     "build",
     "--project-dir",
-    "/home/erik/Projects/umf/native/dbt/project",
+    "/home/user/Projects/umf/native/dbt/project",
     "--profiles-dir",
-    "/home/erik/Projects/umf/native/dbt/project",
+    "/home/user/Projects/umf/native/dbt/project",
     "--target-path",
-    "/home/erik/Projects/umf/.cache/dbt-target",
+    "/home/user/Projects/umf/.cache/dbt-target",
     "--log-path",
-    "/home/erik/Projects/umf/.cache/dbt-logs"
+    "/home/user/Projects/umf/.cache/dbt-logs"
   ],
   "files": [
     {
@@ -42,11 +42,11 @@
     },
     {
       "path": "fixtures/dbt/manifest.json",
-      "sha256": "11a84dcfa848c4603fd1a13faf5033e8fc5d8499246e247ec28cf58cb0d747d8"
+      "sha256": "5ef21fbd2f35bfa66da9607dab8ba140d22899893b4eeb927c4aa6a7e1a7f95a"
     },
     {
       "path": "fixtures/dbt/build-run-results.json",
-      "sha256": "db87029ef1107ae291fbb91ba79ff67f5deb5ec6995bda03bdf69db65cc9c10e"
+      "sha256": "733546ea5d5d93504a5176da7aabd1fd08b3589291e71bd6362f3b4a94d6dda7"
     },
     {
       "path": "native/dbt/oracle-requirements.txt",

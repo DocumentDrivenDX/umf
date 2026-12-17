@@ -8,7 +8,7 @@
     {
       "name": "broad-initial",
       "log": "fixtures/validation/uuid/runs/broad-initial.log",
-      "sha256": "ffadc34716234772b26e23078ed81b1ccc78c564a38b8bede2820fd9739569eb",
+      "sha256": "79899b4091dd9020093831cf47e151837d2b3f6fdbabe36747f7be10f7cdc8e6",
       "files": 60,
       "passed": 344,
       "failed": 3,

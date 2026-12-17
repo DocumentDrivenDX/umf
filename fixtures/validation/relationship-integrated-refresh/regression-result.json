@@ -376,7 +376,7 @@
   "exitCode": 0,
   "log": "fixtures/validation/relationship-integrated-refresh/regression.log",
   "logSha256": "e7db3ed2e2387764c8cea5c8d64f82d8f1d8e71a1365b8ad6cf76516d008221b",
-  "refreshSha256": "e9676349cda1f7b25b9d971d9dd2fc72918aa59d1ef45207934b094f320905db",
+  "refreshSha256": "e262a070735b51857615ec891a836c4842a16be122fc2ac1adeb7ef716f953d9",
   "coreTaskAccepted": false,
   "bindingAccepted": false,
   "testInputs": "fixtures/validation/relationship-integrated-refresh/regression-inputs.json",
@@ -388,8 +388,8 @@
   "testOnlyQualification": {
     "ledger": "fixtures/validation/relationship-gate-test-only-qualification.json",
     "originalExecutionResult": "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/regression-result.json",
-    "originalExecutionResultSha256": "3b391c1d13bb02be4d848ef2b1d00d47ef2259b38dcb27aa17308c3ff46961f9",
-    "originalExecutionManifestSha256": "33a65aa1ee17c079e4a2fb0ad116ea02d5df41e3b593e5c8460bb52e12d060f6",
+    "originalExecutionResultSha256": "762ea41311641826394eb99638ff73728dcbb6f4dc880753a0ec2f5dd1b7fa6f",
+    "originalExecutionManifestSha256": "9064c5106c8a6dd9df0af9f8936d19c773eeaaf914b0e29aceb08783f2cbb16a",
     "inventoryMeaning": "Updated excluded-test inventory only; all executed test files and regression log unchanged"
   }
 }

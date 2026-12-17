@@ -2000,8 +2000,8 @@
     "Only well-formed Unicode scalar strings and the recorded integer values are exercised."
   ],
   "sha256": {
-    "native/tablespec/sources.json": "be76ee57d9c1a2bd69a14d4a6ffea250509904d7187a19c6f20d4f3741cabd64",
-    "native/tablespec/cardinality-runtime/sources.json": "66370e8d9a7f10a669ae34bfce1f6d2c757bb422285dcc78f1d415880852cda0",
+    "native/tablespec/sources.json": "fc3a09beccb23df3bb34e67b70a76d17abc25d07092b4e3daeaf83ff2635dadf",
+    "native/tablespec/cardinality-runtime/sources.json": "5265d50548fa6c82f39c0893953182179f7de9009c1be99f18dc8e7794632974",
     "scripts/core-ideals/facets-tablespec-suite-oracle.py": "f8ef9d32a016285db11673ba7a466dce1b25489b840081d23c3f0393f184f771",
     "native/tablespec/sources/src/tablespec/models/umf.py": "ad82c596c9276823e5c71435198d8e419bc5c1abb0a71bdc0adf03f1060a2f2b",
     "native/tablespec/sources/src/tablespec/schemas/umf.schema.json": "d5b90026a2d82013a9586b2521b398690c722ca66df7a2663106d6d26778902b",

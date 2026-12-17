@@ -162,12 +162,12 @@
     "fixtures/validation/avro-cardinality-acceptance-evidence.json": "fe5971227057ef1507b8f5924f677c6720c047600c3570ec3e22397ba980ae96",
     "fixtures/validation/avro-facets-acceptance-evidence.json": "ec99b28d3ac2e5c82089f9dfeecb79973b961a4dde6a2991ace8f11bcaff25ec",
     "fixtures/validation/cardinality-core-acceptance-evidence.json": "13d71ea91820c4ca61ccc2fea45d63b14d522bb5716456057fe7d9eb06018869",
-    "fixtures/validation/cardinality-gate-acceptance-evidence.json": "8a6e9723a7fad059c0461c79ce8ffd125ce3442f8caf41d17672a31f81f1d0dc",
+    "fixtures/validation/cardinality-gate-acceptance-evidence.json": "5c41f03e25ca17965567132c796f705ff04531226f7cdb6547ac994ae7d11d59",
     "fixtures/validation/facet-core-acceptance-evidence.json": "10f31d456f01250f197cb86953a654916603f0169b04647b7b454b8f37a107e6",
     "fixtures/validation/facets-avro-exact-input-browser.json": "0c33d46947757f0f77e521ed695302aeee942eaa9adc0d20514318d9cb63ab50",
     "fixtures/validation/facets-avro-projection-targets.json": "15e235a0e1256cadf90531a896987e6c9d9f6a7efe6f58b1b6f72afb42233062",
     "fixtures/validation/facets-conformance-command.log": "7d8657b8a7b1df029a83e08791294226d00eebe941ed4d1c47d57e65830530e0",
-    "fixtures/validation/facets-conformance-missing-avro-exact-input.log": "68f9f614415bc82d2be04575a9574f25f56f914223b452dbf90563e89c169f85",
+    "fixtures/validation/facets-conformance-missing-avro-exact-input.log": "7644da6fc3023e7905598bfb5bf1371e32b1bb938696cc4fd9cba01b424e4211",
     "fixtures/validation/facets-conformance-tests.log": "a4a1b49da7e1d0a2fc264f48fd1e3199ecb97e78686cd92c75d45eed84336a4f",
     "fixtures/validation/facets-conformance.json": "5f0e8135a8137722441878a542a336916a8464e98c3e9afc882bf1a793d483a3",
     "fixtures/validation/facets-documentation-check.json": "a362834c38f91dcf81713b2255936f0b51d9ddd41444cc3d843e6e26d1f1078a",
@@ -176,7 +176,7 @@
     "fixtures/validation/facets-gate-schemas.log": "ee95868bdf144cdf15768e18701ce25fef167ff29f4d0888ca07affba873920e",
     "fixtures/validation/facets-gate-typecheck.log": "79026c23638c604d4c76d405715bad40f28a56044d20bc97ba3114137511fcbd",
     "fixtures/validation/field-gate-refresh-evidence.json": "3f6f6378c27f5c565f8b7719e25717a0b4205c2176988e6489300aea0c86d9ab",
-    "fixtures/validation/nullability-gate-acceptance-evidence.json": "98d95a95e8077fd1e7ee0c707480b654fafecb8964d5455e4cfedb7d927d34f5",
+    "fixtures/validation/nullability-gate-acceptance-evidence.json": "3b77c81e9f3a52a11f536f4dd839a4ffd3a379be22fb3dc27ba5ae932b43f063",
     "fixtures/validation/parquet-cardinality-acceptance-evidence.json": "d17dfc11dbaf79f32d34a43232a6930d1c0d36cf0abe008d5fe0dc4f5d43bec0",
     "fixtures/validation/parquet-facets-acceptance-evidence.json": "4d46cc60fb21a326bf83b05b65d67b60eb1b174684246180e92c474b39965c82",
     "fixtures/validation/postgresql-cardinality-acceptance-evidence.json": "546716eb0c0a684706314703270f0d76c8b758b7808b64f1b7e0c72365df9a66",
@@ -324,14 +324,14 @@
   "testOnlyQualification": {
     "ledger": "fixtures/validation/relationship-gate-test-only-qualification.json",
     "baselinePath": "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/facets-gate-acceptance-evidence.json",
-    "baselineSha256": "63754cb1eaa8dab9e7b10fec7f603f68e4cd78154f6fbcb3e1308ebf89e0824a",
+    "baselineSha256": "3fe808d5d8f7ae07765b22184ebd102e30a0066c2eb5d09e027c1f79ac85fe10",
     "scope": "Evidence hash closure only; semantic results and original execution logs retained"
   },
   "documentationRevalidations": [
     {
       "scope": "Exactly six relative fixture links corrected; evidence consistency rerun only. Prior native/browser execution and semantic matrix counts retained, not rerun.",
       "archive": "fixtures/validation/relationship-integrated-final/doc-links-28695092b89040a58a717759c550b504",
-      "oldDocumentSha256": "98bf0aa914520377a9471a4ebe830cd193cfa5727251c71d179b82e5c88b0df2",
+      "oldDocumentSha256": "c9e1416c186856721dd6b04e99c8b5ebeb6070c5233973b2118301f1f7fd9fdc",
       "newDocumentSha256": "1dae5e58cc83b0fda7f175285c557ae18eb25f717b9755cae1e575e9fe030945",
       "changedLines": [
         4600,
@@ -342,97 +342,97 @@
         4793
       ],
       "beforeSha256": {
-        "docs/helix/04-build/implementation-plan.md": "98bf0aa914520377a9471a4ebe830cd193cfa5727251c71d179b82e5c88b0df2",
-        "fixtures/validation/relationship-integrated-refresh/conformance-runs.json": "b9e16718b9a4c46e47437ec1049f407347257b543115f9fc08d18e59fed2c8b9",
-        "fixtures/validation/nullability-core-acceptance-evidence.json": "6c645b5caa8d6c59f13eeadb2ab1bc6a68ce20da9fa2628895ac6e4c1b5f0800",
-        "fixtures/validation/tablespec-nullability-acceptance-evidence.json": "a3cf036d569098b46432375e3ed61bd8743334a6f754051700fadba75d47ae00",
-        "fixtures/validation/postgresql-nullability-acceptance-evidence.json": "2386e9416ad67fd897f6ae2ac34974e839407c4a90d0c84badd9d2f0d1de0478",
-        "fixtures/validation/sqlserver-nullability-acceptance-evidence.json": "e4bd07e3f69a5a1981e427bc101c831f8802d4975d01a55c881a8500cefed06a",
-        "fixtures/validation/avro-nullability-acceptance-evidence.json": "71a909939112526bbe5c4ae014f39ad3da710e1949e8a7880b04aebe71ab900a",
-        "fixtures/validation/parquet-nullability-acceptance-evidence.json": "904527e6038cb12b8df59e12dabbfdfc28d48db97627a164a5ae6e37d69a45c6",
-        "fixtures/validation/cardinality-core-acceptance-evidence.json": "9dad38be5dcd7e1e142cc81cde6e9857dfd2b2873ea7d7e4f1f26128eb86c611",
-        "fixtures/validation/tablespec-cardinality-acceptance-evidence.json": "ac2d9a4b9fee8a112820a1acf24253ed8a2861b0527ed3b0a58a38bd546c10c7",
-        "fixtures/validation/postgresql-cardinality-acceptance-evidence.json": "1329813a5152ad59c008b623be9f874e6b64135f312082992c1c32b50641a01e",
-        "fixtures/validation/sqlserver-cardinality-acceptance-evidence.json": "950a1e18b1ef3cfc429ab663665b452bee08809ab8f3a1c82c1462d5a9a72de2",
-        "fixtures/validation/avro-cardinality-acceptance-evidence.json": "36709b479c2ee0245fe73deccec8ba4149c8a536018f11993b8f86045ead9c1c",
-        "fixtures/validation/parquet-cardinality-acceptance-evidence.json": "743147d42d1f04143ef14bccba7d9bf44b7e4d556f68dae02b58333c6b0d2e6b",
-        "fixtures/validation/facet-core-acceptance-evidence.json": "387df811eb6fd18fb1b83ce58bbbef8b962bfabf21c0223d66cd5601fd1449dc",
-        "fixtures/validation/tablespec-facets-acceptance-evidence.json": "b09e2cb461cc8d8a5e91dd882f8545d236e3e01cc77faecacd6bcba95df2192d",
-        "fixtures/validation/postgresql-facets-acceptance-evidence.json": "26cf54aff962335526d16cc00c6d055673eb1722f8dc8be7bc7e2b245c70e448",
-        "fixtures/validation/sqlserver-facets-acceptance-evidence.json": "e8393f61b71cdc385fa742334e194ef73e7963aa5c71ecf78791c4d9d84942da",
-        "fixtures/validation/avro-facets-acceptance-evidence.json": "21148141ede83d52ea13145384c4d63ddfee4cbef794f5988c03fa4e6b1e6071",
-        "fixtures/validation/parquet-facets-acceptance-evidence.json": "d92a62f1a09a691ed1874875f84b135dbbba08e324f47c585f12d0003c4fd5b0",
-        "fixtures/validation/nullability-gate-acceptance-evidence.json": "e298a86ce397ed8ed5dfa66eafc4c0000723dc39cd4b79a4f4c4673c473d8482",
-        "fixtures/validation/cardinality-gate-acceptance-evidence.json": "efac2a62759c60c921177224b33e1daec382f0c167ffb538abb6cbbc6bd3009e",
-        "fixtures/validation/facets-gate-acceptance-evidence.json": "13c8399e957374d73cb26fde0900ce5e2559727b3c2e31857c0c7f6ddbca2fbc",
-        "fixtures/validation/nullability-conformance.json": "a0e76e8b9eeb69687dc31862fdc16e1245a55ad1034c2dcf73e3cc575e0fee70",
-        "fixtures/validation/cardinality-conformance.json": "00bea96570bf3176829b7221dbbbbfb303beb16fd44774086a6f1a94436f4068",
-        "fixtures/validation/facets-conformance.json": "56e89302539ac05938b58859358368549c23f7902af4473cf09624c8ee379017",
-        "fixtures/validation/key-conformance.json": "bb2749d9d6700357a63308a76443775d543b464c518f769b65242a462ac8a813"
+        "docs/helix/04-build/implementation-plan.md": "c9e1416c186856721dd6b04e99c8b5ebeb6070c5233973b2118301f1f7fd9fdc",
+        "fixtures/validation/relationship-integrated-refresh/conformance-runs.json": "1683a44d8f880f0881abb2ef1503b5a5ece1e02ee1e32b86cab469e1c23c94df",
+        "fixtures/validation/nullability-core-acceptance-evidence.json": "7655fed6391f4a73eed444b2ade7bbccd9f67556a32ea819ee84ecff576b3c97",
+        "fixtures/validation/tablespec-nullability-acceptance-evidence.json": "19a0e7e1dceee48619df79746953c2aa7f4d4f87320368972a744740d0bab8ca",
+        "fixtures/validation/postgresql-nullability-acceptance-evidence.json": "209adb324bbc27d4f477a77b12b0cf5cf4556357f9b609dd5da853fe2b3665aa",
+        "fixtures/validation/sqlserver-nullability-acceptance-evidence.json": "18feb85703c2c6db0ba54ddd7f9d4ca595b0d201ac5147977026f8b539580e5c",
+        "fixtures/validation/avro-nullability-acceptance-evidence.json": "016c8d3f775a6a6fe39aa5053ef2867ac2ee52f1e5009cdba0d0af1623910950",
+        "fixtures/validation/parquet-nullability-acceptance-evidence.json": "dd1ae8a15a9711e0a58b6cb74f15ef0f4ca7465250e5db1c446d0d1506c77f79",
+        "fixtures/validation/cardinality-core-acceptance-evidence.json": "8dc557bb68b636e960d81e620576499a2ec47963c73504363144699519a08fad",
+        "fixtures/validation/tablespec-cardinality-acceptance-evidence.json": "7f59d6a05e35cd367fda14a95455e9821febb1283dbbf51e9c9e0c8ac9fb03c2",
+        "fixtures/validation/postgresql-cardinality-acceptance-evidence.json": "c71f461432d599a07118dbb887bcaf4e7b04ae470b5fd6225c1248a2bee69867",
+        "fixtures/validation/sqlserver-cardinality-acceptance-evidence.json": "eb4b24a7431b686066b33014f6cae1052f724c1a7e36f34f085c7c865852e74b",
+        "fixtures/validation/avro-cardinality-acceptance-evidence.json": "6a6088162a864ae2cf852c2f5e89dc0aeb48b5c82eea0524f638a8c542008f81",
+        "fixtures/validation/parquet-cardinality-acceptance-evidence.json": "3efe7f7823f741d2553e6b5eb8e0ef81b58e2733f33b757334ef3c52e384b72b",
+        "fixtures/validation/facet-core-acceptance-evidence.json": "f2b872cea5e1c62b10921c10f0527d23baf739844fd113a6df7fecb47c6bd700",
+        "fixtures/validation/tablespec-facets-acceptance-evidence.json": "8d5dab557273384800bc936f002614dc286b0b958f16f51de0742cbd198dfbb7",
+        "fixtures/validation/postgresql-facets-acceptance-evidence.json": "f51e053ee5c76b89387cb28acc03d762730e6e273c20200a49acc3ad146984e2",
+        "fixtures/validation/sqlserver-facets-acceptance-evidence.json": "584722c41a070ae2f3447b0c92875155695e88b4e3a8591f3dae03f1d9eaca7a",
+        "fixtures/validation/avro-facets-acceptance-evidence.json": "d11382d98071c896d0c43ea06c60cd9cfb44270267ed7a0d66cef25426202854",
+        "fixtures/validation/parquet-facets-acceptance-evidence.json": "7d90d8a98ae318b7bfca6f32ccd21f1bc074860d4eb08b01e0621727774fcabd",
+        "fixtures/validation/nullability-gate-acceptance-evidence.json": "f542dd51b8fbbee104d80968e5711bea8af520c868667d4f83c4dab85b97b62c",
+        "fixtures/validation/cardinality-gate-acceptance-evidence.json": "2d07a44d994a906df1426b2a44defc71a55b96c0dd57aff59be9a6738f7ba393",
+        "fixtures/validation/facets-gate-acceptance-evidence.json": "2c9cf1b735bd7d659b763deea46c99348d40bd2245187d2df7f46c2d18ca3ef1",
+        "fixtures/validation/nullability-conformance.json": "97799330af95d1efab9c4c82b35a565d955806d536b9e08fcee6a808c496b005",
+        "fixtures/validation/cardinality-conformance.json": "5971bf6f08e3e05b3b704a029b36409c86f169af70a781747f22342e704bcd61",
+        "fixtures/validation/facets-conformance.json": "d0536396c5ffd7655e6a55e519a7dc40575cb1a38e04b5beee3c6bf56a6d07d6",
+        "fixtures/validation/key-conformance.json": "d8a8dd1157fd7e8a18f9ee5658e3ba7bb8a0d61169f1f10a3fb5a0ad7ce6f17b"
       },
       "changedFingerprints": {
         "docs/helix/04-build/implementation-plan.md": {
-          "before": "98bf0aa914520377a9471a4ebe830cd193cfa5727251c71d179b82e5c88b0df2",
+          "before": "c9e1416c186856721dd6b04e99c8b5ebeb6070c5233973b2118301f1f7fd9fdc",
           "after": "1dae5e58cc83b0fda7f175285c557ae18eb25f717b9755cae1e575e9fe030945"
         },
         "fixtures/validation/avro-cardinality-acceptance-evidence.json": {
-          "before": "36709b479c2ee0245fe73deccec8ba4149c8a536018f11993b8f86045ead9c1c",
+          "before": "6a6088162a864ae2cf852c2f5e89dc0aeb48b5c82eea0524f638a8c542008f81",
           "after": "fe5971227057ef1507b8f5924f677c6720c047600c3570ec3e22397ba980ae96"
         },
         "fixtures/validation/avro-facets-acceptance-evidence.json": {
-          "before": "21148141ede83d52ea13145384c4d63ddfee4cbef794f5988c03fa4e6b1e6071",
+          "before": "d11382d98071c896d0c43ea06c60cd9cfb44270267ed7a0d66cef25426202854",
           "after": "ec99b28d3ac2e5c82089f9dfeecb79973b961a4dde6a2991ace8f11bcaff25ec"
         },
         "fixtures/validation/cardinality-core-acceptance-evidence.json": {
-          "before": "9dad38be5dcd7e1e142cc81cde6e9857dfd2b2873ea7d7e4f1f26128eb86c611",
+          "before": "8dc557bb68b636e960d81e620576499a2ec47963c73504363144699519a08fad",
           "after": "13d71ea91820c4ca61ccc2fea45d63b14d522bb5716456057fe7d9eb06018869"
         },
         "fixtures/validation/cardinality-gate-acceptance-evidence.json": {
-          "before": "efac2a62759c60c921177224b33e1daec382f0c167ffb538abb6cbbc6bd3009e",
-          "after": "8a6e9723a7fad059c0461c79ce8ffd125ce3442f8caf41d17672a31f81f1d0dc"
+          "before": "2d07a44d994a906df1426b2a44defc71a55b96c0dd57aff59be9a6738f7ba393",
+          "after": "5c41f03e25ca17965567132c796f705ff04531226f7cdb6547ac994ae7d11d59"
         },
         "fixtures/validation/facet-core-acceptance-evidence.json": {
-          "before": "387df811eb6fd18fb1b83ce58bbbef8b962bfabf21c0223d66cd5601fd1449dc",
+          "before": "f2b872cea5e1c62b10921c10f0527d23baf739844fd113a6df7fecb47c6bd700",
           "after": "10f31d456f01250f197cb86953a654916603f0169b04647b7b454b8f37a107e6"
         },
         "fixtures/validation/facets-conformance.json": {
-          "before": "56e89302539ac05938b58859358368549c23f7902af4473cf09624c8ee379017",
+          "before": "d0536396c5ffd7655e6a55e519a7dc40575cb1a38e04b5beee3c6bf56a6d07d6",
           "after": "5f0e8135a8137722441878a542a336916a8464e98c3e9afc882bf1a793d483a3"
         },
         "fixtures/validation/nullability-gate-acceptance-evidence.json": {
-          "before": "e298a86ce397ed8ed5dfa66eafc4c0000723dc39cd4b79a4f4c4673c473d8482",
-          "after": "98d95a95e8077fd1e7ee0c707480b654fafecb8964d5455e4cfedb7d927d34f5"
+          "before": "f542dd51b8fbbee104d80968e5711bea8af520c868667d4f83c4dab85b97b62c",
+          "after": "3b77c81e9f3a52a11f536f4dd839a4ffd3a379be22fb3dc27ba5ae932b43f063"
         },
         "fixtures/validation/parquet-cardinality-acceptance-evidence.json": {
-          "before": "743147d42d1f04143ef14bccba7d9bf44b7e4d556f68dae02b58333c6b0d2e6b",
+          "before": "3efe7f7823f741d2553e6b5eb8e0ef81b58e2733f33b757334ef3c52e384b72b",
           "after": "d17dfc11dbaf79f32d34a43232a6930d1c0d36cf0abe008d5fe0dc4f5d43bec0"
         },
         "fixtures/validation/parquet-facets-acceptance-evidence.json": {
-          "before": "d92a62f1a09a691ed1874875f84b135dbbba08e324f47c585f12d0003c4fd5b0",
+          "before": "7d90d8a98ae318b7bfca6f32ccd21f1bc074860d4eb08b01e0621727774fcabd",
           "after": "4d46cc60fb21a326bf83b05b65d67b60eb1b174684246180e92c474b39965c82"
         },
         "fixtures/validation/postgresql-cardinality-acceptance-evidence.json": {
-          "before": "1329813a5152ad59c008b623be9f874e6b64135f312082992c1c32b50641a01e",
+          "before": "c71f461432d599a07118dbb887bcaf4e7b04ae470b5fd6225c1248a2bee69867",
           "after": "546716eb0c0a684706314703270f0d76c8b758b7808b64f1b7e0c72365df9a66"
         },
         "fixtures/validation/postgresql-facets-acceptance-evidence.json": {
-          "before": "26cf54aff962335526d16cc00c6d055673eb1722f8dc8be7bc7e2b245c70e448",
+          "before": "f51e053ee5c76b89387cb28acc03d762730e6e273c20200a49acc3ad146984e2",
           "after": "e82703b5fe86cbc8b034b456e64384896e5748dad7dc6460332b75406ec2082d"
         },
         "fixtures/validation/sqlserver-cardinality-acceptance-evidence.json": {
-          "before": "950a1e18b1ef3cfc429ab663665b452bee08809ab8f3a1c82c1462d5a9a72de2",
+          "before": "eb4b24a7431b686066b33014f6cae1052f724c1a7e36f34f085c7c865852e74b",
           "after": "83f22275d9cc698ce2a66cb4a8ed97c92a3e34ebb375ec9caebfe50505a39f69"
         },
         "fixtures/validation/sqlserver-facets-acceptance-evidence.json": {
-          "before": "e8393f61b71cdc385fa742334e194ef73e7963aa5c71ecf78791c4d9d84942da",
+          "before": "584722c41a070ae2f3447b0c92875155695e88b4e3a8591f3dae03f1d9eaca7a",
           "after": "77cfa7cabc58d764d6ab18bf7e30786a02aaf6e6cf786eabd96a965e480e3588"
         },
         "fixtures/validation/tablespec-cardinality-acceptance-evidence.json": {
-          "before": "ac2d9a4b9fee8a112820a1acf24253ed8a2861b0527ed3b0a58a38bd546c10c7",
+          "before": "7f59d6a05e35cd367fda14a95455e9821febb1283dbbf51e9c9e0c8ac9fb03c2",
           "after": "5968d59f545f5cb575ab832e7149df4be9b1ad234201f003e3467a9a8e924e68"
         },
         "fixtures/validation/tablespec-facets-acceptance-evidence.json": {
-          "before": "b09e2cb461cc8d8a5e91dd882f8545d236e3e01cc77faecacd6bcba95df2192d",
+          "before": "8d5dab557273384800bc936f002614dc286b0b958f16f51de0742cbd198dfbb7",
           "after": "b23cbd4a2bdd3d68e453aea3cfab884b9639880b3e3180aa32768d62c3edc4a8"
         }
       }

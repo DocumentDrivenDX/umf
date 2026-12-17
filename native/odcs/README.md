@@ -10,7 +10,7 @@ bun scripts/odcs-schema.ts
 bun scripts/odcs-roundtrip.ts
 .cache/dbt-venv/bin/python scripts/odcs-oracle.py
 bun test tests/odcs/odcs.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/odcs-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/odcs-browser.ts
 ```
 
 The collector clones the public v3.2.0 release if absent, verifies its immutable commit and
@@ -27,7 +27,7 @@ release relationship example:
 bun scripts/odcs-reference-schema.ts
 bun scripts/odcs-references.ts
 bun test tests/odcs/references.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/odcs-reference-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/odcs-reference-browser.ts
 ```
 
 These are specification-derived lookup vectors, not data-constraint checks. External references
@@ -43,7 +43,7 @@ bun scripts/odcs-relationship-schema.ts
 bun scripts/odcs-relationships.ts
 .cache/dbt-venv/bin/python scripts/odcs-relationship-oracle.py
 bun test tests/odcs/relationships.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/odcs-relationship-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/odcs-relationship-browser.ts
 ```
 
 The corrected-name fixture is a separately labeled authored copy; the upstream example remains
@@ -59,7 +59,7 @@ bun scripts/odcs-rename-schema.ts
 bun scripts/odcs-rename.ts
 .cache/dbt-venv/bin/python scripts/odcs-rename-oracle.py
 bun test tests/odcs/rename.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/odcs-rename-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/odcs-rename-browser.ts
 ```
 
 The candidate rewrites known local shorthand only. Expression-like custom metadata remains

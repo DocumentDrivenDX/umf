@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Capture the actual local baseline; commit identity alone cannot describe dirty files.
 import {resolve,relative} from 'node:path';
-const sourceRoot=resolve(process.argv[2]??'/home/erik/Projects/tablespec');
+const sourceRoot=resolve(process.argv[2]??'/home/user/Projects/tablespec');
 const git=(args:string[])=>{const r=Bun.spawnSync(['git','-C',sourceRoot,...args]);if(r.exitCode)throw Error(r.stderr.toString());return r.stdout.toString().trim();};
 const paths=['pyproject.toml','LICENSE','src/tablespec/models/umf.py','src/tablespec/type_mappings.py','src/tablespec/umf_loader.py','src/tablespec/umf_validator.py','src/tablespec/schemas/umf.schema.json','tests/unit/test_umf_models.py','tests/unit/test_umf_loader.py','tests/unit/test_umf_validator.py','examples/providers.yaml'];
 for await(const p of new Bun.Glob('examples/synthea/umfs/providers/**/*.yaml').scan({cwd:sourceRoot}))paths.push(p);

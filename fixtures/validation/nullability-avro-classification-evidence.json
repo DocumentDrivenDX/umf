@@ -30,7 +30,7 @@
     "bun run build",
     "bun test tests/core-ideals/nullability-avro.test.ts",
     "bun scripts/core-ideals/nullability-avro-oracle.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/nullability-avro-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/nullability-avro-browser.ts"
   ],
   "limits": [
     "Underlying field value in a present containing record only; no ancestor availability, writer omission or reader default claim.",
@@ -41,7 +41,7 @@
     "Authored projection, broader regression/Field gate refresh and final Avro binding acceptance remain unfinished."
   ],
   "sha256": {
-    "/home/erik/Projects/umf/scripts/core-ideals/nullability-avro-native.py": "71be3dd319b6bd4bdbef146b02d2a5a55d836f959b19b1d97717c7fe204cd53e",
+    "/home/user/Projects/umf/scripts/core-ideals/nullability-avro-native.py": "71be3dd319b6bd4bdbef146b02d2a5a55d836f959b19b1d97717c7fe204cd53e",
     "dist/umf.js": "cfc38ba90e76b3d727e3b5d065c56755c7661ba7d06a41dcf3d623d09f81bb08",
     "fixtures/avro/nullability-cases.json": "d65a4b76f7d0cfb9bf993ea9b1e597d954c78a4e00fc185c75a0e3ea1ce239ca",
     "fixtures/validation/nullability-avro-browser.json": "61d436dd94db6626dfe3d4c18765d0c1b88b12353232687e829dd01c3d702945",

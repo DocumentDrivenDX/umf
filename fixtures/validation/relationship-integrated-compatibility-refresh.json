@@ -39,11 +39,11 @@
       "scripts/core-ideals/field-tablespec-projection-browser.ts"
     ],
     [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/field-tablespec-oracle.py"
     ],
     [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/field-tablespec-projection-oracle.py"
     ],
     [
@@ -167,7 +167,7 @@
       "scripts/core-ideals/nullability-tablespec-corpus.ts"
     ],
     [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/nullability-tablespec-classification-oracle.py"
     ],
     [
@@ -179,7 +179,7 @@
       "scripts/core-ideals/nullability-tablespec-projection-corpus.ts"
     ],
     [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/nullability-tablespec-projection-oracle.py"
     ],
     [
@@ -187,7 +187,7 @@
       "scripts/core-ideals/nullability-tablespec-projection-browser.ts"
     ],
     [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/nullability-tablespec-execution-oracle.py"
     ],
     [
@@ -790,7 +790,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/field-tablespec-oracle.py"
       ],
       "exitCode": 0,
@@ -799,7 +799,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/field-tablespec-projection-oracle.py"
       ],
       "exitCode": 0,
@@ -822,7 +822,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/relationship-integrated-refresh/replay-2026-10-01T21-21-04-502Z-b115777d-1cb7-491d-b72e-643414383786/011.log",
-      "logSha256": "f66df645e8cf12e2d2982f997b020508ae0aacf649e632d05ca0d2d888ef9eb3"
+      "logSha256": "355ef7d573dfe13c6561022effdfc0fb9b24989ad4308dded419b62542a70bbf"
     },
     {
       "command": [
@@ -849,7 +849,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/relationship-integrated-refresh/replay-2026-10-01T21-21-04-502Z-b115777d-1cb7-491d-b72e-643414383786/014.log",
-      "logSha256": "f1616083eb465de5c048bd0aadf09fc0ce6a6945829678e76d7bde2b23b10899"
+      "logSha256": "2de3f363ba25d034d57ead9909ed96f665c0cc53a67583ceee8ca17cd4df2a3c"
     },
     {
       "command": [
@@ -876,7 +876,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/relationship-integrated-refresh/replay-2026-10-01T21-21-04-502Z-b115777d-1cb7-491d-b72e-643414383786/017.log",
-      "logSha256": "75c58aea0b05a27e693c6dce97fd370afdbfd9e91176be91134a32c5af3ce58f"
+      "logSha256": "518abb40a99f7a62f045a551ed3c849ea8740b176adde00c08fd57212cad23ef"
     },
     {
       "command": [
@@ -948,7 +948,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/relationship-integrated-refresh/replay-2026-10-01T21-21-04-502Z-b115777d-1cb7-491d-b72e-643414383786/025.log",
-      "logSha256": "48cda2681921b7cdb32aac841f8f846d787bdce304e91bd1d5471439a35186c4"
+      "logSha256": "63b06686d76bea932d217b8f45c8c9d62ed6454f5907929ff8ab5f4985839ea7"
     },
     {
       "command": [
@@ -1078,7 +1078,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-classification-oracle.py"
       ],
       "exitCode": 0,
@@ -1105,7 +1105,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-projection-oracle.py"
       ],
       "exitCode": 0,
@@ -1123,7 +1123,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-execution-oracle.py"
       ],
       "exitCode": 0,
@@ -1425,7 +1425,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/relationship-integrated-refresh/replay-2026-10-01T21-21-04-502Z-b115777d-1cb7-491d-b72e-643414383786/078.log",
-      "logSha256": "ff3e2889d2cb2aa980e01c9f8a937a7e18adc623a53c2b5aec54fb1d09b4513b"
+      "logSha256": "62389d9dfa7c59c3cd8399e5a76649a55281be8db5929cf2e89373b6db0b9e0b"
     },
     {
       "command": [
@@ -4516,7 +4516,7 @@
     "tests/typespec/native.test.ts": "c2bc6d34abe3a3330c3f249dcdc41d31f14b91f9dc3ef0831d0e2c8248c2fa30",
     "tests/typespec/projection.test.ts": "4b4d9347bd6ef203417d37940b17dfe05587d7360e2e59516b9e19f12a143cc5",
     "tests/typespec/semantic.test.ts": "5f0de3e1d1e06a5a832ccae91247c502cd3276210be454b8f3aeb3d172f952fb",
-    "fixtures/validation/relationship-tablespec-projection-native.json": "ebde9744dc17fecfa718d7fe20719dcfba9acd8d7ce28bf1130ed1ada60aec1a",
+    "fixtures/validation/relationship-tablespec-projection-native.json": "139c129dce104af938fb420dfbd708e8293b2a892c47a7cf3f283430ff79b97c",
     "fixtures/validation/relationship-tablespec-projection-browser.json": "0c02316cb5425dd1e15de67d296c0fa07c944f6c98f87230aea23b0abe4c613b",
     "fixtures/validation/relationship-avro-projection-native.json": "15127d3df3c7dd53653a1c5883c5979471227170fefd6158826c39d8bfdf6cf3",
     "fixtures/validation/relationship-avro-projection-browser.json": "0373718218733860718dc72530bccfabdb182157f8d58dee6196abfe93c984c6",
@@ -4530,14 +4530,14 @@
     "fixtures/validation/relationship-extras/native.json": "97a1b482682604b24c70d10a74fda4b67a689a28920e7746c0c2ff8e76b0b529",
     "fixtures/validation/relationship-extras/oracle.json": "b7c6a3e4aa6c43dfa3d8964b3d5bdd524cc2539ac53ec03ba55e44754d16d814",
     "fixtures/validation/relationship-extras/browser.json": "c87dd83387ac5bb49843afe69e53fde4bc67d5a32f19560c6f57dc83374f2275",
-    "fixtures/validation/relationship-gate-test-only-qualification.json": "b7b6b67c47e981c16b4f0e0736ad1abe1ffb04f61226c28c5ff9caaa05399158",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/tests/core-ideals/facets-evidence.test.ts": "7e98c7d008386bbbd94cf88d710bd1f14659ed4673e202139425b23e4f726d6e",
+    "fixtures/validation/relationship-gate-test-only-qualification.json": "4a0fa4379897a63d94230efe9ce248036259ec517b9fbf3a30a7595c08a8b22d",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/tests/core-ideals/facets-evidence.test.ts": "763c010a6421a18736e47c530bc7ab0c1b575f49ab9fda13e1cb851f931e7f8f",
     "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/docs/helix/README.md": "363a9963e06194aca68c0741b96ba0cd331c0f62def5e6b253825ccdaada9bfd",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/regression-result.json": "3b391c1d13bb02be4d848ef2b1d00d47ef2259b38dcb27aa17308c3ff46961f9",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/regression-inputs.json": "50ce8544e04fe5c5b54cb33f978b348eaab0ee463d47e4acb9fb13ef0d6ac908",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/regression-result.json": "762ea41311641826394eb99638ff73728dcbb6f4dc880753a0ec2f5dd1b7fa6f",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/regression-inputs.json": "9d20be8c50d057e54249d9deb5b047f34025421812b77fda8e980cfc6ee33d52",
     "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/regression.log": "e7db3ed2e2387764c8cea5c8d64f82d8f1d8e71a1365b8ad6cf76516d008221b",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/.cache/relationship-integrated-compatibility-refresh/regression-result.json": "70228d9e7396dced5a9a3a343ef6775265cfdf6c3dab105e760b7266c1b7ff2d",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/.cache/relationship-integrated-compatibility-refresh/regression-inputs.json": "50ce8544e04fe5c5b54cb33f978b348eaab0ee463d47e4acb9fb13ef0d6ac908",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/.cache/relationship-integrated-compatibility-refresh/regression-result.json": "adaea39139292c1f6ed8617c0a6e775ec24c17ff096c871ee4c541868c69970f",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/.cache/relationship-integrated-compatibility-refresh/regression-inputs.json": "9d20be8c50d057e54249d9deb5b047f34025421812b77fda8e980cfc6ee33d52",
     "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/.cache/relationship-integrated-compatibility-refresh/regression.log": "e7db3ed2e2387764c8cea5c8d64f82d8f1d8e71a1365b8ad6cf76516d008221b",
     "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/field-conformance.log": "9010cfc3dad32ca9f67fbbeab7c8bbe9182ea29174b3d0d33051ff3049b7da21",
     "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/field-tests.log": "19cc3770bf13e4e4a78e430a9440916efdb6a5dc5bd458ad098934905b51647b",
@@ -4547,44 +4547,44 @@
     "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/cardinality-tests.log": "bb01695b24d1003c61b2f0a225d3c2ebb9cd1dabb1b2ba60588958fc5f3d22c3",
     "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/facets-conformance.log": "7d8657b8a7b1df029a83e08791294226d00eebe941ed4d1c47d57e65830530e0",
     "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/facets-tests.log": "2bb841666d3332b18a4b2363858d4e2e740afbe7d1ba6c1f272ab5b125630066",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/facets-evidence-tests.log": "49d99d72a4600aa59367e56d34b906e6cda8ef4db4260e09aa3679ff5ca5d19a",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/facets-evidence-tests.log": "7aedf45858741b702f6f2ffdf9c7dbbfd813df5c8bfa3ed4b6d34d33977b16e5",
     "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/key-conformance.log": "4aadbdc14c4231a8038dce2410cc2a47b76286da37a93da15fd02fe6a45d5eed",
     "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/key-tests-combined.log": "743ffbf9e113bf44816538c3a8fc66c3a4cc2a7b3aeaeaba2b1ad9aa07c9675c",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-compatibility-refresh.json": "33a65aa1ee17c079e4a2fb0ad116ea02d5df41e3b593e5c8460bb52e12d060f6",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/postgresql-cardinality-acceptance-evidence.json": "811be7e465751e11886437c37b936fc62ed231dfe563f801fad4d04886ef2de7",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/facet-core-acceptance-evidence.json": "835f386da36302d12009bc46134bc17d35514a4d847e4c6c4bcf38e4fe4d936b",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/parquet-nullability-acceptance-evidence.json": "4c96ecce942690f9482c8951a0f48a7171e3ded408cb4a465b8f3883ebf5869b",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/facets-conformance.json": "963d92bdc8f0561fe9935a7ed1feac9cd8e65845cb6d585accb3a8e0e073c0fa",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-gate-refresh.json": "ea322936f8b61aed93adda429d2a010a0914f0fd85f027ba9352636e8b57d571",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/avro-facets-acceptance-evidence.json": "101035784c4789889918821e73c7a8b919e547b98cae6bedf2c2196e22f081c2",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/nullability-gate-acceptance-evidence.json": "4681903c0bd9838e90944349761238b381029a18ecd5456fadbfc3d13622af36",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/parquet-facets-acceptance-evidence.json": "7a8dc4c08d491ed289a212c299666d34185753546f327bb6f39b05e9284ac1cb",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/parquet-cardinality-acceptance-evidence.json": "ccee158940d9369f65354ea833b996182ea75c4fd5951f34252b2462c5b29841",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/avro-nullability-acceptance-evidence.json": "5c630695a961a4faec1ff29ac5790942bfd444cb2e1e3db4cf009058d018f59a",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/sqlserver-facets-acceptance-evidence.json": "698aaaa216a2885dc9e0786f9364c01013edb334821c4b5798ffbe3581a3fb46",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/facets-gate-acceptance-evidence.json": "63754cb1eaa8dab9e7b10fec7f603f68e4cd78154f6fbcb3e1308ebf89e0824a",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/field-tablespec-acceptance-evidence.json": "cdf45434f9ed98cb2b08da902019f15db56f9abd9c8c835a1f298cdc4d581195",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/tablespec-facets-acceptance-evidence.json": "20c1969fe1095923419612cc1673870c401e5e983986b7e5a213f02dd77813e4",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/field-conformance.json": "741de5c96b07ddbfdbd40d3f67972109fa06820a6fa094f45c4140db8ba9b875",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/field-postgresql-acceptance-evidence.json": "26768cb7c463caa6255066b802d1c4d8a5c9ef99ea7bb127b877dce8e81b3b15",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/avro-cardinality-acceptance-evidence.json": "40d9ec13f21df8911c055cd474429dfa852de28166edb5356757e30ecd375dd2",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/remaining-field-bindings-acceptance-evidence.json": "8b903ca617cf73f2c21250e7bbdb0cc6078d5f75059f3fa1bb936a4601567446",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/conformance-runs.json": "4ddb0160d811105d01ee9f8b266b50f0a27df6ad75b74bec0de19778be090fc7",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/nullability-core-acceptance-evidence.json": "a4b375bfef01ad139d29078587e3414944adacfd066dacf075cd8f08a16ae05b",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/field-gate-refresh-evidence.json": "66984090da89b354652b533e050119fb3faf1d4e7334302a0371af47693dbe7a",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/cardinality-gate-acceptance-evidence.json": "778882fad08e93c9a36ad57a7844a0ecc72a4961b238f578102a3583bdc2e810",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/nullability-conformance.json": "ad4bc687e54ef02bc0119da4e025c65c93787f2a3d734949d31be8bd41ddb274",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/tablespec-nullability-acceptance-evidence.json": "5e49d2668b8f0d7708b10e3c2d0b6b237738a183dd835f52277aa9a9f849d9a5",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/tablespec-cardinality-acceptance-evidence.json": "4a4ff44c818e59627a9345c1611f6d48a71fbd8a91936f2bc723afef765edbb8",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/cardinality-core-acceptance-evidence.json": "dd7d519cd2c4a145c846296d93c8cd8fa06ada5f8403891bcc732a5e09f20244",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/key-gate-refresh-evidence.json": "50b6b0c45d001e60a1e822a4b4c816c32487c34606394913eb448489880aae9b",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/sqlserver-cardinality-acceptance-evidence.json": "2a78f746fcee9bfb18bb3969fc0bc17d45a0e776d0ad7d1179a003625a345530",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/postgresql-nullability-acceptance-evidence.json": "fd7f48719fc7fbdc20208660ba230cf6d7b72c05039c49205014710ced9d85fc",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/cardinality-conformance.json": "052b1e5489cba5acfe539f9c99fa8262edee9897afa3d3ada44c139a8d3a7813",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/key-conformance.json": "b7f74d9725c466bbc4882718cf81af2dc6cda77e38db42f8dd50e6cfacb426f5",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/field-core-acceptance-evidence.json": "df28758b0cf8187c441829971c32181e97a5e170555fa79bd3b196e23fa370f8",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/sqlserver-nullability-acceptance-evidence.json": "be5ed1f6d848561044d89217149e81d0dd33b132afbca601d301b0a3860c4921",
-    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/postgresql-facets-acceptance-evidence.json": "067b7ca1d73ddad9cda574e6cd410ee3b606fbef514ff16ae748bbcdb5505246"
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-compatibility-refresh.json": "9064c5106c8a6dd9df0af9f8936d19c773eeaaf914b0e29aceb08783f2cbb16a",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/postgresql-cardinality-acceptance-evidence.json": "2ac73dd0d4fbc65f153a819d0505e48bc17b1c04837aa1f89f1b57a487d489f1",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/facet-core-acceptance-evidence.json": "14bb199ac530697efec52c1ff3b7a098d4536389888f49d88c6e5dc114961e78",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/parquet-nullability-acceptance-evidence.json": "aff2830508a5c053aee813fc430f63c1eee504e18287da06b37c1f3d9c63b664",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/facets-conformance.json": "c3289373d167324e750b85237e34a8f194a96a0b6371fcb52fc3b5e8251ab5cc",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-gate-refresh.json": "6c0b86a2786a81e8154c243fd89ac911a47a9cca82fbdcafc67cab5c4d0d4a51",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/avro-facets-acceptance-evidence.json": "ef39851ef0fe28bdbcdf7323dea08cf212048c2f7f7ea2819545e06e6eeee135",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/nullability-gate-acceptance-evidence.json": "5bb5d838937d871e2d30d5188c54206c40bfd3e2995ec15964e125f7b89eb939",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/parquet-facets-acceptance-evidence.json": "f308e58633d568cd15e4f538362041cc1ee64463add96bfc4e98f57955a80f74",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/parquet-cardinality-acceptance-evidence.json": "738973eecef51bdb8d99662313a18cbf27eb1ca07565a7f0ae3f2832b10455f7",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/avro-nullability-acceptance-evidence.json": "633562759403e2cf8ddc3ab42a896d8ee6054b82fa0b6db1d4d145d1fa8efaa0",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/sqlserver-facets-acceptance-evidence.json": "df12f642775d8f33c175006a69e3a5227d6e51673a6438ee653c311d77fa3e2d",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/facets-gate-acceptance-evidence.json": "3fe808d5d8f7ae07765b22184ebd102e30a0066c2eb5d09e027c1f79ac85fe10",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/field-tablespec-acceptance-evidence.json": "68ee5b97571494837488de4b3520e4c207e6282ce8e8be878fcfdf002ec72af8",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/tablespec-facets-acceptance-evidence.json": "103969edfa576b82a2c5fb6347f974590278694e60b1493a8e198eafea44558a",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/field-conformance.json": "f67dcccc2038074ca078d31cacdfa23ce360e45d3def805f2f5d70dd141895dd",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/field-postgresql-acceptance-evidence.json": "044e1a2c550c6ffd59fc93299af5bdc915ed3f5301ffa42c2d705018f7d8e971",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/avro-cardinality-acceptance-evidence.json": "53eb6923a7e88c46897a8b2d239a0fbeb7acd4e0ff4970f9c4bbd5ca6cc34a6f",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/remaining-field-bindings-acceptance-evidence.json": "dd6efad7b86c6e28368062a4e604f8b0d83f5fe09317c56823921fd47141e6b1",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-refresh/conformance-runs.json": "77e878a3bbdb3a28af7acbc43d85a4aef9658280a1b19f952d2a975a2142411c",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/nullability-core-acceptance-evidence.json": "ca690fe15f5cb559d0925e54f5e9f34e25aab667bf412ba3afca979a06188090",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/field-gate-refresh-evidence.json": "32921759ed654d079c9f9132852cfbed9f153b4ac783daedd7d75136d3143da4",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/cardinality-gate-acceptance-evidence.json": "1bde36b9403a7e7bc9a8da740b0036602ff18ffc01cf199d2aeb26c0ac1555cb",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/nullability-conformance.json": "01b267e95bad348b6436829e9195a45dbf83ffc3b519bef172b76f2aed425fe9",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/tablespec-nullability-acceptance-evidence.json": "d1fb23a03f6a8ba17525370f9708014a915fdbc77f6537037a9cec32ed0f5727",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/tablespec-cardinality-acceptance-evidence.json": "c8109b7e8bbaa8ef296ee307720277901f0bbb162b49d871b6363b178035309d",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/cardinality-core-acceptance-evidence.json": "1fe4e683e4e2abc4196188bb18083b2c9b58d7a41d77566049d114bb4f4f88fd",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/key-gate-refresh-evidence.json": "85f1e1ff076860b1a6f58f8f0ec85c526481ed34b1956085155cbb547bcbb9bf",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/sqlserver-cardinality-acceptance-evidence.json": "75c4f87b3032b3641943b62ffc878696c2d9c200b718cdf5273fe1fc7fdf8f34",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/postgresql-nullability-acceptance-evidence.json": "32911f385273eba88b309202412cca4c0a6ad201184f410d62a541d460d33eff",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/cardinality-conformance.json": "c3a1a1ca7510fa8ecbfbda63a04d3d0e462f9262a87d5b8ce0665cbf7e4b2bb7",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/key-conformance.json": "2a2bab94a46debf4a715dd74699e0ca255cbbc521394b054aaab5655eb89e502",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/field-core-acceptance-evidence.json": "7c08d9fc5f2e8a1a276049661ba5351ac00a02d599dc1ff80b89b48024b00a23",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/sqlserver-nullability-acceptance-evidence.json": "ff2f671cb903f1954928cf007ac3a0f5f0524f1e1fdb5d487ab64044c4aa8fc7",
+    "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/postgresql-facets-acceptance-evidence.json": "d4c9d5ee8998471aa1e3fdf621cef9b80ab6dfc13a015bbb2048af14e3c92ab8"
   },
   "relationshipSourceHashes": {
     "bun.lock": "98a99f7d306f7269db103bdbfafe5f9ad9ed34b02024276ad0cce45df27f5cc3",
@@ -4698,19 +4698,19 @@
     "native/sqlserver/indexes.sql": "64236552c7a78cdaa60dcc2b8a0d0ccb610a9b78e07d62b1e7cc986a09918ac8",
     "native/sqlserver/nullability.sql": "a1e9588871c9ac0f31c837ad54aa3fa063c3e6c1cab6d1e793980bfe42894fd9",
     "native/tablespec/cardinality-runtime/generators.py": "1b4e0686f2f08d8149f29368e7b40f5b073265204e893bf439ae345b309ff9bd",
-    "native/tablespec/cardinality-runtime/sources.json": "66370e8d9a7f10a669ae34bfce1f6d2c757bb422285dcc78f1d415880852cda0",
+    "native/tablespec/cardinality-runtime/sources.json": "5265d50548fa6c82f39c0893953182179f7de9009c1be99f18dc8e7794632974",
     "native/tablespec/facets-runtime/casting_utils.py": "f59d1fb080bea24705152f2b4b04f3e7f1398c5d2d00bf856f8ae4900dbce114",
     "native/tablespec/facets-runtime/date_formats.py": "c03014ddc92938c090d82ef9f99ee237046613e5ebe0f3846e1b42aa45599253",
     "native/tablespec/facets-runtime/dialects.py": "7c5b34d4dbd433e1b85e8a972bb9a529bd406198287adf5854f86d9172f41f4a",
     "native/tablespec/facets-runtime/ingest_generator.py": "bd1a3dce57e58211202b00d2d231092a46dc88e80abaef6500ecb60e9049c9f0",
-    "native/tablespec/facets-runtime/sources.json": "06287939fe1506dd0efb77230baf2c5c5f9ffd8527a71c879e67858c75178944",
+    "native/tablespec/facets-runtime/sources.json": "07384e726c1ee418f427bcc380c61ed98b02d57b5a7bc13ff266e40f064e7078",
     "native/tablespec/nullability-runtime/format_utils.py": "a50f9ed9f7292434b04cec57863b02b67f47ab8bd3bd781c3900ef60dc584fa2",
     "native/tablespec/nullability-runtime/gx_baseline.py": "083b545c0a0632cab834aacd278f728e144f57f03591141f7465117f04ee5d5c",
-    "native/tablespec/nullability-runtime/sources.json": "b0f2538e84104dd570bf4831aaaba633227b0592f46df04d49a0afa363bf078c",
+    "native/tablespec/nullability-runtime/sources.json": "b2b4c9ae1a4fa38e0242cec72dbc8b8338fb4a6cbd471e27e68634ce57c9c4b8",
     "native/tablespec/relationship-runtime/domain-base-types.json": "2aaac792b86ea9892b209ff7a63bab394f9ce6f562fe191661fe9dff641ea789",
     "native/tablespec/relationship-runtime/domain_types.py": "ea0c4136faa3f1169edece8000ae090a8c09f7dbf0d70e05a4572c692102efa9",
     "native/tablespec/relationship-runtime/sources.json": "09bd83d8d385d71650c818c97802e0884d19452cffea5216cc1ef3772de0db19",
-    "native/tablespec/sources.json": "be76ee57d9c1a2bd69a14d4a6ffea250509904d7187a19c6f20d4f3741cabd64",
+    "native/tablespec/sources.json": "fc3a09beccb23df3bb34e67b70a76d17abc25d07092b4e3daeaf83ff2635dadf",
     "native/tablespec/sources/src/tablespec/models/umf.py": "ad82c596c9276823e5c71435198d8e419bc5c1abb0a71bdc0adf03f1060a2f2b",
     "native/tablespec/sources/src/tablespec/schemas/umf.schema.json": "d5b90026a2d82013a9586b2521b398690c722ca66df7a2663106d6d26778902b",
     "native/tablespec/sources/src/tablespec/type_mappings.py": "eaa36bcbd96d2b09d22161c5200a2be6a0788d7fd5ee46292d62428bb24cbbe7",
@@ -6925,7 +6925,7 @@
   "testOnlyQualification": {
     "ledger": "fixtures/validation/relationship-gate-test-only-qualification.json",
     "originalExecutionManifest": "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/relationship-integrated-compatibility-refresh.json",
-    "originalExecutionManifestSha256": "33a65aa1ee17c079e4a2fb0ad116ea02d5df41e3b593e5c8460bb52e12d060f6",
+    "originalExecutionManifestSha256": "9064c5106c8a6dd9df0af9f8936d19c773eeaaf914b0e29aceb08783f2cbb16a",
     "inventoryMeaning": "Current qualified source inventory; original 175 executions and native outputs unchanged"
   }
 }

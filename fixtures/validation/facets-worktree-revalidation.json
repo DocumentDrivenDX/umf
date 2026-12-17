@@ -81,6 +81,6 @@
   },
   "currentReplay": {
     "path": "fixtures/validation/core-check-refresh/native-browser.json",
-    "sha256": "7dc59858d1d6b0a09ebc895cd9a3c4b565b31dcc1153a382abe5268f6f4ef36e"
+    "sha256": "6fee450b3f97f104a6d55732c14b021ee45385b5d986c025db3501b93de06424"
   }
 }

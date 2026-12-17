@@ -77,7 +77,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/field-tablespec-oracle.py"
       ],
       "exitCode": 0,
@@ -85,7 +85,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/field-tablespec-projection-oracle.py"
       ],
       "exitCode": 0,
@@ -333,7 +333,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-classification-oracle.py"
       ],
       "exitCode": 0,
@@ -357,7 +357,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-projection-oracle.py"
       ],
       "exitCode": 0,
@@ -373,7 +373,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-execution-oracle.py"
       ],
       "exitCode": 0,
@@ -796,13 +796,13 @@
     "fixtures/validation/core-key-refresh/008.log": "a28b3f8f6d00bafb538256a39f6f07a3b3008e860c6f57976d29d96c9101746b",
     "fixtures/validation/core-key-refresh/009.log": "69e0eb28861ee8c274fc908fd1742ff877118bdf6ae56d538b6b6fb73f7fdabf",
     "fixtures/validation/core-key-refresh/010.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "fixtures/validation/core-key-refresh/011.log": "df853624004f80a400b4d39ac2e52d2f4891d49900224feb8ad6c5c8ecb556b6",
+    "fixtures/validation/core-key-refresh/011.log": "433b8f8d476c19d3d9a5428adb4b08b5ce72f7eb0061b21fe0aa5748b8d9ce98",
     "fixtures/validation/core-key-refresh/012.log": "bd9410dcba8bfe764908332fe53743555263161ff6ef416255c608bec5b86b91",
     "fixtures/validation/core-key-refresh/013.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "fixtures/validation/core-key-refresh/014.log": "fd720afa7a74085a59d2987c134f053a0e833f2629b7c2b7dae22c0f173ec4b9",
+    "fixtures/validation/core-key-refresh/014.log": "e843ea11deb466645e0b7bd15721cc40996bc9fb21a9a65800667198ae950c29",
     "fixtures/validation/core-key-refresh/015.log": "559e663ac97f66e2fd8c99a0c570d4b57ece550058785fcda3bacefddc8939a2",
     "fixtures/validation/core-key-refresh/016.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "fixtures/validation/core-key-refresh/017.log": "724efbdb143d89f2fadce6f5835c17933586efa454aaf8dc2d0c4e177c4dae1d",
+    "fixtures/validation/core-key-refresh/017.log": "0d516844a8520356f0ed8c39f81765ce278687cda849ef4e6dd835c960b81a98",
     "fixtures/validation/core-key-refresh/018.log": "73253e04a05378e48fc419e4aa6cee285c233c1f61985d4f4e0995916cdf7689",
     "fixtures/validation/core-key-refresh/019.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "fixtures/validation/core-key-refresh/020.log": "af0c206c31464fa5283e676400b6c722ac159e2bd6d073921ad28f1d0a90d852",
@@ -810,7 +810,7 @@
     "fixtures/validation/core-key-refresh/022.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "fixtures/validation/core-key-refresh/023.log": "4f3898221fb25032c5cec53901f318265978b10f5b089f65e3f36d195b335ca9",
     "fixtures/validation/core-key-refresh/024.log": "c33074d65808dbbd7973336b82cb57d7599e35eeb0af6acca054ac3df2d3ffab",
-    "fixtures/validation/core-key-refresh/025.log": "275096de413b9956b4cbada5aae4388e70ca6c039e0b8f57adcdadd12b3c76db",
+    "fixtures/validation/core-key-refresh/025.log": "58d3d42c5b302a2bd8d9d34300123cd68364740d42cde937325f60000c179674",
     "fixtures/validation/core-key-refresh/026.log": "3538d7d217b72292455fb17d112ec9e1680add01b7598272312571791c32871a",
     "fixtures/validation/core-key-refresh/027.log": "8f363edaa382d07546881cacb1d3cadc8b8d22dc12ea8495d3aaac5cf0e0e663",
     "fixtures/validation/core-key-refresh/028.log": "789a7ff5f6c56b63fe21b8639a35e5c3aa14cb9c5881712dbccc838afffbc2ed",
@@ -863,7 +863,7 @@
     "fixtures/validation/core-key-refresh/075.log": "1ddb0566072341b09423fdaf0875c83e41598385dd91d2618c37eedad706a26f",
     "fixtures/validation/core-key-refresh/076.log": "2110d166cd2e15d5ca95edad78725ebc1ae9c0f6a40c1d93fbcd88c856284e57",
     "fixtures/validation/core-key-refresh/077.log": "b6e15d455730f0ea86101e3639f3d25265c7c81d7609564e6c8a83532ca7b3d8",
-    "fixtures/validation/core-key-refresh/078.log": "c39bdf53525c821f8e3a93b59dbf41148643dffadc586f507bf1991224629517",
+    "fixtures/validation/core-key-refresh/078.log": "91e929396ff0a680939984eee6448521162ef22736056142670adbf6853722a3",
     "fixtures/validation/core-key-refresh/079.log": "3ec8b94badaa230bd39813ce697d56739395114d5cd5599226c6d1728163242a",
     "fixtures/validation/core-key-refresh/080.log": "ab76468861d40e91d01142bc08bc1cd0b587dd9dcd2e9d3e4407e69e4c201f7b",
     "fixtures/validation/core-key-refresh/081.log": "3020d97b9f8ea211b3a38f9c011cc5189dfd4c3d0e3c3d5a3b22773f727490b4",
@@ -878,13 +878,13 @@
     "fixtures/validation/core-key-refresh/090.log": "133e5d055c3825955a707c40d96fae3bda2cde61e23da93194ed74a7f0760d24",
     "fixtures/validation/core-key-refresh/091.log": "0dc20ebf8c50ea7b12c3857f2ae646c72c77426f45b5c2d95aaac5c615ce9635",
     "fixtures/validation/core-key-refresh/092.log": "ccd89917d20127051990345450411bf7f0c4dbfaa16a6df0586b1d4c4af14bdb",
-    "fixtures/validation/core-key-refresh/commands.json": "a019a2702eedce55c8ae168ba917cda14a53c027827faad43fcb3ff0a938a288",
-    "fixtures/validation/core-key-refresh/core-key-refresh.py": "965985175e82ab4b29f5b0445ddf30f6023af7b72ea48b423c81d34eeb694ad0",
+    "fixtures/validation/core-key-refresh/commands.json": "fb0d44422cae7b97efa28294c53693e8747d57a5ead52713d8ee00f3ab269266",
+    "fixtures/validation/core-key-refresh/core-key-refresh.py": "aa946d95a3515d1d834bcbf8714eb8175b5bfeb6923ef06f12d39a2587843ff3",
     "fixtures/validation/core-key-refresh/diagnostic-failures.json": "bfc4cd0054a83fd0f5aca7b526efed5d5de42907043eaa3a8ad8472ac9d3f3e8",
-    "fixtures/validation/core-key-refresh/diagnostic-regression.log": "cb805a705c201376e7241e11648f891cd5ab3b497cc6e503b93f55fc171cc1c2",
+    "fixtures/validation/core-key-refresh/diagnostic-regression.log": "db239d5457ff04a81c0a02d826f1e34114c9267e438f2c54c1e624ee44885f4e",
     "fixtures/validation/core-key-refresh/inputs.json": "152139355b11e3f92c8e843baf59637b6c8e41bf632d646920f0293d242be41b",
     "fixtures/validation/core-key-refresh/native-stages-complete.json": "b22ec6569b02560502cb06eed300a9a3a4aa016ea1d3e2b5f985a05beb667ca9",
-    "fixtures/validation/core-key-refresh/runs.json": "693b07150053f66a9310f60be150f049c65db921681789be8609d3c66fa9e82e",
+    "fixtures/validation/core-key-refresh/runs.json": "eeece8fc818c0b1dcd7736eb4f8d972ec9552454a4dfacfc4a419c6c467ec35f",
     "fixtures/validation/core-key-transition-browser.json": "58bbe51e85edba21f388c788e56f56bbf5b493940afb2a681e2825b8c950b987",
     "fixtures/validation/core-key-tuple-browser.json": "aaae188066d3ffecff94801a02e611d3185950b0960faed1f4a8233c9ad4f027",
     "fixtures/validation/facets-avro-browser.json": "b0393d52a084712ea3d510864fbefeb8b1366f32098f1710115acc5517802608",

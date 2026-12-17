@@ -48,8 +48,8 @@
     "bun run build",
     "bun run build:postgresql",
     "bun scripts/core-ideals/key-postgresql-oracle.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/key-postgresql-browser.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/key-postgresql-catalog-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/key-postgresql-browser.ts",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/key-postgresql-catalog-browser.ts"
   ],
   "reviewFinding": "Selected unknown key, component, membership and facet qualifiers must produce unknown equality; fixed and covered by independent key/member/facet cases.",
   "limitations": [

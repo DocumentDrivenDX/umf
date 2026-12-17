@@ -7,7 +7,7 @@
     "bun run build",
     "bun run build:postgresql",
     "bun run test:schemas",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/field-report-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/field-report-browser.ts"
   ],
   "results": {
     "tests": 2,

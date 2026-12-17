@@ -706,7 +706,7 @@ be inspected.
   the target alone? Owner: specification and integration authors; blocks export contracts.
 - Which public and production-style corpora can be redistributed? Owner:
   maintainers and rights holders; blocks reproducible published test evidence.
-- TableSpec's local source and examples are available at `/home/erik/Projects/tablespec`
+- TableSpec's local source and examples are available at `/home/user/Projects/tablespec`
   and pinned in `native/tablespec/sources.json`. Its runtime/schema consistency and
   compatibility behavior require native checks. Axon's exact integration interface
   still requires identification; it is outside the current five-system priority.

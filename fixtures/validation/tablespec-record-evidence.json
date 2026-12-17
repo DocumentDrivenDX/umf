@@ -5,8 +5,8 @@
     "bun run typecheck",
     "bun run build",
     "bun run test:schemas",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/field-tablespec-browser.ts",
-    "/home/erik/Projects/tablespec/.venv/bin/python scripts/core-ideals/field-tablespec-oracle.py"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/field-tablespec-browser.ts",
+    "/home/user/Projects/tablespec/.venv/bin/python scripts/core-ideals/field-tablespec-oracle.py"
   ],
   "results": {
     "tests": 14,

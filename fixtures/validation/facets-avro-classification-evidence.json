@@ -29,8 +29,8 @@
     "Authored projection, native target composition, ideal recovery, full refresh and binding acceptance remain required."
   ],
   "sha256": {
-    "/home/erik/Projects/umf/scripts/core-ideals/facets-avro-discovery-native.py": "20e4c51560e00dee6f4a0beba207e2a80f974237a9598625aca9bfd12bb56f40",
-    "/home/erik/Projects/umf/scripts/core-ideals/facets-avro-selection-native.py": "38d5bbab7d5f85bc1254a5840b5bd5a4456ca8d20b1343206df29e718cceafe6",
+    "/home/user/Projects/umf/scripts/core-ideals/facets-avro-discovery-native.py": "20e4c51560e00dee6f4a0beba207e2a80f974237a9598625aca9bfd12bb56f40",
+    "/home/user/Projects/umf/scripts/core-ideals/facets-avro-selection-native.py": "38d5bbab7d5f85bc1254a5840b5bd5a4456ca8d20b1343206df29e718cceafe6",
     "dist/umf.js": "a709c17489ad8b5e36c55f610b1309d815c8f221d91a39fe14abb2c2b8f1fd2e",
     "docs/helix/02-design/technical-designs/TD-043-core-facets.md": "ae42efd48c9449777e8f2da28ad355fa09c779836b1789ce322cbf16290bc7c0",
     "docs/helix/04-build/evidence/avro-facet-discovery.md": "30294d3d18e96abdae13a4949465e544de25973debaacadbad987025a6c47cd5",

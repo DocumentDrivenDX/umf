@@ -1,16 +1,16 @@
 {
   "command": [
-    "/home/erik/Projects/umf/.cache/dbt-venv/bin/dbt",
+    "/home/user/Projects/umf/.cache/dbt-venv/bin/dbt",
     "parse",
     "--no-partial-parse",
     "--project-dir",
-    "/home/erik/Projects/umf/native/dbt/rich-project",
+    "/home/user/Projects/umf/native/dbt/rich-project",
     "--profiles-dir",
-    "/home/erik/Projects/umf/native/dbt/rich-project",
+    "/home/user/Projects/umf/native/dbt/rich-project",
     "--target-path",
-    "/home/erik/Projects/umf/.cache/dbt-semantic-target",
+    "/home/user/Projects/umf/.cache/dbt-semantic-target",
     "--log-path",
-    "/home/erik/Projects/umf/.cache/dbt-semantic-logs"
+    "/home/user/Projects/umf/.cache/dbt-semantic-logs"
   ],
   "exitCode": 0,
   "scope": "Native dbt parse of synthetic project; no SQL or MetricFlow execution",
@@ -77,11 +77,11 @@
     },
     {
       "path": "fixtures/dbt/semantic/manifest.json",
-      "sha256": "0b19b8b93bfb9fd492a462056f40272b98443cd7f7b3da81e0480e26a212f543"
+      "sha256": "e689f88976a83b8ad39dc4d687f539b563732812b95587500651884222e9807a"
     },
     {
       "path": "fixtures/dbt/semantic/command.log",
-      "sha256": "00238fbb26d72055e749bc1079f03367009f4263f3c755edac9ba0a45b8c4043"
+      "sha256": "d7cc76e87e5eccaef77ce6c699d5b1febcae0b15ad2865d3f5dfc5bb720f0970"
     },
     {
       "path": "native/dbt/oracle-requirements.txt",

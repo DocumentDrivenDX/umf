@@ -5,8 +5,8 @@ PASS bun run build:postgresql
 PASS bun scripts/core-field-browser.ts
 PASS bun scripts/core-ideals/field-tablespec-browser.ts
 PASS bun scripts/core-ideals/field-tablespec-projection-browser.ts
-PASS /home/erik/Projects/tablespec/.venv/bin/python scripts/core-ideals/field-tablespec-oracle.py
-PASS /home/erik/Projects/tablespec/.venv/bin/python scripts/core-ideals/field-tablespec-projection-oracle.py
+PASS /home/user/Projects/tablespec/.venv/bin/python scripts/core-ideals/field-tablespec-oracle.py
+PASS /home/user/Projects/tablespec/.venv/bin/python scripts/core-ideals/field-tablespec-projection-oracle.py
 PASS bun scripts/core-ideals/field-avro-corpus.ts
 PASS .venv/bin/python scripts/core-ideals/field-avro-oracle.py
 PASS bun scripts/core-ideals/field-avro-browser.ts
@@ -37,12 +37,12 @@ PASS bun scripts/core-nullability-browser.ts
 PASS bun scripts/core-ideals/nullability-selection-browser.ts
 PASS bun scripts/core-ideals/nullability-field-operations-browser.ts
 PASS bun scripts/core-ideals/nullability-tablespec-corpus.ts
-PASS /home/erik/Projects/tablespec/.venv/bin/python scripts/core-ideals/nullability-tablespec-classification-oracle.py
+PASS /home/user/Projects/tablespec/.venv/bin/python scripts/core-ideals/nullability-tablespec-classification-oracle.py
 PASS bun scripts/core-ideals/nullability-tablespec-classification-browser.ts
 PASS bun scripts/core-ideals/nullability-tablespec-projection-corpus.ts
-PASS /home/erik/Projects/tablespec/.venv/bin/python scripts/core-ideals/nullability-tablespec-projection-oracle.py
+PASS /home/user/Projects/tablespec/.venv/bin/python scripts/core-ideals/nullability-tablespec-projection-oracle.py
 PASS bun scripts/core-ideals/nullability-tablespec-projection-browser.ts
-PASS /home/erik/Projects/tablespec/.venv/bin/python scripts/core-ideals/nullability-tablespec-execution-oracle.py
+PASS /home/user/Projects/tablespec/.venv/bin/python scripts/core-ideals/nullability-tablespec-execution-oracle.py
 PASS bun scripts/core-ideals/nullability-postgresql-oracle.ts
 PASS bun scripts/core-ideals/nullability-postgresql-browser.ts
 PASS bun scripts/core-ideals/nullability-postgresql-projection-oracle.ts
@@ -79,7 +79,7 @@ PASS bun scripts/core-ideals/facets-tablespec-oracle.ts
 PASS bun scripts/core-ideals/facets-tablespec-browser.ts
 FAIL bun scripts/core-ideals/facets-postgresql-oracle.ts
 Traceback (most recent call last):
-  File "/home/erik/Projects/umf/.cache/postgresql-facets-refresh.py", line 34, in <module>
+  File "/home/user/Projects/umf/.cache/postgresql-facets-refresh.py", line 34, in <module>
     if result.returncode:raise RuntimeError((result.stderr or '')+(result.stdout or ''))
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 RuntimeError:  5 | const proofs=['discovery-native','constraints-native','resolved-native','projection-native','composition'];
@@ -101,7 +101,7 @@ AssertionError: Expected values to be strictly equal:
    operator: "strictEqual",
        code: "ERR_ASSERTION"
 
-      at /home/erik/Projects/umf/scripts/core-ideals/facets-postgresql-oracle.ts:10:107
+      at /home/user/Projects/umf/scripts/core-ideals/facets-postgresql-oracle.ts:10:107
 
 Bun v1.3.14 (Linux arm64)
 {"serverVersion":170004,"cases":74,"rejections":32,"serializationRecoveries":2}

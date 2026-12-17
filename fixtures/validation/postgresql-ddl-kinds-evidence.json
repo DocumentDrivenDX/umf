@@ -7,7 +7,7 @@
     "bun run build:postgresql",
     "bun run test:schemas",
     "bun scripts/core-ideals/postgresql-ddl-kinds-oracle.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/postgresql-ddl-kinds-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/postgresql-ddl-kinds-browser.ts"
   ],
   "results": {
     "tests": 5,

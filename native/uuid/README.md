@@ -12,7 +12,7 @@ bun scripts/uuid-native-artifacts.ts
 /tmp/umf-uuid-native-env/bin/python scripts/uuid-native-oracle.py
 bun scripts/uuid-postgresql.ts
 bun scripts/uuid-sqlserver.ts
-/Users/erik/Projects/tablespec/.venv/bin/python scripts/uuid-tablespec-oracle.py
+/Users/user/Projects/tablespec/.venv/bin/python scripts/uuid-tablespec-oracle.py
 bun run build
 UMF_CHROMIUM_PATH='/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge' bun scripts/uuid-browser.ts
 ```

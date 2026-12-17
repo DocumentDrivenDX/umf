@@ -355,7 +355,7 @@
   "exitCode": 0,
   "log": "fixtures/validation/relationship-tablespec-refresh/regression.log",
   "logSha256": "1ea2e767b791d5ddc0e6ab10ef187f2249e2a07befb6b1db6cbb7e33308224ba",
-  "refreshSha256": "c18833cea3c66c68c60c05abbae329af650f86291345e2d86879eb5bbc492ab9",
+  "refreshSha256": "173f2980078dc196ce5a34b3cd0d2b9f4695ce843b33585733bc27d2bb5be4b1",
   "coreTaskAccepted": false,
   "bindingAccepted": false,
   "testInputs": "fixtures/validation/relationship-tablespec-refresh/regression-inputs.json",
