@@ -62,6 +62,8 @@ test('appellate originals, schema recovery and all row references retain provena
   const bytes=await Bun.file(root+'/'+source.reference).arrayBuffer();expect(hash(bytes),id).toBe(source.checksum.value);
  }
  expect(pdfPaths).toHaveLength(34);
+ // With fetching permitted, a court original that cannot be obtained is a failure, not a skipped check.
+ if(process.env.UMF_PACK_ASSET_DOWNLOAD)expect(courtOriginals.absent).toEqual([]);
  // resolveAsset has already checked size and SHA-256 of every file it returns.
  for(const file of courtOriginals.present.values())expect(new TextDecoder().decode(await Bun.file(file).slice(0,4).arrayBuffer())).toBe('%PDF');
  expect(tables.courts!.filter(c=>c.court_level==='state_highest').map(c=>c.court_id).sort()).toEqual(['nycoa','pasc']);
