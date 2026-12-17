@@ -1,6 +1,6 @@
 {
   "status": "fixture/design preparation; not native or production Praxis integration qualification",
-  "sourceRepository": "https://synaptiq.ghe.com/Skadden/praxis-harness.git",
+  "sourceRepository": "praxis-harness (private repository)",
   "sourceCommit": "0d7a11d0faf48ecff744e4e89f34f753050c5cb6",
   "originalCatalog": {
     "path": "config/hohfeld/catalog/catalog.umf.json",

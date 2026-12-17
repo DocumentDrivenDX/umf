@@ -175,10 +175,10 @@ fn admitted_snapshot_path_uses_same_semantics_without_recopying_host_values() {
     assert_eq!(actual, expected);
 }
 
-// --- Prepared evaluator (Truss bulk-load slice U) -------------------------
+// --- Prepared evaluator (for bulk loaders) --------------------------------
 
 /// The prepared type holds owned `Value`/`Validation` data only; pin its
-/// thread-safety at compile time (Truss bulk-load slice U, requirement 2).
+/// thread-safety at compile time, because bulk loaders share it across threads.
 fn assert_send_sync<T: Send + Sync>() {}
 
 fn serialized(value: &Value) -> String {
@@ -412,10 +412,10 @@ fn prepared_evaluator_admits_identity_and_values_exactly_like_the_public_api() {
     }
 }
 
-/// Deterministic generated record states over the fixture document: the Truss
-/// value carriers, nulls, missing, unknown and repeated fields, and strings of
-/// 0, 1 and 70,000 characters. Every record must agree with the public API
-/// outcome-for-outcome.
+/// Deterministic generated record states over the fixture document: the value
+/// carriers a bulk loader uses, nulls, missing, unknown and repeated fields, and
+/// strings of 0, 1 and 70,000 characters. Every record must agree with the public
+/// API outcome-for-outcome.
 fn sweep_entries(i: usize, long: &str) -> Vec<Value> {
     let label = field("fixture", "label");
     let caption = field("fixture", "caption");
