@@ -18,33 +18,33 @@
       "name": "root-positive",
       "acceptedCandidateFolder": "/private/tmp/umf-join8-profile8-artifacts-20261105/root-positive",
       "sourceSha256": "a0489fea5ce87b3ca294007a9987d681ebefa07d52ed26beb83f4f76b55dcb5d",
-      "artifactDigest": "10a01ec8848b9518cf39af31a3fe605833049732b6226de616c64d5e332270d9",
-      "manifestSha256": "5a6c19198938ee04f60dcf144d977ebb0f0aef67d5f0f90656653fb443ca96b5",
+      "artifactDigest": "153500c9e0a863d61e770f49d22d0089e07401adfd8f018793bddbd77dae3883",
+      "manifestSha256": "7d38281d07c79874ae9a7128b28fa55e464d953ec109ee8125a89f6d9333ffc3",
       "algebraSha256": "b7fdb33e8ae7865f498631041cf6a5ff58daa1c772cd3b48639d178728febf4a",
       "nativeSourceSha256": "a482c0a2929f14883c334bad9e7b7bd2835797338e55efadaab76c55acc18e8e",
-      "receiptDigest": "65261c0f3a85501beacc0aab9d1bb5fa27598b414a18637562d3aacc228abd41",
+      "receiptDigest": "dfb4406c3b71fe1260b27ceaa731379aaa25e283f9824269ca2ff3452886c9f8",
       "targetBindingDigest": "03b686dbda489d3d5b795091add476a53fce2e06d625d058d8952722cff029f1"
     },
     {
       "name": "nonpk-source-fk",
       "acceptedCandidateFolder": "/private/tmp/umf-join8-profile8-artifacts-20261105/nonpk-source-fk",
       "sourceSha256": "e70064ba804f3fc55fc999a71ac421f35aa96b327aca115a6350560712ffe91d",
-      "artifactDigest": "23194bcd1862b536e22356f858278f2a295cb525ca5966d656baaea6e3c608fd",
-      "manifestSha256": "45821ba16c1fd06428bbd10727d4682df5e8a035bd4d027f75d07a10bae3985c",
+      "artifactDigest": "5c0c63c093bba29824e596e1c101b51db4609f989c367b947f484e2dcea40502",
+      "manifestSha256": "94a20a114c358b9653aa050ba75add48fec6d6ecbe4f4a4ff129487a0e0ebda8",
       "algebraSha256": "1f0cfea32bbd18a87320e1a7b7ac4dbb4bada0a0784afe9461f4d9279af10de8",
       "nativeSourceSha256": "565022b695289d7106049f81fe10fa98ceb34222d75f645a06bf00946d4780de",
-      "receiptDigest": "7756ca6a79add29586fdc5d5638a81a0687229ff219d53ef6d6781ced2ff12ab",
+      "receiptDigest": "be80c55a4743b24cd4052c18d1ad5977ef573c070b3e208de38f07419869ca90",
       "targetBindingDigest": "42f3db2a9362aba8357fda6b32ee9c77d7bb244a63803d09d1d4653892e7904a"
     },
     {
       "name": "same-name-fields",
       "acceptedCandidateFolder": "/private/tmp/umf-join8-profile8-artifacts-20261105/same-name-fields",
       "sourceSha256": "e31d5c9740f9a53ca686aa9852ba76667778dd68ceaedbc8920c557575d0ff86",
-      "artifactDigest": "4f812db1d2c46b1972e80a7471e1aa5b013306c341980c190d114b2f8476a789",
-      "manifestSha256": "59c3339a1d8cf0e16f87e5a563e85df277d91531903c0bf40a3c382703b14093",
+      "artifactDigest": "4f4712e1b40f3667c4d00610ab6af1b69e232b004dd9b73bf8d0f01a0f517930",
+      "manifestSha256": "264b628ac5a518bfdbae1a61cae8f53098fc0235e7601ee23d7731d5818e6530",
       "algebraSha256": "9ceeea3703e351a6310ef4915d6258bc6e9735e532f6bb56141dfc1c60cf697a",
       "nativeSourceSha256": "ec94d421a22265e09eed46e7d1b248cfceef29c5b2678aad63accb33704193aa",
-      "receiptDigest": "4819536deac598c977c52e24a591b1d0477c76b72e9ad23dc5e6f68e4e4b5f24",
+      "receiptDigest": "69db1342565bd34befda53b1c4a0b37f17e25878924f748af69bfa19ce1856c4",
       "targetBindingDigest": "5577dc9e0fe3400b344d8ec5539aaa80b43f7320337ff5cbd4c80e820fb04c75"
     }
   ]
