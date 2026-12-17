@@ -44,7 +44,13 @@ test('CONTRACT-036 executable row transform rejects loss, coercion and overflow;
  expect(bundle.validator.avro.issues.some(i=>i.code==='TEXT_REFINEMENTS')).toBe(true);
  bundle.transform.fields[0]!.source='mutated';source.modules[0]!.elements[0]!.name='mutated';expect(run(good).status).toBe('accepted');
  let invoked=false;expect(()=>run({get order_id(){invoked=true;return 'A';}})).toThrow();expect(invoked).toBe(false);
- expect(()=>run({...good,quantity:NaN})).toThrow();
+ for(const [quantity,keyword] of [[NaN,'type'],[Infinity,'maximum'],[2**53,'maximum']] as const){
+  const row={...good,quantity},result=run(row);
+  const failure=expect.stringContaining(`"keyword":"${keyword}"`);
+  expect(result).toMatchObject({status:'rejected',source:row,errors:[failure,failure]});
+  expect(result).not.toHaveProperty('output');
+ }
+ expect(run({...good,quantity:-0})).toEqual({status:'accepted',source:{...good,quantity:-0},output:{orderId:'A-01',quantity:-0,isActive:true}});
 });
 
 test('CONTRACT-036 safe native metadata edits propagate while inconsistent sources fail',()=>{
