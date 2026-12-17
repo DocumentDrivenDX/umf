@@ -691,8 +691,9 @@ preexisting facet-shaped member without interpreting it. Rollback restores that
 original and retains subsequent 0.5.0 assertions separately. This decision does not
 claim implementation, native support, facet admission or equivalence.
 
-Facet counts are exact safe JSON integers under the existing core numeric profile:
-length maximum and scale are nonnegative; precision and integer bit count are
+Facet counts use exact safe JSON integers as a field-specific constraint. Under
+owner decision (item 54), the core carrier admits larger binary64 values. For
+facet metadata, length maximum and scale are nonnegative. Precision and integer bit count are
 positive; all are at most 9007199254740991. IntegerWidth and decimal facets describe
 mathematical value domains, not JavaScript-number domains. Raw JSON/YAML tokens must
 pass the existing exact parser before host-number conversion. Already rounded

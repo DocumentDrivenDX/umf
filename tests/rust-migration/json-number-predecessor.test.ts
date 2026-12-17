@@ -15,15 +15,15 @@ function refusal(token: string, message: string): void {
 
 describe('assertExactJsonNumber TypeScript predecessor boundaries', () => {
   test('accepts exact interoperable values', () => {
-    for (const token of ['0', '42', '9007199254740991', '0.1', '1e-7', '100e-2', '+1', '01', '']) {
+    for (const token of ['0', '-0', '42', '9007199254740991', '9007199254740992', '0.1', '1e-7', '100e-2', '+1', '01', '']) {
       expect(() => assertExactJsonNumber(token)).not.toThrow();
     }
   });
 
   test('preserves distinct refusal classes and exact errors', () => {
-    for (const token of ['-0', '9007199254740992', '1e309', 'NaN', 'Infinity'])
+    for (const token of ['1e309', 'NaN', 'Infinity'])
       refusal(token, 'Noninteroperable JSON number');
-    for (const token of ['0.10000000000000001', '1e-324'])
+    for (const token of ['0.10000000000000001', '1e-324', '9007199254740993', '1000000000000000100'])
       refusal(token, 'Parsing would change the decimal value');
     for (const token of [' 1', '0x10']) refusal(token, 'Unsupported numeric spelling');
   });

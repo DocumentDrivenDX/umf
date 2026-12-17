@@ -49,18 +49,20 @@ test('generic host admission preserves its remaining distinct refusal behavior',
  const source=(mutate:(value:any)=>void)=>{const value=structuredClone(frozen.document) as any;mutate(value);return value;};
  const hidden=source(value=>Object.defineProperty(value,'hidden',{value:true,enumerable:false}));
  const cyclic=source(value=>{value.extensions={};value.extensions.self=value;});
- const invalidNumber=source(value=>{value.extensions={future:NaN};});
  const capture=(operation:()=>unknown)=>{try{operation();return {name:'',code:'',message:'',path:''};}catch(error){const value=error as {name?:string;code?:string;message?:string;path?:string};return {name:value.name??'',code:value.code??'',message:value.message??'',path:value.path??''};}};
  const probe=(value:unknown)=>({predecessor:capture(()=>copyJson(value)),rustRoute:capture(()=>genericApi.inspectCoreCardinalityIdentity(value as any,frozen.identity))});
  const hiddenResult=probe(hidden);
  const cycleResult=probe(cyclic);
- const numberResult=probe(invalidNumber);
  expect(hiddenResult.predecessor).toMatchObject({name:'UmfError',code:'NON_JSON',path:'/hidden'});
  expect(hiddenResult.rustRoute).toMatchObject({name:'AdmissionError',code:'NON_ENUMERABLE_PROPERTY',path:'/source/hidden'});
  expect(cycleResult.predecessor).toMatchObject({name:'UmfError',code:'CYCLE',path:'/extensions/self'});
  expect(cycleResult.rustRoute.code).toBe('RESOURCE_LIMIT');
- expect(numberResult.predecessor).toMatchObject({name:'UmfError',code:'NUMBER',path:'/extensions/future'});
- expect(numberResult.rustRoute).toMatchObject({name:'UmfCoreError',code:'NUMBER',path:'/source/extensions/future',message:'Number outside the core interoperable numeric profile'});
+ for(const value of [-0,NaN,Infinity,-Infinity,2**53]){
+  const input=source(document=>{document.future=value;});
+  expect((copyJson(input) as {future:number}).future).toBe(value);
+  const output=genericApi.inspectCoreCardinalityIdentity(input,frozen.identity) as {source:{future:number}};
+  expect(output.source.future).toBe(value);
+ }
  let getterCalls=0;
  const accessor=source(value=>Object.defineProperty(value,'future',{enumerable:true,get(){getterCalls++;return true;}}));
  const accessorResult=probe(accessor);

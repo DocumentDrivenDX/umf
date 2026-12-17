@@ -20,8 +20,6 @@ tests/catalog-resource-profile.test.ts
 tests/core-evolution.test.ts
 # [limits] deep unknown native content survives TableSpec receipt verif: UmfCoreError: Schema evaluation depth exceeded
 tests/core/deep-json-equality.test.ts
-# [number-profile] decimal admission uses exact binary value rather than shorte: UmfCoreError: Number outside the core interoperable numeric profile
-tests/core/javascript-numeric.test.ts
 # [admission-throws] validateDocument throws AdmissionError 'JSON nesting exceeds the admission limit' where a diagnostic result is expected
 tests/core/key-ideals.test.ts
 # CONTRACT-001 malformed queries and unresolved core sources f: assertion fails @ rn ['Customer'];}};expect(()=>selectCoreElements(mixed,query as any)).toThrow('accessors');expect(in
@@ -46,7 +44,7 @@ tests/json-schema/native.test.ts
 tests/jsonld/flatten.test.ts
 # US-026-AC10/11: complete pinned frame corpus, archives and n: UmfError: This framing subset requires an inline object @context
 tests/jsonld/framing.test.ts
-# [number-profile] US-026-AC12: complete fromRDF corpus, archives, exact offici: UmfCoreError: Number outside the core interoperable numeric profile
+# US-026-AC12: Rust fromRDF public reports and exports differ from the frozen corpus (diagnostic wording, compact text, authored native literals).
 tests/jsonld/from-rdf.test.ts
 # expansion fails with 'Invalid @nest value' where a result containing 'nested value' is expected
 tests/jsonld/nest.test.ts
@@ -82,10 +80,6 @@ tests/projections/ddd-postgresql-tables.test.ts
 tests/typespec/semantic.test.ts
 # US-007-AC9 explicit Avro candidates preserve logical annotat: TypeError: undefined is not an object (evaluating 'unresolved.validation.complete')
 tests/avro/candidate-edit.test.ts
-# [number-profile] facet tokens are checked before conversion; unsafe numbers a: UmfError: Number outside the core interoperable numeric profile
-tests/core/facet-ideals.test.ts
-# [number-profile] US-018-AC19: native multipart recovery preserves all parts a: UmfError: partCount must be a safe positive integer
-tests/delta/multipart.test.ts
 # US-026-AC16: Unicode IRIs retain their spelling across proce: assertion fails @ .toBe('candidate');expect(ordered(getRdfQuads(projected.candidate!))).toEqual(ordered(index===3?expe
 tests/jsonld/unicode-iri.test.ts
 # US-011-AC2: candidate edits validate object structure and re: UmfCoreError: Unknown tagged representation fields prevent native rendering

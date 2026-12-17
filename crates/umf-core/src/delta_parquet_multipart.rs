@@ -32,6 +32,33 @@ pub fn reconcile_delta_multipart_checkpoint(
     actions: &DeltaActionResources,
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
+    let number = part_count as f64;
+    if number as u128 != part_count as u128 {
+        return Err(EngineError::new(
+            "NUMBER",
+            Utf16::from("/partCount"),
+            "Part count cannot be represented exactly in the report",
+        ));
+    }
+    reconcile_delta_multipart_checkpoint_number(
+        version, number, parts, commits, engine, registry, capabilities, logs, actions, ctx,
+    )
+}
+
+/// The wire binding preserves the original number in blocked reports.
+#[doc(hidden)]
+pub fn reconcile_delta_multipart_checkpoint_number(
+    version: &str,
+    requested_part_count: f64,
+    parts: &Value,
+    commits: &Value,
+    engine: &Engine,
+    registry: &Registry,
+    capabilities: &mut dyn Capabilities,
+    logs: &DeltaLogResources,
+    actions: &DeltaActionResources,
+    ctx: &mut Context<'_>,
+) -> Result<Value, EngineError> {
     let mut diagnostics = Vec::new();
     let mut projections: Vec<Option<Value>> = Vec::new();
     if !valid_version(version) {
@@ -42,7 +69,7 @@ pub fn reconcile_delta_multipart_checkpoint(
         ));
         return make_report(
             version,
-            part_count,
+            requested_part_count,
             parts,
             commits,
             diagnostics,
@@ -61,7 +88,7 @@ pub fn reconcile_delta_multipart_checkpoint(
         ));
         return make_report(
             version,
-            part_count,
+            requested_part_count,
             parts,
             commits,
             diagnostics,
@@ -72,7 +99,9 @@ pub fn reconcile_delta_multipart_checkpoint(
             ctx,
         );
     };
-    if !(2..=MAX_PARTS).contains(&part_count) || part_rows.len() != part_count {
+    if !(2.0..=MAX_PARTS as f64).contains(&requested_part_count)
+        || requested_part_count != part_rows.len() as f64
+    {
         diagnostics.push(diag(
             "DELTA_MULTIPART_BLOCKED",
             "/parts",
@@ -80,7 +109,7 @@ pub fn reconcile_delta_multipart_checkpoint(
         ));
         return make_report(
             version,
-            part_count,
+            requested_part_count,
             parts,
             commits,
             diagnostics,
@@ -99,7 +128,7 @@ pub fn reconcile_delta_multipart_checkpoint(
         ));
         return make_report(
             version,
-            part_count,
+            requested_part_count,
             parts,
             commits,
             diagnostics,
@@ -110,6 +139,7 @@ pub fn reconcile_delta_multipart_checkpoint(
             ctx,
         );
     };
+    let part_count = part_rows.len();
     ctx.charge_work(part_count, Utf16::default())?;
     let mut ordinal_to_input = Vec::new();
     ordinal_to_input
@@ -127,7 +157,7 @@ pub fn reconcile_delta_multipart_checkpoint(
             ));
             return make_report(
                 version,
-                part_count,
+                requested_part_count,
                 parts,
                 commits,
                 diagnostics,
@@ -147,7 +177,7 @@ pub fn reconcile_delta_multipart_checkpoint(
             ));
             return make_report(
                 version,
-                part_count,
+                requested_part_count,
                 parts,
                 commits,
                 diagnostics,
@@ -166,7 +196,7 @@ pub fn reconcile_delta_multipart_checkpoint(
             ));
             return make_report(
                 version,
-                part_count,
+                requested_part_count,
                 parts,
                 commits,
                 diagnostics,
@@ -190,7 +220,7 @@ pub fn reconcile_delta_multipart_checkpoint(
             ));
             return make_report(
                 version,
-                part_count,
+                requested_part_count,
                 parts,
                 commits,
                 diagnostics,
@@ -210,7 +240,7 @@ pub fn reconcile_delta_multipart_checkpoint(
             ));
             return make_report(
                 version,
-                part_count,
+                requested_part_count,
                 parts,
                 commits,
                 diagnostics,
@@ -235,7 +265,7 @@ pub fn reconcile_delta_multipart_checkpoint(
                 ));
                 return make_report(
                     version,
-                    part_count,
+                    requested_part_count,
                     parts,
                     commits,
                     diagnostics,
@@ -258,7 +288,7 @@ pub fn reconcile_delta_multipart_checkpoint(
             ));
             return make_report(
                 version,
-                part_count,
+                requested_part_count,
                 parts,
                 commits,
                 diagnostics,
@@ -307,7 +337,7 @@ pub fn reconcile_delta_multipart_checkpoint(
                 projections[input_index] = Some(projection);
                 return make_report(
                     version,
-                    part_count,
+                    requested_part_count,
                     parts,
                     commits,
                     diagnostics,
@@ -332,7 +362,7 @@ pub fn reconcile_delta_multipart_checkpoint(
             projections[input_index] = Some(projection);
             return make_report(
                 version,
-                part_count,
+                requested_part_count,
                 parts,
                 commits,
                 diagnostics,
@@ -360,7 +390,7 @@ pub fn reconcile_delta_multipart_checkpoint(
                 projections[input_index] = Some(projection);
                 return make_report(
                     version,
-                    part_count,
+                    requested_part_count,
                     parts,
                     commits,
                     diagnostics,
@@ -391,7 +421,7 @@ pub fn reconcile_delta_multipart_checkpoint(
                 projections[input_index] = Some(projection);
                 return make_report(
                     version,
-                    part_count,
+                    requested_part_count,
                     parts,
                     commits,
                     diagnostics,
@@ -447,7 +477,7 @@ pub fn reconcile_delta_multipart_checkpoint(
         )?;
         return make_report(
             version,
-            part_count,
+            requested_part_count,
             parts,
             commits,
             diagnostics,
@@ -466,7 +496,7 @@ pub fn reconcile_delta_multipart_checkpoint(
         ));
         return make_report(
             version,
-            part_count,
+            requested_part_count,
             parts,
             commits,
             diagnostics,
@@ -485,7 +515,7 @@ pub fn reconcile_delta_multipart_checkpoint(
         ));
         return make_report(
             version,
-            part_count,
+            requested_part_count,
             parts,
             commits,
             diagnostics,
@@ -500,7 +530,7 @@ pub fn reconcile_delta_multipart_checkpoint(
         diagnostics.push(diag("DELTA_MULTIPART_BLOCKED", "/parts", &message));
         return make_report(
             version,
-            part_count,
+            requested_part_count,
             parts,
             commits,
             diagnostics,
@@ -515,7 +545,7 @@ pub fn reconcile_delta_multipart_checkpoint(
         diagnostics.push(diag("DELTA_HISTORY_SEQUENCE", "/sources", &message));
         return make_report(
             version,
-            part_count,
+            requested_part_count,
             parts,
             commits,
             diagnostics,
@@ -574,16 +604,16 @@ pub fn reconcile_delta_multipart_checkpoint(
     set(&mut recovery, "sources", crate::copy_json(commits, ctx)?)?;
     set(&mut recovery, "checkpoint", checkpoint_for_report)?;
     make_report(
-        version, part_count, parts, commits, diagnostics, &projections,
+        version, requested_part_count, parts, commits, diagnostics, &projections,
         Some(Value::Array(origins)), Some(recovery),
-        "Complete explicit part identities and Spark 4.0.1 hash clustering checked. Concurrent-writer provenance, placement, discovery and safe writes remain unverified",
+        "Complete explicit part identities and Spark 4.0.1 hash clustering checked. Concurrent-writer provenance, atomicity, file discovery, data-reader support and safe writes remain unverified",
         ctx,
     )
 }
 
 fn make_report(
     version: &str,
-    part_count: usize,
+    part_count: f64,
     parts: &Value,
     sources: &Value,
     diagnostics: Vec<Value>,
@@ -634,7 +664,7 @@ fn make_report(
         ),
         (Utf16::from("complete"), Value::Bool(false)),
         (Utf16::from("version"), Value::string_utf8(version)),
-        (Utf16::from("partCount"), Value::Number(part_count as f64)),
+        (Utf16::from("partCount"), Value::Number(part_count)),
         (Utf16::from("parts"), part_copy),
         (Utf16::from("sources"), crate::copy_json(sources, ctx)?),
         (Utf16::from("diagnostics"), Value::Array(diagnostics)),

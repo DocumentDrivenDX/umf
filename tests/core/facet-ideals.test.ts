@@ -9,7 +9,7 @@ import {facetCases,facetNumericTokens} from '../../scripts/core-facet-cases';
 const check=createValidator().compile(schema);
 const document=(element:any)=>({umf:'0.10.0',id:'facet-test',vocabularies:{},modules:[{id:'m',namespace:'',elements:[element]}]});
 test('current facet constraints check families, roles, shape, pairs and qualified unknowns',()=>{
- const cases=facetCases();expect(cases.length).toBe(111);
+ const cases=facetCases();expect(cases.length).toBe(117);
  for(const row of cases){
   const before=copyJson(row.element),source=document(row.element),result=validateDocument(source);
   expect(result.valid,row.id).toBe(row.valid);expect(result.complete,row.id).toBe(row.valid&&!row.warnings);
@@ -25,12 +25,17 @@ test('current JSON Schema handles facet structure; compiled constraints compare 
  const nested={...document({id:'list',kind:'field',cardinality:'array',itemType:{module:'m',element:'v'},extensions:{}}),modules:[{id:'m',namespace:'',elements:[{id:'list',kind:'field',cardinality:'array',itemType:{module:'m',element:'v'},extensions:{}},{...element,facets:{precision:38,scale:9}}]}]};
  expect(check(nested)).toBe(true);expect(validateDocument(nested).valid).toBe(true);
 });
-test('facet tokens are checked before conversion; unsafe numbers and accessors refuse atomically',()=>{
- for(const {token,accepted} of facetNumericTokens)for(const format of ['json','yaml'] as const){
+test('text admission preserves exact facet tokens before domain validation',()=>{
+ for(const {token,accepted,exact} of facetNumericTokens)for(const format of ['json','yaml'] as const){
   const text=`{"umf":"0.10.0","id":"facet-token","vocabularies":{},"modules":[{"id":"m","namespace":"","elements":[{"id":"v","kind":"field","scalarType":"string","extensions":{},"facets":{"length":{"max":${token},"unit":"unicode-scalar"}}}]}]}`;
-  if(accepted)expect(validateDocument(readJsonValue(text,format) as any).valid).toBe(true);else expect(()=>readJsonValue(text,format)).toThrow();
+  if(!accepted && exact===undefined){expect(()=>readJsonValue(text,format)).toThrow();continue;}
+  const source=readJsonValue(text,format) as ReturnType<typeof document>;
+  expect(source.modules[0]!.elements[0]!.facets.length.max).toBe(Number(token));
+  expect(validateDocument(source as any).valid).toBe(accepted);
  }
  for(const value of [NaN,Infinity,-0,Number.MAX_SAFE_INTEGER+1])expect(validateDocument(document({id:'v',kind:'field',scalarType:'integer',extensions:{},facets:{integerWidth:{bits:value,signed:true}}})).valid).toBe(false);
- let invoked=false;const hostile={id:'v',kind:'field',extensions:{},get facets(){invoked=true;return {};}};expect(validateDocument(document(hostile)).valid).toBe(false);expect(invoked).toBe(false);
+ let invoked=false;const hostile={id:'v',kind:'field',extensions:{},get facets(){invoked=true;return {};}};
+ expect(()=>validateDocument(document(hostile))).toThrow(expect.objectContaining({code:'ACCESSOR_PROPERTY'}));
+ expect(invoked).toBe(false);
  const result=validateDocument(document(facetCases().find(c=>c.id==='unknown-qualifiers')!.element));expect(result.diagnostics.some(d=>d.path==='/modules/0/elements/0/facets/a~1b~0c')).toBe(true);
 });

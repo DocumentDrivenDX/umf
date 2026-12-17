@@ -13,8 +13,9 @@ try {
   const path='/umf.js',u=await import(path);let checks=0;
   const check=(v:boolean)=>{checks++;if(!v)throw new Error('Numeric browser check '+checks);};
   const refuses=(fn:()=>unknown)=>{let refused=false;try{fn();}catch{refused=true;}check(refused);};
-  for(const value of [0,1,-1,Number.MAX_SAFE_INTEGER])check(u.numericToNumberLossless(u.admitJavascriptNumber(value,'integer'))===value);
-  for(const value of [0.1,0.3,Number.MIN_VALUE,Number.MAX_VALUE,-0,Infinity,NaN])refuses(()=>u.admitJavascriptNumber(value,'decimal'));
+  for(const value of [0,-0,1,-1,Number.MAX_SAFE_INTEGER,2**53])check(Object.is(u.numericToNumberLossless(u.admitJavascriptNumber(value,'integer')),value));
+  for(const value of [0.1,0.3,Number.MIN_VALUE,Number.MAX_VALUE,Infinity,NaN])refuses(()=>u.admitJavascriptNumber(value,'decimal'));
+  check(Object.is(u.numericToNumberLossless(u.admitJavascriptNumber(-0,'decimal')),-0));
   check(u.numericToNumberLossless(u.exactDecimal('0.1000000000000000055511151231257827021181583404541015625'))===0.1);
   check(u.numericToNumberLossless(u.exactDecimal(5n**1074n+'e-1074'))===Number.MIN_VALUE);
   check(u.integerToBigInt(u.integerFromBigInt(9223372036854775807n))===9223372036854775807n);

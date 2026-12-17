@@ -1324,8 +1324,8 @@ impl Engine {
         value: &Value,
         ctx: &mut Context<'_>,
     ) -> Result<Vec<Diagnostic>, EngineError> {
-        let structural = self.core.validate(value, ctx)?;
-        self.present_core_structure(structural,ctx)
+        let snapshot = crate::copy_json(value, ctx)?;
+        self.core_structure_admitted_snapshot(&snapshot, ctx)
     }
     // Both callers own the fully checked snapshot; no capability or observer
     // receives mutable access between admission and this borrowed evaluation.

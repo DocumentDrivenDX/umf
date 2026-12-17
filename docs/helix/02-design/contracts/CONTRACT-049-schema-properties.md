@@ -120,11 +120,11 @@ schema-domain claim. Inputs MUST remain unchanged.
 
 | Operation | Surface and rules |
 | --- | --- |
-| `admitJavascriptNumber(value,scalarType,context?)` | Explicit integer/decimal family; finite number without negative zero. Integer requires safe integer. Decimal uses the shortest number spelling only when its exact decimal value equals the binary64 value. Returns integerToken/decimalToken. |
+| `admitJavascriptNumber(value,scalarType,context?)` | Explicit integer/decimal family. Integer returns the exact integral value as an integerToken, including above the safe integer range. Decimal uses the shortest spelling when it equals the exact binary64 value. Both preserve negative zero as `-0`. |
 | `integerFromBigInt(value,context?)` | bigint to base-ten integerToken without rounding. |
 | `integerToBigInt(literal,context?)` | integerToken to bigint; exact integral exponent/fraction spellings accepted. Negative zero refuses because bigint loses its sign. |
 | `exactDecimal(token,context?)` | JSON numeric token grammar; preserves the complete spelling, including exponent, trailing zeros and negative zero. |
-| `numericToNumberLossless(literal,context?)` | integerToken/decimalToken to finite number only when exact binary64 equality holds; integer additionally requires safe integer. Negative zero refuses in this admitted number profile. Lexical recovery is not promised; the input carrier remains intact. |
+| `numericToNumberLossless(literal,context?)` | integerToken/decimalToken to a finite number when exact binary64 equality and zero sign hold. An integerToken must have an integral value. The input carrier retains its spelling. |
 
 `JavascriptNumericLiteral` is `{integerToken:string}|{decimalToken:string}`.
 Token text is bounded to 4,000,000 UTF-16 code units and exponent text to 32
@@ -139,8 +139,9 @@ For example, `admitJavascriptNumber(0.5,'decimal')` returns
 `exactDecimal('0.1000')` retains that spelling, and lossless conversion of it
 to number also refuses. The full exact binary64 decimal
 `0.1000000000000000055511151231257827021181583404541015625` converts to `0.1`.
-An integer outside safe-number range remains serializable as an integerToken
-and convertible to bigint within its declared range.
+Under owner decision (item 54), `9007199254740992` converts exactly to binary64.
+`9007199254740993` remains available as an integerToken and converts exactly
+to bigint within its declared range.
 
 Carriers MUST serialize through existing Document JSON/YAML operations;
 bigint itself MUST NOT enter the JSON envelope. Float tokens, NaN/infinity and
@@ -151,9 +152,8 @@ does not establish adoption in the three downstream projects.
 
 Standalone token construction validates numeric representation only; decimal
 precision/scale become required when a decimal Field context is supplied.
-This adapter is additive: it changes neither the core 0.8.0 schema nor ordinary
-JSON-envelope number copying/parsing in CONTRACT-001. Native JSON number-tree
-carriers and native float policies retain their distinct contracts.
+CONTRACT-001 specifies tagged binary64 encoding for non-finite values.
+The integerToken and decimalToken operations use the finite JSON number grammar.
 
 US-054 owns the consumer acceptance criteria, TD-054 the implementation approach
 and STP-054 their executable traceability. No new semantic concept is proposed

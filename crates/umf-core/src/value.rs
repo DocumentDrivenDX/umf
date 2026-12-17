@@ -308,7 +308,7 @@ mod completed_result_copy_tests {
     }
 
     #[test]
-    fn rejects_duplicate_keys_and_invalid_numbers_preserving_raw_utf16_paths() {
+    fn copies_numbers_and_preserves_raw_utf16_paths_on_structural_errors() {
         let duplicate = Value::Object(vec![
             (Utf16::from("x/~"), Value::Null),
             (Utf16::from("x/~"), Value::Bool(true)),
@@ -325,9 +325,11 @@ mod completed_result_copy_tests {
         assert_eq!(error.code, "LIMIT");
         assert_eq!(error.path, Utf16::new(vec![b'/' as u16, 0xd800]));
 
-        let error = copy_completed_json_result(&Value::Number(f64::NAN), &mut Context::ordinary())
-            .unwrap_err();
-        assert_eq!(error.code, "NUMBER");
+        for number in [-0.0, f64::from_bits(0x7ff8_0000_0000_0042), f64::INFINITY, f64::NEG_INFINITY, 9_007_199_254_740_992.0] {
+            let copy = copy_completed_json_result(&Value::Number(number), &mut Context::ordinary()).unwrap();
+            let Value::Number(copied) = copy else { panic!("expected a number") };
+            assert_eq!(copied.to_bits(), number.to_bits());
+        }
     }
 }
 
@@ -365,8 +367,8 @@ pub enum Value {
 }
 
 impl Value {
-    pub fn number(value: f64, path: Utf16) -> Result<Self, EngineError> {
-        validate_number(value, path)?;
+    /// Admit the supplied binary64 value without changing its bits.
+    pub fn number(value: f64, _path: Utf16) -> Result<Self, EngineError> {
         Ok(Self::Number(value))
     }
 
@@ -392,50 +394,14 @@ impl Value {
     }
 }
 
-const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
-
-/// ECMAScript Number::toString formatting for the interoperable binary64
-/// profile. Shared by serialization and exact source-token admission.
+/// ECMAScript Number::toString formatting.
 pub fn ecma_number_to_string(value: f64) -> String {
-    let mut buffer = ryu_js::Buffer::new();
-    buffer.format_finite(value).to_owned()
-}
-
-pub(crate) fn validate_owned_number(value:f64,path:&mut Utf16)->Result<(),EngineError>{
-    validate_number(value,Utf16::default()).map_err(|mut error|{error.path=std::mem::take(path);error})
-}
-fn validate_number(value: f64, path: Utf16) -> Result<(), EngineError> {
-    if !value.is_finite()
-        || (value == 0.0 && value.is_sign_negative())
-        || (value.fract() == 0.0 && value.abs() > MAX_SAFE_INTEGER)
-    {
-        return Err(EngineError::new(
-            "NUMBER",
-            path,
-            "Number outside the core interoperable numeric profile",
-        ));
-    }
-    Ok(())
+    ryu_js::Buffer::new().format(value).to_owned()
 }
 
 /// Validate and copy one JSON tree without collapsing ordered members or UTF-16
 /// strings. Value-count limits apply to this tree; caller meters remain cumulative.
 pub fn copy_json(value: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
-    copy_json_with_numbers(value, ctx, true)
-}
-
-/// Copy a tagged host value without reinterpreting its IEEE 754 bits as core
-/// document numbers. The same tree limits and object-key checks apply.
-#[doc(hidden)]
-pub fn copy_host_value(value: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
-    copy_json_with_numbers(value, ctx, false)
-}
-
-fn copy_json_with_numbers(
-    value: &Value,
-    ctx: &mut Context<'_>,
-    require_core_numbers: bool,
-) -> Result<Value, EngineError> {
     ctx.with_work_phase("native-core-copy", |ctx| {
     fn visit(
         value: &Value,
@@ -443,8 +409,7 @@ fn copy_json_with_numbers(
         path: &mut Utf16,
         depth: usize,
         tree_values: &mut usize,
-        require_core_numbers: bool,
-    ) -> Result<Value, EngineError> {
+        ) -> Result<Value, EngineError> {
         ctx.charge_work_with_path(1, path)?;
         *tree_values = tree_values
             .checked_add(1)
@@ -460,12 +425,7 @@ fn copy_json_with_numbers(
         match value {
             Value::Null => Ok(Value::Null),
             Value::Bool(value) => Ok(Value::Bool(*value)),
-            Value::Number(value) => {
-                if require_core_numbers {
-                    validate_number(*value, path.clone())?;
-                }
-                Ok(Value::Number(*value))
-            }
+            Value::Number(value) => Ok(Value::Number(*value)),
             Value::String(value) => {
                 ctx.charge_work_with_path(value.len(), path)?;
                 Ok(Value::String(value.clone()))
@@ -482,7 +442,7 @@ fn copy_json_with_numbers(
                 let mut copy = Vec::with_capacity(items.len());
                 for (index, item) in items.iter().enumerate() {
                     copy.push(with_copy_path_segment(path, &Utf16::from(index.to_string()), false, |path| {
-                        visit(item, ctx, path, depth + 1, tree_values, require_core_numbers)
+                        visit(item, ctx, path, depth + 1, tree_values)
                     })?);
                 }
                 Ok(Value::Array(copy))
@@ -509,7 +469,7 @@ fn copy_json_with_numbers(
                     }
                     copy.push((
                         key.clone(),
-                        with_copy_path_segment(path, key, false, |path| visit(item, ctx, path, depth + 1, tree_values, require_core_numbers))?,
+                        with_copy_path_segment(path, key, false, |path| visit(item, ctx, path, depth + 1, tree_values))?,
                     ));
                 }
                 Ok(Value::Object(copy))
@@ -518,7 +478,7 @@ fn copy_json_with_numbers(
     }
 
     let mut tree_values = 0;
-    visit(value, ctx, &mut Utf16::default(), 0, &mut tree_values, require_core_numbers)
+    visit(value, ctx, &mut Utf16::default(), 0, &mut tree_values)
 
     })
 }
@@ -811,7 +771,7 @@ fn admit_owned_json_private(
         structure.enter(depth,ctx,path)?;
         match value {
             Value::Null|Value::Bool(_)=>{},
-            Value::Number(number)=>{validate_number(*number,Utf16::default()).map_err(|mut error|{error.path=std::mem::take(path);error})?;},
+            Value::Number(_)=>{},
             Value::String(text)=>ctx.charge_work_with_path(text.len(),path)?,
             Value::Array(items)=>{
                 if items.len()>ctx.limits().max_values.saturating_sub(*count){return Err(EngineError::new("LIMIT",std::mem::take(path),"JSON structural value limit exceeded"));}
@@ -925,8 +885,7 @@ fn visit_json_with_collector<F: FnMut(usize,&Utf16,&Value,usize,&mut Context<'_>
             ));
         }
         match value {
-            Value::Null | Value::Bool(_) => collector.scalar(*tree_values,depth,parent,&mut path,ctx),
-            Value::Number(number) => {validate_number(*number, path.original().clone())?;collector.scalar(*tree_values,depth,parent,&mut path,ctx)},
+            Value::Null | Value::Bool(_) | Value::Number(_) => collector.scalar(*tree_values,depth,parent,&mut path,ctx),
             Value::String(text) => {ctx.charge_work(text.len(), path.original().clone())?;collector.scalar(*tree_values,depth,parent,&mut path,ctx)},
             Value::Array(items) => {
                 if items.len() > ctx.limits().max_values.saturating_sub(*tree_values) {
@@ -1127,7 +1086,6 @@ mod copy_allocation_equivalence_tests {
 fn reference_copy(
     value: &Value,
     ctx: &mut Context<'_>,
-    require_core_numbers: bool,
 ) -> Result<Value, EngineError> {
     ctx.with_work_phase("native-core-copy", |ctx| {
     fn visit(
@@ -1136,8 +1094,7 @@ fn reference_copy(
         path: &Utf16,
         depth: usize,
         tree_values: &mut usize,
-        require_core_numbers: bool,
-    ) -> Result<Value, EngineError> {
+        ) -> Result<Value, EngineError> {
         ctx.charge_work(1, path.clone())?;
         *tree_values = tree_values
             .checked_add(1)
@@ -1153,12 +1110,7 @@ fn reference_copy(
         match value {
             Value::Null => Ok(Value::Null),
             Value::Bool(value) => Ok(Value::Bool(*value)),
-            Value::Number(value) => {
-                if require_core_numbers {
-                    validate_number(*value, path.clone())?;
-                }
-                Ok(Value::Number(*value))
-            }
+            Value::Number(value) => Ok(Value::Number(*value)),
             Value::String(value) => {
                 ctx.charge_work(value.len(), path.clone())?;
                 Ok(Value::String(value.clone()))
@@ -1207,7 +1159,7 @@ fn reference_copy(
                     }
                     copy.push((
                         key.clone(),
-                        visit(item, ctx, &append_path(path, key), depth + 1, tree_values, require_core_numbers)?,
+                        visit(item, ctx, &append_path(path, key), depth + 1, tree_values)?,
                     ));
                 }
                 Ok(Value::Object(copy))
@@ -1216,7 +1168,7 @@ fn reference_copy(
     }
 
     let mut tree_values = 0;
-    visit(value, ctx, &Utf16::default(), 0, &mut tree_values, require_core_numbers)
+    visit(value, ctx, &Utf16::default(), 0, &mut tree_values)
 
     })
 }
@@ -1230,23 +1182,21 @@ fn reference_copy(
             Value::Number(-0.0), Value::Number(f64::NAN), Value::Number(f64::INFINITY), Value::Number(9007199254740992.0),
         ];
         for value in cases {
-            for core_numbers in [false, true] {
-                for bound in [0, 1, 2, 100_000] {
-                    for stop in [None, Some(0), Some(1), Some(3), Some(8)] {
-                        for seed in [0, u64::MAX - 2] {
-                            let run = |reference: bool| {
-                                let mut events = Vec::new();
-                                let mut hook = |n| { let index = events.len(); events.push(n); if stop == Some(index) { Err(EngineError::new("CANCELLED", Utf16::from("/caller/~雪"), "stop")) } else { Ok(()) } };
-                                let mut limits = crate::Limits::ordinary(); limits.max_values = bound; limits.max_depth = bound.min(128);
-                                let mut ctx = Context::with_limits(crate::ResourceProfile::Cooperative, limits).unwrap().with_host_control(&mut hook);
-                                ctx.carry_transport_usage(seed, 0);
-                                let result = if reference { reference_copy(&value, &mut ctx, core_numbers) } else { copy_json_with_numbers(&value, &mut ctx, core_numbers) };
-                                let result = result.map(|value| format!("{value:?}")).map_err(|error| { let control = error.is_control_failure(); (error.code, error.path, error.message, control) });
-                                let work = ctx.charged_work(); drop(ctx);
-                                (result, events, work)
-                            };
-                            assert_eq!(run(false), run(true));
-                        }
+            for bound in [0, 1, 2, 100_000] {
+                for stop in [None, Some(0), Some(1), Some(3), Some(8)] {
+                    for seed in [0, u64::MAX - 2] {
+                        let run = |reference: bool| {
+                            let mut events = Vec::new();
+                            let mut hook = |n| { let index = events.len(); events.push(n); if stop == Some(index) { Err(EngineError::new("CANCELLED", Utf16::from("/caller/~雪"), "stop")) } else { Ok(()) } };
+                            let mut limits = crate::Limits::ordinary(); limits.max_values = bound; limits.max_depth = bound.min(128);
+                            let mut ctx = Context::with_limits(crate::ResourceProfile::Cooperative, limits).unwrap().with_host_control(&mut hook);
+                            ctx.carry_transport_usage(seed, 0);
+                            let result = if reference { reference_copy(&value, &mut ctx) } else { copy_json(&value, &mut ctx) };
+                            let result = result.map(|value| format!("{value:?}")).map_err(|error| { let control = error.is_control_failure(); (error.code, error.path, error.message, control) });
+                            let work = ctx.charged_work(); drop(ctx);
+                            (result, events, work)
+                        };
+                        assert_eq!(run(false), run(true));
                     }
                 }
             }

@@ -447,7 +447,7 @@ fn visit(
     match kind {
         HostJsonKind::Null => return Ok(Value::Null),
         HostJsonKind::Boolean(value) => return Ok(Value::Bool(value)),
-        HostJsonKind::Number(value) => return admitted_number(value, path),
+        HostJsonKind::Number(value) => return Ok(Value::Number(value)),
         HostJsonKind::String(value) => {
             return Ok(Value::String(read_host_string_value(host, value, path)?));
         }
@@ -645,7 +645,7 @@ fn copy_descriptor_value(
             Ok(match scalar {
                 HostDescriptorValue::Null => Value::Null,
                 HostDescriptorValue::Boolean(value) => Value::Bool(value),
-                HostDescriptorValue::Number(value) => return admitted_number(value, path),
+                HostDescriptorValue::Number(value) => return Ok(Value::Number(value)),
                 HostDescriptorValue::String(value) => {
                     Value::String(read_host_string_value(host, value, path)?)
                 }
@@ -1088,7 +1088,7 @@ pub(crate) fn materialize_semantic_value(
     match value {
         HostOpaqueValue::Null => Ok(Value::Null),
         HostOpaqueValue::Boolean(value) => Ok(Value::Bool(value)),
-        HostOpaqueValue::Number(value) => admitted_number(value, path),
+        HostOpaqueValue::Number(value) => Ok(Value::Number(value)),
         HostOpaqueValue::String(value) => {
             Ok(Value::String(read_host_string_value(host, value, path)?))
         }
@@ -1275,20 +1275,6 @@ pub(crate) fn materialize_semantic_iterable_values(
             materialize_semantic_value(value, host, ctx, &item_path, array_depth.saturating_add(1))
         })
         .collect()
-}
-
-fn admitted_number(value: f64, path: &Utf16) -> Result<Value, EngineError> {
-    if !value.is_finite()
-        || (value == 0.0 && value.is_sign_negative())
-        || (value.fract() == 0.0 && value.abs() > 9_007_199_254_740_991.0)
-    {
-        return Err(error(
-            "NUMBER",
-            path,
-            "Number outside the core interoperable numeric profile",
-        ));
-    }
-    Ok(Value::Number(value))
 }
 
 fn is_array_index(key: &Utf16) -> bool {
@@ -2652,19 +2638,17 @@ mod tests {
     }
 
     #[test]
-    fn number_profile_and_cycle_failures_are_rust_owned() {
-        let mut number_host = ScriptedHost::new(vec![event(
-            object(1),
-            HostJsonReply::Kind(HostJsonKind::Number(-0.0)),
-        )]);
-        let mut ctx = Context::ordinary();
-        assert_eq!(
-            copy_host_json(1, &mut number_host, &mut ctx)
-                .unwrap_err()
-                .code,
-            "NUMBER"
-        );
-        number_host.done();
+    fn number_bits_and_cycle_failures_are_rust_owned() {
+        for number in [-0.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 9_007_199_254_740_992.0] {
+            let mut host = ScriptedHost::new(vec![event(
+                object(1),
+                HostJsonReply::Kind(HostJsonKind::Number(number)),
+            )]);
+            let result = copy_host_json(1, &mut host, &mut Context::ordinary()).unwrap();
+            let Value::Number(copied) = result else { panic!("expected a number") };
+            assert_eq!(copied.to_bits(), number.to_bits());
+            host.done();
+        }
 
         let mut script = simple_object_script();
         script[4].1 = HostJsonReply::Snapshot(HostDescriptorSnapshot { token: 9, count: 1 });

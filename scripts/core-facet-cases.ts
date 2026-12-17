@@ -29,4 +29,4 @@ export function facetCases():FacetCase[]{
  add('null-facets',{id:'value',kind:'field',facets:null,extensions:{}},false);
  return rows;
 }
-export const facetNumericTokens=[{token:'0',accepted:true},{token:'1.0',accepted:true},{token:'1e3',accepted:true},{token:'9.007199254740991e15',accepted:true},{token:'1.00000000000000001',accepted:false},{token:'9007199254740990.5',accepted:false},{token:'9007199254740992',accepted:false},{token:'-0',accepted:false},{token:'1e309',accepted:false}];
+export const facetNumericTokens=[{token:'0',accepted:true},{token:'1.0',accepted:true},{token:'1e3',accepted:true},{token:'9.007199254740991e15',accepted:true},{token:'1.00000000000000001',accepted:false},{token:'9007199254740990.5',accepted:false},{token:'9007199254740992',accepted:false,exact:2**53},{token:'-0',accepted:true},{token:'1e309',accepted:false}];

@@ -6,7 +6,7 @@ use umf_core::{
     delta_log::DeltaLogResources,
     delta_parquet_actions::project_delta_parquet_actions,
     delta_parquet_checkpoint::reconcile_delta_parquet_checkpoint,
-    delta_parquet_multipart::reconcile_delta_multipart_checkpoint,
+    delta_parquet_multipart::reconcile_delta_multipart_checkpoint_number,
     engine::{Capabilities, Engine, ResourceSet},
     error::{Diagnostic, EngineError},
     parquet_capture_inspection::{
@@ -205,14 +205,8 @@ fn execute_context(wire: &str, mut ctx: Context<'_>) -> String {
             let version = text_field(&request, "version")
                 .ok_or_else(|| request_error("version is required"))?;
             let part_count = match field(&request, "partCount") {
-                Some(Value::Number(value))
-                    if value.is_finite()
-                        && value.fract() == 0.0
-                        && (2.0..=9_007_199_254_740_991.0).contains(value) =>
-                {
-                    *value as usize
-                }
-                _ => return Err(request_error("partCount must be a safe positive integer")),
+                Some(Value::Number(value)) => *value,
+                _ => return Err(request_error("partCount must be a number")),
             };
             let parts =
                 field(&request, "parts").ok_or_else(|| request_error("parts is required"))?;
@@ -220,7 +214,7 @@ fn execute_context(wire: &str, mut ctx: Context<'_>) -> String {
                 field(&request, "commits").ok_or_else(|| request_error("commits is required"))?;
             let log_resources = DeltaLogResources::prepared(&mut ctx)?;
             let action_resources = DeltaActionResources::prepared(&mut ctx)?;
-            let recovered = reconcile_delta_multipart_checkpoint(
+            let recovered = reconcile_delta_multipart_checkpoint_number(
                 &version,
                 part_count,
                 parts,
