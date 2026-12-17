@@ -66,6 +66,7 @@
     "test:schema-browser": "bun scripts/schema-browser-package-browser.ts",
     "test:browser": "bun scripts/browser.ts",
     "test:conformance": "bun scripts/conformance.ts",
+    "test:spark-schema-full": "bun scripts/run-tests.ts tests/spark/schema-full-corpus.test.ts",
     "test:schemas": "bun scripts/audit-extension-packages.ts && bun scripts/audit-json-schemas.ts",
     "build:protobuf": "bun scripts/build-protobuf.ts",
     "build:smithy-experiment": "bun scripts/build-smithy-js.ts",
