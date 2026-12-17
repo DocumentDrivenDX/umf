@@ -8,13 +8,6 @@
     "bytes": 73079,
     "umf": "0.7.0"
   },
-  "seed": {
-    "path": "config/hohfeld/catalog/seed.json",
-    "sha256": "bf6147c3967d818686d12e49d102404a0b0bb24da8e88a312657142fd2509230",
-    "bytes": 40461,
-    "steps": 131,
-    "derivation": "unchanged UTF-8 bytes; ordinary data/action invocations, not a source-format adapter"
-  },
   "target": {
     "path": "tests/unified/praxis/catalog.json",
     "umf": "0.10.0",
