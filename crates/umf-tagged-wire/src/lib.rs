@@ -361,30 +361,23 @@ pub fn decode_with_member_bytes<'a>(
     preflight(wire_json.as_bytes(), ctx)?;
     let json = parse_json_bounded(wire_json.as_bytes(), ctx)?;
     let mut span = None;
-    let value = decode_node(json, true, member.map(|key| (key, &mut span)))?;
+    let value = decode_node(json, member.map(|key| (key, &mut span)))?;
     Ok((copy_json(&value, ctx)?, span.map(|span| &wire_json[span])))
 }
 
-/// Admit a tagged host value whose numbers are opaque to the core document
-/// profile. Use this only for explicitly host-valued operation boundaries.
 #[doc(hidden)]
 pub fn decode_host_value(wire_json: &str, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
-    preflight(wire_json.as_bytes(), ctx)?;
-    let json = parse_json_bounded(wire_json.as_bytes(), ctx)?;
-    let value = decode_node(json, false, None)?;
-    umf_core::value::copy_host_value(&value, ctx)
+    decode(wire_json, ctx)
 }
 
 #[doc(hidden)]
 pub fn encode_host_value(value: &Value, ctx: &mut Context<'_>) -> Result<String, EngineError> {
-    let value = umf_core::value::copy_host_value(value, ctx)?;
-    encode_owned(&value, ctx)
+    encode(value, ctx)
 }
 
 pub fn encode(value: &Value, ctx: &mut Context<'_>) -> Result<String, EngineError> {
     // Admit and meter the whole tree before constructing the tagged transport
-    // tree or serialized output. The copy also rejects duplicate keys and
-    // invalid binary64 values in caller-created core Values.
+    // tree or serialized output. The copy also rejects duplicate keys.
     let value = copy_json(value, ctx)?;
     encode_owned(&value, ctx)
 }
@@ -602,7 +595,6 @@ impl JsonPointerPath {
 
 fn decode_node(
     node: Json,
-    require_core_numbers: bool,
     mut root_member: Option<(&str, &mut Option<Range<usize>>)>,
 ) -> Result<Value, EngineError> {
     enum Task {
@@ -674,12 +666,7 @@ fn decode_node(
                         ensure_empty(fields)?;
                         let bits = u64::from_str_radix(&bits, 16)
                             .map_err(|_| fail("WIRE_FORMAT", "Malformed binary64 bits"))?;
-                        let number = f64::from_bits(bits);
-                        values.push(if require_core_numbers {
-                            Value::number(number, path.to_utf16())?
-                        } else {
-                            Value::Number(number)
-                        });
+                        values.push(Value::Number(f64::from_bits(bits)));
                     }
                     "string" => {
                         let units = read_units(remove_field(&mut fields, "units")?)?;
@@ -882,30 +869,21 @@ mod pointer_path_tests {
     }
     use super::*;
 
-    fn unsafe_number_error(wire: &str) -> EngineError {
-        let mut context = Context::ordinary();
-        decode(wire, &mut context).unwrap_err()
+    #[test]
+    fn tagged_numbers_round_trip_all_binary64_bits() {
+        for bits in ["4340000000000000", "8000000000000000", "7ff0000000000000",
+                     "fff0000000000000", "7ff8000000000042", "fff0000000000001"] {
+            let wire = format!(r#"{{"kind":"array","items":[{{"kind":"object","members":[{{"key":[97,47,126,55296],"value":{{"kind":"number","bits":"{bits}"}}}}]}}]}}"#);
+            let value = decode(&wire, &mut Context::ordinary()).unwrap();
+            assert_eq!(encode(&value, &mut Context::ordinary()).unwrap(), wire);
+        }
     }
 
     #[test]
-    fn unsafe_number_in_nested_tuple_value_keeps_object_member_path() {
-        let wire = r#"{"kind":"array","items":[{"kind":"object","members":[{"key":[105,110,116,101,103,101,114,84,111,107,101,110],"value":{"kind":"number","bits":"4340000000000000"}}]}]}"#;
-        let error = unsafe_number_error(wire);
-        assert_eq!(error.code, "NUMBER");
-        assert_eq!(error.path, Utf16::from("/0/integerToken"));
-    }
-
-    #[test]
-    fn object_and_array_path_segments_use_json_pointer_escaping() {
-        let wire = r#"{"kind":"object","members":[{"key":[97,47,126],"value":{"kind":"array","items":[{"kind":"null"},{"kind":"object","members":[{"key":[120],"value":{"kind":"number","bits":"4340000000000000"}}]}]}}]}"#;
-        let error = unsafe_number_error(wire);
-        assert_eq!(error.path, Utf16::from("/a~1~0/1/x"));
-    }
-
-    #[test]
-    fn object_path_segments_preserve_lone_surrogate_units() {
-        let wire = r#"{"kind":"object","members":[{"key":[55296],"value":{"kind":"number","bits":"4340000000000000"}}]}"#;
-        let error = unsafe_number_error(wire);
-        assert_eq!(error.path, Utf16::new(vec![b'/' as u16, 0xd800]));
+    fn duplicate_object_paths_preserve_pointer_escaping_and_lone_surrogates() {
+        let wire = r#"{"kind":"object","members":[{"key":[97,47,126,55296],"value":{"kind":"object","members":[{"key":[120],"value":{"kind":"null"}},{"key":[120],"value":{"kind":"null"}}]}}]}"#;
+        let error = decode(wire, &mut Context::ordinary()).unwrap_err();
+        assert_eq!(error.code, "DUPLICATE_KEY");
+        assert_eq!(error.path, Utf16::new(vec![47, 97, 126, 49, 126, 48, 55296]));
     }
 }

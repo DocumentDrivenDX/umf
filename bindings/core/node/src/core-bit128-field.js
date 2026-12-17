@@ -13,12 +13,7 @@ export function copyCoreJsonInput(input, ErrorType = Error) {
   function visit(value, path, depth) {
     if (++values > 100_000 || depth > 128) fail('LIMIT', 'JSON structural limit exceeded', path);
     if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
-    if (typeof value === 'number') {
-      if (!Number.isFinite(value) || Object.is(value, -0) || (Number.isInteger(value) && !Number.isSafeInteger(value))) {
-        fail('NUMBER', 'Number outside the core interoperable numeric profile', path);
-      }
-      return value;
-    }
+    if (typeof value === 'number') return value;
     if (typeof value !== 'object') fail('NON_JSON', 'Value is not JSON-compatible', path);
     if (active.has(value)) fail('CYCLE', 'Cyclic value', path);
     const proto = Object.getPrototypeOf(value);

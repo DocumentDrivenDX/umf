@@ -18,7 +18,6 @@ use crate::{
 };
 
 const MAX_EXPONENT_TEXT: usize = 32;
-const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 
 fn numeric_error(message: &str) -> EngineError {
     EngineError::new("JAVASCRIPT_NUMERIC", Utf16::default(), message)
@@ -217,34 +216,36 @@ pub fn admit_javascript_number(
     scalar_type: &str,
     ctx: &mut Context<'_>,
 ) -> Result<String, EngineError> {
-    if !value.is_finite() || (value == 0.0 && value.is_sign_negative()) {
-        return Err(numeric_error(
-            "Expected finite number without negative zero",
-        ));
+    if !value.is_finite() {
+        return Err(numeric_error("Non-finite numbers have no JSON numeric token"));
     }
-    let token = ecma_number_to_string(value);
-    match scalar_type {
+    let token = match scalar_type {
         "integer" => {
-            if value.fract() != 0.0 || value.abs() > MAX_SAFE_INTEGER {
-                return Err(numeric_error("Integer number must be safe"));
+            if value.fract() != 0.0 {
+                return Err(numeric_error("Expected an integral number"));
             }
-            decimal_identity(&token, ctx)?;
+            crate::serialization::document_number_token(value)?
         }
         "decimal" => {
+            let token = if value == 0.0 && value.is_sign_negative() {
+                "-0".to_owned()
+            } else {
+                ecma_number_to_string(value)
+            };
             if decimal_identity(&token, ctx)? != binary_identity(value, ctx)? {
                 return Err(numeric_error(
                     "Number spelling changes its exact decimal value; supply an exact decimal token",
                 ));
             }
+            token
         }
         _ => return Err(numeric_error("Expected integer or decimal family")),
-    }
+    };
     Ok(token)
 }
 
 /// Convert an exact integer/decimal token to binary64 only when its exact
-/// mathematical value equals the resulting finite number. Integer values also
-/// have the CONTRACT-049 safe-number restriction.
+/// mathematical value and zero sign equal the resulting finite number.
 pub fn numeric_to_number_lossless(
     token: &str,
     integer: bool,
@@ -254,22 +255,11 @@ pub fn numeric_to_number_lossless(
     let value = token
         .parse::<f64>()
         .map_err(|_| numeric_error("Number conversion would change the exact value"))?;
-    if !value.is_finite() || (value == 0.0 && value.is_sign_negative()) {
-        return Err(numeric_error(
-            "Number cannot preserve this value in the admitted profile",
-        ));
+    if !value.is_finite() {
+        return Err(numeric_error("Number conversion would overflow binary64"));
     }
-    if integer {
-        if value.abs() > MAX_SAFE_INTEGER || value.fract() != 0.0 {
-            return Err(numeric_error("Integer number must be safe"));
-        }
-        let exact = exact_coefficient(&Utf16::from(token), 0, None, ctx)?;
-        let recovered = BigInt::from(value as i64);
-        if exact != recovered {
-            return Err(numeric_error(
-                "Number conversion would change the exact value",
-            ));
-        }
+    if integer && value.fract() != 0.0 {
+        return Err(numeric_error("Expected an integral number"));
     }
     if identity != binary_identity(value, ctx)? {
         return Err(numeric_error(
@@ -356,12 +346,12 @@ mod tests {
 
     #[test]
     fn binary64_admission_and_recovery_are_exact() {
-        for value in [0.5, -0.125, 1.25, 9_007_199_254_740_992.0] {
+        for value in [-0.0, 0.5, -0.125, 1.25, 9_007_199_254_740_992.0_f64] {
             let token =
                 admit_javascript_number(value, "decimal", &mut Context::ordinary()).unwrap();
             assert_eq!(
-                numeric_to_number_lossless(&token, false, &mut Context::ordinary()).unwrap(),
-                value
+                numeric_to_number_lossless(&token, false, &mut Context::ordinary()).unwrap().to_bits(),
+                value.to_bits()
             );
         }
         for value in [
@@ -370,7 +360,6 @@ mod tests {
             0.3,
             f64::MIN_POSITIVE / 2.0,
             f64::MAX,
-            -0.0,
             f64::INFINITY,
             f64::NAN,
         ] {
@@ -386,7 +375,7 @@ mod tests {
             numeric_to_number_lossless(&subnormal, false, &mut Context::ordinary()).unwrap(),
             f64::from_bits(1)
         );
-        for token in ["0.1", "1e400", "1e-400", "-0.000", "9007199254740993"] {
+        for token in ["0.1", "1e400", "1e-400", "9007199254740993"] {
             assert!(
                 numeric_to_number_lossless(token, false, &mut Context::ordinary()).is_err(),
                 "{token}"

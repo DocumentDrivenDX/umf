@@ -60,8 +60,20 @@ describe('actual isolated handler foundation',()=>{
     }
    };
   };
-  await expect(runReferenceHandler(program("await gateway.exists(9007199254740992);return {};"),{},()=>{calls++;return true;},undefined,observe('unsafe-gateway-argument'))).rejects.toMatchObject({code:'FRAME_ACCESS'});expect(calls).toBe(0);
-  await expect(runReferenceHandler(program('return {x:9007199254740992};'),{},()=>{},undefined,observe('unsafe-output'))).rejects.toMatchObject({code:'FRAME_ACCESS'});
+  await expect(runReferenceHandler(program("await gateway.exists(JSON.rawJSON('9007199254740993'));return {};"),{},()=>{calls++;return true;},undefined,observe('unsafe-gateway-argument'))).rejects.toMatchObject({code:'FRAME_ACCESS'});expect(calls).toBe(0);
+  await expect(runReferenceHandler(program("return {x:JSON.rawJSON('9007199254740993')};"),{},()=>{},undefined,observe('unsafe-output'))).rejects.toMatchObject({code:'FRAME_ACCESS'});
+  await expect(runReferenceHandler(program('return {x:Infinity};'),{},()=>{})).rejects.toMatchObject({code:'FRAME_ACCESS'});
+  await expect(runReferenceHandler(program("return await gateway.exists('frame');"),{},()=>NaN)).rejects.toMatchObject({code:'FRAME_ACCESS'});
+ },15000);
+ test('exact large integers and signed zero survive the handler channel',async()=>{
+  const inputs={large:1e30,signedZero:-0},calls:unknown[]=[];
+  const result=await runReferenceHandler(program('return await gateway.read(inputs.large,inputs.signedZero);'),inputs,(operation,args)=>{
+   calls.push([operation,args]);
+   return {large:args[0],signedZero:args[1]};
+  });
+  expect(calls).toEqual([['read',[inputs.large,-0]]]);
+  expect(result).toEqual(inputs);
+  expect(Object.is((result as typeof inputs).signedZero,-0)).toBe(true);
  },15000);
  test('absolute deadline refuses success even when synchronous dispatch delays timers',async()=>{
   let calls=0;await expect(runReferenceHandler(program("await gateway.exists('frame');return {accepted:true};"),{},()=>{calls++;const until=performance.now()+3100;while(performance.now()<until){}return true;},3000)).rejects.toMatchObject({code:'LIMIT'});expect(calls).toBe(1);

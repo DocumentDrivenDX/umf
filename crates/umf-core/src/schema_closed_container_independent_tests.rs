@@ -468,7 +468,10 @@ fn closed05_aggregate_bound_counts_repeated_roles_not_just_physical_closed_recor
 #[test]
 fn closed06_invalid_children_and_foreign_operation_custody_cannot_publish_partial_metadata() {
     for value in [
-        Value::Array(vec![Value::Number(f64::NAN)]),
+        Value::Array(vec![Value::Object(vec![
+            (Utf16::from("x"), Value::Null),
+            (Utf16::from("x"), Value::Number(f64::NAN)),
+        ])]),
         Value::Object(vec![
             (Utf16::from("x"), Value::Null),
             (Utf16::from("x"), Value::Number(f64::NAN)),

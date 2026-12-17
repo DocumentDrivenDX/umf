@@ -132,14 +132,14 @@ must not be classified by its spelling; Avro nullable unions and Parquet physica
 carriers require native interpretation. The new field establishes shared family
 metadata, not full cross-system scalar equivalence or a conversion guarantee.
 
-The ordinary JSON envelope uses the bounded numeric/serialization profile
-below. Larger/exact values require explicit token carriers or native extension
-encodings; raw bigint and unsafe integer numbers remain rejected. CONTRACT-049
-defines shared JavaScript admission/conversion over existing integer/decimal
-literals, including optional current-Field validation, without expanding this
-envelope profile or adding scalar families. Exact native JSON trees retain their
-separate representation contract. None of these surfaces establishes full
-JSON Schema/native numeric fidelity or core float instance semantics.
+Owner decision (item 54) admits all IEEE 754 binary64 values at the core value
+boundary. The existing tagged number encoding records 16 hexadecimal digits
+of binary64 bits, including signed zero, infinities and NaN payloads. An
+integer above 9,007,199,254,740,991 is admitted when supplied as an exact
+binary64 value. Use an exact token carrier or a native number tree for integers
+or decimals that need more precision. Raw bigint API values require an explicit
+carrier. CONTRACT-049 specifies integer and decimal conversions and optional
+current-Field validation.
 
 ## Normative Surface
 
@@ -216,12 +216,26 @@ anchors, and property order are not semantic fidelity promises. Multiple YAML
 documents, duplicate keys, non-string keys, and parser warnings/errors MUST fail.
 JSON mode also MUST enforce JSON syntax.
 
-Numbers MUST be finite; integers must be within ±9,007,199,254,740,991. Negative
-zero is rejected. Parsing MUST reject decimal literals whose exact decimal value
-would change on the parse/write path, including overflow and underflow. Finite
-programmatic numbers retain their supplied value; the API cannot recover precision
-already lost before invocation. Extensions needing other numeric semantics must
-use an explicitly specified representation rather than silently round values.
+Plain JSON and the JSON-compatible YAML profile preserve signed zero and emit
+the exact integer value of large binary64 integers. Parsing MUST reject numeric
+literals whose decimal value would change on the parse/write path, including
+overflow and underflow. Non-finite programmatic numbers use the tagged number
+encoding. Plain JSON/YAML writers MUST refuse them with `NUMBER` rather than
+replace them with null or strings. No API can recover precision lost before
+invocation.
+
+Canonical equality in the TypeScript validator (`const`, `enum`,
+`uniqueItems`) and constraint interpreter distinguishes positive and negative
+zero. Two NaNs compare equal only when their complete binary64 bit patterns
+match, including sign and payload. A host may canonicalize NaN when creating
+its Number value, so comparisons use the bits supplied by the host. The Delta
+DDL source and identity digests use the same number tokens. NaNs use `NaN:`
+followed by the 16 lowercase hexadecimal digits of the tagged number bits in
+these internal tokens.
+TypeScript and Rust use the shortest ECMAScript spelling for finite numbers
+when it preserves the exact integer. For example, `1e+21` stays in exponent
+form, and the binary64 value of `1e23` is written as
+`99999999999999991611392`.
 
 Reject undefined, functions, symbols, bigint API values, cycles, sparse arrays,
 custom object prototypes, hidden properties and accessors. Do not call `toJSON`

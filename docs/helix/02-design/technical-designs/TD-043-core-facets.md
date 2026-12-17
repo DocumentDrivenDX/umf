@@ -159,12 +159,13 @@ Only scalar value Fields may carry facets; known array/map containers and direct
 record-valued Fields cannot. Missing/one/unspecified cardinality does not invent
 additional shape or availability. Unknown cardinality blocks facet interpretation.
 
-Numeric bounds use JSON integers in [0, 9007199254740991], with positive precision
-and bit count. This is the existing core interoperable JSON numeric profile,
-not a restriction on represented integer/decimal *values*: integerWidth describes
-mathematical powers of two and decimal precision/scale describes coefficients.
+Facet metadata uses JSON integers in [0, 9007199254740991], with positive
+precision and bit count. Owner decision (item 54) admits larger binary64 values
+at the core boundary. IntegerWidth describes mathematical powers of two, and
+decimal precision and scale describe coefficients.
 Do not allocate those powers while validating metadata. Raw JSON/YAML goes through
-`readJsonValue` before numeric conversion; unsafe or rounded numeric tokens reject.
+`readJsonValue` before numeric conversion. The reader refuses tokens that
+would round, and the facet validates the resulting metadata bounds.
 A caller-supplied JavaScript number has already lost its lexical history, which
 UMF cannot reconstruct. Native adapters must retain their original exact token
 before conversion and report bounds that cannot fit this core metadata profile.

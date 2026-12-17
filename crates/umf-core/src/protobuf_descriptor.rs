@@ -1136,6 +1136,7 @@ fn as_i32(value: &Value) -> Result<i32, EngineError> {
         Value::Number(n)
             if n.is_finite()
                 && n.fract() == 0.0
+                && n.to_bits() != (-0.0_f64).to_bits()
                 && *n >= i32::MIN as f64
                 && *n <= i32::MAX as f64 =>
         {
@@ -1147,7 +1148,7 @@ fn as_i32(value: &Value) -> Result<i32, EngineError> {
 fn as_u32(value: &Value) -> Result<u32, EngineError> {
     match value {
         Value::Number(n)
-            if n.is_finite() && n.fract() == 0.0 && *n >= 0.0 && *n <= u32::MAX as f64 =>
+            if n.is_finite() && n.fract() == 0.0 && !n.is_sign_negative() && *n <= u32::MAX as f64 =>
         {
             Ok(*n as u32)
         }

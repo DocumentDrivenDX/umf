@@ -481,8 +481,8 @@ fn range_collection_size_and_historical_projection_match_predecessor() {
         )
         .unwrap_err()
         .code,
-        "NUMBER",
-        "copyJson numeric-profile refusal precedes bounds validation"
+        "CORE_FACET_PROJECTION_INPUT",
+        "facet bounds apply after exact binary64 admission"
     );
 }
 
@@ -545,7 +545,6 @@ fn review_regressions_match_complete_frozen_typescript_outcomes() {
             panic!("these frozen cases are expected to refuse");
         }
     }
-    let unsafe_copy = get(cases, "unsafeIntegerCopyRefusal").unwrap();
     let unsafe_input = Value::Object(vec![(
         Utf16::from("integerWidth"),
         Value::Object(vec![
@@ -555,7 +554,7 @@ fn review_regressions_match_complete_frozen_typescript_outcomes() {
     )]);
     assert_error(
         historical_core_facet_patch(&unsafe_input, &e, &mut Context::ordinary()),
-        get(get(unsafe_copy, "outcome").unwrap(), "error").unwrap(),
+        &parse(r#"{"code":"CORE_FACET_PROJECTION_INPUT","path":"","message":"Expected closed interpreted facet groups"}"#),
     );
     for case_name in [
         "verifyMalformedBeforeCurrentCopy",

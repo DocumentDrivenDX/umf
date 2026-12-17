@@ -138,13 +138,14 @@ library adapter over existing integer/decimal literals. CONTRACT-049 owns its
 interface; [TD-054](technical-designs/TD-054-javascript-numeric.md) realizes the
 bounded [US-054](../01-frame/user-stories/US-054-javascript-numeric.md) slice.
 JavaScript number and bigint remain consumer representations. The adapter
-checks exact binary64 value equality, safe integer admission and optional
+checks exact binary64 value equality, zero sign and optional
 current-Field constraints; it adds no vocabulary, scalar family, persistence
 service or runtime dependency. Database transport/storage codecs stay in
 Truss/Weft, with adoption by Truss, Ashlar and TableSpec evidenced separately.
 
-The ordinary JSON envelope retains CONTRACT-001's existing numeric profile.
-Exact values travel through string token carriers, never raw bigint. The shared
+CONTRACT-001 admits all binary64 bits through tagged encoding under owner
+decision (item 54). Values requiring additional precision travel through exact
+token carriers. The shared
 adapter's strict decimal admission is separate from generic programmatic JSON
 number copying: the latter cannot recover precision lost before invocation.
 Unknown extension/native meaning remains attached; relevant unknown qualifiers

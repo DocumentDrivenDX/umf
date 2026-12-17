@@ -201,7 +201,7 @@ fn tagged_integer(v: &Value, ctx: &mut Context<'_>) -> Result<Option<i64>, Engin
         Err(_) => return Ok(None),
     };
     match crate::javascript_numeric::numeric_to_number_lossless(&token, true, ctx) {
-        Ok(n) if n >= 0.0 && n <= i32::MAX as f64 => Ok(Some(n as i64)),
+        Ok(n) if !n.is_sign_negative() && n <= i32::MAX as f64 => Ok(Some(n as i64)),
         Ok(_) => Ok(None),
         Err(e) if e.code == "JAVASCRIPT_NUMERIC" => Ok(None),
         Err(e) => Err(e),

@@ -175,11 +175,9 @@ fn literal02_authored_unknown_text_numeric_data_is_raw_until_full_admission() {
             panic!("raw binary64")
         };
         assert_eq!(number.to_bits(), bits);
-        let error =
-            crate::value::admit_owned_json_at(raw, Utf16::from("#"), &mut Context::ordinary())
-                .unwrap_err();
-        assert_eq!(error.code, "NUMBER");
-        assert_eq!(error.path, Utf16::from("#"));
+        let admitted = crate::value::admit_owned_json_at(raw, Utf16::from("#"), &mut Context::ordinary()).unwrap();
+        let Value::Number(number) = admitted else { panic!("expected a number") };
+        assert_eq!(number.to_bits(), bits);
     }
     const DUP_TEXTS: &'static [&'static [u16]] = &[&[120]];
     const DUP: Literal = Literal::Object(&[

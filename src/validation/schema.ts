@@ -7,8 +7,15 @@ import {snapshotSchema} from './internal-schema';
 const semanticReference=snapshotSchema(semanticTypeReferenceSchema);
 export function installJsonEquality(validator:Pick<Ajv2020Instance,'removeKeyword'|'addKeyword'>){
  validator.removeKeyword('uniqueItems').addKeyword({keyword:'uniqueItems',type:'array',schemaType:'boolean',errors:false,validate:(unique:boolean,data:unknown[])=>!unique||new Set(data.map(canonicalJson)).size===data.length});
- validator.removeKeyword('const').addKeyword({keyword:'const',errors:false,validate:(expected:unknown,data:unknown)=>canonicalJson(expected)===canonicalJson(data)});
- validator.removeKeyword('enum').addKeyword({keyword:'enum',schemaType:'array',errors:false,validate:(expected:unknown[],data:unknown)=>expected.some(v=>canonicalJson(v)===canonicalJson(data))});
+ // Capture tokens before Ajv serializes schema literals into validator code.
+ validator.removeKeyword('const').addKeyword({keyword:'const',errors:false,compile(expected:unknown){
+  const token=canonicalJson(expected);
+  return (data:unknown)=>token===canonicalJson(data);
+ }});
+ validator.removeKeyword('enum').addKeyword({keyword:'enum',schemaType:'array',errors:false,compile(expected:unknown[]){
+  const tokens=new Set(expected.map(canonicalJson));
+  return (data:unknown)=>tokens.has(canonicalJson(data));
+ }});
 }
 export function createValidator(strict=true):Ajv2020Instance{const validator=new Ajv2020({allErrors:true,strict,allowUnionTypes:true,ownProperties:true,validateFormats:false});installJsonEquality(validator);
  const original=validator.addSchema.bind(validator),compile=validator.compile.bind(validator),getSchema=validator.getSchema.bind(validator),resources=new Map<string,string>(),ownedResources=new Map<string,any>();

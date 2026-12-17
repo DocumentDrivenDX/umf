@@ -241,7 +241,7 @@ fn rejects_unknown_request_fields_and_bad_roots_before_compiler_call() {
 
 #[test]
 fn copy_shape_unknown_and_field_refusals_keep_predecessor_order() {
-    let unsafe_number_and_unknown = Value::Object(vec![
+    let unknown_number = Value::Object(vec![
         (
             Utf16::from("files"),
             Value::Object(vec![(Utf16::from("a.proto"), Value::string_utf8("x"))]),
@@ -254,14 +254,14 @@ fn copy_shape_unknown_and_field_refusals_keep_predecessor_order() {
     ]);
     assert_eq!(
         protobuf_source::prepare_source_import(
-            &unsafe_number_and_unknown,
+            &unknown_number,
             "id",
             &mut Context::ordinary()
         )
         .err()
         .unwrap()
-        .code,
-        "NUMBER"
+        .message.to_utf8().unwrap(),
+        "Unknown source request fields"
     );
 
     let missing_shape_and_unknown = Value::Object(vec![(Utf16::from("future"), Value::Bool(true))]);

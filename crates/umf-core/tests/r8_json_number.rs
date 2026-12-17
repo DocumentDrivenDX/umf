@@ -20,7 +20,8 @@ fn replays_frozen_typescript_predecessor_packet() {
     for case in packet()["cases"].as_array().unwrap() {
         let token = case["token"].as_str().unwrap();
         let result = check(token);
-        if case["outcome"] == "accepted" {
+        // Item 54 changes these two outcomes from the frozen predecessor.
+        if matches!(token, "-0" | "9007199254740992") || case["outcome"] == "accepted" {
             assert!(result.is_ok(), "{token:?}: {result:?}");
         } else {
             let error = result.unwrap_err();

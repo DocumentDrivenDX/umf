@@ -850,22 +850,28 @@ fn python_schema_source_preserves_explicit_surrogate_codepoints() {
         Some(PyText::from_utf8("pattern"))
     );
 
-    let unsafe_schema_number = PythonConsumerValue::Object(vec![(
+    let exact = BigInt::from(1u8) << 54usize;
+    let schema_number = PythonConsumerValue::Object(vec![(
         PyText::from_utf8("const"),
-        PythonConsumerValue::Integer(BigInt::from(1u8) << 54usize),
+        PythonConsumerValue::Integer(exact.clone()),
     )]);
-    assert_eq!(
-        CompiledSchema::compile_python_source(
-            &unsafe_schema_number,
-            &Default::default(),
-            false,
-            PythonReVersion::V3_11,
-            &mut Context::ordinary(),
-        )
-        .unwrap_err()
-        .code,
-        "NUMBER"
-    );
+    let compiled = CompiledSchema::compile_python_source(
+        &schema_number,
+        &Default::default(),
+        false,
+        PythonReVersion::V3_11,
+        &mut Context::ordinary(),
+    )
+    .unwrap();
+    assert!(compiled
+        .validate(&PythonConsumerValue::Integer(exact.clone()), &mut Context::ordinary())
+        .unwrap()
+        .is_empty());
+    let mismatched = compiled
+        .validate(&PythonConsumerValue::Integer(exact + 1), &mut Context::ordinary())
+        .unwrap();
+    assert_eq!(mismatched.len(), 1);
+    assert_eq!(mismatched[0].keyword, Some(PyText::from_utf8("const")));
 }
 
 #[test]

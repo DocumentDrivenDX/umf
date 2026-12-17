@@ -182,7 +182,7 @@ fn apply(
             }),
         ));
     }
-    let mut st = crate::value::copy_host_value(state.unwrap(), ctx)?;
+    let mut st = crate::value::copy_json(state.unwrap(), ctx)?;
     let status = text(field(&st, "status")).unwrap_or_default();
     let terminal = matches!(status.as_str(), "completed" | "stopped" | "cancelled");
     if terminal {

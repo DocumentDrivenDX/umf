@@ -50,12 +50,7 @@ function guardedContextCopy(input) {
   function visit(value, path, depth) {
     if (++values > 100_000 || depth > 128) throw coreError('LIMIT', 'JSON structural limit exceeded', path);
     if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
-    if (typeof value === 'number') {
-      if (!Number.isFinite(value) || Object.is(value, -0) || (Number.isInteger(value) && !Number.isSafeInteger(value))) {
-        throw coreError('NUMBER', 'Number outside the core interoperable numeric profile', path);
-      }
-      return value;
-    }
+    if (typeof value === 'number') return value;
     if (typeof value !== 'object') throw coreError('NON_JSON', 'Value is not JSON-compatible', path);
     if (active.has(value)) throw coreError('CYCLE', 'Cyclic value', path);
     const array = Array.isArray(value);
@@ -155,8 +150,7 @@ export function createJavascriptNumericEngine(native, resources, options = {}) {
       return BigInt(invoke('integerToBigInt', {literal}, context));
     },
     admitJavascriptNumber(value, scalarType, context) {
-      if (typeof value !== 'number') throw coreError('JAVASCRIPT_NUMERIC', 'Expected finite number without negative zero');
-      if (!Number.isFinite(value) || Object.is(value, -0)) throw coreError('JAVASCRIPT_NUMERIC', 'Expected finite number without negative zero');
+      if (typeof value !== 'number') throw coreError('JAVASCRIPT_NUMERIC', 'Expected a number');
       const bytes = new Uint8Array(8);
       new DataView(bytes.buffer).setFloat64(0, value, false);
       const numberBits = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');

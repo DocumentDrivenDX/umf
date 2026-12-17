@@ -108,27 +108,9 @@ fn genuine_fused_admission_preserves_safe_numbers_unknown_utf16_and_member_order
 }
 
 #[test]
-fn invalid_number_depth_node_and_parent_frontier_errors_equal_original_literals() {
+fn depth_node_and_parent_frontier_errors_equal_original_literals() {
     let limits = Context::catalog().limits();
     let mut cases = Vec::new();
-    for number in [
-        -0.0,
-        f64::NAN,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-        9_007_199_254_740_992.0,
-    ] {
-        cases.push((Value::Number(number), limits, "NUMBER", "#"));
-    }
-    cases.push((
-        Value::Object(vec![(
-            Utf16::from("a/b~"),
-            Value::Array(vec![Value::Number(-0.0)]),
-        )]),
-        limits,
-        "NUMBER",
-        "#/a~1b~0/0",
-    ));
     let mut depth = limits;
     depth.max_depth = 1;
     cases.push((
@@ -158,9 +140,7 @@ fn invalid_number_depth_node_and_parent_frontier_errors_equal_original_literals(
         let expected = oracle(value.clone(), "#", limits).unwrap_err();
         assert_eq!(expected.code, code);
         assert_eq!(expected.path, Utf16::from(path));
-        let message = if code == "NUMBER" {
-            "Number outside the core interoperable numeric profile"
-        } else if path == "#/0/0" {
+        let message = if path == "#/0/0" {
             "JSON nesting depth exceeded"
         } else {
             "JSON structural value limit exceeded"
@@ -241,7 +221,10 @@ fn only_exact_three_closed_resource_names_request_metadata_but_every_name_valida
             Ok::<(), EngineError>(())
         })
         .unwrap();
-        let invalid = Value::Number(-0.0);
+        let invalid = Value::Object(vec![
+            (Utf16::default(), Value::Null),
+            (Utf16::default(), Value::Number(-0.0)),
+        ]);
         let expected = oracle(invalid.clone(), "#", Context::catalog().limits()).unwrap_err();
         assert_eq!(
             fused(invalid, name, Context::catalog().limits()).unwrap_err(),
@@ -457,7 +440,10 @@ fn raw_ordinary_consumption_and_checked_child_copy_do_not_retain_parent_structur
         let Value::Object(fields) = &mut raw else {
             panic!("raw")
         };
-        fields.push((Utf16::from("tampered"), Value::Number(-0.0)));
+        fields.push((Utf16::from("tampered"), Value::Object(vec![
+            (Utf16::default(), Value::Null),
+            (Utf16::default(), Value::Number(-0.0)),
+        ])));
         let expected = oracle(raw.clone(), "#", ctx.limits()).unwrap_err();
         let error = OwnedCoreJson::admit_factory_resource(raw, &Utf16::from("coreSchema"), op, ctx)
             .unwrap_err();
@@ -496,10 +482,10 @@ fn sequential_resource_admission_retains_first_invalid_order_without_partial_rec
                 let value = if i < first_bad {
                     fixture()
                 } else {
-                    Value::Object(vec![(
-                        Utf16::from(format!("bad-{i}")),
-                        Value::Number(f64::NAN),
-                    )])
+                    Value::Object(vec![
+                        (Utf16::from(format!("bad-{i}")), Value::Null),
+                        (Utf16::from(format!("bad-{i}")), Value::Null),
+                    ])
                 };
                 OwnedCoreJson::admit_factory_resource_with_events(
                     value,
@@ -512,8 +498,8 @@ fn sequential_resource_admission_retains_first_invalid_order_without_partial_rec
             Ok::<(), EngineError>(())
         })
         .unwrap_err();
-        assert_eq!(error.code, "NUMBER");
-        assert_eq!(error.path, Utf16::from(format!("#/bad-{first_bad}")));
+        assert_eq!(error.code, "DUPLICATE_KEY");
+        assert_eq!(error.path, Utf16::from("#"));
         assert_eq!(*published.borrow(), (0..first_bad).collect::<Vec<_>>());
     }
 }
