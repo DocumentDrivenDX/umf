@@ -466,7 +466,7 @@ energy/utilities, HR/recruiting, MarTech, construction, ecology/water management
 This selects planning scope; scheduling and release readiness require their
 own evidence. Official published examples should ground packs where available.
 
-The ecology motivation is a Synaptiq partner's watershed-analysis, river-quality,
+The ecology motivation is a partner organization's watershed-analysis, river-quality,
 entomology and fishing work. A US freshwater watershed is a provisional planning
 assumption; no geography, partner dataset or scientific calibration is selected.
 Source models and a proposed unified observation shape are captured in SD-024.
