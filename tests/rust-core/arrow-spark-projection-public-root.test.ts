@@ -23,6 +23,10 @@ test('Node V4 Arrow/Spark projections own both directions, preserve source and r
  const strict=projectSparkToArrow(spark('timestamp'),{id:'arrow-strict',timestampUtc:false,largeTypes:false,rejectNestedDuplicates:true,lossPolicy:'strict'});
  expect(strict.status).toBe('blocked');expect(strict.target).toBeUndefined();
 
+ const zeroPrecision=projectSparkToArrow(spark('decimal(0,0)'),{id:'arrow-zero-precision',timestampUtc:true,largeTypes:false,rejectNestedDuplicates:true,lossPolicy:'allow-reported-loss'});
+ expect(zeroPrecision.status).toBe('blocked');expect(zeroPrecision.target).toBeUndefined();
+ expect(zeroPrecision.issues.some(issue=>issue.code==='SPARK_ARROW_UNSUPPORTED')).toBe(true);
+
  const opaqueSpark=importSparkSchema(JSON.stringify({type:'struct',fields:[{name:'x',type:{type:'udt',class:'NeverExecute',sqlType:'string'},nullable:true}]}),{id:'opaque-spark'});
  const opaqueResult=projectSparkToArrow(opaqueSpark,{id:'arrow-opaque',timestampUtc:true,largeTypes:false,rejectNestedDuplicates:true,lossPolicy:'allow-reported-loss'});
  expect(opaqueResult.status).toBe('blocked');expect(opaqueResult.target).toBeUndefined();expect(opaqueResult.issues.some(issue=>issue.classification==='unsupported')).toBe(true);

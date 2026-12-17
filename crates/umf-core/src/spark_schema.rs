@@ -4,6 +4,10 @@
 //! This module preserves native JSON, metadata, unknown properties, and exact number tokens.
 //! It does not claim Spark runtime validity or execute UDTs.
 
+use std::sync::LazyLock;
+
+use regex::Regex;
+
 use crate::{
     context::Context,
     engine::{Capabilities, CapabilityError, Engine, ResourceSet, SemanticContext},
@@ -115,11 +119,7 @@ impl Capabilities for SparkCapabilities<'_> {
         if token != TOKEN {
             return Ok(Vec::new());
         }
-        let mut diagnostics = vec![diagnostic(
-            "SPARK_CONTEXT_UNVERIFIED", "",
-            "Schema preservation does not establish Spark engine validity, runtime configuration, metadata interpretation, collation providers or coercion behavior",
-            Severity::Warning,
-        )];
+        let mut diagnostics = Vec::new();
         let Value::Object(fields) = payload else {
             return Ok(vec![diagnostic(
                 "SPARK_PAYLOAD",
@@ -181,6 +181,16 @@ impl Capabilities for SparkCapabilities<'_> {
                 severity: Severity::Error,
                 python_text_origin: None,
             });
+        }
+        if !diagnostics
+            .iter()
+            .any(|item| item.severity == Severity::Error)
+        {
+            diagnostics.insert(0, diagnostic(
+                "SPARK_CONTEXT_UNVERIFIED", "",
+                "Schema preservation does not establish Spark engine validity, runtime configuration, metadata interpretation, collation providers or coercion behavior",
+                Severity::Warning,
+            ));
         }
         // Keep source-schema semantic warnings in the same traversal/order as
         // the TypeScript predecessor. These are warnings only: this profile
@@ -251,32 +261,90 @@ fn native_child_path(path: &Utf16, key: &Utf16) -> Utf16 {
     Utf16::new(units)
 }
 
-fn known_spark_parameter(value: &str) -> bool {
-    let compact = value
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .collect::<String>();
-    for prefix in ["char(", "varchar("] {
-        if let Some(digits) = compact
-            .strip_prefix(prefix)
-            .and_then(|s| s.strip_suffix(')'))
-        {
-            if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
-                return true;
+// Spark's JVM JSON parser allows ASCII whitespace at the token boundaries.
+static DECIMAL_PARAMETER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"\Adecimal\([\x09-\x0D ]*([0-9]+)[\x09-\x0D ]*,[\x09-\x0D ]*(-?[0-9]+)[\x09-\x0D ]*\)\z",
+    )
+    .unwrap()
+});
+static CHARACTER_PARAMETER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\A(?:char|varchar)\([\x09-\x0D ]*([0-9]+)[\x09-\x0D ]*\)\z").unwrap()
+});
+
+fn interval_unit(unit: &str) -> Option<usize> {
+    ["year", "month", "day", "hour", "minute", "second"]
+        .into_iter()
+        .position(|name| name == unit)
+}
+
+fn spark_parameter_warnings(text: &str, mut warn: impl FnMut(&str, &str)) -> bool {
+    if let Some(parts) = DECIMAL_PARAMETER.captures(text) {
+        let precision = &parts[1];
+        let scale = &parts[2];
+        if precision.parse::<i32>().is_err() || scale.parse::<i32>().is_err() {
+            warn(
+                "SPARK_PARAMETER_INT32",
+                "Spark JVM parses decimal precision and scale as int32",
+            );
+        }
+        let precision = precision.trim_start_matches('0');
+        if (precision.len(), precision) > (2, "38") {
+            warn(
+                "SPARK_DECIMAL_PRECISION",
+                "Spark JVM decimal precision exceeds the supported maximum of 38",
+            );
+        }
+        if let Some(magnitude) = scale.strip_prefix('-') {
+            if !magnitude.trim_start_matches('0').is_empty() {
+                warn(
+                    "SPARK_DECIMAL_NEGATIVE_SCALE",
+                    "Representable negative decimal scales require spark.sql.legacy.allowNegativeScaleOfDecimal",
+                );
+            }
+        } else {
+            let scale = scale.trim_start_matches('0');
+            if (scale.len(), scale) > (precision.len(), precision) {
+                warn(
+                    "SPARK_DECIMAL_SCALE",
+                    "Spark JVM rejects decimal scale greater than precision",
+                );
             }
         }
-    }
-    if value.starts_with("string collate ") && !value["string collate ".len()..].trim().is_empty() {
         return true;
     }
-    let words = value.split_whitespace().collect::<Vec<_>>();
-    let units = ["year", "month", "day", "hour", "minute", "second"];
-    (words.len() == 2 && words[0] == "interval" && units.contains(&words[1]))
-        || (words.len() == 4
-            && words[0] == "interval"
-            && units.contains(&words[1])
-            && words[2] == "to"
-            && units.contains(&words[3]))
+    if let Some(parts) = CHARACTER_PARAMETER.captures(text) {
+        if parts[1].parse::<i32>().is_err() {
+            warn(
+                "SPARK_PARAMETER_INT32",
+                "Spark JVM parses character length as int32",
+            );
+        }
+        return true;
+    }
+    if let Some(collation) = text.strip_prefix("string collate ") {
+        return !collation.trim().is_empty();
+    }
+    let mut words = text.split_whitespace();
+    if words.next() != Some("interval") {
+        return false;
+    }
+    match (words.next(), words.next(), words.next(), words.next()) {
+        (Some(unit), None, None, None) => interval_unit(unit).is_some(),
+        (Some(start), Some("to"), Some(end), None) => {
+            let (Some(start), Some(end)) = (interval_unit(start), interval_unit(end)) else {
+                return false;
+            };
+            if start >= end || (start < 2) != (end < 2) {
+                warn(
+                    "SPARK_INTERVAL_RANGE",
+                    "Spark JVM JSON interval ranges require increasing units within the same interval family",
+                );
+            }
+            true
+        }
+        _ => false,
+    }
 }
 
 fn schema_semantic_warnings(root: &Value, diagnostics: &mut Vec<Diagnostic>) {
@@ -335,36 +403,11 @@ fn schema_semantic_warnings(root: &Value, diagnostics: &mut Vec<Diagnostic>) {
         match value {
             Value::String(spelling) => {
                 let text = spelling.to_utf8().unwrap_or_default();
-                let compact = text
-                    .chars()
-                    .filter(|c| !c.is_whitespace())
-                    .collect::<String>();
-                if let Some((precision_text, scale_text)) = compact
-                    .strip_prefix("decimal(")
-                    .and_then(|s| s.strip_suffix(')'))
-                    .and_then(|s| s.split_once(','))
-                    .filter(|(p, s)| {
-                        !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) && {
-                            let scale = s.trim_start_matches(char::is_whitespace);
-                            let digits = scale.strip_prefix('-').unwrap_or(scale);
-                            !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
-                        }
+                if !ATOMIC.contains(&text.as_str())
+                    && !spark_parameter_warnings(&text, |code, message| {
+                        add(ds, code, path, message)
                     })
                 {
-                    let precision = precision_text.parse::<f64>().unwrap_or(f64::INFINITY);
-                    let scale = scale_text
-                        .trim_start_matches(char::is_whitespace)
-                        .parse::<f64>()
-                        .unwrap_or(f64::NAN);
-                    if precision < 1.0 || precision > 38.0 || scale < 0.0 || scale > precision {
-                        add(
-                            ds,
-                            "SPARK_DECIMAL_RANGE",
-                            path,
-                            "Decimal parameters require native and protocol validation",
-                        );
-                    }
-                } else if !ATOMIC.contains(&text.as_str()) && !known_spark_parameter(&text) {
                     add(ds, "SPARK_UNKNOWN_TYPE", path, "Type spelling is outside the declared protocol vocabulary; native parser acceptance is insufficient");
                 }
                 if matches!(text.as_str(), "timestamp_ntz" | "variant") {
