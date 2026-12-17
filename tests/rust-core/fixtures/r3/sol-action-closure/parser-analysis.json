@@ -2616,7 +2616,7 @@
           {
             "code": "ACTION_STRUCTURE",
             "path": "/action/preconditions/0/rule",
-            "message": "UmfError: Integer exceeds exact JavaScript range",
+            "message": "UmfError: Parsing would change the decimal value",
             "severity": "error"
           }
         ]

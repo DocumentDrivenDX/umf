@@ -5248,16 +5248,7 @@ fn read_action_expression(text: &Utf16, ctx: &mut Context<'_>) -> Result<Value, 
                 Err(e) if e.is_control_failure() => return Err(e),
                 Err(e) if e.code == "NUMBER" => {
                     if numeric.is_none() {
-                        let spelling = token.to_utf8().unwrap();
-                        let message = if !spelling.contains(['.', 'e', 'E']) {
-                            "Integer exceeds exact JavaScript range"
-                        } else if e.message == Utf16::from("Parsing would change the decimal value")
-                        {
-                            "Parsing would change the decimal value"
-                        } else {
-                            "Number outside the core interoperable numeric profile"
-                        };
-                        numeric = Some((offset, fail("NUMBER", "", message)));
+                        numeric = Some((offset, e));
                     }
                 }
                 Err(e) => return Err(e),

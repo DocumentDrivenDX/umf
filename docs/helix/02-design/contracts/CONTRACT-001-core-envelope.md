@@ -224,6 +224,19 @@ encoding. Plain JSON/YAML writers MUST refuse them with `NUMBER` rather than
 replace them with null or strings. No API can recover precision lost before
 invocation.
 
+Canonical equality in the TypeScript validator (`const`, `enum`,
+`uniqueItems`) and constraint interpreter distinguishes positive and negative
+zero. Two NaNs compare equal only when their complete binary64 bit patterns
+match, including sign and payload. A host may canonicalize NaN when creating
+its Number value, so comparisons use the bits supplied by the host. The Delta
+DDL source and identity digests use the same number tokens. NaNs use `NaN:`
+followed by the 16 lowercase hexadecimal digits of the tagged number bits in
+these internal tokens.
+TypeScript and Rust use the shortest ECMAScript spelling for finite numbers
+when it preserves the exact integer. For example, `1e+21` stays in exponent
+form, and the binary64 value of `1e23` is written as
+`99999999999999991611392`.
+
 Reject undefined, functions, symbols, bigint API values, cycles, sparse arrays,
 custom object prototypes, hidden properties and accessors. Do not call `toJSON`
 or getters. Property names such as `__proto__` MUST remain data.

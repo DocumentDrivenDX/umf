@@ -626,7 +626,7 @@ fn canonical_cost(v: &Value) -> usize {
         Value::Null => 4,
         Value::Bool(false) => 5,
         Value::Bool(true) => 4,
-        Value::Number(n) => crate::ecma_number_to_string(*n).encode_utf16().count(),
+        Value::Number(n) => crate::serialization::canonical_number_token(*n).len(),
         Value::String(s) => s.len().saturating_mul(6).saturating_add(2),
         Value::Array(items) => 2usize
             .saturating_add(items.len().saturating_sub(1))
@@ -682,7 +682,7 @@ fn canonical_into(v: &Value, out: &mut Vec<u16>, ctx: &mut Context<'_>) -> Resul
     match v {
         Value::Null => out.extend("null".encode_utf16()),
         Value::Bool(b) => out.extend(if *b { "true" } else { "false" }.encode_utf16()),
-        Value::Number(n) => out.extend(crate::ecma_number_to_string(*n).encode_utf16()),
+        Value::Number(n) => out.extend(crate::serialization::canonical_number_token(*n).encode_utf16()),
         Value::String(s) => escaped_into(s, out),
         Value::Array(items) => {
             out.extend("a[".encode_utf16());
@@ -3536,6 +3536,37 @@ pub fn run_core_constraints(
 mod runtime_diagnostic_tests {
     use super::*;
 
+    #[test]
+    fn canonical_constraint_equality_preserves_number_identity() {
+        for (number, token) in [
+            (0.0, "0"),
+            (-0.0, "-0"),
+            (0.1, "0.1"),
+            (1e21, "1e+21"),
+            (1e23, "99999999999999991611392"),
+            (f64::from_bits(0x7ff8_0000_0000_0042), "NaN:7ff8000000000042"),
+        ] {
+            let value = Value::Number(number);
+            let expected: Vec<_> = token.encode_utf16().collect();
+            assert_eq!(canonical_cost(&value), expected.len());
+            assert_eq!(canonical(&value, &mut Context::ordinary()).unwrap(), expected);
+        }
+
+        let equal = |left, right| {
+            runtime_equal(
+                &Runtime::Json(Value::Number(left)),
+                &Runtime::Json(Value::Number(right)),
+                &mut Context::ordinary(),
+                &mut None,
+            )
+            .unwrap()
+        };
+        let nan = f64::from_bits(0x7ff8_0000_0000_0042);
+        assert!(equal(nan, nan));
+        assert!(!equal(nan, f64::from_bits(0x7ff8_0000_0000_0043)));
+        assert!(!equal(0.0, -0.0));
+    }
+
     #[derive(Default)]
     struct ScriptedProvider {
         calls: std::cell::RefCell<Vec<(Utf16, Utf16)>>,
@@ -5394,7 +5425,8 @@ mod runtime_diagnostic_tests {
         };
         let negative_zero = canonical_key(Runtime::Json(Value::Number(-0.0)), &mut ctx);
         let positive_zero = canonical_key(Runtime::Json(Value::Number(0.0)), &mut ctx);
-        assert_eq!(negative_zero, positive_zero);
+        assert_eq!(negative_zero, vec![45, 48]);
+        assert_eq!(positive_zero, vec![48]);
         let null_key = canonical_key(Runtime::Json(Value::Null), &mut ctx);
         let nan_key = canonical_key(Runtime::Json(Value::Number(f64::NAN)), &mut ctx);
         assert_ne!(nan_key, null_key);
@@ -5423,7 +5455,7 @@ mod runtime_diagnostic_tests {
         assert_eq!(
             map.insert_metered(positive_zero, Runtime::Json(Value::Bool(true)), &mut ctx)
                 .unwrap(),
-            Some(0)
+            None
         );
         assert_eq!(
             map.insert_metered(nan_key.clone(), Runtime::Json(Value::Null), &mut ctx)
@@ -5438,9 +5470,9 @@ mod runtime_diagnostic_tests {
         assert_eq!(
             map.insert_metered(nan_key, Runtime::Json(Value::Bool(false)), &mut ctx)
                 .unwrap(),
-            Some(1)
+            Some(2)
         );
-        assert_eq!(map.len(), 3);
+        assert_eq!(map.len(), 4);
     }
     #[test]
     fn runtime_map_index_charges_collision_probes_and_denies_before_growth() {

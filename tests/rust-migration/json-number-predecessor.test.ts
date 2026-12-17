@@ -1,5 +1,8 @@
 import {describe, expect, test} from 'bun:test';
-import {assertExactJsonNumber} from '../../src/model/internal/json-number';
+import {assertExactJsonNumber, exactJsonNumberToken} from '../../src/model/internal/json-number';
+import {writeJsonValue} from '../../src/index-node-v4';
+import {canonicalJson} from '../../src/validation/json-equality';
+import {createValidator} from '../../src/validation/schema';
 
 function refusal(token: string, message: string): void {
   try {
@@ -14,6 +17,56 @@ function refusal(token: string, message: string): void {
 }
 
 describe('assertExactJsonNumber TypeScript predecessor boundaries', () => {
+  test('writes the same exact finite tokens in TypeScript and Rust', () => {
+    for (const [number, token] of [
+      [0, '0'], [-0, '-0'], [0.1, '0.1'], [1e-7, '1e-7'],
+      [1e21, '1e+21'], [1e23, '99999999999999991611392'],
+    ] as const) {
+      expect(exactJsonNumberToken(number)).toBe(token);
+      expect(writeJsonValue(number, 'json').trim()).toBe(token);
+    }
+  });
+
+  test('canonical validator equality preserves binary64 identity', () => {
+    expect(canonicalJson(1e23)).toBe('99999999999999991611392');
+    const validator = createValidator();
+    const constant = validator.compile({const: -0});
+    expect(constant(-0)).toBe(true);
+    expect(constant(0)).toBe(false);
+    const enumeration = validator.compile({enum: [{value: NaN}]});
+    expect(enumeration({value: NaN})).toBe(true);
+    expect(enumeration({value: Infinity})).toBe(false);
+    const unique = validator.compile({type: 'array', uniqueItems: true});
+    expect(unique([0, -0, {value: NaN}, {value: Infinity}])).toBe(true);
+    expect(unique([{value: NaN}, {value: NaN}])).toBe(false);
+  });
+
+  test('canonical equality preserves NaN payloads on Node', async () => {
+    // Bun canonicalizes NaN when loading it into a Number. Exercise Node's
+    // payload-preserving Number representation in a child process.
+    const result = await Bun.build({
+      entrypoints: [import.meta.dir + '/../../src/validation/json-equality.ts'],
+      target: 'node',
+    });
+    expect(result.success).toBe(true);
+    const module = 'data:text/javascript;base64,' + Buffer.from(await result.outputs[0]!.text()).toString('base64');
+    const child = Bun.spawnSync(['node', '--input-type=module', '-e', `
+      import assert from 'node:assert/strict';
+      import {canonicalJson} from "${module}";
+      function number(bits) {
+        const view = new DataView(new ArrayBuffer(8));
+        view.setBigUint64(0, bits, false);
+        return view.getFloat64(0, false);
+      }
+      const first = number(0x7ff8000000000042n);
+      assert.equal(canonicalJson(first), 'NaN:7ff8000000000042');
+      assert.equal(canonicalJson(first), canonicalJson(number(0x7ff8000000000042n)));
+      assert.notEqual(canonicalJson(first), canonicalJson(number(0x7ff8000000000043n)));
+      assert.notEqual(canonicalJson(first), canonicalJson(number(0xfff8000000000042n)));
+    `]);
+    expect(child.exitCode, child.stderr.toString()).toBe(0);
+  });
+
   test('accepts exact interoperable values', () => {
     for (const token of ['0', '-0', '42', '9007199254740991', '9007199254740992', '0.1', '1e-7', '100e-2', '+1', '01', '']) {
       expect(() => assertExactJsonNumber(token)).not.toThrow();
