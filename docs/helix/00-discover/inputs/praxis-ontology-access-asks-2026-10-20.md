@@ -1,6 +1,6 @@
 # Asks for UMF: a typed access client for the Praxis ontology
 
-From Praxis (Skadden harness). Evidence date 2026-10-20. Cohort used: `umf-core 0.10.0`,
+From Praxis. Evidence date 2026-10-20. Cohort used: `umf-core 0.10.0`,
 `umf-codegen 0.1.0a1` (UMF SDK 0.5.2 release assets), Python 3.11.17, macOS ARM64. Nothing was run
 against Truss, Weft or Postgres; every finding below comes from the generator and the generated
 client against a fake transport, plus reading UMF source and contracts.

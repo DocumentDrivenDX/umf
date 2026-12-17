@@ -1,12 +1,12 @@
 # Requirements from Praxis for UMF and Weft: tables, migrations, row-level security, a sync client
 
-Status: proposal from the Praxis Plugins work (Skadden/praxis-harness, pull request 178). Date 2026-10-20.
+Status: proposal from the Praxis Plugins work (praxis-harness, pull request 178). Date 2026-10-20.
 Audience: the UMF and Weft maintainers. Praxis is a consumer of UMF 0.10 (`umf_access`, `umf-core`) and
 Weft (`weft-sql`) and wants to stop carrying code that belongs in them.
 
 ## 1. Why this document exists
 
-Praxis lets Skadden staff write plugins that own tables. Today Praxis carries about 4,500 lines of its
+Praxis lets an organization's staff write plugins that own tables. Today Praxis carries about 4,500 lines of its
 own table machinery (a document reader, a DDL emitter, forward-only migrations and their checks,
 row-level-security policy generation, a paged read layer) because UMF and Weft emit typed reads and
 actions only. We confirmed (UMF `umf-v0.5.0`, Weft `v0.4.44`, 2026-10-18):
@@ -170,6 +170,6 @@ code against a Praxis workload. Whether UMF intends to own DDL/policy emission, 
 
 ## 7. Contact and test material
 
-Praxis repository (Skadden/praxis-harness, pull request 178): `plugins/example` is the worked example
+Praxis repository (praxis-harness, pull request 178): `plugins/example` is the worked example
 with eleven tables, four migrations, a row-scoped `task` table, and tests; the SDK's current table
 machinery is `packages/praxis-plugins-sdk/src/praxis_plugins_sdk/umf/` (the behavior to reproduce).

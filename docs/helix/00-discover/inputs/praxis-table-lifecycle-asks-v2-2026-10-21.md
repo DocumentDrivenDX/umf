@@ -1,7 +1,7 @@
 # Requirements from Praxis for UMF `umf.tables` (revision 2, against UMF 0.5.3 and Weft 0.4.49)
 
 Date 2026-10-21. Supersedes the 2026-10-20 draft, which was written against `umf-v0.5.0`.
-Audience: the UMF and Weft maintainers. Source: Praxis (Skadden/praxis-harness, pull request 178).
+Audience: the UMF and Weft maintainers. Source: Praxis (praxis-harness, pull request 178).
 
 ## 1. Where we are
 

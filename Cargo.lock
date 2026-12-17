@@ -2752,6 +2752,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "umf-prepared-wasm"
+version = "0.10.21"
+dependencies = [
+ "sha2",
+ "umf-core",
+]
+
+[[package]]
 name = "umf-tagged-wire"
 version = "0.10.21"
 dependencies = [
