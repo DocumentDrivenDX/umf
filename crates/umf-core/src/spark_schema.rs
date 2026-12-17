@@ -620,8 +620,18 @@ fn spark_metadata_collation_warnings(
         path: &Utf16,
     ) -> Result<(), EngineError> {
         ctx.charge_work(1, path.clone())?;
-        if let N::String(name) = node {
-            out.push((suffix.to_string(), name == &Utf16::from("string")));
+        let child_suffix = |part: &str| {
+            if suffix.is_empty() {
+                part.to_owned()
+            } else {
+                format!("{suffix}.{part}")
+            }
+        };
+        out.push((
+            suffix.to_string(),
+            matches!(node, N::String(name) if name == &Utf16::from("string")),
+        ));
+        if matches!(node, N::String(_)) {
             return Ok(());
         }
         if let N::Object(_) = node {
@@ -637,15 +647,15 @@ fn spark_metadata_collation_warnings(
             {
                 Some("array") => {
                     if let Some(child) = member(node, "elementType") {
-                        type_locations(child, &format!("{suffix}.element"), out, ctx, path)?;
+                        type_locations(child, &child_suffix("element"), out, ctx, path)?;
                     }
                 }
                 Some("map") => {
                     if let Some(child) = member(node, "keyType") {
-                        type_locations(child, &format!("{suffix}.key"), out, ctx, path)?;
+                        type_locations(child, &child_suffix("key"), out, ctx, path)?;
                     }
                     if let Some(child) = member(node, "valueType") {
-                        type_locations(child, &format!("{suffix}.value"), out, ctx, path)?;
+                        type_locations(child, &child_suffix("value"), out, ctx, path)?;
                     }
                 }
                 _ => {}
