@@ -51,16 +51,17 @@ The browser script consumes its own generated SVG. This is not a public generic 
 
 `compileOrdersTransform` snapshots the source and mapping, compiles validators
 once and returns a local runner. Invalid rows return rejection without a candidate
-output; non-JSON/unsafe numeric input throws at the existing JSON boundary without
-invoking getters. Rows retain copied input. Mutating the returned bundle cannot
-alter the compiled rename mapping. Native adapters check their own contracts
-before generation; core validation alone is insufficient.
+output. The guarded copy refuses non-JSON shapes without invoking getters.
+Owner decision (item 54) admits binary64 input to that copy. The DTO and service
+schemas then enforce their declared numeric domains. Rows retain copied input.
+Mutating the returned bundle cannot alter the compiled rename mapping. Native
+adapters check their own contracts before generation.
 
 Complete source context retains DDD native references that core traversal does not
 follow. An unfamiliar example.future vocabulary survives unchanged. Copied
 TableSpec description edits propagate to form, documentation and target schema;
-inconsistent derived core fields fail native preflight. Metadata extraction rejects
-unsafe numbers rather than rounding them.
+inconsistent derived core fields fail native preflight. Metadata extraction
+rejects numeric text that would round.
 
 ## Scope and limits
 

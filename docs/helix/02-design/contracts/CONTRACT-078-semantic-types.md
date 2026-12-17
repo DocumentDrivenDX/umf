@@ -142,11 +142,13 @@ usable as references without becoming interpreted constraints.
 | --- | --- | --- |
 | Empty/malformed reference or definition | `SEMANTIC_TYPE_STRUCTURE` | Supply JSON-compatible data matching the schema |
 | Duplicate exact triple | `SEMANTIC_TYPE_DUPLICATE` | Use a fresh registry or distinct version |
-| Non-JSON data, unsafe numbers, accessors or structural limits | Existing core JSON error | Supply portable JSON data |
+| Non-JSON shapes, accessors or structural limits | Existing core JSON error | Supply portable JSON data |
 | Missing element/unsupported core revision | Explicit authoring refusal | Supply an existing element and supported revision |
 | Invalid document | `SEMANTIC_TYPE_DOCUMENT` | Repair structure/references |
 | Missing term/validator or uninterpreted qualifier | unknown/incomplete | Supply explicit matching implementation |
 | Validator failure | unknown/incomplete | Repair implementation; no validity claim |
+
+Core value admission follows owner decision (item 54) in CONTRACT-001.
 
 ## Examples
 

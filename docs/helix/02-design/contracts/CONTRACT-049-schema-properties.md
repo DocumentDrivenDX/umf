@@ -385,7 +385,8 @@ The shared numeric adapter's optional Field context now also accepts an explicit
 validated0.9.0 integer/decimal Field through CONTRACT-076's version-dispatched
 value checker. Literal shapes and exact-number policy remain unchanged; UUID and
 bits128 do not become numeric domains. Signed/unsigned integer128 uses the existing
-width facet and lossless bigint bridge, with overflow and unsafe number refusal.
+width facet and lossless bigint bridge. Width overflow and values that would
+round during binary64 conversion fail explicitly.
 
 ## Invocation-owned prepared metadata inspection (1.0.0)
 
