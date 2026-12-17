@@ -25,7 +25,8 @@ SHA-256. A file that cannot be obtained is reported, never substituted.
   bytes of every original that is available, name the ones that are not, and skip
   the complete-export test unless all 34 appellate originals are available.
   Pull-request CI runs them offline. The nightly job sets
-  `UMF_PACK_ASSET_DOWNLOAD=local-use` and caches the result.
+  `UMF_PACK_ASSET_DOWNLOAD=local-use` and caches the result; there an original
+  that cannot be obtained fails the test.
 - The site explorer publishes the 34 redistributable appellate originals. Its
   build (`docs/helix/05-deploy/microsite/build-explorer.ts`) adds the verified
   originals to a temporary copy of the pack and fails if one is missing. The pages
@@ -45,18 +46,26 @@ bun scripts/export-domain-pack.ts \
 
 Known limits:
 
-- `legal/sources/complaint.pdf`: its pinned address now answers with a redirect,
-  which the resolver refuses. Fetch that file by hand, check its SHA-256 against
-  the manifest, put it at its declared path in a scratch tree and add it to the
-  cache with `--seed-root`.
+- A publisher can move a file. `legal/sources/complaint.pdf` moved on the Justice
+  Department's site; the resolver refuses redirects, so
+  `scripts/assets/moved-addresses.json` records the address at retrieval and the
+  current address of the same bytes, and the lock builder pins the current one.
+  The manifest keeps the address recorded at retrieval. Add an entry there and
+  rebuild the lock when another file moves on the same host.
 - Six of the seven `legal` originals have unknown redistribution rights. They
   can be fetched for local use only and no mirror is published for them.
-- An upstream publisher can move or withdraw a file. The tests then report it as
-  unavailable; the site build fails until the file is in the cache.
+- A publisher can also withdraw a file, and no mirror is published. A cache that
+  already holds the file keeps working. Without it, the site build, the release
+  archive builder and, where fetching is permitted (the nightly job), the legal
+  pack tests fail and name the file. Offline tests report its bytes as not checked.
+- `scripts/build-domain-pack-releases.ts` takes the appellate originals from the
+  cache, or from their pinned addresses when `UMF_PACK_ASSET_DOWNLOAD` is set, and
+  refuses when one is missing.
 - `scripts/domain-packs/legal-project.py` and `legal-appellate-project.py` read
   `sources/*.pdf` beside the manifest. Run them in a materialized workspace.
 - The lock's `revision` names the commit whose blobs it was built from.
-  `build-pack-lock.py --check` needs that commit's objects, including these PDFs.
+  `build-pack-lock.py` needs that commit's objects, including these PDFs. When the
+  checkout does not hold that commit, pass `--repository` with a clone that does.
 
 ## Domain packs
 
