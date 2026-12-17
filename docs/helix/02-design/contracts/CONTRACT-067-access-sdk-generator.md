@@ -121,8 +121,10 @@ work credits. Hard-isolated unavailability MUST NOT fall back to this mode.
 Retained construction MAY eliminate the Python tagged-value round trip only
 when that intermediate snapshot is not constructed. One native-owned admission
 MUST preserve the facade's exact built-ins, safe integer interval
-`[-(2^53-1), 2^53-1]`, inherited core-number admission for floats (including
-negative-zero, nonfinite and unsafe integral-float refusals), bits of admitted
+`[-(2^53-1), 2^53-1]`, and its retained resource-number policy for floats
+(including negative-zero, nonfinite and unsafe integral-float refusals). This
+resource policy is independent of core tagged admission under owner decision
+(item 54). The same admission preserves the bits of admitted
 binary64 values, UTF-16 projection and projected-key collision refusal, complete unknown annotation content, and per-resource depth128
 and value-count1,000,000. The broader Python Schema consumer integer or source
 origin profile MUST NOT silently replace this facade profile. Remaining native

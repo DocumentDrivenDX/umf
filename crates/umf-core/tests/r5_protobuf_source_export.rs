@@ -234,23 +234,19 @@ fn emitter_result_copy_and_shape_refusals_keep_predecessor_precedence() {
     let source_document = document();
     let mut context = Context::ordinary();
     let prepared = protobuf_source::prepare_source_export(&source_document, &mut context).unwrap();
-    let invalid_number = Value::Object(vec![
+    let retained_number = f64::from_bits(0x7ff8_0000_0000_0042);
+    let result_with_number = Value::Object(vec![
         (Utf16::from("files"), Value::Object(vec![])),
         (Utf16::from("compiler"), Value::string_utf8("c")),
         (Utf16::from("printer"), Value::string_utf8("p")),
-        (Utf16::from("future"), Value::Number(f64::NAN)),
+        (Utf16::from("future"), Value::Number(retained_number)),
     ]);
-    assert_eq!(
-        protobuf_source::finish_source_export(
-            prepared,
-            &source_document,
-            &invalid_number,
-            &mut context
-        )
-        .unwrap_err()
-        .code,
-        "NUMBER"
-    );
+    let output = protobuf_source::finish_source_export(
+        prepared, &source_document, &result_with_number, &mut context,
+    ).unwrap();
+    let Value::Object(fields) = output else { panic!("expected emitter result") };
+    let Value::Number(number) = get(&fields, "future") else { panic!("expected retained number") };
+    assert_eq!(number.to_bits(), retained_number.to_bits());
 
     let source_document = document();
     let prepared =

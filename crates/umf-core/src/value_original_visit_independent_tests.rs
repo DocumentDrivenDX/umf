@@ -217,33 +217,6 @@ fn all_six_no_metadata_names_keep_entire_original_validation_and_probed_mint_tra
 fn literal_full_errors_and_precollector_scalar_frontier_failures_match_original() {
     let limits = Context::catalog().limits();
     let mut cases = Vec::new();
-    for n in [
-        -0.0,
-        f64::NAN,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-        9_007_199_254_740_992.0,
-    ] {
-        cases.push((
-            Value::Number(n),
-            limits,
-            "NUMBER",
-            "#",
-            "Number outside the core interoperable numeric profile",
-            true,
-        ));
-    }
-    cases.push((
-        Value::Object(vec![(
-            Utf16::from("a/b~"),
-            Value::Array(vec![Value::Number(-0.0)]),
-        )]),
-        limits,
-        "NUMBER",
-        "#/a~1b~0/0",
-        "Number outside the core interoperable numeric profile",
-        false,
-    ));
     let mut nodes = limits;
     nodes.max_values = 2;
     cases.push((
@@ -720,7 +693,10 @@ fn mismatched_expired_raw_and_checked_copy_custody_keep_original_paid_fallback()
         let Value::Object(fields) = &mut raw else {
             panic!("raw")
         };
-        fields.push((Utf16::from("changed"), Value::Number(-0.0)));
+        fields.push((Utf16::from("changed"), Value::Object(vec![
+            (Utf16::default(), Value::Null),
+            (Utf16::default(), Value::Number(-0.0)),
+        ])));
         let expected = original(raw.clone(), "#", ctx.limits()).unwrap_err();
         let error = OwnedCoreJson::admit_factory_resource(raw, &Utf16::from("coreSchema"), op, ctx)
             .unwrap_err();
@@ -770,7 +746,7 @@ fn ordered_invalid_resources_and_original_member_refusal_never_reach_later_colle
                 let value = if i < bad {
                     fixture()
                 } else {
-                    Value::Object(vec![(Utf16::from(format!("bad-{i}")), Value::Number(-0.0))])
+                    Value::Object(vec![(Utf16::from(format!("bad-{i}")), Value::Null), (Utf16::from(format!("bad-{i}")), Value::Null)])
                 };
                 OwnedCoreJson::admit_factory_resource_with_events(
                     value,
@@ -783,8 +759,8 @@ fn ordered_invalid_resources_and_original_member_refusal_never_reach_later_colle
             Ok::<(), EngineError>(())
         })
         .unwrap_err();
-        assert_eq!(error.code, "NUMBER");
-        assert_eq!(error.path, Utf16::from(format!("#/bad-{bad}")));
+        assert_eq!(error.code, "DUPLICATE_KEY");
+        assert_eq!(error.path, Utf16::from("#"));
         assert_eq!(*published.borrow(), (0..bad).collect::<Vec<_>>());
     }
     let calls = Cell::new(0usize);

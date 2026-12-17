@@ -351,7 +351,7 @@ fn no_metadata_and_ordinary_routes_preserve_original_callbacks_and_full_admissio
             );
         }
         for invalid in [
-            Value::Number(-0.0),
+            Value::Object(vec![(Utf16::from("duplicate"), Value::Null), (Utf16::from("duplicate"), Value::Number(-0.0))]),
             Value::Object(vec![
                 (Utf16::new(vec![0xd800]), Value::Null),
                 (Utf16::new(vec![0xd800]), Value::Number(f64::NAN)),
@@ -370,28 +370,9 @@ fn no_metadata_and_ordinary_routes_preserve_original_callbacks_and_full_admissio
 }
 
 #[test]
-fn original_numeric_duplicate_depth_node_frontier_refusals_precede_closed_publication() {
+fn original_depth_node_frontier_refusals_precede_closed_publication() {
     let limits = Context::catalog().limits();
     let mut cases = Vec::new();
-    for n in [
-        -0.0,
-        f64::NAN,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-        9_007_199_254_740_992.0,
-    ] {
-        cases.push((Value::Number(n), limits, "NUMBER", "#", true));
-    }
-    cases.push((
-        Value::Object(vec![(
-            Utf16::from("a/b~"),
-            Value::Array(vec![Value::Number(-0.0)]),
-        )]),
-        limits,
-        "NUMBER",
-        "#/a~1b~0/0",
-        false,
-    ));
     let mut depth = limits;
     depth.max_depth = 1;
     cases.push((
@@ -414,9 +395,7 @@ fn original_numeric_duplicate_depth_node_frontier_refusals_precede_closed_public
         let expected = original(value.clone(), "#", limits).unwrap_err();
         assert_eq!(expected.code, code);
         assert_eq!(expected.path, Utf16::from(path));
-        let message = if code == "NUMBER" {
-            "Number outside the core interoperable numeric profile"
-        } else if path == "#/0/0" {
+        let message = if path == "#/0/0" {
             "JSON nesting depth exceeded"
         } else {
             "JSON structural value limit exceeded"
@@ -684,7 +663,10 @@ fn immutable_consumption_foreign_operation_limits_and_raw_copy_custody_remain_co
         let Value::Object(fields) = &mut raw else {
             panic!("raw")
         };
-        fields.push((Utf16::from("tamper"), Value::Number(-0.0)));
+        fields.push((Utf16::from("tamper"), Value::Object(vec![
+            (Utf16::default(), Value::Null),
+            (Utf16::default(), Value::Number(-0.0)),
+        ])));
         let expected = original(raw.clone(), "#", ctx.limits()).unwrap_err();
         assert_eq!(
             OwnedCoreJson::admit_factory_resource(raw, &Utf16::from("coreSchema"), op, ctx)

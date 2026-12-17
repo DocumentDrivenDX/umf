@@ -441,12 +441,7 @@ function copyTypescriptJsonHostValue(input, work) {
       if (typeof value === 'string') work?.(value.length);
       return value;
     }
-    if (typeof value === 'number') {
-      if (!Number.isFinite(value) || Object.is(value, -0) || (Number.isInteger(value) && !Number.isSafeInteger(value))) {
-        throw new JsonSchemaUmfError('NUMBER', 'Number outside the core interoperable numeric profile', path);
-      }
-      return value;
-    }
+    if (typeof value === 'number') return value;
     if (typeof value !== 'object') throw new JsonSchemaUmfError('NON_JSON', 'Value is not JSON-compatible', path);
     if (active.has(value)) throw new JsonSchemaUmfError('CYCLE', 'Cyclic value', path);
     const array = Array.isArray(value);

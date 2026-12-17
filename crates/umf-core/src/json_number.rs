@@ -12,16 +12,13 @@ fn number_error(message: &str) -> EngineError {
 }
 
 /// Check whether a string's JavaScript numeric conversion preserves its exact
-/// decimal value and remains inside the predecessor's interoperable profile.
+/// decimal value on the document parse/write path.
 /// This intentionally does not validate JSON token syntax: `+1`, `01`, and an
 /// empty string have the same behavior as the TypeScript helper.
 pub fn assert_exact_json_number(token: &Utf16, ctx: &mut Context<'_>) -> Result<(), EngineError> {
     ctx.charge_text(token.len(), Utf16::default())?;
     let number = to_number(Primitive::String(token), ctx)?;
-    if !number.is_finite()
-        || (number.fract() == 0.0 && number.abs() > 9_007_199_254_740_991.0)
-        || (number == 0.0 && number.is_sign_negative())
-    {
+    if !number.is_finite() {
         return Err(number_error("Noninteroperable JSON number"));
     }
 
@@ -39,7 +36,7 @@ pub fn assert_exact_json_number(token: &Utf16, ctx: &mut Context<'_>) -> Result<
         }
         return Err(number_error("Unsupported numeric spelling"));
     };
-    let converted = crate::serialization::decimal_canonical(&crate::ecma_number_to_string(number));
+    let converted = crate::serialization::decimal_canonical(&crate::serialization::document_number_token(number)?);
     if source != converted.unwrap_or_default() {
         return Err(number_error("Parsing would change the decimal value"));
     }

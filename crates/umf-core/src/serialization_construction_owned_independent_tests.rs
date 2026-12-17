@@ -179,42 +179,27 @@ fn literal_malformed_trailing_and_escaped_error_paths_match_original() {
 }
 
 #[test]
-fn numeric_decimal_negative_zero_safe_boundaries_and_rounding_refusals_are_original() {
+fn numeric_decimals_signed_zero_and_large_integers_match_the_owned_and_reference_readers() {
     for (source, expected) in [
         ("0", 0.0),
+        ("-0", -0.0),
+        ("-0.0", -0.0),
+        ("-0e2", -0.0),
+        ("9007199254740992", 9007199254740992.0_f64),
         ("0.1", 0.1),
         ("1e-7", 1e-7),
         ("9007199254740991", 9007199254740991.0),
         ("-9007199254740991", -9007199254740991.0),
     ] {
         let actual = owned(&units(source), &mut Context::catalog()).unwrap();
-        assert_eq!(actual, Value::Number(expected));
+        let Value::Number(value) = actual else { panic!("expected a number") };
+        assert_eq!(value.to_bits(), expected.to_bits());
         assert_eq!(
             actual,
             original(&units(source), &mut Context::catalog()).unwrap()
         );
     }
     for (source, path, message) in [
-        (
-            "-0",
-            "",
-            "Number outside the core interoperable numeric profile",
-        ),
-        (
-            "-0.0",
-            "",
-            "Number outside the core interoperable numeric profile",
-        ),
-        (
-            "-0e2",
-            "",
-            "Number outside the core interoperable numeric profile",
-        ),
-        (
-            "9007199254740992",
-            "",
-            "Number outside the core interoperable numeric profile",
-        ),
         (
             "9007199254740993",
             "",
@@ -226,11 +211,6 @@ fn numeric_decimal_negative_zero_safe_boundaries_and_rounding_refusals_are_origi
             "Parsing would change the decimal value",
         ),
         ("1e-400", "", "Parsing would change the decimal value"),
-        (
-            r#"{"a/b~":[-0]}"#,
-            "/a~1b~0/0",
-            "Number outside the core interoperable numeric profile",
-        ),
     ] {
         refused(
             &units(source),
@@ -346,11 +326,11 @@ fn raw_utf16_decoded_duplicates_precede_colon_or_hostile_child_without_repair() 
     );
     // A bad FIRST value remains earlier than a duplicate appearing later.
     refused(
-        &units(r#"{"x":-0,"x":1}"#),
+        &units(r#"{"x":9007199254740993,"x":1}"#),
         Context::catalog().limits(),
         "NUMBER",
         &units("/x"),
-        "Number outside the core interoperable numeric profile",
+        "Parsing would change the decimal value",
     );
     let source = duplicate(&[0xd800], &[0xfffd], &units("1"));
     let value = owned(&source, &mut Context::catalog()).unwrap();

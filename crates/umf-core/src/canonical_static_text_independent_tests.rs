@@ -323,14 +323,9 @@ fn static04_data_is_not_full_admission_numeric_duplicate_and_node_depth_proof() 
             panic!("raw numeric DATA")
         };
         assert_eq!(n.to_bits(), bits);
-        let error =
-            crate::value::admit_owned_json_at(raw, Utf16::from("#"), &mut Context::ordinary())
-                .unwrap_err();
-        data_error(
-            &error,
-            "NUMBER",
-            "Number outside the core interoperable numeric profile",
-        );
+        let value = crate::value::admit_owned_json_at(raw, Utf16::from("#"), &mut Context::ordinary()).unwrap();
+        let Value::Number(value) = value else { panic!("expected a number") };
+        assert_eq!(value.to_bits(), bits);
     }
     // Real root-count limit, NOT max_text_units: the full validator charges
     // strings but does not enforce a per-string text limit in this API.

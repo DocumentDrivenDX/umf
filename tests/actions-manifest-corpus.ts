@@ -34,7 +34,7 @@ export function runManifestCorpus(api:typeof API){
  const outcome={status:'committed',job,batch:0,manifest,items:[{ordinal:0,result:committed}],receipt};if(!api.validateBulkOutcome(artifact(outcome)).valid)throw Error('Original complete committed result refused');results.push({id:'batch-complete-committed',valid:true});delete (committed as any).verification;if(api.validateBulkOutcome(artifact(outcome)).valid)throw Error('Incomplete committed result admitted');results.push({id:'batch-missing-verification',valid:false});
  for(const c of bulkOracleCases(api)){const checked=api.validateBulkOutcome(c.outcome);if(checked.valid!==c.expectedValid)throw Error('Independent bulk oracle failed: '+c.id);results.push({id:'oracle-'+c.id,valid:checked.valid});}
  // Exercise the public large-carrier entrypoints, beyond the plan's 1MiB limit.
- for(const [token,eligible] of [['0.0',true],['0e0',true],['1.00000000000000000000000001',false],['1e-9999',false],['9007199254740993',false],['-0',false]] as const){
+ for(const [token,eligible] of [['0.0',true],['0e0',true],['1.00000000000000000000000001',false],['1e-9999',false],['9007199254740993',false],['-0',true]] as const){
  const s=createManifestCorpusFixture(api);(s.body as any).annotations={padding:'x'.repeat(1048576)};
  const originalOrdinal=token.startsWith('1.')?1:0;
  const text=JSON.stringify(s.body).replace('"ordinal":'+originalOrdinal,'"ordinal":'+token),source=artifact(text);

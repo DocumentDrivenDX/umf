@@ -39,7 +39,13 @@ describe('closed authored compiler vocabulary',()=>{
   if(previousCompiler===undefined)delete process.env.UMF_METAMODEL_CLI;
   else process.env.UMF_METAMODEL_CLI=previousCompiler;
  });
- test('preserves exact numeric admission independently of generated files',()=>{for(const source of ['x: 0.10000000000000001','x: 9007199254740992','x: -0','x: &a [1]\ny: *a','x: 1\nx: 2','x: !!str 1'])expect(()=>parseModel(source)).toThrow();expect(parseModel('x: 0.1').x).toBe(.1);});
+ test('preserves exact numeric admission independently of generated files',()=>{
+  for(const source of ['x: 0.10000000000000001','x: 9007199254740993','x: &a [1]\ny: *a','x: 1\nx: 2','x: !!str 1'])
+   expect(()=>parseModel(source)).toThrow();
+  expect(parseModel('x: 0.1').x).toBe(.1);
+  expect(parseModel('x: 9007199254740992').x).toBe(9007199254740992);
+  expect(Object.is(parseModel('x: -0').x,-0)).toBe(true);
+ });
  test('rejects malformed shapes and unknown/dangling declarations',()=>{for(const shape of [{tag:'unknown'},{tag:'link'},{tag:'choice'},{tag:'conditional',condition:true},{tag:'text',rawSchema:{type:'string'}}])expect(()=>checkShape(shape)).toThrow();expect(()=>emitShape({tag:'link',target:'urn:unregistered'},new Set())).toThrow();});
  test('rejects malformed or unknown instructions in untaken and empty branches',()=>{for(const op of ['callValidator','constructor','toString','__proto__']){expect(()=>checkConstraintProgram(program([{op:'if',test:false,then:[{op:'let',name:'x',value:{op,args:[]}}]}]))).toThrow();expect(()=>checkConstraintProgram(program([{op:'for',each:[],as:'x',body:[{op}]}]))).toThrow();}for(const value of [{op:'get',args:[]},{op:'eq',args:[1],surprise:true},{op:'map',args:[[]],as:'x'}])expect(()=>checkConstraintProgram(program([{op:'let',name:'x',value}]))).toThrow();const cycle:any={};cycle.self=cycle;for(const value of [()=>1,Symbol(),undefined,cycle])expect(()=>checkConstraintProgram(program([{op:'let',name:'x',value}]))).toThrow();});
  test('hostile own names remain data and inherited paths are invisible',()=>{const hostile=program([{op:'let',name:'__proto__',value:'own'},{op:'let',name:'constructor',value:'safe'},{op:'emit',when:expr('and',expr('eq',v('__proto__'),'own'),expr('eq',v('constructor'),'safe'),expr('not',expr('has',{},['__proto__','toString']))),diagnostic}]);expect(executeConstraints(doc,hostile,domainPolicy)).toEqual([diagnostic]);expect(({} as any).safe).toBeUndefined();});

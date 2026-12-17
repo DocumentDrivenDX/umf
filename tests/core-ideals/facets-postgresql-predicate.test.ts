@@ -46,5 +46,7 @@ test('unknown AST content, forged versions and unsafe objects are never interpre
  ]){const copy=structuredClone(ast);mutate(copy);const r=inspect(copy,'value');expect(r.state).toBe('unsupported');expect(r.native).toEqual(copy);}
  let calls=0;expect(()=>inspect({get version(){calls++;return 170004}},'value')).toThrow();expect(calls).toBe(0);
  const copy:any=structuredClone(ast);copy.stmts[0].stmt.SelectStmt.targetList[0].ResTarget.val.A_Expr.rexpr.A_Const.ival.ival=9007199254740992;
- expect(()=>inspect(copy,'value')).toThrow();expect(inspect(ast,'different').state).toBe('unsupported');
+ const oversized=inspect(copy,'value');expect(oversized.state).toBe('unsupported');
+ expect(oversized.candidates).toEqual([]);expect(oversized.native).toEqual(copy);
+ expect(inspect(ast,'different').state).toBe('unsupported');
 });

@@ -1968,7 +1968,7 @@ fn canonical_write(
         Value::Bool(true) => append_text(out, "true", ctx),
         Value::Bool(false) => append_text(out, "false", ctx),
         Value::Number(number) => {
-            append_text(out, crate::value::ecma_number_to_string(*number), ctx)
+            append_text(out, crate::serialization::canonical_number_token(*number), ctx)
         }
         Value::String(value) => append_json_string(out, value, ctx),
         Value::Array(items) => {
@@ -2128,7 +2128,7 @@ pub fn inspect_delta_definition_payload(
 #[cfg(test)]
 mod tests {
     use super::{
-        define_delta_table, generate_delta_ddl, generate_delta_ddl_document, DeltaDdlResources,
+        canonical_hash, define_delta_table, generate_delta_ddl, generate_delta_ddl_document, DeltaDdlResources,
     };
     use crate::delta_schema;
     use crate::{
@@ -2139,6 +2139,26 @@ mod tests {
 
     fn schema(source: &str, ctx: &mut Context<'_>) -> NativeJsonTree {
         NativeJsonTree::parse_json(&source.encode_utf16().collect::<Vec<_>>(), ctx).unwrap()
+    }
+
+    #[test]
+    fn numeric_canonical_digests_preserve_existing_tokens_and_new_bits() {
+        for (number, digest) in [
+            (0.0, "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"),
+            (42.0, "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049"),
+            (0.1, "14be4b45f18e0d8c67b4f719b5144eee88497e413709d11d85b096d8e2346310"),
+            (1e-7, "5b33e02f2c5103a05d32f6ba9cb058294452bfbf393967f68bb30c1bdcbbab22"),
+            (-0.0, "ed79f26d03f412bde3db206601a698e0bb451bea9e3cc25289636ac17ea74b0a"),
+            (1e23, "0022d9fa1535333948a8d9c3bad896de84d50df900c09ad11a5f4489d17cdb65"),
+            (f64::from_bits(0x7ff8_0000_0000_0042), "1bd3270ceab57b69f09b257178b81bcb4d386b06e3fbd2efb6e760a9d88b7761"),
+        ] {
+            assert_eq!(
+                canonical_hash(&Value::Number(number), &mut Context::ordinary()).unwrap(),
+                Utf16::from(digest),
+                "binary64 bits {:016x}",
+                number.to_bits()
+            );
+        }
     }
 
     fn definition() -> Value {

@@ -339,7 +339,10 @@ fn first_failed_parse_admission_and_raw_arc_never_mint_completed_custody() {
                 (original.code, original.path, original.message)
             );
         }
-        let bad = Value::Object(vec![(Utf16::from("x"), Value::Number(f64::NAN))]);
+        let bad = Value::Object(vec![
+            (Utf16::from("x"), Value::Null),
+            (Utf16::from("x"), Value::Number(f64::NAN)),
+        ]);
         let old = crate::copy_json(&bad, &mut Context::catalog()).unwrap_err();
         let mut escaped = None;
         let failure = (|| {

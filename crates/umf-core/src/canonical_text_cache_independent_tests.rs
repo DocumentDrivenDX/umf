@@ -342,7 +342,7 @@ fn cache05_unknown_order_units_and_full_value_match_original_raw_reader() {
 }
 
 #[test]
-fn cache06_cached_duplicate_keys_and_invalid_binary64_are_not_semantic_receipts() {
+fn cache06_cached_binary64_bits_and_duplicate_key_checks_survive_admission() {
     const DUP: Literal = Literal::Object(&[
         Member {
             key: 0,
@@ -390,11 +390,9 @@ fn cache06_cached_duplicate_keys_and_invalid_binary64_are_not_semantic_receipts(
             panic!("binary64 DATA")
         };
         assert_eq!(n.to_bits(), bits);
-        let error =
-            crate::value::admit_owned_json_at(value, Utf16::from("#"), &mut Context::ordinary())
-                .unwrap_err();
-        assert_eq!(error.code, "NUMBER");
-        assert_eq!(error.path, Utf16::from("#"));
+        let admitted = crate::value::admit_owned_json_at(value, Utf16::from("#"), &mut Context::ordinary()).unwrap();
+        let Value::Number(number) = admitted else { panic!("expected a number") };
+        assert_eq!(number.to_bits(), bits);
     }
     for literal in [
         Literal::Integer {

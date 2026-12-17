@@ -63,12 +63,15 @@ or crossed fields.
 It MUST identify
 `targetProfile: "spark-delta4/0.1"` and
 `realizationProfile: "umf.delta.spark-realization/0.1.0"`; include a copied
-source definition, exact schema JSON, SHA-256 over canonical source JSON and
+source definition, exact schema JSON, SHA-256 over the canonical source value and
 SHA-256 over exact schema JSON UTF-8 bytes, required Spark writer settings, a
 complete ordered disposition of every authored layout/property choice, and a
 qualification. Unknown document,
 definition, schema, layout, property, version, or meaning MUST refuse rather
 than be omitted.
+
+The source digest uses the binary64 number tokens defined by the core envelope.
+[CONTRACT-001](CONTRACT-001-core-envelope.md#serialization-and-resource-profile)
 
 | Authored meaning | Local realization |
 | --- | --- |

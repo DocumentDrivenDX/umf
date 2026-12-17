@@ -351,13 +351,14 @@ fn original_five_resource_error_order_numeric_duplicates_depth_nodes_and_utf16_a
     for index in 0..5 {
         let mut input = small();
         for later in index..5 {
+            let key = Utf16::from(format!("bad-{later}"));
             *slot(&mut input, later) = Value::Object(vec![(
-                Utf16::from(format!("bad-{later}")),
-                Value::Number(-0.0),
+                key,
+                Value::Object(vec![(Utf16::default(), Value::Null), (Utf16::default(), Value::Number(-0.0))]),
             )]);
         }
         let expected = original_five(&input, &mut Context::catalog()).unwrap_err();
-        assert_eq!(expected.code, "NUMBER");
+        assert_eq!(expected.code, "DUPLICATE_KEY");
         assert_eq!(expected.path, Utf16::from(format!("/bad-{index}")));
         let actual = Context::catalog()
             .with_codegen_construction(|ctx| SchemaBank::admit_core(input, ctx))
@@ -365,21 +366,18 @@ fn original_five_resource_error_order_numeric_duplicates_depth_nodes_and_utf16_a
             .unwrap();
         assert_eq!(actual, expected);
     }
-    for value in [
-        Value::Number(f64::NAN),
-        Value::Number(f64::INFINITY),
-        Value::Number(9007199254740992.0),
-    ] {
+    for number in [-0.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 9_007_199_254_740_992.0] {
         let mut input = small();
-        input.reference_schema = value;
-        let expected = original_five(&input, &mut Context::catalog()).unwrap_err();
-        assert_eq!(expected.code, "NUMBER");
-        assert!(expected.path.units().is_empty());
-        let actual = Context::catalog()
-            .with_codegen_construction(|ctx| SchemaBank::admit_core(input, ctx))
-            .err()
-            .unwrap();
-        assert_eq!(actual, expected);
+        input.reference_schema = Value::Number(number);
+        original_five(&input, &mut Context::catalog()).unwrap();
+        Context::catalog().with_codegen_construction(|ctx| {
+            let admitted = SchemaBank::admit_core(input, ctx)?;
+            let Value::Number(actual) = &admitted.resources.reference_schema else {
+                panic!("expected a number");
+            };
+            assert_eq!(actual.to_bits(), number.to_bits());
+            Ok::<(), EngineError>(())
+        }).unwrap();
     }
     let mut input = small();
     input.core_schema = Value::Object(vec![

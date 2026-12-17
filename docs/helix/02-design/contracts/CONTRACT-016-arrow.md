@@ -79,9 +79,9 @@ cryptographic backend attestation. The optional implementation is native/arrow/r
 with a separate browser build via `bun run build:arrow`. Core does not load it implicitly.
 
 Unknown native fields/types, duplicate metadata and unknown representation fields block
-IPC export. The exact schema JSON remains available. Host JSON conversion must satisfy
-the bounded core numeric guard: dictionary IDs outside JavaScript's safe integer range
-therefore remain JSON-only even when valid signed 64-bit IDs. Unsupported native types
+IPC export. The IPC adapter requires safe integer dictionary IDs. Larger signed
+64-bit IDs remain in the exact Arrow schema JSON. This adapter limit is independent
+of core binary64 admission under owner decision (item 54). Unsupported native types
 propagate a failure rather than producing partial bytes.
 
 Both native descriptors must equal the preserved schema after a fixed normalization:

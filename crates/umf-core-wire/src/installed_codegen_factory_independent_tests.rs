@@ -289,14 +289,17 @@ fn fw04_duplicate_precedes_hostile_child_and_bad_ninth_precedes_compilation() {
     append(
         at(&mut raw, "stableBindingPackage"),
         "factoryProbe",
-        Value::Number(f64::from_bits(0x8000000000000000)),
+        Value::Object(vec![
+            (Utf16::from("duplicate"), Value::Number(-0.0)),
+            (Utf16::from("duplicate"), Value::Null),
+        ]),
     );
     let (r, events) = fixture(raw);
     exact(
         &require_error(r),
-        "NUMBER",
+        "DUPLICATE_KEY",
         "#/factoryProbe",
-        "Number outside the core interoperable numeric profile",
+        "Duplicate object key",
     );
     let expected = admission_prefix();
     assert_eq!(events, expected[..17].to_vec());

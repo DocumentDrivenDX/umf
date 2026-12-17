@@ -66,15 +66,24 @@ test('US-001-AC4: duplicate keys and non-JSON YAML are rejected', () => {
  for (const text of ['a: 1\na: 2', '{"a":1,"a":2}', 'a: &a {x: 1}\nb: *a', 'a: !!str 2', '? [a, b]\n: value', 'a: .inf', '%YAML 1.1\n---\na: yes', 'a: 1\n---\na: 2']) expect(()=>readJsonValue(text)).toThrow();
  expect(()=>readJsonValue('{a: 2}', 'json')).toThrow('JSON syntax');
 });
-test('US-001-AC4: numeric boundaries fail instead of rounding and interoperable decimals survive', () => {
- for (const text of ['9007199254740993','9007199254740991.1','1.0000000000000001','1e400','1e-400','-0','-0.0']) expect(()=>readJsonValue(text)).toThrow();
+test('US-001-AC4: numeric text preserves signed zero and exact values', () => {
+ for (const text of ['9007199254740993','9007199254740991.1','1.0000000000000001','1e400','1e-400']) expect(()=>readJsonValue(text)).toThrow();
+ for (const format of ['json','yaml'] as const) {
+  for (const value of [-0,2**53,Number.MAX_VALUE,1000000000000000100]) {
+   expect(readJsonValue(writeJsonValue(value,format),format)).toBe(value);
+  }
+  expect(readJsonValue('-0.0',format)).toBe(-0);
+  expect(()=>readJsonValue('1000000000000000100',format)).toThrow();
+ }
  for (const text of ['0.1','1e3','-1.25','9007199254740991','1.2300','0xFF','0o77']) expect(readJsonValue(writeJsonValue(readJsonValue(text)))).toEqual(readJsonValue(text));
 });
 test('US-001-AC4: non-JSON programmatic values cannot disappear during serialization', () => {
  let getterInvoked=false;
  const accessor=Object.defineProperty({},'secret',{get(){getterInvoked=true; return 2;},enumerable:true});
  const cycle: any={}; cycle.self=cycle;
- for (const value of [undefined,NaN,Infinity,-0,1n,new Date(), {a:undefined}, [ ,1], accessor,cycle, {a:()=>0}, {[Symbol('x')]:1}]) expect(()=>copyJson(value)).toThrow();
+ for (const value of [undefined,1n,new Date(), {a:undefined}, [ ,1], accessor,cycle, {a:()=>0}, {[Symbol('x')]:1}]) expect(()=>copyJson(value)).toThrow();
+ for (const value of [NaN,Infinity,-Infinity,-0,2**53]) expect(copyJson({value})).toHaveProperty('value',value);
+ for (const value of [NaN,Infinity,-Infinity]) for (const format of ['json','yaml'] as const) expect(()=>writeJsonValue({value},format)).toThrow('tagged encoding');
  expect(getterInvoked).toBe(false);
 });
 test('US-001-AC4: dangerous property names are retained as data, never inherited behavior', () => {

@@ -470,46 +470,36 @@ fn public_literal_operations_admit_each_value_tree_at_the_boundary() {
 }
 
 #[test]
-fn public_literal_operations_reject_unsafe_numbers_and_value_count_overflow() {
+fn public_literal_operations_check_typed_wrappers_and_value_count_overflow() {
     let mut setup = Context::ordinary();
     let policy = generated_policy(&mut setup);
     let field = integer_field();
 
-    let mut bad_literal = Context::ordinary();
+    let diagnostics = literal_errors(
+        &Value::Null,
+        &field,
+        &Value::Number(f64::NAN),
+        true,
+        &policy,
+        &mut Context::ordinary(),
+    ).unwrap();
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].message.to_utf8().unwrap(), "Expected one typed literal wrapper");
     assert_eq!(
-        literal_errors(
-            &Value::Null,
-            &field,
-            &Value::Number(f64::NAN),
-            true,
-            &policy,
-            &mut bad_literal
-        )
-        .unwrap_err()
-        .code,
-        "NUMBER"
+        literal_identity(&field, &Value::Number(-0.0), &policy, &mut Context::ordinary()).unwrap(),
+        None
     );
 
-    let mut bad_identity = Context::ordinary();
-    assert_eq!(
-        literal_identity(&field, &Value::Number(-0.0), &policy, &mut bad_identity)
-            .unwrap_err()
-            .code,
-        "NUMBER"
-    );
-
-    let mut bad_interval = Context::ordinary();
-    assert_eq!(
-        numeric_interval(
-            &field,
-            &obj(vec![("min", Value::Number(9_007_199_254_740_992.0))]),
-            &policy,
-            &mut bad_interval
-        )
-        .unwrap_err()
-        .code,
-        "NUMBER"
-    );
+    let diagnostics = numeric_interval(
+        &field,
+        &obj(vec![("min", Value::Number(9_007_199_254_740_992.0))]),
+        &policy,
+        &mut Context::ordinary(),
+    ).unwrap();
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].path.to_utf8().unwrap(), "");
+    assert_eq!(diagnostics[0].code.to_utf8().unwrap(), "CORE_SCHEMA_PROPERTIES");
+    assert_eq!(diagnostics[0].message.to_utf8().unwrap(), "Expected one typed literal wrapper");
 
     let mut too_many_values = Context::ordinary();
     assert_eq!(

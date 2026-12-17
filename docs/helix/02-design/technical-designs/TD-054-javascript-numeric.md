@@ -42,8 +42,9 @@ coefficient by binary shifts or powers of five, then compare normalized
 identities. Do not treat a shortest number-string round trip as proof of exact
 decimal equality. This realizes US-054-AC4/5, including subnormal boundaries.
 
-Use safe-integer admission for number-to-integer and integer-to-number paths,
-and exact bigint coefficients for large integer recovery (US-054-AC1/2).
+Use exact binary64 identity for number-to-integer and integer-to-number paths,
+including integers above the safe integer range and signed zero under owner
+decision (item 54). Use exact bigint coefficients for bigint recovery (US-054-AC1/2).
 The strict policy trades convenience for visible refusal: common decimal input
 such as number `0.1` must use explicit decimal text instead. An exact decimal
 expansion of that binary value can still convert losslessly to number.
@@ -104,8 +105,7 @@ claims; Bun and Chromium establish only the tested runtime subsets.
 
 ## Migration & Rollback
 
-This is an additive library API over unchanged carriers. Existing artifacts and
-JSON number rules retain their behavior. Rollback removes the numeric module
+This library API uses the existing token carriers. Rollback removes the numeric module
 and public export; already-authored token carriers remain readable through
 existing serialization. Consumers must remove calls before rolling back.
 

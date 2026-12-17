@@ -104,8 +104,17 @@ fn from_codegen_resource_owned_with<T>(
                     let number = value
                         .extract::<f64>()
                         .map_err(|_| invalid("Could not read Python float bits"))?;
-                    // Numeric/core projection follows complete strict facade admission,
-                    // preserving the predecessor's admission-before-projection ordering.
+                    // Retained codegen has its own bounded resource-number profile.
+                    if !number.is_finite()
+                        || number.to_bits() == (-0.0_f64).to_bits()
+                        || (number.fract() == 0.0 && number.abs() > 9_007_199_254_740_991.0)
+                    {
+                        return Err(EngineError::new(
+                            "NUMBER",
+                            std::mem::take(path),
+                            "Float is outside the retained codegen resource number profile",
+                        ));
+                    }
                     return Ok(Value::Number(number));
                 }
                 if value.is_exact_instance_of::<PyString>() {

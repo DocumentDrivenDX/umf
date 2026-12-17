@@ -5715,7 +5715,7 @@ mod tests {
         for source in [
             r#"{"kind":"null","kind":"null"}"#,
             r#"{"kind":"null","extra":1}"#,
-            r#"{"kind":"number","bits":"8000000000000000"}"#,
+            r#"{"kind":"number","bits":"800000000000000X"}"#,
             r#"{"kind":"object","members":[{"key":[97],"value":{"kind":"null"}},{"key":[97],"value":{"kind":"null"}}]}"#,
         ] {
             assert!(

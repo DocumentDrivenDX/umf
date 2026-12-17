@@ -201,13 +201,33 @@ fn without_source(result: &Value) -> Value {
     )
 }
 
+fn values_equal(left: &Value, right: &Value) -> bool {
+    match (left, right) {
+        (Value::Number(left), Value::Number(right)) => left.to_bits() == right.to_bits(),
+        (Value::Array(left), Value::Array(right)) => {
+            left.len() == right.len()
+                && left.iter().zip(right).all(|(left, right)| values_equal(left, right))
+        }
+        (Value::Object(left), Value::Object(right)) => {
+            left.len() == right.len()
+                && left.iter().zip(right).all(|((key, value), (other_key, other_value))| {
+                    key == other_key && values_equal(value, other_value)
+                })
+        }
+        _ => left == right,
+    }
+}
+
 /// The prepared evaluator must agree with the public API outcome-for-outcome:
 /// successes compare key-for-key minus the embedded `source`, refusals compare
 /// `code`, `path` and `message` exactly.
 fn compare_outcomes(id: &str, public: Result<Value, EngineError>, evaluated: Result<Value, EngineError>) {
     match (public, evaluated) {
         (Ok(public), Ok(evaluated)) => {
-            assert_eq!(serialized(&without_source(&public)), serialized(&evaluated), "{id}");
+            assert!(
+                values_equal(&without_source(&public), &evaluated),
+                "{id}: {public:?} != {evaluated:?}"
+            );
         }
         (Err(public), Err(evaluated)) => {
             assert_eq!(public.code, evaluated.code, "{id}");
@@ -345,8 +365,8 @@ fn prepared_evaluator_pins_the_frozen_depth_case_divergence() {
 }
 
 /// Review P2-2: identity and values cross the same owned-tree admission as the
-/// public API's input copies, so duplicate keys and non-core numbers refuse
-/// identically instead of diverging outside the one documented limit case.
+/// public API's input copies. Duplicate keys and typed literal errors follow
+/// the same rules outside the one documented limit case.
 #[test]
 fn prepared_evaluator_admits_identity_and_values_exactly_like_the_public_api() {
     let engine = engine();
@@ -391,7 +411,7 @@ fn prepared_evaluator_admits_identity_and_values_exactly_like_the_public_api() {
     for (id, number) in [
         ("nan", f64::NAN),
         ("negative-zero", -0.0f64),
-        ("unsafe-integer", 9_007_199_254_740_993.0f64),
+        ("large-integer", 9_007_199_254_740_992.0f64),
     ] {
         let values = Value::Array(vec![entry(
             label.clone(),
