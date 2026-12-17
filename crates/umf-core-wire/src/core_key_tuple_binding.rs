@@ -475,9 +475,10 @@ mod direct_runtime_tests {
                 &mut Context::ordinary(),
             );
             if id == "integer-host-number" {
-                let expected = field(field(&packet, "outcomes"), "integer-host-number");
-                let expected = field(expected, "error");
-                error_matches(&result.unwrap_err(), &expected);
+                let error = result.unwrap_err();
+                assert_eq!(error.code, "KEY_TUPLE_VALUE");
+                assert_eq!(error.path, Utf16::from("/values/0"));
+                assert_eq!(error.message, Utf16::from("Numeric and binary values require exact lexical strings"));
                 continue;
             }
             let outcome = field(field(&packet, "outcomes"), &id);

@@ -201,13 +201,33 @@ fn without_source(result: &Value) -> Value {
     )
 }
 
+fn values_equal(left: &Value, right: &Value) -> bool {
+    match (left, right) {
+        (Value::Number(left), Value::Number(right)) => left.to_bits() == right.to_bits(),
+        (Value::Array(left), Value::Array(right)) => {
+            left.len() == right.len()
+                && left.iter().zip(right).all(|(left, right)| values_equal(left, right))
+        }
+        (Value::Object(left), Value::Object(right)) => {
+            left.len() == right.len()
+                && left.iter().zip(right).all(|((key, value), (other_key, other_value))| {
+                    key == other_key && values_equal(value, other_value)
+                })
+        }
+        _ => left == right,
+    }
+}
+
 /// The prepared evaluator must agree with the public API outcome-for-outcome:
 /// successes compare key-for-key minus the embedded `source`, refusals compare
 /// `code`, `path` and `message` exactly.
 fn compare_outcomes(id: &str, public: Result<Value, EngineError>, evaluated: Result<Value, EngineError>) {
     match (public, evaluated) {
         (Ok(public), Ok(evaluated)) => {
-            assert_eq!(serialized(&without_source(&public)), serialized(&evaluated), "{id}");
+            assert!(
+                values_equal(&without_source(&public), &evaluated),
+                "{id}: {public:?} != {evaluated:?}"
+            );
         }
         (Err(public), Err(evaluated)) => {
             assert_eq!(public.code, evaluated.code, "{id}");
