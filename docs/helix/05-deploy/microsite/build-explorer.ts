@@ -16,8 +16,12 @@ for(const root of roots){const allPaths=await files(root);const paths=root===joi
   const identity=`${pack.id}@${pack.version}`;if(seen.has(identity)){if(root===join(import.meta.dir,'catalog-sources'))continue;throw new Error(`Duplicate pack identity: ${identity}`);}seen.add(identity);
   const packEntry:Entry={id:`pack:${identity}`,title:pack.id,category:'domain',path:'domain-pack.json',pack:pack.id,packVersion:pack.version,text,format:'json',description:pack.description};
   if(pack.family?.id==='medical'||['legal-appellate','public-company-intelligence'].includes(pack.id)){
-   const child=Bun.spawn(['bun',join(repo,'scripts/export-domain-pack.ts'),'--pack',path,'--output',join(dist,'pack-assets',identity),'--include-sources'],{stdout:'pipe',stderr:'pipe'});
-   const [code,stderr]=await Promise.all([child.exited,new Response(child.stderr).text(),new Response(child.stdout).text()]);if(code)throw Error(stderr);
+   // Originals kept outside the repository are verified against the pack asset lock and placed beside a copy of the pack.
+   const {packWithOriginals}=await import('../../../../scripts/assets/originals');const complete=await packWithOriginals(path);
+   try{
+    const child=Bun.spawn(['bun',join(repo,'scripts/export-domain-pack.ts'),'--pack',complete.packFile,'--output',join(dist,'pack-assets',identity),'--include-sources'],{stdout:'pipe',stderr:'pipe'});
+    const [code,stderr]=await Promise.all([child.exited,new Response(child.stderr).text(),new Response(child.stdout).text()]);if(code)throw Error(stderr);
+   }finally{await complete.dispose();}
    packEntry.assets=Object.entries(pack.sources??{}).flatMap(([id,source]:[string,any])=>!source.reference?.includes(':')&&source.license?.redistribution==='allowed'?[{id,reference:source.reference,url:'pack-assets/'+encodeURIComponent(identity)+'/'+source.reference.split('/').map(encodeURIComponent).join('/'),format:source.format??'unknown',dataKind:source.data_kind,sha256:source.checksum.value,...(source.revision?{revision:source.revision}:{})}]:[]);
    if(pack.family?.id==='medical')packEntry.aliases=['1.0.0','1.1.0'].map(v=>`pack:${pack.id}@${v}`);
   }

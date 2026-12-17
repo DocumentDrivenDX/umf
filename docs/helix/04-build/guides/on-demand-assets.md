@@ -1,9 +1,62 @@
 # Explicit pack assets and conformance inputs
 
 The additive host tools verify retained files, prepare a content-addressed cache,
-and resolve or materialize explicitly selected inputs. Existing pack manifests,
-loaders, tests and corpora remain in place. The migration handoff and concrete
-extraction are still pending; these tools do not change default builds or tests.
+and resolve or materialize explicitly selected inputs. Pack manifests, loaders and
+corpora remain in place, with one extraction so far: the court originals of the
+two legal packs.
+
+## Court originals kept outside the repository
+
+The 41 PDF originals of `legal` (7) and `legal-appellate` (34) are not tracked.
+Their pack manifests still declare them at `sources/<name>.pdf` with SHA-256,
+rights and upstream address, and the pack lock still pins each file's size,
+SHA-256 and address. The files themselves stay with their publishers (federal
+courts, the U.S. Department of Justice and two mirrors). `scripts/check-repo-size.py`
+refuses a tracked file under either `sources/` directory.
+
+`scripts/assets/originals.ts` obtains them for host tools and tests. It looks in
+the tree, then in the verified cache (`.cache/pack-assets`, or
+`UMF_PACK_ASSET_CACHE`), and uses the network only when `UMF_PACK_ASSET_DOWNLOAD`
+is `local-use` or `redistribute`. Every file it returns has the pinned size and
+SHA-256. A file that cannot be obtained is reported, never substituted.
+
+- Tests (`tests/domain-packs/legal.test.ts`, `legal-appellate.test.ts`) always
+  check that manifest and lock name the same bytes and rights. They check the
+  bytes of every original that is available, name the ones that are not, and skip
+  the complete-export test unless all 34 appellate originals are available.
+  Pull-request CI runs them offline. The nightly job sets
+  `UMF_PACK_ASSET_DOWNLOAD=local-use` and caches the result.
+- The site explorer publishes the 34 redistributable appellate originals. Its
+  build (`docs/helix/05-deploy/microsite/build-explorer.ts`) adds the verified
+  originals to a temporary copy of the pack and fails if one is missing. The pages
+  workflow sets `UMF_PACK_ASSET_DOWNLOAD=redistribute` and caches the result.
+- `scripts/export-domain-pack.ts --include-sources` on the checked-in pack now
+  reports the missing original. Materialize a complete pack first:
+
+```sh
+bun scripts/domain-pack-assets.ts --selector legal-appellate \
+  --cache .cache/pack-assets --source-root . \
+  --output .cache/pack-workspace --download --rights local-use
+
+bun scripts/export-domain-pack.ts \
+  --pack .cache/pack-workspace/spec/domain-packs/legal-appellate/pack.json \
+  --output .cache/appellate-export --include-sources
+```
+
+Known limits:
+
+- `legal/sources/complaint.pdf`: its pinned address now answers with a redirect,
+  which the resolver refuses. Fetch that file by hand, check its SHA-256 against
+  the manifest, put it at its declared path in a scratch tree and add it to the
+  cache with `--seed-root`.
+- Six of the seven `legal` originals have unknown redistribution rights. They
+  can be fetched for local use only and no mirror is published for them.
+- An upstream publisher can move or withdraw a file. The tests then report it as
+  unavailable; the site build fails until the file is in the cache.
+- `scripts/domain-packs/legal-project.py` and `legal-appellate-project.py` read
+  `sources/*.pdf` beside the manifest. Run them in a materialized workspace.
+- The lock's `revision` names the commit whose blobs it was built from.
+  `build-pack-lock.py --check` needs that commit's objects, including these PDFs.
 
 ## Domain packs
 
@@ -33,8 +86,8 @@ selectors and verified paths. It establishes byte correspondence, not a new
 native qualification or license clearance. Existing export rights checks still
 apply; some packs cannot be exported with all original sources for redistribution.
 
-After an approved extraction, explicit acquisition can combine retained core
-resources, cache hits and pinned remote assets:
+Explicit acquisition combines retained core resources, cache hits and pinned
+remote assets:
 
 ```sh
 bun scripts/domain-pack-assets.ts --selector legal-appellate \
