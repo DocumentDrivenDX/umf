@@ -293,6 +293,8 @@ justify a decimal family; the native schema still imports and round-trips withou
 losing those tokens. Exact integer decimal/exponent spellings remain classified.
 Named references and nullable unions inherit the same qualified result. Explicit
 candidate edits recompute these fields without certifying native validity.
+This Avro qualifier check is independent of tagged number admission under
+owner decision (item 54).
 
 `tests/avro/integer-metadata.test.ts` covers 15 numeric cases, named references,
 nullable unions, copied candidates and 30 UMF recoveries. Chromium repeats them.

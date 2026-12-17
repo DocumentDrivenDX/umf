@@ -17,7 +17,8 @@ describe('independent constraint boundary review',()=>{
   }
  });
  test('non-JSON values, accessors and cycles reject without executing getters',()=>{
-  for(const value of [undefined,()=>true,Symbol('expression'),NaN,Infinity,-0])expect(()=>checkConstraintProgram(program([{op:'let',name:'x',value}]))).toThrow();
+  for(const value of [undefined,()=>true,Symbol('expression')])expect(()=>checkConstraintProgram(program([{op:'let',name:'x',value}]))).toThrow();
+  for(const value of [-0,2**53,NaN,Infinity,-Infinity])expect(()=>checkConstraintProgram(program([{op:'let',name:'x',value}]))).not.toThrow();
   let calls=0;const instruction=Object.defineProperty({},'op',{get(){calls++;return 'emit';},enumerable:true});
   expect(()=>checkConstraintProgram(program([instruction]))).toThrow();expect(calls).toBe(0);
   const cyclic:any={};cyclic.child=cyclic;expect(()=>checkConstraintProgram(program([{op:'let',name:'x',value:cyclic}]))).toThrow();

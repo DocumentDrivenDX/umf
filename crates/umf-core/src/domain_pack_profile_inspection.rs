@@ -87,20 +87,20 @@ fn schema_valid(pack: &Value) -> Result<bool, EngineError> {
     Ok(compiled.validate(pack, &mut ctx)?.is_empty())
 }
 
-fn to_native(value: &Value) -> NativeJsonNode {
-    match value {
+fn to_native(value: &Value) -> Result<NativeJsonNode, EngineError> {
+    Ok(match value {
         Value::Null => NativeJsonNode::Null,
         Value::Bool(v) => NativeJsonNode::Boolean(*v),
-        Value::Number(v) => NativeJsonNode::Number(ecma_number_to_string(*v)),
+        Value::Number(v) => NativeJsonNode::Number(serialization::document_number_token(*v)?),
         Value::String(v) => NativeJsonNode::String(v.clone()),
-        Value::Array(xs) => NativeJsonNode::Array(xs.iter().map(to_native).collect()),
+        Value::Array(xs) => NativeJsonNode::Array(xs.iter().map(to_native).collect::<Result<_, EngineError>>()?),
         Value::Object(fields) => NativeJsonNode::Object(
             fields
                 .iter()
-                .map(|(k, v)| (k.clone(), to_native(v)))
-                .collect(),
+                .map(|(k, v)| Ok((k.clone(), to_native(v)?)))
+                .collect::<Result<_, EngineError>>()?,
         ),
-    }
+    })
 }
 
 fn loader_diagnostics(node: &NativeJsonNode) -> Vec<Utf16> {
@@ -169,7 +169,7 @@ fn inspect_profile(pack: &Value) -> Result<(bool, bool, Vec<Utf16>), EngineError
         }
     }
     if let Some(loader) = member(pack, "loader") {
-        diagnostics.extend(loader_diagnostics(&to_native(loader)));
+        diagnostics.extend(loader_diagnostics(&to_native(loader)?));
     }
     if let Some(Value::Object(preservation)) = member(pack, "preservation") {
         if let Some(Value::Array(derivations)) = preservation

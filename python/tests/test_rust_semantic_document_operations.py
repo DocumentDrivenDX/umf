@@ -64,9 +64,10 @@ def test_invalid_python_values_and_controls_are_rust_owned():
         inspect_core_semantic_types(cycle, {"module": "m", "element": "e"})
     assert cycle_error.value.code == "LIMIT"
 
-    with pytest.raises(UmfCoreError) as number_error:
+    with pytest.raises(UmfCoreError) as document_error:
         inspect_core_semantic_types({"number": float("nan")}, {"module": "m", "element": "e"})
-    assert number_error.value.code in {"NON_JSON", "INVALID_NUMBER", "NUMBER"}
+    assert document_error.value.code == "SEMANTIC_TYPE_DOCUMENT"
+    assert "required property 'umf'" in str(document_error.value)
 
     class Hostile(dict):
         def __iter__(self):

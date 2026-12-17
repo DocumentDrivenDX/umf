@@ -5249,10 +5249,7 @@ fn read_action_expression(text: &Utf16, ctx: &mut Context<'_>) -> Result<Value, 
                 Err(e) if e.code == "NUMBER" => {
                     if numeric.is_none() {
                         let spelling = token.to_utf8().unwrap();
-                        let value = spelling.parse::<f64>().ok();
-                        let message = if value.is_some_and(|n| n == 0.0 && n.is_sign_negative()) {
-                            "Negative zero is outside the numeric profile"
-                        } else if !spelling.contains(['.', 'e', 'E']) {
+                        let message = if !spelling.contains(['.', 'e', 'E']) {
                             "Integer exceeds exact JavaScript range"
                         } else if e.message == Utf16::from("Parsing would change the decimal value")
                         {

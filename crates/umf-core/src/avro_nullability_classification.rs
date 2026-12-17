@@ -567,7 +567,7 @@ fn validate_references(
                     match crate::javascript_numeric::numeric_to_number_lossless(
                         size_token, true, ctx,
                     ) {
-                        Ok(size) if size > 0.0 => {}
+                        Ok(size) if (1.0..=9_007_199_254_740_991.0).contains(&size) => {}
                         Ok(_) => {
                             return Err(err(
                                 "AVRO_NULLABILITY_TYPE",

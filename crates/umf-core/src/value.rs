@@ -1132,7 +1132,6 @@ fn reference_copy(
                         &append_path(path, &Utf16::from(index.to_string())),
                         depth + 1,
                         tree_values,
-                        require_core_numbers,
                     )?);
                 }
                 Ok(Value::Array(copy))

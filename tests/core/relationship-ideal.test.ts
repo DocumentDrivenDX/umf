@@ -35,8 +35,9 @@ test('candidate retains unknown meanings and rejects accessors and cyclic input 
  let calls=0;const d=relationshipCandidate();Object.defineProperty(d.modules[0],'relationships',{enumerable:true,get(){calls++;return [];}});
  expectAccessorRefusal(()=>validateRelationshipCandidate(d));expect(calls).toBe(0);
  const oversized=relationshipCandidate();oversized.modules[0].relationships[0].targetMultiplicity.max=Number.MAX_SAFE_INTEGER+1;
- let numericRefusal:unknown;try{validateRelationshipCandidate(oversized);}catch(error){numericRefusal=error;}
- expect(numericRefusal).toMatchObject({code:'NUMBER'});
+ const numericResult=validateRelationshipCandidate(oversized);
+ expect(numericResult.valid).toBe(false);
+ expect(numericResult.diagnostics).toContainEqual({code:'SEMANTIC_TYPE_STRUCTURE',path:'/modules/0/relationships/0/targetMultiplicity/max',message:'must be <= 9007199254740991',severity:'error'});
  const cyclic=relationshipCandidate();cyclic.unknown=cyclic;
  let cycleRefusal:unknown;try{validateRelationshipCandidate(cyclic);}catch(error){cycleRefusal=error;}
  expect(cycleRefusal).toMatchObject({code:'RESOURCE_LIMIT',message:'JSON nesting exceeds the admission limit'});

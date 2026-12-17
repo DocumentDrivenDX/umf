@@ -345,8 +345,8 @@ fn prepared_evaluator_pins_the_frozen_depth_case_divergence() {
 }
 
 /// Review P2-2: identity and values cross the same owned-tree admission as the
-/// public API's input copies, so duplicate keys and non-core numbers refuse
-/// identically instead of diverging outside the one documented limit case.
+/// public API's input copies. Duplicate keys and typed literal errors follow
+/// the same rules outside the one documented limit case.
 #[test]
 fn prepared_evaluator_admits_identity_and_values_exactly_like_the_public_api() {
     let engine = engine();
@@ -391,7 +391,7 @@ fn prepared_evaluator_admits_identity_and_values_exactly_like_the_public_api() {
     for (id, number) in [
         ("nan", f64::NAN),
         ("negative-zero", -0.0f64),
-        ("unsafe-integer", 9_007_199_254_740_993.0f64),
+        ("large-integer", 9_007_199_254_740_992.0f64),
     ] {
         let values = Value::Array(vec![entry(
             label.clone(),

@@ -315,7 +315,7 @@ impl PreparedCoreRecordValues {
     /// Evaluate one record: no document validation, no source copy, no receipt.
     /// Identity and values are admitted with `validate_json`, which shares
     /// `copy_json`'s accounting, precedence and errors, so refusals such as
-    /// duplicate keys or non-core numbers match the public API exactly. The
+    /// duplicate keys and numeric admission match the public API exactly. The
     /// caller supplies one `Context` per thread; `&self` is shared.
     pub fn evaluate(
         &self,

@@ -332,8 +332,7 @@ pub fn admit_source_export_result(
     emitter_result: &Value,
     context: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    // Match the predecessor's copy-first result admission: bad numbers or
-    // duplicate keys are rejected before emitter shape validation.
+    // Copy first so duplicate keys are detected before emitter shape validation.
     let result = copy_json(emitter_result, context)?;
     let fields = object(&result).ok_or_else(|| emit_error("Invalid emitter result"))?;
     let files = get_metered(fields, "files", context)?
@@ -551,8 +550,7 @@ fn prepare_source_import_admitted(
     id: Option<&str>,
     context: &mut Context<'_>,
 ) -> Result<PreparedProtobufSourceImport, EngineError> {
-    // Match the TypeScript predecessor's copy-first behavior: invalid numbers,
-    // duplicate keys, depth and tree limits precede all request-shape errors.
+    // Copy first so duplicate keys, depth and tree limits precede shape errors.
     let request = copy_json(request, context)?;
     let source =
         object(&request).ok_or_else(|| source_error("Expected files and nonempty roots"))?;

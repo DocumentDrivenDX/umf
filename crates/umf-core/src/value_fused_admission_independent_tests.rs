@@ -221,7 +221,10 @@ fn only_exact_three_closed_resource_names_request_metadata_but_every_name_valida
             Ok::<(), EngineError>(())
         })
         .unwrap();
-        let invalid = Value::Number(-0.0);
+        let invalid = Value::Object(vec![
+            (Utf16::default(), Value::Null),
+            (Utf16::default(), Value::Number(-0.0)),
+        ]);
         let expected = oracle(invalid.clone(), "#", Context::catalog().limits()).unwrap_err();
         assert_eq!(
             fused(invalid, name, Context::catalog().limits()).unwrap_err(),
@@ -437,7 +440,10 @@ fn raw_ordinary_consumption_and_checked_child_copy_do_not_retain_parent_structur
         let Value::Object(fields) = &mut raw else {
             panic!("raw")
         };
-        fields.push((Utf16::from("tampered"), Value::Number(-0.0)));
+        fields.push((Utf16::from("tampered"), Value::Object(vec![
+            (Utf16::default(), Value::Null),
+            (Utf16::default(), Value::Number(-0.0)),
+        ])));
         let expected = oracle(raw.clone(), "#", ctx.limits()).unwrap_err();
         let error = OwnedCoreJson::admit_factory_resource(raw, &Utf16::from("coreSchema"), op, ctx)
             .unwrap_err();

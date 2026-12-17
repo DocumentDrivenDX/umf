@@ -693,7 +693,10 @@ fn mismatched_expired_raw_and_checked_copy_custody_keep_original_paid_fallback()
         let Value::Object(fields) = &mut raw else {
             panic!("raw")
         };
-        fields.push((Utf16::from("changed"), Value::Number(-0.0)));
+        fields.push((Utf16::from("changed"), Value::Object(vec![
+            (Utf16::default(), Value::Null),
+            (Utf16::default(), Value::Number(-0.0)),
+        ])));
         let expected = original(raw.clone(), "#", ctx.limits()).unwrap_err();
         let error = OwnedCoreJson::admit_factory_resource(raw, &Utf16::from("coreSchema"), op, ctx)
             .unwrap_err();

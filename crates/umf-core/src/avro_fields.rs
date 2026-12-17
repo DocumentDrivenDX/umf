@@ -547,7 +547,7 @@ fn integer(
         Err(error) if error.is_control_failure() => return Err(error),
         Err(_) => return Ok(None),
     };
-    if !value.is_finite() || value.fract() != 0.0 || value.abs() > MAX_SAFE_INTEGER {
+    if value.fract() != 0.0 || value.abs() > MAX_SAFE_INTEGER || value.to_bits() == (-0.0_f64).to_bits() {
         return Ok(None);
     }
     Ok(Some(value as i64))

@@ -411,6 +411,9 @@ fn classify_inner(
                         )
                     }
                 })?;
+        if position.abs() > 9_007_199_254_740_991.0 || position.to_bits() == (-0.0_f64).to_bits() {
+            return Err(err("POSTGRESQL_COMPOSITE_ATTRIBUTE", &path, "Malformed attribute position"));
+        }
         if attr_name.is_empty() || !names.insert(attr_name.clone()) {
             block(
                 &mut result,
