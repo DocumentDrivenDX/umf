@@ -552,6 +552,9 @@ owns it, use the first of these that applies:
    `ALTER SCHEMA`, `ALTER TABLE` and `ALTER VIEW ... OWNER TO` (an index follows its
    table). Do not move them back with a second `REASSIGN OWNED`, which would also
    return the extension.
+   Unless a superuser runs it, `REASSIGN OWNED` also fails with
+   `permission denied for schema` when `old_role` owns the extension's functions and
+   `new_role` lacks `CREATE` on the schema that holds them.
 4. Recreate the extension as an allowed identity. `DROP EXTENSION` refuses while other
    objects depend on it. `DROP EXTENSION ... CASCADE` drops those objects: every column
    of the extension's types **with its data**, and the indexes and views that use them.
