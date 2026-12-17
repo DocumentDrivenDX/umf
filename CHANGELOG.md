@@ -15,8 +15,18 @@ Earlier detail is in git history and on the GitHub Releases page.
   `_cf_METADATA`. Artifacts from pre-release builds accept only `_cf_KV` and fail on such a database; prepare the
   migration again. Read and write artifacts are unchanged. Tested on SQLite and on Wrangler's local D1, not on
   managed D1.
+- `umf-core` exposes `PreparedCoreRecordValues`: `prepare` validates a core 0.10.0 source document once against
+  the built-in registry, and `evaluate` checks each record against it without revalidating the document, copying
+  the source, or building a receipt, so bulk loaders pay per-record cost instead of per-record document validation.
+  Results match `validate_core_record_values` minus its embedded `source`, key-for-key and error-for-error;
+  identity and values cross the same owned-tree admission as the public API's copies, so duplicate keys and
+  non-core numbers refuse identically. One difference is intentional and pinned by tests rather than closed: the
+  public API validates the finished result together with the embedded source, while `evaluate` validates only the
+  body, so a deeply nested source (the frozen `depthCase`, refused at `/source/x-deep` past `max_depth`) or a body
+  plus source exceeding `max_values` is refused by the public API and accepted here. Requested for a bulk
+  loader.
 
-## [0.10.21] - 2026-12-15
+## [0.10.21] - 2026-12-16
 
 - Table deployment configuration accepts an operator list `toleratedGrantees` (`CONTRACT-081`): exact names of
   platform roles whose privileges on the installation's schema, tables and views the native checks ignore. Installs
@@ -46,16 +56,6 @@ Earlier detail is in git history and on the GitHub Releases page.
   with `AVRO_VALIDATOR_LIMIT`, instead of a general `SEMANTICS_UNCHECKED`. `avro.editNode` refuses unsafe and invalid
   edits again. (#230)
 - `inspectArrowIpcLayout` no longer reports `bytesAccountedFor: true` for a capture whose framing failed. (#229)
-- `umf-core` exposes `PreparedCoreRecordValues`: `prepare` validates a core 0.10.0 source document once against
-  the built-in registry, and `evaluate` checks each record against it without revalidating the document, copying
-  the source, or building a receipt, so bulk loaders pay per-record cost instead of per-record document validation.
-  Results match `validate_core_record_values` minus its embedded `source`, key-for-key and error-for-error;
-  identity and values cross the same owned-tree admission as the public API's copies, so duplicate keys and
-  non-core numbers refuse identically. One difference is intentional and pinned by tests rather than closed: the
-  public API validates the finished result together with the embedded source, while `evaluate` validates only the
-  body, so a deeply nested source (the frozen `depthCase`, refused at `/source/x-deep` past `max_depth`) or a body
-  plus source exceeding `max_values` is refused by the public API and accepted here. Requested by Truss for its
-  bulk loader (slice U).
 
 ## [0.10.20] - 2026-12-15
 
