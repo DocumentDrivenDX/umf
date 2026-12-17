@@ -45,8 +45,8 @@ a new schema family, database codec or downstream port.
 ## Acceptance Criteria
 
 - **US-054-AC1:** Given integer-family number input, when admitted under
-  CONTRACT-049, then safe integers retain their value and unsafe/nonintegral
-  values refuse.
+  CONTRACT-049, then finite integral binary64 inputs retain their exact value and
+  zero sign. Nonintegral inputs refuse.
 - **US-054-AC2:** Given a large bigint and a declared integer Field, when
   converted in either direction, then the exact integer is retained within the
   declared domain and out-of-domain values refuse.
@@ -55,8 +55,8 @@ a new schema family, database codec or downstream port.
 - **US-054-AC4:** Given decimal-family number input, when admitted, then a
   shortest spelling that changes the exact binary value refuses under CONTRACT-049.
 - **US-054-AC5:** Given a numeric carrier, when explicitly converted to number,
-  then exact admitted values succeed and rounding, overflow, underflow and
-  disallowed signed zero refuse.
+  then exact values succeed with their zero sign. Rounding, overflow and
+  underflow refuse.
 - **US-054-AC6:** Given a supplied current Field context, when converted, then
   declared numeric constraints apply and invalid/unknown relevant meaning refuses.
 - **US-054-AC7:** Given an admitted carrier in a Document, when serialized and
@@ -70,8 +70,9 @@ a new schema family, database codec or downstream port.
 
 ## Edge Cases
 
-Signed zero is retained as decimal text but refuses admitted number conversion;
-bigint cannot recover its sign. Already-rounded number input cannot recover an
+Signed zero retains its sign in the number and token carriers under owner
+decision (item 54). Conversion to bigint refuses because it cannot carry a zero
+sign. Already-rounded number input cannot recover an
 earlier intended value. Float-family and exceptional-value conversion remain
 outside this story. Omitting Field context makes no declared-domain claim.
 
@@ -79,7 +80,7 @@ outside this story. Omitting Field context makes no declared-domain claim.
 
 | Scenario | AC ID | Input and outcome |
 | --- | --- | --- |
-| Safe integer boundary | US-054-AC1 | Maximum safe integer succeeds; the next integer refuses. |
+| Binary64 integer boundary | US-054-AC1 | The integer above 9007199254740991 succeeds. The next odd integer is available as an exact token. |
 | Signed 64-bit bound | US-054-AC2 | 9223372036854775807 survives bigint/token recovery; the next value refuses in the selected domain. |
 | Decimal spelling | US-054-AC3 | `1.2500E+0` remains unchanged in its carrier. |
 | Decimal rounding | US-054-AC4 | `0.5` admits; number `0.1` refuses decimal admission. |

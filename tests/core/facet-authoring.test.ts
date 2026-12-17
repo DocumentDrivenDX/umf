@@ -50,7 +50,7 @@ test('review regressions retain length qualifiers and validate historical bounds
   {collectionSize:{min:1.5}},
  ]){let error:unknown;try{u.historicalCoreFacetPatch(malformed as never);}catch(caught){error=caught;}expect(error).toMatchObject({code:'CORE_FACET_PROJECTION_INPUT'});}
  let versionError:unknown;try{u.historicalCoreFacetPatch({collectionSize:{min:1}});}catch(caught){versionError=caught;}expect(versionError).toMatchObject({code:'CORE_FACET_PROJECTION_VERSION'});
- let numberError:unknown;try{u.historicalCoreFacetPatch({integerWidth:{bits:Number('9007199254740992'),signed:true}});}catch(caught){numberError=caught;}expect(numberError).toMatchObject({code:'NUMBER'});
+ let numberError:unknown;try{u.historicalCoreFacetPatch({integerWidth:{bits:2**53,signed:true}});}catch(caught){numberError=caught;}expect(numberError).toMatchObject({code:'CORE_FACET_PROJECTION_INPUT'});
 });
 test('facet unknown qualifier paths and identity lookup preserve lone UTF-16 units',()=>{
  const source=doc('integer'), qualifier='future\ud800', id='element\ud800';

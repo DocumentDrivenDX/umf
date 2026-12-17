@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use num_bigint::BigInt;
-use num_traits::Signed;
+use num_traits::{FromPrimitive, Signed, ToPrimitive};
 use saphyr_parser::{Event, Parser, ScalarStyle, ScanProfile};
 
 use crate::{
@@ -53,6 +53,27 @@ fn subtract_json_units(remaining: &mut usize, units: usize) -> Result<(), Engine
     Ok(())
 }
 
+// Plain JSON and the JSON-compatible YAML profile have no lossless
+// representation for non-finite binary64 values. Tagged wire carries those bits.
+pub(crate) fn document_number_token(value: f64) -> Result<String, EngineError> {
+    if !value.is_finite() {
+        return Err(fail("NUMBER", "Non-finite number requires tagged encoding"));
+    }
+    if value == 0.0 && value.is_sign_negative() {
+        return Ok("-0".to_owned());
+    }
+    let shortest = crate::ecma_number_to_string(value);
+    if value.abs() >= 9_007_199_254_740_992.0 {
+        // Every binary64 in this range is integral. Shortest-roundtrip
+        // formatting can spell a different mathematical integer.
+        let exact = format!("{value:.0}");
+        if decimal_canonical(&shortest) != decimal_canonical(&exact) {
+            return Ok(exact);
+        }
+    }
+    Ok(shortest)
+}
+
 fn measure_json(
     value: &Value,
     remaining: &mut usize,
@@ -62,7 +83,7 @@ fn measure_json(
     match value {
         Value::Null | Value::Bool(true) => subtract_json_units(remaining, 4),
         Value::Bool(false) => subtract_json_units(remaining, 5),
-        Value::Number(n) => subtract_json_units(remaining, crate::ecma_number_to_string(*n).len()),
+        Value::Number(n) => subtract_json_units(remaining, document_number_token(*n)?.len()),
         Value::String(s) => measure_string(s, remaining, ctx),
         Value::Array(items) => {
             subtract_json_units(remaining, 2 + items.len().saturating_sub(1))?;
@@ -1312,9 +1333,10 @@ impl JsonBuilder for CoreJsonBuilder {
         let number = token
             .parse::<f64>()
             .map_err(|_| EngineError::new("NUMBER", path.clone(), "Invalid JSON number"))?;
+        let rendered = document_number_token(number).map_err(|mut error| { error.path = path.clone(); error })?;
         let source = decimal_canonical(token)
             .ok_or_else(|| EngineError::new("NUMBER", path.clone(), "Invalid decimal number"))?;
-        let converted = decimal_canonical(&crate::ecma_number_to_string(number))
+        let converted = decimal_canonical(&rendered)
             .ok_or_else(|| EngineError::new("NUMBER", path.clone(), "Invalid converted number"))?;
         if source != converted {
             return Err(EngineError::new(
@@ -1329,9 +1351,9 @@ impl JsonBuilder for CoreJsonBuilder {
         ctx.charge_work_with_path(token.len().saturating_mul(3),path)?;
         let number=token.parse::<f64>().map_err(|_|EngineError::new("NUMBER",std::mem::take(path),"Invalid JSON number"))?;
         let source=decimal_canonical(token).ok_or_else(||EngineError::new("NUMBER",std::mem::take(path),"Invalid decimal number"))?;
-        let converted=decimal_canonical(&crate::ecma_number_to_string(number)).ok_or_else(||EngineError::new("NUMBER",std::mem::take(path),"Invalid converted number"))?;
+        let rendered=document_number_token(number).map_err(|mut error|{error.path=std::mem::take(path);error})?;
+        let converted=decimal_canonical(&rendered).ok_or_else(||EngineError::new("NUMBER",std::mem::take(path),"Invalid converted number"))?;
         if source!=converted{return Err(EngineError::new("NUMBER",std::mem::take(path),"Parsing would change the decimal value"));}
-        crate::value::validate_owned_number(number,path)?;
         Ok(Value::Number(number))
     }
     fn array(&self, items: Vec<Value>) -> Value {
@@ -2186,7 +2208,7 @@ fn write_json_pretty<S: OutputSink>(
     match value {
         OutputValue::Core(Value::Null) => out.push_str("null"),
         OutputValue::Core(Value::Bool(v)) => out.push_str(if *v { "true" } else { "false" }),
-        OutputValue::Core(Value::Number(v)) => out.push_str(&crate::ecma_number_to_string(*v)),
+        OutputValue::Core(Value::Number(v)) => out.push_str(&document_number_token(*v)?),
         OutputValue::Core(Value::String(v)) => {
             write_output_text(OutputText::Core(v), format, out, ctx)?
         }
@@ -2351,7 +2373,7 @@ fn write_yaml_scalar<S: OutputSink>(
     match value {
         Value::Null => out.push_str("null"),
         Value::Bool(v) => out.push_str(if *v { "true" } else { "false" }),
-        Value::Number(v) => out.push_str(&crate::ecma_number_to_string(*v)),
+        Value::Number(v) => out.push_str(&document_number_token(*v)?),
         Value::String(s) => write_yaml_string(s, out, ctx)?,
         Value::Array(_) | Value::Object(_) => write_yaml(value, out, 0, ctx)?,
     }
@@ -2596,7 +2618,7 @@ fn write_typescript_yaml_scalar<S: OutputSink>(
     match value {
         Value::Null => out.push_str("null"),
         Value::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
-        Value::Number(value) => out.push_str(&crate::ecma_number_to_string(*value)),
+        Value::Number(value) => out.push_str(&document_number_token(*value)?),
         Value::String(value) => write_typescript_yaml_string(value, out, Some(block_indent), ctx)?,
         Value::Array(_) | Value::Object(_) => write_yaml_typescript(value, out, 0, ctx)?,
     }
@@ -4486,36 +4508,28 @@ fn resolve_scalar(
     let Some(numeric) = yaml_number_token(value) else {
         return Ok(Value::string_utf8(value));
     };
-    if typescript_profile
-        && matches!(&numeric, YamlNumber::Decimal)
-        && value.starts_with('-')
-        && decimal_canonical(value).is_some_and(|(_, digits, _)| digits == "0")
-    {
-        return Err(EngineError::new(
-            "NUMBER",
-            path.clone(),
-            "Negative zero is outside the numeric profile",
-        ));
-    }
     ctx.charge_work(value.len().saturating_mul(3), Utf16::default())?;
     let number = match &numeric {
         YamlNumber::Decimal => value.parse::<f64>().ok(),
         YamlNumber::Radix { digits, radix } => {
             ctx.charge_work(digits.len(), Utf16::default())?;
-            let magnitude = parse_safe_magnitude(digits, *radix).ok_or_else(|| {
-                if !typescript_profile {
-                    return fail(
-                        "NUMBER",
-                        "Radix number is outside the supported numeric range",
-                    );
+            // More than 1024 significant bits cannot fit in binary64.
+            let digits = digits.trim_start_matches('0');
+            let magnitude = if digits.is_empty() {
+                BigInt::from(0u8)
+            } else {
+                if digits.len() > 1024 / radix.ilog2() as usize + 1 {
+                    return Err(yaml_number_error(typescript_profile, path, "Radix number exceeds binary64 range"));
                 }
-                EngineError::new(
-                    "NUMBER",
-                    path.clone(),
-                    "Integer exceeds exact JavaScript range",
-                )
-            })?;
-            Some(magnitude as f64)
+                BigInt::parse_bytes(digits.as_bytes(), *radix)
+                    .ok_or_else(|| yaml_number_error(typescript_profile, path, "Invalid radix number"))?
+            };
+            let number = magnitude.to_f64().filter(|number| number.is_finite())
+                .ok_or_else(|| yaml_number_error(typescript_profile, path, "Radix number exceeds binary64 range"))?;
+            if BigInt::from_f64(number).as_ref() != Some(&magnitude) {
+                return Err(yaml_number_error(typescript_profile, path, "Parsing would change the integer value"));
+            }
+            Some(number)
         }
     };
     let number = number
@@ -4524,7 +4538,8 @@ fn resolve_scalar(
         let source = decimal_canonical(value).ok_or_else(|| {
             yaml_number_error(typescript_profile, path, "Malformed decimal source token")
         })?;
-        let rendered = crate::ecma_number_to_string(number);
+        let rendered = document_number_token(number)
+            .map_err(|_| yaml_number_error(typescript_profile, path, "Non-finite number requires tagged encoding"))?;
         let converted = decimal_canonical(&rendered).ok_or_else(|| {
             yaml_number_error(typescript_profile, path, "Malformed converted number")
         })?;
@@ -4536,21 +4551,7 @@ fn resolve_scalar(
             ));
         }
     }
-    if typescript_profile && number.fract() == 0.0 && number.abs() > 9_007_199_254_740_991.0 {
-        return Err(yaml_number_error(
-            true,
-            path,
-            "Integer exceeds exact JavaScript range",
-        ));
-    }
-    if typescript_profile {
-        Value::number(number, path.clone()).map_err(|mut error| {
-            error.path = path.clone();
-            error
-        })
-    } else {
-        Value::number(number, Utf16::default())
-    }
+    Ok(Value::Number(number))
 }
 
 fn yaml_number_error(profile: bool, path: &Utf16, message: &str) -> EngineError {
@@ -4672,10 +4673,7 @@ fn write_json(value: &Value, out: &mut String) -> Result<(), EngineError> {
         Value::Null => out.push_str("null"),
         Value::Bool(v) => out.push_str(if *v { "true" } else { "false" }),
         Value::Number(v) => {
-            if !v.is_finite() {
-                return Err(fail("NUMBER", "Non-finite number"));
-            }
-            out.push_str(&crate::ecma_number_to_string(*v));
+            out.push_str(&document_number_token(*v)?);
         }
         Value::String(s) => write_string(s, out)?,
         Value::Array(items) => {
@@ -4885,6 +4883,18 @@ mod tests {
                 format,
                 &mut Context::ordinary(),
             );
+            let admitted = match id {
+                "read.number.unsafe-integer" => Some(9_007_199_254_740_992.0_f64),
+                "read.number.negative-zero" => Some(-0.0_f64),
+                _ => None,
+            };
+            if let Some(number) = admitted {
+                let Value::Object(members) = actual.unwrap() else { panic!("{id}: expected an object") };
+                let [(key, Value::Number(value))] = members.as_slice() else { panic!("{id}: expected a number member") };
+                assert_eq!(key, &Utf16::from("n"));
+                assert_eq!(value.to_bits(), number.to_bits(), "{id}");
+                continue;
+            }
             let expected = &case["outcome"];
             if expected["status"] == "returned" {
                 let value = actual.unwrap_or_else(|error| panic!("{id}: {error}"));
@@ -5444,11 +5454,10 @@ mod tests {
             );
         }
         for source in ["-0", "-0.0", "-0e2"] {
-            assert_eq!(
-                parse(source, Format::Yaml).unwrap_err().code,
-                "NUMBER",
-                "{source}"
-            );
+            let Value::Number(number) = parse(source, Format::Yaml).unwrap() else {
+                panic!("expected a number for {source}");
+            };
+            assert_eq!(number.to_bits(), (-0.0_f64).to_bits());
         }
         for source in [
             ".inf", "+.inf", "-.inf", ".Inf", "+.Inf", "-.Inf", ".nan", ".NaN",
@@ -5466,24 +5475,15 @@ mod tests {
                 "{source}"
             );
         }
-        for source in [
-            "0x10000000000000000",
-            "0o777777777777777777777777",
-            "0x20000000000001",
-        ] {
+        assert_eq!(parse("0x10000000000000000", Format::Yaml).unwrap(), Value::Number(2.0_f64.powi(64)));
+        for source in ["0o777777777777777777777777", "0x20000000000001", "9007199254740993"] {
             assert_eq!(
                 parse(source, Format::Yaml).unwrap_err().code,
                 "NUMBER",
                 "{source}"
             );
         }
-        for source in ["9007199254740992", "9007199254740993"] {
-            assert_eq!(
-                parse(source, Format::Yaml).unwrap_err().code,
-                "NUMBER",
-                "{source}"
-            );
-        }
+        assert_eq!(parse("9007199254740992", Format::Yaml).unwrap(), Value::Number(9007199254740992.0));
     }
 
     #[test]

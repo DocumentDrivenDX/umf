@@ -259,10 +259,10 @@ fn sibling_parent_stack_restoration_preserves_literal_values_and_original_error_
     );
     for (text, code, path, message) in [
         (
-            r#"{"a":[{"b":0}],"later":[0,-0]}"#,
+            r#"{"a":[{"b":0}],"later":[0,9007199254740993]}"#,
             "NUMBER",
             "/later/1",
-            "Number outside the core interoperable numeric profile",
+            "Parsing would change the decimal value",
         ),
         (
             r#"{"a":{"b":0}!}"#,

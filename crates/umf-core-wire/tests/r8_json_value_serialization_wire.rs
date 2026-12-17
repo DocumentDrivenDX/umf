@@ -253,14 +253,16 @@ fn typescript_json_value_writer_is_yaml_default_and_keeps_generic_writer_separat
 
 #[test]
 fn typescript_json_value_writer_preserves_refusals_limits_and_host_control() {
-    for bits in ["8000000000000000", "7ff0000000000000"] {
+    for (bits, expected) in [("8000000000000000", "-0\n"), ("4340000000000000", "9007199254740992\n")] {
+        let wire = format!(r#"{{"kind":"number","bits":"{bits}"}}"#);
+        let result = response(&write_typescript_json_value_wire(&wire, "json"));
+        assert_eq!(decoded_string(&result), expected);
+    }
+    for bits in ["7ff0000000000000", "fff0000000000000", "7ff8000000000042"] {
         let wire = format!(r#"{{"kind":"number","bits":"{bits}"}}"#);
         let result = response(&write_typescript_json_value_wire(&wire, "json"));
         assert_eq!(result["code"], "NUMBER");
-        assert_eq!(
-            message(&result),
-            "Number outside the core interoperable numeric profile"
-        );
+        assert_eq!(message(&result), "Non-finite number requires tagged encoding");
     }
 
     let large = Value::String(Utf16::from("x".repeat(4_000_001)));

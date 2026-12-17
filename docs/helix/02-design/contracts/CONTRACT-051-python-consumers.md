@@ -43,11 +43,14 @@ core document version are separate identities even when their numbers coincide.
 | `Document.to_dict()` / `checked_copy()` | Retain absent versus explicit null and unknown content. Copies MUST be isolated; checked_copy revalidates mutable state. |
 | `Document.model_json_schema()` / `core_schema(version)` | Return canonical schema copies; default and only active core schema is 0.10.0. |
 | `Element`, `Module`, `Reference`, `Vocabulary` | Pydantic access models; canonical Document admission is required before claiming document validity. |
-| `read_document(text,format)` / `write_document(document,format)` | JSON or YAML 1.2. Preserve data; reject duplicate keys, aliases, explicit tags, unsafe integers, negative zero and decimal parsing loss. |
+| `read_document(text,format)` / `write_document(document,format)` | JSON or YAML 1.2 using the Python consumer text profile. Preserve data; reject duplicate keys, aliases, explicit tags, unsafe integers, negative zero and decimal parsing loss. |
 | `read_json_value` / `write_json_value` | Same portable JSON boundary for consumer payloads. Exact larger numbers use explicit string carriers. |
 | `schema_validator(schema)` | Honor the declared built-in dialect (default Draft 2020-12); unknown dialects and nonlocal references refuse. |
 | `Registry.register(Extension(...))` | Explicit id/version/scopes/schema and optional semantic callback. Reject duplicate registration and nonlocal schema references; no implicit code or network loading. |
 | `validate_document(document,registry)` | Return valid, complete and diagnostics with code/path/message/severity. valid means checked rules passed; complete requires no unknown/unchecked content. Callbacks receive copied payload/context. |
+
+The Python consumer text profile is separate from the tagged binary64 encoding
+admitted at the core boundary under owner decision (item 54).
 
 Unknown core and extension content MUST remain serializable. Unsupported semantic
 surfaces MUST emit warnings; unknown versions MUST NOT silently choose a fallback.

@@ -14,7 +14,7 @@ test('catalog opt-in retains the ordinary profile and restores it on success and
 });
 test('catalog profile remains finite and preserves original parser refusal semantics',()=>{
  expect(()=>withCatalogResourceProfile(()=>copyJson(Array.from({length:1_000_000},()=>null)))).toThrow(/structural limit/);
- for(const text of ['{"a":1,"a":2}','{"a":9007199254740993}','{"a":-0}','{"a":0.10000000000000001}'])
+ for(const text of ['{"a":1,"a":2}','{"a":9007199254740993}','{"a":0.10000000000000001}'])
   expect(()=>withCatalogResourceProfile(()=>readJsonValue(text,'json'))).toThrow();
  expect(()=>withCatalogResourceProfile(()=>readJsonValue('a: &x [1]\nb: *x','yaml'))).toThrow();
  expect(()=>withCatalogResourceProfile(()=>readJsonValue('['.repeat(130)+'0'+']'.repeat(130),'json'))).toThrow();
@@ -24,7 +24,9 @@ test('catalog profile remains finite and preserves original parser refusal seman
 test('catalog framed JSON retains escaped-key, numeric and opaque metadata semantics',()=>{
  const valid=['null','true','1.25','1e2','{"__proto__":{"future":[true,null,"é"]}}','["x\\\"y",{},[]]'];
  for(const text of valid)expect(withCatalogResourceProfile(()=>readJsonValue(text,'json'))).toEqual(readJsonValue(text,'json'));
- for(const text of ['{"a":0,"\\u0061":1}','[1,]','{"a":}','01','1e999','1e-999','-0','9007199254740993','0.10000000000000001'])
+ for(const text of ['{"a":0,"\\u0061":1}','[1,]','{"a":}','01','1e999','1e-999','9007199254740993','0.10000000000000001'])
   expect(()=>withCatalogResourceProfile(()=>readJsonValue(text,'json'))).toThrow();
+ expect(withCatalogResourceProfile(()=>readJsonValue('-0','json'))).toBe(-0);
+ expect(withCatalogResourceProfile(()=>readJsonValue('9007199254740992','json'))).toBe(2**53);
  const deep='['.repeat(100)+'0'+']'.repeat(100);expect(withCatalogResourceProfile(()=>readJsonValue(deep,'json'))).toEqual(readJsonValue(deep,'json'));
 });

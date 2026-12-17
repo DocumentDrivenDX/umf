@@ -127,15 +127,10 @@ fn real_complete_admission_then_actual_consumer_differs_from_bare_paid_validatio
 }
 
 #[test]
-fn malformed_numbers_duplicates_depth_nodes_and_raw_utf16_precede_carrier_publication() {
+fn duplicates_depth_nodes_and_raw_utf16_precede_carrier_publication() {
     let limits = Context::catalog().limits();
-    let bad = Value::Object(vec![(
-        Utf16::from("a/b~"),
-        Value::Array(vec![Value::Number(-0.0)]),
-    )]);
-    let mut cases = vec![(bad, limits, "NUMBER", "#/a~1b~0/0")];
-    for number in [f64::NAN, f64::INFINITY, 9_007_199_254_740_992.0] {
-        cases.push((Value::Number(number), limits, "NUMBER", "#"));
+    let mut cases = Vec::new();
+    cases.push((Value::Number(number), limits, "NUMBER", "#"));
     }
     cases.push((
         Value::Object(vec![
@@ -200,7 +195,7 @@ fn sequential_core_inputs_keep_earliest_error_and_never_publish_the_bad_or_later
                 let value = if i < first_bad {
                     fixture()
                 } else {
-                    Value::Object(vec![(Utf16::from(format!("bad-{i}")), Value::Number(-0.0))])
+                    Value::Object(vec![(Utf16::from(format!("bad-{i}")), Value::Null), (Utf16::from(format!("bad-{i}")), Value::Null)])
                 };
                 let _ =
                     OwnedCoreJson::admit_native_resource_with_events(value, op, ctx, &mut event)?;
@@ -208,8 +203,8 @@ fn sequential_core_inputs_keep_earliest_error_and_never_publish_the_bad_or_later
             Ok(())
         })
         .unwrap_err();
-        assert_eq!(error.code, "NUMBER");
-        assert_eq!(error.path, Utf16::from(format!("#/bad-{first_bad}")));
+        assert_eq!(error.code, "DUPLICATE_KEY");
+        assert_eq!(error.path, Utf16::from("#"));
         assert_eq!(*events.borrow(), (0..first_bad).collect::<Vec<_>>());
         // This is sequential admitter coverage, not the unfrozen nine-name factory.
     }

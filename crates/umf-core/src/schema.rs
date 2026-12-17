@@ -2310,11 +2310,9 @@ impl CompiledSchema {
         codegen_errors: bool,
         ctx: &mut Context<'_>,
     ) -> Result<Vec<StructuralError>, EngineError> {
-        // JSON Schema's numeric domain is the finite binary64 domain used by
-        // the native validator. Keep this exception local to schema
-        // validation; core documents continue to use `copy_json`'s narrower
-        // interoperable-number profile.
-        let value = if matches!(self.regex_profile, RegexProfile::Python(_)) {
+        // Operation schemas validate tagged values, including opaque members.
+        // Standalone JSON Schema evaluation retains its finite instance profile.
+        let value = if codegen_errors || matches!(self.regex_profile, RegexProfile::Python(_)) {
             copy_json(value, ctx)?
         } else {
             copy_schema_json(value, ctx, false)?
@@ -2325,8 +2323,9 @@ impl CompiledSchema {
     /// checked Python core snapshot in the SAME Context/lifetime. No wire flag
     /// or caller hash can select this path. Generic compilers keep admission.
     pub(crate) fn validate_owned_core_snapshot(&self,value:&Value,ctx:&mut Context<'_>) -> Result<Vec<StructuralError>,EngineError> {
-        if self.owner_plans.is_none() { return self.validate(value,ctx); }
-        ctx.with_work_phase("native-schema-validation",|ctx|self.evaluate_admitted_codegen_value(value,false,ctx))
+        ctx.with_work_phase("native-schema-validation", |ctx| {
+            self.evaluate_admitted_codegen_value(value, false, ctx)
+        })
     }
     /// Validate a bounded native tree without coercing its retained numeric
     /// tokens into CoreJSON. Only this internal numeric view may be inexact.
@@ -8968,9 +8967,6 @@ fn schema_json_with_mode(value:&Value,ctx:&mut Context<'_>,allow_duplicate_keys:
             match value {
                 Value::Null=>Ok(copy.then_some(Value::Null)),
                 Value::Bool(v)=>Ok(copy.then_some(Value::Bool(*v))),
-                Value::Number(v) if allow_duplicate_keys=>{
-                    let admitted=Value::number(*v,if copy {path.clone()} else {std::mem::take(path)})?;Ok(if copy {Some(admitted)} else {None})
-                },
                 Value::Number(v) if v.is_finite()=>Ok(copy.then_some(Value::Number(*v))),
                 Value::Number(_)=>Err(schema_admission_error("NUMBER",path,"JSON Schema numbers must be finite binary64 values")),
                 Value::String(v)=>{
@@ -11610,7 +11606,7 @@ mod finite_binary64_schema_admission_tests {
     }
 
     #[test]
-    fn schema_and_instance_accept_finite_binary64_outside_core_profile() {
+    fn schema_and_core_copy_accept_exact_large_binary64_integers() {
         let schema = Value::Object(vec![(
             Utf16::from("const"),
             Value::Number(9_007_199_254_740_992.0),
@@ -11638,10 +11634,8 @@ mod finite_binary64_schema_admission_tests {
         }
         let instance = Value::Number(9_007_199_254_740_992.0);
         assert_eq!(
-            copy_json(&instance, &mut Context::ordinary())
-                .unwrap_err()
-                .code,
-            "NUMBER"
+            copy_json(&instance, &mut Context::ordinary()).unwrap(),
+            instance
         );
     }
 
@@ -13019,9 +13013,6 @@ fn reference_schema_copy(value:&Value,ctx:&mut Context<'_>,allow_duplicate_keys:
             match value {
                 Value::Null=>Ok(copy.then_some(Value::Null)),
                 Value::Bool(v)=>Ok(copy.then_some(Value::Bool(*v))),
-                Value::Number(v) if allow_duplicate_keys=>{
-                    let admitted=Value::number(*v,std::mem::take(path))?;Ok(if copy {Some(admitted)} else {None})
-                },
                 Value::Number(v) if v.is_finite()=>Ok(copy.then_some(Value::Number(*v))),
                 Value::Number(_)=>Err(schema_admission_error("NUMBER",path,"JSON Schema numbers must be finite binary64 values")),
                 Value::String(v)=>{

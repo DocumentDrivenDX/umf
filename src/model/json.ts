@@ -22,10 +22,7 @@ export function copyJsonCharged(input: unknown,charge?:(visits:number)=>void,hoo
     charge?.(1);
     if (++values > jsonValueLimit() || depth > LIMITS.maxDepth) throw new UmfError('LIMIT', 'JSON structural limit exceeded', path);
     if (value === null || typeof value === 'string' || typeof value === 'boolean') {if(typeof value==='string')hooks?.retainText?.(value,path);return value;}
-    if (typeof value === 'number') {
-      if (!Number.isFinite(value) || Object.is(value, -0) || (Number.isInteger(value) && !Number.isSafeInteger(value))) throw new UmfError('NUMBER', 'Number outside the core interoperable numeric profile', path);
-      return value;
-    }
+    if (typeof value === 'number') return value;
     if (typeof value !== 'object') throw new UmfError('NON_JSON', 'Value is not JSON-compatible', path);
     if (active.has(value)) throw new UmfError('CYCLE', 'Cyclic value', path);
     const proto = Object.getPrototypeOf(value);
