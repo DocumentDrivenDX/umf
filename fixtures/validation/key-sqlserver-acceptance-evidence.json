@@ -41,8 +41,8 @@
     "bun run test:schemas",
     "bun scripts/core-ideals/key-sqlserver-discovery.ts",
     "bun scripts/core-ideals/key-sqlserver-oracle.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/key-sqlserver-browser.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/key-sqlserver-projection-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/key-sqlserver-browser.ts",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/key-sqlserver-projection-browser.ts"
   ],
   "limitations": [
     "Equality covers qualified representable stored values, not arbitrary input conversion, future DDL or deployed state.",

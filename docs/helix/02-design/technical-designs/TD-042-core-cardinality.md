@@ -759,7 +759,7 @@ preserved all native values.
 
 Reproducible discovery now runs with
 `.venv/bin/python scripts/core-ideals/cardinality-parquet-native.py` and
-`UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/cardinality-parquet-profile-browser.ts`.
+`UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/cardinality-parquet-profile-browser.ts`.
 PyArrow 21.0.0 generates 30 Parquet 2.6 files, covering scalar, nested LIST/MAP,
 record members, independent empty/null states, duplicate/non-string/special string
 keys, large/fixed lists and binary32 narrowing. Two invalid native constructions
@@ -851,7 +851,7 @@ Run `bun scripts/core-ideals/cardinality-parquet-carrier-oracle.ts` for independ
 PyArrow 21.0.0 evidence. It validates 80 emitted schemas and 176 native-written
 rows, including nested records/containers, duplicate map keys, absent members,
 empty containers and six float narrowings. Two focused Bun tests pass 589
-assertions. `UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/cardinality-parquet-carrier-browser.ts`
+assertions. `UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/cardinality-parquet-carrier-browser.ts`
 reproduces all 80 byte streams and 160 JSON/YAML native recoveries without host
 globals or external requests. See the
 [native carrier evidence](../../../../fixtures/validation/cardinality-parquet-carrier-native.json)
@@ -911,7 +911,7 @@ shape with retained ideal recovery.
 verification entrypoint. It runs the native counterexamples, explicit-carrier
 checks and projection/composition matrix, requires PyArrow 21.0.0, and verifies
 child-proof and native-file fingerprints.
-`UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/cardinality-parquet-browser.ts`
+`UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/cardinality-parquet-browser.ts`
 runs inspection, carrier, classification and composed projection checks in
 Chromium 148, with fingerprint closure and no external requests.
 The full shared-library refresh and separate conformance gates are still required

@@ -30,7 +30,7 @@
     "src/index.ts": "acfc8529b437fc6daa279a6586acb25644bae4c3c0b0fe15541d07eba20658da",
     "crates/umf-core/src/lib.rs": "39923628822b717e9481921d9a06f7e423824dbeb885f2be484ed3a9d8d4ba52",
     "crates/umf-core/src/core_record_type.rs": "83121cd7ba53db4c3b2665d80f68b98cf1bb4d14d74ad06867ceb8d3141c6582",
-    "docs/helix/02-design/contracts/CONTRACT-019-parquet.md": "e47f7bf0ab24b0d3a65808c70a2c53867bbf24f9a992ce11485c10f078eab696",
+    "docs/helix/02-design/contracts/CONTRACT-019-parquet.md": "c133a4054276d8713d85fac75aae36ef268631d6a4b171f8fd8864cf1ce04294",
     "fixtures/parquet/containers/list-tuple.parquet": "d865757dae18e11d4e0f071356aa3d8cac7e4a3b63269932404d39dbf3c6f5a5",
     "fixtures/parquet/containers/list-array.parquet": "6df1f25f59236fcd69c98d68f919fb05068c398196f3ca46010a9f87d625c246",
     "fixtures/parquet/containers/list-items_tuple.parquet": "2c018ed431f7ff0b1dcaab6782ae94050eb404c2043702a7f1c75278f3d5f144",

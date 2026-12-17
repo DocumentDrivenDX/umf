@@ -14,7 +14,7 @@
       "schemasPassed": 176,
       "packagesPassed": 32
     },
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-field-browser.ts": {
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-field-browser.ts": {
       "decisions": 40,
       "recoveries": 56,
       "browser": "148.0.7778.0"

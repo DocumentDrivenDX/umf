@@ -99,14 +99,14 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/field-tablespec-oracle.py"
       ],
       "exitCode": 0
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/field-tablespec-projection-oracle.py"
       ],
       "exitCode": 0
@@ -323,7 +323,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-classification-oracle.py"
       ],
       "exitCode": 0
@@ -344,7 +344,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-projection-oracle.py"
       ],
       "exitCode": 0
@@ -358,7 +358,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-execution-oracle.py"
       ],
       "exitCode": 0
@@ -736,7 +736,7 @@
     "docs/helix/02-design/contracts/CONTRACT-040-core-ideals.md": "0b52d06b0f1e96efe40c849c573df6fd480bea1fc55600c35ebc5e83980bbefa",
     "docs/helix/02-design/technical-designs/TD-042-core-cardinality.md": "dd96d8958c0162b23bb38c2992c28146e3913f1b463e4f66063bfbb1d8cf1144",
     "docs/helix/03-test/test-plan.md": "2d4dc7ec7bb2a997e1231bb34364a9ef37baa795d042864f58374a55d15a5277",
-    "docs/helix/04-build/implementation-plan.md": "98bf0aa914520377a9471a4ebe830cd193cfa5727251c71d179b82e5c88b0df2",
+    "docs/helix/04-build/implementation-plan.md": "c9e1416c186856721dd6b04e99c8b5ebeb6070c5233973b2118301f1f7fd9fdc",
     "docs/helix/README.md": "363a9963e06194aca68c0741b96ba0cd331c0f62def5e6b253825ccdaada9bfd",
     "fixtures/avro/facet-discovery-cases.json": "3f7e8e99882c8971478dadec195eb2229ec43f27713f4ba0eb3191b239508733",
     "fixtures/avro/facet-selection-cases.json": "20fbe247cc355059d7703ce3eaff9118005717fa6d3f806b3f9dc5d27ee15118",
@@ -1161,14 +1161,14 @@
     "fixtures/sqlserver/cardinality.sql": "c348d6a4f4fc774919db246e1078c11724357e0e4185a4ab89fc9d5566cf4edb",
     "fixtures/sqlserver/facet-association.sql": "0d0d019fda56aa3a455a9ebf00345cafc252d68b6f16175575b350ef9624d755",
     "fixtures/sqlserver/facets.sql": "36486033414fff768e6eef0243cfdf1de2c486170624df7ede4ca7267ceb5b59",
-    "fixtures/validation/avro-facets-metadata-adjustment.json": "a9a36e50f36bc21f274f4fdb2d4804f173771567e78f7ed8b2e02998a158361b",
+    "fixtures/validation/avro-facets-metadata-adjustment.json": "9f60e203ebd729f383015f349230d4e78832b87466da52687f166ac252a32de9",
     "fixtures/validation/avro-facets-refresh-regression.log": "ae3abae59f331d16ff15ffdf94fc01ed25b9d2915abad0b9a7a3d5dac4370c6b",
     "fixtures/validation/avro-nullability-field-refresh-regression.log": "afa31f0c2b9df0a8c31536fd7e01ed5802a0f7d77cf185bd5c2a03afafbeeaa6",
     "fixtures/validation/cardinality-avro-field-gate-command.log": "ccff0c3471045a93407bc11776423cc534a9464c7beab4af404803dca4cba546",
     "fixtures/validation/cardinality-avro-field-gate-tests.log": "95147d118c536186bcfbd2720e8deb13ecba6f4b22fdf2c4858009fdeb34200b",
     "fixtures/validation/cardinality-avro-nullability-gate-command.log": "d40dbde5c8381b383f1059af94fe0c8e91e1eb7c56dc23509b8b647f6efe7c2e",
     "fixtures/validation/cardinality-avro-nullability-gate-tests.log": "878b8b5df9f278e65a11df02920a5d273e85f61167b54811fa8a8cd836b7e331",
-    "fixtures/validation/cardinality-core-acceptance-evidence.json": "dd7d519cd2c4a145c846296d93c8cd8fa06ada5f8403891bcc732a5e09f20244",
+    "fixtures/validation/cardinality-core-acceptance-evidence.json": "1fe4e683e4e2abc4196188bb18083b2c9b58d7a41d77566049d114bb4f4f88fd",
     "fixtures/validation/cardinality-core-refresh-regression.log": "4e4ebca3b561f9a824e742f93f90f76aa1038545402780824ba14f2385d3c284",
     "fixtures/validation/cardinality-field-operations-browser.json": "06f6a6b699d1e337c204bd035c1c97f0d5950eeff1c08949fabc468dca5dc550",
     "fixtures/validation/cardinality-parquet-field-gate-command.log": "80e1929c7499d72d17e005b1e921ef455e8fe831ca50f4510b49e17db7186809",
@@ -1274,8 +1274,8 @@
     "fixtures/validation/facets-tablespec-projection.json": "f0eb7903035d56f550ab2f15d6011ed0dfe43f267bddec0c1ea375b2b136b06a",
     "fixtures/validation/facets-tablespec-suite-browser.json": "db1df3754d925612f67fd53d74b645efdbf7b049dc4cc70e9b4d090208fec6a7",
     "fixtures/validation/facets-tablespec-suite-native.json": "66a715042311351c9bd1e0cd299b35ecc5838b2d8e7bfc3682294fa20dc69dcf",
-    "fixtures/validation/field-conformance.json": "741de5c96b07ddbfdbd40d3f67972109fa06820a6fa094f45c4140db8ba9b875",
-    "fixtures/validation/field-gate-refresh-evidence.json": "66984090da89b354652b533e050119fb3faf1d4e7334302a0371af47693dbe7a",
+    "fixtures/validation/field-conformance.json": "f67dcccc2038074ca078d31cacdfa23ce360e45d3def805f2f5d70dd141895dd",
+    "fixtures/validation/field-gate-refresh-evidence.json": "32921759ed654d079c9f9132852cfbed9f153b4ac783daedd7d75136d3143da4",
     "fixtures/validation/field-gate-regression.log": "03912424dee7f6dda77d470480a36032df6db2f7227b737ba00f1e3a6c4362ca",
     "fixtures/validation/field-postgresql-browser.json": "d4209160ebfbeab7105ea09599cee0cdad3ebb0ca8c666145bd63e428e241ea4",
     "fixtures/validation/field-postgresql-native.json": "dac218a1f30f651966d96e5082b0b724bba543d5004ef52a94fa0f4ea39545bc",
@@ -1291,10 +1291,10 @@
     "fixtures/validation/nullability-avro-projection-corpus.json": "330efb6e9ba6358ccf70a2b6d8fab4f5f9ba507479481584c41dbd94ecc26021",
     "fixtures/validation/nullability-avro-projection-native.json": "d2e2f4f93a0240089a6b3a4b4aa98f963c6a204c482842cf01b50dd4c2a4ce55",
     "fixtures/validation/nullability-avro-recovered.json": "7e575f902c90b1c8330c31ad3ac4646f0e27a012f89cb37019da7dbf4dd9a86b",
-    "fixtures/validation/nullability-conformance.json": "ad4bc687e54ef02bc0119da4e025c65c93787f2a3d734949d31be8bd41ddb274",
+    "fixtures/validation/nullability-conformance.json": "01b267e95bad348b6436829e9195a45dbf83ffc3b519bef172b76f2aed425fe9",
     "fixtures/validation/nullability-field-operations-browser.json": "fef1cb818a3fbb187b7f34c86899d87cb83e1c55d2f3e5a8e3ed9951ebd0759a",
     "fixtures/validation/nullability-field-refresh-regression.log": "ab1366fc9bd50f9196e8e48f55c726ce6166ec033a8848ddd9a8a668d5fc0ace",
-    "fixtures/validation/nullability-gate-acceptance-evidence.json": "4681903c0bd9838e90944349761238b381029a18ecd5456fadbfc3d13622af36",
+    "fixtures/validation/nullability-gate-acceptance-evidence.json": "5bb5d838937d871e2d30d5188c54206c40bfd3e2995ec15964e125f7b89eb939",
     "fixtures/validation/nullability-parquet-browser.json": "bb82fdb6ffb418443cff37a473335f61404cc33ace4cd6eca4060fdef97cc37e",
     "fixtures/validation/nullability-parquet-native.json": "e59c49b0777358e53ede72436479d3ed2be779b33f9c1fce6940ba37945e467c",
     "fixtures/validation/nullability-parquet-projection-browser.json": "0eebc0b448f332c4399a82565625a066d171521e34dc79b9fc90d1bf6a8380be",
@@ -1317,29 +1317,29 @@
     "fixtures/validation/nullability-tablespec-classification.json": "0ea253630dc06294eba8339a6a4bf6a5e003092fc9628bce0e6cf9d59c2a631e",
     "fixtures/validation/nullability-tablespec-execution-native.json": "34c7f746796249f316b37225168714c5e6e886e61625c5961a826337e8031274",
     "fixtures/validation/nullability-tablespec-profile-browser.json": "c640cc5da2b9ebce45fcbbe29c2feb9366672a174aba5c8b25eedaa282f64375",
-    "fixtures/validation/nullability-tablespec-profile-native.json": "85b10f5808262587c8847bcf6551a41de08c91f0590410b4119b5dffc3522fc4",
+    "fixtures/validation/nullability-tablespec-profile-native.json": "eb5c49cbfb238b0120e1cf7678eb16637a74fe44a1b306e55ad45f61a0f41133",
     "fixtures/validation/nullability-tablespec-profile.json": "a84e6b6408aee4c6c84e7f902f94014153684a9fddfdfb06a0b243c353e21a25",
     "fixtures/validation/nullability-tablespec-projection-browser.json": "260c6cdc54eea23e946b5be35cc0484c0532e26296cf464f400cccb3444f7224",
     "fixtures/validation/nullability-tablespec-projection-native.json": "946bb05a637b855f032daa1d388bb927819c7283fa0b9ef6d2d4d5aad2b0e483",
     "fixtures/validation/nullability-tablespec-projection.json": "bdd40f22bf364441eefc9130118f6a27c78e58b4145a4463166d63d6c327648e",
     "fixtures/validation/parquet-facets-refresh-regression.log": "51713b3215b240bfafdf88513d4f42354bae2fb0ddf3a09cad3a834f94eeae45",
     "fixtures/validation/parquet-nullability-field-refresh-regression.log": "9e0a4d2628a8215ddea709b6ab72a47c01501258337cecdb9d68147f68a9d949",
-    "fixtures/validation/parquet-nullability-refresh-interrupted-attempt.json": "27454e5a335f282c390f211861e95e1e530c92b265b5ec6fb9c6b186ef6e48df",
-    "fixtures/validation/postgresql-cardinality-acceptance-evidence.json": "811be7e465751e11886437c37b936fc62ed231dfe563f801fad4d04886ef2de7",
+    "fixtures/validation/parquet-nullability-refresh-interrupted-attempt.json": "948a4e19ea34682d6c7f819e05bc3b1ef0dd3635c2302457ba88a7e6279c5eb3",
+    "fixtures/validation/postgresql-cardinality-acceptance-evidence.json": "2ac73dd0d4fbc65f153a819d0505e48bc17b1c04837aa1f89f1b57a487d489f1",
     "fixtures/validation/postgresql-ddl-kinds-browser.json": "75802724f682303194763e0b5315cbdabe61eaa9b514cae67f2e5c7edc3cfc5e",
     "fixtures/validation/postgresql-ddl-kinds-native.json": "d1ad03fcecbc0ec9fb7a51acadb29c563da7403915af209a0240215ac056f906",
     "fixtures/validation/postgresql-facets-refresh-adjustment.json": "2d08ac953612b847db6a650ffc3169f5a66d797678b0b839b772a8970e6d23c7",
-    "fixtures/validation/postgresql-facets-refresh-failed-attempt.json": "98688de5b2b69024992397adf2fea851b39bd30d92f1e777dec9273b00cfb29f",
-    "fixtures/validation/postgresql-facets-refresh-failed-attempt.log": "1d908d9cbe6b73cc886718d31cb51803b66c4d05a35c1ea4164d5ec96467a5ba",
+    "fixtures/validation/postgresql-facets-refresh-failed-attempt.json": "07e917f76d06e33cfbe2a4e7572901c2560e9a141cbde47cecf124340655b515",
+    "fixtures/validation/postgresql-facets-refresh-failed-attempt.log": "ba5704a8aa1a99234691c94a78b6d276d7ec1492377081ca5d2439677b2c0ab8",
     "fixtures/validation/postgresql-facets-refresh-regression.log": "bc659c47d937b0e4b411af511b565069be24455b333c9b0713b5bd9dfb4e9b59",
     "fixtures/validation/postgresql-nullability-field-refresh-regression.log": "925333e4fa2b7572f1a183e547a4515e97a808034ea4708270dae0a68a1c0194",
-    "fixtures/validation/sqlserver-facets-cardinality-stale-docs.log": "4f60f6416fca086589335f31090af3f1530c613ebe3d8859acfd7138f92a2a73",
-    "fixtures/validation/sqlserver-facets-documentation-revalidation.json": "ae0ded952717b54dc13dbdfcbe4a583400f91a67e2936416387f6be3fdd71a48",
+    "fixtures/validation/sqlserver-facets-cardinality-stale-docs.log": "b9551cbbfcedd78f2182831e8f45fe85103d9a5cf0c63aa99b3c1ebb021beb23",
+    "fixtures/validation/sqlserver-facets-documentation-revalidation.json": "9de9c41e101596411a600c4f7f9b948ea8f33eb33c3a3ce8fb985e8efb0643ad",
     "fixtures/validation/sqlserver-facets-refresh-adjustment-typecheck.log": "79026c23638c604d4c76d405715bad40f28a56044d20bc97ba3114137511fcbd",
     "fixtures/validation/sqlserver-facets-refresh-adjustment.json": "0e220e9a8c9659753900a5cda1aa30381fde749e1db837868347ff7cf7062712",
     "fixtures/validation/sqlserver-facets-refresh-regression.log": "5783051ff9846dca294bf9c31bfdd066de4d5d45fb4d5695a8746dcdc7472475",
     "fixtures/validation/sqlserver-nullability-field-refresh-regression.log": "a8ebbd33c3c4d121765d401281029a7b78d4c0198a348cb56fab3cdc34e4100f",
-    "fixtures/validation/tablespec-cardinality-acceptance-evidence.json": "4a4ff44c818e59627a9345c1611f6d48a71fbd8a91936f2bc723afef765edbb8",
+    "fixtures/validation/tablespec-cardinality-acceptance-evidence.json": "c8109b7e8bbaa8ef296ee307720277901f0bbb162b49d871b6363b178035309d",
     "fixtures/validation/tablespec-facets-refresh-regression.log": "dc75968e9d357085e33f25ea8177bdbd3c49f0e9e32b1327e1c0ac2df6be61c4",
     "fixtures/validation/tablespec-nullability-field-refresh-regression.log": "45608bc86a98842c15ad9ba130c889ae4511d382477f7edc9716c986b45fddc0",
     "native/parquet/sources/Encodings.md": "b6b980c67acc14d3e9e4b592c582523b5dc2cc09ad9f90bc2b1912df461e5c88",
@@ -1357,17 +1357,17 @@
     "native/sqlserver/nullability.sql": "a1e9588871c9ac0f31c837ad54aa3fa063c3e6c1cab6d1e793980bfe42894fd9",
     "native/tablespec/cardinality-runtime/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     "native/tablespec/cardinality-runtime/generators.py": "1b4e0686f2f08d8149f29368e7b40f5b073265204e893bf439ae345b309ff9bd",
-    "native/tablespec/cardinality-runtime/sources.json": "66370e8d9a7f10a669ae34bfce1f6d2c757bb422285dcc78f1d415880852cda0",
+    "native/tablespec/cardinality-runtime/sources.json": "5265d50548fa6c82f39c0893953182179f7de9009c1be99f18dc8e7794632974",
     "native/tablespec/facets-runtime/casting_utils.py": "f59d1fb080bea24705152f2b4b04f3e7f1398c5d2d00bf856f8ae4900dbce114",
     "native/tablespec/facets-runtime/date_formats.py": "c03014ddc92938c090d82ef9f99ee237046613e5ebe0f3846e1b42aa45599253",
     "native/tablespec/facets-runtime/dialects.py": "7c5b34d4dbd433e1b85e8a972bb9a529bd406198287adf5854f86d9172f41f4a",
     "native/tablespec/facets-runtime/ingest_generator.py": "bd1a3dce57e58211202b00d2d231092a46dc88e80abaef6500ecb60e9049c9f0",
-    "native/tablespec/facets-runtime/sources.json": "06287939fe1506dd0efb77230baf2c5c5f9ffd8527a71c879e67858c75178944",
+    "native/tablespec/facets-runtime/sources.json": "07384e726c1ee418f427bcc380c61ed98b02d57b5a7bc13ff266e40f064e7078",
     "native/tablespec/nullability-runtime/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     "native/tablespec/nullability-runtime/format_utils.py": "a50f9ed9f7292434b04cec57863b02b67f47ab8bd3bd781c3900ef60dc584fa2",
     "native/tablespec/nullability-runtime/gx_baseline.py": "083b545c0a0632cab834aacd278f728e144f57f03591141f7465117f04ee5d5c",
-    "native/tablespec/nullability-runtime/sources.json": "b0f2538e84104dd570bf4831aaaba633227b0592f46df04d49a0afa363bf078c",
-    "native/tablespec/sources.json": "be76ee57d9c1a2bd69a14d4a6ffea250509904d7187a19c6f20d4f3741cabd64",
+    "native/tablespec/nullability-runtime/sources.json": "b2b4c9ae1a4fa38e0242cec72dbc8b8338fb4a6cbd471e27e68634ce57c9c4b8",
+    "native/tablespec/sources.json": "fc3a09beccb23df3bb34e67b70a76d17abc25d07092b4e3daeaf83ff2635dadf",
     "native/tablespec/sources/examples/providers.yaml": "d88a5076031afd12a1d953c0107dac339859c8e88d66de53d4dd7f34f5cdb3f8",
     "native/tablespec/sources/src/tablespec/models/umf.py": "ad82c596c9276823e5c71435198d8e419bc5c1abb0a71bdc0adf03f1060a2f2b",
     "native/tablespec/sources/src/tablespec/schemas/umf.schema.json": "d5b90026a2d82013a9586b2521b398690c722ca66df7a2663106d6d26778902b",

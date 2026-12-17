@@ -25,7 +25,7 @@
         "0"
       ],
       "configurationSha256": "d37801ce5cb83615439862129ca868225fcae19065a9edce3f50cec436f33fb3",
-      "logSha256": "dd11f2570e56f5884769f0a114f4efceae0f87ae41781fa2296dbcd7cb8dedba"
+      "logSha256": "09e20f1bdfe6490dfe807f2cd793698204201e7018907908c471c890baefe96c"
     },
     {
       "name": "admission-mutant-cancel",
@@ -39,7 +39,7 @@
         "6"
       ],
       "configurationSha256": "2f09e71a88ab36207d4e8a4914f554932c590efbddf6713527f54a87297d2b2d",
-      "logSha256": "dcf4d02397a900116574483cb8966b466ecd4f9e389f82699de5d894c8cca48c"
+      "logSha256": "e13907818c635ada56cbcc1bfbadcad3986f4c3b76fd57c2193cc610248f11f2"
     },
     {
       "name": "admission-mutant-owner",
@@ -53,7 +53,7 @@
         "7"
       ],
       "configurationSha256": "5ada59c8ca857f5b816726c41da2da6bca4f7181d171855c81fc74a1967d902b",
-      "logSha256": "f1575b6cc799e72cf41e06b8e9acaf4910d7a914557a6dd3703401faac3e1dce"
+      "logSha256": "72e8a6d41475a7a40641c323e5650f50002136ed966fb4d6ca684354e578c49e"
     },
     {
       "name": "admission-mutant-retired",
@@ -67,7 +67,7 @@
         "11"
       ],
       "configurationSha256": "d0d8be4a7e8c36893b3f85ed54a3418ba889de8325f3cd07cb81b0b59971729d",
-      "logSha256": "8138862e5ce886a001182fd43a663a3e55143636376a747ba5e7c8c08c8ca8eb"
+      "logSha256": "d94ce5576c1428e12ab481593f2ce2acab7e247333ba8aededfeff252116a33a"
     },
     {
       "name": "admission-witness-NoInflightCancelWitness",
@@ -81,7 +81,7 @@
         "12"
       ],
       "configurationSha256": "169c3b356d634951b2c4b1edac8b0902cc519eab553e2a847151675b7d1dedcc",
-      "logSha256": "7e1cf0b761a02d95044525717cba19555278a1dee2f27ce7a4cc1fd825a9d837"
+      "logSha256": "d95b0293f4f66605fa7582f7d40522a21ab6183d01139df4871e534475abf030"
     },
     {
       "name": "admission-witness-NoAdmittedRetirementWitness",
@@ -95,7 +95,7 @@
         "12"
       ],
       "configurationSha256": "706217824250f2d59252218682e3e475be8bde269e69692b581dbd9fa50fae99",
-      "logSha256": "00f8c4cdee2bbc1e8693a21dea1e6b7a6ac6bb4e83c83583a8236ac1d9870054"
+      "logSha256": "eff2671624da4d984b605ba168709a9c65c28661a788f54f0f24e27116fcb6a0"
     },
     {
       "name": "admission-witness-NoQueuedRetirementWitness",
@@ -109,7 +109,7 @@
         "11"
       ],
       "configurationSha256": "4cd7ab69bef2ee8ec0547d47d4ed7ddfaa86073b55fdf8992a908f8dcbeb4070",
-      "logSha256": "c6ea46e81efcb0a75271ea581028b367ffe05c4675794c633591ee239eb2c821"
+      "logSha256": "db7183247f59e8a216db970d23332c1a5a4d457e42e4a09c643d44632627e480"
     }
   ]
 }

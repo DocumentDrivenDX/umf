@@ -6,7 +6,7 @@
     "bun run typecheck",
     "bun run build",
     "bun run test:schemas",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/record-type-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/record-type-browser.ts"
   ],
   "results": {
     "tests": 2,

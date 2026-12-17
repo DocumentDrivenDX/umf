@@ -2,9 +2,9 @@
 /** Host-only native discovery. No UMF facet binding support is implied. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-const python=process.env.UMF_TABLESPEC_PYTHON??'/home/erik/Projects/tablespec/.venv/bin/python';
+const python=process.env.UMF_TABLESPEC_PYTHON??'/home/user/Projects/tablespec/.venv/bin/python';
 const command=[python,'scripts/core-ideals/facets-tablespec-profile-oracle.py'];
-const child=Bun.spawn(command,{stdout:'inherit',stderr:'inherit',env:{...process.env,JAVA_HOME:process.env.JAVA_HOME??'/home/erik/.local/share/mise/installs/java/openjdk-21.0.2'}});
+const child=Bun.spawn(command,{stdout:'inherit',stderr:'inherit',env:{...process.env,JAVA_HOME:process.env.JAVA_HOME??'/home/user/.local/share/mise/installs/java/openjdk-21.0.2'}});
 assert.equal(await child.exited,0,'Native facet profile probe failed');
 const proof=await Bun.file('fixtures/validation/facets-tablespec-profile-native.json').json();
 assert.equal(proof.nativeVersion,'647e8e566ad78b864282ec65c0b0b2237aa63084');

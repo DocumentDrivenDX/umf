@@ -946,7 +946,7 @@ error: expect(received).toBe(expected)
 Expected: "projected"
 Received: "blocked"
 
-      at <anonymous> (/Users/erik/.codex/worktrees/7b14/umf/tests/projections/json-schema-protobuf.test.ts:22:24)
+      at <anonymous> (/Users/user/.codex/worktrees/7b14/umf/tests/projections/json-schema-protobuf.test.ts:22:24)
 (fail) US-004-AC1: explicit mapping reports every unsupported constraint and retains exact source [120.79ms]
 (pass) US-004-AC2: strict policy, missing/conflicting bindings and ambiguous shapes block explicitly [130.94ms]
 45 | });
@@ -961,7 +961,7 @@ error: expect(received).toBe(expected)
 Expected: "projected"
 Received: "blocked"
 
-      at <anonymous> (/Users/erik/.codex/worktrees/7b14/umf/tests/projections/json-schema-protobuf.test.ts:50:24)
+      at <anonymous> (/Users/user/.codex/worktrees/7b14/umf/tests/projections/json-schema-protobuf.test.ts:50:24)
 (fail) US-004-AC3: nested referenced objects compile without merging native identity [31.45ms]
 61 |   await Bun.write(join(directory,'projection.proto'),result.nativeSource!);
 62 |   const binary=join(directory,'projection.pb');
@@ -976,7 +976,7 @@ ENOENT: no such file or directory, posix_spawn '.venv/bin/python'
    errno: -2,
     code: "ENOENT"
 
-      at <anonymous> (/Users/erik/.codex/worktrees/7b14/umf/tests/projections/json-schema-protobuf.test.ts:66:20)
+      at <anonymous> (/Users/user/.codex/worktrees/7b14/umf/tests/projections/json-schema-protobuf.test.ts:66:20)
 (fail) US-004-AC4: independent target compiler/runtime demonstrates reported source-to-target mismatches [534.87ms]
 (pass) US-004-AC2: unknown dialect and nested resource scope cannot be guessed away [36.21ms]
 

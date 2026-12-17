@@ -2,7 +2,7 @@
 /** Host-only native discovery; this does not qualify the Key binding. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-const python=process.env.UMF_TABLESPEC_PYTHON??'/home/erik/Projects/tablespec/.venv/bin/python';
+const python=process.env.UMF_TABLESPEC_PYTHON??'/home/user/Projects/tablespec/.venv/bin/python';
 const child=Bun.spawn([python,'scripts/core-ideals/key-tablespec-discovery-oracle.py'],{stdout:'inherit',stderr:'inherit'});
 assert.equal(await child.exited,0,'Native Key discovery failed');
 const proof=await Bun.file('fixtures/validation/key-tablespec-discovery-native.json').json();

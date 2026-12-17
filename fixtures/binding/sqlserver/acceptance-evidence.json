@@ -39,7 +39,7 @@
   "commands": [
     "bun test tests/binding/sqlserver.test.ts",
     "bun scripts/binding/sqlserver-oracle.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/binding/sqlserver-browser.ts",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/binding/sqlserver-browser.ts",
     "bun test tests/binding",
     "bun run typecheck",
     "bun run build",

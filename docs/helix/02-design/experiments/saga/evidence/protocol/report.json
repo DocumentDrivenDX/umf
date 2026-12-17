@@ -82,8 +82,8 @@
       "configuration": "protocol-smoke.cfg",
       "configSha256": "103193e5d1a25bcf125afd735054fe1b0131e250ae9aaaa7b1633a8aae619ae1",
       "compressedLog": "smoke.log.gz",
-      "compressedLogSha256": "af796dcf6eb0f2f926cd23311add77a7b04c4ae5161e1a1f76ca75fe4537d5d8",
-      "logSha256": "1fd075e8883dc428684995674a39c4bd08d52f790965fef704f2ef0d6fa46708"
+      "compressedLogSha256": "126ca3c70ca223827d00e3b17fd791837f70561db6cd2fbb7928ece1071147dd",
+      "logSha256": "7550f139512ab254dbe17d94f9e46f0d44fc7bf557da7eef91131e9b596a5aae"
     },
     {
       "name": "safety-two",
@@ -117,8 +117,8 @@
       "configuration": "protocol-safety-two.cfg",
       "configSha256": "ef4522a55f303f1f379afe83da3c4d3fbf5b5ec60e20b6d61d4c7c7089135a56",
       "compressedLog": "safety-two.log.gz",
-      "compressedLogSha256": "dc116da832e92f7789ffc030192d1a3d0febc28a2dc7bf163e514500eb9f04cb",
-      "logSha256": "160f1997ef1be7f0831dd62faf0320870f7797ac4e7199fe84ebc73106c83672"
+      "compressedLogSha256": "a7d0fdeb5b75e2e43de3c4b62b5e0e948c8f1b047e23d3673452028b11b5cd80",
+      "logSha256": "63b39eab543fa732c73fb0f08a254d2257d51fa71ebc658f21a5be834982f003"
     },
     {
       "name": "safety-three",
@@ -151,8 +151,8 @@
       "configuration": "protocol-safety-three.cfg",
       "configSha256": "34bef8e02ada04f25b601b58557b32799dd3374cc5eecc3a7abf1858e8054401",
       "compressedLog": "safety-three.log.gz",
-      "compressedLogSha256": "39733c00cfffaa7fd673385ed631734d40055220b2f50cc63f51e658bf3fd33e",
-      "logSha256": "936d49d0cdafd89f9865adafc659fa793aaf9bfbeec7538fc77ca3802366613e"
+      "compressedLogSha256": "5a61b4777ea6dfa29b32a0735baeb477e5d4a940c69e69058f116aa992c7c25c",
+      "logSha256": "5f8b51c406f487be638410550ea21a576328ae1a67f7c3990406a7b25309b66e"
     },
     {
       "name": "safety-irreversible",
@@ -186,8 +186,8 @@
       "configuration": "protocol-safety-irreversible.cfg",
       "configSha256": "3338640728002064c66f63b899fbcd14a6ef12174c90ffbd04bcd2e50cc2bbc0",
       "compressedLog": "safety-irreversible.log.gz",
-      "compressedLogSha256": "22d897eea2ea7f5117a1bfa09637befe002fdb293a2094292b6b01d4f91f60c4",
-      "logSha256": "2e73cfe54600dd3e76f861aa41b5d9aa721cf65ada49fef0b62ba25417d27717"
+      "compressedLogSha256": "36113ef9edf23e8c3da5442c71c57064ca68895979dccc82f5da878478f24922",
+      "logSha256": "421c0a5dd2b7204a558d61f093db2a59633ff01e04ecc0e28951cf79b22e8044"
     },
     {
       "name": "safety-no-effect",
@@ -221,8 +221,8 @@
       "configuration": "protocol-safety-no-effect.cfg",
       "configSha256": "63be2aa5e7c7850be15f5eea297665f68cdfe0b40aef53bf04fa91aad4cdf7f8",
       "compressedLog": "safety-no-effect.log.gz",
-      "compressedLogSha256": "3d67cc82c58f3b5d373517928ecfbbf4f7fc09d0320313f68ed2359cbaaf4efc",
-      "logSha256": "dc22bffb24bda976a472beb5c7b325669f7401d26fad42f795f1468836dca833"
+      "compressedLogSha256": "ccf7e06d0a40467f4eb6177a242a8f7c76573c18a89d3bf18644d1bc7dbadc53",
+      "logSha256": "f09b528fa2b0fe8f4eda330b64f96e29d075f37c386a5e0f8f9c5d28d5ee25ae"
     },
     {
       "name": "progress-stable",
@@ -257,8 +257,8 @@
       "configuration": "protocol-progress-stable.cfg",
       "configSha256": "826b04dba07cdf1780599f05fe6326e61c94a35654071d2b578281d43e34897a",
       "compressedLog": "progress-stable.log.gz",
-      "compressedLogSha256": "24faa3096a60a858c8f617405ae744fdad870dd1c2225c843634ab7d1ce92d30",
-      "logSha256": "31b56bd8758ce9a04e5e79eccb8717899fa35498ccc4988ad4b9a783e88b1175"
+      "compressedLogSha256": "2856b53049ce58fcb25b569e442ff6b1913166905b1eba93d3cda86cd4d4bf00",
+      "logSha256": "9d53a943fda9dcc726ec7238a50be96b7fcc44e17eedbe8a425461b6a8943ec8"
     },
     {
       "name": "progress-success",
@@ -290,8 +290,8 @@
       "configuration": "protocol-progress-success.cfg",
       "configSha256": "c5afe361bc5a3a72a1d4b8a99a6b06787ceec3ceb87dcc798fe677ae1408d612",
       "compressedLog": "progress-success.log.gz",
-      "compressedLogSha256": "74f83288da730cce4a9fb6c2f5fbf4e1261096551fc878eac5911b863a693290",
-      "logSha256": "29f4bedb2c2c6c4a2ec15ff21729e1117b770060a2bb41c835a469cdc14d59fc"
+      "compressedLogSha256": "09eb9d68b697c74aa62d9c55e724c123930c46856815cb75f5ed4d1a0002b946",
+      "logSha256": "e0886f3a5dc11f79e974fa418a5869b6689fb643a876445343cb46aee8cdf688"
     },
     {
       "name": "mutant-failed-reinvoke",
@@ -325,8 +325,8 @@
       "configuration": "protocol-mutant-failed-reinvoke.cfg",
       "configSha256": "69b709ed416e660c068b5b4141532c80de9dc25903de768fc83489266146e407",
       "compressedLog": "mutant-failed-reinvoke.log.gz",
-      "compressedLogSha256": "3ad55ffc7bacac5a7662cfa05ff8ba232c07861b0827bb3bf550ae24386b2eb1",
-      "logSha256": "a0c3bdcd5d855e6b66db8b84384f7ab5d2ae939f5b9402024a8080f4d5db92ab"
+      "compressedLogSha256": "c9d83f848147613d40a3b8f7fae10fbdfa88963425b31510b4a7f87d82161927",
+      "logSha256": "11ef69b7a834e3e941d368faf1c7f1616008ffb3e44097bda3cee8c1d00f4a15"
     },
     {
       "name": "mutant-resume",
@@ -360,8 +360,8 @@
       "configuration": "protocol-mutant-resume.cfg",
       "configSha256": "c426f4e8deb7f077e7708cedb0a18b35abdfd640931ba4d6e22317c769c1fc44",
       "compressedLog": "mutant-resume.log.gz",
-      "compressedLogSha256": "fbe49f35a00f096b7966662a5016269abb83d140e28ecf107076dba70a68db0e",
-      "logSha256": "a8059edc4e8a6d3b3f03e023950e09133e3ec086a69744a142484a07b9060a02"
+      "compressedLogSha256": "498c91e81997421c71b8221deeeced68d3412a3ea4ca084e0d1b2ff7f29b0923",
+      "logSha256": "e93093d042ea6b005af2eda97596c744e0332918c079cbc24dca6213f1db922f"
     },
     {
       "name": "mutant-changed-intent",
@@ -395,8 +395,8 @@
       "configuration": "protocol-mutant-changed-intent.cfg",
       "configSha256": "2bedaf9446710e34bfd7572f866d82bc8b0e27b5584e2e0cd4d90366ceb5040d",
       "compressedLog": "mutant-changed-intent.log.gz",
-      "compressedLogSha256": "d57406d5fb56dd7e45e8b5d2a53c741a018f6fcb89ffb4ecd380b8174764c879",
-      "logSha256": "4c70b5817fee78672169d1a7e4114c7fc1d55bd07b073e940549a11009b44fc5"
+      "compressedLogSha256": "ad53b48b95f86d26094dae343bf01cfbfab9c39a89c39dd1a9cd6790912ac2f7",
+      "logSha256": "e0a0bf17fdc1f3896bc4205a6d0e584067600c4657ed2d57fda421a61f33bc98"
     },
     {
       "name": "mutant-unknown-advance",
@@ -430,8 +430,8 @@
       "configuration": "protocol-mutant-unknown-advance.cfg",
       "configSha256": "8f4ac40655a304771ac21d5791205c2bb688632e2a075f3ee131e1766d9eb38b",
       "compressedLog": "mutant-unknown-advance.log.gz",
-      "compressedLogSha256": "eb0c3402121c48bcb4d124a199fa96c1b98375a5f4a2556d54c88a02babf4498",
-      "logSha256": "393262ffecf6938679725e906ce51b7a1616690b19dd50225f0d57649c48b72a"
+      "compressedLogSha256": "7b9c5d1e6db1515ff9f5b0bdc6297020dbc5bb014ace9d620122177470935051",
+      "logSha256": "8e5928e455e2775542647ca855e366e95d7718fcb854881dab19f4c217397eef"
     },
     {
       "name": "mutant-duplicate-effect",
@@ -465,8 +465,8 @@
       "configuration": "protocol-mutant-duplicate-effect.cfg",
       "configSha256": "cea5167239de543e87550cb2feba28c4b58c5bc08d5636bc9264a93907eb8dda",
       "compressedLog": "mutant-duplicate-effect.log.gz",
-      "compressedLogSha256": "2af46f81502861c20e729a08287961ef4c129c33e6f28254461009371854fe60",
-      "logSha256": "87cbe035457f179e0218d38e39e741c9e287dead4421434c30c9b564a9c3dac0"
+      "compressedLogSha256": "f608e8754df2ee8e93348af3b5b36db99eb7f47a1f7c6f761a1ef933510375e1",
+      "logSha256": "f3b5236491248f2eb2461314574c604d2bbcaea466ffa617468198168c806a50"
     },
     {
       "name": "mutant-rollback-running",
@@ -500,8 +500,8 @@
       "configuration": "protocol-mutant-rollback-running.cfg",
       "configSha256": "a47229040f7585b05f5ffb48ab72f4aabbea1379a8099b6e646780c7d32dea8d",
       "compressedLog": "mutant-rollback-running.log.gz",
-      "compressedLogSha256": "a7ec334f78f780a591b5ccef1783f69d5c16c88de9b138279e0d33ddecc77337",
-      "logSha256": "eabd9ffae560134cb2710787c204fccb169d1256421a94cc322221295fa94e44"
+      "compressedLogSha256": "170730f21bda8ba3b5fef2e93029d4f4a7bd5ac9479a3b3e55d8fca3bf4dd18e",
+      "logSha256": "4bb7865b944514742628828e86e104fc03e1a10fdda87d520565d6e75bf30f5a"
     },
     {
       "name": "mutant-late-cancel",
@@ -535,8 +535,8 @@
       "configuration": "protocol-mutant-late-cancel.cfg",
       "configSha256": "ac9b45d0f70a9c3041f99126326a6fce94deb4913605be3b1926e589e1951151",
       "compressedLog": "mutant-late-cancel.log.gz",
-      "compressedLogSha256": "0e7337a5c9228c42c36c5e169624205a16c60cdbd9beb5da92a4fed5242d41ba",
-      "logSha256": "9335de23d088ec204d84a3c6c2392f8af8b750c8f8153ef3d90e5407287b094a"
+      "compressedLogSha256": "d523a90a0d8390757ab6b3d98faf0cddecad96a026c18c43e24bfa5ad1a0b23b",
+      "logSha256": "5d7d2e8655a5d6f11b7a28c86f617910488d6b6308c973eaec1ad66ae1196c34"
     },
     {
       "name": "mutant-skip-barrier",
@@ -570,8 +570,8 @@
       "configuration": "protocol-mutant-skip-barrier.cfg",
       "configSha256": "49cfcc53baaee713f5a3a4c90192290e321f7a7c4337fa582f622637a34c6a22",
       "compressedLog": "mutant-skip-barrier.log.gz",
-      "compressedLogSha256": "1300a061ec19c2e99c2e45d73080ef231ed10070b2a22f95f58bb07967172973",
-      "logSha256": "9f93085876b7037c46edc3901582c0b73b371cd2bf35c8938171efbb585d9893"
+      "compressedLogSha256": "e285527ea1828b90ab9f84e0489b138a327f9440b0feb2c616b482db54a62064",
+      "logSha256": "fea5a1a9b78cdcf200209ce697f69b49ea6507da4dce264ec3fe387d1d3b5db9"
     },
     {
       "name": "mutant-timeout-failure",
@@ -605,8 +605,8 @@
       "configuration": "protocol-mutant-timeout-failure.cfg",
       "configSha256": "a65ead343ecacc8446f14b13937229615ccac2b1e43eab36a2def90862a4741a",
       "compressedLog": "mutant-timeout-failure.log.gz",
-      "compressedLogSha256": "d295be1ac5556278c3c2a712f10f15eb4483a27385e3d111fd3f0f1ccabf4fa7",
-      "logSha256": "7331cb45edba6ec7489e3810aabee49b17f78f851272737c39af7251ec30b272"
+      "compressedLogSha256": "54a00d6bf34969837b63b9743e29d905677db73481bfb653e24512a245d623e4",
+      "logSha256": "67d8bc96a4f1f43df2f5e16a561494f4093c7ca53c0f13891567f3d05e846312"
     },
     {
       "name": "mutant-budget-admit",
@@ -640,8 +640,8 @@
       "configuration": "protocol-mutant-budget-admit.cfg",
       "configSha256": "ef9ee52e8998c6ca7244b1be586f39b75d17f619e6babb4081ca22828625acdc",
       "compressedLog": "mutant-budget-admit.log.gz",
-      "compressedLogSha256": "eaddc5c71613a260002d12ebef5d23350b44bb3f3ba9b392f9be2f77eec1f9be",
-      "logSha256": "32c5c5a5109783704712ec6aa06ecc9067806368b65a9cd75dd4fa1438d6d061"
+      "compressedLogSha256": "921af05f75a75b578aa8ff21078c47ff0807b60a5c571b057e6f4874d4cb354e",
+      "logSha256": "11660e6612d1465bc09b5c49c8aa4e0569c31c692eb680040d59ba25e294cfba"
     },
     {
       "name": "mutant-stale-owner",
@@ -675,8 +675,8 @@
       "configuration": "protocol-mutant-stale-owner.cfg",
       "configSha256": "4bd51f40d8e05e357fbf5fd1cc7b8f59376d5100bb959819059a7423eb596420",
       "compressedLog": "mutant-stale-owner.log.gz",
-      "compressedLogSha256": "81eaa65b32e5485de1da83920c83fdcdd541a2e72c78af16292dfdf185cd0471",
-      "logSha256": "444efd9ad605bd9ab167003bc252dcfe0da0791e1e02412dd6402bd91089813e"
+      "compressedLogSha256": "5725969ccf1034c5601991b977d60eaaa6bd1cbf92c0358b3ba1abea4eaef89d",
+      "logSha256": "55d340a0bd4c5e3f87f25a682dceb5407136d84b6d50eca2a725c14484b12c6f"
     },
     {
       "name": "mutant-retired-admit",
@@ -710,8 +710,8 @@
       "configuration": "protocol-mutant-retired-admit.cfg",
       "configSha256": "93626cb3c86a759e572a2eb5bd8cf29cd2cbf98ebc8ddf75c562ab978106f181",
       "compressedLog": "mutant-retired-admit.log.gz",
-      "compressedLogSha256": "3f26e972cd58abbf7395c0f084264d18a743bdf5d9ebae1a3486c6b5906c1d11",
-      "logSha256": "4e5499ec440b8fb10be8a4003cb949edc916f0201e43c1f21eab8cfa6bbb1493"
+      "compressedLogSha256": "430224ad2b2a215ad9286d2e540b8a74d43166264fdfd21c17e17793741b01fc",
+      "logSha256": "a31cee9282356be4fbd217ce72d0303846b31e3be8bc041f43be0c1f355c7778"
     },
     {
       "name": "mutant-fabricated-resolution",
@@ -745,8 +745,8 @@
       "configuration": "protocol-mutant-fabricated-resolution.cfg",
       "configSha256": "2ef6a15739e3cc7cfc1c637d726ee7f6cea1e4171405bfc361ca94607a4f8fad",
       "compressedLog": "mutant-fabricated-resolution.log.gz",
-      "compressedLogSha256": "70df459a5b7deceddce4408903c40df0c2c828c985e13188edfbf7e1303a408e",
-      "logSha256": "63e7416eb9aa0176251bd391e5239cfdbbe198b7fd7e49db6b90a8bd6db45d28"
+      "compressedLogSha256": "e82ce2bd84fe7cacdf94221ec65e01bc8142f6ce1eb346c8174de46b3b87e2fb",
+      "logSha256": "82e5f85a0975bd5e876a828005f42237e7bee9e0800129593c01eb2a18f538ec"
     },
     {
       "name": "mutant-close-pending",
@@ -780,8 +780,8 @@
       "configuration": "protocol-mutant-close-pending.cfg",
       "configSha256": "40c3cf0e1fb458d4a545ebe05b8ef23149a71d6cb19cb5e0befbe29a0b03ed3c",
       "compressedLog": "mutant-close-pending.log.gz",
-      "compressedLogSha256": "5b4be20009ffdaf52c220703f3af4f73a40798d851c346ee4c6eb3cbf29d3e8f",
-      "logSha256": "b92b4bea78276a581479d3760d739e7730938ae54d580caed8427b02790d54e5"
+      "compressedLogSha256": "a1d49d916d88e9d3e1284e7e7a134e7d9bf80508960c6d38d15d0770e78ba9eb",
+      "logSha256": "65326a80b46c56063ba4eee2c653aac767a8003dcf8d1dceab92fb17f61f369e"
     },
     {
       "name": "mutant-close-stale",
@@ -815,8 +815,8 @@
       "configuration": "protocol-mutant-close-stale.cfg",
       "configSha256": "051475d1912f5f79624e3eb8a84d46a6d9b703909ce09480df47155785cf7ec8",
       "compressedLog": "mutant-close-stale.log.gz",
-      "compressedLogSha256": "9580ec929083e8462eb1761a5bbef690e32a673f8c1cd0a23130011f4a68a705",
-      "logSha256": "ea4603e1becf95943ae278113436a8640dfa5c3fc747849cde5a181dccd593ad"
+      "compressedLogSha256": "cbf803abfbe1e4f29abe21be261e51033541f4508349e7ea05010638ab050313",
+      "logSha256": "1304cd9cd77b5ec54d11fe9fa5135a3643b14e7e99b820b83956b73b0b2486b2"
     },
     {
       "name": "mutant-close-foreign",
@@ -850,8 +850,8 @@
       "configuration": "protocol-mutant-close-foreign.cfg",
       "configSha256": "e712028992be9edb19b2f33c6c4e2e207d6fbe6f403729a8c28f0128405a2221",
       "compressedLog": "mutant-close-foreign.log.gz",
-      "compressedLogSha256": "6ba5b1e88d4bd3ae7889f7da39565c674e3d8f91b4e8fc15f7e85f475911c8d8",
-      "logSha256": "8b68276aa4aecb527edb1912ffa19249f7fb28d22a05ced907cf7438e175c2eb"
+      "compressedLogSha256": "da3be32e80b1f3ae075f458468c5c30f20e7bdb9ca6208fe0b96d46e649df967",
+      "logSha256": "f560b8675be89dda74b0c6a6c2e12a07b2a5c0ef3b96b4313629c2a028a8bcf1"
     },
     {
       "name": "mutant-close-outsider",
@@ -885,8 +885,8 @@
       "configuration": "protocol-mutant-close-outsider.cfg",
       "configSha256": "f6284fac98991cb8b32da551d5d2de13a819683dcd32d3b46dd9005de4a42f30",
       "compressedLog": "mutant-close-outsider.log.gz",
-      "compressedLogSha256": "b2ea1946e49f172c597e7035979de694c84952177b2a7427c3208a4f5ae2d894",
-      "logSha256": "9588060c8bc006ebe6ca0e9f015db4eada49bb01093d10aea44539e1c38ff9de"
+      "compressedLogSha256": "a49c3fd0ba553c67fde426ac9cfc91894e4a2d556b5e4eaa5c9a10771408bbad",
+      "logSha256": "92e2faa527d0a7aff17ac7110dbee78ce7802bb6a7e2935fac9177ddc4c113c2"
     },
     {
       "name": "witness-NoQueuedWitness",
@@ -920,8 +920,8 @@
       "configuration": "protocol-witness-NoQueuedWitness.cfg",
       "configSha256": "24728ec2ea44577dd24fe278154368c8dd3b560a615cd806ce276c190d5ca162",
       "compressedLog": "witness-NoQueuedWitness.log.gz",
-      "compressedLogSha256": "fdf860197fcc9afc82dcd78ef1b1f802a9a50c7b8b613d778e0fdf05846ede6a",
-      "logSha256": "cc777efacfd6a5769880b13f8743d69f61c3bd215525b4afb475766f32f4df3f"
+      "compressedLogSha256": "744174fbefeb2d339899bb75aed418c09222bcd6407152f4e9594672fbe35203",
+      "logSha256": "f179415220fe9880459f9641659e9daaffdb5c2b80f0fcf42c6d8cf4126b1206"
     },
     {
       "name": "witness-NoRunningWitness",
@@ -955,8 +955,8 @@
       "configuration": "protocol-witness-NoRunningWitness.cfg",
       "configSha256": "4a2c5bdaf38b6000a12cd6eaab74d4ca27cea4986e9155483813125d918ae6a7",
       "compressedLog": "witness-NoRunningWitness.log.gz",
-      "compressedLogSha256": "b12ca2710439607c1142f72cc918c958df4fd1ad2c2903bb721f49e1094674f5",
-      "logSha256": "c76fbcbf3aadeeb883d04cd5b6a4e37490bf4836372889e34c1e75bf7a101670"
+      "compressedLogSha256": "6d31404211eae172edefb1e1e3f55cbfbc4e6abc0e778c26ef3124748edd7f41",
+      "logSha256": "cf96df16c08bed2aaeaf973bb33204444a0497cb004240a75a4ffcf77c932ebc"
     },
     {
       "name": "witness-NoReconcilingWitness",
@@ -990,8 +990,8 @@
       "configuration": "protocol-witness-NoReconcilingWitness.cfg",
       "configSha256": "01473acccbbd27892afb24e14b2c792588e553f3ece95127ded32aca1196afa7",
       "compressedLog": "witness-NoReconcilingWitness.log.gz",
-      "compressedLogSha256": "0811494ef3ee9848a4679b759d504f227600a108a02a2ca4ce596269f03984b8",
-      "logSha256": "d9c1f8be775a2715821b88cb849048922cd71f68bba35f24a33bbcd151045e4d"
+      "compressedLogSha256": "370e7a4e9e6e56297ca012d96398e169ed411a21d4446483eadad9d9936a62db",
+      "logSha256": "963fe939bf16845bb8509d85e9785393a693bad8ed81af1a81eac23cc8921f38"
     },
     {
       "name": "witness-NoCompensatingWitness",
@@ -1025,8 +1025,8 @@
       "configuration": "protocol-witness-NoCompensatingWitness.cfg",
       "configSha256": "b7d72706b58c4f96c250cbc2795702b5658e5ff847422db547f5656e0d8835b8",
       "compressedLog": "witness-NoCompensatingWitness.log.gz",
-      "compressedLogSha256": "921245ed8053a856e0e0ada1896a660beffca87619dab6e2531e02e91ed740b4",
-      "logSha256": "66006ba5e6c47b864bd027df00f8e10101b6b7daadb75ef33a5d518296b45d2b"
+      "compressedLogSha256": "d132bd4e0216562d0b6631e9b65e75cb98ab92ba84e60cbf95cac737aca03968",
+      "logSha256": "d5235fba9d6ca605dc2f981c621da97ff780a4ea6f9ec860a6f42e67960f4df2"
     },
     {
       "name": "witness-NoSucceededWitness",
@@ -1060,8 +1060,8 @@
       "configuration": "protocol-witness-NoSucceededWitness.cfg",
       "configSha256": "ed35c10b8e1e9f1e40f607c8eb229c834238a1834bdf6461dcfb02f1b5cf1fb1",
       "compressedLog": "witness-NoSucceededWitness.log.gz",
-      "compressedLogSha256": "ca4384259b095c921fd272e58772333a6def454f41363fac7d7348c9d6016a6b",
-      "logSha256": "9f91acc85c9b59bd59f0ac210dbfaa244fecec0b29eabd96e525edc3fc1bcab4"
+      "compressedLogSha256": "255b1a948ba86a4b344568030f01bf635ce5de218b9ca1c83a67baf0f9d86d0b",
+      "logSha256": "e6eb801c34b508dc69e23bf114c2ca37922f9a7aa830fba0fd9273514a04e8da"
     },
     {
       "name": "witness-NoCompensatedWitness",
@@ -1095,8 +1095,8 @@
       "configuration": "protocol-witness-NoCompensatedWitness.cfg",
       "configSha256": "4136344d85b2b9c52e118bd846bbb3714339db959650ae6e9eae75b5a4c6eae7",
       "compressedLog": "witness-NoCompensatedWitness.log.gz",
-      "compressedLogSha256": "0fe12988ef5bfa8253d1c3c56d3d2d7cb7665b451fa7e80177518b160b21e638",
-      "logSha256": "4dffd4cebf4cbdda6f6f1efbbe627722f4a115bdeb6baa8da0eebc6ac6c62544"
+      "compressedLogSha256": "1ad9f16a3e55fb361a9974b91c2b69905b22a508d45f1d4881963fad268609b0",
+      "logSha256": "f03eea09ce8fede205579f002f37b948eea9d48bd97ecf5df4fa10899a2df0bf"
     },
     {
       "name": "witness-NoCancelledWitness",
@@ -1130,8 +1130,8 @@
       "configuration": "protocol-witness-NoCancelledWitness.cfg",
       "configSha256": "1393f92613a599b0aba0baed2d11ceb117c1556f3d64a2b1b53ed65a62ebda46",
       "compressedLog": "witness-NoCancelledWitness.log.gz",
-      "compressedLogSha256": "ea153a43f92088ad20e6a3406decb121028a7c51edd21618d4e980ceea7917f3",
-      "logSha256": "6dd98c2b69d13aeb6e2e0e40131a0c9295ea26554f2470147755c09890d03476"
+      "compressedLogSha256": "3cec8f6cba7f3ed4f85340a20729c78c1c703c3481af58ef6b0431d6c6bb5f07",
+      "logSha256": "77ec07dff50fc00afd0043e413eef9c3e32778bce1079325767221fb90a9a648"
     },
     {
       "name": "witness-NoInterventionWitness",
@@ -1165,8 +1165,8 @@
       "configuration": "protocol-witness-NoInterventionWitness.cfg",
       "configSha256": "adceb4194fbecfddb21a9bd08bbf8dbd11a0eefabc5efcfffafb057f4d06f3a2",
       "compressedLog": "witness-NoInterventionWitness.log.gz",
-      "compressedLogSha256": "12c20f5203e425eacda5aeaa696383993cd8ca3a82aa16ebb7ec3fbf98cce6ce",
-      "logSha256": "22c2ad52321516aa7af9fcd36262b7af402dff300a5edd8f5465f9df57603adb"
+      "compressedLogSha256": "5724621ada111685aadc21c11bff594f6be07cc927ba3adc061a91a3212038fe",
+      "logSha256": "7e2a999be8d1c16d88a54d4a4608eb478a988b41ab72c3f6d6fc1f31a53b3728"
     },
     {
       "name": "witness-NoClosedWitness",
@@ -1200,8 +1200,8 @@
       "configuration": "protocol-witness-NoClosedWitness.cfg",
       "configSha256": "fb109fc40c708f4be6fa00ee187878582739bd3f376ee7be37a7c0c542c4c911",
       "compressedLog": "witness-NoClosedWitness.log.gz",
-      "compressedLogSha256": "13dc725a5bd66218cda03677a2b31c8f3106306b98c31d3da2510df2651cba04",
-      "logSha256": "14b5d8e6f3b5e7996010f6b660f57479688202fca1bbcfda8c78cc1b24f5ba65"
+      "compressedLogSha256": "727a12822bd8e4a1e2cce4adb83b7d849810845b76bab1e431901b1dd5ff0668",
+      "logSha256": "3a0bc1a22aabd1d4ce08b5f8290def947ecace4a69a56abb472854a86ddbade0"
     },
     {
       "name": "witness-NoNoncommitUnwindWitness",
@@ -1235,8 +1235,8 @@
       "configuration": "protocol-witness-NoNoncommitUnwindWitness.cfg",
       "configSha256": "ee229215efc98c7bd1e56a65c30825b93e5da200c0bd28680b757c3737abaf8e",
       "compressedLog": "witness-NoNoncommitUnwindWitness.log.gz",
-      "compressedLogSha256": "123d2221bf2509575cda31017566639edd171624f186e754a4dd06a335d33b65",
-      "logSha256": "59e714d8b850b04d24f226321fb4e01aeb9db8d1cb5e72e0e110e380cbbbfd43"
+      "compressedLogSha256": "e2c43c4d5f85c54ed9deb210deb69e3c52fc543e66006a1e0a51c0d9cf6d23e6",
+      "logSha256": "7769d22f6707c58aac3ecf44ef3055aa8dfa039a95b6d90735591a01d850de93"
     },
     {
       "name": "witness-NoUnknownInterventionWitness",
@@ -1270,8 +1270,8 @@
       "configuration": "protocol-witness-NoUnknownInterventionWitness.cfg",
       "configSha256": "08dcde5474ac1584cd43e5201554b716647b726e80d10484e541cf9ec22f4af0",
       "compressedLog": "witness-NoUnknownInterventionWitness.log.gz",
-      "compressedLogSha256": "503491aef23027b07a4d9a892b8b2ca1a8baca68bfcc5d4cd3d3f7e1f4d76942",
-      "logSha256": "f29e75913b4703f8d65fcf176f339799c8f90fdcbee4796eb4b4b3d516489c08"
+      "compressedLogSha256": "d9b4d333b19722e1ffc5373a9381a1a68b4997198385495bf92343d1e0868cd4",
+      "logSha256": "b4f015fb47c6b0fe3b2f492f7a183b54932facd5493f14e30a92abcff6b10307"
     },
     {
       "name": "witness-NoCrashRecoveryWitness",
@@ -1302,8 +1302,8 @@
       "configuration": "protocol-witness-NoCrashRecoveryWitness.cfg",
       "configSha256": "e0b1f007995fd141eb91b5b2db6900b882c6af3dd46fdc2034ccf33f820be923",
       "compressedLog": "witness-NoCrashRecoveryWitness.log.gz",
-      "compressedLogSha256": "b09d4b5d35f332a69073cc7e7cd6fd9d084f64f098f4de7cdcd3b1f28f5484af",
-      "logSha256": "f48c4dfd8cc5f4eeb39086c046850e0620bc789d56df0392d5c514606949b77f"
+      "compressedLogSha256": "9edcce9d0725860167f8424a964fd64d782301094db15898408ba664126bd713",
+      "logSha256": "e7d05b5f63a639378504b8d8bd0af30d8d03cfae8b5ecf3d33bfd0627c433a04"
     },
     {
       "name": "witness-NoResidualClosureWitness",
@@ -1337,8 +1337,8 @@
       "configuration": "protocol-witness-NoResidualClosureWitness.cfg",
       "configSha256": "42e3f4a1ec2014ed6cc1e2f6a04916aab2dc05c6e8f2a7904c2d99637731c6ef",
       "compressedLog": "witness-NoResidualClosureWitness.log.gz",
-      "compressedLogSha256": "613bd229073d3104dfefd2f2c40e959aa72f91c321c2ba36364bf7fcf2a48b46",
-      "logSha256": "c16b4b2bb98ceee09e5b17f26cfaa801bac67df108b3aa14b9dc80a6a8725bfa"
+      "compressedLogSha256": "ceb9c718f73ddffdbb44dc2e622c972ae23c3b05c579e2af5598b7914228ef5e",
+      "logSha256": "81e0b26cc199ddbb5dd63b1fdf4edc7b0e4c9fa8183314ce9f38fd583fa58b4a"
     },
     {
       "name": "witness-NoBarrierWitness",
@@ -1372,8 +1372,8 @@
       "configuration": "protocol-witness-NoBarrierWitness.cfg",
       "configSha256": "ca7671d2a4b2ad6ec84ec934a9317644c4d5702fbb389d7241e2f30dc9b2b439",
       "compressedLog": "witness-NoBarrierWitness.log.gz",
-      "compressedLogSha256": "07668e1aa3209202a31287362087c814f9cfea9d7f4ee9f89f29ac78b2c759aa",
-      "logSha256": "37e620e65908c1a20650f61fba32657188d0bb6f228e54abe1a2e39e25e2c610"
+      "compressedLogSha256": "0821e10d11109822a8ef1c21f7a94169444aaa24245c6616275323cb84cbb070",
+      "logSha256": "2633883425f2b33713490ec3b728a905f3a6280b4c9ced366d090d016ce76b5e"
     },
     {
       "name": "witness-NoLateFailedReplayWitness",
@@ -1407,8 +1407,8 @@
       "configuration": "protocol-witness-NoLateFailedReplayWitness.cfg",
       "configSha256": "cf438f0696ba8a8cfc6115ddcc631f1148f15bb2df542c29536d4af477b48954",
       "compressedLog": "witness-NoLateFailedReplayWitness.log.gz",
-      "compressedLogSha256": "96e4844985b73b1428f531eb9a6e41337d53621c0f3c00ca22059bcaf6227684",
-      "logSha256": "a3ed26982290b8c201248968dbf60cbe4d5c41b3901cb30a1d53de693f8e15d4"
+      "compressedLogSha256": "728871d685346aea4e1b5993ee9205bab95a9ace4e6f9b70ca10ac7fc97b60f0",
+      "logSha256": "ff5354d7718ff165af98cec3c57dd2320080c482565a9315e3b4305f0ee28341"
     },
     {
       "name": "witness-NoNoEffectWitness",
@@ -1442,8 +1442,8 @@
       "configuration": "protocol-witness-NoNoEffectWitness.cfg",
       "configSha256": "091e0e938b44046a26290e4ad423c93155a4ca62544174e3dcf0730d017118e3",
       "compressedLog": "witness-NoNoEffectWitness.log.gz",
-      "compressedLogSha256": "0f2de893fb337620957a3f4e548f5cbec5abde647912015885af346ffb6440be",
-      "logSha256": "a09b440224e4f0145b803fa415d686006b46915745875223fe865361185d0e0e"
+      "compressedLogSha256": "6511428107fb5353ada06f98babdc13124e2c309bb010bedd48869d5b0fa0f6d",
+      "logSha256": "c83d3745be7e6a988f9d07820a7a9f3df3bddb8024c994b37812f7d00b54ecf0"
     },
     {
       "name": "witness-NoCommittedPrefixRollbackRecovery",
@@ -1475,8 +1475,8 @@
       "configuration": "protocol-witness-NoCommittedPrefixRollbackRecovery.cfg",
       "configSha256": "7354e6d6c4ae621d9bae3c7c460e1d3b804e30f7960b900a18816bcd1934167f",
       "compressedLog": "witness-NoCommittedPrefixRollbackRecovery.log.gz",
-      "compressedLogSha256": "ffbf74af891dcb916b0a6e5f9f3d02eaf8d4baf6db7ad05b70122688de35402d",
-      "logSha256": "2465a42eb13f9c92271733d97f959bcf677e2103b41ce80e8b215d0fa5b053e1"
+      "compressedLogSha256": "82076b5c51a03f0e2d2be7828b401d4c36960700b74e1598ca447fdb25d56662",
+      "logSha256": "2a9e43836856b475d5e005e40217d870b11ce7b1fadd97975eec9ab904210706"
     },
     {
       "name": "witness-NoFailedCompensationClosure",
@@ -1508,8 +1508,8 @@
       "configuration": "protocol-witness-NoFailedCompensationClosure.cfg",
       "configSha256": "6958b17c27812ee7203b3f886caf6463a6638d93c50a3011b913a3ad1e6f8c62",
       "compressedLog": "witness-NoFailedCompensationClosure.log.gz",
-      "compressedLogSha256": "829b9f285f56da6964447709419cd4cc494637df8c138f8455bbcf01bcabb92c",
-      "logSha256": "547e9833b73d2dece2e026ee67530e91f6513f5711e5776bd4673408dff30843"
+      "compressedLogSha256": "3de242dfe44253b509610fe3d50bdcc2dbf6972c45688da78af39818cc919375",
+      "logSha256": "0b7ac7b4bfeb6fc93d53e85236f1073ca8dcd67a76234596d2e0697c3c5c2cbc"
     },
     {
       "name": "witness-NoCancelledCommittedPrefix",
@@ -1541,8 +1541,8 @@
       "configuration": "protocol-witness-NoCancelledCommittedPrefix.cfg",
       "configSha256": "1eaf9ebcffd754a9a2683841434d6b8c53fa1fc3565afebca254f3cf491ff18d",
       "compressedLog": "witness-NoCancelledCommittedPrefix.log.gz",
-      "compressedLogSha256": "98129aa20cece662554394b33b9070c1b9843412efe6eaf9c4265d0ad46fe498",
-      "logSha256": "1d62e81de7ea340e1d0c78999eacd51f29ebd3f9ec89a69f67f657653830aa04"
+      "compressedLogSha256": "561f57e5df6519be4817eb2d89c29467b976d3599ca74e4a373def4ae9491ed0",
+      "logSha256": "bb4cd853cfa5161131b3bb6145cb9e56a701873e1178ac88b233e4e54c304d9d"
     }
   ]
 }

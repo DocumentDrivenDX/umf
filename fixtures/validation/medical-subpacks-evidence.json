@@ -15,7 +15,7 @@
     "build": "bun run build",
     "regeneration": "bun scripts/build-medical-subpacks.ts --check",
     "browser": "bun scripts/domain-pack-browser.ts",
-    "tabular": "/Users/erik/Projects/tablespec/.venv/bin/python scripts/medical-subpacks-oracle.py --output fixtures/domain-packs",
+    "tabular": "/Users/user/Projects/tablespec/.venv/bin/python scripts/medical-subpacks-oracle.py --output fixtures/domain-packs",
     "dicom": "/tmp/umf-medical-oracle/bin/python scripts/medical-subpacks-oracle.py --dicom-only",
     "explorer": "bun docs/helix/05-deploy/microsite/build-explorer.ts; bun docs/helix/05-deploy/microsite/verify-explorer.ts"
   },

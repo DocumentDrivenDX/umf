@@ -18,7 +18,7 @@
   },
   "commands": [
     "bun scripts/core-ideals/nullability-avro-oracle.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/nullability-avro-browser.ts",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/nullability-avro-browser.ts",
     "bun run typecheck",
     "bun test tests/core-ideals/field-avro.test.ts tests/core-ideals/field-avro-projection.test.ts tests/core-ideals/record-avro.test.ts"
   ],
@@ -29,7 +29,7 @@
     "Broader acceptance and five-system Nullability delivery"
   ],
   "sha256": {
-    "/home/erik/Projects/umf/scripts/core-ideals/nullability-avro-native.py": "6055dadb97361ece8678ccd89ae9c1b1aaa706e8357af0cf083b2d6872e804d6",
+    "/home/user/Projects/umf/scripts/core-ideals/nullability-avro-native.py": "6055dadb97361ece8678ccd89ae9c1b1aaa706e8357af0cf083b2d6872e804d6",
     "dist/umf.js": "58f3b9bd0ecdce45ffa54f594c4f2344aedecbb53b12a9e9ade77bd3f32b4d13",
     "fixtures/avro/nullability-cases.json": "d65a4b76f7d0cfb9bf993ea9b1e597d954c78a4e00fc185c75a0e3ea1ce239ca",
     "fixtures/validation/nullability-avro-browser.json": "9813020059e88afcfa43d1dd5673c4960f519b7a14917fafa4efbbeb716b4ec2",

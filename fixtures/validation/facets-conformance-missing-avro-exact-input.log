@@ -55,7 +55,7 @@ AssertionError: avro: missing float narrowing counterexample
    operator: "==",
        code: "ERR_ASSERTION"
 
-      at verifyFacetRoundTrips (/home/erik/Projects/umf/scripts/core-ideals/facets-roundtrips.ts:153:10)
+      at verifyFacetRoundTrips (/home/user/Projects/umf/scripts/core-ideals/facets-roundtrips.ts:153:10)
       at unknown:1:1
       at processTicksAndRejections (native:7:39)
 (fail) all five facet bindings preserve authored ideals, native refinements and explicit losses [836000.41ms]

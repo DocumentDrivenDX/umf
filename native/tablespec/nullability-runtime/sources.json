@@ -1,5 +1,5 @@
 {
-  "sourceRoot": "/home/erik/Projects/tablespec",
+  "sourceRoot": "/home/user/Projects/tablespec",
   "commit": "647e8e566ad78b864282ec65c0b0b2237aa63084",
   "scope": "Pinned TableSpec availability expectation generator and direct format helper dependency; execution evidence is separately qualified",
   "files": [

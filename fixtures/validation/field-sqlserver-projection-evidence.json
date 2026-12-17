@@ -6,7 +6,7 @@
     "bun run build",
     "bun run test:schemas",
     "bun scripts/core-ideals/field-sqlserver-projection-oracle.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/field-sqlserver-projection-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/field-sqlserver-projection-browser.ts"
   ],
   "results": {
     "tests": 2,

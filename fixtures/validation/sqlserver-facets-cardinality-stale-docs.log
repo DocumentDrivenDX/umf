@@ -21,9 +21,9 @@ AssertionError: cardinality-core-acceptance-evidence: stale docs/helix/README.md
    operator: "strictEqual",
        code: "ERR_ASSERTION"
 
-      at verify (/home/erik/Projects/umf/scripts/core-ideals/cardinality-conformance.ts:31:59)
-      at verifyCardinalityEvidence (/home/erik/Projects/umf/scripts/core-ideals/cardinality-conformance.ts:57:73)
-      at /home/erik/Projects/umf/tests/core-ideals/cardinality-conformance.test.ts:9:12
+      at verify (/home/user/Projects/umf/scripts/core-ideals/cardinality-conformance.ts:31:59)
+      at verifyCardinalityEvidence (/home/user/Projects/umf/scripts/core-ideals/cardinality-conformance.ts:57:73)
+      at /home/user/Projects/umf/tests/core-ideals/cardinality-conformance.test.ts:9:12
       at processTicksAndRejections (native:7:39)
 (fail) Cardinality evidence gate rejects stale, missing, unsafe and failed proof [108.15ms]
 

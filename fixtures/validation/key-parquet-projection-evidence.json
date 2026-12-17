@@ -38,7 +38,7 @@
     "bun run typecheck",
     "bun run build",
     "bun scripts/core-ideals/key-parquet-oracle.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/key-parquet-projection-browser.ts",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/key-parquet-projection-browser.ts",
     "bun run test:schemas"
   ],
   "schemas": 306,

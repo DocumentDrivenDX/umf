@@ -352,7 +352,7 @@
   "exitCode": 0,
   "log": "fixtures/validation/relationship-refresh/regression.log",
   "logSha256": "1f9593765cbcc7ac3668ad9390e6a346fb44a20035bc2d6106f84a37f7e86b80",
-  "refreshSha256": "b8e6176f7cf58073dda7cc8984bebeecd64b128e6999c220f21e4280d7c09032",
+  "refreshSha256": "02f7bb8746e8ff3f5f60722f47c4e8230bad368d3910f61a0667cb66b8c1e351",
   "coreTaskAccepted": false,
   "testInputs": "fixtures/validation/relationship-refresh/regression-inputs.json",
   "testInputsSha256": "4af73e3e2cb72201899ad28ec5925f6c6fa06637a9ac5450c42c0c8dcd6f282b",

@@ -34,7 +34,7 @@ commands += [['bun',p] for p in ['scripts/core-key-browser.ts','scripts/core-key
 for cmd in commands:
  if cmd[0]=='bun' and len(cmd)==2: assert Path(cmd[1]).is_file(),cmd
 (root/'commands.json').write_text(json.dumps(commands,indent=2)+'\n')
-env=dict(os.environ,UMF_CHROMIUM_PATH='/home/erik/.local/bin/chromium',JAVA_HOME='/home/erik/.local/share/mise/installs/java/openjdk-21.0.2')
+env=dict(os.environ,UMF_CHROMIUM_PATH='/home/user/.local/bin/chromium',JAVA_HOME='/home/user/.local/share/mise/installs/java/openjdk-21.0.2')
 runs=[]
 for index,command in enumerate(commands):
  print('START',index+1,'/',len(commands),' '.join(command),flush=True)

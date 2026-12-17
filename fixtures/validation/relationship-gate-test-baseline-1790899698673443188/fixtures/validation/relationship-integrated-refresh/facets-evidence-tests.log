@@ -17,8 +17,8 @@ AssertionError: fixtures/validation/tablespec-facets-acceptance-evidence.json: s
    operator: "==",
        code: "ERR_ASSERTION"
 
-      at verifyFacetEvidence (/home/erik/Projects/umf/scripts/core-ideals/facets-evidence.ts:129:11)
-      at /home/erik/Projects/umf/tests/core-ideals/facets-evidence.test.ts:58:9
+      at verifyFacetEvidence (/home/user/Projects/umf/scripts/core-ideals/facets-evidence.ts:129:11)
+      at /home/user/Projects/umf/tests/core-ideals/facets-evidence.test.ts:58:9
       at processTicksAndRejections (native:7:39)
 (fail) facet evidence validates exact historical-to-current revalidation and rejects unused or forged entries [300.07ms]
 

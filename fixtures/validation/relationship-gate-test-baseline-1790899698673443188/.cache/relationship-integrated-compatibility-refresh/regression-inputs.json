@@ -62,7 +62,7 @@
   "tests/core-ideals/facets-avro-type.test.ts": "279f845d6545da325b55cff80bab7407db3579b05c9a80cb51e0009446dbcaf4",
   "tests/core-ideals/facets-avro.test.ts": "e74a235b3018f8df33b1088ad31a247f94c133627895b070c3ab1de0b3385426",
   "tests/core-ideals/facets-conformance.test.ts": "db9bfedd836aac9ffee9a851185da361d0ff10e9af0fd8d7e63decd09200fb3c",
-  "tests/core-ideals/facets-evidence.test.ts": "7e98c7d008386bbbd94cf88d710bd1f14659ed4673e202139425b23e4f726d6e",
+  "tests/core-ideals/facets-evidence.test.ts": "763c010a6421a18736e47c530bc7ab0c1b575f49ab9fda13e1cb851f931e7f8f",
   "tests/core-ideals/facets-parquet-projection.test.ts": "9cec03369e6c0ec9439ae4091f33351b61aca20b90d2a5dd6c79e265480c94cf",
   "tests/core-ideals/facets-parquet.test.ts": "f0a114a29a5f8698c8d89f3fd06a833f09476bd0c3baa69f1b0c4d4bd39f5f3c",
   "tests/core-ideals/facets-postgresql-catalog.test.ts": "2d010eca3bf6489294a218276912c6ede4080642799f46c61c72112af6f14c63",

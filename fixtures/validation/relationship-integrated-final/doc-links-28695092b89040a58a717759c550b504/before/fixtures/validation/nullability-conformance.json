@@ -31,27 +31,27 @@
     "records": [
       {
         "path": "fixtures/validation/nullability-core-acceptance-evidence.json",
-        "sha256": "6c645b5caa8d6c59f13eeadb2ab1bc6a68ce20da9fa2628895ac6e4c1b5f0800"
+        "sha256": "7655fed6391f4a73eed444b2ade7bbccd9f67556a32ea819ee84ecff576b3c97"
       },
       {
         "path": "fixtures/validation/tablespec-nullability-acceptance-evidence.json",
-        "sha256": "a3cf036d569098b46432375e3ed61bd8743334a6f754051700fadba75d47ae00"
+        "sha256": "19a0e7e1dceee48619df79746953c2aa7f4d4f87320368972a744740d0bab8ca"
       },
       {
         "path": "fixtures/validation/postgresql-nullability-acceptance-evidence.json",
-        "sha256": "2386e9416ad67fd897f6ae2ac34974e839407c4a90d0c84badd9d2f0d1de0478"
+        "sha256": "209adb324bbc27d4f477a77b12b0cf5cf4556357f9b609dd5da853fe2b3665aa"
       },
       {
         "path": "fixtures/validation/sqlserver-nullability-acceptance-evidence.json",
-        "sha256": "e4bd07e3f69a5a1981e427bc101c831f8802d4975d01a55c881a8500cefed06a"
+        "sha256": "18feb85703c2c6db0ba54ddd7f9d4ca595b0d201ac5147977026f8b539580e5c"
       },
       {
         "path": "fixtures/validation/avro-nullability-acceptance-evidence.json",
-        "sha256": "71a909939112526bbe5c4ae014f39ad3da710e1949e8a7880b04aebe71ab900a"
+        "sha256": "016c8d3f775a6a6fe39aa5053ef2867ac2ee52f1e5009cdba0d0af1623910950"
       },
       {
         "path": "fixtures/validation/parquet-nullability-acceptance-evidence.json",
-        "sha256": "904527e6038cb12b8df59e12dabbfdfc28d48db97627a164a5ae6e37d69a45c6"
+        "sha256": "dd1ae8a15a9711e0a58b6cb74f15ef0f4ca7465250e5db1c446d0d1506c77f79"
       }
     ],
     "fingerprints": 8688,
@@ -118,7 +118,7 @@
   "testOnlyQualification": {
     "ledger": "fixtures/validation/relationship-gate-test-only-qualification.json",
     "baselinePath": "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/nullability-conformance.json",
-    "baselineSha256": "ad4bc687e54ef02bc0119da4e025c65c93787f2a3d734949d31be8bd41ddb274",
+    "baselineSha256": "01b267e95bad348b6436829e9195a45dbf83ffc3b519bef172b76f2aed425fe9",
     "scope": "Evidence hash closure only; semantic results and original execution logs retained"
   }
 }

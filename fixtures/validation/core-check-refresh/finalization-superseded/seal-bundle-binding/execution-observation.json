@@ -30,7 +30,7 @@
       "log": "/private/tmp/umf-integrated-qualification-5c0b99e5-native.log",
       "logSha256": "f7d60c5f272deb3b996b0af891aeea247975cf89a45fad35f2d5b72447ae6a19",
       "generatedReports": {
-        "fixtures/validation/core-check-refresh/native-browser.json": "1c1836404c560ca0557d661df3bac92e3705c16a76f3e17d7533ab64b06b2249"
+        "fixtures/validation/core-check-refresh/native-browser.json": "154da1fa387818f581eb453126b35b4abff55b3b970dbb4d0145aef311757135"
       }
     },
     {
@@ -122,7 +122,7 @@
       "log": "/private/tmp/umf-integrated-qualification-5c0b99e5-publish.log",
       "logSha256": "40c4b18bc11e6c658df23be5c1b970911b82274a64ae2e5d7783d36da0a2dcd4",
       "generatedReports": {
-        "fixtures/validation/core-check-refresh/publication.json": "a040e92230c01d02ad104f4cb56f47006fe6b385f2efc2adcafc9f58859b0318"
+        "fixtures/validation/core-check-refresh/publication.json": "c9093c9b7a6622fcd2e05373b74994d30e4a575d4ceeeb5b5719ddd1e9091a9b"
       }
     },
     {
@@ -183,7 +183,7 @@
       "log": "/private/tmp/umf-integrated-qualification-5c0b99e5-seal.log",
       "logSha256": "5e87837b6a077f82067c63e34186c8915d45fcf87632c150a8afed1032302453",
       "generatedReports": {
-        "fixtures/validation/core-check-refresh/final-seal.json": "f70c37a37f076858640cb74e9d8b466a683b0054c8cdd14702255149f1c8b020"
+        "fixtures/validation/core-check-refresh/final-seal.json": "5f7a58006e162044150916bf1d3192461f1fbd8baf4fd2c2d9e894cb9e4eb965"
       }
     },
     {

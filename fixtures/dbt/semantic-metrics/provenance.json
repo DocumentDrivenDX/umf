@@ -1,16 +1,16 @@
 {
   "command": [
-    "/home/erik/Projects/umf/.cache/dbt-venv/bin/dbt",
+    "/home/user/Projects/umf/.cache/dbt-venv/bin/dbt",
     "parse",
     "--no-partial-parse",
     "--project-dir",
-    "/home/erik/Projects/umf/native/dbt/metrics-project",
+    "/home/user/Projects/umf/native/dbt/metrics-project",
     "--profiles-dir",
-    "/home/erik/Projects/umf/native/dbt/metrics-project",
+    "/home/user/Projects/umf/native/dbt/metrics-project",
     "--target-path",
-    "/home/erik/Projects/umf/.cache/dbt-semantic-metrics-target",
+    "/home/user/Projects/umf/.cache/dbt-semantic-metrics-target",
     "--log-path",
-    "/home/erik/Projects/umf/.cache/dbt-semantic-metrics-logs"
+    "/home/user/Projects/umf/.cache/dbt-semantic-metrics-logs"
   ],
   "exitCode": 0,
   "scope": "Native dbt parse of synthetic project; no SQL or MetricFlow execution",
@@ -45,7 +45,7 @@
     },
     {
       "path": "fixtures/dbt/semantic-metrics/command.log",
-      "sha256": "6c5218476da6105388c0903533026627ab5dd96a82f54a9e5e869c2d3d9b9df3"
+      "sha256": "fd2ee4b6936aa70f84ce227a1472c53e7ed87c4b89bb1bf067b207df975ef9fb"
     },
     {
       "path": "native/dbt/oracle-requirements.txt",

@@ -28,7 +28,7 @@
     "bun run typecheck",
     "bun run test:schemas",
     "bun run build",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-nullability-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-nullability-browser.ts"
   ],
   "remaining": [
     "Explicit typed nullability authoring/inspection and operation schemas",
@@ -56,6 +56,6 @@
     "tests/core/field-ideals.test.ts": "dbd1e908609e1dcd2fc171ff93c35425e0ba65625ae571c9829e62fffbab7216",
     "fixtures/validation/core-nullability-browser.json": "383a38b97eb3012fb1a169aa9fe50286004229291e8140366d3219aebafc3596",
     "fixtures/validation/core-nullability-tests.log": "7257eb2bc76292d27755be8767866f01f17ec8a413d70fe7c75dbba2a08c7539",
-    "fixtures/validation/core-nullability-prior-field-gate.log": "6a48d3abf44175a4082a284a48a30fa75d91428179839d052319ae54c02f887b"
+    "fixtures/validation/core-nullability-prior-field-gate.log": "181c581f073b9e87e5a543fbdbabb637ba0df708ec45abd5d958c0e4369b2ab6"
   }
 }

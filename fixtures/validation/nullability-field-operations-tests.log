@@ -266,8 +266,8 @@ AssertionError: field-core-acceptance-evidence: stale src/index.ts
    operator: "strictEqual",
        code: "ERR_ASSERTION"
 
-      at verifyFieldEvidence (/home/erik/Projects/umf/scripts/core-ideals/field-conformance.ts:42:11)
-      at /home/erik/Projects/umf/tests/core-ideals/field-conformance.test.ts:12:6
+      at verifyFieldEvidence (/home/user/Projects/umf/scripts/core-ideals/field-conformance.ts:42:11)
+      at /home/user/Projects/umf/tests/core-ideals/field-conformance.test.ts:12:6
       at processTicksAndRejections (native:7:39)
 (fail) current native/browser evidence fingerprints pass; changed inputs and missing evidence fail [66.30ms]
 (pass) group names and opaque scalar-like metadata do not assert records; legacy collisions remain recoverable [3.32ms]

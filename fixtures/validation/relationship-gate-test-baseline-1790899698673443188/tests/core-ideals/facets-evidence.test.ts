@@ -7,7 +7,7 @@ test('facet evidence requires all five accepted bindings without granting ideal 
  const result = await verifyFacetEvidence(path=>{requested.push(path);return read(path);});
  expect(result.systems).toEqual([...facetSystems]); expect(result.records).toHaveLength(6);
  expect(result.fingerprints).toBeGreaterThan(0); expect(result.idealAdmitted).toBe(false); expect(result.nativeEquivalence).toBe(false);
- expect(requested.every(path=>!path.startsWith('/home/erik/Projects/umf/'))).toBe(true);
+ expect(requested.every(path=>!path.startsWith('/home/user/Projects/umf/'))).toBe(true);
  const replay=await Bun.file('fixtures/validation/facets-worktree-revalidation.json').json();
  expect(result.revalidated).toHaveLength(Object.keys(replay.changes).length);
  expect(Object.values(replay.driftGroups).flat().sort()).toEqual(Object.keys(replay.changes).sort());
@@ -25,7 +25,7 @@ test('facet evidence refuses missing, stale, failed, unsafe and incompatible pro
   ['facets-tablespec-browser', r => r.externalRequests = ['https://example.invalid'], 'external browser requests'],
   ['facets-parquet-browser', r => r.sha256['../../outside'] = '0'.repeat(64), 'unsafe evidence path'],
   ['facets-parquet-browser', r => r.sha256['/etc/passwd'] = '0'.repeat(64), 'unsafe evidence path'],
-  ['facets-parquet-browser', r => r.sha256['/home/erik/Projects/umf/../../outside'] = '0'.repeat(64), 'unsafe evidence path'],
+  ['facets-parquet-browser', r => r.sha256['/home/user/Projects/umf/../../outside'] = '0'.repeat(64), 'unsafe evidence path'],
  ];
  for (const [name, change, message] of cases) {
   const path = `fixtures/validation/${name}.json`;

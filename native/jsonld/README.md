@@ -33,11 +33,11 @@ bun scripts/jsonld-from-rdf.ts
 bun scripts/jsonld-from-rdf-authored.ts
 .cache/jsonld-venv/bin/python scripts/jsonld-from-rdf-authored-oracle.py
 bun test tests/jsonld
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/jsonld-browser.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/jsonld-flatten-browser.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/jsonld-compaction-browser.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/jsonld-framing-browser.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/jsonld-from-rdf-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/jsonld-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/jsonld-flatten-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/jsonld-compaction-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/jsonld-framing-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/jsonld-from-rdf-browser.ts
 ```
 
 The source collector verifies w3c/json-ld-api commit ffdb326121ea89b7b8280e76a5caea923834bcef,
@@ -221,7 +221,7 @@ Reproduce AC13 with `bun scripts/jsonld-schema.ts`, `bun scripts/jsonld-to-rdf.t
 `.cache/jsonld-venv/bin/python scripts/jsonld-to-rdf-oracle.py`,
 `.cache/rdf-venv/bin/python scripts/jsonld-to-rdf-rdf-oracle.py`,
 `bun scripts/jsonld-to-rdf-authored.ts`, and `bun test tests/jsonld/to-rdf.test.ts`.
-Run `UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/jsonld-to-rdf-browser.ts`
+Run `UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/jsonld-to-rdf-browser.ts`
 for the browser matrix (or omit the override when Playwright's Chromium is installed).
 The existing pinned JSON-LD and RDF oracle environments are development-only dependencies.
 

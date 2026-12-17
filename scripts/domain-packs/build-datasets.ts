@@ -2,7 +2,7 @@
 /** Host orchestration of the existing TableSpec consumer; no UMF data runtime. */
 import {domains} from './catalog';
 import {resolve} from 'node:path';
-const python=process.env.TABLESPEC_PYTHON??'/Users/erik/Projects/tablespec/.venv/bin/python';
+const python=process.env.TABLESPEC_PYTHON??'/Users/user/Projects/tablespec/.venv/bin/python';
 for(const id of [...domains.map(d=>d.id),'legal','medical']){
  const pack=resolve('spec/domain-packs/'+id+'/pack.json'),output=resolve('fixtures/domain-packs/'+id+'-1.0.0.zip');
  const args=id==='legal'?['export','--umf',resolve('spec/domain-packs/legal/umf'),'--domain','legal','--domain-pack',pack,'--scale','small','--output',output]:id==='medical'?['ingest','--pack',pack,'--output',output]:['replay','--domain-pack',pack,'--scale','small','--seed','42','--output',output];

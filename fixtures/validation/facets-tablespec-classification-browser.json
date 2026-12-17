@@ -14,7 +14,7 @@
     "scripts/core-ideals/facets-tablespec-classification-browser.ts": "d7c65a8b34887c1bf028de666083281223da5d10c106c9a8815d2f2a7dad0cc5",
     "scripts/core-ideals/facets-tablespec-cases.ts": "83bec4481d9ed047461da151c80e474233c3c77525449cd2dccde3d5c4b33f26",
     "fixtures/validation/facets-tablespec-classification.json": "0ef5c6aef6e357cf255d2104f7cf016e35b2bb9a2718c19bdd0fbc9820cd0014",
-    "fixtures/validation/facets-tablespec-classification-native.json": "30c1d7f13ecf0e3c09c485ef736e7a6be931cd8817e8345f8e7638040ab2d1d6",
+    "fixtures/validation/facets-tablespec-classification-native.json": "7105c27456cf68a1180999c9be5259eb8cadf3053510915c0eec110ca444a6aa",
     "dist/umf.js": "dd4b9dbf646fd9c14180928c91d149d30f66b2b3114272925db58b9d4499b29b",
     "src/core-ideals/facets-tablespec.ts": "85788db939b162e3ca3af3d7aa06919afb4f428218d906e38ecde96033462f5d",
     "src/model/facets.ts": "3ec3b7fa1a08b01212ec87a2911659e252c2e74c091df75b07a7d9d9988bc77b",

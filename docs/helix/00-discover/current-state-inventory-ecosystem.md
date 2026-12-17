@@ -18,7 +18,7 @@ ddx:
 - Surveyed: 2026-10-04; source and existing evidence inspection only.
 - Excluded: fresh execution, exhaustive implementation audit, production
   environments, real datasets, performance qualification and external research.
-- Owner: project owner Erik; component maintainers own their native contracts.
+- Owner: project owner; component maintainers own their native contracts.
 
 Repository documents and checked-in tests attest scoped behavior; this survey
 does not refresh their test results. Root READMEs and AGENTS.md contain historical
@@ -70,14 +70,14 @@ These counts grade capabilities, not total code completeness or test coverage.
 
 | ID | Question | Blocks | Owner |
 | --- | --- | --- | --- |
-| Q1 | Which external source and synthetic relationship model anchor the first proof? | Native source contract and corpus | Erik |
-| Q2 | How are source keys reconciled into node and association identities, including parallel edges? | Imports and result comparison | Erik with graph maintainers |
-| Q3 | What does immutable Ashlar publication guarantee for updates, deletion, revision visibility and retention? | Publication/read consistency | Erik with Ashlar maintainer |
+| Q1 | Which external source and synthetic relationship model anchor the first proof? | Native source contract and corpus | Project owner |
+| Q2 | How are source keys reconciled into node and association identities, including parallel edges? | Imports and result comparison | Project owner with graph maintainers |
+| Q3 | What does immutable Ashlar publication guarantee for updates, deletion, revision visibility and retention? | Publication/read consistency | Project owner with Ashlar maintainer |
 | Q4 | Which query subset, multiplicity and null/absence rules are common across targets? | Portable query contract | UMF and consumer maintainers |
 | Q5 | Which TableSpec version, UMF revision/vocabularies, PostgreSQL version and Databricks runtime/Delta profile are supported? | Reproducible native evidence | Component maintainers |
 | Q6 | Where does the portable query compiler live, and how do Python TableSpec and TypeScript UMF exchange retained receipts? | Packaging and executable integration | Component maintainers |
-| Q7 | Does the owner want the same query executed separately per backend, or eventual cross-backend federation? | Query scope | Erik |
-| Q8 | What versioned semantic subset, public API and conformance evidence constitute UMF finalization for the native TableSpec port? | First integration milestone | Erik with UMF/TableSpec maintainers |
+| Q7 | Does the owner want the same query executed separately per backend, or eventual cross-backend federation? | Query scope | Project owner |
+| Q8 | What versioned semantic subset, public API and conformance evidence constitute UMF finalization for the native TableSpec port? | First integration milestone | Project owner with UMF/TableSpec maintainers |
 
 The [owner direction](vision-input.md#owner-direction-shared-schema-ingestion-and-backend-queries)
 contains the requested future workflow and a proposed first proof, separate from

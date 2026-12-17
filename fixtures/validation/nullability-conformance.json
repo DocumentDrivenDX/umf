@@ -34,27 +34,27 @@
     "records": [
       {
         "path": "fixtures/validation/nullability-core-acceptance-evidence.json",
-        "sha256": "c59e50cf34879e09a8f1ad036248dfd46cfc869c8823921cb2ca81fa8f166b08"
+        "sha256": "a3f33bd998905c96e159c8875249c16f2d1cf87e135e6680453d457c5ae6dd17"
       },
       {
         "path": "fixtures/validation/tablespec-nullability-acceptance-evidence.json",
-        "sha256": "071d465417e72adbf7ccd3e94dc23148ce3d910d4f6189c5f744fbfe5b157a9c"
+        "sha256": "1eae5531b22085120afbc5a0d0117c969b0a01008c78db70338d4241e92ac2a3"
       },
       {
         "path": "fixtures/validation/postgresql-nullability-acceptance-evidence.json",
-        "sha256": "c213722a0d416033493d77af9b6ab832079613720e4d53ef483ab773c7f4b3f3"
+        "sha256": "8c948dc005c7e4b3d133f9cc2e46746e057bc4a26b9527f0ae0aa90fec030194"
       },
       {
         "path": "fixtures/validation/sqlserver-nullability-acceptance-evidence.json",
-        "sha256": "805d09dd96d2197a9e542d167ba7420a78f81ca4503daaaffc31a91313fe0b44"
+        "sha256": "8c4cf6c8afcf8b837fb836479b97daf97e44d2f17f56b3a6b89d3b6336665db4"
       },
       {
         "path": "fixtures/validation/avro-nullability-acceptance-evidence.json",
-        "sha256": "e138bb3fbcb39df61bae0a3264165f32c8ab57efd46b639f7f80ac64d86763c7"
+        "sha256": "228b69b839df1a7ca22d5630947b9a528f042ef4b940f3b4987bc60caaaeff65"
       },
       {
         "path": "fixtures/validation/parquet-nullability-acceptance-evidence.json",
-        "sha256": "6907f3e9edf3fc8c31100773001f8039b231d81fc4cb8c49f5b33161f8a2e9de"
+        "sha256": "d97f370600f28f31b1c607252fb2fe7c7eaf096f436357d99cc1754070385927"
       }
     ],
     "fingerprints": 8782,
@@ -65,7 +65,7 @@
       "avro",
       "parquet"
     ],
-    "refreshSha256": "d46c79de284db51283fb4ccaef08adad2aaabd8be7c09990040654de6f23a9de",
+    "refreshSha256": "50e2f8659917938536a260df2a2db6111655d851008698045962c24dff81d500",
     "historicalQualification": "PARTIALLY_REVALIDATED",
     "currentCoreQualification": "UNQUALIFIED",
     "unqualified": [

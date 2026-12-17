@@ -59,7 +59,7 @@
     "bun run typecheck",
     "bun run test:schemas",
     "bun run build",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/key-sqlserver-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/key-sqlserver-browser.ts"
   ],
   "limitations": [
     "Capture correlation is structural consistency, not authentication or proof of deployed state.",

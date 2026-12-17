@@ -325,7 +325,7 @@ decode/re-encode one binary value exactly; full temporal ranges remain unverifie
 
 Reproduce with `bun test tests/avro/temporal-metadata.test.ts`,
 `.venv/bin/python scripts/avro-temporal-metadata-oracle.py`, and
-`UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/avro-metadata-browser.ts`.
+`UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/avro-metadata-browser.ts`.
 The native report fingerprints its generated input fixture. These checks implement
 the exact logical-name/carrier distinction in the linked Avro 1.12 specification;
 they do not promote temporal units or timezone semantics into core.

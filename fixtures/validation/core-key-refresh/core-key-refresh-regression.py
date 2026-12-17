@@ -12,7 +12,7 @@ files=sorted(str(p) for p in Path('tests').rglob('*.test.ts') if str(p) not in s
 command=['bun','test']+['./'+p for p in files]
 (root/'regression-command.json').write_text(json.dumps({'argv':command,'separatelyRequired':sorted(separate),'scope':'All repository test files except evidence/conformance gates, which require refreshed acceptance records and remain mandatory'},indent=2)+'\n')
 print('START regression',len(files),'files',flush=True)
-env=dict(os.environ,UMF_CHROMIUM_PATH='/home/erik/.local/bin/chromium',JAVA_HOME='/home/erik/.local/share/mise/installs/java/openjdk-21.0.2')
+env=dict(os.environ,UMF_CHROMIUM_PATH='/home/user/.local/bin/chromium',JAVA_HOME='/home/user/.local/share/mise/installs/java/openjdk-21.0.2')
 with (root/'regression.log').open('w') as out: r=subprocess.run(command,env=env,stdout=out,stderr=subprocess.STDOUT)
 log=(root/'regression.log').read_text()
 result={'command':command,'exitCode':r.returncode,'log':str(root/'regression.log'),'separatelyRequired':sorted(separate)}

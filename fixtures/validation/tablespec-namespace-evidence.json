@@ -4,7 +4,7 @@
     "bun test tests/core-ideals/field-tablespec-projection.test.ts tests/core-ideals/record-tablespec-projection.test.ts",
     "bun run typecheck",
     "bun run build",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/field-tablespec-projection-browser.ts",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/field-tablespec-projection-browser.ts",
     ".venv/bin/python scripts/core-ideals/field-tablespec-projection-oracle.py"
   ],
   "results": {

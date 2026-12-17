@@ -56,7 +56,7 @@
       "exitCode": 0
     },
     {
-      "command": "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-facet-browser.ts",
+      "command": "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-facet-browser.ts",
       "exitCode": 0
     },
     {

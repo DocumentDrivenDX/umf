@@ -33,8 +33,8 @@
     "bun run test:schemas",
     "bun run build",
     "bun scripts/core-ideals/cardinality-tablespec-projection-corpus.ts",
-    "JAVA_HOME=/home/erik/.local/share/mise/installs/java/openjdk-21.0.2 /home/erik/Projects/tablespec/.venv/bin/python scripts/core-ideals/cardinality-tablespec-projection-oracle.py",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/cardinality-tablespec-projection-browser.ts"
+    "JAVA_HOME=/home/user/.local/share/mise/installs/java/openjdk-21.0.2 /home/user/Projects/tablespec/.venv/bin/python scripts/core-ideals/cardinality-tablespec-projection-oracle.py",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/cardinality-tablespec-projection-browser.ts"
   ],
   "regressionCommand": [
     "bun",

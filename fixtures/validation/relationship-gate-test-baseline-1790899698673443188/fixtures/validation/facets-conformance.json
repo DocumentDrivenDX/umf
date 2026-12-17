@@ -21,32 +21,32 @@
     "records": [
       {
         "path": "fixtures/validation/facet-core-acceptance-evidence.json",
-        "sha256": "835f386da36302d12009bc46134bc17d35514a4d847e4c6c4bcf38e4fe4d936b"
+        "sha256": "14bb199ac530697efec52c1ff3b7a098d4536389888f49d88c6e5dc114961e78"
       },
       {
         "path": "fixtures/validation/tablespec-facets-acceptance-evidence.json",
-        "sha256": "20c1969fe1095923419612cc1673870c401e5e983986b7e5a213f02dd77813e4"
+        "sha256": "103969edfa576b82a2c5fb6347f974590278694e60b1493a8e198eafea44558a"
       },
       {
         "path": "fixtures/validation/postgresql-facets-acceptance-evidence.json",
-        "sha256": "067b7ca1d73ddad9cda574e6cd410ee3b606fbef514ff16ae748bbcdb5505246"
+        "sha256": "d4c9d5ee8998471aa1e3fdf621cef9b80ab6dfc13a015bbb2048af14e3c92ab8"
       },
       {
         "path": "fixtures/validation/sqlserver-facets-acceptance-evidence.json",
-        "sha256": "698aaaa216a2885dc9e0786f9364c01013edb334821c4b5798ffbe3581a3fb46"
+        "sha256": "df12f642775d8f33c175006a69e3a5227d6e51673a6438ee653c311d77fa3e2d"
       },
       {
         "path": "fixtures/validation/avro-facets-acceptance-evidence.json",
-        "sha256": "101035784c4789889918821e73c7a8b919e547b98cae6bedf2c2196e22f081c2"
+        "sha256": "ef39851ef0fe28bdbcdf7323dea08cf212048c2f7f7ea2819545e06e6eeee135"
       },
       {
         "path": "fixtures/validation/parquet-facets-acceptance-evidence.json",
-        "sha256": "7a8dc4c08d491ed289a212c299666d34185753546f327bb6f39b05e9284ac1cb"
+        "sha256": "f308e58633d568cd15e4f538362041cc1ee64463add96bfc4e98f57955a80f74"
       }
     ],
     "fingerprints": 20007,
     "revalidated": [],
-    "refreshSha256": "66984090da89b354652b533e050119fb3faf1d4e7334302a0371af47693dbe7a",
+    "refreshSha256": "32921759ed654d079c9f9132852cfbed9f153b4ac783daedd7d75136d3143da4",
     "idealAdmitted": false,
     "nativeEquivalence": false
   },
@@ -148,7 +148,7 @@
     "scripts/core-ideals/facets-evidence.ts": "6fd3dda475ea08e27bfe68500770193d5280d3d888c5ca63f5226a7af35db189",
     "scripts/core-ideals/facets-roundtrips.ts": "2222a522c8aa08f59aabcb5dee2821dead2bb718f8ea1cdd9daa78ac7e435216",
     "tests/core-ideals/facets-conformance.test.ts": "db9bfedd836aac9ffee9a851185da361d0ff10e9af0fd8d7e63decd09200fb3c",
-    "tests/core-ideals/facets-evidence.test.ts": "7e98c7d008386bbbd94cf88d710bd1f14659ed4673e202139425b23e4f726d6e",
+    "tests/core-ideals/facets-evidence.test.ts": "763c010a6421a18736e47c530bc7ab0c1b575f49ab9fda13e1cb851f931e7f8f",
     "fixtures/validation/facets-worktree-revalidation.json": "e6c06c9ac1a4e7b18cefc422a1c0efda3f138e6f20f3826a8a79a83d3947e354",
     "fixtures/validation/facets-avro-exact-input-browser.json": "0c33d46947757f0f77e521ed695302aeee942eaa9adc0d20514318d9cb63ab50",
     "src/index.ts": "bd27bbfc78fe9b2af2170c5d0d7993825b2ac9f13b227e6c9a1104a0f09d9d7d",
@@ -160,12 +160,12 @@
     "scripts/core-ideals/facets-avro-projection-cases.ts": "2050e1ad1f5bef37f4552fd5f3cc2d0bc3ae317b766f6aadea748938e59ee85a",
     "src/core-ideals/facets-avro-projection.ts": "3d46081a77d4c0f22ba284fca09ce0a90c7eab955b4d49a7ccc352ca83c975a8",
     "spec/core/facets-avro-projection.schema.json": "3032f6daf14e6f80f352126f55a03278353a4bf38511038126f3e5615e3ca3f4",
-    "fixtures/validation/facet-core-acceptance-evidence.json": "835f386da36302d12009bc46134bc17d35514a4d847e4c6c4bcf38e4fe4d936b",
-    "fixtures/validation/tablespec-facets-acceptance-evidence.json": "20c1969fe1095923419612cc1673870c401e5e983986b7e5a213f02dd77813e4",
-    "fixtures/validation/postgresql-facets-acceptance-evidence.json": "067b7ca1d73ddad9cda574e6cd410ee3b606fbef514ff16ae748bbcdb5505246",
-    "fixtures/validation/sqlserver-facets-acceptance-evidence.json": "698aaaa216a2885dc9e0786f9364c01013edb334821c4b5798ffbe3581a3fb46",
-    "fixtures/validation/avro-facets-acceptance-evidence.json": "101035784c4789889918821e73c7a8b919e547b98cae6bedf2c2196e22f081c2",
-    "fixtures/validation/parquet-facets-acceptance-evidence.json": "7a8dc4c08d491ed289a212c299666d34185753546f327bb6f39b05e9284ac1cb",
-    "fixtures/validation/field-gate-refresh-evidence.json": "66984090da89b354652b533e050119fb3faf1d4e7334302a0371af47693dbe7a"
+    "fixtures/validation/facet-core-acceptance-evidence.json": "14bb199ac530697efec52c1ff3b7a098d4536389888f49d88c6e5dc114961e78",
+    "fixtures/validation/tablespec-facets-acceptance-evidence.json": "103969edfa576b82a2c5fb6347f974590278694e60b1493a8e198eafea44558a",
+    "fixtures/validation/postgresql-facets-acceptance-evidence.json": "d4c9d5ee8998471aa1e3fdf621cef9b80ab6dfc13a015bbb2048af14e3c92ab8",
+    "fixtures/validation/sqlserver-facets-acceptance-evidence.json": "df12f642775d8f33c175006a69e3a5227d6e51673a6438ee653c311d77fa3e2d",
+    "fixtures/validation/avro-facets-acceptance-evidence.json": "ef39851ef0fe28bdbcdf7323dea08cf212048c2f7f7ea2819545e06e6eeee135",
+    "fixtures/validation/parquet-facets-acceptance-evidence.json": "f308e58633d568cd15e4f538362041cc1ee64463add96bfc4e98f57955a80f74",
+    "fixtures/validation/field-gate-refresh-evidence.json": "32921759ed654d079c9f9132852cfbed9f153b4ac783daedd7d75136d3143da4"
   }
 }

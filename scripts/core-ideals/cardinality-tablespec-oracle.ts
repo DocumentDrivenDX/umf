@@ -2,10 +2,10 @@
 /** Host-only acceptance entrypoint for the qualified TableSpec Cardinality binding. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-const python=process.env.UMF_TABLESPEC_PYTHON??'/home/erik/Projects/tablespec/.venv/bin/python';
+const python=process.env.UMF_TABLESPEC_PYTHON??'/home/user/Projects/tablespec/.venv/bin/python';
 const commands=[['bun','scripts/core-ideals/cardinality-tablespec-profile-oracle.ts'],['bun','scripts/core-ideals/cardinality-tablespec-classification-corpus.ts'],[python,'scripts/core-ideals/cardinality-tablespec-classification-oracle.py'],['bun','scripts/core-ideals/cardinality-tablespec-projection-corpus.ts'],[python,'scripts/core-ideals/cardinality-tablespec-projection-oracle.py']];
 const runs=[];
-for(const command of commands){const child=Bun.spawn(command,{stdout:'inherit',stderr:'inherit',env:{...process.env,JAVA_HOME:process.env.JAVA_HOME??'/home/erik/.local/share/mise/installs/java/openjdk-21.0.2'}});const exitCode=await child.exited;runs.push({command,exitCode});assert.equal(exitCode,0,`Native check failed: ${command.join(' ')}`);}
+for(const command of commands){const child=Bun.spawn(command,{stdout:'inherit',stderr:'inherit',env:{...process.env,JAVA_HOME:process.env.JAVA_HOME??'/home/user/.local/share/mise/installs/java/openjdk-21.0.2'}});const exitCode=await child.exited;runs.push({command,exitCode});assert.equal(exitCode,0,`Native check failed: ${command.join(' ')}`);}
 const paths=['scripts/core-ideals/cardinality-tablespec-oracle.ts','src/core-ideals/cardinality-tablespec.ts','src/core-ideals/cardinality-tablespec-projection.ts','spec/core/tablespec-cardinality-classification.schema.json','spec/core/cardinality-tablespec-projection.schema.json','spec/extensions/tablespec-cardinality/package.json','spec/extensions/tablespec-cardinality/schema.json'];
 const proofs=[];
 for(const suffix of ['profile-native','classification-native','projection-native']){
