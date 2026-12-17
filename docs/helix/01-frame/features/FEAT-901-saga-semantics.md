@@ -25,7 +25,7 @@ ddx:
 
 **Feature ID:** FEAT-901
 **Priority:** P0 within the saga capability; release order remains owner-selected.
-**Owner:** Product owner.
+**Owner:** Project owner.
 **Covered PRD Subsystem(s):** Saga Composition and Recovery
 **Covered PRD Requirements:** FR-57; supporting FR-4/5/22/27/34/39/41.
 **Cross-Subsystem Rationale:** One capability: describing and assessing a recoverable composition of independently committed actions.
