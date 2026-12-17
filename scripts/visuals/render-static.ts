@@ -12,10 +12,13 @@ const directory=resolve('docs/helix/04-build/guides/actions/diagrams');
 const rendererPackage=await visualPackageIdentity();
 const bundle=await Bun.build({entrypoints:[join(import.meta.dir,'browser-entry.ts')],target:'browser',format:'esm'});
 if(!bundle.success)throw Error(bundle.logs.join('\n'));
+// The renderer's core dependency starts its WebAssembly engine from a file beside the bundle.
+const coreWasm=resolve('node_modules/@umf/core/dist/umf_core_wasm_bg.wasm');
 const server=Bun.serve({hostname:'127.0.0.1',port:0,fetch(request){
  const path=new URL(request.url).pathname;
  if(path==='/')return new Response('<!doctype html><meta charset="utf-8"><script type="module" src="/renderer.js"></script>',{headers:{'Content-Type':'text/html'}});
  if(path==='/renderer.js')return new Response(bundle.outputs[0],{headers:{'Content-Type':'text/javascript'}});
+ if(path==='/umf_core_wasm_bg.wasm')return new Response(Bun.file(coreWasm),{headers:{'Content-Type':'application/wasm'}});
  if(path.startsWith('/runtime/')){const name=path.slice('/runtime/'.length);if(['lini_wasm.js','lini_wasm_bg.wasm','runtime-manifest.json','LICENSE'].includes(name))return new Response(Bun.file(visualRuntimeAsset(name as Parameters<typeof visualRuntimeAsset>[0])));}
  return new Response('Not found',{status:404});
 }});
