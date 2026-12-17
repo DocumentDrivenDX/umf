@@ -161,7 +161,7 @@ arrow-upstream-schemas.ts verifies 91 schema round trips. arrow-upstream.ts chec
 arrow-upstream-oracle.py checks native full-table results. The conformance runner includes
 these local corpus stages; fetching and browser execution remain explicit operations.
 
-`UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/arrow-upstream-browser.ts`
+`UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/arrow-upstream-browser.ts`
 repeats the complete binary/schema corpus. It compares successful output bytes with the
 native-verified Bun artifacts and asserts matching blocked outcomes. Historical footer
 version discrepancies have a focused regression in tests/arrow/upstream.test.ts.

@@ -35,7 +35,7 @@
   "commands": [
     "bun test tests/core-ideals/relationship-sqlserver.test.ts",
     "bun scripts/core-ideals/relationship-sqlserver-oracle.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/relationship-sqlserver-browser.ts",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/relationship-sqlserver-browser.ts",
     "bun test tests/core-ideals/relationship-sqlserver.test.ts tests/core-ideals/*sqlserver*.test.ts",
     "bun test tests/binding",
     "bun run typecheck",

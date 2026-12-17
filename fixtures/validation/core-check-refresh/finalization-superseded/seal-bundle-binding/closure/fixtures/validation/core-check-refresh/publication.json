@@ -77,7 +77,7 @@
   ],
   "execution": {
     "path": "fixtures/validation/core-check-refresh/native-browser.json",
-    "sha256": "1c1836404c560ca0557d661df3bac92e3705c16a76f3e17d7533ab64b06b2249"
+    "sha256": "154da1fa387818f581eb453126b35b4abff55b3b970dbb4d0145aef311757135"
   },
   "finalizationPublisher": {
     "path": "scripts/publish-core-check-refresh.py",

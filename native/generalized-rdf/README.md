@@ -24,7 +24,7 @@ bun scripts/jsonld-schema.ts
 bun scripts/generalized-rdf.ts
 .cache/jsonld-venv/bin/python scripts/generalized-rdf-oracle.py
 bun test tests/generalized-rdf
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/generalized-rdf-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/generalized-rdf-browser.ts
 ```
 
 Use the existing JSON-LD/RDF oracle environments; Python is development-only. The browser override

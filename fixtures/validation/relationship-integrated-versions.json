@@ -8,7 +8,7 @@
       },
       "scope": "Outgoing metadata and explicit column pairs; no referential enforcement or join execution",
       "evidence": {
-        "fixtures/validation/relationship-tablespec-projection-native.json": "ebde9744dc17fecfa718d7fe20719dcfba9acd8d7ce28bf1130ed1ada60aec1a"
+        "fixtures/validation/relationship-tablespec-projection-native.json": "139c129dce104af938fb420dfbd708e8293b2a892c47a7cf3f283430ff79b97c"
       },
       "checks": [
         {

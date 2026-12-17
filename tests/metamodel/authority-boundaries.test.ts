@@ -68,7 +68,7 @@ describe('current-core authority boundaries',()=>{
  test('Python host producers reject explicit retired marker pins and refs',()=>{
   for(const path of ['scripts/schema.py','tools/security/request.py','python/src/umf/validation.py','python/umf_access/src/umf_access/unified/__init__.py'])for(const source of ["d={'umf':'0.8.0'}","p=dict(coreVersion='0.1.0')","p={'umfVersion':'0.8.0'}","schema={'$ref':'urn:umf:core:0.8.0'}","schema=Path('spec/core/schema-properties-document.schema.json').read_text()"])expect(inspect(path,source).length).toBeGreaterThan(0);
   expect(inspect('scripts/schema.py',"p={'version':'0.1.0','coreVersion':CURRENT_CORE_VERSION};native='core-literal/0.8'")).toEqual([]);
-  expect(inspect('tools/security/weft_protocol_evidence.py',"model=Path('/Users/erik/.codex/worktrees/1598/umf/spec/core/schema-properties-document.schema.json')")).toEqual([]);
+  expect(inspect('tools/security/weft_protocol_evidence.py',"model=Path('/Users/user/.codex/worktrees/1598/umf/spec/core/schema-properties-document.schema.json')")).toEqual([]);
   expect(inspect('tools/security/weft_protocol_evidence.py',"pin={'umfVersion':'0.8.0'}")).toHaveLength(1);
  });
  test('schema document refs and package core identity reject independently versioned receipts do not',()=>{

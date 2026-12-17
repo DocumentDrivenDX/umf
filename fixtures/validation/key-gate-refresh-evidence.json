@@ -265,11 +265,11 @@
     "fixtures/validation/key-sqlserver-encoding-native.json": "b8a0d5df49b023caf87b08889a3ff501dd9b05ebbde7bc85e03b4334e174c650",
     "fixtures/validation/key-sqlserver-projection-browser.json": "0f796ec3c73bc0cd143e1e52a52834eef8ee6fd20c449f09189f3f3f6a176bcd",
     "fixtures/validation/key-sqlserver-projection-native.json": "7f7472b8d99daf44f104f2f2fd018ba357d9eaf3c2fe3bc6cfb8cf2bf2edda8c",
-    "fixtures/validation/key-tablespec-classification-browser.json": "3548a4669bf4fc0cc8f48b0209e916adcea406b237753d6a80300e8b8cf4563e",
-    "fixtures/validation/key-tablespec-discovery-native.json": "269cb30e0abd3b9898d846a7159a3c509575fb57e9a43c99f4b49ccc505d256d",
+    "fixtures/validation/key-tablespec-classification-browser.json": "e3ae7d50bb4345d087cabd2ee93ef5ee376ebadb1e6bfb417d055988a5cf0bda",
+    "fixtures/validation/key-tablespec-discovery-native.json": "f4e4eb3128240fc0ab6df7ee731792aab8ed9bca7dec1593f8bbcafab4c1188a",
     "fixtures/validation/key-tablespec-projected-schemas.json": "29094378176b6a2e1f5bef8695e9f27c06a31fdb7c8853ed839dbc5c62a89f1c",
-    "fixtures/validation/key-tablespec-projection-native.json": "ddd7d4670bee50b60b4010b0e9734d130b161f8a604957e765cb1436ce0e98c2",
-    "fixtures/validation/relationship-avro-compatibility-refresh.json": "2bee2d79447faf521610101e321c7b7609dcd8900ed8359fc77f67ce45f04b0c",
+    "fixtures/validation/key-tablespec-projection-native.json": "301c892c6a5504ef2d48776c14fb34656e24cf30e2ac8fab9f5a33481dcd1811",
+    "fixtures/validation/relationship-avro-compatibility-refresh.json": "69e7a5aabcea0126ca4e0ec2c076d2aa51347e56d51b63550c480ed828ba2792",
     "fixtures/validation/relationship-avro-refresh/001.log": "b1a6cc0f4b7ea761f9223617aa029a27603b7b5f88c2452991d75c362d4f39b9",
     "fixtures/validation/relationship-avro-refresh/002.log": "d7e521b7fb439b13298f08c4763a52177625f33b53b29d7b1ed23e9e6e3caa22",
     "fixtures/validation/relationship-avro-refresh/003.log": "50756467f85b011342d4f1256e0a3db78394e3cfca0903c375e99a756a6faa45",
@@ -292,8 +292,8 @@
     "fixtures/validation/relationship-avro-refresh/108.log": "8817d499eb5c7735dde79cbaabe15fcb815267572a4b2380a8ae28d9d168241d",
     "fixtures/validation/relationship-avro-refresh/109.log": "30dfc0c001f094966974db1aa622a938dd8b843421f8b237b15366e84e77e8a5",
     "fixtures/validation/relationship-avro-refresh/110.log": "9d3610668d8b9d1d3ad3cfbbc47d7b378fda62ebd218db4076fea144e0418b39",
-    "fixtures/validation/relationship-compatibility-refresh.json": "b8e6176f7cf58073dda7cc8984bebeecd64b128e6999c220f21e4280d7c09032",
-    "fixtures/validation/relationship-integrated-compatibility-refresh.json": "e9676349cda1f7b25b9d971d9dd2fc72918aa59d1ef45207934b094f320905db",
+    "fixtures/validation/relationship-compatibility-refresh.json": "02f7bb8746e8ff3f5f60722f47c4e8230bad368d3910f61a0667cb66b8c1e351",
+    "fixtures/validation/relationship-integrated-compatibility-refresh.json": "e262a070735b51857615ec891a836c4842a16be122fc2ac1adeb7ef716f953d9",
     "fixtures/validation/relationship-integrated-refresh/001.log": "b1a6cc0f4b7ea761f9223617aa029a27603b7b5f88c2452991d75c362d4f39b9",
     "fixtures/validation/relationship-integrated-refresh/002.log": "ebb640143039e89b4b932f6264affba129ec23e429c5f2d48ff2c9f58de7d200",
     "fixtures/validation/relationship-integrated-refresh/003.log": "89e29d5f2e9a9c60f5503fa58fada71566384c3a725040a81c7265bea4d76fab",
@@ -338,7 +338,7 @@
     "fixtures/validation/relationship-refresh/108.log": "b4192fff6733e0dd0c409b4b29ac7dbafc0259151e6eb285387ca3875e5c007b",
     "fixtures/validation/relationship-refresh/109.log": "738cebad422a031c3c9f1a6a41f7f4697e3168e76c01bcbe338d3afad8f73b31",
     "fixtures/validation/relationship-refresh/110.log": "12b92c8738349bec137e44f9c76ace8c6f82cf43fa583de93a54f98ab4bd26a8",
-    "fixtures/validation/relationship-tablespec-compatibility-refresh.json": "c18833cea3c66c68c60c05abbae329af650f86291345e2d86879eb5bbc492ab9",
+    "fixtures/validation/relationship-tablespec-compatibility-refresh.json": "173f2980078dc196ce5a34b3cd0d2b9f4695ce843b33585733bc27d2bb5be4b1",
     "fixtures/validation/relationship-tablespec-refresh/001.log": "b1a6cc0f4b7ea761f9223617aa029a27603b7b5f88c2452991d75c362d4f39b9",
     "fixtures/validation/relationship-tablespec-refresh/002.log": "c876c398a03f2e264bb80e68480f60b6b6c869bd2e9b09fed93fd11470bf34e2",
     "fixtures/validation/relationship-tablespec-refresh/003.log": "8bf3011cc773d4006d3fade524d3441474b8464d7616bdb87eba956579ea2a08",
@@ -374,8 +374,8 @@
     "native/sqlserver/catalog-v3.sql": "b3ca9cb2c83de28ae69efeb6eaf27a25bac50caf9a654e2af04157e089028b33",
     "native/tablespec/cardinality-runtime/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     "native/tablespec/cardinality-runtime/generators.py": "1b4e0686f2f08d8149f29368e7b40f5b073265204e893bf439ae345b309ff9bd",
-    "native/tablespec/cardinality-runtime/sources.json": "66370e8d9a7f10a669ae34bfce1f6d2c757bb422285dcc78f1d415880852cda0",
-    "native/tablespec/sources.json": "be76ee57d9c1a2bd69a14d4a6ffea250509904d7187a19c6f20d4f3741cabd64",
+    "native/tablespec/cardinality-runtime/sources.json": "5265d50548fa6c82f39c0893953182179f7de9009c1be99f18dc8e7794632974",
+    "native/tablespec/sources.json": "fc3a09beccb23df3bb34e67b70a76d17abc25d07092b4e3daeaf83ff2635dadf",
     "native/tablespec/sources/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     "native/tablespec/sources/examples/providers.yaml": "d88a5076031afd12a1d953c0107dac339859c8e88d66de53d4dd7f34f5cdb3f8",
     "native/tablespec/sources/examples/synthea/umfs/providers/columns/GENDER.yaml": "7c1953ab3300460919f84f7f81c31088d458351f7e5474f2fb2a0cebc5153595",
@@ -384,7 +384,7 @@
     "native/tablespec/sources/examples/synthea/umfs/providers/columns/ORGANIZATION.yaml": "33eae4f4f3fd1630ee753ea8d1850f15bc5dd739254b7ff0133813c2aaa1b5e4",
     "native/tablespec/sources/examples/synthea/umfs/providers/columns/SPECIALITY.yaml": "383aac3ec261187bedf12c8b9901b8c03444c382e451df997d2cbdb396495e02",
     "native/tablespec/sources/examples/synthea/umfs/providers/table.yaml": "96954af2775001f5e5596f830385e4fe8fcc415c9a43782014f3868460fbc776",
-    "native/tablespec/sources/pyproject.toml": "04679004a5690502b9f01e8180e16263aa0f95a3f8bff212aeab0d8c3ea5f910",
+    "native/tablespec/sources/pyproject.toml": "50ccb455f5b84b123c5aa798bc2650c5c3ffb826b5eef8d867c4947db1a694b3",
     "native/tablespec/sources/src/tablespec/models/umf.py": "ad82c596c9276823e5c71435198d8e419bc5c1abb0a71bdc0adf03f1060a2f2b",
     "native/tablespec/sources/src/tablespec/schemas/umf.schema.json": "d5b90026a2d82013a9586b2521b398690c722ca66df7a2663106d6d26778902b",
     "native/tablespec/sources/src/tablespec/type_mappings.py": "eaa36bcbd96d2b09d22161c5200a2be6a0788d7fd5ee46292d62428bb24cbbe7",
@@ -493,7 +493,7 @@
   "testOnlyQualification": {
     "ledger": "fixtures/validation/relationship-gate-test-only-qualification.json",
     "baselinePath": "fixtures/validation/relationship-gate-test-baseline-1790899698673443188/fixtures/validation/key-gate-refresh-evidence.json",
-    "baselineSha256": "50b6b0c45d001e60a1e822a4b4c816c32487c34606394913eb448489880aae9b",
+    "baselineSha256": "85f1e1ff076860b1a6f58f8f0ec85c526481ed34b1956085155cbb547bcbb9bf",
     "scope": "Evidence hash closure only; semantic results and original execution logs retained"
   },
   "previousEvidence": {
@@ -503,7 +503,7 @@
   },
   "currentReplay": {
     "path": "fixtures/validation/core-check-refresh/native-browser.json",
-    "sha256": "7dc59858d1d6b0a09ebc895cd9a3c4b565b31dcc1153a382abe5268f6f4ef36e"
+    "sha256": "6fee450b3f97f104a6d55732c14b021ee45385b5d986c025db3501b93de06424"
   },
   "currentBrowserReplay": {
     "path": "fixtures/validation/core-check-refresh/auxiliary.json",

@@ -18,9 +18,9 @@ const requiredCriteria = new Set([[79, 16], [56, 10], [57, 8]].flatMap(([story, 
   Array.from({length: count!}, (_, i) => `US-${String(story).padStart(3, "0")}-AC${i + 1}`)));
 const execution: unknown[] = [];
 const allowedRoots: Record<string, string[]> = {
-  semantic: [process.cwd()], "pg-raw": [process.cwd(), "/Users/erik/Projects/truss/packages/pg-runtime", "/private/tmp/ashlar-truss-runtime/node_modules"], "delta-raw": [process.cwd()],
-  truss: [process.cwd(), "/Users/erik/Projects/truss"],
-  ashlar: [process.cwd(), "/Users/erik/Projects/ashlar"]
+  semantic: [process.cwd()], "pg-raw": [process.cwd(), "/Users/user/Projects/truss/packages/pg-runtime", "/private/tmp/ashlar-truss-runtime/node_modules"], "delta-raw": [process.cwd()],
+  truss: [process.cwd(), "/Users/user/Projects/truss"],
+  ashlar: [process.cwd(), "/Users/user/Projects/ashlar"]
 };
 const permitted = (file: string, backend: string): boolean =>
   (allowedRoots[backend] ?? []).some(base => {

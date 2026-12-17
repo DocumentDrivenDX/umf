@@ -12,7 +12,7 @@ bun scripts/linkml-schema.ts
 bun scripts/linkml-roundtrip.ts
 .cache/linkml-venv/bin/python scripts/linkml-oracle.py
 bun test tests/linkml/linkml.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/linkml-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/linkml-browser.ts
 ```
 
 The collector verifies immutable release commit 051e945bb8d64ffd60639c666615ace88d561e2f and
@@ -28,7 +28,7 @@ The metamodel itself supplies a second corpus:
 ```sh
 bun scripts/linkml-roundtrip.ts --metamodel
 .cache/linkml-venv/bin/python scripts/linkml-oracle.py --metamodel
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/linkml-browser.ts --metamodel
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/linkml-browser.ts --metamodel
 ```
 
 All ten native source schemas load; types.yaml's scalar notes fail raw JSON Schema and become
@@ -43,7 +43,7 @@ bun scripts/linkml-import-schema.ts
 bun scripts/linkml-imports.ts
 .cache/linkml-venv/bin/python scripts/linkml-import-oracle.py
 bun test tests/linkml/imports.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/linkml-import-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/linkml-import-browser.ts
 ```
 
 These four authored graphs compare reachable sets under supplied bindings. Native retrieval is
@@ -57,7 +57,7 @@ bun scripts/linkml-class-slots-schema.ts
 bun scripts/linkml-class-slots.ts
 .cache/linkml-venv/bin/python scripts/linkml-class-slots-oracle.py
 bun test tests/linkml/class-slots.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/linkml-class-slots-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/linkml-class-slots-browser.ts
 ```
 
 The corpus covers every class in the pinned example/metamodel directories and two authored
@@ -71,7 +71,7 @@ bun scripts/linkml-slot-values-schema.ts
 bun scripts/linkml-slot-values.ts
 .cache/linkml-venv/bin/python scripts/linkml-slot-values-oracle.py
 bun test tests/linkml/slot-values.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/linkml-slot-values-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/linkml-slot-values-browser.ts
 ```
 
 Fifty-four reports compare 29 explicit scalar fields with native induction. Original declarations,
@@ -84,7 +84,7 @@ Upstream local scalar induction audit:
 .cache/linkml-venv/bin/python scripts/linkml-slot-corpus-oracle.py
 bun scripts/linkml-slot-corpus.ts
 bun test tests/linkml/slot-corpus.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/linkml-slot-corpus-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/linkml-slot-corpus-browser.ts
 ```
 
 This enumerates all local class-slot queries from the twenty-source membership corpus. Native
@@ -100,7 +100,7 @@ bun scripts/linkml-merge-schema.ts
 bun scripts/linkml-merge.ts
 .cache/linkml-venv/bin/python scripts/linkml-merge-oracle.py
 bun test tests/linkml/merge.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/linkml-merge-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/linkml-merge-browser.ts
 ```
 
 Select view or merge-imports explicitly: their collision policies differ. The native oracle checks
@@ -114,7 +114,7 @@ Full metamodel import-merge corpus:
 bun scripts/linkml-metamodel-merge.ts
 .cache/linkml-venv/bin/python scripts/linkml-metamodel-merge-oracle.py
 bun test tests/linkml/metamodel-merge.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/linkml-metamodel-merge-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/linkml-metamodel-merge-browser.ts
 ```
 
 All ten metamodel sources act as entries under both policies. Twenty candidates match complete

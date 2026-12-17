@@ -25,8 +25,8 @@
     "bun run typecheck",
     "bun run build",
     "bun run test:schemas",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/field-tablespec-browser.ts",
-    "/home/erik/Projects/tablespec/.venv/bin/python scripts/core-ideals/field-tablespec-oracle.py"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/field-tablespec-browser.ts",
+    "/home/user/Projects/tablespec/.venv/bin/python scripts/core-ideals/field-tablespec-oracle.py"
   ],
   "sha256": {
     "src/core-ideals/tablespec-field.ts": "de3258acdcff4eb83b2578180770dd0b517245467cb51c5bbb2e4df3003461ea",

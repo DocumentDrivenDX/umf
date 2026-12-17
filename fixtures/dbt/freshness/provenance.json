@@ -3,13 +3,13 @@
     "source",
     "freshness",
     "--project-dir",
-    "/Users/erik/.codex/worktrees/d6c1/umf/native/dbt/freshness-project",
+    "/Users/user/.codex/worktrees/d6c1/umf/native/dbt/freshness-project",
     "--profiles-dir",
-    "/Users/erik/.codex/worktrees/d6c1/umf/native/dbt/freshness-project",
+    "/Users/user/.codex/worktrees/d6c1/umf/native/dbt/freshness-project",
     "--target-path",
-    "/Users/erik/.codex/worktrees/d6c1/umf/fixtures/dbt/freshness/native-target",
+    "/Users/user/.codex/worktrees/d6c1/umf/fixtures/dbt/freshness/native-target",
     "--log-path",
-    "/Users/erik/.codex/worktrees/d6c1/umf/.cache/dbt-freshness-logs"
+    "/Users/user/.codex/worktrees/d6c1/umf/.cache/dbt-freshness-logs"
   ],
   "runnerSuccess": false,
   "runnerStatuses": {
@@ -55,7 +55,7 @@
     },
     {
       "path": "fixtures/dbt/freshness/native-target/partial_parse.msgpack",
-      "sha256": "1429bb73e557ed02c0797eab8f969dc62e1b2076ffc31d1d603da3d7fd227cfc"
+      "sha256": "6cba4f507a1dfc2e71835fb9baf5f6f38547f4479107f02a36d43624ac070063"
     },
     {
       "path": "fixtures/dbt/freshness/native-target/semantic_manifest.json",

@@ -1,6 +1,6 @@
 {
   "runtime": "dbt Core 1.10.0 WritableManifest; jsonschema 4.25.1 without format checker",
-  "sourceSha256": "11a84dcfa848c4603fd1a13faf5033e8fc5d8499246e247ec28cf58cb0d747d8",
+  "sourceSha256": "5ef21fbd2f35bfa66da9607dab8ba140d22899893b4eeb927c4aa6a7e1a7f95a",
   "buildResults": 6,
   "nodes": 6,
   "macros": 429,
@@ -11,8 +11,8 @@
       "nativeSchemaValid": true,
       "nativeParserEqual": true,
       "descriptionOnlyEdit": true,
-      "roundtripSha256": "b0771fb019abe1c7e4689919d1f2b0261783c42f49a0bf0c1f9418d960f509a3",
-      "editedSha256": "e9ce544cbee22388e02568cfb5bdd2e332e98011ad2d81a4e608de70a3340e4b"
+      "roundtripSha256": "36b0bb1f095dbec41c8ed8fd3dfab91cac07128f93cda6e7a7eccfc9dd9e0dd6",
+      "editedSha256": "a5662b6b13a0534f8772a4f18ba568157eac39bd86ab05b1b5ca6b0a25e8ba80"
     },
     {
       "format": "yaml",
@@ -20,8 +20,8 @@
       "nativeSchemaValid": true,
       "nativeParserEqual": true,
       "descriptionOnlyEdit": true,
-      "roundtripSha256": "b0771fb019abe1c7e4689919d1f2b0261783c42f49a0bf0c1f9418d960f509a3",
-      "editedSha256": "e9ce544cbee22388e02568cfb5bdd2e332e98011ad2d81a4e608de70a3340e4b"
+      "roundtripSha256": "36b0bb1f095dbec41c8ed8fd3dfab91cac07128f93cda6e7a7eccfc9dd9e0dd6",
+      "editedSha256": "a5662b6b13a0534f8772a4f18ba568157eac39bd86ab05b1b5ca6b0a25e8ba80"
     }
   ]
 }

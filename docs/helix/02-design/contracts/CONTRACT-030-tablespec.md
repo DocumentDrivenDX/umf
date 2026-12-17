@@ -109,7 +109,7 @@ to delete the unfamiliar content.
 
 `tests/tablespec/table-edits.test.ts` and `scripts/tablespec-table-edits-oracle.py` bind
 this evidence to the source fixture and captured native model/loader fingerprints.
-Run the oracle with `/home/erik/Projects/tablespec/.venv/bin/python`; results are in
+Run the oracle with `/home/user/Projects/tablespec/.venv/bin/python`; results are in
 fixtures/tablespec/table-edits-oracle.json. The existing TableSpec Chromium script
 replays four table-edit examples and eight recoveries, alongside earlier monolithic
 and split checks. Native coercion/validation is still not executed by the browser library,

@@ -4,7 +4,7 @@
     {
       "id": "run-results",
       "path": "fixtures/dbt/artifacts/run-results.json",
-      "sourceSha256": "0608c07929d7b0ce2eba45b53b43eb3aa5e8cd76e1fa4890cafbcb0145b48b17",
+      "sourceSha256": "b0be5aca95010b372a8dd4ff2820d14728bfc93a08fae781c79b2bb921d34e1b",
       "editPath": "/results/0/message",
       "value": "INSERT 3 [reviewed fixture]",
       "validation": {
@@ -35,7 +35,7 @@
     {
       "id": "rich-run-results",
       "path": "fixtures/dbt/rich/build-run-results.json",
-      "sourceSha256": "820205f243a55c7c8d76fd287d8ae264d5e29c521a95bdb4836b65a21119bdea",
+      "sourceSha256": "b0cf75ae0a166f8f4d52caf10f7b132ed78b74baf5f210073013dc6b1b4fccaf",
       "editPath": "/results/0/message",
       "value": "Reviewed synthetic run message.",
       "validation": {
@@ -66,7 +66,7 @@
     {
       "id": "failure-run-results",
       "path": "fixtures/dbt/failure/run-results.json",
-      "sourceSha256": "23721a76e13e7980a3c88270e40b031888ee5945a4ecac16ce0aacbe4faefb60",
+      "sourceSha256": "849a5b8cbfcebb0896c219845adc66ebae3e830c725ddc698279351fde939e96",
       "editPath": "/results/0/message",
       "value": "Reviewed synthetic SQL error; original outcome retained.",
       "validation": {

@@ -48,7 +48,7 @@
   "commands": [
     "bun test tests/core-ideals/relationship-extras.test.ts",
     "bun scripts/core-ideals/relationship-extras-oracle.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/relationship-extras-browser.ts",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/relationship-extras-browser.ts",
     "bun run typecheck",
     "bun run build",
     "bun run test:schemas"

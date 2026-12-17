@@ -17,7 +17,7 @@
   },
   "commands": [
     "bun scripts/core-ideals/nullability-parquet-oracle.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/nullability-parquet-browser.ts",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/nullability-parquet-browser.ts",
     "bun run typecheck",
     "bun test tests/parquet/levels.test.ts tests/parquet/field-metadata.test.ts tests/core-ideals/field-parquet.test.ts"
   ],

@@ -10,7 +10,7 @@
       "passed": true,
       "expectedViolation": null,
       "actualViolation": null,
-      "logSha256": "8f465893d7bd361d9cc1026ba97ae910547302766280b4c073e218707cd79f60",
+      "logSha256": "a246fd5960794d3b84cfe5cec9b9f60f767369fa31f8f4d0be7181a6933a06eb",
       "configuration": "CONSTANT BrokenDedup = FALSE\nSPECIFICATION Spec\nCHECK_DEADLOCK FALSE\nINVARIANTS TypeOK NoDuplicateEffects OutcomesSound\n"
     },
     {
@@ -18,7 +18,7 @@
       "passed": true,
       "expectedViolation": "NoDuplicateEffects",
       "actualViolation": "NoDuplicateEffects",
-      "logSha256": "f76b726d4f2c6db0cd6f5852636b8f8ce9ee5bb973aad8d9862254a842b3ed6a",
+      "logSha256": "f8b26900b413c19b1965821ba0da89bfd0e6151987b43531430e9d6319f1163b",
       "configuration": "CONSTANT BrokenDedup = TRUE\nSPECIFICATION Spec\nCHECK_DEADLOCK FALSE\nINVARIANTS TypeOK NoDuplicateEffects OutcomesSound\n"
     },
     {
@@ -26,7 +26,7 @@
       "passed": true,
       "expectedViolation": "NoRecoveryWitness",
       "actualViolation": "NoRecoveryWitness",
-      "logSha256": "ccf6425ac116b53831550b3ca2de5335236a6188492249b649428dd648bd7777",
+      "logSha256": "487374f5c61360cf48c7b55fcaadf440a50f0ff9871891083216aad875b50b25",
       "configuration": "CONSTANT BrokenDedup = FALSE\nSPECIFICATION Spec\nCHECK_DEADLOCK FALSE\nINVARIANTS NoRecoveryWitness\n"
     }
   ],

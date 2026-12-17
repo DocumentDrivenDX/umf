@@ -359,7 +359,7 @@
   "exitCode": 0,
   "log": "fixtures/validation/relationship-avro-refresh/regression.log",
   "logSha256": "50f3892ef4f339a64d156aceb7402e4025bf4b1bf41e428afdf36a6f49ef7c30",
-  "refreshSha256": "2bee2d79447faf521610101e321c7b7609dcd8900ed8359fc77f67ce45f04b0c",
+  "refreshSha256": "69e7a5aabcea0126ca4e0ec2c076d2aa51347e56d51b63550c480ed828ba2792",
   "coreTaskAccepted": false,
   "bindingAccepted": false,
   "testInputs": "fixtures/validation/relationship-avro-refresh/regression-inputs.json",

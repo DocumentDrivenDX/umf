@@ -38,31 +38,31 @@
     "records": [
       {
         "path": "fixtures/validation/cardinality-core-acceptance-evidence.json",
-        "sha256": "dd7d519cd2c4a145c846296d93c8cd8fa06ada5f8403891bcc732a5e09f20244"
+        "sha256": "1fe4e683e4e2abc4196188bb18083b2c9b58d7a41d77566049d114bb4f4f88fd"
       },
       {
         "path": "fixtures/validation/tablespec-cardinality-acceptance-evidence.json",
-        "sha256": "4a4ff44c818e59627a9345c1611f6d48a71fbd8a91936f2bc723afef765edbb8"
+        "sha256": "c8109b7e8bbaa8ef296ee307720277901f0bbb162b49d871b6363b178035309d"
       },
       {
         "path": "fixtures/validation/postgresql-cardinality-acceptance-evidence.json",
-        "sha256": "811be7e465751e11886437c37b936fc62ed231dfe563f801fad4d04886ef2de7"
+        "sha256": "2ac73dd0d4fbc65f153a819d0505e48bc17b1c04837aa1f89f1b57a487d489f1"
       },
       {
         "path": "fixtures/validation/sqlserver-cardinality-acceptance-evidence.json",
-        "sha256": "2a78f746fcee9bfb18bb3969fc0bc17d45a0e776d0ad7d1179a003625a345530"
+        "sha256": "75c4f87b3032b3641943b62ffc878696c2d9c200b718cdf5273fe1fc7fdf8f34"
       },
       {
         "path": "fixtures/validation/avro-cardinality-acceptance-evidence.json",
-        "sha256": "40d9ec13f21df8911c055cd474429dfa852de28166edb5356757e30ecd375dd2"
+        "sha256": "53eb6923a7e88c46897a8b2d239a0fbeb7acd4e0ff4970f9c4bbd5ca6cc34a6f"
       },
       {
         "path": "fixtures/validation/parquet-cardinality-acceptance-evidence.json",
-        "sha256": "ccee158940d9369f65354ea833b996182ea75c4fd5951f34252b2462c5b29841"
+        "sha256": "738973eecef51bdb8d99662313a18cbf27eb1ca07565a7f0ae3f2832b10455f7"
       }
     ],
     "fingerprints": 11009,
-    "refreshSha256": "66984090da89b354652b533e050119fb3faf1d4e7334302a0371af47693dbe7a"
+    "refreshSha256": "32921759ed654d079c9f9132852cfbed9f153b4ac783daedd7d75136d3143da4"
   },
   "roundTrips": {
     "tablespec": {

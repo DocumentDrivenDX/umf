@@ -11,7 +11,7 @@ bun scripts/rdf-schema.ts
 bun scripts/rdf-roundtrip.ts
 .cache/rdf-venv/bin/python scripts/rdf-oracle.py
 bun test tests/rdf
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/rdf-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/rdf-browser.ts
 ```
 
 The collector verifies w3c/rdf-tests commit 369a90d1a60c021b746df2e411da0ff36258a758 and captures
@@ -37,7 +37,7 @@ bun scripts/rdf-rename-schema.ts
 bun scripts/rdf-rename.ts
 .cache/rdf-venv/bin/python scripts/rdf-rename-oracle.py
 bun test tests/rdf/rename.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/rdf-rename-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/rdf-rename-browser.ts
 ```
 
 All term positions and datatype IRIs participate, with literal text and blank scope unchanged.
@@ -53,7 +53,7 @@ bun scripts/rdf-schema.ts
 bun scripts/rdf-turtle.ts
 .cache/rdf-venv/bin/python scripts/rdf-turtle-oracle.py
 bun test tests/rdf/turtle.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/rdf-turtle-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/rdf-turtle-browser.ts
 ```
 
 The same repository pin contains 313 cases (219 positive, 94 negative), including 145 official
@@ -73,7 +73,7 @@ bun scripts/rdf-schema.ts
 bun scripts/rdf-trig.ts
 .cache/rdf-venv/bin/python scripts/rdf-trig-oracle.py
 bun test tests/rdf/trig.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/rdf-trig-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/rdf-trig-browser.ts
 ```
 
 All 357 official cases (242 positive/115 negative) and one authored empty/shared-blank case are
@@ -92,7 +92,7 @@ bun scripts/rdf-merge-schema.ts
 bun scripts/rdf-merge.ts
 .cache/rdf-venv/bin/python scripts/rdf-merge-oracle.py
 bun test tests/rdf/merge.test.ts
-UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/rdf-merge-browser.ts
+UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/rdf-merge-browser.ts
 ```
 
 Every positive baseline dataset (54 N-Quads, 219 Turtle, 243 TriG) is paired with the authored

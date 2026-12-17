@@ -39,11 +39,11 @@
       "scripts/core-ideals/field-tablespec-projection-browser.ts"
     ],
     [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/field-tablespec-oracle.py"
     ],
     [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/field-tablespec-projection-oracle.py"
     ],
     [
@@ -167,7 +167,7 @@
       "scripts/core-ideals/nullability-tablespec-corpus.ts"
     ],
     [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/nullability-tablespec-classification-oracle.py"
     ],
     [
@@ -179,7 +179,7 @@
       "scripts/core-ideals/nullability-tablespec-projection-corpus.ts"
     ],
     [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/nullability-tablespec-projection-oracle.py"
     ],
     [
@@ -187,7 +187,7 @@
       "scripts/core-ideals/nullability-tablespec-projection-browser.ts"
     ],
     [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/nullability-tablespec-execution-oracle.py"
     ],
     [
@@ -790,7 +790,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/field-tablespec-oracle.py"
       ],
       "exitCode": 0,
@@ -799,7 +799,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/field-tablespec-projection-oracle.py"
       ],
       "exitCode": 0,
@@ -822,7 +822,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/relationship-integrated-refresh/replay-2026-10-01T21-21-04-502Z-b115777d-1cb7-491d-b72e-643414383786/011.log",
-      "logSha256": "f66df645e8cf12e2d2982f997b020508ae0aacf649e632d05ca0d2d888ef9eb3"
+      "logSha256": "355ef7d573dfe13c6561022effdfc0fb9b24989ad4308dded419b62542a70bbf"
     },
     {
       "command": [
@@ -849,7 +849,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/relationship-integrated-refresh/replay-2026-10-01T21-21-04-502Z-b115777d-1cb7-491d-b72e-643414383786/014.log",
-      "logSha256": "f1616083eb465de5c048bd0aadf09fc0ce6a6945829678e76d7bde2b23b10899"
+      "logSha256": "2de3f363ba25d034d57ead9909ed96f665c0cc53a67583ceee8ca17cd4df2a3c"
     },
     {
       "command": [
@@ -876,7 +876,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/relationship-integrated-refresh/replay-2026-10-01T21-21-04-502Z-b115777d-1cb7-491d-b72e-643414383786/017.log",
-      "logSha256": "75c58aea0b05a27e693c6dce97fd370afdbfd9e91176be91134a32c5af3ce58f"
+      "logSha256": "518abb40a99f7a62f045a551ed3c849ea8740b176adde00c08fd57212cad23ef"
     },
     {
       "command": [
@@ -948,7 +948,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/relationship-integrated-refresh/replay-2026-10-01T21-21-04-502Z-b115777d-1cb7-491d-b72e-643414383786/025.log",
-      "logSha256": "48cda2681921b7cdb32aac841f8f846d787bdce304e91bd1d5471439a35186c4"
+      "logSha256": "63b06686d76bea932d217b8f45c8c9d62ed6454f5907929ff8ab5f4985839ea7"
     },
     {
       "command": [
@@ -1078,7 +1078,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-classification-oracle.py"
       ],
       "exitCode": 0,
@@ -1105,7 +1105,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-projection-oracle.py"
       ],
       "exitCode": 0,
@@ -1123,7 +1123,7 @@
     },
     {
       "command": [
-        "/home/erik/Projects/tablespec/.venv/bin/python",
+        "/home/user/Projects/tablespec/.venv/bin/python",
         "scripts/core-ideals/nullability-tablespec-execution-oracle.py"
       ],
       "exitCode": 0,
@@ -1425,7 +1425,7 @@
       ],
       "exitCode": 0,
       "log": "fixtures/validation/relationship-integrated-refresh/replay-2026-10-01T21-21-04-502Z-b115777d-1cb7-491d-b72e-643414383786/078.log",
-      "logSha256": "ff3e2889d2cb2aa980e01c9f8a937a7e18adc623a53c2b5aec54fb1d09b4513b"
+      "logSha256": "62389d9dfa7c59c3cd8399e5a76649a55281be8db5929cf2e89373b6db0b9e0b"
     },
     {
       "command": [
@@ -4200,7 +4200,7 @@
     "tests/core-ideals/facets-avro-type.test.ts": "279f845d6545da325b55cff80bab7407db3579b05c9a80cb51e0009446dbcaf4",
     "tests/core-ideals/facets-avro.test.ts": "e74a235b3018f8df33b1088ad31a247f94c133627895b070c3ab1de0b3385426",
     "tests/core-ideals/facets-conformance.test.ts": "db9bfedd836aac9ffee9a851185da361d0ff10e9af0fd8d7e63decd09200fb3c",
-    "tests/core-ideals/facets-evidence.test.ts": "7e98c7d008386bbbd94cf88d710bd1f14659ed4673e202139425b23e4f726d6e",
+    "tests/core-ideals/facets-evidence.test.ts": "763c010a6421a18736e47c530bc7ab0c1b575f49ab9fda13e1cb851f931e7f8f",
     "tests/core-ideals/facets-parquet-projection.test.ts": "9cec03369e6c0ec9439ae4091f33351b61aca20b90d2a5dd6c79e265480c94cf",
     "tests/core-ideals/facets-parquet.test.ts": "f0a114a29a5f8698c8d89f3fd06a833f09476bd0c3baa69f1b0c4d4bd39f5f3c",
     "tests/core-ideals/facets-postgresql-catalog.test.ts": "2d010eca3bf6489294a218276912c6ede4080642799f46c61c72112af6f14c63",
@@ -4516,7 +4516,7 @@
     "tests/typespec/native.test.ts": "c2bc6d34abe3a3330c3f249dcdc41d31f14b91f9dc3ef0831d0e2c8248c2fa30",
     "tests/typespec/projection.test.ts": "4b4d9347bd6ef203417d37940b17dfe05587d7360e2e59516b9e19f12a143cc5",
     "tests/typespec/semantic.test.ts": "5f0de3e1d1e06a5a832ccae91247c502cd3276210be454b8f3aeb3d172f952fb",
-    "fixtures/validation/relationship-tablespec-projection-native.json": "ebde9744dc17fecfa718d7fe20719dcfba9acd8d7ce28bf1130ed1ada60aec1a",
+    "fixtures/validation/relationship-tablespec-projection-native.json": "139c129dce104af938fb420dfbd708e8293b2a892c47a7cf3f283430ff79b97c",
     "fixtures/validation/relationship-tablespec-projection-browser.json": "0c02316cb5425dd1e15de67d296c0fa07c944f6c98f87230aea23b0abe4c613b",
     "fixtures/validation/relationship-avro-projection-native.json": "15127d3df3c7dd53653a1c5883c5979471227170fefd6158826c39d8bfdf6cf3",
     "fixtures/validation/relationship-avro-projection-browser.json": "0373718218733860718dc72530bccfabdb182157f8d58dee6196abfe93c984c6",
@@ -4643,19 +4643,19 @@
     "native/sqlserver/indexes.sql": "64236552c7a78cdaa60dcc2b8a0d0ccb610a9b78e07d62b1e7cc986a09918ac8",
     "native/sqlserver/nullability.sql": "a1e9588871c9ac0f31c837ad54aa3fa063c3e6c1cab6d1e793980bfe42894fd9",
     "native/tablespec/cardinality-runtime/generators.py": "1b4e0686f2f08d8149f29368e7b40f5b073265204e893bf439ae345b309ff9bd",
-    "native/tablespec/cardinality-runtime/sources.json": "66370e8d9a7f10a669ae34bfce1f6d2c757bb422285dcc78f1d415880852cda0",
+    "native/tablespec/cardinality-runtime/sources.json": "5265d50548fa6c82f39c0893953182179f7de9009c1be99f18dc8e7794632974",
     "native/tablespec/facets-runtime/casting_utils.py": "f59d1fb080bea24705152f2b4b04f3e7f1398c5d2d00bf856f8ae4900dbce114",
     "native/tablespec/facets-runtime/date_formats.py": "c03014ddc92938c090d82ef9f99ee237046613e5ebe0f3846e1b42aa45599253",
     "native/tablespec/facets-runtime/dialects.py": "7c5b34d4dbd433e1b85e8a972bb9a529bd406198287adf5854f86d9172f41f4a",
     "native/tablespec/facets-runtime/ingest_generator.py": "bd1a3dce57e58211202b00d2d231092a46dc88e80abaef6500ecb60e9049c9f0",
-    "native/tablespec/facets-runtime/sources.json": "06287939fe1506dd0efb77230baf2c5c5f9ffd8527a71c879e67858c75178944",
+    "native/tablespec/facets-runtime/sources.json": "07384e726c1ee418f427bcc380c61ed98b02d57b5a7bc13ff266e40f064e7078",
     "native/tablespec/nullability-runtime/format_utils.py": "a50f9ed9f7292434b04cec57863b02b67f47ab8bd3bd781c3900ef60dc584fa2",
     "native/tablespec/nullability-runtime/gx_baseline.py": "083b545c0a0632cab834aacd278f728e144f57f03591141f7465117f04ee5d5c",
-    "native/tablespec/nullability-runtime/sources.json": "b0f2538e84104dd570bf4831aaaba633227b0592f46df04d49a0afa363bf078c",
+    "native/tablespec/nullability-runtime/sources.json": "b2b4c9ae1a4fa38e0242cec72dbc8b8338fb4a6cbd471e27e68634ce57c9c4b8",
     "native/tablespec/relationship-runtime/domain-base-types.json": "2aaac792b86ea9892b209ff7a63bab394f9ce6f562fe191661fe9dff641ea789",
     "native/tablespec/relationship-runtime/domain_types.py": "ea0c4136faa3f1169edece8000ae090a8c09f7dbf0d70e05a4572c692102efa9",
     "native/tablespec/relationship-runtime/sources.json": "09bd83d8d385d71650c818c97802e0884d19452cffea5216cc1ef3772de0db19",
-    "native/tablespec/sources.json": "be76ee57d9c1a2bd69a14d4a6ffea250509904d7187a19c6f20d4f3741cabd64",
+    "native/tablespec/sources.json": "fc3a09beccb23df3bb34e67b70a76d17abc25d07092b4e3daeaf83ff2635dadf",
     "native/tablespec/sources/src/tablespec/models/umf.py": "ad82c596c9276823e5c71435198d8e419bc5c1abb0a71bdc0adf03f1060a2f2b",
     "native/tablespec/sources/src/tablespec/schemas/umf.schema.json": "d5b90026a2d82013a9586b2521b398690c722ca66df7a2663106d6d26778902b",
     "native/tablespec/sources/src/tablespec/type_mappings.py": "eaa36bcbd96d2b09d22161c5200a2be6a0788d7fd5ee46292d62428bb24cbbe7",
@@ -6550,7 +6550,7 @@
     "tests/core-ideals/facets-avro-type.test.ts": "279f845d6545da325b55cff80bab7407db3579b05c9a80cb51e0009446dbcaf4",
     "tests/core-ideals/facets-avro.test.ts": "e74a235b3018f8df33b1088ad31a247f94c133627895b070c3ab1de0b3385426",
     "tests/core-ideals/facets-conformance.test.ts": "db9bfedd836aac9ffee9a851185da361d0ff10e9af0fd8d7e63decd09200fb3c",
-    "tests/core-ideals/facets-evidence.test.ts": "7e98c7d008386bbbd94cf88d710bd1f14659ed4673e202139425b23e4f726d6e",
+    "tests/core-ideals/facets-evidence.test.ts": "763c010a6421a18736e47c530bc7ab0c1b575f49ab9fda13e1cb851f931e7f8f",
     "tests/core-ideals/facets-parquet-projection.test.ts": "9cec03369e6c0ec9439ae4091f33351b61aca20b90d2a5dd6c79e265480c94cf",
     "tests/core-ideals/facets-parquet.test.ts": "f0a114a29a5f8698c8d89f3fd06a833f09476bd0c3baa69f1b0c4d4bd39f5f3c",
     "tests/core-ideals/facets-postgresql-catalog.test.ts": "2d010eca3bf6489294a218276912c6ede4080642799f46c61c72112af6f14c63",

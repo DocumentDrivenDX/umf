@@ -39,10 +39,10 @@
   ],
   "scope": "Fresh exact-source native/browser inventory, disjoint regression, complete admission gates and current core0.8 schema-properties browser/literal oracle. Auxiliary/affected overlap excluded; no core0.9 semantic-type claim, native-equivalence claim or universal correctness claim.",
   "sha256": {
-    "fixtures/validation/core-check-refresh/native-browser.json": "1c1836404c560ca0557d661df3bac92e3705c16a76f3e17d7533ab64b06b2249",
+    "fixtures/validation/core-check-refresh/native-browser.json": "154da1fa387818f581eb453126b35b4abff55b3b970dbb4d0145aef311757135",
     "fixtures/validation/core-check-refresh/auxiliary.json": "b713ed42ce15a3fe8072bb7e283c81bdfed1311613ea35a46f179f3e64b8edce",
     "fixtures/validation/core-check-refresh/regression.json": "f8ef38ea27b5b0625bba0542c99e31017600c88a101a5267459c3c6dc04feb08",
-    "fixtures/validation/core-check-refresh/publication.json": "a040e92230c01d02ad104f4cb56f47006fe6b385f2efc2adcafc9f58859b0318",
+    "fixtures/validation/core-check-refresh/publication.json": "c9093c9b7a6622fcd2e05373b74994d30e4a575d4ceeeb5b5719ddd1e9091a9b",
     "fixtures/validation/core-check-refresh/gates.json": "284f2090ebbee6668b5e9d5f67d9943b7346704ccf19642546a1b6b431c8ccc9",
     "fixtures/validation/core-check-refresh/container-runtime.json": "ecfe0f8a5ae5c8e75246644211b987e4b2ac5850827dffbb630ec6bff28df8b6",
     "fixtures/validation/core-check-refresh/container-gates.json": "ca2eea3cad63793057a59ae470d15cb61d2fbaeac1cde6d3de07a97cd119ca99",

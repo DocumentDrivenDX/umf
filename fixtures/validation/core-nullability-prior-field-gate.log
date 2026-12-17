@@ -17,7 +17,7 @@ AssertionError: field-core-acceptance-evidence: stale src/index.ts
    operator: "strictEqual",
        code: "ERR_ASSERTION"
 
-      at verifyFieldEvidence (/home/erik/Projects/umf/scripts/core-ideals/field-conformance.ts:42:11)
+      at verifyFieldEvidence (/home/user/Projects/umf/scripts/core-ideals/field-conformance.ts:42:11)
       at processTicksAndRejections (native:7:39)
 
 Bun v1.3.14 (Linux arm64)

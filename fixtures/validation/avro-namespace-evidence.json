@@ -7,7 +7,7 @@
     ".venv/bin/python scripts/core-ideals/field-avro-projection-oracle.py",
     "bun run typecheck",
     "bun run build",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/field-avro-projection-browser.ts"
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/field-avro-projection-browser.ts"
   ],
   "results": {
     "targetedTests": 5,

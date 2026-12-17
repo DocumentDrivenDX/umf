@@ -62,7 +62,7 @@
     "bun scripts/core-ideals/key-avro-oracle.ts",
     "bun run typecheck",
     "bun run build",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/key-avro-browser.ts",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/key-avro-browser.ts",
     "bun run test:schemas"
   ],
   "schemas": 302,

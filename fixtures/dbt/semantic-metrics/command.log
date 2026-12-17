@@ -6,7 +6,7 @@ model. See documentation on MetricFlow time spines:
 https://docs.getdbt.com/docs/build/metricflow-time-spine and behavior change
 documentation:
 https://docs.getdbt.com/reference/global-configs/behavior-changes.
-18:26:59  Performance info: /home/erik/Projects/umf/.cache/dbt-semantic-metrics-target/perf_info.json
+18:26:59  Performance info: /home/user/Projects/umf/.cache/dbt-semantic-metrics-target/perf_info.json
 18:26:59  [WARNING][DeprecationsSummary]: Deprecated functionality
 Summary of encountered deprecations:
 - MFTimespineWithoutYamlConfigurationDeprecation: 1 occurrence

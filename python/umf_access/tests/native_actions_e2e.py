@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
+import getpass
 import hashlib
 import json
 import os
@@ -40,6 +41,9 @@ from umf_access.protocols import (
     Denied,
     Rejected,
 )
+
+# The peer-authenticated role must be the operating-system account that runs this script.
+LOGIN = getpass.getuser()
 
 bin = Path("/opt/homebrew/opt/postgresql@18/bin")
 started = False
@@ -125,7 +129,7 @@ try:
         bin / "initdb", "-D", pg / "data", "-U", "sdk_test", "-A", "trust", "--no-sync"
     )
     (pg / "data/pg_hba.conf").write_text(
-        "local all erik peer\nlocal all sdk_test trust\nlocal all deploy_actor trust\nlocal all all reject\n"
+        f"local all {LOGIN} peer\nlocal all sdk_test trust\nlocal all deploy_actor trust\nlocal all all reject\n"
     )
     command(
         bin / "pg_ctl",
@@ -142,10 +146,10 @@ try:
     base = f"host={pg / 'socket'} port=55493 dbname=postgres"
     admin = psycopg.connect(base + " user=sdk_test", autocommit=True)
     admin.execute(
-        "CREATE ROLE erik LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+        f"CREATE ROLE {LOGIN} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
     )
     admin.execute("CREATE ROLE native_approver NOLOGIN")
-    admin.execute("GRANT native_approver TO erik")
+    admin.execute(f"GRANT native_approver TO {LOGIN}")
     admin.execute(
         "CREATE ROLE deploy_actor LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
     )
@@ -156,8 +160,8 @@ try:
         'CREATE TABLE native_app.orders (id text COLLATE "C" PRIMARY KEY,status text COLLATE "C" NOT NULL)'
     )
     admin.execute("INSERT INTO native_app.orders VALUES ('o-1','draft')")
-    admin.execute("GRANT USAGE ON SCHEMA native_app TO erik")
-    admin.execute("GRANT SELECT,INSERT,UPDATE,DELETE ON native_app.orders TO erik")
+    admin.execute(f"GRANT USAGE ON SCHEMA native_app TO {LOGIN}")
+    admin.execute(f"GRANT SELECT,INSERT,UPDATE,DELETE ON native_app.orders TO {LOGIN}")
     scope = admin.execute(
         "SELECT system_identifier::text,(SELECT oid::text FROM pg_database WHERE datname=current_database()),pg_postmaster_start_time()::text FROM pg_control_system()"
     ).fetchone()
@@ -174,10 +178,10 @@ try:
         "CREATE FUNCTION native_app.sdk_scope() RETURNS TABLE(system_id text,database_oid text,epoch text) LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$ SELECT system_identifier::text,(SELECT oid::text FROM pg_database WHERE datname=current_database()),pg_postmaster_start_time()::text FROM pg_control_system() $$"
     )
     admin.execute("REVOKE ALL ON FUNCTION native_app.sdk_scope() FROM PUBLIC")
-    admin.execute("GRANT EXECUTE ON FUNCTION native_app.sdk_scope() TO erik")
+    admin.execute(f"GRANT EXECUTE ON FUNCTION native_app.sdk_scope() TO {LOGIN}")
     admin.execute("GRANT USAGE ON SCHEMA native_app TO deploy_actor")
     admin.execute(
-        "CREATE FUNCTION native_app.revoke_approver() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$ BEGIN PERFORM pg_advisory_xact_lock(8117003); REVOKE native_approver FROM erik; END $$"
+        f"CREATE FUNCTION native_app.revoke_approver() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$ BEGIN PERFORM pg_advisory_xact_lock(8117003); REVOKE native_approver FROM {LOGIN}; END $$"
     )
     admin.execute("REVOKE ALL ON FUNCTION native_app.revoke_approver() FROM PUBLIC")
     admin.execute(
@@ -215,7 +219,7 @@ try:
             roles = conn.execute(
                 "SELECT session_user::text,current_user::text,rolsuper,rolcreaterole,rolbypassrls FROM pg_roles WHERE rolname=session_user"
             ).fetchone()
-            assert roles == ("erik", "erik", False, False, False)
+            assert roles == (LOGIN, LOGIN, False, False, False)
             shape = conn.execute(
                 "SELECT relkind,relhasrules,relhastriggers,relowner=(SELECT oid FROM pg_roles WHERE rolname=session_user) FROM pg_class WHERE oid='native_app.orders'::regclass"
             ).fetchone()
@@ -240,7 +244,7 @@ try:
                 raise ActionRefused("NATIVE_SHAPE")
             observed = conn.execute("SELECT * FROM native_app.sdk_scope()").fetchone()
             assert observed == (scope[0], scope[1], epoch)
-            return NativeScope(store, epoch, "erik", "erik", self)
+            return NativeScope(store, epoch, LOGIN, LOGIN, self)
 
         def reconnect(self, conn, original, *, deadline):
             result = self.admit(conn, program.checked(), deadline=deadline)
@@ -250,7 +254,7 @@ try:
         def quarantine(self, conn, original):
             conn.close()
 
-    conn = psycopg.connect(base + " user=erik")
+    conn = psycopg.connect(base + f" user={LOGIN}")
     executor = PostgresActionExecutor(
         conn, tuple(programs), Admission(), default_timeout=timedelta(seconds=5)
     )
@@ -348,7 +352,7 @@ try:
             self.sql.append(sql)
             return self.connection.execute(sql, *args, **kwargs)
     def held_action():
-        with psycopg.connect(base + " user=erik") as connection:
+        with psycopg.connect(base + f" user={LOGIN}") as connection:
             current = PostgresActionExecutor(connection, tuple(programs), HeldAdmission(), default_timeout=timedelta(seconds=10))
             result = current.invoke(Approve, {"order": OrderKey(id="o-1")})
             assert connection.info.transaction_status == 0
@@ -358,7 +362,7 @@ try:
         first = workers.submit(held_action)
         try:
             assert entered.wait(timeout=5)
-            with psycopg.connect(base + " user=erik") as raw:
+            with psycopg.connect(base + f" user={LOGIN}") as raw:
                 second = ObservedConnection(raw)
                 current = PostgresActionExecutor(second, tuple(programs), Admission(), default_timeout=timedelta(seconds=5))
                 try:
@@ -375,15 +379,15 @@ try:
     assert isinstance(winner, Committed), winner
     assert admin.execute("SELECT status FROM native_app.orders WHERE id='o-1'").fetchone() == ("approved",)
     cases.append("original SERIALIZABLE early SRE NOWAIT contention yields55P03 rollback before observation/data SQL, one commit, no retry; historical post-admission40001 barrier superseded")
-    admin.execute("REVOKE native_approver FROM erik")
+    admin.execute(f"REVOKE native_approver FROM {LOGIN}")
     result = executor.invoke(Approve, {"order": OrderKey(id="o-1")})
     assert isinstance(result, Denied)
     cases.append("native session membership denial")
-    admin.execute("GRANT native_approver TO erik")
-    admin.execute("REVOKE UPDATE ON native_app.orders FROM erik")
+    admin.execute(f"GRANT native_approver TO {LOGIN}")
+    admin.execute(f"REVOKE UPDATE ON native_app.orders FROM {LOGIN}")
     result = executor.invoke(Approve, {"order": OrderKey(id="o-1")})
     assert isinstance(result, Denied) and conn.info.transaction_status == 0
-    admin.execute("GRANT UPDATE ON native_app.orders TO erik")
+    admin.execute(f"GRANT UPDATE ON native_app.orders TO {LOGIN}")
     cases.append(
         "native UPDATE privilege denial remains Denied with confirmed rollback"
     )
@@ -427,13 +431,13 @@ try:
         def close(self):
             self.original.close()
 
-    lost = LostAck(psycopg.connect(base + " user=erik"))
+    lost = LostAck(psycopg.connect(base + f" user={LOGIN}"))
     recovered = PostgresActionExecutor(
         lost,
         tuple(programs),
         Admission(),
         default_timeout=timedelta(seconds=5),
-        reconnect=lambda: psycopg.connect(base + " user=erik"),
+        reconnect=lambda: psycopg.connect(base + f" user={LOGIN}"),
     )
     admin.execute("UPDATE native_app.orders SET status='draft' WHERE id='o-1'")
     result = recovered.invoke(Approve, {"order": OrderKey(id="o-1")})
@@ -447,7 +451,7 @@ try:
     cases.append(
         "lost native COMMIT acknowledgement reconciles original xid8 once and quarantines original connection"
     )
-    lost = LostAck(psycopg.connect(base + " user=erik"))
+    lost = LostAck(psycopg.connect(base + f" user={LOGIN}"))
     unknown = PostgresActionExecutor(
         lost, tuple(programs), Admission(), default_timeout=timedelta(seconds=5)
     )
@@ -471,8 +475,8 @@ try:
         async def admit(self, conn, program, *, deadline):
             await conn.execute("SELECT pg_advisory_xact_lock_shared(8117003)")
             cursor = await conn.execute("SELECT session_user::text,current_user::text")
-            assert await cursor.fetchone() == ("erik", "erik")
-            return NativeScope(store, epoch, "erik", "erik", self)
+            assert await cursor.fetchone() == (LOGIN, LOGIN)
+            return NativeScope(store, epoch, LOGIN, LOGIN, self)
 
         async def reconnect(self, conn, original, *, deadline):
             return await self.admit(conn, program.checked(), deadline=deadline)
@@ -481,7 +485,7 @@ try:
             await conn.close()
 
     async def async_cases():
-        c = await psycopg.AsyncConnection.connect(base + " user=erik")
+        c = await psycopg.AsyncConnection.connect(base + f" user={LOGIN}")
         e = AsyncPostgresActionExecutor(
             c, tuple(programs), AsyncAdmission(), default_timeout=timedelta(seconds=5)
         )
@@ -639,7 +643,7 @@ try:
     from umf_access.postgres_bulk import native_bulk_plan_async
 
     async def async_bulk_cases():
-        c = await psycopg.AsyncConnection.connect(base + " user=erik")
+        c = await psycopg.AsyncConnection.connect(base + f" user={LOGIN}")
         plan = native_bulk_plan_async(
             c,
             bulk_program,
@@ -678,7 +682,7 @@ try:
     )
 
     async def generated_async_command():
-        c = await psycopg.AsyncConnection.connect(base + " user=erik")
+        c = await psycopg.AsyncConnection.connect(base + f" user={LOGIN}")
         target = AsyncPostgresBulkTarget(c, target_config, AsyncAdmission())
         plan = await queries.approve_drafts(target, status="approved")
         preview = await plan.preview()
@@ -699,7 +703,7 @@ try:
 
     deployed = psycopg.connect(base + " user=deploy_actor", autocommit=True)
     try:
-        deployed.execute("REVOKE native_approver FROM erik")
+        deployed.execute(f"REVOKE native_approver FROM {LOGIN}")
     except psycopg.errors.InsufficientPrivilege:
         pass
     else:
@@ -719,7 +723,7 @@ try:
     admin.execute("SELECT * FROM native_app.orders WHERE id='o-1' FOR UPDATE")
 
     def action_worker():
-        c = psycopg.connect(base + " user=erik")
+        c = psycopg.connect(base + f" user={LOGIN}")
         try:
             return PostgresActionExecutor(
                 c,
@@ -754,7 +758,7 @@ try:
         assert isinstance(result, Committed)
         deployment.result(timeout=3)
     assert isinstance(executor.invoke(Approve, {"order": OrderKey(id="o-1")}), Denied)
-    admin.execute("GRANT native_approver TO erik")
+    admin.execute(f"GRANT native_approver TO {LOGIN}")
     deployed.close()
     cases.append(
         "independent constrained authority deployment waits through native COMMIT; subsequent action observes revocation"

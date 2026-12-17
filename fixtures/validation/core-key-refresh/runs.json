@@ -61,7 +61,7 @@
   },
   {
     "command": [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/field-tablespec-oracle.py"
     ],
     "exitCode": 0,
@@ -69,7 +69,7 @@
   },
   {
     "command": [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/field-tablespec-projection-oracle.py"
     ],
     "exitCode": 0,
@@ -317,7 +317,7 @@
   },
   {
     "command": [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/nullability-tablespec-classification-oracle.py"
     ],
     "exitCode": 0,
@@ -341,7 +341,7 @@
   },
   {
     "command": [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/nullability-tablespec-projection-oracle.py"
     ],
     "exitCode": 0,
@@ -357,7 +357,7 @@
   },
   {
     "command": [
-      "/home/erik/Projects/tablespec/.venv/bin/python",
+      "/home/user/Projects/tablespec/.venv/bin/python",
       "scripts/core-ideals/nullability-tablespec-execution-oracle.py"
     ],
     "exitCode": 0,

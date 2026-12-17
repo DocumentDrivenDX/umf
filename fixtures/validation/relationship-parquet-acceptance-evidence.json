@@ -18,7 +18,7 @@
   "commands": [
     "bun test tests/core-ideals/relationship-parquet.test.ts",
     "bun scripts/core-ideals/relationship-parquet-oracle.ts",
-    "UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/relationship-parquet-browser.ts",
+    "UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/relationship-parquet-browser.ts",
     "bun run typecheck",
     "bun run build",
     "bun run test:schemas",

@@ -72,7 +72,7 @@ Which time entries belong to eligible matter-team members, and which fabricated 
 
 ## Dependencies
 
-[FEAT-010](../features/FEAT-010-legal-domain-pack.md); [US-060](US-060-domain-pack-catalog.md); FR-45; FR-29/41; ADR-002. The exact shared pack API belongs in CONTRACT-052 (integrated shared baseline); no manifest fields or command syntax are defined here. Native candidates: [Existing legal example](/Users/erik/Projects/tablespec/examples/legal/README.md).
+[FEAT-010](../features/FEAT-010-legal-domain-pack.md); [US-060](US-060-domain-pack-catalog.md); FR-45; FR-29/41; ADR-002. The exact shared pack API belongs in CONTRACT-052 (integrated shared baseline); no manifest fields or command syntax are defined here. Native candidates: [Existing legal example](/Users/user/Projects/tablespec/examples/legal/README.md).
 
 ## Planning Handoff
 

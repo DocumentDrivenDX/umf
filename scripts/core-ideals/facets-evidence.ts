@@ -22,7 +22,7 @@ export async function verifyFacetEvidence(reader: FacetEvidenceReader = read, op
  function local(path: string) {
   // Older TableSpec oracle records captured this checkout prefix. Resolve
   // those proof names against this worktree only; never read the old checkout.
-  const legacy = '/home/erik/Projects/umf/';
+  const legacy = '/home/user/Projects/umf/';
   const source = path.startsWith(legacy) ? path.slice(legacy.length) : path;
   const p = relative(process.cwd(), resolve(source)).split(sep).join('/');
   if (isAbsolute(source)) assert.fail(`unsafe evidence path: ${path}`);

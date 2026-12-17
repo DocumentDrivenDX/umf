@@ -546,7 +546,7 @@ admitted. Unresolved cases need unspecified plus residuals, blocking strict mode
 when an authored obligation cannot be honored.
 
 Commands: `bun scripts/core-ideals/nullability-postgresql-oracle.ts`,
-`UMF_CHROMIUM_PATH=/home/erik/.local/bin/chromium bun scripts/core-ideals/nullability-postgresql-browser.ts`,
+`UMF_CHROMIUM_PATH=/home/user/.local/bin/chromium bun scripts/core-ideals/nullability-postgresql-browser.ts`,
 and `bun run typecheck` pass. JSON and YAML each preserve the captured native tree
 in Bun and Chromium 148, without browser host globals or external requests.
 Exact input formatting, ideal classification/projection, author recovery and

@@ -14,4 +14,4 @@ for(const c of relationshipTableSpecProjectionCases()){
 assert.equal(rows.length,65);
 await Bun.write('fixtures/validation/relationship-tablespec-projected-schemas.json',JSON.stringify(rows,null,2)+'\n');
 await Bun.write('fixtures/validation/relationship-tablespec-native-refusals.json',JSON.stringify(refusals,null,2)+'\n');
-const child=Bun.spawn([process.env.UMF_TABLESPEC_PYTHON??'/home/erik/Projects/tablespec/.venv/bin/python','scripts/core-ideals/relationship-tablespec-projection-oracle.py'],{stdout:'inherit',stderr:'inherit'});assert.equal(await child.exited,0);
+const child=Bun.spawn([process.env.UMF_TABLESPEC_PYTHON??'/home/user/Projects/tablespec/.venv/bin/python','scripts/core-ideals/relationship-tablespec-projection-oracle.py'],{stdout:'inherit',stderr:'inherit'});assert.equal(await child.exited,0);
