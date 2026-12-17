@@ -53,8 +53,9 @@ location. UMF serialization retains those fields.
 `getSparkNode(document,pointer)` returns a copied native node.
 `proposeSparkNodeEdit(document,pointer,text)` replaces an existing node in a copied
 candidate, validates it and returns document plus validation. Source MUST remain
-unchanged. `inspectSpark` always includes native-unverified diagnostics, and identifies
-unknown types/properties, metadata interpretation limits and opaque UDT declarations.
+unchanged. `inspectSpark` includes a global `SPARK_CONTEXT_UNVERIFIED` warning for
+structurally valid source and identifies unknown types/properties, metadata
+interpretation limits and opaque UDT declarations.
 The registry's semantic hook checks the native tree's known structure and preservation
 boundaries beyond the envelope; it does not assert engine semantics are fully checked.
 
@@ -196,12 +197,13 @@ These cases strengthen US-017-AC2 without changing import acceptance or source a
 
 ## Parameterized-type interpretation diagnostics
 
-Known JSON type strings now receive warnings for decimal precision above 38, scale
+Known JSON type strings receive warnings for decimal precision above 38, scale
 above precision, negative scale requiring configuration, JVM int32 parameter overflow,
-and non-increasing or cross-family interval ranges. Diagnostics retain the exact source
-and leave validation incomplete. Whitespace accepted by the native decimal/character
-JSON patterns is recognized without normalization. Zero precision/length is not rejected
-by these checks: the pinned native schema parsers accept those authored examples.
+and non-increasing or cross-family interval ranges written with an explicit `to`.
+Single-field interval spellings such as `interval day` are valid. Diagnostics retain
+the exact source and leave validation incomplete. The decimal and character checks
+recognize whitespace accepted by the JVM JSON patterns without normalizing it.
+These checks accept zero precision or length, matching the pinned native schema parsers.
 
 Eighteen cases preserve exact source in both UMF formats and Chromium. PySpark 4.0.1
 accepts all 18; JVM Spark 4.0.1 with default configuration accepts seven. All 36 native
@@ -212,10 +214,10 @@ execution or character-length enforcement claims. Python acceptance cannot estab
 JVM compatibility or SQL execution validity.
 
 Sources are pinned DataType.scala and DecimalType.scala (hashes in the native source
-manifest). Implementation: src/adapters/spark/parameters.ts. Evidence:
+manifest). Implementation: crates/umf-core/src/spark_schema.rs. Evidence:
 fixtures/spark/parameter-oracle-results.json, parameter-umf-results.json and
 browser-results.json. The conformance stages generate fixtures, run the Bun transform,
-and compare native outputs. US-017-AC2 tests cover 74 assertions including nested paths.
+and compare native outputs. US-017-AC2 tests cover the fixture cases and nested diagnostic paths.
 
 ## Directed Spark-to-Arrow projection
 
