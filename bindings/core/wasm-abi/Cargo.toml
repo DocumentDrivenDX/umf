@@ -1,0 +1,14 @@
+[package]
+name = "umf-prepared-wasm"
+description = "Raw runtime-neutral WASM ABI over UMF prepared record values and prepared core key tuples"
+version = "0.10.21"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+sha2 = "=0.10.9"
+umf-core = { path = "../../../crates/umf-core", default-features = false, features = ["full-core"] }
