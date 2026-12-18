@@ -126,7 +126,8 @@ Verification MUST, in this order:
 2. compute the signature over the received bytes, and compare `sha256` of the
    computed and received signatures, so that an ordinary comparison does not reveal
    where they differ;
-3. parse the body only after the signature matches;
+3. parse the body only after the signature matches, and refuse a body that is not a
+   JSON object without raising;
 4. require the exact member set, this schema, this backend, this transaction start
    and this virtual transaction id;
 5. refuse when `clock_timestamp()` has reached `expires`;
