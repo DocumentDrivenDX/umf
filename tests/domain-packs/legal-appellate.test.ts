@@ -5,9 +5,13 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {inspectDomainPack} from '../../src/index-node-v4';
 import {importTableSpec,exportTableSpec} from "../../src/index-node-v4";
+import {lockedOriginal,originals} from '../../scripts/assets/originals';
 
 const root='spec/domain-packs/legal-appellate';
 const hash=(bytes:ArrayBuffer)=>new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
+// The 34 court originals are obtained once; tests that need every byte are skipped when any is absent.
+const pdfPaths=Object.values((await Bun.file(root+'/pack.json').json()).sources as Record<string,any>).filter(s=>s.format==='pdf').map(s=>root+'/'+s.reference);
+const courtOriginals=await originals(pdfPaths);
 // RFC-style quoted cells, including embedded newlines in extracted PDF text.
 function csv(text:string){
  const records:string[][]=[];let record:string[]=[],cell='',quoted=false;
@@ -49,9 +53,19 @@ test('appellate originals, schema recovery and all row references retain provena
   expect(pack.source_bindings.filter((b:any)=>b.schema_id===entry.id&&b.role==='rows')).toHaveLength(1);
  }
  for(const [id,source] of Object.entries(pack.sources) as [string,any][]){
+  if(source.format==='pdf'){
+   // The original is kept outside the repository; the lock and the manifest must name the same bytes.
+   const asset=await lockedOriginal(root+'/'+source.reference);expect(asset.sha256,id).toBe(source.checksum.value);expect(asset.rights,id).toBe('allowed');
+   expect(source.data_kind).toBe('observed');expect(source.provenance.retrieved_at).toBeString();expect(source.license.redistribution).toBe('allowed');
+   continue;
+  }
   const bytes=await Bun.file(root+'/'+source.reference).arrayBuffer();expect(hash(bytes),id).toBe(source.checksum.value);
-  if(source.format==='pdf'){expect(new TextDecoder().decode(bytes.slice(0,4))).toBe('%PDF');expect(source.data_kind).toBe('observed');expect(source.provenance.retrieved_at).toBeString();expect(source.license.redistribution).toBe('allowed');}
  }
+ expect(pdfPaths).toHaveLength(34);
+ // With fetching permitted, a court original that cannot be obtained is a failure, not a skipped check.
+ if(process.env.UMF_PACK_ASSET_DOWNLOAD)expect(courtOriginals.absent).toEqual([]);
+ // resolveAsset has already checked size and SHA-256 of every file it returns.
+ for(const file of courtOriginals.present.values())expect(new TextDecoder().decode(await Bun.file(file).slice(0,4).arrayBuffer())).toBe('%PDF');
  expect(tables.courts!.filter(c=>c.court_level==='state_highest').map(c=>c.court_id).sort()).toEqual(['nycoa','pasc']);
  for(const d of tables.decisions!){expect(tables.decision_pages!.filter(p=>p.document_id===d.document_id)).toHaveLength(Number(d.page_count));expect(d.sha256).toBe(pack.sources[d.document_id].checksum.value);}
  const pages=new Map(tables.decision_pages!.map(p=>[p.page_id,p]));
@@ -134,19 +148,23 @@ test('counsel has party/page/as-of evidence and absent differs from unattempted'
 });
 
 // @covers US-061-AC9
-test('complete export preserves original bytes and refuses tampering or uncleared rights',async()=>{
+test.skipIf(courtOriginals.absent.length>0)('complete export preserves original bytes and refuses tampering or uncleared rights',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'umf-appellate-'));
  const run=async(packPath:string,output:string)=>{
   const p=Bun.spawn(['bun','scripts/export-domain-pack.ts','--pack',packPath,'--output',output,'--include-sources'],{stdout:'pipe',stderr:'pipe'});
   const [,stderr]=await Promise.all([new Response(p.stdout).text(),new Response(p.stderr).text()]);return {code:await p.exited,stderr};
  };
  try{
-  const output=join(dir,'export');expect((await run(root+'/pack.json',output)).code).toBe(0);
+  // A complete pack directory: the checked-in pack plus the verified originals at their declared places.
+  const whole=join(dir,'whole');await cp(root,whole,{recursive:true});
+  for(const [path,file] of courtOriginals.present)await cp(file,join(whole,path.slice(root.length+1)));
+  // Verified cache files are read-only and a copy keeps that; the tampering step below replaces the file.
+  const output=join(dir,'export');expect((await run(whole+'/pack.json',output)).code).toBe(0);
   const pack=await Bun.file(root+'/pack.json').json();for(const d of (await table('decisions')))expect(hash(await Bun.file(output+'/'+d.original_file).arrayBuffer())).toBe(d.sha256!);
-  const copy=join(dir,'copy');await cp(root,copy,{recursive:true});
+  const copy=join(dir,'copy');await cp(whole,copy,{recursive:true});
   pack.sources.castillo.license.redistribution='unknown';await Bun.write(copy+'/pack.json',JSON.stringify(pack));
   expect((await run(copy+'/pack.json',join(dir,'denied'))).stderr).toContain('Source redistribution is not cleared');
-  pack.sources.castillo.license.redistribution='allowed';await Bun.write(copy+'/pack.json',JSON.stringify(pack));await Bun.write(copy+'/sources/castillo.pdf','%PDF altered');
+  pack.sources.castillo.license.redistribution='allowed';await Bun.write(copy+'/pack.json',JSON.stringify(pack));await rm(copy+'/sources/castillo.pdf');await Bun.write(copy+'/sources/castillo.pdf','%PDF altered');
   expect((await run(copy+'/pack.json',join(dir,'tampered'))).code).not.toBe(0);
  }finally{await rm(dir,{recursive:true,force:true});}
 },120000);
