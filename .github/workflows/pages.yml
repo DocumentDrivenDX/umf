@@ -71,7 +71,15 @@ jobs:
       - run: cargo fetch --locked
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
+      # The court originals the explorer publishes are kept outside the repository. The build takes them from
+      # this cache or from their pinned addresses and checks each against scripts/assets/domain-packs.lock.json.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/pack-assets
+          key: pack-assets-${{ hashFiles('scripts/assets/domain-packs.lock.json') }}
       - run: bun scripts/site/build.ts --skip loaders,stamp
+        env:
+          UMF_PACK_ASSET_DOWNLOAD: redistribute
       # The published 1.0.0 loader companions are verified and copied by a script that pins Bun 1.3.14.
       - uses: oven-sh/setup-bun@v2
         with:
