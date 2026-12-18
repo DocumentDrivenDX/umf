@@ -1,0 +1,144 @@
+{
+  "profile": "umf.signed-identity/0.1",
+  "note": "Fabricated keys and people. Each case: sign with the key and inputs; the value must equal `value` exactly, and the database signature over `body` must equal `signature`.",
+  "cases": [
+    {
+      "name": "person, no roles or groups",
+      "keyId": "v1",
+      "keyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "schema": "app_schema",
+      "statement": {
+        "kind": "person",
+        "subject": "p-0001",
+        "roles": [],
+        "groups": []
+      },
+      "facts": {
+        "pid": "4242",
+        "started": "1781712000.123456",
+        "vxid": "3/17"
+      },
+      "lifetimeSeconds": 60,
+      "value": "v1.abbd06561adb3ab82462fb7fa940ac0a13a96d4760b0ddec525210101eda275d.{\"expires\":\"1781712061\",\"groups\":[],\"kind\":\"person\",\"pid\":\"4242\",\"roles\":[],\"schema\":\"app_schema\",\"started\":\"1781712000.123456\",\"subject\":\"p-0001\",\"vxid\":\"3/17\"}",
+      "signature": "abbd06561adb3ab82462fb7fa940ac0a13a96d4760b0ddec525210101eda275d",
+      "body": "{\"expires\":\"1781712061\",\"groups\":[],\"kind\":\"person\",\"pid\":\"4242\",\"roles\":[],\"schema\":\"app_schema\",\"started\":\"1781712000.123456\",\"subject\":\"p-0001\",\"vxid\":\"3/17\"}"
+    },
+    {
+      "name": "person with roles and groups, given out of order",
+      "keyId": "v1",
+      "keyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "schema": "app_schema",
+      "statement": {
+        "kind": "person",
+        "subject": "p-0002",
+        "roles": [
+          "reviewer",
+          "editor"
+        ],
+        "groups": [
+          "200",
+          "100",
+          "a,200"
+        ]
+      },
+      "facts": {
+        "pid": "4242",
+        "started": "1781712000.123456",
+        "vxid": "3/17"
+      },
+      "lifetimeSeconds": 60,
+      "value": "v1.aafc8c9524cc29c18b7366eba5b6647e4cec1f63cd522b5660193534f369916c.{\"expires\":\"1781712061\",\"groups\":[\"100\",\"200\",\"a,200\"],\"kind\":\"person\",\"pid\":\"4242\",\"roles\":[\"editor\",\"reviewer\"],\"schema\":\"app_schema\",\"started\":\"1781712000.123456\",\"subject\":\"p-0002\",\"vxid\":\"3/17\"}",
+      "signature": "aafc8c9524cc29c18b7366eba5b6647e4cec1f63cd522b5660193534f369916c",
+      "body": "{\"expires\":\"1781712061\",\"groups\":[\"100\",\"200\",\"a,200\"],\"kind\":\"person\",\"pid\":\"4242\",\"roles\":[\"editor\",\"reviewer\"],\"schema\":\"app_schema\",\"started\":\"1781712000.123456\",\"subject\":\"p-0002\",\"vxid\":\"3/17\"}"
+    },
+    {
+      "name": "names with comma, quote, backslash and non-Latin letters",
+      "keyId": "v1",
+      "keyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "schema": "app_schema",
+      "statement": {
+        "kind": "person",
+        "subject": "p,\"\\Ωμέγα-東京",
+        "roles": [
+          "ré́le"
+        ],
+        "groups": [
+          "g \"x\"",
+          "gruppe-ä"
+        ]
+      },
+      "facts": {
+        "pid": "4242",
+        "started": "1781712000.123456",
+        "vxid": "3/17"
+      },
+      "lifetimeSeconds": 60,
+      "value": "v1.e50905fb8da7a98f05b9abff6ec6ceea4d6a871830a909b12c6a1b03fe179914.{\"expires\":\"1781712061\",\"groups\":[\"g \\\"x\\\"\",\"gruppe-ä\"],\"kind\":\"person\",\"pid\":\"4242\",\"roles\":[\"ré́le\"],\"schema\":\"app_schema\",\"started\":\"1781712000.123456\",\"subject\":\"p,\\\"\\\\Ωμέγα-東京\",\"vxid\":\"3/17\"}",
+      "signature": "e50905fb8da7a98f05b9abff6ec6ceea4d6a871830a909b12c6a1b03fe179914",
+      "body": "{\"expires\":\"1781712061\",\"groups\":[\"g \\\"x\\\"\",\"gruppe-ä\"],\"kind\":\"person\",\"pid\":\"4242\",\"roles\":[\"ré́le\"],\"schema\":\"app_schema\",\"started\":\"1781712000.123456\",\"subject\":\"p,\\\"\\\\Ωμέγα-東京\",\"vxid\":\"3/17\"}"
+    },
+    {
+      "name": "batch subject",
+      "keyId": "v1",
+      "keyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "schema": "app_schema",
+      "statement": {
+        "kind": "batch",
+        "subject": "batch:application",
+        "roles": [],
+        "groups": []
+      },
+      "facts": {
+        "pid": "4242",
+        "started": "1781712000.123456",
+        "vxid": "3/17"
+      },
+      "lifetimeSeconds": 300,
+      "value": "v1.1bff2423332c330941d07663b701e58c31405c620ce7f442ba9c3a9619144316.{\"expires\":\"1781712301\",\"groups\":[],\"kind\":\"batch\",\"pid\":\"4242\",\"roles\":[],\"schema\":\"app_schema\",\"started\":\"1781712000.123456\",\"subject\":\"batch:application\",\"vxid\":\"3/17\"}",
+      "signature": "1bff2423332c330941d07663b701e58c31405c620ce7f442ba9c3a9619144316",
+      "body": "{\"expires\":\"1781712301\",\"groups\":[],\"kind\":\"batch\",\"pid\":\"4242\",\"roles\":[],\"schema\":\"app_schema\",\"started\":\"1781712000.123456\",\"subject\":\"batch:application\",\"vxid\":\"3/17\"}"
+    },
+    {
+      "name": "one-second lifetime, rounded up",
+      "keyId": "v1",
+      "keyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "schema": "app_schema",
+      "statement": {
+        "kind": "person",
+        "subject": "p-0003",
+        "roles": [],
+        "groups": []
+      },
+      "facts": {
+        "pid": "4242",
+        "started": "1781712000.123456",
+        "vxid": "3/17"
+      },
+      "lifetimeSeconds": 1,
+      "value": "v1.14d063af8b9273143fb2f222b62a0f69e67d7b918d517753c09d58e983f36ed4.{\"expires\":\"1781712002\",\"groups\":[],\"kind\":\"person\",\"pid\":\"4242\",\"roles\":[],\"schema\":\"app_schema\",\"started\":\"1781712000.123456\",\"subject\":\"p-0003\",\"vxid\":\"3/17\"}",
+      "signature": "14d063af8b9273143fb2f222b62a0f69e67d7b918d517753c09d58e983f36ed4",
+      "body": "{\"expires\":\"1781712002\",\"groups\":[],\"kind\":\"person\",\"pid\":\"4242\",\"roles\":[],\"schema\":\"app_schema\",\"started\":\"1781712000.123456\",\"subject\":\"p-0003\",\"vxid\":\"3/17\"}"
+    },
+    {
+      "name": "key longer than the block",
+      "keyId": "k-long",
+      "keyHex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+      "schema": "app_schema",
+      "statement": {
+        "kind": "person",
+        "subject": "p-0004",
+        "roles": [],
+        "groups": []
+      },
+      "facts": {
+        "pid": "4242",
+        "started": "1781712000.123456",
+        "vxid": "3/17"
+      },
+      "lifetimeSeconds": 60,
+      "value": "k-long.51f7a0ccdcd1689ea2c5c70acf6ef497c68e1300e92f1e3d6b3543877a493a23.{\"expires\":\"1781712061\",\"groups\":[],\"kind\":\"person\",\"pid\":\"4242\",\"roles\":[],\"schema\":\"app_schema\",\"started\":\"1781712000.123456\",\"subject\":\"p-0004\",\"vxid\":\"3/17\"}",
+      "signature": "51f7a0ccdcd1689ea2c5c70acf6ef497c68e1300e92f1e3d6b3543877a493a23",
+      "body": "{\"expires\":\"1781712061\",\"groups\":[],\"kind\":\"person\",\"pid\":\"4242\",\"roles\":[],\"schema\":\"app_schema\",\"started\":\"1781712000.123456\",\"subject\":\"p-0004\",\"vxid\":\"3/17\"}"
+    }
+  ]
+}

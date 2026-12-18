@@ -35,7 +35,8 @@ NEEDS_GENERATED_CLIENT_OR_WEFT = [
 ]
 
 # These need the pgserver local PostgreSQL profile (a pgserver-pgNN wheel) or `bun`. CI runs the
-# `test_tolerated_*_native.py` files in their own job (`python-tolerated-native`).
+# `test_tolerated_*_native.py` and `test_signed_identity_native.py` files in their own job
+# (`python-tolerated-native`).
 NEEDS_LOCAL_POSTGRES_OR_BUN = [
     "test_owner_authority.py",
     "test_original_control_lease.py",
@@ -47,6 +48,7 @@ NEEDS_LOCAL_POSTGRES_OR_BUN = [
     "test_tolerated_grantees_native.py",
     "test_tolerated_extensions_native.py",
     "test_tolerated_change_native.py",
+    "test_signed_identity_native.py",
 ]
 
 collect_ignore = NEEDS_GENERATED_CLIENT_OR_WEFT + NEEDS_LOCAL_POSTGRES_OR_BUN
