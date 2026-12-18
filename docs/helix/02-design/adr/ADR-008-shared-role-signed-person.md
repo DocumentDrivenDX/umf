@@ -36,8 +36,9 @@ The owner decided to move access to tables from individuals to roles.
 1. One runtime role serves many people. People do not get database accounts.
 2. The host states the person, their in-app roles and their groups for each
    transaction, and signs that statement.
-3. Row rules verify the signature before they use the statement. A missing,
-   changed, expired or reused statement is an error.
+3. Row rules verify the signature before they use the statement, and treat a
+   missing, changed, expired or reused statement as no access. UMF's session checks
+   it before every operation and reports a bad one as an error.
 4. A PostgreSQL setting carries the signed statement. The setting itself proves
    nothing.
 5. The person is still recorded, as the owner of a row and in saved results.

@@ -66,8 +66,8 @@ The value is `keyId "." signature "." body`.
 
 - `keyId` matches `[a-z0-9_-]{1,32}`.
 - `signature` is 64 lowercase hexadecimal characters: HMAC-SHA-256, under the named
-  key, of the ASCII bytes `umf.signed-identity/0.1`, one line feed, and the UTF-8
-  bytes of `body`.
+  key, of the ASCII bytes `umf.signed-identity/0.1`, one line feed, `keyId`, one
+  line feed, and the UTF-8 bytes of `body`.
 - `body` is RFC 8785 JSON with exactly the members below.
 
 | Member | Meaning |
@@ -79,6 +79,7 @@ The value is `keyId "." signature "." body`.
 | `schema` | The install schema |
 | `pid` | The backend process number, as decimal text |
 | `started` | `extract(epoch from transaction_timestamp())::text` in the transaction |
+| `vxid` | The `virtualtransaction` of the backend's own `virtualxid` lock in `pg_catalog.pg_locks` |
 | `expires` | Whole seconds since the epoch, as decimal text |
 
 The order of `roles` and `groups` is by UTF-8 bytes. The whole value is at most
@@ -106,7 +107,9 @@ as secret as the key. One or two keys are active.
 - `personRole`, `batchRole`, the checked host login and their reachable roles MUST
   have no access. They cannot be listed in `identityKeyReaders`.
 - Key material MUST NOT appear in a bundle, plan, witness, history, receipt,
-  diagnostic or log written by UMF. It is sent as a bound parameter.
+  diagnostic or log written by UMF. It is sent as a bound parameter. The operator
+  MUST disable PostgreSQL statement logging for the session that adds a key, or
+  treat the server log as secret, because PostgreSQL logs bound parameters.
 - A key change inserts the new key, moves the signer, and then removes the old key.
   It changes no bundle or head. Removing a key refuses every value it signed.
 
@@ -117,19 +120,27 @@ Functions in the install schema, owned by the owner role, verify the value. They
 `pg_catalog, pg_temp`. `PUBLIC` has no `EXECUTE`. `personRole` and `batchRole` may
 each execute only the functions their rules need.
 
-The functions MUST, in this order:
+Verification MUST, in this order:
 
 1. refuse an absent or empty value;
-2. compute the signature over the received bytes, and compare it without revealing
-   through timing where it differs;
+2. compute the signature over the received bytes, and compare `sha256` of the
+   computed and received signatures, so that an ordinary comparison does not reveal
+   where they differ;
 3. parse the body only after the signature matches;
-4. require the exact member set, this schema, this backend and this transaction;
+4. require the exact member set, this schema, this backend, this transaction start
+   and this virtual transaction id;
 5. refuse when `clock_timestamp()` has reached `expires`;
 6. require the expected `kind`.
 
-Every refusal raises SQLSTATE `28000`. No refusal returns NULL, false or an empty
-list. The message names the cause and contains no part of the value. The session
-reports it as a fixed UMF refusal without the native text.
+There are two kinds of function:
+
+- **Rule functions**, used by row rules. A refusal makes them return false, NULL or
+  an empty list, so that the rule denies. They MUST NOT raise for any value of the
+  setting. A rule that raised only when a matching row exists would reveal, to a
+  caller without a valid identity, whether rows match its conditions.
+- **The session function**, used only by the session check. A refusal raises
+  SQLSTATE `28000` with a message that names the cause and contains no part of the
+  value. The session reports it as a fixed UMF refusal without the native text.
 
 Lifecycle checks MUST compare the functions, their settings, owner and grants, the
 key table's shape and the rules with the compiled source. The external-authority
@@ -154,8 +165,12 @@ check exempts exactly these functions, by native id, and nothing else.
 - `currentPrincipal` evaluates to `subject`. A compiler that cannot emit this MUST
   refuse the operation. It MUST NOT emit the native role's name.
 
-PostgreSQL evaluates no rule when it examines no row. The rules therefore do not
-prove that an identity was stated. The session check below does.
+A bad identity makes every rule false. SQL that bypasses the session therefore
+reads no rows and changes none, and an insert is refused, whether or not matching
+rows exist. The error for a bad identity comes from the session check below.
+
+Batch rules with this verification are part of the first release of the profile.
+No release may admit an unverified batch rule other than `deny`.
 
 ## Session
 
@@ -166,12 +181,15 @@ roles and groups, all supplied by the host.
 
 For every lease the session MUST:
 
-1. obtain the backend number and transaction start inside the transaction. An
-   adapter-owned read does this in the statement that makes the transaction
-   read-only. An adapter-owned write uses one added statement;
+1. obtain the backend number, transaction start and virtual transaction id inside
+   the transaction. An adapter-owned read at the default isolation level does this
+   in the statement that makes the transaction read-only, written as a `SELECT` of
+   `set_config`. An adapter-owned write, and a read that sets a repeatable-read
+   snapshot, use one added statement;
 2. set the role, the existing settings and `umf.identity`, all transaction-local;
-3. verify through the database, before any other operation, and compare the returned
-   kind, subject, roles and groups with those it stated;
+3. call the session function before any other operation, and compare the returned
+   kind, subject, roles and groups with those it stated. A bad identity is therefore
+   an error for every UMF call, whatever the tables contain;
 4. after the operation, require the role and existing settings to be unchanged and
    `umf.identity` to equal the exact value it set. This step does not repeat the
    expiry check;
@@ -184,7 +202,7 @@ expiry. One session object enforces this; a host that uses several in one
 transaction MUST ensure it.
 
 Nothing is written, so read-only transactions are supported. A cursor's scope binds
-kind, subject, roles and groups. Operation admission replaces the native role and
+kind, subject, roles and groups, as the same sorted JSON arrays that were signed. Operation admission replaces the native role and
 group membership facts in the policy-scope digest with the same four members.
 
 ## Saved results
@@ -222,10 +240,11 @@ installation cannot change its identity profile. It MUST:
 Support may be claimed only after CI exercises, on the named PostgreSQL version:
 
 - fixed signing examples in two independent implementations;
-- every refusal under Verification, through the session and through direct SQL that
-  examines a row;
-- reuse after commit, rollback, error, cancel, `COMMIT AND CHAIN`, and a value set
-  for the whole session;
+- every refusal under Verification: an error through the session, and through direct
+  SQL the same empty answer whether or not rows match, for equality and range
+  conditions on indexed columns;
+- reuse after commit, rollback, error, cancel, `COMMIT AND CHAIN`, several
+  transactions sent in one client message, and a value set for the whole session;
 - key access by every configured role and the host login;
 - a person's transaction switched to the batch role;
 - two subjects that use the same caller key;
