@@ -36,7 +36,8 @@ export async function snapshotPack(input:string,includeSources=false):Promise<{p
   const reference=source.reference;if(!reference||reference.includes(':'))continue;
   if(source.kind!=='external'||source.license?.redistribution!=='allowed')throw Error('Source redistribution is not cleared');
   if(source.checksum?.algorithm!=='sha256')throw Error('Source checksum is required');
-  const bytes=await read(reference);if(hash(bytes)!==source.checksum.value)throw Error('Source checksum differs');
+  let bytes:Uint8Array;try{bytes=await read(reference);}catch(error:any){if(error?.code!=='ENOENT')throw error;throw Error('Source original is not in the pack directory: '+reference+'. Originals kept outside the repository are placed by scripts/domain-pack-assets.ts (docs/helix/04-build/guides/on-demand-assets.md)');}
+  if(hash(bytes)!==source.checksum.value)throw Error('Source checksum differs');
   // A source annotation may describe an already verified canonical companion.
   // Preserve its metadata, but emit those same bytes only once. Other collisions refuse.
   if(companionPaths.has(reference)&&entries.has(reference)){if(hash(entries.get(reference)!)!==hash(bytes))throw Error('Companion source differs');continue;}

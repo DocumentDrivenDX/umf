@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Consumer-invoked archive builder; never fetch upstream sources or publish archives. */
+/** Consumer-invoked archive builder; never publishes archives. Originals kept outside the
+ * repository come from the verified pack asset cache, or from their pinned addresses only when
+ * UMF_PACK_ASSET_DOWNLOAD is set (scripts/assets/originals.ts); a missing one refuses. */
 import {mkdtemp,mkdir,rm,readFile,cp} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {exportPack} from './loaders/export';
+import {packWithOriginals} from './assets/originals';
 import {hash,json} from './loaders/state';
 const outputIndex=process.argv.indexOf('--output');
 const outputPath=outputIndex>=0?process.argv[outputIndex+1]:undefined;
@@ -14,7 +17,8 @@ const bundles=[];
 try{
  for(const id of ['legal-appellate','public-company-intelligence']){
   const packRoot=join(repo,'spec/domain-packs',id),pack=await Bun.file(join(packRoot,'pack.json')).json(),directory=id+'-'+pack.version,out=join(temp,directory);
-  await exportPack(join(packRoot,'pack.json'),out,{includeSources:true});
+  const complete=await packWithOriginals(join(packRoot,'pack.json'));
+  try{await exportPack(complete.packFile,out,{includeSources:true});}finally{await complete.dispose();}
   await cp(join(packRoot,'GUIDE.md'),join(out,'GUIDE.md'));
   const reference=directory+'.zip';
   // Python's standard ZIP writer fixes timestamps/order/permissions for release parity.
