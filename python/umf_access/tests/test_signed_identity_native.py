@@ -28,8 +28,11 @@ from umf_access.lifecycle.identity_functions import (
     insert_key_sql,
 )
 from umf_access.unified.signed_identity import (
+    MAX_LIFETIME_SECONDS,
     IdentityStatement,
     TransactionFacts,
+    body,
+    expires_at,
     key_pads,
     message,
     sign_identity,
@@ -206,16 +209,95 @@ BAD = {
     "signed roles that are not a list": ("malformed", lambda c: _raw("k1", KEY, _sign(c).split(".", 2)[2].replace('"roles":["editor"]', '"roles":"editor"'))),
     "signed group that is not text": ("malformed", lambda c: _raw("k1", KEY, _sign(c).split(".", 2)[2].replace('"groups":["100"', '"groups":[100'))),
     "signed unknown kind": ("malformed", lambda c: _raw("k1", KEY, _sign(c).split(".", 2)[2].replace('"person"', '"admin"'))),
+    # Signed bodies that would make parsing raise if they reached it (review of #253).
+    "signed number too large for numeric": ("malformed", lambda c: _raw("k1", KEY, '{"a":1e1000000}')),
+    "signed deep nesting": ("malformed", lambda c: _raw("k1", KEY, '{"a":' + "[" * 30000 + "]" * 30000 + "}")),
+    "signed deep nesting of objects": ("malformed", lambda c: _raw("k1", KEY, '{"a":' * 20000 + '"x"' + "}" * 20000)),
+    "signed expiry as a number": ("malformed", lambda c: _raw("k1", KEY, _with(c, "expires", 99999999999))),
+    "signed expiry as a huge number": ("malformed", lambda c: _raw("k1", KEY, _with(c, "expires", 10 ** 400))),
+    "signed list of lists": ("malformed", lambda c: _raw("k1", KEY, _with(c, "roles", [["editor"]]))),
+    "signed object member": ("malformed", lambda c: _raw("k1", KEY, _with(c, "subject", {"id": "p-alice"}))),
+    "signed true and null": ("malformed", lambda c: _raw("k1", KEY, _with(c, "groups", [True, None]))),
+    "signed escaped NUL": ("malformed", lambda c: _raw("k1", KEY, _with(c, "subject", r"p-\u0000alice", raw=True))),
+    "signed lone surrogate": ("malformed", lambda c: _raw("k1", KEY, _with(c, "subject", r"p-\ud800alice", raw=True))),
+    "signed bad escape": ("malformed", lambda c: _raw("k1", KEY, _with(c, "subject", r"p-\qalice", raw=True))),
+    "signed body with white space": ("malformed", lambda c: _raw("k1", KEY, _sign(c).split(".", 2)[2].replace(",", ", ", 1))),
+    "signed lifetime beyond the maximum": ("expired", lambda c: _too_long(c)),
 }
 
 
+def _with(connection, member, value, *, raw=False):
+    """A correctly signed body of this transaction with one member replaced, as signed JSON text."""
+    members = json.loads(_sign(connection).split(".", 2)[2])
+    members[member] = "@@" if raw else value
+    text = json.dumps(members, separators=(",", ":"), ensure_ascii=False)
+    return text.replace('"@@"', '"' + value + '"') if raw else text
+
+
+def _too_long(connection):
+    facts = _facts(connection.execute(FACTS_SQL).fetchone())
+    expires = str(int(expires_at(facts.started, MAX_LIFETIME_SECONDS)) + 1)
+    return _raw("k1", KEY, body(ALICE, SCHEMA, facts, expires))
+
+
+@pytest.mark.parametrize("role", [PERSON, BATCH])
 @pytest.mark.parametrize("name", BAD)
-def test_every_bad_value_is_no_access_for_rules_and_an_error_for_the_session(login, name):
+def test_every_bad_value_is_no_access_for_rules_and_an_error_for_the_session(login, name, role):
     cause, make = BAD[name]
     with login.transaction():
-        rules, session = _answers(login, PERSON, make(login))
-    assert rules == NO_ACCESS
+        rules, session = _answers(login, role, make(login))
+    assert rules == (NO_ACCESS if role == PERSON else (False,))
     assert session == ("28000", f"umf identity refused: {cause}")
+
+
+def test_the_longest_lifetime_the_signer_allows_is_accepted(login):
+    with login.transaction():
+        assert _answers(login, PERSON, _sign(login, lifetime=MAX_LIFETIME_SECONDS))[0][1] is True
+
+
+def _one_fact_changed(connection, member, change):
+    """Rule and session answers for a value signed with this transaction's facts but one."""
+    facts = _facts(connection.execute(FACTS_SQL).fetchone())
+    assert _answers(connection, PERSON, _sign(connection, facts=facts))[0][1] is True
+    changed = TransactionFacts(**{**facts.__dict__, member: change(getattr(facts, member))})
+    assert changed != facts
+    return _answers(connection, PERSON, _sign(connection, facts=changed))
+
+
+def test_value_signed_for_another_connection_number_alone_is_refused(login):
+    with login.transaction():
+        rules, session = _one_fact_changed(login, "pid", lambda pid: str(int(pid) + 1))
+    assert rules == NO_ACCESS and session[1] == "umf identity refused: wrong-transaction"
+
+
+def test_value_signed_for_a_start_one_microsecond_off_alone_is_refused(login):
+    def later(started):
+        whole, _, fraction = started.partition(".")
+        micros = int(whole) * 10 ** 6 + int(fraction.ljust(6, "0")) + 1
+        return f"{micros // 10 ** 6}.{micros % 10 ** 6:06d}"
+    with login.transaction():
+        rules, session = _one_fact_changed(login, "started", later)
+    assert rules == NO_ACCESS and session[1] == "umf identity refused: wrong-transaction"
+
+
+def test_value_from_an_earlier_transaction_in_the_same_message_is_refused_by_its_virtual_id(login):
+    # Same connection and same start time: only the virtual transaction id tells them apart.
+    rows = []
+    with login.cursor() as cursor:
+        cursor.execute(f"BEGIN; {FACTS_SQL}; COMMIT; BEGIN; {FACTS_SQL}")
+        while True:
+            if cursor.description is not None:
+                rows.extend(cursor.fetchall())
+            if not cursor.nextset():
+                break
+    try:
+        earlier, current = _facts(rows[0]), _facts(rows[1])
+        assert (earlier.pid, earlier.started) == (current.pid, current.started) and earlier.vxid != current.vxid
+        rules, session = _answers(login, PERSON, _sign(login, facts=earlier))
+        assert _answers(login, PERSON, _sign(login, facts=current))[0][1] is True
+    finally:
+        login.execute("ROLLBACK")
+    assert rules == NO_ACCESS and session[1] == "umf identity refused: wrong-transaction"
 
 
 def test_expired_value_is_refused(login):

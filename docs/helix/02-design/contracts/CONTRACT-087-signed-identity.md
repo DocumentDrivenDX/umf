@@ -127,10 +127,14 @@ Verification MUST, in this order:
    computed and received signatures, so that an ordinary comparison does not reveal
    where they differ;
 3. parse the body only after the signature matches, and refuse a body that is not a
-   JSON object without raising;
+   JSON object without raising. A body signed by an active key is no exception: before
+   parsing, verification refuses any body that is not an object whose members are
+   strings or lists of strings, with no white space, so that a signed number too large
+   for `numeric` or deep nesting cannot make parsing raise;
 4. require the exact member set, this schema, this backend, this transaction start
    and this virtual transaction id;
-5. refuse when `clock_timestamp()` has reached `expires`;
+5. refuse when `expires` is 301 seconds or more after `started` (the longest lifetime
+   a signer may give, rounded up), and when `clock_timestamp()` has reached `expires`;
 6. require the expected `kind`.
 
 There are two kinds of function:
@@ -161,15 +165,18 @@ check exempts exactly these functions, by native id, and nothing else.
 The session function raises `umf identity refused: <cause>`. The causes, in checking
 order, are `not-stated`, `malformed`, `not-signed`, `wrong-schema`,
 `wrong-transaction`, `expired` and `wrong-kind`. A signed body that is not a JSON
-object with unique members of the exact types is `malformed`.
+object with unique members of the exact types, or not in the shape step 3 names, is
+`malformed`. An expiry beyond the longest lifetime is `expired`.
 
 The fixed examples are `fixtures/signed-identity/vectors-0.1.json`. Each gives a key,
 the inputs, the value and the signature. Every implementation of the signer MUST
 reproduce each value, and the database MUST compute each signature.
 
 The host reads the facts in one statement: `pg_backend_pid()`, the epoch of
-`transaction_timestamp()` as text, and the backend's `virtualxid` lock. The read-only
-variant also sets `transaction_read_only`.
+`transaction_timestamp()` as text, and the backend's granted `virtualxid` lock. The
+read-only variant also sets `transaction_read_only`.
+
+The install schema's name MUST NOT contain `$umf$`, which quotes the function bodies.
 
 ## Row rules
 

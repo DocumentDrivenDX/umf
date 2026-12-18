@@ -128,3 +128,22 @@ def test_functions_are_parallel_restricted_definer_with_a_fixed_search_path():
     assert not any(re.search(r"\bEXCEPTION\s+WHEN", f) for f in functions)  # no subtransactions
     assert any(s.startswith('REVOKE ALL PRIVILEGES ON TABLE "app schema".umf_identity_keys FROM PUBLIC')
                for s in statements)
+
+
+def test_no_transaction_members_renders_no_transaction_check(monkeypatch):
+    # SD-034 question 1's alternative: the verifier follows TRANSACTION_MEMBERS, and an empty
+    # tuple still renders valid SQL (the signer's expiry base is the other half of that change).
+    from umf_access.lifecycle import identity_functions
+
+    monkeypatch.setattr(identity_functions, "TRANSACTION_MEMBERS", ())
+    monkeypatch.setattr(identity_functions, "MEMBERS", ("kind", "subject", "roles", "groups", "schema", "expires"))
+    check = next(s for s in identity_functions.identity_statements("app", person_role="p", batch_role="b")
+                 if "umf_identity_check(" in s and s.startswith("CREATE FUNCTION"))
+    assert "IF false THEN\n  cause := 'wrong-transaction'" in check
+    assert "pg_backend_pid" not in check and "'started'" not in check
+    assert not re.search(r"\bIF\s+THEN", check)
+
+
+def test_identifier_that_would_end_a_function_body_is_refused():
+    with pytest.raises(ValueError, match=r"\$umf\$"):
+        identity_statements("app$umf$x", person_role="p", batch_role="b")

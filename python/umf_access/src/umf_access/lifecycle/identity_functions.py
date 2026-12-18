@@ -19,6 +19,7 @@ the functions are `PARALLEL RESTRICTED` so that queries can keep their parallel 
 from __future__ import annotations
 
 from ..unified.signed_identity import (
+    MAX_LIFETIME_SECONDS,
     MAX_VALUE_BYTES,
     MEMBERS,
     PROFILE,
@@ -38,7 +39,7 @@ REFUSALS = ("not-stated", "malformed", "not-signed", "wrong-schema", "wrong-tran
 _FACTS = """pg_catalog.pg_backend_pid()::pg_catalog.text,
 EXTRACT(EPOCH FROM pg_catalog.transaction_timestamp())::pg_catalog.text,
 (SELECT l.virtualtransaction FROM pg_catalog.pg_locks l
- WHERE l.pid = pg_catalog.pg_backend_pid() AND l.locktype = 'virtualxid')"""
+ WHERE l.pid = pg_catalog.pg_backend_pid() AND l.locktype = 'virtualxid' AND l.granted)"""
 FACTS_SQL = "SELECT " + _FACTS
 READ_ONLY_FACTS_SQL = "SELECT " + _FACTS + ",\npg_catalog.set_config('transaction_read_only', 'on', true)"
 SET_SQL = "SELECT pg_catalog.set_config('" + SETTING + "', %s, true)"
@@ -55,8 +56,17 @@ _TRANSACTION_CHECKS = {
     "started": ("j->>'started' IS DISTINCT FROM "
                 "EXTRACT(EPOCH FROM pg_catalog.transaction_timestamp())::pg_catalog.text"),
     "vxid": """j->>'vxid' IS DISTINCT FROM (SELECT l.virtualtransaction FROM pg_catalog.pg_locks l
-   WHERE l.pid = pg_catalog.pg_backend_pid() AND l.locktype = 'virtualxid')""",
+   WHERE l.pid = pg_catalog.pg_backend_pid() AND l.locktype = 'virtualxid' AND l.granted)""",
 }
+
+# The only shape a signed body can have: an object whose members are strings or lists of
+# strings, with no white space (RFC 8785). Checked before the body is parsed, because a
+# correctly signed body can otherwise make parsing raise: a number too large for `numeric`
+# (22003) or deep nesting (54001). Escapes are left to `IS JSON`, which refuses bad ones
+# without raising.
+_STRING = r'"(?:[^"\\]|\\.)*"'
+_VALUE = r'(?:' + _STRING + r'|\[(?:' + _STRING + r'(?:,' + _STRING + r')*)?\])'
+BODY_SHAPE = r'^\{' + _STRING + ':' + _VALUE + '(?:,' + _STRING + ':' + _VALUE + r')*\}$'
 
 _COMMON = "STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp"
 
@@ -64,6 +74,8 @@ _COMMON = "STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_cata
 def _q(identifier: str) -> str:
     if type(identifier) is not str or not identifier or "\0" in identifier or len(identifier.encode()) > 63:
         raise ValueError("a native identifier of 1 to 63 bytes is required")
+    if "$umf$" in identifier:  # it would end the function bodies, which are quoted with $umf$
+        raise ValueError("an identifier containing $umf$ cannot be used")
     return '"' + identifier.replace('"', '""') + '"'
 
 
@@ -77,7 +89,13 @@ def identity_statements(schema: str, *, person_role: str, batch_role: str) -> li
     """DDL for the key table and functions, to run as the owner role in the install schema."""
     s = _q(schema)
     members = "ARRAY[" + ",".join(_literal(m) for m in sorted(MEMBERS)) + "]::pg_catalog.text[]"
-    transaction = "\n   OR ".join(_TRANSACTION_CHECKS[m] for m in TRANSACTION_MEMBERS)
+    # SD-034 question 1: an empty TRANSACTION_MEMBERS renders no transaction check at all.
+    transaction = "\n   OR ".join(_TRANSACTION_CHECKS[m] for m in TRANSACTION_MEMBERS) or "false"
+    # The verifier also refuses an expiry further from the start than the signer allows
+    # (expires is the start plus the lifetime, rounded up). Only when `started` is signed,
+    # and only after it matched the database's text, so the cast cannot raise.
+    lifetime = (f"(j->>'expires')::pg_catalog.numeric OPERATOR(pg_catalog.-) (j->>'started')::pg_catalog.numeric"
+                f" >= {MAX_LIFETIME_SECONDS + 1}" if "started" in TRANSACTION_MEMBERS else "false")
     strings = " AND ".join(f"pg_catalog.jsonb_typeof(j->{_literal(m)}) = 'string'"
                            for m in MEMBERS if m not in ("roles", "groups"))
     statements = [
@@ -111,7 +129,9 @@ BEGIN
     IS DISTINCT FROM pg_catalog.sha256(pg_catalog.convert_to(given, 'UTF8')) THEN
   cause := 'not-signed'; RETURN;
  END IF;
- IF NOT (raw IS JSON OBJECT WITH UNIQUE KEYS) THEN cause := 'malformed'; RETURN; END IF;
+ IF raw !~ {_literal(BODY_SHAPE)} OR NOT (raw IS JSON OBJECT WITH UNIQUE KEYS) THEN
+  cause := 'malformed'; RETURN;
+ END IF;
  j := raw::pg_catalog.jsonb;
  IF (SELECT pg_catalog.array_agg(k ORDER BY k COLLATE "C") FROM pg_catalog.jsonb_object_keys(j) AS k)
     IS DISTINCT FROM {members}
@@ -131,7 +151,7 @@ BEGIN
  IF {transaction} THEN
   cause := 'wrong-transaction'; RETURN;
  END IF;
- IF (j->>'expires')::pg_catalog.numeric <= EXTRACT(EPOCH FROM pg_catalog.clock_timestamp()) THEN
+ IF {lifetime} OR (j->>'expires')::pg_catalog.numeric <= EXTRACT(EPOCH FROM pg_catalog.clock_timestamp()) THEN
   cause := 'expired'; RETURN;
  END IF;
  IF j->>'kind' IS DISTINCT FROM expected THEN cause := 'wrong-kind'; RETURN; END IF;
