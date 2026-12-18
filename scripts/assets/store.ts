@@ -15,6 +15,8 @@ export type AssetLock={version:1;kind:'domain-packs'|'conformance';id:string;rev
 export type Options={cache:string;sourceRoot?:string;download?:boolean;rights?:'local-use'|'redistribute';
  timeoutMs?:number;fetcher?:typeof fetch};
 const digest=/^[a-f0-9]{64}$/;
+// A fixed, neutral client name: some publishers refuse a JavaScript runtime's default name.
+const userAgent='umf-asset-resolver';
 function fail(message:string):never{throw Error('ASSET '+message);}
 export function assetPath(path:unknown):asserts path is string {
  if(typeof path!=='string'||!path||path.length>4096||path.includes('\\')||path.includes(':')||
@@ -147,7 +149,7 @@ export async function resolveAsset(lock:AssetLock,asset:Asset,options:Options):P
  if(!asset.url)fail('no exact-byte download published '+asset.id);
  const url=assetUrl(asset.url,lock.allowedHosts);
  const timeout=options.timeoutMs??30_000;if(!Number.isFinite(timeout)||timeout<=0||timeout>300_000)fail('invalid timeout');
- const request={redirect:'manual' as const,signal:AbortSignal.timeout(timeout),headers:{'Accept':asset.downloadMediaType??asset.mediaType}};
+ const request={redirect:'manual' as const,signal:AbortSignal.timeout(timeout),headers:{'Accept':asset.downloadMediaType??asset.mediaType,'User-Agent':userAgent}};
  let response=await (options.fetcher??fetch)(url,request);
  // The sole redirect exception is an explicitly pinned GitHub release object to its CDN.
  if(asset.transport==='github-release'){

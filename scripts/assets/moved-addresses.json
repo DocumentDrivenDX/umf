@@ -1,0 +1,13 @@
+{
+  "baseline": "9e93fc583f809bd738409770d46c6dba8541a07a",
+  "assets": [
+    {
+      "path": "spec/domain-packs/legal/sources/complaint.pdf",
+      "sha256": "7428413ba41883eae3628af51aac958da668f0cabbb05ead6a9dfcfceead788b",
+      "bytes": 2053434,
+      "recordedUrl": "https://www.justice.gov/media/1272576/dl?inline=",
+      "url": "https://www.justice.gov/atr/case-document/file/1566706/dl?inline=",
+      "observed": "2026-12-17"
+    }
+  ]
+}

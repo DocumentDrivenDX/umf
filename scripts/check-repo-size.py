@@ -19,6 +19,12 @@ FORBIDDEN_PREFIXES = (
     "docs/helix/05-deploy/microsite/dist/",
     "out/",
 )
+# Court originals of the legal packs: the pack asset lock pins them and
+# scripts/assets/originals.ts obtains them (docs/helix/04-build/guides/on-demand-assets.md).
+KEPT_OUTSIDE_PREFIXES = (
+    "spec/domain-packs/legal/sources/",
+    "spec/domain-packs/legal-appellate/sources/",
+)
 TOTAL_BUDGET_MB = 600
 
 
@@ -58,6 +64,8 @@ def main():
         total += size
         if path.startswith(FORBIDDEN_PREFIXES):
             failures.append(f"{path}: generated output must not be tracked (use a CI artifact or release asset)")
+        if path.startswith(KEPT_OUTSIDE_PREFIXES):
+            failures.append(f"{path}: pack originals are kept outside the repository (see docs/helix/04-build/guides/on-demand-assets.md)")
         if size > FILE_LIMIT and not any(fnmatch.fnmatchcase(path, pattern) for pattern in allow):
             failures.append(f"{path}: {size / 1048576:.1f} MiB exceeds 1 MiB and is not in .github/size-allowlist.txt")
     if total > TOTAL_BUDGET_MB * 1048576:

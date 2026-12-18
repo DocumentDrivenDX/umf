@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {createValidator} from '../../src/validation/schema';
 import {generateDomainPackSchema} from '../../src/domain-packs/schema';
 import {importTableSpec,exportTableSpec} from "../../src/index-node-v4";
+import {lockedOriginal,originals} from '../../scripts/assets/originals';
 
 const root='spec/domain-packs/legal';
 test('mixed legal corpus pins originals and keeps real evidence separate from fabricated operations',async()=>{
@@ -21,16 +22,29 @@ test('mixed legal corpus pins originals and keeps real evidence separate from fa
  const externalRows=pack.source_bindings.filter((b:any)=>b.role==='rows'&&pack.sources[b.source_id].kind==='external');
  expect(externalRows.map((b:any)=>b.schema_id).sort()).toEqual(['cases','evidence_documents','evidence_pages']);
  expect(pack.source_bindings.filter((b:any)=>b.source_id==='fabricated')).toHaveLength(8);
+ const kept:string[]=[];
  for(const [id,source] of Object.entries(pack.sources) as [string,any][]){
   if(source.kind!=='external')continue;
-  const bytes=await Bun.file(root+'/'+source.reference).arrayBuffer();
-  expect(new Bun.CryptoHasher('sha256').update(bytes).digest('hex')).toBe(source.checksum.value);
   if(source.format==='pdf'){
-   expect(new TextDecoder().decode(bytes.slice(0,4))).toBe('%PDF');
+   // The original is kept outside the repository; the lock and the manifest must name the same bytes.
+   const asset=await lockedOriginal(root+'/'+source.reference);
+   expect(asset.sha256).toBe(source.checksum.value);expect(asset.rights).toBe(source.license.redistribution);
+   // The lock names an address for every original; a moved file is repinned in scripts/assets/moved-addresses.json.
+   expect(asset.url).toStartWith('https://www.justice.gov/');
    expect(source.data_kind).toBe('observed');
    expect(source.license.redistribution).toBe(id==='memorandum-opinion'?'allowed':'unknown');
+   kept.push(root+'/'+source.reference);
+   continue;
   }
+  const bytes=await Bun.file(root+'/'+source.reference).arrayBuffer();
+  expect(new Bun.CryptoHasher('sha256').update(bytes).digest('hex')).toBe(source.checksum.value);
  }
+ expect(kept).toHaveLength(7);
+ // resolveAsset has already checked size and SHA-256 of every file it returns.
+ const obtained=await originals(kept);
+ // With fetching permitted, an original that cannot be obtained is a failure, not a skipped check.
+ if(process.env.UMF_PACK_ASSET_DOWNLOAD)expect(obtained.absent).toEqual([]);
+ for(const file of obtained.present.values())expect(new TextDecoder().decode(await Bun.file(file).slice(0,4).arrayBuffer())).toBe('%PDF');
  const schema=await Bun.file(root+'/umf/evidence_documents.json').json();
  expect(schema.relationships.foreign_keys).toEqual([{column:'case_key',references_table:'cases',references_column:'case_key'}]);
  expect(schema.columns.some((c:any)=>c.name==='client_id'||c.name==='matter_id')).toBe(false);

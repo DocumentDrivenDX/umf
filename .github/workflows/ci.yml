@@ -529,6 +529,9 @@ jobs:
     runs-on: ubuntu-24.04
     # The full Bun inventory (every file, including the slow ones) takes several hours on one 4-vCPU runner.
     timeout-minutes: 360
+    env:
+      # Lets the legal pack tests and the site build fetch the court originals kept outside the repository.
+      UMF_PACK_ASSET_DOWNLOAD: local-use
     steps:
       # Azure-hosted ubuntu-24.04 runners have less free disk than AWS-hosted ones, and the final
       # `cargo test --workspace` link failed there with "No space left on device". Nothing here uses these toolchains.
@@ -580,6 +583,12 @@ jobs:
       - name: Browser WASM package
         run: bun scripts/build-reference-wasm.ts
       - run: bunx playwright install --with-deps chromium
+      # The court originals of the legal packs are kept outside the repository. The site build and the legal
+      # pack tests take them from this cache or from their pinned addresses, checked against the pack asset lock.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/pack-assets
+          key: pack-assets-${{ hashFiles('scripts/assets/domain-packs.lock.json') }}
       - name: Build everything the slow tests need (WASM, SDK, PostgreSQL WASM, smithy, action prerequisites)
         run: bun run test:prepare
       - run: bun run typecheck

@@ -12,7 +12,10 @@ MEDIA = {'.pdf':'application/pdf', '.csv':'text/csv', '.json':'application/json'
  '.txt':'text/plain', '.md':'text/markdown', '.yaml':'application/yaml',
  '.yml':'application/yaml', '.html':'text/html', '.xml':'application/xml',
  '.zip':'application/zip', '.dcm':'application/dicom', '.parquet':'application/vnd.apache.parquet'}
-def git(*args):return subprocess.check_output(['git','-C',str(ROOT),*args])
+# The baseline commit's objects are read from this repository. After a history rewrite the
+# checkout no longer holds that commit; pass --repository with a clone that still does.
+REPOSITORY = ROOT
+def git(*args):return subprocess.check_output(['git','-C',str(REPOSITORY),*args])
 def build(revision):
  revision=git('rev-parse',revision+'^{commit}').decode().strip()
  entries=[]
@@ -21,7 +24,7 @@ def build(revision):
   meta,path=raw.split(b'\t',1);mode,kind,oid,size=meta.decode().split()
   if kind!='blob' or mode not in ('100644','100755'):raise ValueError('Unsupported pack file')
   entries.append((path.decode(),mode,oid,int(size)))
- proc=subprocess.run(['git','-C',str(ROOT),'cat-file','--batch'],input=''.join(e[2]+'\n' for e in entries).encode(),stdout=subprocess.PIPE,check=True)
+ proc=subprocess.run(['git','-C',str(REPOSITORY),'cat-file','--batch'],input=''.join(e[2]+'\n' for e in entries).encode(),stdout=subprocess.PIPE,check=True)
  data={};offset=0
  for path,mode,oid,size in entries:
   end=proc.stdout.index(b'\n',offset);assert proc.stdout[offset:end].decode().split()==[oid,'blob',str(size)]
@@ -77,10 +80,25 @@ def build(revision):
    if asset['rights']!='allowed' or asset['sha256']!=item['sha256'] or asset['bytes']!=item['bytes']:raise ValueError('Publication identity/rights mismatch')
    asset.update(url=item['url'],transport='github-release',downloadMediaType=item['downloadMediaType'])
   hosts.update(['github.com','release-assets.githubusercontent.com'])
+ # A publisher moved a file: the manifest keeps the address recorded at retrieval and the
+ # lock pins the current address of the same bytes. Nothing but the address may differ.
+ moved=OUT/'moved-addresses.json'
+ if moved.exists():
+  relocation=json.loads(moved.read_text())
+  if relocation['baseline']!=revision:raise ValueError('Moved-address baseline mismatch')
+  bypath={a['path']:a for a in assets}
+  for item in relocation['assets']:
+   asset=bypath[item['path']]
+   if asset['sha256']!=item['sha256'] or asset['bytes']!=item['bytes'] or asset.get('url')!=item['recordedUrl'] or asset.get('transport'):raise ValueError('Moved-address identity mismatch')
+   target=urlsplit(item['url'])
+   if target.scheme!='https' or target.hostname.lower()!=urlsplit(item['recordedUrl']).hostname.lower():raise ValueError('Moved address must stay on the same https host')
+   asset['url']=item['url']
  return {'version':1,'kind':'domain-packs','id':'umf-domain-pack-assets','revision':revision,
          'allowedHosts':sorted(hosts),'packVersions':versions,'assets':assets,'selections':selections}
 def main():
- ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--revision',default=DEFAULT_REVISION);ap.add_argument('--check',action='store_true');args=ap.parse_args()
+ ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--revision',default=DEFAULT_REVISION);ap.add_argument('--check',action='store_true');ap.add_argument('--repository',help='repository holding the baseline commit (default: this checkout)');args=ap.parse_args()
+ global REPOSITORY
+ if args.repository:REPOSITORY=Path(args.repository).resolve()
  raw=(json.dumps(build(args.revision),indent=2,ensure_ascii=False)+'\n').encode();sha=hashlib.sha256(raw).hexdigest()
  pin=('// SPDX-License-Identifier: MIT OR Apache-2.0\n// Exact checked-in pack asset lock; custom locks require an explicit trusted digest.\nexport const packLockSha256 = '+json.dumps(sha)+';\n').encode()
  for name,value in [('domain-packs.lock.json',raw),('pack-lock-pin.ts',pin)]:
