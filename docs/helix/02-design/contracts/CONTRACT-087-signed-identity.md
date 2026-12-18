@@ -147,6 +147,30 @@ Lifecycle checks MUST compare the functions, their settings, owner and grants, t
 key table's shape and the rules with the compiled source. The external-authority
 check exempts exactly these functions, by native id, and nothing else.
 
+### Names, causes and fixed examples
+
+| Object | Purpose | Executable by |
+| --- | --- | --- |
+| `umf_identity_keys(key_id, inner_pad, outer_pad)` | Verification form: HMAC's 64-byte inner and outer padded keys | Nobody but the owner role |
+| `umf_identity_signature(key_id, body)` | The signature, from the built-in `sha256` | Owner role |
+| `umf_identity_check(expected)` | Verification; returns a cause, or the body | Owner role |
+| `umf_identity_person()`, `umf_identity_person_verified()`, `umf_identity_roles()`, `umf_identity_groups()` | Rule functions for people | `personRole` |
+| `umf_identity_batch_verified()` | Rule function for batch rules | `batchRole` |
+| `umf_identity_session(expected)` | Session function; returns kind, subject, roles and groups | `personRole`, `batchRole` |
+
+The session function raises `umf identity refused: <cause>`. The causes, in checking
+order, are `not-stated`, `malformed`, `not-signed`, `wrong-schema`,
+`wrong-transaction`, `expired` and `wrong-kind`. A signed body that is not a JSON
+object with unique members of the exact types is `malformed`.
+
+The fixed examples are `fixtures/signed-identity/vectors-0.1.json`. Each gives a key,
+the inputs, the value and the signature. Every implementation of the signer MUST
+reproduce each value, and the database MUST compute each signature.
+
+The host reads the facts in one statement: `pg_backend_pid()`, the epoch of
+`transaction_timestamp()` as text, and the backend's `virtualxid` lock. The read-only
+variant also sets `transaction_read_only`.
+
 ## Row rules
 
 | `RowRule` | Native meaning in this profile |
