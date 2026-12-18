@@ -98,7 +98,7 @@ signs them. The start time alone is not enough: it is the time the client's mess
 arrived, so several transactions sent in one message share it. Without this, a value seen once works
 again until it expires. Other SQL could even leave it on the connection, and the
 next request that forgot to state a person would run as the previous one. With the
-binding, both attempts are errors.
+binding, the rules deny both attempts and UMF's session check refuses them.
 
 The extra question is cheap. On an ordinary read it fits into the statement that
 already makes the transaction read-only, rewritten as a `SELECT`. A write, and a
@@ -134,8 +134,10 @@ function that does raise. So no UMF call returns zero rows because the identity 
 bad. SQL that bypasses UMF gets zero rows silently. Such SQL is not trusted anyway,
 and an error would give it more than silence.
 
-Timing remains, as with any PostgreSQL row rule: a query that finds a row takes a
-little longer than one that finds none.
+Two signals remain, as with any PostgreSQL row rule, for anyone who can run SQL as
+the runtime role: a query that finds a row takes a little longer than one that finds
+none, and `EXPLAIN ANALYZE` reports rows removed by the rule. Both exist today for
+every person role.
 
 ### Cost
 
@@ -245,7 +247,8 @@ UMF's documents refuse a caller-set setting as proof of identity:
   "No new GUC grants authority." (GUC is PostgreSQL's internal name for a setting.)
 
 All three stay as they are. In this design the setting grants nothing. Anyone may
-set it, and any value without a valid signature is an error. The signature is the
+set it. Any value without a valid signature means no access, and UMF calls
+report it as an error. The signature is the
 proof, and the setting only carries it.
 
 TD-056 says a shared service login "requires a separately qualified trusted subject
@@ -322,8 +325,8 @@ release verifies batch rules too, so no release has unverified batch rules.
 
 | Slice | Delivers | Tests that prove it |
 | --- | --- | --- |
-| 1. Signed value | Format, signer, fixed examples, verifying functions | Both implementations agree on every example. Not stated, changed, added group, wrong key, wrong key name, expired, other connection, other transaction (also several sent in one message, and `COMMIT AND CHAIN`) and wrong kind are each refused by the raising function and make the rule false. No value makes the rule function raise. Names with commas, quotes and non-Latin letters survive exactly |
-| 2. New installation | Configuration, `owner` and `allow` rules for people, verified batch rules, key table, catalog and access checks. Refuses `memberOf`, `memberOfRole` and `currentPrincipal` | Someone never prepared reaches only their rows; a row for someone else is refused. With no valid identity, direct SQL sees the same empty answer whether or not a matching row exists, for equality and range conditions on indexed columns. SQL in a person's transaction that switches to the batch role reads nothing; a signed batch identity works; a batch value does not work for person rules. The runtime role, batch role and login cannot read the key. An extra reader, changed function or extra grant stops the check. The plan verifies once per query and can still use parallel workers. Existing bundles are byte-identical |
+| 1. Signed value | Format, signer, fixed examples, verifying functions | Both implementations agree on every example. Not stated, changed, added group, wrong key, wrong key name, expired, other connection, other transaction (also several sent in one message, and `COMMIT AND CHAIN`) and wrong kind are each refused by the raising function and make the rule false. No value makes the rule function raise, including a correctly signed body that is not a JSON object. Names with commas, quotes and non-Latin letters survive exactly |
+| 2. New installation | Configuration, `owner` and `allow` rules for people, verified batch rules, key table, catalog and access checks. Refuses `memberOf`, `memberOfRole` and `currentPrincipal` | Someone never prepared reaches only their rows; a row for someone else is refused. With no valid identity, direct SQL sees the same empty answer whether or not a matching row exists, for equality and range conditions on indexed columns. SQL in a person's transaction that switches to the batch role reads nothing; a signed batch identity works; a batch value does not work for person rules. The runtime role, batch role and login cannot read the key. An extra reader, changed function or extra grant stops the check. The plan verifies once per query and can still use parallel workers; the cost of verification, including reading the virtual transaction id from `pg_locks`, is measured on a busy server. Existing bundles are byte-identical |
 | 3. Sessions | Signing in each driver, start and end checks, one identity per transaction, cursors, key change | Two people stay apart, also with one prepared statement. Every bad value is an error for a UMF call, also on an empty table. Nothing carries over after reuse, commit, error or cancel, or when SQL sets the value for the whole session. Read-only and snapshot transactions work. A second person in one transaction is refused. The old policy still refuses a shared role |
 | 4. Saved results | New storage and key, per person and batch subject | A retry runs once. Another person with the same key cannot see or replay the result, also with direct SQL. A UMF call with no person gets an error |
 | 5. Roles and groups | `memberOfRole` and `memberOf` | Stated groups decide; an unsigned extra group is refused; losing a group ends access in the next transaction; a role name not in the configuration is refused at build time |
