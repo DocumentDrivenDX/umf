@@ -201,7 +201,35 @@ pub fn prepare_tables(
         ));
     }
     if !inspected.valid {
-        return Err(error("BINDING_DOCUMENT", "Invalid physical binding"));
+        // Preserve the native diagnostics so host callers can see which
+        // binding rule failed (e.g. BINDING_INDEX) instead of a flat summary.
+        let encoded = crate::serialization::stringify_compact_metered(
+            &Value::Array(
+                inspected
+                    .diagnostics
+                    .iter()
+                    .map(|d| {
+                        obj(vec![
+                            ("code", Value::String(d.code.clone())),
+                            ("path", Value::String(d.path.clone())),
+                            ("message", Value::String(d.message.clone())),
+                            (
+                                "severity",
+                                s(match d.severity {
+                                    crate::error::Severity::Error => "error",
+                                    crate::error::Severity::Warning => "warning",
+                                }),
+                            ),
+                        ])
+                    })
+                    .collect(),
+            ),
+            ctx,
+        )?;
+        return Err(error(
+            "BINDING_DOCUMENT",
+            &encoded.to_utf8().unwrap_or_else(|_| "[]".to_owned()),
+        ));
     }
     let ddd = ddd_json_schema_projection::inspect_ddd_document(logical, ctx)?;
     if !ddd.valid || ddd.diagnostics.iter().any(|d| d.code == u("DDD_UNKNOWN")) {
@@ -268,7 +296,7 @@ pub fn prepare_tables(
         {
             return Err(error(
                 "POSTGRESQL_TABLE_POLICY",
-                "Field type policy has no unique table-bound column",
+                "Field type policy has no table-bound DDD column",
             ));
         }
     }
@@ -302,7 +330,7 @@ pub fn prepare_tables(
         {
             return Err(error(
                 "POSTGRESQL_TABLE_POLICY",
-                "Partition family has no unique bound owner",
+                "Partition family is not selected",
             ));
         }
     }
