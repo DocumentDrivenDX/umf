@@ -21,9 +21,14 @@ ddx:
 
 # SD-034: Shared database role with a signed person
 
-**Status:** proposed. Documents only; no code implements this yet. The decision
-is [ADR-008](../adr/ADR-008-shared-role-signed-person.md) and the exact rules are
-in [CONTRACT-087](../contracts/CONTRACT-087-signed-identity.md).
+**Status:** paused by the owner on 2026-12-18. Slice 1 (section 11) is merged: the
+signer, the fixed examples and the verifying functions, used by nothing. Slices 2
+onward are not built, the profile cannot be selected, and nothing in UMF's
+behaviour for installations changes. For now an operator adds each person with one
+small command on the host side, and the owner is not convinced the signed-value
+design is worth its complexity. Work starts again only when the owner says so. The
+decision is [ADR-008](../adr/ADR-008-shared-role-signed-person.md) and the exact
+rules are in [CONTRACT-087](../contracts/CONTRACT-087-signed-identity.md).
 
 ## 1. The model
 

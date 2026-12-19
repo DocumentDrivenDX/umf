@@ -198,7 +198,8 @@ cannot use the system `pg_` prefix. These inputs are trusted host configuration,
 never generated wire parameters. Registry membership grants role selection;
 the host remains responsible for authenticating the subject.
 [CONTRACT-087](CONTRACT-087-signed-identity.md) proposes a separate policy type in
-which many people share one native role. It is not implemented.
+which many people share one native role. The owner paused that work on 2026-12-18;
+the policy type does not exist.
 
 `SyncSession(factory, policy, transaction_owner="adapter")` and its async
 counterpart accept explicit ownership `adapter` or `caller`. They call the
