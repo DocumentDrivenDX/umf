@@ -21,8 +21,14 @@ ddx:
 
 **Profile:** `umf.signed-identity/0.1`. **Requires:** `postgresql18/0.1` native
 profile of [CONTRACT-081](CONTRACT-081-table-lifecycle.md).
-**Status:** proposed. Not implemented and not selectable. This text establishes no
-native support.
+**Status:** proposed, and paused by the owner on 2026-12-18. Only slice 1 of
+[SD-034](../solution-designs/SD-034-shared-role-signed-person.md) is merged: the
+signer, the fixed examples and the verifying functions, used by nothing. The rest
+is not built, the profile is not selectable, and nothing in UMF's behaviour for
+installations changes. For now an operator adds each person with one small command
+on the host side, and the owner is not convinced the signed-value design is worth
+its complexity. Work starts again only when the owner says so. This text
+establishes no native support.
 
 ## Scope
 

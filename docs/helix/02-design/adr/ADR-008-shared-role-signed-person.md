@@ -19,7 +19,13 @@ ddx:
 
 # ADR-008: One shared database role with a signed person
 
-**Status:** proposed. Nothing here is implemented.
+**Status:** paused by the owner on 2026-12-18. Slice 1 of
+[SD-034](../solution-designs/SD-034-shared-role-signed-person.md) is merged: the
+signer, the fixed examples and the verifying functions, used by nothing. Slices 2
+onward are not built, and nothing in UMF's behaviour for installations changes.
+For now an operator adds each person with one small command on the host side, and
+the owner is not convinced the signed-value design is worth its complexity. Work
+starts again only when the owner says so.
 
 ## Problem
 
@@ -29,7 +35,8 @@ before they first arrive. A host that admits people by their group in an
 identity store meets people it has never seen. They have no role, so every call
 fails. (The *host* is the server process that signs people in and calls UMF.)
 
-The owner decided to move access to tables from individuals to roles.
+The owner decided to move access to tables from individuals to roles. That move is
+paused; see the status above.
 
 ## Decision
 
