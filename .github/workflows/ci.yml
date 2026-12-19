@@ -276,7 +276,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+        # Twelve shards: every shard pays the same fixed setup (checkout, bun/python/go/protoc,
+        # venv, addon restore) regardless of how few files it gets, and at 24 shards that setup
+        # cost more than the tests it guarded. The file list and exclusion files are unchanged,
+        # so the same tests run; they are just distributed over fewer, longer jobs.
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -338,10 +342,10 @@ jobs:
           exit $fail
       # scripts/slow-tests.txt lists the files that only the nightly job runs; scripts/known-failures.txt
       # the ones that currently fail and are quarantined (see the PR description).
-      - name: Tests (shard ${{ matrix.shard }} of 24)
+      - name: Tests (shard ${{ matrix.shard }} of 12)
         env:
           UMF_PROTOBUF_HELPER: ${{ runner.temp }}/umf-protobuf-helper
-        run: bun scripts/run-tests.ts --jobs 2 --keep-going --exclude-file scripts/slow-tests.txt --exclude-file scripts/known-failures.txt --shard ${{ matrix.shard }}/24
+        run: bun scripts/run-tests.ts --jobs 2 --keep-going --exclude-file scripts/slow-tests.txt --exclude-file scripts/known-failures.txt --shard ${{ matrix.shard }}/12
 
   # The Python extension and CLI, compiled once per run with the cargo command python/hatch_build.py
   # runs and handed to both python jobs as an artifact. The extension is abi3, so one build serves
@@ -496,8 +500,11 @@ jobs:
           python -m pytest -q -p no:cacheprovider --noconftest python/umf_access/tests/test_signed_identity_native.py
 
   # The quarantined files, informationally (they are expected to fail; see scripts/known-failures.txt).
+  # Slow-suite jobs run on the daily schedule and on a manual dispatch of main only: a dispatch on
+  # a feature branch spent 150-250 minutes on results nobody merges, while the schedule already
+  # covers main every day.
   quarantine:
-    if: github.workflow == 'ci' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    if: github.workflow == 'ci' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     needs: native-addon
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -527,9 +534,11 @@ jobs:
         run: bun scripts/run-tests.ts --jobs 2 --keep-going --only-file scripts/known-failures.txt --shard ${{ matrix.shard }}/4
 
   # Slow suites: the full Bun inventory, browsers, WASM/SDK packaging, every Rust test.
+  # Not when release.yml calls this workflow (github.workflow is then the caller's name), and a
+  # manual dispatch only counts on main: the daily schedule covers main, and feature-branch
+  # dispatches spent hours here on runs that were cancelled or failed anyway.
   nightly:
-    # Not when release.yml calls this workflow (github.workflow is then the caller's name).
-    if: github.workflow == 'ci' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    if: github.workflow == 'ci' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
     # The full Bun inventory (every file, including the slow ones) takes several hours on one 4-vCPU runner.
     timeout-minutes: 360
