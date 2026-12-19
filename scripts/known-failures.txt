@@ -70,7 +70,12 @@ tests/postgresql/avro-projection.test.ts
 tests/postgresql/catalog.test.ts
 # US-015-AC3: unknown AST and representation fields cannot dis: assertion fails @ =='SELECT FALSE;')await expect(exportPostgresqlSql(doc,raw)).rejects.toThrow('drop or change');
 tests/postgresql/native.test.ts
-# : qualified DDD tables carry only native-valid bound indexes: this test timed out after 120000ms (pre-existing debug-addon native-parser round-trip cost; every assertion passes with a larger budget)
+# US-015-AC6 qualified DDD tables/indexes: every assertion passes and the file fits UMF_TEST_TIMEOUT_MS=120000
+# on four measured runs (97.8s reviewer host; 98.9s, 104.9s, 113.1s author host, the slowest under a concurrent
+# cargo build), but the dominant "qualified DDD tables carry only native-valid bound indexes" test spends ~80-95%
+# of the hard-coded 120s per-test budget on native-parser round-trips and CI runs files with --jobs 2 on shared
+# runners, where that margin disappears. Quarantined for timeout flake risk, not failing behaviour; remove once the
+# projection cost drops well under the budget or the per-test budget rises. No assertion change required.
 tests/projections/ddd-postgresql-tables-indexes.test.ts
 # US-013-AC6: invalid compilation and unresolved selections ca: UmfError: Compiler returned a different root count
 tests/typespec/semantic.test.ts
