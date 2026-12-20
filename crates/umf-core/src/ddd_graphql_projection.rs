@@ -124,18 +124,13 @@ pub fn project(
         ));
     }
     let validation = ddd_json_schema_projection::inspect_ddd_document(source, ctx)?;
-    if !validation.valid {
-        return Err(err("DDD_GRAPHQL_SOURCE", "Valid DDD 0.1.0 source required"));
-    }
-    if validation
-        .diagnostics
-        .iter()
-        .any(|d| d.code == Utf16::from("DDD_UNKNOWN"))
+    if !validation.valid
+        || validation
+            .diagnostics
+            .iter()
+            .any(|d| d.code == Utf16::from("DDD_UNKNOWN"))
     {
-        return Err(err(
-            "DDD_GRAPHQL_SOURCE",
-            "Uninterpreted DDD semantics cannot govern GraphQL projection",
-        ));
+        return Err(err("DDD_DOCUMENT", "Invalid or uninterpreted DDD model"));
     }
     if txt(get(
         get(source, "vocabularies").unwrap_or(&Value::Null),
@@ -352,7 +347,7 @@ pub fn project(
             if !core_fields.insert(reference) {
                 return Err(err(
                     "DDD_GRAPHQL_CORE_REFERENCE",
-                    "A core Field cannot bind two DDD fields",
+                    "A core Field cannot silently bind two DDD fields",
                 ));
             }
         }
@@ -369,6 +364,37 @@ pub fn project(
         root,
         ctx,
     )?);
+    // US-049-AC5/AC9: a bounded context is retained natively; SDL never
+    // expresses its namespace or terms, so report the gap once per module.
+    let mut reported_modules = std::collections::BTreeSet::new();
+    for entity in entities {
+        let (module_id, _) = ident(entity).expect("entity admitted above");
+        if !reported_modules.insert(module_id.clone()) {
+            continue;
+        }
+        let modules = arr(get(source, "modules")).unwrap_or(&[]);
+        let Some(mi) = modules
+            .iter()
+            .position(|m| txt(get(m, "id")).as_deref() == Some(module_id.as_str()))
+        else {
+            continue;
+        };
+        let m = &modules[mi];
+        if let Some(context) = get(get(m, "extensions").unwrap_or(&Value::Null), "umf.ddd") {
+            residuals.push(residual(
+                &format!("/modules/{mi}/extensions/umf.ddd"),
+                "DDD bounded-context namespace and terms are retained but not expressed in SDL",
+                &obj(vec![
+                    (
+                        "namespace",
+                        get(m, "namespace").cloned().unwrap_or(Value::Null),
+                    ),
+                    ("context", context.clone()),
+                ]),
+                ctx,
+            )?);
+        }
+    }
     for entity in entities {
         let (module, element) = ident(entity).expect("entity admitted above");
         let name = &entity_map[&(module.clone(), element.clone())];
@@ -423,6 +449,19 @@ pub fn project(
                     "Duplicate GraphQL field in entity",
                 ));
             }
+            // US-049-AC5: concept-valued fields never become relationships;
+            // they stay native and surface as an explicit residual instead.
+            if txt(get(get(meaning, "type").unwrap_or(&Value::Null), "kind")).as_deref()
+                != Some("scalar")
+            {
+                residuals.push(residual(
+                    &path,
+                    "Concept-valued field needs a separate by-value or relationship projection",
+                    meaning,
+                    ctx,
+                )?);
+                continue;
+            }
             let ty = get(get(meaning, "type").unwrap_or(&Value::Null), "name")
                 .and_then(|v| txt(Some(v)))
                 .ok_or_else(|| {
@@ -431,14 +470,6 @@ pub fn project(
                         "Only scalar fields can be lowered",
                     )
                 })?;
-            if txt(get(get(meaning, "type").unwrap_or(&Value::Null), "kind")).as_deref()
-                != Some("scalar")
-            {
-                return Err(err(
-                    "DDD_GRAPHQL_FIELD_TYPE",
-                    "Only scalar fields can be lowered",
-                ));
-            }
             let scalar = scalar_names
                 .iter()
                 .find(|(family, _)| family == &ty)
@@ -455,7 +486,7 @@ pub fn project(
                 let cref = core_ref.ok_or_else(|| {
                     err(
                         "DDD_GRAPHQL_CORE_REFERENCE",
-                        "core-ideals requires exact Field references",
+                        "Core-ideals profile requires one exact Field reference per selected DDD field",
                     )
                 })?;
                 if !has_only(cref, &["module", "element"]) {
@@ -467,19 +498,33 @@ pub fn project(
                 let r = ident(cref).ok_or_else(|| {
                     err(
                         "DDD_GRAPHQL_CORE_REFERENCE",
-                        "core-ideals requires exact Field references",
+                        "Core-ideals profile requires one exact Field reference per selected DDD field",
                     )
                 })?;
-                let (_, _, core) = module_element(source, &r.0, &r.1).ok_or_else(|| {
+                let (cmi, cei, core) = module_element(source, &r.0, &r.1).ok_or_else(|| {
                     err(
                         "DDD_GRAPHQL_CORE_REFERENCE",
-                        "Core Field reference is missing",
+                        "Paired core element must be an exact Field",
                     )
                 })?;
                 if txt(get(core, "kind")).as_deref() != Some("field") {
                     return Err(err(
                         "DDD_GRAPHQL_CORE_REFERENCE",
                         "Core reference must be a Field",
+                    ));
+                }
+                let core_prefix = format!("/modules/{}/elements/{}/", cmi, cei);
+                if validation
+                    .diagnostics
+                    .iter()
+                    .any(|d| {
+                        d.code.to_utf8().unwrap_or_default().starts_with("UNKNOWN")
+                            && d.path.to_utf8().unwrap_or_default().starts_with(&core_prefix)
+                    })
+                {
+                    return Err(err(
+                        "DDD_GRAPHQL_CORE_INCOMPLETE",
+                        "Selected core Field has uninterpreted content",
                     ));
                 }
                 let expected = match ty.as_str() {
@@ -504,7 +549,7 @@ pub fn project(
                     let item = ident(get(core, "itemType").ok_or_else(|| {
                         err(
                             "DDD_GRAPHQL_CORE_CONTAINER",
-                            "Core array item Field reference is required",
+                            "DDD many needs a core array Field with an explicit itemType",
                         )
                     })?)
                     .ok_or_else(|| {
@@ -513,7 +558,7 @@ pub fn project(
                             "Invalid core array item reference",
                         )
                     })?;
-                    let (_, _, item_field) =
+                    let (imi, iei, item_field) =
                         module_element(source, &item.0, &item.1).ok_or_else(|| {
                             err(
                                 "DDD_GRAPHQL_CORE_CONTAINER",
@@ -527,7 +572,21 @@ pub fn project(
                     {
                         return Err(err(
                             "DDD_GRAPHQL_CORE_SCALAR",
-                            "Array item Field conflicts with DDD scalar",
+                            "Array item Field scalar/container conflicts with the DDD field",
+                        ));
+                    }
+                    let item_prefix = format!("/modules/{}/elements/{}/", imi, iei);
+                    if validation
+                        .diagnostics
+                        .iter()
+                        .any(|d| {
+                            d.code.to_utf8().unwrap_or_default().starts_with("UNKNOWN")
+                                && d.path.to_utf8().unwrap_or_default().starts_with(&item_prefix)
+                        })
+                    {
+                        return Err(err(
+                            "DDD_GRAPHQL_CORE_INCOMPLETE",
+                            "Selected item Field has uninterpreted content",
                         ));
                     }
                     item_nullability = txt(get(item_field, "nullability"));
@@ -543,11 +602,11 @@ pub fn project(
                     };
                     graphql_type = item_type;
                     if item_nullability.as_deref() == Some("absent-allowed") {
-                        residuals.push(residual(&format!("/modules/{}/elements/{}/nullability",item.0,item.1),"Nullable GraphQL item does not preserve absent-versus-present-null meaning",get(item_field,"nullability").unwrap(),ctx)?);
+                        residuals.push(residual(&format!("/modules/{}/elements/{}/nullability",imi,iei),"Nullable GraphQL item does not preserve absent-versus-present-null meaning",get(item_field,"nullability").unwrap(),ctx)?);
                     }
                     if get(item_field, "facets").is_some() {
                         residuals.push(residual(
-                            &format!("/modules/{}/elements/{}/facets", item.0, item.1),
+                            &format!("/modules/{}/elements/{}/facets", imi, iei),
                             "SDL does not enforce item facets",
                             get(item_field, "facets").unwrap(),
                             ctx,
@@ -556,7 +615,7 @@ pub fn project(
                     mappings.push(obj(vec![
                         (
                             "sourcePath",
-                            s(&format!("/modules/{}/elements/{}", item.0, item.1)),
+                            s(&format!("/modules/{}/elements/{}", imi, iei)),
                         ),
                         ("target", s(&format!("{}.{}[]", name, chosen.1))),
                     ]));
@@ -573,7 +632,7 @@ pub fn project(
                     {
                         return Err(err(
                             "DDD_GRAPHQL_CORE_SCALAR",
-                            "Core scalar Field conflicts with DDD",
+                            "Core scalar Field conflicts with the DDD field",
                         ));
                     }
                     if cardinality == "one"
@@ -607,10 +666,10 @@ pub fn project(
                         graphql_type.push('!');
                     }
                 } else if nullability == "absent-allowed" {
-                    residuals.push(residual(&format!("/modules/{}/elements/{}/nullability",r.0,r.1),"GraphQL nullable result does not distinguish absent value from present null",get(core,"nullability").unwrap(),ctx)?);
+                    residuals.push(residual(&format!("/modules/{}/elements/{}/nullability",cmi,cei),"GraphQL nullable result does not distinguish absent value from present null",get(core,"nullability").unwrap(),ctx)?);
                 } else {
                     residuals.push(residual(
-                        &format!("/modules/{}/elements/{}/nullability", r.0, r.1),
+                        &format!("/modules/{}/elements/{}/nullability", cmi, cei),
                         "Core availability is unspecified; SDL remains nullable",
                         get(core, "nullability").unwrap(),
                         ctx,
@@ -619,17 +678,25 @@ pub fn project(
                         residuals.push(residual(&path,"DDD one requires a value, but core availability does not justify SDL non-null",meaning,ctx)?);
                     }
                 }
+                if get(core, "facets").is_some() {
+                    residuals.push(residual(
+                        &format!("/modules/{cmi}/elements/{cei}/facets"),
+                        "SDL does not enforce core scalar/container facets",
+                        get(core, "facets").unwrap(),
+                        ctx,
+                    )?);
+                }
                 mappings.push(obj(vec![
                     (
                         "sourcePath",
-                        s(&format!("/modules/{}/elements/{}", r.0, r.1)),
+                        s(&format!("/modules/{cmi}/elements/{cei}")),
                     ),
                     ("target", s(&format!("{}.{}", name, chosen.1))),
                 ]));
             } else if core_ref.is_some() {
                 return Err(err(
                     "DDD_GRAPHQL_CORE_REFERENCE",
-                    "DDD-only profile cannot ignore core Field pairing",
+                    "DDD-only profile cannot ignore a core Field reference",
                 ));
             }
             if source_profile.as_deref() == Some("core-ideals") {
@@ -651,7 +718,7 @@ pub fn project(
             if cardinality == "optional" && source_profile.as_deref() != Some("core-ideals") {
                 residuals.push(residual(
                     &path,
-                    "GraphQL nullable result does not distinguish absent value from present null",
+                    "GraphQL nullable result does not distinguish absent DDD value from present null",
                     meaning,
                     ctx,
                 )?);
@@ -678,7 +745,7 @@ pub fn project(
         definitions.push((name.clone(), lines));
         residuals.push(residual(
             &format!("/modules/{mi}/elements/{ei}/extensions/umf.ddd/identity"),
-            "GraphQL object type does not enforce DDD identity or lifecycle",
+            "GraphQL object type does not enforce DDD identity or lifecycle scope",
             get(ddd, "identity").unwrap_or(&Value::Null),
             ctx,
         )?);
@@ -1110,21 +1177,6 @@ pub fn project(
             .iter()
             .enumerate()
         {
-            let module_id = txt(get(m, "id"));
-            if module_id
-                .as_ref()
-                .is_some_and(|id| entity_map.keys().any(|(module, _)| module == id))
-            {
-                if let Some(context) = get(get(m, "extensions").unwrap_or(&Value::Null), "umf.ddd")
-                {
-                    residuals.push(residual(
-                        &format!("/modules/{mi}/extensions/umf.ddd"),
-                        "DDD bounded-context namespace and terms are retained but not expressed in SDL",
-                        context,
-                        ctx,
-                    )?);
-                }
-            }
             if let Some(exts) = get(m, "extensions") {
                 if let Value::Object(exts) = exts {
                     for (ext, value) in exts {
