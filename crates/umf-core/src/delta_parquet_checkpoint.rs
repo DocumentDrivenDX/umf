@@ -226,12 +226,13 @@ pub fn reconcile_delta_parquet_checkpoint(
         ));
     };
     let inspected = delta_actions::inspect_delta_actions(projected_log, logs, actions, ctx)?;
-    append_prefixed(
-        &mut diagnostics,
-        field(&inspected, "diagnostics"),
-        "/projection",
-        ctx,
-    )?;
+    // Frozen recovery contract: projected-log view warnings belong to the recovery
+    // section (V2 prepends them below as /recovery/checkpoint*; V1 receives the same
+    // pair from the replay remap), never a second /projection block.
+    let checkpoint_view_diagnostics = match field(&inspected, "diagnostics") {
+        Some(rows) => Some(crate::copy_json(rows, ctx)?),
+        None => None,
+    };
     if !bool_field(&inspected, "knownShapesValid").unwrap_or(false) {
         return Ok(blocked(
             checkpoint,
@@ -796,25 +797,43 @@ pub fn reconcile_delta_parquet_checkpoint(
         let existing = field(&recovery, "diagnostics")
             .and_then(array)
             .unwrap_or(&[]);
+        let view_rows = checkpoint_view_diagnostics
+            .as_ref()
+            .and_then(array)
+            .unwrap_or(&[]);
         let mut recovery_diagnostics = Vec::new();
         recovery_diagnostics
             .try_reserve(
-                existing
+                view_rows
                     .len()
                     .saturating_add(sidecar_projection_diagnostics.len())
+                    .saturating_add(existing.len())
                     .saturating_add(1),
             )
             .map_err(|_| limit("Recovery diagnostic allocation refused"))?;
-        for item in existing {
-            recovery_diagnostics.push(crate::copy_json(item, ctx)?);
+        for item in view_rows {
+            let mut copy = crate::copy_json(item, ctx)?;
+            if let Some(Value::String(path)) = field(&copy, "path") {
+                if let Ok(path_text) = path.to_utf8() {
+                    set_member(
+                        &mut copy,
+                        "path",
+                        Value::String(Utf16::from(format!("/checkpoint{path_text}"))),
+                    )?;
+                }
+            }
+            recovery_diagnostics.push(copy);
         }
         for item in sidecar_projection_diagnostics {
             recovery_diagnostics.push(crate::copy_json(&item, ctx)?);
         }
+        for item in existing {
+            recovery_diagnostics.push(crate::copy_json(item, ctx)?);
+        }
         recovery_diagnostics.push(diag(
             "DELTA_SIDECAR_SCOPE",
             "",
-            "Exact supplied reference strings and byte sizes checked; physical placement, aliases, modification times and data-reader support remain unverified",
+            "Exact supplied reference strings and byte sizes checked; URI aliases, physical placement, modification times and data-reader feature support remain unverified. Original checkpoint and sidecars are authoritative",
             Severity::Warning,
         ));
         set_member(
