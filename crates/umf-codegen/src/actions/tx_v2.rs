@@ -2085,6 +2085,18 @@ mod tests {
             .collect()
     }
 
+    /// Normalizes `invoke.cursor` (CONTRACT-911 line 138: a single-column string
+    /// or integer key, a composite-key object, or null) into the canonical string
+    /// used for idempotency bindings and step-continuation comparisons.
+    /// Absent and explicit null both mean "no cursor".
+    fn cursor_key(cursor: &Value) -> Option<String> {
+        match cursor {
+            Value::Null => None,
+            Value::String(s) => Some(s.to_utf8().unwrap()),
+            other => Some(umf_to_json(other).to_string()),
+        }
+    }
+
     fn canonical_binding(issued_at: &str, inputs: &Value, cursor: Option<&str>) -> String {
         let mut s = format!("{issued_at}|{}|", cursor.unwrap_or(""));
         if let Some(entries) = object_members(inputs) {
@@ -2283,7 +2295,9 @@ mod tests {
                 let key = string_member(invoke, "key").unwrap().to_utf8().unwrap();
                 let issued_str = string_member(invoke, "issued_at").unwrap().to_utf8().unwrap();
                 let inputs = member(invoke, "inputs").unwrap();
-                let cursor = string_member(invoke, "cursor").and_then(|s| s.to_utf8().ok());
+                // CONTRACT-911 line 138: cursor may be a string, an integer,
+                // a composite-key object, or null; never only a string.
+                let cursor = member(invoke, "cursor").and_then(cursor_key);
                 let binding = format!(
                     "{step_action_name}|{}",
                     canonical_binding(&issued_str, inputs, cursor.as_deref())
