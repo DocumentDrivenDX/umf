@@ -708,6 +708,11 @@ pub fn validate_model_layout(
         }
     }
     for index in array(get(payload, "indexes")).unwrap_or(&[]) {
+        if !object_has_only(index, &["name", "kind", "on", "unique"]) {
+            return Err(layout_error(
+                "Only explicit Field btree/unique indexes supported",
+            ));
+        }
         let name = text(get(index, "name"))
             .ok_or_else(|| layout_error("Explicit native index name required"))?;
         if !native_name(name, &system, false) {
@@ -1836,8 +1841,10 @@ fn file_field_name(row: &Value) -> Utf16 {
         let mut units = high.into_units();
         units.extend("__pair".encode_utf16());
         Utf16::new(units)
+    } else if let Some(column) = text(get(row, "column")) {
+        column.clone()
     } else {
-        text(get(row, "column")).cloned().unwrap_or_default()
+        text(get(carrier, "column")).cloned().unwrap_or_default()
     }
 }
 
@@ -1933,12 +1940,15 @@ fn scalar_literal_token(
             _ => None,
         })
         .ok_or_else(|| layout_error("Explicit decimal scale required"))?;
-    let (negative, mut digits, source_scale) = crate::serialization::decimal_canonical(&token)
+    let (negative, mut digits, power) = crate::serialization::decimal_canonical(&token)
         .ok_or_else(|| layout_error("Canonical decimal token required"))?;
-    if source_scale > scale as i64 {
+    // The canonical form denotes digits × 10^power and may already have trailing
+    // zeros trimmed, so re-expand it to exactly the declared scale rather than
+    // trusting the digit count or a naive fractional-digit difference.
+    if power < -(scale as i64) {
         return Err(layout_error("Decimal scale exceeds declared scale"));
     }
-    digits.extend(std::iter::repeat('0').take(scale.saturating_sub(source_scale as usize)));
+    digits.extend(std::iter::repeat('0').take((scale as i64 + power) as usize));
     if scale > 0 && digits.len() <= scale {
         digits.insert_str(0, &"0".repeat(scale + 1 - digits.len()));
     }
@@ -2914,6 +2924,51 @@ pub fn project_carrier_schema(
         .ok_or_else(|| layout_error("Exact table/Record binding required"))?;
     let table =
         text(get(table_row, "table")).ok_or_else(|| layout_error("Exact native table required"))?;
+    // Identifier bounds mirror the pre-port carrier projection: PostgreSQL keeps
+    // identifiers to 63 characters/bytes, SQL Server to 128 ASCII characters.
+    let mut bounded_names: Vec<String> = vec![utf8_boundary(table)?];
+    bounded_names.extend(names.iter().cloned());
+    for name in &bounded_names {
+        if name.contains('\0') {
+            return Err(layout_error("Invalid native identifier text"));
+        }
+        let limit = match system.as_str() {
+            "postgresql" => Some(63usize),
+            "sqlserver" => Some(128),
+            _ => None,
+        };
+        if let Some(limit) = limit {
+            if name.chars().count() > limit || name.len() > limit {
+                return Err(layout_error("Native identifier exceeds target limit"));
+            }
+        }
+        if system == "sqlserver"
+            && !(
+                name.chars()
+                    .next()
+                    .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+                    && name
+                        .chars()
+                        .all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
+            )
+        {
+            return Err(layout_error(
+                "Initial SQL Server carrier subset requires ASCII identifier grammar",
+            ));
+        }
+    }
+    if system == "sqlserver" {
+        let mut seen_lowered: Vec<String> = Vec::new();
+        for name in &names {
+            let lowered = name.to_lowercase();
+            if seen_lowered.contains(&lowered) {
+                return Err(layout_error(
+                    "Native SQL Server column names collide under the selected case-insensitive profile",
+                ));
+            }
+            seen_lowered.push(lowered);
+        }
+    }
     if profile == "avro" {
         let name = utf8_boundary(table)?;
         let valid = !name.is_empty()
@@ -5037,20 +5092,18 @@ pub fn project_model(
                 }
                 let sources = array(get(declaration, "source")).unwrap_or(&[]);
                 let targets = array(get(declaration, "target")).unwrap_or(&[]);
+                let target_max = get(declaration, "targetMultiplicity").and_then(|m| get(m, "max"));
                 if sources.len() != 1
                     || targets.len() != 1
-                    || get(declaration, "targetMultiplicity")
-                        .and_then(|m| get(m, "max"))
-                        .is_some_and(|m| !eq(Some(m), "1") && !eq(Some(m), "*"))
+                    || target_max.is_some_and(|m| {
+                        !(matches!(m, Value::Number(n) if *n == 1.0) || eq(Some(m), "1"))
+                    })
                 {
                     return Err(layout_error(
                         "To-many targets require an explicit association Record",
                     ));
                 }
-                if get(declaration, "targetMultiplicity")
-                    .and_then(|m| get(m, "max"))
-                    .is_some_and(|m| eq(Some(m), "*"))
-                {
+                if target_max.is_some_and(|m| eq(Some(m), "*")) {
                     return Err(layout_error(
                         "To-many targets require an explicit association Record",
                     ));
