@@ -709,6 +709,16 @@ def test_current_sdist_build_hook_includes_pack_tools_wasm_tree() -> None:
     assert (repository / "bindings/pack-tools/wasm/Cargo.toml").is_file()
 
 
+def test_current_sdist_build_hook_declares_no_duplicate_source_files() -> None:
+    repository = Path(__file__).resolve().parents[2]
+    hook_values = sdist._literal_assignments(
+        repository / "python/hatch_build.py", {"SDIST_SOURCE_FILES"}
+    )
+    declared = hook_values["SDIST_SOURCE_FILES"]
+    duplicates = sorted({name for name in declared if list(declared).count(name) > 1})
+    assert not duplicates, f"SDIST_SOURCE_FILES declares duplicate entries: {duplicates}"
+
+
 def test_sdist_build_hook_rejects_unreviewed_tree_before_walking(
     tmp_path: Path,
 ) -> None:
