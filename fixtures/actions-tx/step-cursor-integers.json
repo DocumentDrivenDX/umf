@@ -152,7 +152,7 @@
         "inputs": {
           "batch": "b-1"
         },
-        "cursor": 10
+        "cursor": 10.0
       },
       "expect_response": {
         "status": "committed",

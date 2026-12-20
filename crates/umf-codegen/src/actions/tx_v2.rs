@@ -395,14 +395,11 @@ fn hex_prefix(bytes: &[u8], byte_count: usize) -> String {
     out
 }
 
+pub(super) const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
+
 fn value_int(v: &Value) -> Option<i64> {
     match v {
-        Value::Number(n)
-            if n.is_finite()
-                && n.fract() == 0.0
-                && *n >= -9_007_199_254_740_991.0
-                && *n <= 9_007_199_254_740_991.0 =>
-        {
+        Value::Number(n) if n.fract() == 0.0 && n.abs() <= MAX_SAFE_INTEGER as f64 => {
             Some(*n as i64)
         }
         _ => None,
@@ -1814,7 +1811,7 @@ mod tests {
     struct SimStepResult {
         matched: usize,
         more: bool,
-        last: Option<Value>,
+        last: Value,
     }
 
     #[derive(Clone, Debug)]
@@ -2530,7 +2527,7 @@ mod tests {
                                             .get("id")
                                             .cloned()
                                             .expect("insert row without id field");
-                                        if let Some(existing) = rows.iter_mut().find(|r| r.id == row_id) {
+                                        if let Some(existing) = rows.iter_mut().find(|r| cmp_ids(&r.id, &row_id).is_eq()) {
                                             match on_conflict.as_str() {
                                                 "reject" => {
                                                     rejection = Some(("conflict".into(), eid.clone(), eidx));
@@ -2616,7 +2613,7 @@ mod tests {
                                         let target = resolve_expr(kexpr, inputs);
                                         rows.iter()
                                             .enumerate()
-                                            .filter(|(_, r)| r.id == target)
+                                            .filter(|(_, r)| cmp_ids(&r.id, &target).is_eq())
                                             .map(|(i, _)| i)
                                             .collect()
                                     } else {
@@ -2675,7 +2672,7 @@ mod tests {
                                     if matched_indices.len() > l {
                                         matched_indices.truncate(l);
                                     }
-                                    let last = matched_indices.last().map(|&i| rows[i].id.clone());
+                                    let last = matched_indices.last().map_or(Value::Null, |&i| rows[i].id.clone());
                                     last_step = Some(SimStepResult {
                                         matched: matched_indices.len(),
                                         more: overflow,
@@ -2809,8 +2806,8 @@ mod tests {
                         assert_eq!(actual.matched, value_int(member(exp_step, "matched").unwrap()).unwrap() as usize);
                         assert_eq!(Value::Bool(actual.more), *member(exp_step, "more").unwrap());
                         assert_eq!(
-                            actual.last.as_ref().map(umf_to_json),
-                            member(exp_step, "last").map(umf_to_json),
+                            umf_to_json(&actual.last),
+                            umf_to_json(member(exp_step, "last").expect("expected step last")),
                             "{} step {step_idx} step last mismatch",
                             path.display()
                         );

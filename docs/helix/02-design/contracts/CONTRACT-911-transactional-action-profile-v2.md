@@ -137,7 +137,10 @@ Optional effect profiles extend this transaction contract:
 
 For stepping profiles, `invoke.cursor` and `step.last` accept single-column
 keys (`string` or `integer`), composite-key JSON objects mapping key field
-names to typed scalar values, or `null`. Shared conformance fixtures declare
+names to typed scalar values, or `null`. Single-column integer keys in these
+fields use the inclusive range −(2⁵³ − 1) to 2⁵³ − 1, which preserves their
+identities across binary64 JSON readers. Integral JSON numbers such as
+`42.0` represent the same key as `42`. Shared conformance fixtures declare
 explicit `records` and optional `reads` alongside actions and steps. Schema
 definitions live in
 [tx-v2.schema.json](../../../../spec/extensions/actions/tx-v2.schema.json).

@@ -11,16 +11,35 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
-use umf_core::{EngineError, Utf16};
+use umf_core::{
+    literal::{exact_coefficient_digits, CanonicalInteger},
+    Context, EngineError, Utf16,
+};
 
 use super::tx_v2::{
-    PROFILE_EMIT_V1, PROFILE_INSERT_V1, PROFILE_PATCH_V1, PROFILE_READ_V1, PROFILE_SETS_V1,
+    MAX_SAFE_INTEGER, PROFILE_EMIT_V1, PROFILE_INSERT_V1, PROFILE_PATCH_V1, PROFILE_READ_V1,
+    PROFILE_SETS_V1,
 };
 
 const MAX_PREDICATE_DEPTH: usize = 32;
 
 fn ir_err(code: &str, path: &str, message: &str) -> EngineError {
     EngineError::new(code, Utf16::from(path), message)
+}
+
+// Retain the JSON token until integrality is known. A binary64 conversion
+// could round a fraction or change an integral decimal near the safe limit.
+fn exact_json_integer(
+    number: &serde_json::Number,
+    precision: Option<usize>,
+) -> Option<CanonicalInteger> {
+    exact_coefficient_digits(
+        &Utf16::from(number.as_str()),
+        0,
+        precision,
+        &mut Context::catalog(),
+    )
+    .ok()
 }
 
 fn is_valid_id(text: &str) -> bool {
@@ -62,6 +81,24 @@ impl FieldType {
             Self::Timestamp => "timestamp",
             Self::Json => "json",
             Self::TextSet => "text_set",
+        }
+    }
+
+    fn accepts_param(self, value: &JsonValue) -> bool {
+        if value.is_null() {
+            return true;
+        }
+        match self {
+            Self::Text | Self::Timestamp => value.is_string(),
+            Self::Int => value
+                .as_number()
+                .is_some_and(|number| exact_json_integer(number, None).is_some()),
+            Self::Float => value.is_number(),
+            Self::Bool => value.is_boolean(),
+            Self::Json => true,
+            Self::TextSet => value
+                .as_array()
+                .is_some_and(|items| items.iter().all(JsonValue::is_string)),
         }
     }
 }
@@ -140,22 +177,36 @@ pub struct ReadDecl {
 
 impl ReadDecl {
     /// Resolves `{"param": "<name>"}` references in `select` against the
-    /// parameters supplied at invocation time (CONTRACT-915 admission). Every
-    /// declared parameter must be supplied and every reference must name a
-    /// declared parameter; invalid bindings are rejected instead of silently
-    /// resolving to [`serde_json::Value::Null`]. A supplied value that is
-    /// explicitly null stays null.
+    /// parameters supplied at invocation time (CONTRACT-915 admission).
+    /// Supplied names and references must be declared, and every declared
+    /// parameter must have a compatible value. Explicit null is preserved.
     pub fn resolve_params(
         &self,
         params: &BTreeMap<String, JsonValue>,
     ) -> Result<Self, EngineError> {
-        let declared: BTreeSet<String> = self.params.keys().cloned().collect();
-        for name in &declared {
-            if !params.contains_key(name) {
+        for name in params.keys() {
+            if !self.params.contains_key(name) {
                 return Err(ir_err(
+                    "READ_PARAM_UNDECLARED",
+                    &format!("/reads/{}/params/{name}", self.name),
+                    &format!("supplied parameter '{name}' is undeclared"),
+                ));
+            }
+        }
+        for (name, ty) in &self.params {
+            let path = format!("/reads/{}/params/{name}", self.name);
+            let value = params.get(name).ok_or_else(|| {
+                ir_err(
                     "READ_PARAM_UNSUPPLIED",
-                    &format!("/reads/{}/params/{}", self.name, name),
+                    &path,
                     &format!("declared parameter '{name}' was not supplied"),
+                )
+            })?;
+            if !ty.accepts_param(value) {
+                return Err(ir_err(
+                    "READ_PARAM_TYPE",
+                    &path,
+                    &format!("parameter '{name}' requires a {} value", ty.as_str()),
                 ));
             }
         }
@@ -163,7 +214,7 @@ impl ReadDecl {
             name: self.name.clone(),
             version: self.version,
             params: self.params.clone(),
-            select: self.select.resolve_refs("param", params, Some(&declared))?,
+            select: self.select.resolve_refs("param", params, Some(&self.params))?,
         })
     }
 }
@@ -211,7 +262,7 @@ impl ActionLookup {
         &self,
         kind: &str,
         refs: &BTreeMap<String, JsonValue>,
-        declared: Option<&BTreeSet<String>>,
+        declared: Option<&BTreeMap<String, FieldType>>,
     ) -> Result<Self, EngineError> {
         let mut matches = serde_json::Map::new();
         for (k, v) in &self.matches {
@@ -453,7 +504,7 @@ impl ActionPred {
         &self,
         kind: &str,
         refs: &BTreeMap<String, JsonValue>,
-        declared: Option<&BTreeSet<String>>,
+        declared: Option<&BTreeMap<String, FieldType>>,
     ) -> Result<Self, EngineError> {
         let resolve_pair = |pair: &[JsonValue]| -> Result<Vec<JsonValue>, EngineError> {
             pair.iter()
@@ -519,30 +570,28 @@ fn resolve_ref_value(
     value: &JsonValue,
     kind: &str,
     refs: &BTreeMap<String, JsonValue>,
-    declared: Option<&BTreeSet<String>>,
+    declared: Option<&BTreeMap<String, FieldType>>,
 ) -> Result<JsonValue, EngineError> {
     match value {
         JsonValue::Object(map) => {
             if map.len() == 1 {
                 if let Some(JsonValue::String(name)) = map.get(kind) {
+                    if kind == "param" && declared.is_some_and(|d| !d.contains_key(name)) {
+                        return Err(ir_err(
+                            "READ_PARAM_UNDECLARED",
+                            &format!("/param/{name}"),
+                            &format!("select references undeclared parameter '{name}'"),
+                        ));
+                    }
                     if let Some(resolved) = refs.get(name) {
                         return Ok(resolved.clone());
                     }
                     if kind == "param" {
-                        let path = format!("/{kind}/{name}");
-                        return Err(if declared.is_some_and(|d| !d.contains(name)) {
-                            ir_err(
-                                "READ_PARAM_UNDECLARED",
-                                &path,
-                                &format!("select references undeclared parameter '{name}'"),
-                            )
-                        } else {
-                            ir_err(
-                                "READ_PARAM_UNSUPPLIED",
-                                &path,
-                                &format!("parameter '{name}' was not supplied"),
-                            )
-                        });
+                        return Err(ir_err(
+                            "READ_PARAM_UNSUPPLIED",
+                            &format!("/param/{name}"),
+                            &format!("parameter '{name}' was not supplied"),
+                        ));
                     }
                     return Ok(JsonValue::Null);
                 }
@@ -691,7 +740,7 @@ impl SelectSpec {
         &self,
         kind: &str,
         refs: &BTreeMap<String, JsonValue>,
-        declared: Option<&BTreeSet<String>>,
+        declared: Option<&BTreeMap<String, FieldType>>,
     ) -> Result<Self, EngineError> {
         Ok(Self {
             record: self.record.clone(),
@@ -1000,15 +1049,15 @@ impl ActionDoc {
     }
 }
 
-/// Step-continuation cursor (`invokeRequest.cursor`, tx-v2.schema.json lines
-/// 94–101): a non-empty single-column string key, an integer key, or a
+/// Step-continuation cursor (`invokeRequest.cursor` in tx-v2.schema.json):
+/// a non-empty single-column string key, a safe integer key, or a
 /// composite-key object whose members are id-named scalar values. Any other
 /// shape is rejected at deserialization instead of being silently admitted.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cursor {
     /// Single-column string key (`"type": "string", "minLength": 1`).
     Key(String),
-    /// Single-column integer key.
+    /// Single-column integer key in the safe integer range.
     Index(i64),
     /// Composite-key object (`#/$defs/compositeKey`: minProperties 1,
     /// id-named properties, scalar values).
@@ -1022,8 +1071,18 @@ impl Cursor {
             JsonValue::String(s) if !s.is_empty() => Ok(Self::Key(s)),
             JsonValue::Number(n) => n
                 .as_i64()
+                .or_else(|| {
+                    let integer = exact_json_integer(&n, Some(16))?;
+                    let magnitude = integer.digits().parse::<i64>().ok()?;
+                    Some(if integer.is_negative() {
+                        -magnitude
+                    } else {
+                        magnitude
+                    })
+                })
+                .filter(|i| (-MAX_SAFE_INTEGER..=MAX_SAFE_INTEGER).contains(i))
                 .map(Self::Index)
-                .ok_or_else(|| format!("cursor number {n} is not an integer")),
+                .ok_or_else(|| format!("cursor number {n} must be a safe integer")),
             JsonValue::Object(map) => {
                 if map.is_empty() {
                     return Err("cursor object must have at least one property".to_string());
@@ -1375,6 +1434,15 @@ mod tests {
         // silently binding null (CONTRACT-915 admission rules).
         let missing = decl.resolve_params(&BTreeMap::new()).unwrap_err();
         assert_eq!(missing.code, "READ_PARAM_UNSUPPLIED");
+
+        params.insert("campaign".into(), json!(1));
+        let wrong_type = decl.resolve_params(&params).unwrap_err();
+        assert_eq!(wrong_type.code, "READ_PARAM_TYPE");
+
+        params.insert("campaign".into(), json!("c-1"));
+        params.insert("extra".into(), json!(true));
+        let extra = decl.resolve_params(&params).unwrap_err();
+        assert_eq!(extra.code, "READ_PARAM_UNDECLARED");
     }
 
     #[test]
@@ -1399,6 +1467,9 @@ mod tests {
             },
         };
         let err = decl.resolve_params(&BTreeMap::new()).unwrap_err();
+        assert_eq!(err.code, "READ_PARAM_UNDECLARED");
+        let supplied = BTreeMap::from([("ghost".into(), json!("c-1"))]);
+        let err = decl.resolve_params(&supplied).unwrap_err();
         assert_eq!(err.code, "READ_PARAM_UNDECLARED");
 
         // An explicitly-null supplied param stays null; null is only rejected
@@ -1429,6 +1500,32 @@ mod tests {
             serde_json::to_value(&resolved).unwrap()["select"]["where"],
             json!({"eq": ["campaign", null]})
         );
+    }
+
+    #[test]
+    fn cursor_integer_domain_matches_exact_interchange_range() {
+        for (token, expected) in [
+            ("42.0", 42),
+            ("42e0", 42),
+            ("-9007199254740991", -9_007_199_254_740_991),
+            ("9007199254740991", 9_007_199_254_740_991),
+            ("9007199254740991.0", 9_007_199_254_740_991),
+        ] {
+            assert_eq!(
+                serde_json::from_str::<Cursor>(token).unwrap(),
+                Cursor::Index(expected)
+            );
+        }
+        for token in [
+            "42.5",
+            "42.000000000000001",
+            "-9007199254740992",
+            "9007199254740992.0",
+            "9007199254740993",
+            "9223372036854775808",
+        ] {
+            assert!(serde_json::from_str::<Cursor>(token).is_err(), "{token}");
+        }
     }
 
     #[test]

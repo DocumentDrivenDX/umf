@@ -52,6 +52,10 @@
       "invoke": {"key": "S2", "issued_at": "2026-01-15T12:00:01Z", "inputs": {"week": "week-1"}, "cursor": "e-2"},
       "expect_response": {"status": "committed", "replayed": false, "step": {"matched": 1, "more": false, "last": "e-3"}},
       "expect_state": {"locked_entries": ["e-1", "e-2", "e-3"]}
+    },
+    {
+      "invoke": {"key": "S3", "issued_at": "2026-01-15T12:00:02Z", "inputs": {"week": "week-1"}, "cursor": "e-3"},
+      "expect_response": {"status": "committed", "replayed": false, "step": {"matched": 0, "more": false, "last": null}}
     }
   ]
 }
