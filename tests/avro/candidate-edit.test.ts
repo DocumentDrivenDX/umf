@@ -35,3 +35,16 @@ test('US-007-AC9 candidates cannot erase representation content or attached fiel
  const result=proposeAvroNodeEdit(source,'/fields/0/type','"long"');result.document.modules[1]!.elements[0]!['future.metadata']={changed:true};expect(source.modules[1]!.elements[0]!['future.metadata']).toEqual({keep:true});expect(result.source).toEqual(source);
  const unresolved=proposeAvroNodeEdit(source,'/fields/0/type','"Undefined"');expect(unresolved.validation.complete).toBe(false);expect(unresolved.validation.diagnostics.some(d=>d.code==='AVRO_VALIDATOR_LIMIT')).toBe(true);expect(check(unresolved)).toBe(true);
 });
+test('US-007-AC9 error-severity candidate evidence stays visible on the proposal',()=>{
+ const source=importAvroSchema('{"type":"record","name":"R","fields":[{"name":"a","type":"int"}]}',{id:'error-severity'});
+ const result=proposeAvroNodeEdit(source,'/fields/0/type','["int",["string","null"]]');
+  expect(result.status).toBe('candidate');
+  // CONTRACT-007 mapping: validation.valid reports candidate UMF/payload
+  // admission (the shipping schema pins it to true); error-severity findings
+  // from the bounded native structural inspection stay visible and keep the
+  // report incomplete instead of being hidden behind the fixed valid member.
+  expect(check(result)).toBe(true);
+  expect(result.validation.valid).toBe(true);
+  expect(result.validation.complete).toBe(false);
+  expect(result.validation.diagnostics.some(diagnostic=>diagnostic.severity==='error'&&diagnostic.code==='AVRO_NESTED_UNION')).toBe(true);
+});

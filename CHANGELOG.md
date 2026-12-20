@@ -9,9 +9,13 @@ Earlier detail is in git history and on the GitHub Releases page.
 - `proposeAvroNodeEdit` again returns the shipping node-edit proposal report
   (`spec/extensions/avro/node-edit-proposal.schema.json`) on its existing public method. The opt-in Rust core
   operation still answers on the `umf-r5-avro-candidate/0.1.0` envelope (CONTRACT-007); the TypeScript wrapper now
-  maps that result onto the proposal schema instead of substituting the alternate envelope, exposing candidate
-  validation from the same bounded-profile inspector behind `inspectAvro`, including unresolved-name evidence
-  (`AVRO_VALIDATOR_LIMIT`) and exact-token findings (`AVRO_NUMERIC`). `tests/avro/candidate-edit.test.ts` passes and
+  maps that result onto the proposal schema instead of substituting the alternate envelope. The mapped
+  `validation` is composed from the report's own bounded native structural inspection instead of a second inspector
+  run: `valid` reports candidate UMF/payload admission, which the shipping schema pins to `true` because a returned
+  candidate is admitted rather than certified, while error-severity inspection findings stay visible in
+  `diagnostics` and keep `complete` false. Compiler-failure augmentation (`AVRO_VALIDATOR_LIMIT`) and exact-token
+  findings (`AVRO_NUMERIC`) live above the transport and are mirrored from the retained evidence. The frozen
+  wire-case fixture hash is re-pinned for the changed proposal shape. `tests/avro/candidate-edit.test.ts` passes and
   leaves the quarantine list.
 
 - The PostgreSQL native bundle tests assert refusal by stable error codes instead of pinned prose: unknown AST

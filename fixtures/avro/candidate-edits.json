@@ -326,58 +326,28 @@
           "complete": false,
           "diagnostics": [
             {
-              "code": "UNKNOWN_EXTENSION",
-              "path": "/vocabularies/example.future",
-              "severity": "warning",
-              "message": "Exact extension version unavailable; content retained"
-            },
-            {
-              "code": "UNKNOWN_CORE_FIELD",
-              "path": "/modules/1/elements/0/future.consumer",
-              "severity": "warning",
-              "message": "Field retained without interpretation"
-            },
-            {
               "code": "AVRO_LOGICAL_TYPE",
               "path": "/fields/0/type",
-              "severity": "warning",
-              "message": "Logical type is retained but not interpreted by this inspection profile"
+              "message": "Logical type is retained but not interpreted by this inspection profile",
+              "severity": "warning"
             },
             {
               "code": "AVRO_LOGICAL_TYPE",
               "path": "/fields/1/type",
-              "severity": "warning",
-              "message": "Logical type is retained but not interpreted by this inspection profile"
+              "message": "Logical type is retained but not interpreted by this inspection profile",
+              "severity": "warning"
             },
             {
               "code": "AVRO_DEFAULT_UNINSPECTED",
               "path": "/fields/2",
-              "severity": "warning",
-              "message": "Field default is retained but reader-resolution semantics are not interpreted"
+              "message": "Field default is retained but reader-resolution semantics are not interpreted",
+              "severity": "warning"
             },
             {
               "code": "AVRO_PROFILE_LIMIT",
               "path": "",
-              "severity": "warning",
-              "message": "Inspection covers a bounded schema-structure subset; Avro 1.12 semantic validity is not certified"
-            },
-            {
-              "code": "AVRO_METADATA",
-              "path": "/root/fields/0/future.field",
-              "severity": "warning",
-              "message": "Uninterpreted field metadata retained"
-            },
-            {
-              "code": "AVRO_LOGICAL_TYPE",
-              "path": "/root/fields/0/type/logicalType",
-              "severity": "warning",
-              "message": "Logical type retained; the Rust profile validates its underlying carrier only"
-            },
-            {
-              "code": "AVRO_LOGICAL_TYPE",
-              "path": "/root/fields/1/type/logicalType",
-              "severity": "warning",
-              "message": "Logical type retained; the Rust profile validates its underlying carrier only"
+              "message": "Inspection covers a bounded schema-structure subset; Avro 1.12 semantic validity is not certified",
+              "severity": "warning"
             }
           ]
         },
@@ -728,58 +698,28 @@
           "complete": false,
           "diagnostics": [
             {
-              "code": "UNKNOWN_EXTENSION",
-              "path": "/vocabularies/example.future",
-              "severity": "warning",
-              "message": "Exact extension version unavailable; content retained"
-            },
-            {
-              "code": "UNKNOWN_CORE_FIELD",
-              "path": "/modules/1/elements/0/future.consumer",
-              "severity": "warning",
-              "message": "Field retained without interpretation"
-            },
-            {
               "code": "AVRO_LOGICAL_TYPE",
               "path": "/fields/0/type",
-              "severity": "warning",
-              "message": "Logical type is retained but not interpreted by this inspection profile"
+              "message": "Logical type is retained but not interpreted by this inspection profile",
+              "severity": "warning"
             },
             {
               "code": "AVRO_LOGICAL_TYPE",
               "path": "/fields/1/type",
-              "severity": "warning",
-              "message": "Logical type is retained but not interpreted by this inspection profile"
+              "message": "Logical type is retained but not interpreted by this inspection profile",
+              "severity": "warning"
             },
             {
               "code": "AVRO_DEFAULT_UNINSPECTED",
               "path": "/fields/2",
-              "severity": "warning",
-              "message": "Field default is retained but reader-resolution semantics are not interpreted"
+              "message": "Field default is retained but reader-resolution semantics are not interpreted",
+              "severity": "warning"
             },
             {
               "code": "AVRO_PROFILE_LIMIT",
               "path": "",
-              "severity": "warning",
-              "message": "Inspection covers a bounded schema-structure subset; Avro 1.12 semantic validity is not certified"
-            },
-            {
-              "code": "AVRO_METADATA",
-              "path": "/root/fields/0/future.field",
-              "severity": "warning",
-              "message": "Uninterpreted field metadata retained"
-            },
-            {
-              "code": "AVRO_LOGICAL_TYPE",
-              "path": "/root/fields/0/type/logicalType",
-              "severity": "warning",
-              "message": "Logical type retained; the Rust profile validates its underlying carrier only"
-            },
-            {
-              "code": "AVRO_LOGICAL_TYPE",
-              "path": "/root/fields/1/type/logicalType",
-              "severity": "warning",
-              "message": "Logical type retained; the Rust profile validates its underlying carrier only"
+              "message": "Inspection covers a bounded schema-structure subset; Avro 1.12 semantic validity is not certified",
+              "severity": "warning"
             }
           ]
         },
@@ -1129,58 +1069,28 @@
           "complete": false,
           "diagnostics": [
             {
-              "code": "UNKNOWN_EXTENSION",
-              "path": "/vocabularies/example.future",
-              "severity": "warning",
-              "message": "Exact extension version unavailable; content retained"
-            },
-            {
-              "code": "UNKNOWN_CORE_FIELD",
-              "path": "/modules/1/elements/0/future.consumer",
-              "severity": "warning",
-              "message": "Field retained without interpretation"
-            },
-            {
               "code": "AVRO_LOGICAL_TYPE",
               "path": "/fields/0/type",
-              "severity": "warning",
-              "message": "Logical type is retained but not interpreted by this inspection profile"
+              "message": "Logical type is retained but not interpreted by this inspection profile",
+              "severity": "warning"
             },
             {
               "code": "AVRO_LOGICAL_TYPE",
               "path": "/fields/1/type",
-              "severity": "warning",
-              "message": "Logical type is retained but not interpreted by this inspection profile"
+              "message": "Logical type is retained but not interpreted by this inspection profile",
+              "severity": "warning"
             },
             {
               "code": "AVRO_DEFAULT_UNINSPECTED",
               "path": "/fields/2",
-              "severity": "warning",
-              "message": "Field default is retained but reader-resolution semantics are not interpreted"
+              "message": "Field default is retained but reader-resolution semantics are not interpreted",
+              "severity": "warning"
             },
             {
               "code": "AVRO_PROFILE_LIMIT",
               "path": "",
-              "severity": "warning",
-              "message": "Inspection covers a bounded schema-structure subset; Avro 1.12 semantic validity is not certified"
-            },
-            {
-              "code": "AVRO_METADATA",
-              "path": "/root/fields/0/future.field",
-              "severity": "warning",
-              "message": "Uninterpreted field metadata retained"
-            },
-            {
-              "code": "AVRO_LOGICAL_TYPE",
-              "path": "/root/fields/0/type/logicalType",
-              "severity": "warning",
-              "message": "Logical type retained; the Rust profile validates its underlying carrier only"
-            },
-            {
-              "code": "AVRO_LOGICAL_TYPE",
-              "path": "/root/fields/1/type/logicalType",
-              "severity": "warning",
-              "message": "Logical type retained; the Rust profile validates its underlying carrier only"
+              "message": "Inspection covers a bounded schema-structure subset; Avro 1.12 semantic validity is not certified",
+              "severity": "warning"
             }
           ]
         },
@@ -1531,64 +1441,34 @@
           "complete": false,
           "diagnostics": [
             {
-              "code": "UNKNOWN_EXTENSION",
-              "path": "/vocabularies/example.future",
-              "severity": "warning",
-              "message": "Exact extension version unavailable; content retained"
-            },
-            {
-              "code": "UNKNOWN_CORE_FIELD",
-              "path": "/modules/1/elements/0/future.consumer",
-              "severity": "warning",
-              "message": "Field retained without interpretation"
-            },
-            {
               "code": "AVRO_LOGICAL_TYPE",
               "path": "/fields/0/type",
-              "severity": "warning",
-              "message": "Logical type is retained but not interpreted by this inspection profile"
+              "message": "Logical type is retained but not interpreted by this inspection profile",
+              "severity": "warning"
             },
             {
               "code": "AVRO_LOGICAL_TYPE",
               "path": "/fields/1/type",
-              "severity": "warning",
-              "message": "Logical type is retained but not interpreted by this inspection profile"
+              "message": "Logical type is retained but not interpreted by this inspection profile",
+              "severity": "warning"
             },
             {
               "code": "AVRO_DEFAULT_UNINSPECTED",
               "path": "/fields/2",
-              "severity": "warning",
-              "message": "Field default is retained but reader-resolution semantics are not interpreted"
+              "message": "Field default is retained but reader-resolution semantics are not interpreted",
+              "severity": "warning"
             },
             {
               "code": "AVRO_PROFILE_LIMIT",
               "path": "",
-              "severity": "warning",
-              "message": "Inspection covers a bounded schema-structure subset; Avro 1.12 semantic validity is not certified"
-            },
-            {
-              "code": "AVRO_METADATA",
-              "path": "/root/fields/0/future.field",
-              "severity": "warning",
-              "message": "Uninterpreted field metadata retained"
-            },
-            {
-              "code": "AVRO_LOGICAL_TYPE",
-              "path": "/root/fields/0/type/logicalType",
-              "severity": "warning",
-              "message": "Logical type retained; the Rust profile validates its underlying carrier only"
-            },
-            {
-              "code": "AVRO_LOGICAL_TYPE",
-              "path": "/root/fields/1/type/logicalType",
-              "severity": "warning",
-              "message": "Logical type retained; the Rust profile validates its underlying carrier only"
+              "message": "Inspection covers a bounded schema-structure subset; Avro 1.12 semantic validity is not certified",
+              "severity": "warning"
             },
             {
               "code": "AVRO_NUMERIC",
               "path": "/root/fields/2/default",
-              "severity": "warning",
-              "message": "Exact native tokens retained; host interpretation is unavailable"
+              "message": "Exact native tokens retained; host interpretation is unavailable",
+              "severity": "warning"
             }
           ]
         },
@@ -1829,20 +1709,14 @@
             {
               "code": "AVRO_LOGICAL_TYPE",
               "path": "",
-              "severity": "warning",
-              "message": "Logical type is retained but not interpreted by this inspection profile"
+              "message": "Logical type is retained but not interpreted by this inspection profile",
+              "severity": "warning"
             },
             {
               "code": "AVRO_PROFILE_LIMIT",
               "path": "",
-              "severity": "warning",
-              "message": "Inspection covers a bounded schema-structure subset; Avro 1.12 semantic validity is not certified"
-            },
-            {
-              "code": "AVRO_LOGICAL_TYPE",
-              "path": "/dependencies/0/root/logicalType",
-              "severity": "warning",
-              "message": "Logical type retained; the Rust profile validates its underlying carrier only"
+              "message": "Inspection covers a bounded schema-structure subset; Avro 1.12 semantic validity is not certified",
+              "severity": "warning"
             }
           ]
         },

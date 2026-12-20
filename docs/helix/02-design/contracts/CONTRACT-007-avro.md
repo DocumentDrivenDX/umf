@@ -132,15 +132,30 @@ returned even when either native inspection contains errors. Resource, deadline,
 cancellation, and host-control failures are operation errors.
 
 This Rust report deliberately has no predecessor `validation` member. The
-TypeScript `proposeAvroNodeEdit` currently reports its validator result under
-`validation`; the Rust profile separates complete UMF/payload admission from
-the bounded native structural inspection so neither is presented as the other.
-This is an explicit profile difference, not full report parity. The opt-in
-`avro.schema.proposeNodeEdit` request is carried by `umf.core-wire/1` and exposed
-through `umf avro candidate-edit` and the Node, Python, and WASM bindings. Those
-transports retain the `umf-r5-avro-candidate/0.1.0` report; their presence does
-not select the operation as a default SDK route or establish TypeScript report
-parity. Installed-artifact and browser claims require their own scoped evidence.
+TypeScript `proposeAvroNodeEdit` maps the alternate result onto the shipping
+proposal schema without re-running an inspector: `status`, `source`,
+`document` and `edit` are copied from the report, and `validation` is composed
+from the report's own bounded native structural inspection of the candidate
+tree. `validation.valid` reports candidate UMF/payload admission — the
+proposal schema pins it to `true` because a returned candidate is admitted,
+not certified — while every inspection finding stays visible in
+`validation.diagnostics`, including error-severity entries such as unresolved
+names and nested unions, which keep `complete` false instead of being hidden
+behind the fixed `valid` member. Because the compiler-failure augmentation
+(`AVRO_VALIDATOR_LIMIT`) and exact-token findings (`AVRO_NUMERIC`) live above
+the transport in the SDK profile, the mapping mirrors both from the retained
+evidence: compiler-refused structural failures are additionally reported as
+`AVRO_VALIDATOR_LIMIT`, and integer tokens beyond host JavaScript range are
+reported as `AVRO_NUMERIC` whenever the structural phase itself is valid.
+The Rust profile separates complete UMF/payload admission from the bounded
+native structural inspection so neither is presented as the other; this is an
+explicit profile difference, not full report parity. The opt-in
+`avro.schema.proposeNodeEdit` request is carried by `umf.core-wire/1` and
+exposed through `umf avro candidate-edit` and the Node, Python, and WASM
+bindings. Those transports retain the `umf-r5-avro-candidate/0.1.0` report;
+their presence does not select the operation as a default SDK route or
+establish TypeScript report parity. Installed-artifact and browser claims
+require their own scoped evidence.
 
 Refusal order is normative: source UMF/payload admission and stale `avro.fields`
 metadata; unknown Avro envelope or tagged representation content anywhere in
