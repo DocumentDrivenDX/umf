@@ -18,6 +18,11 @@
       "propertyNames": { "$ref": "#/$defs/id" },
       "additionalProperties": { "type": ["string", "integer", "number", "boolean"] }
     },
+    "continuationInteger": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
     "isolation": {
       "enum": ["serializable", "read_committed"]
     },
@@ -94,7 +99,7 @@
         "cursor": {
           "oneOf": [
             { "type": "string", "minLength": 1 },
-            { "type": "integer" },
+            { "$ref": "#/$defs/continuationInteger" },
             { "$ref": "#/$defs/compositeKey" },
             { "type": "null" }
           ]
@@ -136,7 +141,7 @@
         "last": {
           "oneOf": [
             { "type": "string" },
-            { "type": "integer" },
+            { "$ref": "#/$defs/continuationInteger" },
             { "$ref": "#/$defs/compositeKey" },
             { "type": "null" }
           ]

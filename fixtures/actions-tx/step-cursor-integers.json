@@ -1,0 +1,201 @@
+{
+  "id": "step-cursor-integers",
+  "profiles": [
+    "umf.actions.tx/2",
+    "umf.actions.sets/1"
+  ],
+  "required_capabilities": [
+    "on_limit_step"
+  ],
+  "clock": "2026-01-15T12:00:00Z",
+  "records": {
+    "tickets": {
+      "key": [
+        "id"
+      ],
+      "fields": {
+        "id": {
+          "type": "int"
+        },
+        "batch": {
+          "type": "text",
+          "index": true
+        },
+        "locked": {
+          "type": "bool"
+        }
+      }
+    }
+  },
+  "initial_state": {
+    "tickets": [
+      {
+        "id": 42,
+        "batch": "b-1",
+        "locked": false
+      },
+      {
+        "id": 9,
+        "batch": "b-1",
+        "locked": false
+      },
+      {
+        "id": 10,
+        "batch": "b-1",
+        "locked": false
+      }
+    ],
+    "outbox": []
+  },
+  "action": {
+    "id": "lockTicketBatch",
+    "inputs": {
+      "batch": "text"
+    },
+    "indexed_fields": {
+      "tickets": [
+        "id",
+        "batch"
+      ]
+    },
+    "effects": [
+      {
+        "id": "lock-step",
+        "kind": "set",
+        "record": "tickets",
+        "where": {
+          "and": [
+            {
+              "eq": [
+                "batch",
+                {
+                  "input": "batch"
+                }
+              ]
+            },
+            {
+              "eq": [
+                "locked",
+                false
+              ]
+            }
+          ]
+        },
+        "limit": 2,
+        "on_limit": "step",
+        "values": {
+          "locked": true
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "invoke": {
+        "key": "I1",
+        "issued_at": "2026-01-15T12:00:00Z",
+        "inputs": {
+          "batch": "b-1"
+        }
+      },
+      "expect_response": {
+        "status": "committed",
+        "replayed": false,
+        "step": {
+          "matched": 2,
+          "more": true,
+          "last": 10
+        }
+      },
+      "expect_state": {
+        "tickets": [
+          {
+            "id": 9,
+            "batch": "b-1",
+            "locked": true
+          },
+          {
+            "id": 10,
+            "batch": "b-1",
+            "locked": true
+          },
+          {
+            "id": 42,
+            "batch": "b-1",
+            "locked": false
+          }
+        ]
+      }
+    },
+    {
+      "invoke": {
+        "key": "I1",
+        "issued_at": "2026-01-15T12:00:00Z",
+        "inputs": {
+          "batch": "b-1"
+        }
+      },
+      "expect_response": {
+        "status": "committed",
+        "replayed": true,
+        "step": {
+          "matched": 2,
+          "more": true,
+          "last": 10
+        }
+      }
+    },
+    {
+      "invoke": {
+        "key": "I2",
+        "issued_at": "2026-01-15T12:00:01Z",
+        "inputs": {
+          "batch": "b-1"
+        },
+        "cursor": 10.0
+      },
+      "expect_response": {
+        "status": "committed",
+        "replayed": false,
+        "step": {
+          "matched": 1,
+          "more": false,
+          "last": 42
+        }
+      },
+      "expect_state": {
+        "tickets": [
+          {
+            "id": 9,
+            "batch": "b-1",
+            "locked": true
+          },
+          {
+            "id": 10,
+            "batch": "b-1",
+            "locked": true
+          },
+          {
+            "id": 42,
+            "batch": "b-1",
+            "locked": true
+          }
+        ]
+      }
+    },
+    {
+      "invoke": {
+        "key": "I2",
+        "issued_at": "2026-01-15T12:00:01Z",
+        "inputs": {
+          "batch": "b-1"
+        },
+        "cursor": "10"
+      },
+      "expect_response": {
+        "status": "error",
+        "code": "invocation_conflict"
+      }
+    }
+  ]
+}
