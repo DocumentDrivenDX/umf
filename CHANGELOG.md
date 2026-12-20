@@ -37,6 +37,12 @@ Earlier detail is in git history and on the GitHub Releases page.
   declaration diagnostic instead of an Apollo end-of-input artifact. (#265)
 - The pinned upstream schema corpus test `US-009-AC7` runs under the runner's documented 120 s per-test allowance,
   matching the cost of its full JSON/YAML round trip under a debug addon; its assertions are unchanged. (#265)
+- The table migration compiler restores the frozen 0.3/0.4 plan shape for retained-field fills: the relax/tighten
+  gate now compares the expected column clause in renderer order, an existing-column backfill under options 0.3 and
+  0.4 emits a single effect instead of a redundant `SET DEFAULT` or a duplicated not-null tightening, and G02
+  derived-fill regrouping runs after synthetic step ids are assigned so plans keep their established step identity
+  and phase layout. Regenerated metamodel manifest and action plan identity digests reflect the changed Rust
+  resource bytes. (#266)
 
 ## [0.10.22] - 2026-12-20
 
