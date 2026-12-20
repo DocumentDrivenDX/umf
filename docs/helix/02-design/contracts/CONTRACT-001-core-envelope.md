@@ -240,10 +240,10 @@ form, and the binary64 value of `1e23` is written as
 Reject undefined, functions, symbols, bigint API values, cycles, sparse arrays,
 custom object prototypes, hidden properties and accessors. Do not call `toJSON`
 or getters. Property names such as `__proto__` MUST remain data. A host graph
-that cannot be admitted refuses before validation: the public operations throw
+that cannot be admitted refuses before validation: `validateDocument` throws
 the coded errors in the table below rather than returning diagnostic results.
-An ancestor cycle is classified with code `CYCLE` independently of the
-nesting-depth budget, so cyclic host graphs surface as `CYCLE`, not as
+On that path an ancestor cycle is classified with code `CYCLE`, checked before
+the nesting-depth budget, so cyclic host graphs surface as `CYCLE`, not as
 `RESOURCE_LIMIT`.
 
 Limits: 4,000,000 UTF-16 code units per source/output text, nesting depth 128,

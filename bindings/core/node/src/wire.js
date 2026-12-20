@@ -237,6 +237,9 @@ export function toWire(value, limits = {}) {
     limits.work?.(1);
     values++;
     if (values > (limits.maxValues ?? 100_000)) fail('RESOURCE_LIMIT', 'JSON value count exceeds the admission limit', path);
+    // An ancestor re-entry is a cycle even when it sits past the depth budget,
+    // so the ancestor set is consulted before the nesting-depth failure.
+    if (active && item !== null && typeof item === 'object' && active.has(item)) fail('CYCLE', 'Cyclic value', path);
     if (depth > maxDepth) fail('RESOURCE_LIMIT', 'JSON nesting exceeds the admission limit', path);
     // Parquet's tagged encoder classifies malformed data values through its
     // Rust admission rules. Null preserves each member name as a transport
