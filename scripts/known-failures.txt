@@ -22,8 +22,6 @@ tests/core/key-ideals.test.ts
 tests/core/selection.test.ts
 # : lookup snapshots, atomic failures and explicit shared-runt: assertion fails @ egister(manifest as ExtensionPackage,fixtureSemantics,{kinds:true})).toThrow('shared native/WASM');
 tests/extension-kinds/composition.test.ts
-# US-009-AC3: invalid native schemas and destructive AST edits: assertion fails @ a:Int="bad"):String }'])expect(()=>importGraphqlSchema(s,{id:'bad'})).toThrow();
-tests/graphql/native.test.ts
 # US-021-AC6: v3 multi-source fields preserve both formats but: assertion fails @ ked');expect(r.diagnostics.filter(d=>d.path.endsWith('/source-ids'))).toHaveLength(2);
 tests/iceberg/table-transforms.test.ts
 # standalone schema warning result differs (toEqual at iceberg/table.test.ts:13)

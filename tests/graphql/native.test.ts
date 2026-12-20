@@ -24,12 +24,31 @@ test('US-009-AC2: editable AST stays isolated; current source replaces stale def
  await Bun.write('fixtures/graphql/edited.graphql',bundle.schema);
 });
 test('US-009-AC3: invalid native schemas and destructive AST edits fail',()=>{
- for(const s of ['type Query { x: Missing }','type Query { x: Int x: String }','input X @oneOf { x: Int! } type Query { q(x:X): Int }','query { x }','type Query { x(a:Int="bad"):String }'])expect(()=>importGraphqlSchema(s,{id:'bad'})).toThrow();
+ const bad=['type Query { x: Missing }','type Query { x: Int x: String }','input X @oneOf { x: Int! } type Query { q(x:X): Int }','query { x }','type Query { x(a:Int="bad"):String }',
+  // Review follow-up: GraphQL.js 17 validateSchema refusals the overlay must share.
+  'type Query { t(t: [Int!] = [null]): String }',
+  'type Query { t(t: [[Int!]] = [[null]]): String }',
+  'input F { count: Int! } type Query { f(f: F = {count: null}): String }',
+  'input F { count: Int! name: String } type Query { f(f: F = {name: "x"}): String }',
+  'input C @oneOf { a: String b: String } type Query { c(c: C = {}): String }',
+  'input C @oneOf { a: String b: String } type Query { c(c: C = {a: "x", b: "y"}): String }',
+  'input C @oneOf { a: String b: String } type Query { c(c: C = {a: null}): String }',
+  'type Query { i(i: Int = 2147483648): String }',
+  'input N { name: String next: N = {name: "x"} } type Query { n(n: N = {name: "y"}): String }'];
+ // Exercise each invalid SDL independently so one refusal cannot hide the rest.
+ const accepted=bad.filter(s=>{try{importGraphqlSchema(s,{id:'bad'});return true;}catch{return false;}});
+ expect(accepted).toEqual([]);
  const doc=importGraphqlSchema(basic,{id:'basic'});
  expect(()=>editGraphqlAst(doc,ast=>{(ast as any).definitions[0].fields[0].type.type.name.value='Unknown';return ast;})).toThrow();
  const future=structuredClone(doc);(future.modules[0]!.elements[0]!.extensions['umf.graphql'] as any).ast.future={retained:true};
- expect(inspectGraphql(future).complete).toBe(false);expect(()=>exportGraphqlSchema(future)).toThrow('discard');
+ expect(inspectGraphql(future).complete).toBe(false);expect(()=>exportGraphqlSchema(future)).toThrow('lose or cannot preserve');
  expect(()=>editGraphqlAst(importGraphqlSchema(text,{id:'opaque'}),ast=>ast)).toThrow();
+});
+
+test('US-009-AC3: review-valid default literals still import',()=>{
+ const good=['type Query { s(s: String = null): String }','type Query { t(t: [Int!] = null): String }','type Query { t(t: [Int] = 5): String }','type Query { f(f: Float = 1): String }','type Query { i(i: ID = 7): String }','type Query { i(i: Int = 2147483647, j: Int = -2147483648): String }','enum E { A } extend enum E { B } type Query { e(e: E = B): String }','scalar S type Query { s(s: S = {anything: [1, null, "x"]}): String }','input C @oneOf { a: String b: String } type Query { c(c: C = {a: "x"}): String }','input N { next: N = {next: {next: {next: null}}} } type Query { n(n: N = {next: null}): String }'];
+ const refused=good.filter(s=>{try{importGraphqlSchema(s,{id:'good'});return false;}catch{return true;}});
+ expect(refused).toEqual([]);
 });
 
 test('US-009-AC4: exact custom-scalar literals remain AST strings and block unsupported edits',()=>{
