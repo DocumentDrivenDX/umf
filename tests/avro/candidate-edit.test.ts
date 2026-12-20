@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
-import {importAvroSchema,proposeAvroNodeEdit,editAvroNode,exportAvroBundle,exportAvroSchema,getAvroFieldMetadata,writeDocument,readDocument,coreSchema} from '../../src/index-node-v4';
+import {importAvroSchema,proposeAvroNodeEdit,editAvroNode,exportAvroBundle,exportAvroSchema,getAvroFieldMetadata,writeDocument,readDocument,coreSchema,inspectAvro} from '../../src/index-node-v4';
 import {createValidator} from '../../src/validation/schema';
 import schema from '../../spec/extensions/avro/node-edit-proposal.schema.json';
 const ajv=createValidator();ajv.addSchema(coreSchema);const check=ajv.compile(schema);
@@ -39,12 +39,19 @@ test('US-007-AC9 error-severity candidate evidence stays visible on the proposal
  const source=importAvroSchema('{"type":"record","name":"R","fields":[{"name":"a","type":"int"}]}',{id:'error-severity'});
  const result=proposeAvroNodeEdit(source,'/fields/0/type','["int",["string","null"]]');
   expect(result.status).toBe('candidate');
-  // CONTRACT-007 mapping: validation.valid reports candidate UMF/payload
-  // admission (the shipping schema pins it to true); error-severity findings
-  // from the bounded native structural inspection stay visible and keep the
-  // report incomplete instead of being hidden behind the fixed valid member.
+  // CONTRACT-007: valid reports admission (schema-pinned true); error findings stay listed.
   expect(check(result)).toBe(true);
   expect(result.validation.valid).toBe(true);
   expect(result.validation.complete).toBe(false);
   expect(result.validation.diagnostics.some(diagnostic=>diagnostic.severity==='error'&&diagnostic.code==='AVRO_NESTED_UNION')).toBe(true);
+});
+test('US-007-AC9 a proposal reports the same findings as inspectAvro on the proposed document',()=>{
+ const source=importAvroSchema('{"type":"record","name":"R","fields":[{"name":"a","type":"int","default":0}]}',{id:'invalid-default'});
+ for(const [path,text,code] of [['/fields/0/default','"zero"','AVRO_VALIDATOR_LIMIT'],['/fields/0/type','{"type":"int","logicalType":"date","future.note":1}','AVRO_METADATA']] as const){
+  const result=proposeAvroNodeEdit(source,path,text),inspection=inspectAvro(result.document);
+  expect(check(result)).toBe(true);
+  expect(result.validation.diagnostics).toEqual(inspection.diagnostics);
+  expect(result.validation.complete).toBe(false);
+  expect(result.validation.diagnostics.some(diagnostic=>diagnostic.code===code)).toBe(true);
+ }
 });

@@ -133,20 +133,13 @@ cancellation, and host-control failures are operation errors.
 
 This Rust report deliberately has no predecessor `validation` member. The
 TypeScript `proposeAvroNodeEdit` maps the alternate result onto the shipping
-proposal schema without re-running an inspector: `status`, `source`,
-`document` and `edit` are copied from the report, and `validation` is composed
-from the report's own bounded native structural inspection of the candidate
-tree. `validation.valid` reports candidate UMF/payload admission — the
-proposal schema pins it to `true` because a returned candidate is admitted,
-not certified — while every inspection finding stays visible in
-`validation.diagnostics`, including error-severity entries such as unresolved
-names and nested unions, which keep `complete` false instead of being hidden
-behind the fixed `valid` member. Because the compiler-failure augmentation
-(`AVRO_VALIDATOR_LIMIT`) and exact-token findings (`AVRO_NUMERIC`) live above
-the transport in the SDK profile, the mapping mirrors both from the retained
-evidence: compiler-refused structural failures are additionally reported as
-`AVRO_VALIDATOR_LIMIT`, and integer tokens beyond host JavaScript range are
-reported as `AVRO_NUMERIC` whenever the structural phase itself is valid.
+proposal schema: `status` is `candidate`, `source`, `document` and `edit` are
+copied from the report, and `validation.diagnostics` and `validation.complete`
+are those `inspectAvro` returns for the proposed document. `validation.valid`
+reports candidate UMF/payload admission, which the proposal schema pins to
+`true`: a returned candidate is admitted, not certified. It can therefore differ
+from `inspectAvro`'s `valid`; error-severity diagnostics stay listed and keep
+`complete` false.
 The Rust profile separates complete UMF/payload admission from the bounded
 native structural inspection so neither is presented as the other; this is an
 explicit profile difference, not full report parity. The opt-in
