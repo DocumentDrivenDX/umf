@@ -13,6 +13,13 @@ Earlier detail is in git history and on the GitHub Releases page.
   runtime still rejects with `EXTENSION_KIND_RUNTIME_REQUIRED`. Contract text and the extension-kinds composition
   test were updated to the intended behavior; no runtime code changed.
 
+- Parquet-to-Avro projection (`CONTRACT-035`) now locates Arrow refinement issues at the file metadata entry
+  that carries the embedded Arrow declaration (`/key_value_metadata/<index>/value`), keeping the decoded field
+  path in the issue detail instead of using it as the main issue location. Map lowering applies the inspected
+  map-value nullability when wrapping the lowered value, so an optional value keeps its Avro null union while
+  key requiredness and container optionality remain independent; a key-only map still lowers its value as
+  `"null"`. Strict-policy blocking on loss and the reported-loss policy are unchanged.
+
 - The PostgreSQL native bundle tests assert refusal by stable error codes instead of pinned prose: unknown AST
   edits and raw codec loss on `exportPostgresqlSql` must refuse with `POSTGRESQL_CODEC_LOSS`, unknown extension
   representation content with `POSTGRESQL_REPRESENTATION`, and NUL-bearing import sources are still refused.
