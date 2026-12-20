@@ -602,6 +602,14 @@ jobs:
         with:
           path: .cache/pack-assets
           key: pack-assets-${{ hashFiles('scripts/assets/domain-packs.lock.json') }}
+      # The Smithy browser build downloads checksum-pinned jars and Maven plugins from Maven Central, which
+      # rate-limits shared runners (HTTP 429). Keep them between nightly runs.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .cache/smithy
+            ~/.m2/repository
+          key: smithy-maven-${{ hashFiles('scripts/prepare-smithy-js.py', 'native/smithy/browser/pom.xml') }}
       - name: Build everything the slow tests need (WASM, SDK, PostgreSQL WASM, smithy, action prerequisites)
         run: bun run test:prepare
       - run: bun run typecheck
@@ -612,6 +620,12 @@ jobs:
       - name: Every Bun test file except the quarantined ones
         if: ${{ !cancelled() }}
         run: bun scripts/run-tests.ts --jobs 4 --keep-going --exclude-file scripts/known-failures.txt
+      # Tests that rewrite tracked files can change reference build inputs under a concurrent drift check.
+      - name: Tracked files changed by the tests
+        if: ${{ !cancelled() }}
+        run: |
+          changed="$(git status --porcelain --untracked-files=no)"
+          if [ -n "$changed" ]; then echo "::warning::Tests changed tracked files"; echo "$changed"; fi
       - name: Browser suites
         if: ${{ !cancelled() }}
         run: |

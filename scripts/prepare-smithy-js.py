@@ -3,6 +3,18 @@
 import urllib.request
 from pathlib import Path
 import hashlib
+import time,urllib.error
+def fetch(url):
+ # Maven Central rate-limits shared CI runners (HTTP 429); retry transient refusals with backoff.
+ for attempt in range(6):
+  try:return urllib.request.urlopen(url,timeout=60).read()
+  except urllib.error.HTTPError as error:
+   if attempt==5 or (error.code!=429 and error.code<500):raise
+   wait=error.headers.get('Retry-After','')
+  except urllib.error.URLError:
+   if attempt==5:raise
+   wait=''
+  time.sleep(min(120,max(int(wait) if wait.isdigit() else 0,5*2**attempt)))
 artifacts={
  'jsonschema':('smithy-jsonschema','','47584feccfe5879ba438d6ab11a646f890bd606ff39c82849c75be1f642fb493'),
  'jsonschema-sources':('smithy-jsonschema','-sources','c1ea256f6f78d07f2fd3be6bd18e7f1fb4fcdaa9882bfa3a802229dda91640f0'),
@@ -11,7 +23,7 @@ artifacts={
  'model':('smithy-model','','816e2cbbf8a62895d484e481e1d7beb1e4e929dec0cfbdda8c160d69402f750b')}
 for name,(artifact,suffix,expected) in artifacts.items():
  path=Path('.cache/smithy')/(name+'.jar');path.parent.mkdir(parents=True,exist_ok=True)
- if not path.exists():path.write_bytes(urllib.request.urlopen(f'https://repo.maven.apache.org/maven2/software/amazon/smithy/{artifact}/1.73.0/{artifact}-1.73.0{suffix}.jar').read())
+ if not path.exists():path.write_bytes(fetch(f'https://repo.maven.apache.org/maven2/software/amazon/smithy/{artifact}/1.73.0/{artifact}-1.73.0{suffix}.jar'))
  if hashlib.sha256(path.read_bytes()).hexdigest()!=expected:raise RuntimeError('Checksum mismatch: '+name)
 import zipfile,json,hashlib
 from pathlib import Path
