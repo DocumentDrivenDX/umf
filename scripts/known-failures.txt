@@ -44,10 +44,6 @@ tests/jsonld/framing.test.ts
 tests/jsonld/from-rdf.test.ts
 # expansion fails with 'Invalid @nest value' where a result containing 'nested value' is expected
 tests/jsonld/nest.test.ts
-# G01 preserves an unchanged future default while the fill onl: expected "compiled", got "blocked" @ expect(result.status).toBe('compiled');if(result.sta
-tests/lifecycle/g01-fill.test.ts
-# G02 preserves the existing optional-field fill/tighten pair : expected "compiled", got "blocked" @ =='compiled')expect(result.plan.steps.map(step=>step.phaseOperation)).toEqual(['add-column','target-
-tests/lifecycle/g02-derived-fill.test.ts
 # G03 preserves the historical .2 missing-predecessor refusal : expected "Version 0.2 phased plans require a previous insta, got "Phased plans require a previous installed source; @ expect(result.status==='blocked'&&result.diagnosti
 tests/lifecycle/g03-defaults.test.ts
 # G11 binds changed CHECK subjects and orders their removal/ad: {"status":"blocked","diagnostics":[{"code":"TABLE_MIGRATION_OPTIONS","path":"/next/source","message":"G11 replacement changes unselected source meanin

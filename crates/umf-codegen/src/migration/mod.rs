@@ -1653,49 +1653,146 @@ fn g02_steps(
             let value = steps.remove(fill_index);
             steps.insert(tighten_index, value);
         }
-    } else {
-        let mut group = Vec::new();
-        let mut rest = Vec::new();
-        for step in steps.drain(..) {
-            if get(&step, "phaseTarget") == Some(&target) {
-                group.push(step);
-            } else {
-                rest.push(step);
-            }
+    }
+    Ok(())
+}
+
+/// Reorders a compiled G02 plan after synthetic ids were assigned so the frozen
+/// byte layout survives: the selected field-effect group keeps its pre-group
+/// order-derived ids and moves ahead of any unrelated policy grants, which then
+/// form the trailing transaction phase exactly as the retired compiler emitted
+/// them.
+fn g02_regroup(
+    steps: &mut Vec<Value>,
+    previous: &Value,
+    options: &Value,
+    ctx: &mut Context<'_>,
+) -> Result<(), EngineError> {
+    let backfills = items(get(options, "backfills"));
+    if backfills.len() != 1
+        || !items(get(options, "concurrentIndexes")).is_empty()
+        || !items(get(options, "validations")).is_empty()
+    {
+        return Err(error(
+            "TABLE_MIGRATION_OPTIONS",
+            "/options",
+            "G02 admits one isolated derived backfill without concurrent indexes, deferred validations or seeds",
+        ));
+    }
+    let target_backfill = &backfills[0];
+    let table_id =
+        text(get(target_backfill, "table").unwrap_or(&Value::Null)).unwrap_or_default();
+    let field = get(target_backfill, "column").unwrap_or(&Value::Null);
+    let target = object(vec![
+        ("table", copy_value(&s(&table_id), ctx)?),
+        ("field", copy_value(field, ctx)?),
+    ]);
+    let appended = !items(get(
+        get(previous, "expectedCatalog").unwrap_or(&Value::Null),
+        "columns",
+    ))
+    .iter()
+    .any(|old| {
+        get(old, "table") == Some(&s(&table_id))
+            && ref_key(get(old, "field").unwrap_or(&Value::Null)) == ref_key(field)
+    });
+    if !appended {
+        if steps.len() != 2
+            || get(&steps[0], "phaseOperation").and_then(text).as_deref() != Some("backfill")
+            || get(&steps[1], "phaseOperation").and_then(text).as_deref()
+                != Some("tighten-not-null")
+        {
+            return Err(error(
+                "TABLE_MIGRATION_OPTIONS",
+                "/options/backfills",
+                "Existing-field derived fill and NOT NULL tightening must be the only migration effects",
+            ));
         }
-        group.sort_by_key(|step| {
-            match text(get(step, "phaseOperation").unwrap_or(&Value::Null)).as_deref() {
-                Some("add-column") => 0,
-                Some("target-check") => 1,
-                Some("backfill") => 2,
-                Some("install-default") => 3,
-                Some("tighten-not-null") => 4,
-                _ => 5,
-            }
-        });
-        let grant_path = source_path
-            .split_once("/columns/")
-            .map(|(table_path, _)| format!("{table_path}/policy/person/update"));
-        let first = rest
+        return Ok(());
+    }
+    let selected: Vec<usize> = steps
+        .iter()
+        .enumerate()
+        .filter(|(_, step)| get(step, "phaseTarget") == Some(&target))
+        .map(|(index, _)| index)
+        .collect();
+    let operation_of = |step: &Value| {
+        text(get(step, "phaseOperation").unwrap_or(&Value::Null)).unwrap_or_default()
+    };
+    let add = selected.iter().copied().find(|index| {
+        operation_of(&steps[*index]) == "add-column"
+    });
+    let fill = selected.iter().copied().find(|index| {
+        operation_of(&steps[*index]) == "backfill"
+    });
+    let tighten = selected.iter().copied().find(|index| {
+        operation_of(&steps[*index]) == "tighten-not-null"
+    });
+    let checks: Vec<usize> = selected
+        .iter()
+        .copied()
+        .filter(|index| operation_of(&steps[*index]) == "target-check")
+        .collect();
+    let defaults: Vec<usize> = selected
+        .iter()
+        .copied()
+        .filter(|index| operation_of(&steps[*index]) == "install-default")
+        .collect();
+    if add.is_none()
+        || fill.is_none()
+        || tighten.is_none()
+        || defaults.len() > 1
+        || selected.len()
+            != 1 + checks.len() + 1 + defaults.len() + 1
+    {
+        return Err(error(
+            "TABLE_MIGRATION_OPTIONS",
+            "/options/backfills/0",
+            "Appended required-field backfill must contain only its nullable add, target domain checks, derived fill, optional default and tightening",
+        ));
+    }
+    let mut group: Vec<Value> = Vec::with_capacity(selected.len());
+    for index in [Some(add.unwrap())]
+        .into_iter()
+        .chain(checks.iter().copied().map(Some))
+        .chain([Some(fill.unwrap())])
+        .chain(defaults.iter().copied().map(Some))
+        .chain([Some(tighten.unwrap())])
+        .flatten()
+    {
+        group.push(steps[index].clone());
+    }
+    let first = *selected.iter().min().unwrap();
+    let insertion = steps[..first]
+        .iter()
+        .filter(|step| get(step, "phaseTarget") != Some(&target))
+        .count();
+    for index in selected.iter().rev() {
+        steps.remove(*index);
+    }
+    steps.splice(insertion..insertion, group);
+    let related_policy_grants: Vec<&Value> = steps
+        .iter()
+        .filter(|step| {
+            get(step, "phaseTarget").is_none()
+                && text(get(step, "kind").unwrap_or(&Value::Null)).as_deref() == Some("grant")
+                && text(get(step, "sourcePath").unwrap_or(&Value::Null)).as_deref()
+                    .is_some_and(|path| path.ends_with("/policy/person/update"))
+        })
+        .collect();
+    if steps.len() != selected.len() + related_policy_grants.len()
+        || steps
             .iter()
-            .position(|step| {
-                text(get(step, "sourcePath").unwrap_or(&Value::Null)).as_deref()
-                    == Some(source_path.as_str())
-            })
-            .or_else(|| {
-                grant_path.as_ref().and_then(|path| {
-                    rest.iter().position(|step| {
-                        text(get(step, "kind").unwrap_or(&Value::Null)).as_deref() == Some("grant")
-                            && text(get(step, "sourcePath").unwrap_or(&Value::Null)).as_deref()
-                                == Some(path.as_str())
-                            && text(get(step, "sql").unwrap_or(&Value::Null))
-                                .is_some_and(|sql| sql.starts_with("GRANT UPDATE "))
-                    })
-                })
-            })
-            .unwrap_or(rest.len());
-        rest.splice(first..first, group);
-        *steps = rest;
+            .any(|step| get(step, "phaseTarget").is_none() && !related_policy_grants.contains(&step))
+        || related_policy_grants
+            .iter()
+            .any(|step| get(step, "transaction").and_then(text).as_deref() != Some("required"))
+    {
+        return Err(error(
+            "TABLE_MIGRATION_OPTIONS",
+            "/options",
+            "Appended required-field backfill cannot include unrelated migration effects",
+        ));
     }
     Ok(())
 }
@@ -2690,6 +2787,21 @@ impl CodegenEngine<'_> {
                 set(step, "id", s(&id));
                 generated_id += 1;
             }
+        }
+        // The retired compiler assigned synthetic ids in emission order and only
+        // then reordered the G02 field-effect group, so the frozen plan bytes key
+        // off pre-group ids; regrouping here preserves that contract.
+        if get(options.as_ref().unwrap_or(&Value::Null), "version")
+            .and_then(text)
+            .as_deref()
+            == Some("umf.table-migration-options/0.4")
+        {
+            g02_regroup(
+                &mut steps,
+                previous.as_ref().unwrap(),
+                options.as_ref().unwrap(),
+                ctx,
+            )?;
         }
         let bundle_digest = get(&bundle, "bundleDigest").cloned().unwrap_or(Value::Null);
         charge(ctx, steps.len(), "/steps")?;
