@@ -140,15 +140,31 @@ pub struct ReadDecl {
 
 impl ReadDecl {
     /// Resolves `{"param": "<name>"}` references in `select` against the
-    /// parameters supplied at invocation time. Unknown params resolve to
-    /// [`serde_json::Value::Null`] rather than being dropped.
-    pub fn resolve_params(&self, params: &BTreeMap<String, JsonValue>) -> Self {
-        Self {
+    /// parameters supplied at invocation time (CONTRACT-915 admission). Every
+    /// declared parameter must be supplied and every reference must name a
+    /// declared parameter; invalid bindings are rejected instead of silently
+    /// resolving to [`serde_json::Value::Null`]. A supplied value that is
+    /// explicitly null stays null.
+    pub fn resolve_params(
+        &self,
+        params: &BTreeMap<String, JsonValue>,
+    ) -> Result<Self, EngineError> {
+        let declared: BTreeSet<String> = self.params.keys().cloned().collect();
+        for name in &declared {
+            if !params.contains_key(name) {
+                return Err(ir_err(
+                    "READ_PARAM_UNSUPPLIED",
+                    &format!("/reads/{}/params/{}", self.name, name),
+                    &format!("declared parameter '{name}' was not supplied"),
+                ));
+            }
+        }
+        Ok(Self {
             name: self.name.clone(),
             version: self.version,
             params: self.params.clone(),
-            select: self.select.resolve_params(params),
-        }
+            select: self.select.resolve_refs("param", params, Some(&declared))?,
+        })
     }
 }
 
@@ -189,32 +205,42 @@ pub struct ActionLookup {
 
 impl ActionLookup {
     /// Resolves `<kind>`-tagged (`input` or `param`) placeholder expressions in
-    /// `matches` and nested `filter`.
-    fn resolve_refs(&self, kind: &str, refs: &BTreeMap<String, JsonValue>) -> Self {
-        let matches = self
-            .matches
-            .iter()
-            .map(|(k, v)| (k.clone(), resolve_ref_value(v, kind, refs)))
-            .collect();
+    /// `matches` and nested `filter`. Param references missing from `refs`, or
+    /// naming an undeclared parameter when `declared` is given, are rejected.
+    fn resolve_refs(
+        &self,
+        kind: &str,
+        refs: &BTreeMap<String, JsonValue>,
+        declared: Option<&BTreeSet<String>>,
+    ) -> Result<Self, EngineError> {
+        let mut matches = serde_json::Map::new();
+        for (k, v) in &self.matches {
+            matches.insert(k.clone(), resolve_ref_value(v, kind, refs, declared)?);
+        }
         let filter = self
             .filter
             .as_ref()
-            .map(|p| Box::new(p.resolve_refs(kind, refs)));
-        Self {
+            .map(|p| p.resolve_refs(kind, refs, declared).map(Box::new))
+            .transpose()?;
+        Ok(Self {
             record: self.record.clone(),
-            matches,
+            matches: BTreeMap::from_iter(matches),
             filter,
-        }
+        })
     }
 
     /// Resolves `{"input": "<name>"}` placeholders in `matches` and nested `filter`.
     pub fn resolve_inputs(&self, inputs: &BTreeMap<String, JsonValue>) -> Self {
-        self.resolve_refs("input", inputs)
+        self.resolve_refs("input", inputs, None)
+            .expect("input references always resolve")
     }
 
     /// Resolves `{"param": "<name>"}` placeholders in `matches` and nested `filter`.
-    pub fn resolve_params(&self, params: &BTreeMap<String, JsonValue>) -> Self {
-        self.resolve_refs("param", params)
+    pub fn resolve_params(
+        &self,
+        params: &BTreeMap<String, JsonValue>,
+    ) -> Result<Self, EngineError> {
+        self.resolve_refs("param", params, None)
     }
 }
 
@@ -421,78 +447,120 @@ impl ActionPred {
 
     /// Resolves `<kind>`-tagged (`input` or `param`) value expressions
     /// throughout this predicate. Operand position 0 is a field name and is
-    /// never substituted.
-    fn resolve_refs(&self, kind: &str, refs: &BTreeMap<String, JsonValue>) -> Self {
-        let resolve_pair = |pair: &[JsonValue]| -> Vec<JsonValue> {
+    /// never substituted. Param references missing from `refs`, or naming an
+    /// undeclared parameter when `declared` is given, are rejected.
+    fn resolve_refs(
+        &self,
+        kind: &str,
+        refs: &BTreeMap<String, JsonValue>,
+        declared: Option<&BTreeSet<String>>,
+    ) -> Result<Self, EngineError> {
+        let resolve_pair = |pair: &[JsonValue]| -> Result<Vec<JsonValue>, EngineError> {
             pair.iter()
                 .enumerate()
                 .map(|(i, v)| {
                     if i == 0 {
-                        v.clone()
+                        Ok(v.clone())
                     } else {
-                        resolve_ref_value(v, kind, refs)
+                        resolve_ref_value(v, kind, refs, declared)
                     }
                 })
                 .collect()
         };
         match self {
             Self::And(terms) => {
-                Self::And(terms.iter().map(|t| t.resolve_refs(kind, refs)).collect())
+                Ok(Self::And(terms.iter().map(|t| t.resolve_refs(kind, refs, declared)).collect::<Result<Vec<_>, EngineError>>()?))
             }
-            Self::Or(terms) => Self::Or(terms.iter().map(|t| t.resolve_refs(kind, refs)).collect()),
-            Self::Not(inner) => Self::Not(Box::new(inner.resolve_refs(kind, refs))),
-            Self::Eq(pair) => Self::Eq(resolve_pair(pair)),
-            Self::Ne(pair) => Self::Ne(resolve_pair(pair)),
-            Self::Lt(pair) => Self::Lt(resolve_pair(pair)),
-            Self::Lte(pair) => Self::Lte(resolve_pair(pair)),
-            Self::Gt(pair) => Self::Gt(resolve_pair(pair)),
-            Self::Gte(pair) => Self::Gte(resolve_pair(pair)),
-            Self::In(pair) => Self::In(resolve_pair(pair)),
-            Self::Contains(pair) => Self::Contains(resolve_pair(pair)),
-            Self::IsNull(v) => Self::IsNull(v.clone()),
-            Self::NotNull(v) => Self::NotNull(v.clone()),
-            Self::Exists(lookup) => Self::Exists(lookup.resolve_refs(kind, refs)),
+            Self::Or(terms) => Ok(Self::Or(
+                terms
+                    .iter()
+                    .map(|t| t.resolve_refs(kind, refs, declared))
+                    .collect::<Result<Vec<_>, EngineError>>()?,
+            )),
+            Self::Not(inner) => Ok(Self::Not(Box::new(inner.resolve_refs(kind, refs, declared)?))),
+            Self::Eq(pair) => Ok(Self::Eq(resolve_pair(pair)?)),
+            Self::Ne(pair) => Ok(Self::Ne(resolve_pair(pair)?)),
+            Self::Lt(pair) => Ok(Self::Lt(resolve_pair(pair)?)),
+            Self::Lte(pair) => Ok(Self::Lte(resolve_pair(pair)?)),
+            Self::Gt(pair) => Ok(Self::Gt(resolve_pair(pair)?)),
+            Self::Gte(pair) => Ok(Self::Gte(resolve_pair(pair)?)),
+            Self::In(pair) => Ok(Self::In(resolve_pair(pair)?)),
+            Self::Contains(pair) => Ok(Self::Contains(resolve_pair(pair)?)),
+            Self::IsNull(v) => Ok(Self::IsNull(v.clone())),
+            Self::NotNull(v) => Ok(Self::NotNull(v.clone())),
+            Self::Exists(lookup) => Ok(Self::Exists(lookup.resolve_refs(kind, refs, declared)?)),
         }
     }
 
     /// Resolves `{"input": "<name>"}` value expressions throughout this predicate.
     pub fn resolve_inputs(&self, inputs: &BTreeMap<String, JsonValue>) -> Self {
-        self.resolve_refs("input", inputs)
+        self.resolve_refs("input", inputs, None)
+            .expect("input references always resolve")
     }
 
     /// Resolves `{"param": "<name>"}` value expressions throughout this predicate.
-    pub fn resolve_params(&self, params: &BTreeMap<String, JsonValue>) -> Self {
-        self.resolve_refs("param", params)
+    pub fn resolve_params(
+        &self,
+        params: &BTreeMap<String, JsonValue>,
+    ) -> Result<Self, EngineError> {
+        self.resolve_refs("param", params, None)
     }
 }
 
 /// Resolves `<kind>`-tagged (`input` or `param`) expressions recursively inside a
-/// `serde_json::Value`. Missing references resolve to `JsonValue::Null`.
+/// `serde_json::Value`.
+///
+/// Missing `input` references resolve to `JsonValue::Null`. Param references are
+/// strict (CONTRACT-915): a reference naming an undeclared parameter (when
+/// `declared` is given) or one missing from `refs` yields `READ_PARAM_UNDECLARED`
+/// / `READ_PARAM_UNSUPPLIED` instead of a silent null substitution. A supplied
+/// value that is explicitly null stays null.
 fn resolve_ref_value(
     value: &JsonValue,
     kind: &str,
     refs: &BTreeMap<String, JsonValue>,
-) -> JsonValue {
+    declared: Option<&BTreeSet<String>>,
+) -> Result<JsonValue, EngineError> {
     match value {
         JsonValue::Object(map) => {
             if map.len() == 1 {
                 if let Some(JsonValue::String(name)) = map.get(kind) {
-                    return refs.get(name).cloned().unwrap_or(JsonValue::Null);
+                    if let Some(resolved) = refs.get(name) {
+                        return Ok(resolved.clone());
+                    }
+                    if kind == "param" {
+                        let path = format!("/{kind}/{name}");
+                        return Err(if declared.is_some_and(|d| !d.contains(name)) {
+                            ir_err(
+                                "READ_PARAM_UNDECLARED",
+                                &path,
+                                &format!("select references undeclared parameter '{name}'"),
+                            )
+                        } else {
+                            ir_err(
+                                "READ_PARAM_UNSUPPLIED",
+                                &path,
+                                &format!("parameter '{name}' was not supplied"),
+                            )
+                        });
+                    }
+                    return Ok(JsonValue::Null);
                 }
             }
-            let resolved = map
-                .iter()
-                .map(|(k, v)| (k.clone(), resolve_ref_value(v, kind, refs)))
-                .collect();
-            JsonValue::Object(resolved)
+            let mut resolved = serde_json::Map::with_capacity(map.len());
+            for (k, v) in map {
+                resolved.insert(k.clone(), resolve_ref_value(v, kind, refs, declared)?);
+            }
+            Ok(JsonValue::Object(resolved))
         }
-        JsonValue::Array(items) => JsonValue::Array(
-            items
-                .iter()
-                .map(|item| resolve_ref_value(item, kind, refs))
-                .collect(),
-        ),
-        other => other.clone(),
+        JsonValue::Array(items) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                out.push(resolve_ref_value(item, kind, refs, declared)?);
+            }
+            Ok(JsonValue::Array(out))
+        }
+        other => Ok(other.clone()),
     }
 }
 
@@ -503,7 +571,8 @@ pub fn resolve_input_value(
     value: &JsonValue,
     inputs: &BTreeMap<String, JsonValue>,
 ) -> JsonValue {
-    resolve_ref_value(value, "input", inputs)
+    resolve_ref_value(value, "input", inputs, None)
+        .expect("input references always resolve")
 }
 
 fn resolve_map(
@@ -616,26 +685,41 @@ pub struct SelectSpec {
 
 impl SelectSpec {
     /// Resolves `<kind>`-tagged (`input` or `param`) expressions in `filter`.
-    fn resolve_refs(&self, kind: &str, refs: &BTreeMap<String, JsonValue>) -> Self {
-        Self {
+    /// Param references missing from `refs`, or naming an undeclared parameter
+    /// when `declared` is given, are rejected.
+    fn resolve_refs(
+        &self,
+        kind: &str,
+        refs: &BTreeMap<String, JsonValue>,
+        declared: Option<&BTreeSet<String>>,
+    ) -> Result<Self, EngineError> {
+        Ok(Self {
             record: self.record.clone(),
-            filter: self.filter.as_ref().map(|p| p.resolve_refs(kind, refs)),
+            filter: self
+                .filter
+                .as_ref()
+                .map(|p| p.resolve_refs(kind, refs, declared))
+                .transpose()?,
             fields: self.fields.clone(),
             aggregate: self.aggregate.clone(),
             group_by: self.group_by.clone(),
             order_by: self.order_by.clone(),
             limit: self.limit,
-        }
+        })
     }
 
     /// Resolves `{"input": "<name>"}` expressions in `filter`.
     pub fn resolve_inputs(&self, inputs: &BTreeMap<String, JsonValue>) -> Self {
-        self.resolve_refs("input", inputs)
+        self.resolve_refs("input", inputs, None)
+            .expect("input references always resolve")
     }
 
     /// Resolves `{"param": "<name>"}` expressions in `filter`.
-    pub fn resolve_params(&self, params: &BTreeMap<String, JsonValue>) -> Self {
-        self.resolve_refs("param", params)
+    pub fn resolve_params(
+        &self,
+        params: &BTreeMap<String, JsonValue>,
+    ) -> Result<Self, EngineError> {
+        self.resolve_refs("param", params, None)
     }
 }
 
@@ -916,6 +1000,85 @@ impl ActionDoc {
     }
 }
 
+/// Step-continuation cursor (`invokeRequest.cursor`, tx-v2.schema.json lines
+/// 94–101): a non-empty single-column string key, an integer key, or a
+/// composite-key object whose members are id-named scalar values. Any other
+/// shape is rejected at deserialization instead of being silently admitted.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Cursor {
+    /// Single-column string key (`"type": "string", "minLength": 1`).
+    Key(String),
+    /// Single-column integer key.
+    Index(i64),
+    /// Composite-key object (`#/$defs/compositeKey`: minProperties 1,
+    /// id-named properties, scalar values).
+    Composite(BTreeMap<String, JsonValue>),
+}
+
+impl Cursor {
+    /// Validates a raw JSON cursor against the schema shapes and converts it.
+    pub fn from_json(raw: JsonValue) -> Result<Self, String> {
+        match raw {
+            JsonValue::String(s) if !s.is_empty() => Ok(Self::Key(s)),
+            JsonValue::Number(n) => n
+                .as_i64()
+                .map(Self::Index)
+                .ok_or_else(|| format!("cursor number {n} is not an integer")),
+            JsonValue::Object(map) => {
+                if map.is_empty() {
+                    return Err("cursor object must have at least one property".to_string());
+                }
+                let mut out = BTreeMap::new();
+                for (k, v) in map {
+                    if !is_valid_id(&k) {
+                        return Err(format!("cursor key '{k}' is not a valid identifier"));
+                    }
+                    match v {
+                        JsonValue::String(_) | JsonValue::Bool(_) | JsonValue::Number(_) => {
+                            out.insert(k, v);
+                        }
+                        _ => {
+                            return Err(format!(
+                                "cursor value for '{k}' must be a string, integer, number, or boolean"
+                            ));
+                        }
+                    }
+                }
+                Ok(Self::Composite(out))
+            }
+            other => Err(format!(
+                "cursor must be a non-empty string, an integer, or a composite-key object, got {other}"
+            )),
+        }
+    }
+
+    /// Returns the underlying JSON value.
+    pub fn as_json(&self) -> JsonValue {
+        match self {
+            Self::Key(s) => JsonValue::String(s.clone()),
+            Self::Index(i) => JsonValue::Number((*i).into()),
+            Self::Composite(m) => JsonValue::Object(
+                m.iter()
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect(),
+            ),
+        }
+    }
+}
+
+impl Serialize for Cursor {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.as_json().serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for Cursor {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = JsonValue::deserialize(deserializer)?;
+        Self::from_json(raw).map_err(serde::de::Error::custom)
+    }
+}
+
 /// Invocation envelope for `umf.actions.tx/2`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct InvokeRequest {
@@ -925,10 +1088,11 @@ pub struct InvokeRequest {
     pub issued_at: Option<String>,
     #[serde(default)]
     pub inputs: BTreeMap<String, JsonValue>,
-    /// Step-continuation cursor (CONTRACT-911): a single-column string or integer
-    /// key, a composite-key object, or absent/null when no cursor applies.
+    /// Step-continuation cursor (CONTRACT-911): a non-empty single-column string
+    /// key, an integer key, a composite-key object, or absent/null when no
+    /// cursor applies. Shapes the schema excludes are rejected at deserialization.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cursor: Option<JsonValue>,
+    pub cursor: Option<Cursor>,
 }
 
 /// Pagination progress returned by `on_limit: step`.
@@ -1197,20 +1361,72 @@ mod tests {
         let back: ReadDecl = serde_json::from_value(serialized).unwrap();
         assert_eq!(decl, back);
 
-        // `{"param": ...}` references in select resolve against invocation params.
+        // `{"param": ...}` references in select resolve against supplied params.
         let mut params = BTreeMap::new();
         params.insert("campaign".into(), json!("c-1"));
-        let resolved = decl.resolve_params(&params);
+        let resolved = decl.resolve_params(&params).unwrap();
         assert_eq!(resolved.select.record, "deliveries");
         assert_eq!(
             serde_json::to_value(&resolved).unwrap()["select"]["where"],
             json!({"eq": ["campaign", "c-1"]})
         );
 
-        // Unknown params resolve to null instead of being dropped or left unresolved.
-        let missing = decl.resolve_params(&BTreeMap::new());
+        // A declared parameter that is not supplied is rejected instead of
+        // silently binding null (CONTRACT-915 admission rules).
+        let missing = decl.resolve_params(&BTreeMap::new()).unwrap_err();
+        assert_eq!(missing.code, "READ_PARAM_UNSUPPLIED");
+    }
+
+    #[test]
+    fn read_param_references_must_be_declared() {
+        // An undeclared `read` whose where-clause references `{"param": ...}`
+        // cannot supply that name; resolution fails with READ_PARAM_UNDECLARED.
+        let decl = ReadDecl {
+            name: "undeclaredParamRead".to_string(),
+            version: 1,
+            params: BTreeMap::new(),
+            select: SelectSpec {
+                record: "deliveries".to_string(),
+                filter: Some(ActionPred::Eq(vec![
+                    json!("campaign"),
+                    json!({"param": "ghost"}),
+                ])),
+                fields: Vec::new(),
+                aggregate: BTreeMap::new(),
+                group_by: Vec::new(),
+                order_by: Vec::new(),
+                limit: 10,
+            },
+        };
+        let err = decl.resolve_params(&BTreeMap::new()).unwrap_err();
+        assert_eq!(err.code, "READ_PARAM_UNDECLARED");
+
+        // An explicitly-null supplied param stays null; null is only rejected
+        // by absence, not by explicitness.
+        let mut declared = BTreeMap::new();
+        declared.insert("campaign".to_string(), FieldType::Text);
+        let decl = ReadDecl {
+            name: "nullableParamRead".to_string(),
+            version: 1,
+            params: declared,
+            select: SelectSpec {
+                record: "deliveries".to_string(),
+                filter: Some(ActionPred::Eq(vec![
+                    json!("campaign"),
+                    json!({"param": "campaign"}),
+                ])),
+                fields: Vec::new(),
+                aggregate: BTreeMap::new(),
+                group_by: Vec::new(),
+                order_by: Vec::new(),
+                limit: 10,
+            },
+        };
+        let mut params = BTreeMap::new();
+        params.insert("campaign".to_string(), JsonValue::Null);
+        let resolved = decl.resolve_params(&params).unwrap();
         assert_eq!(
-            serde_json::to_value(&missing).unwrap()["select"]["where"],
+            serde_json::to_value(&resolved).unwrap()["select"]["where"],
             json!({"eq": ["campaign", null]})
         );
     }
@@ -1225,7 +1441,7 @@ mod tests {
             "cursor": "entry-2"
         }))
         .unwrap();
-        assert_eq!(req.cursor, Some(json!("entry-2")));
+        assert_eq!(req.cursor, Some(Cursor::Key("entry-2".to_string())));
         assert_eq!(
             req,
             serde_json::from_value(serde_json::to_value(&req).unwrap()).unwrap()
@@ -1239,7 +1455,7 @@ mod tests {
             "cursor": 42
         }))
         .unwrap();
-        assert_eq!(int_cursor.cursor, Some(json!(42)));
+        assert_eq!(int_cursor.cursor, Some(Cursor::Index(42)));
         assert_eq!(
             int_cursor,
             serde_json::from_value(serde_json::to_value(&int_cursor).unwrap()).unwrap()
@@ -1253,9 +1469,12 @@ mod tests {
             "cursor": {"tenant": "t-1", "week": "week-2"}
         }))
         .unwrap();
+        let mut expected_composite = BTreeMap::new();
+        expected_composite.insert("tenant".to_string(), json!("t-1"));
+        expected_composite.insert("week".to_string(), json!("week-2"));
         assert_eq!(
             obj_cursor.cursor,
-            Some(json!({"tenant": "t-1", "week": "week-2"}))
+            Some(Cursor::Composite(expected_composite))
         );
         assert_eq!(
             obj_cursor,
@@ -1275,6 +1494,35 @@ mod tests {
             null_cursor,
             serde_json::from_value(serde_json::to_value(&null_cursor).unwrap()).unwrap()
         );
+
+        // Shapes excluded by tx-v2.schema.json's cursor oneOf are rejected:
+        // empty string, float, bool, array, empty object, null-valued or
+        // non-id-named members, nested objects/arrays as member values.
+        for bad in [
+            json!(""),
+            json!(4.5),
+            json!(true),
+            json!([]),
+            json!([1]),
+            json!({}),
+            json!({"a": null}),
+            json!({"": "x"}),
+            json!({"a b": "x"}),
+            json!({"a": {"b": 1}}),
+            json!({"a": [1]}),
+            json!(false),
+        ] {
+            let result: Result<InvokeRequest, _> = serde_json::from_value(json!({
+                "key": "K5",
+                "issued_at": "2026-01-15T12:00:00Z",
+                "inputs": {},
+                "cursor": bad
+            }));
+            assert!(
+                result.is_err(),
+                "cursor {bad} should be rejected by schema-shaped validation"
+            );
+        }
 
         let step: StepResult = serde_json::from_value(json!({
             "matched": 2,

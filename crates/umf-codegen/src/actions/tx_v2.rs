@@ -1798,7 +1798,9 @@ mod tests {
 
     #[derive(Clone, Debug, PartialEq)]
     struct SimRow {
-        id: String,
+        /// Typed row identity: string, integer, or composite-key object.
+        /// Integer `42` and string `"42"` are distinct rows and cursors.
+        id: Value,
         fields: BTreeMap<String, Value>,
     }
 
@@ -1812,7 +1814,7 @@ mod tests {
     struct SimStepResult {
         matched: usize,
         more: bool,
-        last: Option<String>,
+        last: Option<Value>,
     }
 
     #[derive(Clone, Debug)]
@@ -1862,6 +1864,65 @@ mod tests {
     fn json_to_umf(v: &serde_json::Value) -> Value {
         let s = serde_json::to_string(v).unwrap();
         parse_json(&s)
+    }
+
+    /// Type discriminant used for the deterministic total order over typed row
+    /// identities: null < bool < number < string < array/object.
+    fn id_rank(v: &Value) -> u8 {
+        match v {
+            Value::Null => 0,
+            Value::Bool(_) => 1,
+            Value::Number(_) => 2,
+            Value::String(_) => 3,
+            Value::Array(_) | Value::Object(_) => 4,
+        }
+    }
+
+    /// Renders a value as canonical JSON with object members sorted by key, so
+    /// composite-key bindings and comparisons do not depend on member order.
+    fn sort_json_members(v: &serde_json::Value) -> serde_json::Value {
+        match v {
+            serde_json::Value::Object(map) => {
+                let mut sorted: Vec<(String, serde_json::Value)> = map
+                    .iter()
+                    .map(|(k, val)| (k.clone(), sort_json_members(val)))
+                    .collect();
+                sorted.sort_by(|a, b| a.0.cmp(&b.0));
+                serde_json::Value::Object(sorted.into_iter().collect())
+            }
+            serde_json::Value::Array(items) => {
+                serde_json::Value::Array(items.iter().map(sort_json_members).collect())
+            }
+            other => other.clone(),
+        }
+    }
+
+    /// Total order over typed row identities (CONTRACT-911 step continuation):
+    /// numbers compare numerically, strings lexicographically, composite keys by
+    /// canonical JSON; values of different kinds never compare equal, and integer
+    /// `42` never equals or orders like string `"42"`.
+    fn cmp_ids(a: &Value, b: &Value) -> std::cmp::Ordering {
+        use std::cmp::Ordering;
+        let (ra, rb) = (id_rank(a), id_rank(b));
+        if ra != rb {
+            return ra.cmp(&rb);
+        }
+        match (a, b) {
+            (Value::Number(x), Value::Number(y)) => x.partial_cmp(y).unwrap_or(Ordering::Equal),
+            (Value::String(x), Value::String(y)) => {
+                let (xs, ys) = (x.to_utf8().unwrap(), y.to_utf8().unwrap());
+                xs.cmp(&ys)
+            }
+            _ => sort_json_members(&umf_to_json(a))
+                .to_string()
+                .cmp(&sort_json_members(&umf_to_json(b)).to_string()),
+        }
+    }
+
+    /// Canonical, type-preserving rendering of a cursor value for idempotency
+    /// bindings: integer `42` renders `42`, string `"42"` renders `"42"`.
+    fn canonical_cursor(c: &Value) -> String {
+        sort_json_members(&umf_to_json(c)).to_string()
     }
 
     fn resolve_expr_with_row(expr: &Value, inputs: &Value, row: Option<&SimRow>) -> Value {
@@ -2086,19 +2147,18 @@ mod tests {
     }
 
     /// Normalizes `invoke.cursor` (CONTRACT-911 line 138: a single-column string
-    /// or integer key, a composite-key object, or null) into the canonical string
-    /// used for idempotency bindings and step-continuation comparisons.
+    /// or integer key, a composite-key object, or null) keeping its typed form
+    /// for idempotency bindings and step-continuation comparisons.
     /// Absent and explicit null both mean "no cursor".
-    fn cursor_key(cursor: &Value) -> Option<String> {
+    fn cursor_key(cursor: &Value) -> Option<Value> {
         match cursor {
             Value::Null => None,
-            Value::String(s) => Some(s.to_utf8().unwrap()),
-            other => Some(umf_to_json(other).to_string()),
+            other => Some(other.clone()),
         }
     }
 
-    fn canonical_binding(issued_at: &str, inputs: &Value, cursor: Option<&str>) -> String {
-        let mut s = format!("{issued_at}|{}|", cursor.unwrap_or(""));
+    fn canonical_binding(issued_at: &str, inputs: &Value, cursor: Option<&Value>) -> String {
+        let mut s = format!("{issued_at}|{}|", cursor.map(canonical_cursor).unwrap_or_default());
         if let Some(entries) = object_members(inputs) {
             let mut pairs: Vec<(String, String)> = entries
                 .iter()
@@ -2110,6 +2170,70 @@ mod tests {
             }
         }
         s
+    }
+
+    /// Collects every `{"param": "<name>"}` reference inside `value`.
+    fn collect_param_refs(value: &Value, out: &mut BTreeSet<String>) {
+        if let Some(entries) = object_members(value) {
+            if entries.len() == 1 {
+                if let Some(name) = string_member(value, "param").and_then(|s| s.to_utf8().ok()) {
+                    out.insert(name);
+                    return;
+                }
+            }
+            for (_, v) in entries {
+                collect_param_refs(v, out);
+            }
+        } else if let Some(items) = array_items(value) {
+            for v in items {
+                collect_param_refs(v, out);
+            }
+        }
+    }
+
+    /// CONTRACT-915 admission for `read` effects: `(name, version)` must be a
+    /// declared read, every declared parameter must be supplied, and every
+    /// `{"param": ...}` reference in the declared select must name a declared
+    /// parameter. Invalid bindings are rejected here instead of silently
+    /// substituting null at resolution time.
+    fn check_read_binding(
+        effect: &Value,
+        declared_reads: &BTreeMap<(String, i64), Value>,
+        aname: &str,
+        path: &std::path::Path,
+    ) {
+        let rname = string_member(effect, "name").unwrap().to_utf8().unwrap();
+        let rver = member(effect, "version").and_then(value_int).unwrap();
+        let eid = string_member(effect, "id").unwrap().to_utf8().unwrap();
+        let Some(decl) = declared_reads.get(&(rname.clone(), rver)) else {
+            panic!(
+                "fixture {} action {aname}: read effect {eid} invokes undeclared read {rname}:{rver}",
+                path.display()
+            );
+        };
+        let param_keys = |v: Option<&Value>| -> BTreeSet<String> {
+            v.and_then(object_members)
+                .map(|m| m.iter().filter_map(|(k, _)| k.to_utf8().ok()).collect())
+                .unwrap_or_default()
+        };
+        let supplied = param_keys(member(effect, "params"));
+        let declared_params = param_keys(member(decl, "params"));
+        for name in declared_params.difference(&supplied) {
+            panic!(
+                "fixture {} action {aname}: read effect {eid} omits declared param {name}",
+                path.display()
+            );
+        }
+        let mut refs = BTreeSet::new();
+        if let Some(sel) = member(decl, "select") {
+            collect_param_refs(sel, &mut refs);
+        }
+        for name in refs.difference(&declared_params) {
+            panic!(
+                "fixture {} action {aname}: read {rname}:{rver} references undeclared param {name}",
+                path.display()
+            );
+        }
     }
 
     fn run_fixture_file(path: &std::path::Path) {
@@ -2191,8 +2315,11 @@ mod tests {
                         .unwrap_or_else(|e| panic!("fixture {} emit validation failed: {e:?}", path.display())),
                     "insert" => validate_insert_effect(effect, allow_merge, &epath)
                         .unwrap_or_else(|e| panic!("fixture {} insert validation failed: {e:?}", path.display())),
-                    "read" => validate_read_effect(effect, &epath)
-                        .unwrap_or_else(|e| panic!("fixture {} read validation failed: {e:?}", path.display())),
+                    "read" => {
+                        validate_read_effect(effect, &epath)
+                            .unwrap_or_else(|e| panic!("fixture {} read validation failed: {e:?}", path.display()));
+                        check_read_binding(effect, &declared_reads, aname, path);
+                    }
                     "select" => {
                         let rec = string_member(effect, "record").unwrap().to_utf8().unwrap();
                         let idx_fields: BTreeSet<String> = indexed_map
@@ -2237,14 +2364,14 @@ mod tests {
             }
             let mut rows = Vec::new();
             for item in array_items(v).unwrap() {
-                let id = string_member(item, "id").unwrap().to_utf8().unwrap();
+                let id = member(item, "id").cloned().unwrap_or(Value::Null);
                 let mut fields = BTreeMap::new();
                 for (fk, fv) in object_members(item).unwrap() {
                     fields.insert(fk.to_utf8().unwrap(), fv.clone());
                 }
                 rows.push(SimRow { id, fields });
             }
-            rows.sort_by(|a, b| a.id.cmp(&b.id));
+            rows.sort_by(|a, b| cmp_ids(&a.id, &b.id));
             tables.insert(name, rows);
         }
         let mut outbox: Vec<SimOutbox> = Vec::new();
@@ -2275,14 +2402,14 @@ mod tests {
                 receipts.retain(|_, r| r.issued_at_ms >= floor);
             }
             if let Some(entry) = member(step, "insert_entry") {
-                let id = string_member(entry, "id").unwrap().to_utf8().unwrap();
+                let id = member(entry, "id").cloned().unwrap_or(Value::Null);
                 let mut fields = BTreeMap::new();
                 for (fk, fv) in object_members(entry).unwrap() {
                     fields.insert(fk.to_utf8().unwrap(), fv.clone());
                 }
                 let rows = tables.entry("entries".to_string()).or_default();
                 rows.push(SimRow { id, fields });
-                rows.sort_by(|a, b| a.id.cmp(&b.id));
+                rows.sort_by(|a, b| cmp_ids(&a.id, &b.id));
             }
             if let Some(invoke) = member(step, "invoke") {
                 let step_action_name = string_member(step, "action")
@@ -2300,7 +2427,7 @@ mod tests {
                 let cursor = member(invoke, "cursor").and_then(cursor_key);
                 let binding = format!(
                     "{step_action_name}|{}",
-                    canonical_binding(&issued_str, inputs, cursor.as_deref())
+                    canonical_binding(&issued_str, inputs, cursor.as_ref())
                 );
 
                 let resp = match parse_utc_rfc3339_ms(&issued_str, "/issued_at")
@@ -2399,7 +2526,10 @@ mod tests {
                                         for (fk, fv) in object_members(raw_row).unwrap() {
                                             fields.insert(fk.to_utf8().unwrap(), resolve_expr(fv, inputs));
                                         }
-                                        let row_id = fields["id"].as_str_utf8().unwrap();
+                                        let row_id = fields
+                                            .get("id")
+                                            .cloned()
+                                            .expect("insert row without id field");
                                         if let Some(existing) = rows.iter_mut().find(|r| r.id == row_id) {
                                             match on_conflict.as_str() {
                                                 "reject" => {
@@ -2407,11 +2537,11 @@ mod tests {
                                                     break;
                                                 }
                                                 "skip" => {
-                                                    statuses.push(serde_json::json!({"key": row_id, "status": "exists"}));
+                                                    statuses.push(serde_json::json!({"key": umf_to_json(&row_id), "status": "exists"}));
                                                 }
                                                 "update" => {
                                                     existing.fields = fields;
-                                                    statuses.push(serde_json::json!({"key": row_id, "status": "updated"}));
+                                                    statuses.push(serde_json::json!({"key": umf_to_json(&row_id), "status": "updated"}));
                                                 }
                                                 "merge" => {
                                                     // Check if any non_decreasing field is strictly stale.
@@ -2455,16 +2585,16 @@ mod tests {
                                                             }
                                                         }
                                                     }
-                                                    statuses.push(serde_json::json!({"key": row_id, "status": "updated"}));
+                                                    statuses.push(serde_json::json!({"key": umf_to_json(&row_id), "status": "updated"}));
                                                 }
                                                 _ => unreachable!(),
                                             }
                                         } else {
                                             rows.push(SimRow { id: row_id.clone(), fields });
-                                            statuses.push(serde_json::json!({"key": row_id, "status": "inserted"}));
+                                            statuses.push(serde_json::json!({"key": umf_to_json(&row_id), "status": "inserted"}));
                                         }
                                     }
-                                    rows.sort_by(|a, b| a.id.cmp(&b.id));
+                                    rows.sort_by(|a, b| cmp_ids(&a.id, &b.id));
                                     if rejection.is_some() {
                                         break;
                                     }
@@ -2473,7 +2603,7 @@ mod tests {
                                 }
 
                                 let rec = string_member(effect, "record").unwrap().to_utf8().unwrap();
-                                tx_tables.entry(rec.clone()).or_default().sort_by(|a, b| a.id.cmp(&b.id));
+                                tx_tables.entry(rec.clone()).or_default().sort_by(|a, b| cmp_ids(&a.id, &b.id));
 
                                 let limit = member(effect, "limit").and_then(value_int).map(|n| n as usize);
                                 let on_limit = string_member(effect, "on_limit")
@@ -2483,7 +2613,7 @@ mod tests {
                                 let mut matched_indices: Vec<usize> = {
                                     let rows = &tx_tables[&rec];
                                     if let Some(kexpr) = member(effect, "key") {
-                                        let target = resolve_expr(kexpr, inputs).as_str_utf8().unwrap();
+                                        let target = resolve_expr(kexpr, inputs);
                                         rows.iter()
                                             .enumerate()
                                             .filter(|(_, r)| r.id == target)
@@ -2495,7 +2625,9 @@ mod tests {
                                         rows.iter()
                                             .enumerate()
                                             .filter(|(_, r)| {
-                                                cursor.as_deref().is_none_or(|c| r.id.as_str() > c)
+                                                cursor.as_ref().is_none_or(|c| {
+                                                    cmp_ids(&r.id, c) == std::cmp::Ordering::Greater
+                                                })
                                                     && eval_pred(pred, r, inputs, &tx_tables)
                                             })
                                             .take(cap)
@@ -2677,8 +2809,10 @@ mod tests {
                         assert_eq!(actual.matched, value_int(member(exp_step, "matched").unwrap()).unwrap() as usize);
                         assert_eq!(Value::Bool(actual.more), *member(exp_step, "more").unwrap());
                         assert_eq!(
-                            actual.last.as_deref(),
-                            string_member(exp_step, "last").and_then(|s| s.to_utf8().ok()).as_deref()
+                            actual.last.as_ref().map(umf_to_json),
+                            member(exp_step, "last").map(umf_to_json),
+                            "{} step {step_idx} step last mismatch",
+                            path.display()
                         );
                     }
                     if let Some(exp_results) = member(exp, "results") {
@@ -2694,15 +2828,18 @@ mod tests {
 
                 if let Some(exp_state) = member(step, "expect_state") {
                     if let Some(ws) = string_member(exp_state, "week_status").and_then(|s| s.to_utf8().ok()) {
-                        let week1 = tables["weeks"].iter().find(|r| r.id == "week-1").unwrap();
+                        let week1 = tables["weeks"]
+                            .iter()
+                            .find(|r| r.id == Value::String(Utf16::from("week-1")))
+                            .unwrap();
                         assert_eq!(week1.fields["status"].as_str_utf8().as_deref(), Some(ws.as_str()));
                     }
                     if let Some(locked) = member(exp_state, "locked_entries").and_then(array_items) {
-                        let expected: Vec<String> = locked.iter().map(|v| v.as_str_utf8().unwrap()).collect();
-                        let actual: Vec<String> = tables["entries"]
+                        let expected: Vec<serde_json::Value> = locked.iter().map(umf_to_json).collect();
+                        let actual: Vec<serde_json::Value> = tables["entries"]
                             .iter()
                             .filter(|r| r.fields.get("locked") == Some(&Value::Bool(true)))
-                            .map(|r| r.id.clone())
+                            .map(|r| umf_to_json(&r.id))
                             .collect();
                         assert_eq!(actual, expected);
                     }
