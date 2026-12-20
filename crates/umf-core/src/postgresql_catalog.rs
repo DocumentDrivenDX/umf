@@ -147,7 +147,10 @@ fn validate_root(root: &NativeJsonTree, ctx: &mut Context<'_>) -> Result<Utf16, 
         )
     })?;
     ctx.charge_work(relations.len(), Utf16::default())?;
-    let mut names = BTreeSet::new();
+    // Duplicate qualified relations and duplicate column names are ambiguous
+    // capture evidence (CONTRACT-015/US-015-AC6): admission preserves every
+    // observation for inspection, and lookup/projection boundaries refuse to
+    // resolve an ambiguous qualified match instead of rejecting it here.
     for relation in relations {
         let schema = as_text(field(relation, "schema")).ok_or_else(|| {
             fail(
@@ -162,12 +165,6 @@ fn validate_root(root: &NativeJsonTree, ctx: &mut Context<'_>) -> Result<Utf16, 
             )
         })?;
         ctx.charge_work(schema.len().saturating_add(name.len()), Utf16::default())?;
-        if !names.insert((schema.clone(), name.clone())) {
-            return Err(fail(
-                "POSTGRESQL_CATALOG_DUPLICATE",
-                "Duplicate qualified relation",
-            ));
-        }
         // The capture schema allows null for a relation with no columns because
         // the capture query's jsonb_agg yields null over an empty set.
         let columns = match field(relation, "columns") {
@@ -179,18 +176,11 @@ fn validate_root(root: &NativeJsonTree, ctx: &mut Context<'_>) -> Result<Utf16, 
                 )
             })?,
         };
-        let mut column_names = BTreeSet::new();
         for column in columns {
             let name = as_text(field(column, "name")).ok_or_else(|| {
                 fail("POSTGRESQL_CATALOG_CAPTURE", "Column name must be a string")
             })?;
             ctx.charge_work(name.len(), Utf16::default())?;
-            if !column_names.insert(name.clone()) {
-                return Err(fail(
-                    "POSTGRESQL_CATALOG_DUPLICATE",
-                    "Duplicate column name",
-                ));
-            }
         }
     }
     validate_capture_schema(root, ctx)?;

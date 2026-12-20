@@ -6,6 +6,14 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Ambiguous PostgreSQL catalog captures are preserved at import for inspection instead of being refused:
+  duplicate qualified relations and duplicate column names survive UMF JSON/YAML and native capture export,
+  and the ambiguity is rejected where it would mislead — `findPostgresqlCatalogRelation` throws on duplicate
+  qualified matches (`POSTGRESQL_CATALOG_AMBIGUOUS`), record classification refuses the ambiguous relation,
+  and `projectPostgresqlToAvro` blocks or refuses duplicate-column/duplicate-relation sources (CONTRACT-015,
+  CONTRACT-034, US-015 AC6). Lookup, projection and contract behaviour are unchanged; only capture admission
+  moved.
+
 - The PostgreSQL native bundle tests assert refusal by stable error codes instead of pinned prose: unknown AST
   edits and raw codec loss on `exportPostgresqlSql` must refuse with `POSTGRESQL_CODEC_LOSS`, unknown extension
   representation content with `POSTGRESQL_REPRESENTATION`, and NUL-bearing import sources are still refused.

@@ -48,10 +48,6 @@ tests/openapi/references.test.ts
 tests/parquet/avro-arrow-loss.test.ts
 # CONTRACT-035 nested Parquet shapes preserve nullable lists, : expected true, got false @ .toBe('null');else expect(Array.isArray(type.items.fields[1].type)).toBe(c.native.type.valueNullable
 tests/parquet/avro-projection.test.ts
-# CONTRACT-034 unsupported mappings, ambiguity, stale metadata: UmfError: Duplicate column name
-tests/postgresql/avro-projection.test.ts
-# US-015-AC6: ambiguity and unknown representation data are pr: UmfError: Duplicate qualified relation
-tests/postgresql/catalog.test.ts
 # US-015-AC6 qualified DDD tables/indexes: every assertion passes and the file fits UMF_TEST_TIMEOUT_MS=120000
 # on four measured runs (97.8s reviewer host; 98.9s, 104.9s, 113.1s author host, the slowest under a concurrent
 # cargo build), but the dominant "qualified DDD tables carry only native-valid bound indexes" test spends ~80-95%

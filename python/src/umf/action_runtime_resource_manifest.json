@@ -13,27 +13,27 @@
     },
     "constraints": {
       "file": "constraints.json",
-      "sha256": "e27345cc29087c9326484f14a74097d5b4549cb47ddcdf90d4fb890931731788",
+      "sha256": "b813b3923f2768cea061e1ebc225bc382b16f2379e974b0857f73dbe4e9ea5ed",
       "source": "spec/metamodel/generated/core-constraints.json"
     },
     "coreSchema": {
       "file": "coreSchema.json",
-      "sha256": "e600ed25bee995d101cc3a936051a7faed5c78b315a0f38fd62c87f9d996ad3f",
+      "sha256": "42c579309ab67b460d0096f3a0cd9b8ca9a6d10bab6b17fbc9b45a8707f4a4a0",
       "source": "spec/core/schema.json"
     },
     "domainPolicy": {
       "file": "domainPolicy.json",
-      "sha256": "3406517d57d50b3b0df780f25f23d959813748dfcd20d7803a537fa479eaae66",
+      "sha256": "d934c6fc4c34762c05e568a632cfb666b6fdfa1f32577f6fbe17339e774f3240",
       "source": "spec/metamodel/generated/domain-policy.json"
     },
     "packageSchema": {
       "file": "packageSchema.json",
-      "sha256": "011175e20d2471d2d7397f39ed127749b5d228af64be16cb4acfb3065030b761",
+      "sha256": "493ea631d75a46eeb94de50c25b066031892d75134465552b0dec659167921be",
       "source": "spec/core/extension-package.schema.json"
     },
     "referenceSchema": {
       "file": "referenceSchema.json",
-      "sha256": "4553cec7a4e685b424b71cbd18e0d7bcb76e7b50c007455c733798263847744f",
+      "sha256": "fdfee7abbc42754c4882071d705f7cf2462f889931443a7274e7b664d7fda39a",
       "source": "spec/core/semantic-type-reference.schema.json"
     },
     "sagaPackage": {
