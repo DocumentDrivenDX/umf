@@ -710,16 +710,21 @@ sit outside this module-ownership map.
 | `scripts/umf-access-generate.ts` | Host writer and drift check | `generate`/`check`; CONTRACT-067 | `src/node-access-compilation.ts`, `src/compilation/ir/index.ts`, Node filesystem APIs | Semantic reimplementation; reviewed host boundary |
 | `types.py`, `values.py`, `codec_support.py` | Shared carriers, strict values, codec revalidation; foundation owner | Named top-level modules; CONTRACT-068/072 | Other foundation modules, standard library, Pydantic | DSL, capture, drivers, Weft, host I/O |
 | `dsl/`, `capture.py`, `capture_types.py` | Typed expressions and in-memory declaration capture; DSL owner | `dsl/__init__.py`, `capture.py`; CONTRACT-071 | DSL internals, foundation, pure standard library, Pydantic | Drivers, Weft, network/filesystem, dynamic loading |
-| `build/` | Catalog compilation | `build/__init__.py`; CONTRACT-071 | DSL, runtime helpers, foundation public APIs; pinned Weft; standard-library file writing | Drivers, network |
-| `protocols.py`, `pages.py`, `adoption.py`, `bulk.py`, `catalog.py`, `engine_catalog.py`, `generated.py` | Protocols, outcomes, catalog execution, continuations, bulk plans | Named top-level modules; CONTRACT-071/072 | Foundation, DSL, standard library; pinned Weft in `bulk.py` / `managed_bulk.py` | Host I/O outside build/target callers |
-| `targets.py`, `postgres_*.py`, `d1.py`, `delta_read.py`, `unity_search.py`, `lifecycle/` | Target integration, native read/bulk/search and table lifecycle | Module entry points; CONTRACT-072/073/081 | Protocols, DSL, foundation, standard library, optional target drivers | Generated packages by name; compiler internals |
+| `build/` | Catalog compilation and native write preparation | `build/__init__.py`; CONTRACT-071 | DSL, runtime helpers, foundation public APIs; `weft` directly in `catalog.py`, `generated_native.py`, `postgres_writes.py`; standard-library file writing | Drivers, network |
+| `protocols.py`, `pages.py`, `adoption.py`, `bulk.py`, `managed_bulk.py`, `catalog.py`, `engine_catalog.py`, `generated.py` | Protocols, outcomes, catalog execution, continuations, bulk-plan protocols | Named top-level modules; CONTRACT-071/072 | Foundation, DSL, standard library | Direct `weft` imports; host I/O outside build/target callers |
+| `lifecycle/` | Administrative catalog/privilege checks, ledger, backfills, seeds, concurrent phases | `lifecycle/__init__.py`, `lifecycle/cli.py`; CONTRACT-081 | Foundation, standard library, explicit DB connection; `weft` directly only in `lifecycle/backfills.py` and `lifecycle/seeds.py` | Global pools; direct `weft` imports outside `backfills.py` and `seeds.py` |
+| `unified/` | Unified sessions, bindings, prepared writes, table reads, generated client runtime | `unified/__init__.py`; CONTRACT-072 | Foundation, protocols, explicit driver sessions; `weft` directly only in `unified/table_reads.py` | Direct `weft` imports outside `unified/table_reads.py`; implicit DB state |
+| `targets.py`, `postgres_*.py`, `d1.py`, `delta_read.py`, `unity_search.py` | Target integration and native read/bulk/search adapters | Module entry points; CONTRACT-072/073 | Protocols, DSL, foundation, standard library, optional target drivers | Direct `weft` imports; generated packages by name; compiler internals |
 | `__init__.py` | SDK public re-exports | CONTRACT-068/071/072 exports | DSL, protocol, and foundation public APIs | Build/compiler dependencies, drivers |
 
-**Integration Owners**: Weft -> Python `build/` and bulk-plan helpers (`bulk.py`,
-`managed_bulk.py`); raw-table and target drivers -> `targets.py` and the
-target-specific modules (`postgres_*.py`, `d1.py`, `delta_read.py`,
-`unity_search.py`); external consumers -> their own repositories' adapters over
-CONTRACT-072. Engine storage is never a binding target.
+**Integration Owners**: Direct `weft` imports inside
+`python/umf_access/src/umf_access/` are confined to six modules:
+`build/catalog.py`, `build/generated_native.py`, `build/postgres_writes.py`,
+`lifecycle/backfills.py`, `lifecycle/seeds.py`, and `unified/table_reads.py`.
+Raw-table and target drivers belong to `targets.py` and the target-specific
+modules (`postgres_*.py`, `d1.py`, `delta_read.py`, `unity_search.py`); external
+consumers keep their own repositories' adapters over CONTRACT-072. Engine
+storage is never a binding target.
 
 **Construction Policy**: `crates/umf-codegen/src/access/` owns the pure
 generator via the host wrappers (`src/{node,browser}-access-compilation.ts`);
@@ -868,12 +873,11 @@ index-only concurrent phases. Its `cli` owns explicit connection creation and
 filesystem inputs; no global pool or implicit database invocation exists.
 `phase_fence` owns the exact metadata-head SELECT fence and rollback-only
 verification grants; `concurrent` owns the session lifecycle lock and final
-transactional publication. The table extension shares only an erased named
-`AccountingContext` type through `context.ts` and `index.ts`; its implementation
-and meter remain private to internal compilation/accounting paths. The boundary
-checker admits Weft only in backfills and seeds, codegen compiler functions only
-in the explicit CLI/prefix preparation, and leaves portable application clients
-unchanged. Existing negative controls remain required. Generic host-applier and mixed-phase profiles are revision2
+transactional publication. Direct Weft imports in `umf_access.lifecycle` are
+confined to `backfills.py` and `seeds.py`, and codegen compiler functions remain
+in explicit CLI/prefix preparation, leaving portable application clients
+unchanged (no dedicated access/lifecycle boundary checker is wired in CI today).
+Generic host-applier and mixed-phase profiles are revision2
 next-release work; no adapter-independent native guarantee follows here.
 
 ## Shared Rust engine
