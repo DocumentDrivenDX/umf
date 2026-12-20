@@ -652,10 +652,11 @@ ADR-002's actual-browser qualification boundary.
 
 Construction remains host-owned. The parent action inspection interface must be
 promoted narrowly without exposing generator internals or duplicating its rules.
-Before source implementation qualifies, add automated boundary checks (no Rust
-boundary check script is currently wired in `package.json` or CI) with negative
-controls for the new family and wrapper semantic forks. No runtime service
-or architecture-model implementation evidence is claimed by this proposed map.
+Before source implementation qualifies, add automated boundary checks (the earlier
+`scripts/check-rust-boundaries.py` was removed in #142; no Rust boundary check
+script is currently wired in `package.json` or CI) with negative controls for
+the new family and wrapper semantic forks. No runtime service or
+architecture-model implementation evidence is claimed by this proposed map.
 
 ### Extension-defined kinds (proposed)
 
@@ -680,63 +681,66 @@ semantics are independent of extension classification. New handwritten kind
 mechanics belong to Rust under ADR-006; the retained TypeScript engine does not
 gain a second implementation.
 
-Before dependent implementation, add automated boundary checks (no Rust
-boundary check script is currently wired in `package.json` or CI) for these
-paths and new binding exports, with negative controls for adapter imports,
-dashboard-specific generic branches, wrapper semantic forks and dropped catalog
-metadata.
+Before dependent implementation, add automated boundary checks (the earlier
+`scripts/check-rust-boundaries.py` was removed in #142; no Rust boundary check
+script is currently wired in `package.json` or CI) for these paths and new
+binding exports, with negative controls for adapter imports, dashboard-specific
+generic branches, wrapper semantic forks and dropped catalog metadata.
 
 ### Existing compiler and SDK boundaries
 
-**Source Applicability**: source; the stage-one compiler and Python access SDK
-contain handwritten source. This is the bounded adoption scope selected in
-Concerns; it does not baseline unrelated legacy modules.
+The stage-one access compiler moved to Rust (`crates/umf-codegen/src/access/`)
+in the Rust port (#143), which removed the earlier TypeScript compiler modules
+(`src/compilation/admission/`, `src/compilation/targets/python/`, and
+`src/compilation/bundle/index.ts`). On the TypeScript side, `src/compilation/`
+retains only `ir/index.ts`, `index.ts` (type-only re-exports), and
+`bundle/hash.ts`, while host wrappers delegate to the shared Rust engine.
 
 Python paths below are relative to `python/umf_access/src/umf_access/`.
-These table entries state the intended module ownership and import boundaries;
-only the distribution's tests, caches, virtual environment and output directories
-sit outside this boundary scope.
+Only the distribution's tests, caches, virtual environment and output directories
+sit outside this module-ownership map.
 
 | Module | Responsibility / Owned Types | Public API | Allowed Dependencies | Forbidden Dependencies |
 | --- | --- | --- | --- | --- |
-| `src/compilation/admission/` | Admission, access validation, closure, census | `admission/index.ts`; CONTRACT-067/070 | Own internals, IR public barrel, named public semantic exports via barrel or identity-checked leaf imports | Emitters, bundle, host I/O |
-| `src/compilation/ir/` | Immutable resolved nodes, provenance, obligations | `ir/index.ts`; private compiler representation | Own internals; erased public semantic types via barrel or identity-checked leaf imports | External values, renderers, host globals |
-| `src/compilation/targets/python/` | Python source emission | `targets/python/index.ts`; CONTRACT-068 output | Own literal renderer, IR public barrel, generated `CURRENT_CORE_VERSION` for emitted metadata | SQL lowering, execution, host I/O |
-| `src/compilation/bundle/` | Manifest, source archive, portable hashing | `bundle/index.ts`; CONTRACT-067 results | Own internals, IR and Python target public barrels | Filesystem, external host dependencies |
-| `src/model/internal/accounting-context.ts` | Private six-method erased work-accounting contract | Named internal interface only; absent from the root public barrel | Erased `AccountingContext` type only in `src/compilation/bundle/hash.ts` and `src/extensions/tables/{context,index}.ts` | Value imports, exports/re-exports, other symbols or consumers, request/DTO/callback/meter authority, host facilities |
-| `src/compilation/index.ts` | Generator facade and trusted composition | `generateAccessPackage`; CONTRACT-067 | Public compilation barrels, named public UMF exports via barrel or identity-checked leaf imports | Artifact-selected loading, host I/O |
-| `scripts/umf-access-generate.ts` | Host writer and drift check | `generate`/`check`; CONTRACT-067 | Generator facade and host APIs | Semantic reimplementation; reviewed host boundary |
+| `crates/umf-codegen/src/access/` | Admission, search/refinement resolution, Python emission | `crates/umf-codegen/src/access/mod.rs`; CONTRACT-067/068/070 | `umf-core`, `crates/umf-codegen` resources and canonical helpers | Filesystem, network, process, host globals |
+| `src/compilation/ir/` | Immutable access request/profile/result TypeScript types | `ir/index.ts`; type-only carrier definitions | Erased public semantic types | Runtime values, renderers, host globals |
+| `src/compilation/bundle/hash.ts` | Canonical JSON (RFC 8785) and incremental SHA-256 | Named helpers in `bundle/hash.ts` | Web `TextEncoder` / typed arrays | Filesystem, external host dependencies |
+| `src/compilation/index.ts` | Type-only access compilation contract barrel | `AccessRequest`, `AccessProfile`, `AccessResult`, `AccessSymbolChange` | Type-only re-exports from `ir/index.ts` | Runtime emitter/admission code, host I/O |
+| `src/access-compilation-rust-default.ts`, `src/{node,browser}-access-compilation.ts` | Host wrappers over Rust `CodegenEngine` | `inspectAccessViews`, `generateAccessPackage`, `diffAccessPackages` | `bindings/core/{node,wasm}`, `src/access/codegen-resources.ts`, `src/compilation/ir/index.ts` | Separate TS compiler semantic implementation |
+| `scripts/umf-access-generate.ts` | Host writer and drift check | `generate`/`check`; CONTRACT-067 | `src/node-access-compilation.ts`, `src/compilation/ir/index.ts`, Node filesystem APIs | Semantic reimplementation; reviewed host boundary |
 | `types.py`, `values.py`, `codec_support.py` | Shared carriers, strict values, codec revalidation; foundation owner | Named top-level modules; CONTRACT-068/072 | Other foundation modules, standard library, Pydantic | DSL, capture, drivers, Weft, host I/O |
-| `dsl/`, `capture.py` | Typed expressions and in-memory declaration capture; DSL owner | `dsl/__init__.py`, `capture.py`; CONTRACT-071 | DSL internals, foundation, pure standard library, Pydantic | Drivers, Weft, network/filesystem, dynamic loading |
-| `build/` | Catalog compilation | `build/__init__.py`; CONTRACT-071 | DSL, runtime, foundation public APIs; pinned Weft; standard-library file writing | Drivers, network |
-| `runtime/`, `protocols.py`, `pages.py`, `adoption.py` | Protocols, outcomes, catalog execution and continuations; runtime owner | `runtime/__init__.py`, named helpers; CONTRACT-072 | Own internals, DSL and foundation public APIs | Host I/O, SQL assembly; Weft except exact `runtime/bulk.py` |
-| `runtime/bulk.py` | Instantiate and verify bulk plans | Runtime-owned bulk boundary; CONTRACT-071/072 | Runtime dependencies plus pinned Weft only here | Read/action Weft use; competing SQL lowering |
-| `targets/` | Raw-table integration and native execution | `targets/__init__.py`; CONTRACT-072/073 | Runtime, DSL, foundation public APIs; standard library, optional psycopg/Databricks/PySpark drivers | Generated packages by name; engine internals |
-| `conformance/` | Shared adapter conformance | `conformance/__init__.py`; CONTRACT-069/072 | Runtime/foundation public APIs, pure standard library, Pydantic | Engine internals and host I/O |
-| `__init__.py` | SDK public re-exports | CONTRACT-068/071/072 exports when implemented | DSL, runtime and foundation public APIs | Build/compiler dependencies, drivers |
+| `dsl/`, `capture.py`, `capture_types.py` | Typed expressions and in-memory declaration capture; DSL owner | `dsl/__init__.py`, `capture.py`; CONTRACT-071 | DSL internals, foundation, pure standard library, Pydantic | Drivers, Weft, network/filesystem, dynamic loading |
+| `build/` | Catalog compilation | `build/__init__.py`; CONTRACT-071 | DSL, runtime helpers, foundation public APIs; pinned Weft; standard-library file writing | Drivers, network |
+| `protocols.py`, `pages.py`, `adoption.py`, `bulk.py`, `catalog.py`, `engine_catalog.py`, `generated.py` | Protocols, outcomes, catalog execution, continuations, bulk plans | Named top-level modules; CONTRACT-071/072 | Foundation, DSL, standard library; pinned Weft in `bulk.py` / `managed_bulk.py` | Host I/O outside build/target callers |
+| `targets.py`, `postgres_*.py`, `d1.py`, `delta_read.py`, `unity_search.py`, `lifecycle/` | Target integration, native read/bulk/search and table lifecycle | Module entry points; CONTRACT-072/073/081 | Protocols, DSL, foundation, standard library, optional target drivers | Generated packages by name; compiler internals |
+| `__init__.py` | SDK public re-exports | CONTRACT-068/071/072 exports | DSL, protocol, and foundation public APIs | Build/compiler dependencies, drivers |
 
-Named leaf imports are admitted only when TypeScript resolves the imported symbol to the same symbol exported by `src/index.ts`; exposing a symbol in a leaf alone does not make it public. Admission and the facade use this to avoid eager initialization of every adapter. IR dependencies remain erased types (including an erased `typeof` current-marker query); the Python target may load only the generated current marker for metadata. Private, default, namespace and side-effect leaf imports remain refused, together with cross-owner internals and host I/O. The sole private erased-type route is the named `AccountingContext` interface from `src/model/internal/accounting-context.ts`, resolved to that exact declaration and consumed only by the bundle hash kernel plus the table extension context/index. It supplies six optional work-accounting methods to internal implementations; it is absent from the root public barrel and grants no request, DTO, callback or meter authority.
+**Integration Owners**: Weft -> Python `build/` and bulk-plan helpers (`bulk.py`,
+`managed_bulk.py`); raw-table and target drivers -> `targets.py` and the
+target-specific modules (`postgres_*.py`, `d1.py`, `delta_read.py`,
+`unity_search.py`); external consumers -> their own repositories' adapters over
+CONTRACT-072. Engine storage is never a binding target.
 
-**Integration Owners**: Weft -> Python `build/` and the exact `runtime/bulk.py`
-exception; raw-table drivers -> `targets/`; Truss/Ashlar -> their own repositories'
-adapters over CONTRACT-072. Engine storage is never a binding target.
+**Construction Policy**: `crates/umf-codegen/src/access/` owns the pure
+generator via the host wrappers (`src/{node,browser}-access-compilation.ts`);
+the host writer (`scripts/umf-access-generate.ts`) owns filesystem operations.
+Hosts supply runtime targets and connections explicitly. No generated package
+holds connections or table handles.
 
-**Construction Policy**: `src/compilation/index.ts` composes the pure generator;
-the host writer owns filesystem operations. Hosts supply runtime targets and
-connections explicitly. No generated package holds connections or table handles.
-Cross-module imports use `index.ts` or Python package/top-level public boundaries;
-all cycles refuse, including type-only cycles.
-
-**Boundary Enforcement Status**: No automated compiler/access boundary
-checker is currently wired in `package.json`, git hooks, or CI (the previously
-planned `scripts/check-compilation-boundaries.ts`,
-`scripts/check-access-python-boundaries.py`, `.githooks/pre-commit`, and
-`.github/workflows/access-boundaries.yml` do not exist in the repository).
-Static import/AST checks, when added, cover dependency enforcement only and
-are not a sandbox: reflective or obscured calls, arbitrary private object
-access, transitive behavior of public APIs, runtime SQL assembly, generated
-table handles, and engine-storage access still require semantic review and
-behavioral gates.
+**Boundary Enforcement Status**: The repository ships and tests active boundary
+checkers for core authority (`bun run check:core-authority` in
+`scripts/check-core-authority.ts`, tested by
+`tests/metamodel/authority-boundaries.test.ts` in PR CI), generated reference
+boundaries (`bun run check:reference-boundaries` in
+`scripts/reference/check-boundaries.ts`, run by `scripts/reference/build.ts`
+and tested by `tests/reference/reference.test.ts` in nightly CI), and
+metamodel compiler feature isolation (`scripts/metamodel/check-feature-isolation.ts`).
+The earlier access/compilation-specific boundary checkers, hook, and workflow
+(`scripts/check-compilation-boundaries.ts`,
+`scripts/check-access-python-boundaries.py`, `scripts/check-rust-boundaries.py`,
+`.githooks/pre-commit`, and `.github/workflows/access-boundaries.yml`) were
+shipped previously and removed in the CI reset (#142); no dedicated
+access/compilation boundary checker is wired in `package.json` or CI today.
 
 ## Generated reference consumer boundaries
 
@@ -744,8 +748,8 @@ behavioral gates.
 metadata consumer. [SD-032](solution-designs/SD-032-generated-reference.md) owns
 the feature approach; [CONTRACT-077](contracts/CONTRACT-077-generated-reference.md)
 owns its versioned interchange, evidence normalization and tool protocol.
-These are proposed implementation boundaries, not delivered checks. They reuse
-ADR-002 and the current DOM-based site; no new service or framework is introduced.
+These boundaries reuse ADR-002 and the current DOM-based site; no new service or
+framework is introduced.
 
 | Module | Owns / public boundary | Allowed dependencies | Forbidden dependencies |
 | --- | --- | --- | --- |
@@ -761,9 +765,10 @@ construct workers only from the generated allowlist. Integration translation
 belongs to evidence readers and runtime bridges, never templates. Existing
 schema-browser mount/asset ownership remains independent. Modules cross only
 their public barrels; cycles, private cross-imports and uncovered source files
-refuse. Proposed enforcement is `bun scripts/reference/check-boundaries.ts`,
-including browser transitive-closure checks and injected negative controls.
-Its scope must not imply that the existing access-SDK checker covers these paths.
+refuse. Shipped enforcement is `bun run check:reference-boundaries`
+(`bun scripts/reference/check-boundaries.ts`), including browser host-identifier
+bans, import-cycle checks, and injected negative controls in
+`tests/reference/reference.test.ts` (and run by `scripts/reference/build.ts`).
 
 ## Proposed 128-bit and UUID module boundaries
 
