@@ -53,6 +53,82 @@ mod tests {
     }
 
     #[test]
+    fn invalid_default_literals_are_refused_in_schema_mode() {
+        // A string default on a built-in Int argument must not import.
+        let result = graphql_adapter::import(
+            "type Query { x(a:Int=\"bad\"):String }",
+            "bad-default",
+            Some("schema"),
+        );
+        assert!(result.is_err());
+        // Correct literals still import, including opaque custom-scalar values.
+        let ok = graphql_adapter::import(
+            "scalar BigInt\ntype Query { f(a:Int=1,b:Float=2,c:String=\"s\",d:Boolean=true,e:[Int]=[1],g:BigInt=9007199254740993):String }",
+            "ok-default",
+            Some("schema"),
+        );
+        assert!(ok.is_ok());
+    }
+
+    #[test]
+    fn review_invalid_default_literal_rules_are_refused_in_schema_mode() {
+        // Each case below is refused by GraphQL.js 17 validateSchema; the schema-mode
+        // import must refuse it as well.
+        let refused = [
+            // null under a non-null type at any depth
+            "type Query { t(t: [Int!] = [null]): String }",
+            "type Query { t(t: [[Int!]] = [[null]]): String }",
+            "type Query { t(t: [Int!]! = [null]): String }",
+            "input F { count: Int! } type Query { f(f: F = {count: null}): String }",
+            // missing required input-object fields
+            "input F { count: Int! name: String } type Query { f(f: F = {name: \"x\"}): String }",
+            "input F { count: Int! } type Query { f(f: F = {}): String }",
+            // OneOf defaults: empty, multi-field, or a null field value
+            "input C @oneOf { a: String b: String } type Query { c(c: C = {}): String }",
+            "input C @oneOf { a: String b: String } type Query { c(c: C = {a: \"x\", b: \"y\"}): String }",
+            "input C @oneOf { a: String b: String } type Query { c(c: C = {a: null}): String }",
+            // Int outside the signed 32-bit range
+            "type Query { i(i: Int = 2147483648): String }",
+            "type Query { i(i: Int = -2147483649): String }",
+            // circular input-object defaults
+            "input N { name: String next: N = {name: \"x\"} } type Query { n(n: N = {name: \"y\"}): String }",
+        ];
+        for source in refused {
+            let result = graphql_adapter::import(source, "refused-default", Some("schema"));
+            assert!(result.is_err(), "expected refusal for: {source}");
+        }
+    }
+
+    #[test]
+    fn review_valid_default_literals_still_import_in_schema_mode() {
+        // Every case below is accepted by GraphQL.js 17 validateSchema; refusing any
+        // of them would break documents the reference validator accepts.
+        let accepted = [
+            "type Query { s(s: String = null): String }",
+            "type Query { t(t: [Int!] = null): String }",
+            "type Query { t(t: [Int] = 5): String }",
+            "type Query { f(f: Float = 1): String }",
+            "type Query { i(i: ID = 7): String }",
+            "type Query { i(i: Int = 2147483647, j: Int = -2147483648): String }",
+            "enum E { A } extend enum E { B } type Query { e(e: E = B): String }",
+            "scalar S type Query { s(s: S = {anything: [1, null, \"x\"]}): String }",
+            "input C @oneOf { a: String b: String } type Query { c(c: C = {a: \"x\"}): String }",
+            // A bare null default on a nullable OneOf argument is valid per GraphQL.js 17.
+            "input C @oneOf { a: String b: String } type Query { c(c: C = null): String }",
+            // Explicit self-referential chains are finite literals, not circular references.
+            "input N { next: N = {next: {next: {next: null}}} } type Query { n(n: N = {next: null}): String }",
+        ];
+        for source in accepted {
+            let result = graphql_adapter::import(source, "accepted-default", Some("schema"));
+            assert!(
+                result.is_ok(),
+                "expected import for: {source}: {:?}",
+                result.as_ref().err()
+            );
+        }
+    }
+
+    #[test]
     fn edited_ast_prints_and_reparses_before_commit() {
         let source = "type Query { old: String }";
         let doc = graphql_adapter::import(source, "edit", Some("schema")).unwrap();

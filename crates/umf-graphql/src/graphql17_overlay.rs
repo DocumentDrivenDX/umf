@@ -379,9 +379,7 @@ fn parse_scan(source: &str, scan: Scan) -> Result<(Value, Scan), String> {
                             defs.len() == 1
                                 && defs[0].get("kind").and_then(Value::as_str)
                                     == Some("ScalarTypeDefinition")
-                                && defs[0]
-                                    .pointer("/name/value")
-                                    .and_then(Value::as_str)
+                                && defs[0].pointer("/name/value").and_then(Value::as_str)
                                     == Some("__UmfOverlayDocumentAnchor")
                         });
                     // The retry may only rescue a document whose residual text
@@ -515,6 +513,7 @@ pub fn validate_profile_with_limits(
     let mut errors = crate::apollo_mapper::validate_schema(&validation_source)
         .err()
         .unwrap_or_default();
+    errors.extend(default_value_issues(ast, max_depth));
     if let Some(defs) = ast.get("definitions").and_then(Value::as_array) {
         for d in defs {
             if d.get("kind").and_then(Value::as_str) != Some("InputObjectTypeDefinition") {
@@ -561,6 +560,440 @@ pub fn validate_profile_with_limits(
     errors
 }
 
+/// Validate every retained `defaultValue` literal against its declared input
+/// type. Apollo Compiler parses SDL without enforcing the specification's
+/// "Values Type" rules for default literals, so a string default on a built-in
+/// `Int` argument would otherwise import successfully. This pass mirrors the
+/// GraphQL.js 17 schema validation Apollo predates: nulls under non-null types
+/// at any depth, missing required input-object fields, OneOf shapes, signed
+/// 32-bit `Int` range and circular input-object defaults are refused when the
+/// target type is declared in this document. Custom and undeclared scalars stay
+/// opaque because their literals carry source meaning the adapter must
+/// preserve. Literal recursion stops at the document nesting limit so a deeply
+/// nested default cannot exhaust the stack.
+pub fn default_value_issues(ast: &Value, max_depth: usize) -> Vec<String> {
+    let ctx = DefaultCheckContext::collect(ast, max_depth);
+    let mut out = Vec::new();
+    if let Some(defs) = ast.get("definitions").and_then(Value::as_array) {
+        for (index, definition) in defs.iter().enumerate() {
+            ctx.check_input_values(definition, &format!("/definitions/{index}"), &mut out);
+        }
+    }
+    out.extend(ctx.circular_reference_issues());
+    out
+}
+
+const INT_MIN: i64 = -2_147_483_648;
+const INT_MAX: i64 = 2_147_483_647;
+
+#[derive(Clone)]
+struct InputFieldDef {
+    name: String,
+    ty: Value,
+    default: Option<Value>,
+}
+
+#[derive(Default)]
+struct DefaultCheckContext {
+    enums: std::collections::HashMap<String, Vec<String>>,
+    inputs: std::collections::HashMap<String, Vec<InputFieldDef>>,
+    one_ofs: std::collections::HashSet<String>,
+    max_depth: usize,
+}
+
+fn type_name(ty: &Value) -> Option<&str> {
+    match ty.get("kind").and_then(Value::as_str)? {
+        "NamedType" => ty.pointer("/name/value").and_then(Value::as_str),
+        _ => None,
+    }
+}
+
+impl DefaultCheckContext {
+    fn collect(ast: &Value, max_depth: usize) -> Self {
+        let mut ctx = Self {
+            max_depth,
+            ..Self::default()
+        };
+        if let Some(defs) = ast.get("definitions").and_then(Value::as_array) {
+            for d in defs {
+                match d.get("kind").and_then(Value::as_str) {
+                    Some("EnumTypeDefinition") | Some("EnumTypeExtension") => {
+                        if let (Some(name), Some(values)) = (
+                            d.pointer("/name/value").and_then(Value::as_str),
+                            d.get("values").and_then(Value::as_array),
+                        ) {
+                            let entry = ctx.enums.entry(name.to_owned()).or_default();
+                            for v in values {
+                                if let Some(vn) = v.pointer("/name/value").and_then(Value::as_str) {
+                                    entry.push(vn.to_owned());
+                                }
+                            }
+                        }
+                    }
+                    Some("InputObjectTypeDefinition") | Some("InputObjectTypeExtension") => {
+                        if let (Some(name), Some(fields)) = (
+                            d.pointer("/name/value").and_then(Value::as_str),
+                            d.get("fields").and_then(Value::as_array),
+                        ) {
+                            // `@oneOf` is a definition-level property in GraphQL.js;
+                            // extensions merge fields but never introduce the constraint.
+                            if d.get("kind").and_then(Value::as_str)
+                                == Some("InputObjectTypeDefinition")
+                                && d.get("directives")
+                                    .and_then(Value::as_array)
+                                    .is_some_and(|ds| {
+                                        ds.iter().any(|x| {
+                                            x.pointer("/name/value").and_then(Value::as_str)
+                                                == Some("oneOf")
+                                        })
+                                    })
+                            {
+                                ctx.one_ofs.insert(name.to_owned());
+                            }
+                            let entry = ctx.inputs.entry(name.to_owned()).or_default();
+                            for f in fields {
+                                if let Some(fn_) = f.pointer("/name/value").and_then(Value::as_str)
+                                {
+                                    entry.push(InputFieldDef {
+                                        name: fn_.to_owned(),
+                                        ty: f.get("type").cloned().unwrap_or(Value::Null),
+                                        default: f
+                                            .get("defaultValue")
+                                            .filter(|v| !v.is_null())
+                                            .cloned(),
+                                    });
+                                }
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        ctx
+    }
+
+    /// Walk any node looking for `InputValueDefinition` entries and validate
+    /// their default literals. Field arguments, directive-definition arguments
+    /// and input-object fields all share this shape.
+    fn check_input_values(&self, node: &Value, path: &str, out: &mut Vec<String>) {
+        match node {
+            Value::Array(items) => {
+                for (i, item) in items.iter().enumerate() {
+                    self.check_input_values(item, &format!("{path}/{i}"), out);
+                }
+            }
+            Value::Object(m) => {
+                if node.get("kind").and_then(Value::as_str) == Some("InputValueDefinition") {
+                    if let Some(default) = node.get("defaultValue").filter(|v| !v.is_null()) {
+                        let ty = node.get("type").cloned().unwrap_or(Value::Null);
+                        let name = node
+                            .pointer("/name/value")
+                            .and_then(Value::as_str)
+                            .unwrap_or("<unknown>");
+                        if let Some(error) = self.check_literal(default, &ty, 0) {
+                            out.push(format!(
+                                "default value for {name} at {path} is invalid: {error}"
+                            ));
+                        }
+                    }
+                }
+                for (k, v) in m {
+                    self.check_input_values(v, &format!("{path}/{k}"), out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Returns `None` when the literal matches the type, otherwise the reason.
+    /// Mirrors GraphQL.js 17 `validateInputLiteral`: a null under a non-null
+    /// type fails at any depth, lists accept a bare value as single-element
+    /// coercion, input objects must carry every required field, and OneOf
+    /// objects carry exactly one non-null field. `depth` counts literal
+    /// nestings and stops at the document nesting limit.
+    fn check_literal(&self, value: &Value, ty: &Value, depth: usize) -> Option<String> {
+        if depth > self.max_depth {
+            return Some(format!(
+                "default value nesting exceeds the depth limit of {}",
+                self.max_depth
+            ));
+        }
+        match ty.get("kind").and_then(Value::as_str)? {
+            "NonNullType" => {
+                if value.get("kind").and_then(Value::as_str) == Some("NullValue") {
+                    return Some("a non-null type cannot declare a null default value".into());
+                }
+                self.check_literal(value, ty.get("type").unwrap_or(&Value::Null), depth)
+            }
+            "ListType" => {
+                let inner = ty.get("type").unwrap_or(&Value::Null);
+                if value.get("kind").and_then(Value::as_str) == Some("NullValue") {
+                    // A nullable list accepts null without inspecting elements.
+                    return None;
+                }
+                if value.get("kind").and_then(Value::as_str) == Some("ListValue") {
+                    if let Some(items) = value.get("values").and_then(Value::as_array) {
+                        for (i, item) in items.iter().enumerate() {
+                            if let Some(error) = self.check_literal(item, inner, depth + 1) {
+                                return Some(format!("list element {i}: {error}"));
+                            }
+                        }
+                    }
+                    None
+                } else {
+                    // A bare value coerces to a single-element list.
+                    self.check_literal(value, inner, depth + 1)
+                }
+            }
+            "NamedType" => {
+                let name = type_name(ty)?;
+                if value.get("kind").and_then(Value::as_str) == Some("NullValue") {
+                    return None;
+                }
+                match name {
+                    "Int" => {
+                        if value.get("kind").and_then(Value::as_str) != Some("IntValue") {
+                            return Some(format!("expected an integer value for `{name}`"));
+                        }
+                        let raw = value.get("value").and_then(Value::as_str).unwrap_or("");
+                        match raw.parse::<i64>() {
+                            Ok(n) if (INT_MIN..=INT_MAX).contains(&n) => {}
+                            _ => {
+                                return Some(format!(
+                                    "Int cannot represent non 32-bit signed integer value: {raw}"
+                                ))
+                            }
+                        }
+                    }
+                    "Float" => {
+                        if !matches!(
+                            value.get("kind").and_then(Value::as_str),
+                            Some("IntValue") | Some("FloatValue")
+                        ) {
+                            return Some(format!("expected a numeric value for `{name}`"));
+                        }
+                    }
+                    "String" | "ID" => {
+                        let kind = value.get("kind").and_then(Value::as_str).unwrap_or("");
+                        let ok = kind == "StringValue" || (name == "ID" && kind == "IntValue");
+                        if !ok {
+                            return Some(format!("expected a string value for `{name}`"));
+                        }
+                    }
+                    "Boolean" => {
+                        if value.get("kind").and_then(Value::as_str) != Some("BooleanValue") {
+                            return Some(format!("expected a boolean value for `{name}`"));
+                        }
+                    }
+                    other => {
+                        if let Some(members) = self.enums.get(other) {
+                            let kind = value.get("kind").and_then(Value::as_str).unwrap_or("");
+                            let member = value.get("value").and_then(Value::as_str).unwrap_or("");
+                            if kind != "EnumValue" || !members.iter().any(|m| m == member) {
+                                return Some(format!(
+                                    "expected an enum value of `{other}` for `{other}`"
+                                ));
+                            }
+                        } else if let Some(fields) = self.inputs.get(other) {
+                            if value.get("kind").and_then(Value::as_str) != Some("ObjectValue") {
+                                return Some(format!("expected an object value for `{other}`"));
+                            }
+                            let object_fields = value.get("fields").and_then(Value::as_array);
+                            // A required input field is non-null without its own
+                            // default (GraphQL.js `isRequiredInputField`); every
+                            // other field may be omitted from the literal.
+                            for field in fields {
+                                let required = field.ty.get("kind").and_then(Value::as_str)
+                                    == Some("NonNullType")
+                                    && field.default.is_none();
+                                if required
+                                    && !object_fields.is_some_and(|fs| {
+                                        fs.iter().any(|f| {
+                                            f.pointer("/name/value").and_then(Value::as_str)
+                                                == Some(field.name.as_str())
+                                        })
+                                    })
+                                {
+                                    return Some(format!(
+                                        "expected value of type `{other}` to include required field `{}`",
+                                        field.name
+                                    ));
+                                }
+                            }
+                            let one_of = self.one_ofs.contains(other);
+                            let mut known_fields = 0usize;
+                            let mut one_of_null_field = false;
+                            if let Some(object_fields) = object_fields {
+                                for f in object_fields {
+                                    let fname = f
+                                        .pointer("/name/value")
+                                        .and_then(Value::as_str)
+                                        .unwrap_or("");
+                                    let Some(field_def) = fields.iter().find(|fd| fd.name == fname)
+                                    else {
+                                        return Some(format!(
+                                            "field `{fname}` is not defined by input type `{other}`"
+                                        ));
+                                    };
+                                    known_fields += 1;
+                                    let fvalue = f.get("value").unwrap_or(&Value::Null);
+                                    if one_of
+                                        && fvalue.get("kind").and_then(Value::as_str)
+                                            == Some("NullValue")
+                                    {
+                                        one_of_null_field = true;
+                                    }
+                                    if let Some(error) =
+                                        self.check_literal(fvalue, &field_def.ty, depth + 1)
+                                    {
+                                        return Some(format!("field `{fname}`: {error}"));
+                                    }
+                                }
+                            }
+                            if one_of && (known_fields != 1 || one_of_null_field) {
+                                return Some(format!(
+                                    "within OneOf input object type `{other}`, exactly one field must be specified, and the value for that field must be non-null"
+                                ));
+                            }
+                        }
+                        // Custom or undeclared scalars keep their literal untouched.
+                    }
+                }
+                None
+            }
+            _ => None,
+        }
+    }
+
+    /// Mirror GraphQL.js 17's input-object default-value circular-reference
+    /// detection: expanding a field's default literal follows nested object
+    /// literals directly, but a field of input-object type missing from the
+    /// literal falls back to that field's own default, and reaching a field
+    /// already on the expansion path is a circular reference.
+    fn circular_reference_issues(&self) -> Vec<String> {
+        let mut state = CycleState::default();
+        let mut out = Vec::new();
+        let mut names: Vec<&String> = self.inputs.keys().collect();
+        names.sort();
+        for name in names {
+            self.cycle_walk(name, None, &mut state, &mut out);
+        }
+        out
+    }
+
+    // `default_repr` is `None` for the empty-object entry value GraphQL.js uses
+    // per input object type, otherwise the retained literal being expanded.
+    fn cycle_walk(
+        &self,
+        input_type: &str,
+        default_repr: Option<&Value>,
+        state: &mut CycleState,
+        out: &mut Vec<String>,
+    ) {
+        match default_repr {
+            None => {}
+            Some(value) => match value.get("kind").and_then(Value::as_str) {
+                Some("ListValue") => {
+                    if let Some(items) = value.get("values").and_then(Value::as_array) {
+                        for item in items {
+                            self.cycle_walk(input_type, Some(item), state, out);
+                        }
+                    }
+                    return;
+                }
+                Some("ObjectValue") => {}
+                _ => return,
+            },
+        }
+        let Some(fields) = self.inputs.get(input_type) else {
+            return;
+        };
+        for field in fields {
+            let mut named = &field.ty;
+            while matches!(
+                named.get("kind").and_then(Value::as_str),
+                Some("NonNullType") | Some("ListType")
+            ) {
+                named = named.get("type").unwrap_or(&Value::Null);
+            }
+            let Some(named_name) = type_name(named) else {
+                continue;
+            };
+            if !self.inputs.contains_key(named_name) {
+                continue;
+            }
+            let present = match default_repr {
+                Some(value) if value.get("kind").and_then(Value::as_str) == Some("ObjectValue") => {
+                    value
+                        .get("fields")
+                        .and_then(Value::as_array)
+                        .and_then(|fs| {
+                            fs.iter().find(|f| {
+                                f.pointer("/name/value").and_then(Value::as_str)
+                                    == Some(field.name.as_str())
+                            })
+                        })
+                        .and_then(|f| f.get("value"))
+                }
+                _ => None,
+            };
+            match present {
+                Some(field_value) => self.cycle_walk(named_name, Some(field_value), state, out),
+                None => self.cycle_field(
+                    named_name,
+                    &format!("{input_type}.{}", field.name),
+                    field,
+                    state,
+                    out,
+                ),
+            }
+        }
+    }
+
+    fn cycle_field(
+        &self,
+        input_type: &str,
+        field_str: &str,
+        field: &InputFieldDef,
+        state: &mut CycleState,
+        out: &mut Vec<String>,
+    ) {
+        let Some(default) = field.default.as_ref() else {
+            return;
+        };
+        if let Some(&cycle_index) = state.path_index.get(field_str) {
+            let mut message = format!(
+                "Invalid circular reference. The default value of Input Object field {field_str} references itself"
+            );
+            if cycle_index < state.path.len() {
+                message.push_str(&format!(
+                    " via the default values of: {}",
+                    state.path[cycle_index..].join(", ")
+                ));
+            }
+            out.push(format!("{message}."));
+            return;
+        }
+        if !state.visited.insert(field_str.to_owned()) {
+            return;
+        }
+        state.path.push(field_str.to_owned());
+        state
+            .path_index
+            .insert(field_str.to_owned(), state.path.len());
+        self.cycle_walk(input_type, Some(default), state, out);
+        state.path.pop();
+        state.path_index.remove(field_str);
+    }
+}
+
+#[derive(Default)]
+struct CycleState {
+    visited: std::collections::HashSet<String>,
+    path: Vec<String>,
+    path_index: std::collections::HashMap<String, usize>,
+}
 /// Apollo Compiler predates GraphQL.js 17's built-in `@oneOf` directive.
 /// Define it only in the temporary validation SDL when the retained AST uses
 /// the built-in and the source does not supply its own directive definition.
@@ -666,4 +1099,3 @@ mod tests {
         assert_eq!(definitions[3]["name"]["value"], "Query");
     }
 }
-
