@@ -17,9 +17,9 @@ test('US-015-AC3: unknown AST and representation fields cannot disappear through
  const doc=await importPostgresqlSql('CREATE TABLE original (id integer);',backend,{id:'unknown'});
  const root=getPostgresqlNode(doc,'');if(root.kind!=='object')throw new Error();root.members.future={kind:'string',value:'retain'};
  const edit=proposePostgresqlNodeEdit(doc,'',JSON.stringify({...JSON.parse((await import('../../src/model/native-json')).renderTree(root))}));
- expect(readDocument(writeDocument(edit.document,'yaml'),'yaml')).toEqual(edit.document);await expect(exportPostgresqlSql(edit.document,backend)).rejects.toThrow('drop or change');
- (doc.modules[0]!.elements[0]!.extensions['umf.postgresql'] as any).future={keep:true};expect(readDocument(writeDocument(doc,'yaml'),'yaml')).toEqual(doc);await expect(exportPostgresqlSql(doc,backend)).rejects.toThrow('Unknown representation');
- await expect(importPostgresqlSql('CREATE TABLE',backend,{id:'bad'})).rejects.toThrow();await expect(importPostgresqlSql('SELECT 1;\0DROP TABLE x;',backend,{id:'nul'})).rejects.toThrow('NUL');
+ expect(readDocument(writeDocument(edit.document,'yaml'),'yaml')).toEqual(edit.document);await expect(exportPostgresqlSql(edit.document,backend)).rejects.toMatchObject({code:'POSTGRESQL_CODEC_LOSS'});
+ (doc.modules[0]!.elements[0]!.extensions['umf.postgresql'] as any).future={keep:true};expect(readDocument(writeDocument(doc,'yaml'),'yaml')).toEqual(doc);await expect(exportPostgresqlSql(doc,backend)).rejects.toMatchObject({code:'POSTGRESQL_REPRESENTATION'});
+ await expect(importPostgresqlSql('CREATE TABLE',backend,{id:'bad'})).rejects.toThrow();await expect(importPostgresqlSql('SELECT 1;\0DROP TABLE x;',backend,{id:'nul'})).rejects.toThrow('SQL source is invalid');
 });
 test('US-015-AC3: typed AST schema covers native samples, unions and known field types without stripping unknowns',async()=>{
  const {validatePostgresqlAst}=await import('../../src/index-node-v4');
@@ -37,7 +37,7 @@ test('US-015-AC3: typed Boolean construction repairs the wrapper without hiding 
  const raw={...backend,codecRoundTrip:(tree:unknown)=>pg_query.ParseResult.toObject(pg_query.ParseResult.fromObject(tree),{enums:String,longs:Number})};
  for(const sql of ['SELECT TRUE;','SELECT FALSE;','CREATE TABLE flags (active boolean DEFAULT true CHECK (active IS TRUE));']){
   const doc=await importPostgresqlSql(sql,backend,{id:'boolean-codec'});const before=getPostgresqlNode(doc,'');
-  if(sql!=='SELECT FALSE;')await expect(exportPostgresqlSql(doc,raw)).rejects.toThrow('drop or change');
+  if(sql!=='SELECT FALSE;')await expect(exportPostgresqlSql(doc,raw)).rejects.toMatchObject({code:'POSTGRESQL_CODEC_LOSS'});
   expect((await exportPostgresqlSql(doc,backend)).length).toBeGreaterThan(0);expect(getPostgresqlNode(doc,'')).toEqual(before);
  }
 });

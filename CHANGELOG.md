@@ -6,6 +6,11 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- The PostgreSQL native bundle tests assert refusal by stable error codes instead of pinned prose: unknown AST
+  edits and raw codec loss on `exportPostgresqlSql` must refuse with `POSTGRESQL_CODEC_LOSS`, unknown extension
+  representation content with `POSTGRESQL_REPRESENTATION`, and NUL-bearing import sources are still refused.
+  Test-only change; no runtime behavior altered.
+
 - TypeSpec semantic graphs (`CONTRACT-013`, US-013 AC6) no longer throw `TYPESPEC_HOST_RESPONSE`
   ("Compiler returned a different root count") when native compilation fails. A failed-compilation host
   response deliberately carries zero roots and zero nodes; the strict successful-compilation root-count
