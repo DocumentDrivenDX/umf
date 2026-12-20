@@ -39,10 +39,6 @@ tests/lifecycle/g11-field-replacement.test.ts
 tests/openapi/dynamic.test.ts
 # US-011-AC13: target mismatches, cycles and unsupported scope: assertion fails @ eference(fixture({name:'id',in:'query'}),{...request,kind:'header'})).toThrow('must have required pr
 tests/openapi/references.test.ts
-# CONTRACT-035 Arrow refinements require explicit losses even : assertion fails @ ult.issues.filter(i=>i.code.startsWith('ARROW_')))expect(issue.path).toMatch(/^\/key_value_metadata\
-tests/parquet/avro-arrow-loss.test.ts
-# CONTRACT-035 nested Parquet shapes preserve nullable lists, : expected true, got false @ .toBe('null');else expect(Array.isArray(type.items.fields[1].type)).toBe(c.native.type.valueNullable
-tests/parquet/avro-projection.test.ts
 # CONTRACT-034 unsupported mappings, ambiguity, stale metadata: UmfError: Duplicate column name
 tests/postgresql/avro-projection.test.ts
 # US-015-AC6: ambiguity and unknown representation data are pr: UmfError: Duplicate qualified relation
