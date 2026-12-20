@@ -15,6 +15,24 @@ type ImportAvroSchema = (text: string, options: { id: string; dependencies?: { i
 type InspectAvro = (document: Document) => Validation;
 type ProposeAvroNodeEdit = (input: Document, path: string, text: string, dependencyId?: string | undefined) => AvroNodeEditProposal;
 
+/** Bounded validation result carried inside the alternate Rust candidate report. */
+interface CandidateInspection {
+  valid: boolean;
+  complete: boolean;
+  diagnostics: Diagnostic[];
+}
+
+/** Opt-in `umf-r5-avro-candidate/0.1.0` envelope returned by the Rust core operation. */
+interface RustAvroCandidateReport {
+  profile: string;
+  status: 'candidate';
+  source: Document;
+  document: Document;
+  edit: {path: string; dependencyId?: string; replacement: NativeJson};
+  admission: {source: CandidateInspection; candidate: CandidateInspection};
+  nativeInspection: {source: CandidateInspection; candidate: CandidateInspection};
+}
+
 export interface AvroNativeFamilyEngine {
   avro: {
     import(fields: {source: string; id: string; dependencies?: {id: string; schema: string}[]}): unknown;
@@ -127,7 +145,23 @@ export function createAvroRustDefault(
       dependencyId?: Parameters<ProposeAvroNodeEdit>[3],
     ): ReturnType<ProposeAvroNodeEdit> {
       admittedPayload(document);
-      return call<AvroNodeEditProposal>(() => engine.avro.proposeNodeEdit({document, path, replacementJson: text, ...(dependencyId === undefined ? {} : {dependencyId})}));
+      const report = call<RustAvroCandidateReport>(() => engine.avro.proposeNodeEdit({document, path, replacementJson: text, ...(dependencyId === undefined ? {} : {dependencyId})}));
+      // CONTRACT-007 keeps the opt-in Rust core operation on the alternate
+      // umf-r5-avro-candidate/0.1.0 envelope, while this public method ships
+      // node-edit-proposal.schema.json with exactly status, source, document,
+      // validation and edit members. Map the alternate result onto the shipping
+      // proposal schema and expose candidate validation from the same bounded
+      // profile inspector behind inspectAvro, so unresolved-name evidence
+      // (AVRO_VALIDATOR_LIMIT) and exact-token findings stay visible on the
+      // proposal instead of being dropped by the envelope substitution.
+      const inspected = call<Validation>(() => engine.avro.inspect({document: report.document}));
+      return {
+        status: 'candidate',
+        source: report.source,
+        document: report.document,
+        validation: {...inspected, valid: report.admission.candidate.valid},
+        edit: report.edit,
+      };
     },
   });
 }

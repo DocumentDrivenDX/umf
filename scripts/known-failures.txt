@@ -59,8 +59,6 @@ tests/postgresql/catalog.test.ts
 # runners, where that margin disappears. Quarantined for timeout flake risk, not failing behaviour; remove once the
 # projection cost drops well under the budget or the per-test budget rises. No assertion change required.
 tests/projections/ddd-postgresql-tables-indexes.test.ts
-# US-007-AC9 explicit Avro candidates preserve logical annotat: TypeError: undefined is not an object (evaluating 'unresolved.validation.complete')
-tests/avro/candidate-edit.test.ts
 # US-026-AC16: Unicode IRIs retain their spelling across proce: assertion fails @ .toBe('candidate');expect(ordered(getRdfQuads(projected.candidate!))).toEqual(ordered(index===3?expe
 tests/jsonld/unicode-iri.test.ts
 # US-011-AC2: candidate edits validate object structure and re: UmfCoreError: Unknown tagged representation fields prevent native rendering

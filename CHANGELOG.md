@@ -6,6 +6,14 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- `proposeAvroNodeEdit` again returns the shipping node-edit proposal report
+  (`spec/extensions/avro/node-edit-proposal.schema.json`) on its existing public method. The opt-in Rust core
+  operation still answers on the `umf-r5-avro-candidate/0.1.0` envelope (CONTRACT-007); the TypeScript wrapper now
+  maps that result onto the proposal schema instead of substituting the alternate envelope, exposing candidate
+  validation from the same bounded-profile inspector behind `inspectAvro`, including unresolved-name evidence
+  (`AVRO_VALIDATOR_LIMIT`) and exact-token findings (`AVRO_NUMERIC`). `tests/avro/candidate-edit.test.ts` passes and
+  leaves the quarantine list.
+
 - The PostgreSQL native bundle tests assert refusal by stable error codes instead of pinned prose: unknown AST
   edits and raw codec loss on `exportPostgresqlSql` must refuse with `POSTGRESQL_CODEC_LOSS`, unknown extension
   representation content with `POSTGRESQL_REPRESENTATION`, and NUL-bearing import sources are still refused.
