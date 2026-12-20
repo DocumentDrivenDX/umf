@@ -6,6 +6,8 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+## [0.10.22] - 2026-12-20
+
 - Build artifacts for Cloudflare D1 from a UMF source (`CONTRACT-081`). `umf-prepare-d1`, `umf-prepare-d1-writes`
   and `umf-prepare-d1-migration` issue `umf.d1-read/1`, `umf.d1-write/1` and `umf.d1-migration/1`, and
   `umf_access.d1` installs, inspects and migrates a database without a compiler. The target covers a small subset:
@@ -24,7 +26,17 @@ Earlier detail is in git history and on the GitHub Releases page.
   public API validates the finished result together with the embedded source, while `evaluate` validates only the
   body, so a deeply nested source (the frozen `depthCase`, refused at `/source/x-deep` past `max_depth`) or a body
   plus source exceeding `max_values` is refused by the public API and accepted here. Requested for a bulk
-  loader.
+  loader. (#238)
+- The raw `umf-prepared-wasm` guest exposes the prepared evaluator for hosts that use WebAssembly without the
+  JavaScript bindings. (#241)
+- Core JSON number admission preserves finite binary64 values across the Rust, Python, Node and WASM paths.
+  The validator preserves the accepted value and still refuses input that the target representation cannot
+  carry exactly. (#244)
+- Action manifests enforce their limits at the carrier frame. Key-tuple encoding reuses the validation already
+  performed for the tuple. (#233, #256)
+- Spark schema diagnostics identify the failing field or type, and Spark string collation handling follows the
+  declared schema. DDD GraphQL and PostgreSQL projections again report unsupported content and invalid core
+  pairings. (#243, #249, #256)
 
 ## [0.10.21] - 2026-12-16
 
