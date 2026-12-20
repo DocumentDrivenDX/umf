@@ -652,9 +652,9 @@ ADR-002's actual-browser qualification boundary.
 
 Construction remains host-owned. The parent action inspection interface must be
 promoted narrowly without exposing generator internals or duplicating its rules.
-Before source implementation qualifies, extend `bun run check:rust-boundaries`
-with negative controls for the new family and wrapper semantic forks. Current
-checker success does not prove those planned controls exist. No runtime service
+Before source implementation qualifies, add automated boundary checks (no Rust
+boundary check script is currently wired in `package.json` or CI) with negative
+controls for the new family and wrapper semantic forks. No runtime service
 or architecture-model implementation evidence is claimed by this proposed map.
 
 ### Extension-defined kinds (proposed)
@@ -680,10 +680,11 @@ semantics are independent of extension classification. New handwritten kind
 mechanics belong to Rust under ADR-006; the retained TypeScript engine does not
 gain a second implementation.
 
-Before dependent implementation, extend `bun run check:rust-boundaries` for
-these paths and new binding exports. Add negative controls for adapter imports,
+Before dependent implementation, add automated boundary checks (no Rust
+boundary check script is currently wired in `package.json` or CI) for these
+paths and new binding exports, with negative controls for adapter imports,
 dashboard-specific generic branches, wrapper semantic forks and dropped catalog
-metadata. Existing checker success does not prove these new controls exist.
+metadata.
 
 ### Existing compiler and SDK boundaries
 
@@ -692,10 +693,9 @@ contain handwritten source. This is the bounded adoption scope selected in
 Concerns; it does not baseline unrelated legacy modules.
 
 Python paths below are relative to `python/umf_access/src/umf_access/`.
-The checker also admits the earlier direct `python/umf_access/` layout, rejects
-duplicate module identities across layouts and refuses empty scans. Only the
-distribution's tests, caches, virtual environment and output directories are
-excluded; unknown source-module owners refuse.
+These table entries state the intended module ownership and import boundaries;
+only the distribution's tests, caches, virtual environment and output directories
+sit outside this boundary scope.
 
 | Module | Responsibility / Owned Types | Public API | Allowed Dependencies | Forbidden Dependencies |
 | --- | --- | --- | --- | --- |
@@ -727,24 +727,16 @@ connections explicitly. No generated package holds connections or table handles.
 Cross-module imports use `index.ts` or Python package/top-level public boundaries;
 all cycles refuse, including type-only cycles.
 
-**Boundary Check**: `bun run check:access-boundaries` runs
-`bun scripts/check-compilation-boundaries.ts` and
-`python3 scripts/check-access-python-boundaries.py`. The same command is wired
-in `.githooks/pre-commit` and `.github/workflows/access-boundaries.yml`.
-`bun run test:access-boundaries` executes the actual checkers, including a
-temporary Git repository with the installed hook and injected TS/Python failures.
-Hook installation is local: `git config core.hooksPath .githooks`; it is not
-silently installed into the integration checkout's shared Git configuration.
-
-The TypeScript checker uses the pinned compiler API for import/re-export/type
-imports and aliases. The Python checker uses `ast` without importing SDK modules.
-Both check graph cycles and cross-module private imports. Portable TypeScript
-host/network/code-execution identifiers and Python pure-layer host I/O and
-dynamic-loading APIs refuse. These static checks are dependency enforcement,
-not a sandbox: reflective/deliberately obscured calls, arbitrary object private
-access, transitive behavior of existing public APIs, runtime SQL assembly,
-generated table handles, and engine-storage access require semantic review and
-behavioral gates. B-TP-000 evidence qualifies enforcement, not SDK functionality.
+**Boundary Enforcement Status**: No automated compiler/access boundary
+checker is currently wired in `package.json`, git hooks, or CI (the previously
+planned `scripts/check-compilation-boundaries.ts`,
+`scripts/check-access-python-boundaries.py`, `.githooks/pre-commit`, and
+`.github/workflows/access-boundaries.yml` do not exist in the repository).
+Static import/AST checks, when added, cover dependency enforcement only and
+are not a sandbox: reflective or obscured calls, arbitrary private object
+access, transitive behavior of public APIs, runtime SQL assembly, generated
+table handles, and engine-storage access still require semantic review and
+behavioral gates.
 
 ## Generated reference consumer boundaries
 

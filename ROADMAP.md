@@ -7,16 +7,14 @@ exercises it.
 
 - Triage `scripts/known-failures.txt`: each entry is a failing Bun test with a reason; fix the behaviour or the
   test and remove the line.
-- Bring the 191 files in `scripts/slow-tests.txt` (WASM package, `protoc`, owned PostgreSQL fixture, long
+- Bring the 199 files (181 entries) in `scripts/slow-tests.txt` (WASM package, `protoc`, owned PostgreSQL fixture, long
   conformance suites) into the nightly job and keep that job green.
 - Run the `umf-access` suites that need generated client packages, a pgserver profile, or the downstream `weft`
   package (see `python/umf_access/tests/conftest.py`).
-- Fix the Rust `rdf_parity` blank-node numbering case that is excluded from nextest.
 - Shorten the Bun shards below 15 minutes.
 
 ## Release and packaging
 
-- Tag `umf-v0.10.12` after the owner configures PyPI trusted publishers (see AGENTS.md).
 - Consider npm publication for `@umf/core` (today a release tarball) and crates.io for the Rust crates.
 - Drop the compiler digest from generated headers so documentation and Cargo edits stop changing generated files.
 
