@@ -607,13 +607,17 @@ pub fn read_typescript_json_value_wire(
     wire_json: &str,
     format: &str,
     control_dispatcher: Option<Function>,
+    catalog: Option<bool>,
 ) -> String {
+    let catalog = catalog.unwrap_or(false);
     if let Some(dispatcher) = control_dispatcher {
         let mut control = WasmControl { dispatcher };
         let mut hook = |amount| control.check(amount);
-        umf_core_wire::read_typescript_json_value_wire_with_control(wire_json, format, &mut hook)
+        umf_core_wire::read_typescript_json_value_wire_with_control(
+            wire_json, format, catalog, &mut hook,
+        )
     } else {
-        umf_core_wire::read_typescript_json_value_wire(wire_json, format)
+        umf_core_wire::read_typescript_json_value_wire(wire_json, format, catalog)
     }
 }
 

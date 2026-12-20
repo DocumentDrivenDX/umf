@@ -108,6 +108,7 @@ fn typescript_json_value_profile_is_opt_in_yaml_default_and_admits_format_strict
     let result = response(&read_typescript_json_value_wire(
         &source_wire("name: example\nitems:\n  - true\n"),
         "yaml",
+        false,
     ));
     assert_eq!(result["status"], "ok");
 
@@ -115,19 +116,43 @@ fn typescript_json_value_profile_is_opt_in_yaml_default_and_admits_format_strict
     let profile = response(&read_typescript_json_value_wire(
         &source_wire("x: &a 1\ny: *a\n"),
         "yaml",
+        false,
     ));
     assert_eq!(generic["code"], "YAML_ALIAS");
     assert_eq!(profile["code"], "ALIAS");
 
-    let invalid = response(&read_typescript_json_value_wire(&source_wire("{}"), "YAML"));
+    let invalid = response(&read_typescript_json_value_wire(&source_wire("{}"), "YAML", false));
     assert_eq!(invalid["status"], "error");
     assert_eq!(invalid["code"], "FORMAT");
 
     let syntax_precedence = response(&read_typescript_json_value_wire(
         &source_wire("{\"x\": 1, \"x\": 2,}"),
         "json",
+        false,
     ));
     assert_eq!(syntax_precedence["code"], "SYNTAX");
+}
+
+#[test]
+fn typescript_json_value_catalog_scope_raises_only_the_value_budget() {
+    // The outer array plus 100,001 nulls is 100,002 values: above the ordinary
+    // budget and within the explicit catalog budget.
+    let items = vec!["null"; 100_001].join(",");
+    let source = format!("[{items}]");
+    let ordinary = response(&read_typescript_json_value_wire(&source_wire(&source), "json", false));
+    assert_eq!(ordinary["status"], "error");
+    assert_eq!(ordinary["code"], "LIMIT");
+    let catalog = response(&read_typescript_json_value_wire(&source_wire(&source), "json", true));
+    assert_eq!(catalog["status"], "ok");
+
+    // The catalog scope stays finite and keeps the ordinary depth bound.
+    let deep = format!("{}0{}", "[".repeat(130), "]".repeat(130));
+    let refused = response(&read_typescript_json_value_wire(&source_wire(&deep), "json", true));
+    assert_eq!(refused["status"], "error");
+    assert_eq!(refused["code"], "LIMIT");
+
+    let invalid = response(&read_typescript_json_value_wire(&source_wire("{"), "json", true));
+    assert_eq!(invalid["status"], "error");
 }
 
 #[test]
@@ -135,6 +160,7 @@ fn typescript_yaml_diagnostics_keep_exact_source_spans_on_wire() {
     let duplicate = response(&read_typescript_json_value_wire(
         &source_wire("x: 1\nx: 2\n"),
         "yaml",
+        false,
     ));
     assert_eq!(duplicate["status"], "error");
     assert_eq!(duplicate["code"], "SYNTAX");
@@ -147,6 +173,7 @@ fn typescript_yaml_diagnostics_keep_exact_source_spans_on_wire() {
     let documents = response(&read_typescript_json_value_wire(
         &source_wire("---\nx: 1\n---\ny: 2\n"),
         "yaml",
+        false,
     ));
     assert_eq!(documents["status"], "error");
     assert_eq!(documents["code"], "SYNTAX");
@@ -165,6 +192,7 @@ fn host_control_can_deny_yaml_diagnostic_work() {
     let completed = response(&read_typescript_json_value_wire_with_control(
         &wire,
         "yaml",
+        false,
         &mut |_| {
             completed_calls += 1;
             Ok(())
@@ -178,6 +206,7 @@ fn host_control_can_deny_yaml_diagnostic_work() {
     let denied = response(&read_typescript_json_value_wire_with_control(
         &wire,
         "yaml",
+        false,
         &mut |amount| {
             denied_calls += 1;
             if denied_calls == completed_calls {
@@ -204,6 +233,7 @@ fn typescript_json_value_profile_honors_host_control() {
     let result = response(&read_typescript_json_value_wire_with_control(
         &source_wire("name: example\n"),
         "yaml",
+        false,
         &mut |amount| {
             calls += 1;
             assert!(amount > 0);

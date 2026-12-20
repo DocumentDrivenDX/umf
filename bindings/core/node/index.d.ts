@@ -269,7 +269,7 @@ export interface UmfCoreEngine {
   writeDocument(document: unknown, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[]): string;
   readValue(source: string, format?: 'json' | 'yaml'): unknown;
   writeValue(value: unknown, format?: 'json' | 'yaml'): string;
-  readJsonValue(source: string, format?: 'json' | 'yaml'): unknown;
+  readJsonValue(source: string, format?: 'json' | 'yaml', catalog?: boolean): unknown;
   writeJsonValue(value: unknown, format?: 'json' | 'yaml'): string;
 }
 export interface UmfCoreValidation { valid: boolean; complete: boolean; diagnostics: {code: string; path: string; message: string; severity: 'error' | 'warning'}[] }

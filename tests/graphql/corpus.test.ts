@@ -6,6 +6,8 @@ import {importGraphqlSchema,exportGraphqlSchema,inspectGraphql,getGraphqlAst,rea
 import manifest from '../../fixtures/graphql/upstream/manifest.json';
 import corpus from '../../fixtures/graphql/parser-cases.json';
 
+// The pinned schema's exact JSON/YAML round trip costs roughly a minute under a debug addon;
+// the allowance matches the runner's documented per-test default so direct runs behave too.
 test('US-009-AC7: pinned upstream full schema survives JSON/YAML and all declarations',async()=>{
  for(const entry of manifest.files){const bytes=await Bun.file('fixtures/graphql/upstream/'+entry.path).arrayBuffer();expect(createHash('sha256').update(new Uint8Array(bytes)).digest('hex')).toBe(entry.sha256);}
  const source=await Bun.file('fixtures/graphql/upstream/benchmark/github-schema.graphql').text();
@@ -19,7 +21,7 @@ test('US-009-AC7: pinned upstream full schema survives JSON/YAML and all declara
  await Bun.write('fixtures/graphql/github-round-trip.graphql',exportGraphqlSchema(doc));
  const report={commit:manifest.commit,definitions:getGraphqlAst(doc).definitions.length,diagnostics:inspectGraphql(doc).diagnostics,sourceBytes:Buffer.byteLength(source),exactSource:true};
  await Bun.write('fixtures/graphql/schema-corpus-results.json',JSON.stringify(report,null,2)+'\n');
-},20000);
+},120000);
 // The 48-case corpus performs full and fragment round trips; use the full-schema corpus budget.
 test('US-009-AC8: upstream grammar positives, negatives and incomplete schemas stay distinguished',async()=>{
  const rows=[];

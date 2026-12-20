@@ -836,16 +836,20 @@ pub fn read_value_wire_with_control(
 
 /// Read the TypeScript `readJsonValue` profile through an explicit opt-in
 /// operation. Generic `readValueWire` keeps its Rust YAML/JSON semantics.
-pub fn read_typescript_json_value_wire(wire_json: &str, format: &str) -> String {
-    run_typescript_json_value_wire(wire_json, format, None)
+/// `catalog` selects the explicitly larger finite value budget that mirrors
+/// the host `withCatalogResourceProfile` scope; every other limit stays as
+/// ordinary.
+pub fn read_typescript_json_value_wire(wire_json: &str, format: &str, catalog: bool) -> String {
+    run_typescript_json_value_wire(wire_json, format, catalog, None)
 }
 
 pub fn read_typescript_json_value_wire_with_control(
     wire_json: &str,
     format: &str,
+    catalog: bool,
     control: &mut dyn FnMut(usize) -> Result<(), EngineError>,
 ) -> String {
-    run_typescript_json_value_wire(wire_json, format, Some(control))
+    run_typescript_json_value_wire(wire_json, format, catalog, Some(control))
 }
 
 pub fn write_typescript_json_value_wire(wire_json: &str, format: &str) -> String {
@@ -863,6 +867,7 @@ pub fn write_typescript_json_value_wire_with_control(
 fn run_typescript_json_value_wire(
     wire_json: &str,
     format: &str,
+    catalog: bool,
     control: Option<&mut dyn FnMut(usize) -> Result<(), EngineError>>,
 ) -> String {
     let result = (|| {
@@ -871,7 +876,7 @@ fn run_typescript_json_value_wire(
             "yaml" => Some(Format::Yaml),
             _ => return Err(fail("FORMAT", "Format must be json or yaml")),
         };
-        let ctx = Context::ordinary();
+        let ctx = if catalog { Context::catalog() } else { Context::ordinary() };
         let mut ctx = if let Some(control) = control {
             ctx.with_host_control(control)
         } else {

@@ -171,16 +171,24 @@ fn value(node: &apollo_compiler::Node<g::Value>, source: &str) -> Result<Value, 
     })
 }
 
+/// Optional GraphQL lists are omitted when empty so the retained AST stays
+/// compact; readers treat absence and emptiness identically for these keys.
+const OPTIONAL_LIST_KEYS: &[&str] = &["directives", "interfaces", "arguments"];
 fn strip_nulls(v: Value) -> Value {
     match v {
         Value::Object(m) => Value::Object(
             m.into_iter()
                 .filter_map(|(k, v)| {
                     if v.is_null() {
-                        None
-                    } else {
-                        Some((k, strip_nulls(v)))
+                        return None;
                     }
+                    let v = strip_nulls(v);
+                    if OPTIONAL_LIST_KEYS.contains(&k.as_str())
+                        && v.as_array().is_some_and(Vec::is_empty)
+                    {
+                        return None;
+                    }
+                    Some((k, v))
                 })
                 .collect(),
         ),
@@ -211,6 +219,13 @@ fn arr<'a>(v: &'a Value, k: &str) -> Result<&'a [Value], String> {
         .and_then(Value::as_array)
         .map(Vec::as_slice)
         .ok_or_else(|| format!("{k} must be an array"))
+}
+/// Optional list reader: an omitted key means the same empty list.
+fn opt_arr<'a>(v: &'a Value, k: &str) -> Result<&'a [Value], String> {
+    match get(v, k) {
+        None => Ok(&[]),
+        Some(_) => arr(v, k),
+    }
 }
 fn sval(v: &Value) -> Result<&str, String> {
     v.as_str().ok_or_else(|| "expected string".to_owned())
@@ -337,7 +352,7 @@ fn input_def(v: &Value) -> Result<String, String> {
     ))
 }
 fn field_def(v: &Value) -> Result<String, String> {
-    let args = arr(v, "arguments")?;
+    let args = opt_arr(v, "arguments")?;
     let args = if args.is_empty() {
         String::new()
     } else {
@@ -412,7 +427,7 @@ fn print_definition(v: &Value) -> Result<String, String> {
             } else {
                 "interface"
             };
-            let ifaces = arr(v, "interfaces")?
+            let ifaces = opt_arr(v, "interfaces")?
                 .iter()
                 .map(|x| x.get("name").ok_or_else(|| "interface name".to_owned()).and_then(nm))
                 .collect::<Result<Vec<_>, _>>()?;
@@ -486,7 +501,7 @@ fn print_definition(v: &Value) -> Result<String, String> {
             format!("{desc}{}", block(prefix, &name, &dirs, fields))
         }
         "DirectiveDefinition" => {
-            let args = arr(v, "arguments")?
+            let args = opt_arr(v, "arguments")?
                 .iter()
                 .map(input_def)
                 .collect::<Result<Vec<_>, _>>()?;

@@ -414,12 +414,12 @@ function runRawValue(nativeFunction, input, format, controls) {
   return fromWire(JSON.parse(response.wire));
 }
 
-function runRawJsonValue(nativeFunction, input, format, controls, encodeOptions) {
+function runRawJsonValue(nativeFunction, input, format, controls, encodeOptions, catalog) {
   const bridge = hasControls(controls) ? createControlBridge(controls) : undefined;
   const hostWork = admissionWork(bridge);
-  const admitted = copyTypescriptJsonHostValue(input, hostWork);
+  const admitted = copyTypescriptJsonHostValue(input, hostWork, catalog ? 1_000_000 : undefined);
   const wire = encodeWire(admitted, {...encodeOptions, work: hostWork});
-  const response = JSON.parse(nativeFunction(wire, format, bridge));
+  const response = JSON.parse(catalog === undefined ? nativeFunction(wire, format, bridge) : nativeFunction(wire, format, bridge, catalog));
   const failure = resultError(response);
   if (failure) {
     if (['RESOURCE_LIMIT', 'CANCELLED', 'METER_FAILURE', 'CANCELLATION_CHECK_FAILURE', 'CLOCK_CAPABILITY_REQUIRED', 'DEADLINE'].includes(failure.code)) {
@@ -431,12 +431,14 @@ function runRawJsonValue(nativeFunction, input, format, controls, encodeOptions)
 }
 
 // Match src/model/json.ts copyJson admission before converting host values to wire.
-function copyTypescriptJsonHostValue(input, work) {
+// The explicit catalog opt-in raises only the finite value budget; depth and
+// every other bound stay at their ordinary values.
+function copyTypescriptJsonHostValue(input, work, maxValues) {
   const active = new Set();
   let values = 0;
   function visit(value, path, depth) {
     work?.(1);
-    if (++values > 100_000 || depth > 128) throw new JsonSchemaUmfError('LIMIT', 'JSON structural limit exceeded', path);
+    if (++values > (maxValues ?? 100_000) || depth > 128) throw new JsonSchemaUmfError('LIMIT', 'JSON structural limit exceeded', path);
     if (value === null || typeof value === 'string' || typeof value === 'boolean') {
       if (typeof value === 'string') work?.(value.length);
       return value;
@@ -1874,9 +1876,9 @@ function createEngineInternal(resources, options, withModel, withSchemaPropertie
     writeDocument(document, format = 'json', registry = []) { return invoke('write', {document, format}, registry).source; },
     readValue(source, format = 'json') { return runRawValue(addon.readValueWire, source, format, controls); },
     writeValue(value, format = 'json') { return runRawValue(addon.writeValueWire, value, format, controls); },
-    readJsonValue(source, format = 'yaml') {
+    readJsonValue(source, format = 'yaml', catalog = false) {
       if (typeof addon.readTypescriptJsonValueWire !== 'function') throw new UmfCoreError('RUST_BINDING_MISSING', 'The TypeScript JSON-value profile binding is unavailable');
-      return runRawJsonValue(addon.readTypescriptJsonValueWire, source, format === 'json' ? 'json' : 'yaml', controls);
+      return runRawJsonValue(addon.readTypescriptJsonValueWire, source, format === 'json' ? 'json' : 'yaml', controls, undefined, Boolean(catalog));
     },
     writeJsonValue(value, format = 'yaml') {
       if (typeof addon.writeTypescriptJsonValueWire !== 'function') throw new UmfCoreError('RUST_BINDING_MISSING', 'The TypeScript JSON-value profile binding is unavailable');

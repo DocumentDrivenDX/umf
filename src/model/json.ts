@@ -5,6 +5,8 @@ export const LIMITS = { maxDepth: 128, maxValues: 100_000, maxTextLength: 4_000_
 // Synchronous, isolated invocation scope. Ordinary callers keep the bootstrap bound.
 let catalogDepth=0;
 export function jsonValueLimit():number{return catalogDepth?1_000_000:LIMITS.maxValues;}
+/** True while an explicit catalog interpretation scope is active on this call stack. */
+export function inCatalogResourceScope():boolean{return catalogDepth>0;}
 /** Run a synchronous catalog interpretation with its explicitly larger finite value budget. */
 export function withCatalogResourceProfile<T>(work:()=>T):T {
  catalogDepth++;

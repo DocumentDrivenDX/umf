@@ -456,16 +456,18 @@ pub fn read_typescript_json_value_wire(
     wire_json: String,
     format: String,
     control_dispatcher: Option<JsFunction>,
+    catalog: Option<bool>,
 ) -> NapiResult<String> {
+    let catalog = catalog.unwrap_or(false);
     if let Some(dispatcher) = control_dispatcher {
         let mut control = NodeControl { env, dispatcher };
         let mut hook = |amount| control.check(amount);
         Ok(umf_core_wire::read_typescript_json_value_wire_with_control(
-            &wire_json, &format, &mut hook,
+            &wire_json, &format, catalog, &mut hook,
         ))
     } else {
         Ok(umf_core_wire::read_typescript_json_value_wire(
-            &wire_json, &format,
+            &wire_json, &format, catalog,
         ))
     }
 }

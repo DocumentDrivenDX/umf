@@ -8,7 +8,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Query root type must be provided.",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Query root type must be provided.\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\n"
     },
     {
       "line": 114,
@@ -17,7 +17,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Query root type must be provided.",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Query root type must be provided.\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\n"
     },
     {
       "line": 130,
@@ -26,7 +26,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Query root type must be provided.",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Query root type must be provided.\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\n"
     },
     {
       "line": 149,
@@ -35,7 +35,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Unknown type \"Foo\".",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Unknown type \\\"Foo\\\".\"}]"
+      "umfError": "UmfError: Error: cannot find type `Foo` in this document\n   ╭─[ umf.graphql:4:16 ]\n   │\n 4 │         query: Foo\n   │                ─┬─  \n   │                 ╰─── not found in this scope\n───╯\n"
     },
     {
       "line": 165,
@@ -44,7 +44,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Unexpected Int \"1\".\n\nGraphQL request:1:15\n1 | \"Description\" 1\n  |               ^",
-      "umfError": "Syntax Error: Unexpected Int \"1\".\n\nGraphQL request:1:15\n1 | \"Description\" 1\n  |               ^"
+      "umfError": "UmfError: Error: syntax error: expected definition\n   ╭─[ umf.graphql:1:1 ]\n   │\n 1 │ \"Description\" 1\n   │ ──────┬──────  \n   │       ╰──────── expected definition\n───╯\nError: syntax error: expected a StringValue, Name or OperationDefinition\n   ╭─[ umf.graphql:1:15 ]\n   │\n 1 │ \"Description\" 1\n   │               ┬  \n   │               ╰── expected a StringValue, Name or OperationDefinition\n───╯\n"
     },
     {
       "line": 172,
@@ -53,7 +53,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Cannot extend type \"Hello\" because it is not defined.",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Cannot extend type \\\"Hello\\\" because it is not defined.\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: type extension for undefined type `Hello`\n   ╭─[ umf.graphql:2:19 ]\n   │\n 2 │       extend type Hello {\n   │                   ──┬──  \n   │                     ╰──── extension here\n───╯\n"
     },
     {
       "line": 201,
@@ -62,7 +62,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Cannot extend type \"Hello\" because it is not defined.\n\nUnknown type \"Greeting\".",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Cannot extend type \\\"Hello\\\" because it is not defined.\\n\\nUnknown type \\\"Greeting\\\".\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: type extension for undefined type `Hello`\n   ╭─[ umf.graphql:1:13 ]\n   │\n 1 │ extend type Hello implements Greeting\n   │             ──┬──  \n   │               ╰──── extension here\n───╯\n"
     },
     {
       "line": 220,
@@ -71,7 +71,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Cannot extend type \"Hello\" because it is not defined.\n\nUnknown type \"Greeting\".",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Cannot extend type \\\"Hello\\\" because it is not defined.\\n\\nUnknown type \\\"Greeting\\\".\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: type extension for undefined type `Hello`\n   ╭─[ umf.graphql:1:18 ]\n   │\n 1 │ extend interface Hello implements Greeting\n   │                  ──┬──  \n   │                    ╰──── extension here\n───╯\n"
     },
     {
       "line": 238,
@@ -80,7 +80,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Cannot extend type \"Hello\" because it is not defined.\n\nUnknown type \"Greeting\".\n\nCannot extend type \"Hello\" because it is not defined.\n\nUnknown type \"SecondGreeting\".",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Cannot extend type \\\"Hello\\\" because it is not defined.\\n\\nUnknown type \\\"Greeting\\\".\\n\\nCannot extend type \\\"Hello\\\" because it is not defined.\\n\\nUnknown type \\\"SecondGreeting\\\".\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: type extension for undefined type `Hello`\n   ╭─[ umf.graphql:2:19 ]\n   │\n 2 │       extend type Hello implements Greeting\n   │                   ──┬──  \n   │                     ╰──── extension here\n───╯\nError: type extension for undefined type `Hello`\n   ╭─[ umf.graphql:4:19 ]\n   │\n 4 │       extend type Hello implements SecondGreeting\n   │                   ──┬──  \n   │                     ╰──── extension here\n───╯\n"
     },
     {
       "line": 269,
@@ -89,7 +89,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Unexpected <EOF>.\n\nGraphQL request:1:20\n1 | extend scalar Hello\n  |                    ^",
-      "umfError": "Syntax Error: Unexpected <EOF>.\n\nGraphQL request:1:20\n1 | extend scalar Hello\n  |                    ^"
+      "umfError": "UmfError: Error: syntax error: expected Directives\n   ╭─[ umf.graphql:1:20 ]\n   │\n 1 │ extend scalar Hello\n   │                    │ \n   │                    ╰─ expected Directives\n───╯\n"
     },
     {
       "line": 274,
@@ -98,7 +98,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Unexpected <EOF>.\n\nGraphQL request:1:18\n1 | extend type Hello\n  |                  ^",
-      "umfError": "Syntax Error: Unexpected <EOF>.\n\nGraphQL request:1:18\n1 | extend type Hello\n  |                  ^"
+      "umfError": "UmfError: Error: syntax error: expected an Implements Interface, Directives or a Fields Definition\n   ╭─[ umf.graphql:1:18 ]\n   │\n 1 │ extend type Hello\n   │                  │ \n   │                  ╰─ expected an Implements Interface, Directives or a Fields Definition\n───╯\n"
     },
     {
       "line": 279,
@@ -107,7 +107,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Unexpected <EOF>.\n\nGraphQL request:1:23\n1 | extend interface Hello\n  |                       ^",
-      "umfError": "Syntax Error: Unexpected <EOF>.\n\nGraphQL request:1:23\n1 | extend interface Hello\n  |                       ^"
+      "umfError": "UmfError: Error: syntax error: exptected an Implements Interfaces, Directives, or a Fields Definition\n   ╭─[ umf.graphql:1:23 ]\n   │\n 1 │ extend interface Hello\n   │                       │ \n   │                       ╰─ exptected an Implements Interfaces, Directives, or a Fields Definition\n───╯\n"
     },
     {
       "line": 284,
@@ -116,7 +116,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Unexpected <EOF>.\n\nGraphQL request:1:19\n1 | extend union Hello\n  |                   ^",
-      "umfError": "Syntax Error: Unexpected <EOF>.\n\nGraphQL request:1:19\n1 | extend union Hello\n  |                   ^"
+      "umfError": "UmfError: Error: syntax error: expected Directives or Union Member Types\n   ╭─[ umf.graphql:1:19 ]\n   │\n 1 │ extend union Hello\n   │                   │ \n   │                   ╰─ expected Directives or Union Member Types\n───╯\n"
     },
     {
       "line": 289,
@@ -125,7 +125,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Unexpected <EOF>.\n\nGraphQL request:1:18\n1 | extend enum Hello\n  |                  ^",
-      "umfError": "Syntax Error: Unexpected <EOF>.\n\nGraphQL request:1:18\n1 | extend enum Hello\n  |                  ^"
+      "umfError": "UmfError: Error: syntax error: expected Directive or Enum Values Definition\n   ╭─[ umf.graphql:1:18 ]\n   │\n 1 │ extend enum Hello\n   │                  │ \n   │                  ╰─ expected Directive or Enum Values Definition\n───╯\n"
     },
     {
       "line": 294,
@@ -134,7 +134,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Unexpected <EOF>.\n\nGraphQL request:1:19\n1 | extend input Hello\n  |                   ^",
-      "umfError": "Syntax Error: Unexpected <EOF>.\n\nGraphQL request:1:19\n1 | extend input Hello\n  |                   ^"
+      "umfError": "UmfError: Error: syntax error: expected Directives or an Input Fields Definition\n   ╭─[ umf.graphql:1:19 ]\n   │\n 1 │ extend input Hello\n   │                   │ \n   │                   ╰─ expected Directives or an Input Fields Definition\n───╯\n"
     },
     {
       "line": 301,
@@ -143,7 +143,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Cannot extend type \"Hello\" because it is not defined.\n\nUnknown type \"Greeting\".\n\nCannot extend type \"Hello\" because it is not defined.\n\nUnknown type \"SecondGreeting\".",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Cannot extend type \\\"Hello\\\" because it is not defined.\\n\\nUnknown type \\\"Greeting\\\".\\n\\nCannot extend type \\\"Hello\\\" because it is not defined.\\n\\nUnknown type \\\"SecondGreeting\\\".\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: type extension for undefined type `Hello`\n   ╭─[ umf.graphql:2:24 ]\n   │\n 2 │       extend interface Hello implements Greeting\n   │                        ──┬──  \n   │                          ╰──── extension here\n───╯\nError: type extension for undefined type `Hello`\n   ╭─[ umf.graphql:4:24 ]\n   │\n 4 │       extend interface Hello implements SecondGreeting\n   │                        ──┬──  \n   │                          ╰──── extension here\n───╯\n"
     },
     {
       "line": 331,
@@ -152,7 +152,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Unexpected description, only GraphQL definitions support descriptions.\n\nGraphQL request:2:7\n1 |\n2 |       \"Description\"\n  |       ^\n3 |       extend type Hello {",
-      "umfError": "Syntax Error: Unexpected description, only GraphQL definitions support descriptions.\n\nGraphQL request:2:7\n1 |\n2 |       \"Description\"\n  |       ^\n3 |       extend type Hello {"
+      "umfError": "UmfError: Error: syntax error: Invalid Type System Extension. This extension cannot be applied.\n   ╭─[ umf.graphql:2:7 ]\n   │\n 2 │       \"Description\"\n   │       ──────┬──────  \n   │             ╰──────── Invalid Type System Extension. This extension cannot be applied.\n───╯\n"
     },
     {
       "line": 342,
@@ -161,7 +161,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Unexpected String \"Description\".\n\nGraphQL request:2:14\n1 |\n2 |       extend \"Description\" type Hello {\n  |              ^\n3 |         world: String",
-      "umfError": "Syntax Error: Unexpected String \"Description\".\n\nGraphQL request:2:14\n1 |\n2 |       extend \"Description\" type Hello {\n  |              ^\n3 |         world: String"
+      "umfError": "UmfError: Error: syntax error: Invalid Type System Extension. This extension cannot be applied.\n   ╭─[ umf.graphql:2:7 ]\n   │\n 2 │       extend \"Description\" type Hello {\n   │       ───┬──  \n   │          ╰──── Invalid Type System Extension. This extension cannot be applied.\n───╯\n"
     },
     {
       "line": 353,
@@ -170,7 +170,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Unexpected description, only GraphQL definitions support descriptions.\n\nGraphQL request:2:7\n1 |\n2 |       \"Description\"\n  |       ^\n3 |       extend interface Hello {",
-      "umfError": "Syntax Error: Unexpected description, only GraphQL definitions support descriptions.\n\nGraphQL request:2:7\n1 |\n2 |       \"Description\"\n  |       ^\n3 |       extend interface Hello {"
+      "umfError": "UmfError: Error: syntax error: Invalid Type System Extension. This extension cannot be applied.\n   ╭─[ umf.graphql:2:7 ]\n   │\n 2 │       \"Description\"\n   │       ──────┬──────  \n   │             ╰──────── Invalid Type System Extension. This extension cannot be applied.\n───╯\n"
     },
     {
       "line": 364,
@@ -179,7 +179,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Unexpected String \"Description\".\n\nGraphQL request:2:14\n1 |\n2 |       extend \"Description\" interface Hello {\n  |              ^\n3 |         world: String",
-      "umfError": "Syntax Error: Unexpected String \"Description\".\n\nGraphQL request:2:14\n1 |\n2 |       extend \"Description\" interface Hello {\n  |              ^\n3 |         world: String"
+      "umfError": "UmfError: Error: syntax error: Invalid Type System Extension. This extension cannot be applied.\n   ╭─[ umf.graphql:2:7 ]\n   │\n 2 │       extend \"Description\" interface Hello {\n   │       ───┬──  \n   │          ╰──── Invalid Type System Extension. This extension cannot be applied.\n───╯\n"
     },
     {
       "line": 426,
@@ -188,7 +188,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Unexpected <EOF>.\n\nGraphQL request:1:14\n1 | extend schema\n  |              ^",
-      "umfError": "Syntax Error: Unexpected <EOF>.\n\nGraphQL request:1:14\n1 | extend schema\n  |              ^"
+      "umfError": "UmfError: Error: syntax error: expected directives or Root Operation Type Definition\n   ╭─[ umf.graphql:1:14 ]\n   │\n 1 │ extend schema\n   │              │ \n   │              ╰─ expected directives or Root Operation Type Definition\n───╯\n"
     },
     {
       "line": 433,
@@ -197,7 +197,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Unexpected Name \"unknown\".\n\nGraphQL request:1:17\n1 | extend schema { unknown: SomeType }\n  |                 ^",
-      "umfError": "Syntax Error: Unexpected Name \"unknown\".\n\nGraphQL request:1:17\n1 | extend schema { unknown: SomeType }\n  |                 ^"
+      "umfError": "UmfError: Error: syntax error: expected either a 'mutation', a 'query', or a 'subscription'\n   ╭─[ umf.graphql:1:17 ]\n   │\n 1 │ extend schema { unknown: SomeType }\n   │                 ───┬───  \n   │                    ╰───── expected either a 'mutation', a 'query', or a 'subscription'\n───╯\n"
     },
     {
       "line": 440,
@@ -206,7 +206,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Query root type must be provided.",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Query root type must be provided.\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\n"
     },
     {
       "line": 474,
@@ -215,7 +215,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Unknown type \"World\".",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Unknown type \\\"World\\\".\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: cannot find type `World` in this document\n   ╭─[ umf.graphql:1:28 ]\n   │\n 1 │ interface Hello implements World { field: String }\n   │                            ──┬──  \n   │                              ╰──── not found in this scope\n───╯\n"
     },
     {
       "line": 499,
@@ -224,7 +224,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Unknown type \"World\".",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Unknown type \\\"World\\\".\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: cannot find type `World` in this document\n   ╭─[ umf.graphql:1:23 ]\n   │\n 1 │ type Hello implements World { field: String }\n   │                       ──┬──  \n   │                         ╰──── not found in this scope\n───╯\n"
     },
     {
       "line": 525,
@@ -233,7 +233,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Unknown type \"Wo\".\n\nUnknown type \"rld\". Did you mean \"ID\"?",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Unknown type \\\"Wo\\\".\\n\\nUnknown type \\\"rld\\\". Did you mean \\\"ID\\\"?\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: cannot find type `Wo` in this document\n   ╭─[ umf.graphql:1:23 ]\n   │\n 1 │ type Hello implements Wo & rld { field: String }\n   │                       ─┬  \n   │                        ╰── not found in this scope\n───╯\nError: cannot find type `rld` in this document\n   ╭─[ umf.graphql:1:28 ]\n   │\n 1 │ type Hello implements Wo & rld { field: String }\n   │                            ─┬─  \n   │                             ╰─── not found in this scope\n───╯\n"
     },
     {
       "line": 554,
@@ -242,7 +242,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Unknown type \"Wo\".\n\nUnknown type \"rld\". Did you mean \"ID\"?",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Unknown type \\\"Wo\\\".\\n\\nUnknown type \\\"rld\\\". Did you mean \\\"ID\\\"?\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: cannot find type `Wo` in this document\n   ╭─[ umf.graphql:1:28 ]\n   │\n 1 │ interface Hello implements Wo & rld { field: String }\n   │                            ─┬  \n   │                             ╰── not found in this scope\n───╯\nError: cannot find type `rld` in this document\n   ╭─[ umf.graphql:1:33 ]\n   │\n 1 │ interface Hello implements Wo & rld { field: String }\n   │                                 ─┬─  \n   │                                  ╰─── not found in this scope\n───╯\n"
     },
     {
       "line": 582,
@@ -251,7 +251,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Unknown type \"Wo\".\n\nUnknown type \"rld\". Did you mean \"ID\"?",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Unknown type \\\"Wo\\\".\\n\\nUnknown type \\\"rld\\\". Did you mean \\\"ID\\\"?\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: cannot find type `Wo` in this document\n   ╭─[ umf.graphql:1:25 ]\n   │\n 1 │ type Hello implements & Wo & rld { field: String }\n   │                         ─┬  \n   │                          ╰── not found in this scope\n───╯\nError: cannot find type `rld` in this document\n   ╭─[ umf.graphql:1:30 ]\n   │\n 1 │ type Hello implements & Wo & rld { field: String }\n   │                              ─┬─  \n   │                               ╰─── not found in this scope\n───╯\n"
     },
     {
       "line": 611,
@@ -260,7 +260,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Unknown type \"Wo\".\n\nUnknown type \"rld\". Did you mean \"ID\"?",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Unknown type \\\"Wo\\\".\\n\\nUnknown type \\\"rld\\\". Did you mean \\\"ID\\\"?\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: cannot find type `Wo` in this document\n   ╭─[ umf.graphql:1:30 ]\n   │\n 1 │ interface Hello implements & Wo & rld { field: String }\n   │                              ─┬  \n   │                               ╰── not found in this scope\n───╯\nError: cannot find type `rld` in this document\n   ╭─[ umf.graphql:1:35 ]\n   │\n 1 │ interface Hello implements & Wo & rld { field: String }\n   │                                   ─┬─  \n   │                                    ╰─── not found in this scope\n───╯\n"
     },
     {
       "line": 641,
@@ -269,7 +269,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Query root type must be provided.",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Query root type must be provided.\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\n"
     },
     {
       "line": 660,
@@ -278,7 +278,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Query root type must be provided.",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Query root type must be provided.\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\n"
     },
     {
       "line": 682,
@@ -287,7 +287,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Query root type must be provided.",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Query root type must be provided.\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\n"
     },
     {
       "line": 712,
@@ -296,7 +296,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Query root type must be provided.",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Query root type must be provided.\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\n"
     },
     {
       "line": 750,
@@ -305,7 +305,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Query root type must be provided.",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Query root type must be provided.\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\n"
     },
     {
       "line": 792,
@@ -314,7 +314,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Query root type must be provided.",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Query root type must be provided.\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\n"
     },
     {
       "line": 834,
@@ -323,7 +323,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Query root type must be provided.",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Query root type must be provided.\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\n"
     },
     {
       "line": 878,
@@ -332,7 +332,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Unknown type \"World\".",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Unknown type \\\"World\\\".\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: cannot find type `World` in this document\n   ╭─[ umf.graphql:1:15 ]\n   │\n 1 │ union Hello = World\n   │               ──┬──  \n   │                 ╰──── not found in this scope\n───╯\n"
     },
     {
       "line": 897,
@@ -341,7 +341,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Unknown type \"Wo\".\n\nUnknown type \"Rld\". Did you mean \"ID\"?",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Unknown type \\\"Wo\\\".\\n\\nUnknown type \\\"Rld\\\". Did you mean \\\"ID\\\"?\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: cannot find type `Wo` in this document\n   ╭─[ umf.graphql:1:15 ]\n   │\n 1 │ union Hello = Wo | Rld\n   │               ─┬  \n   │                ╰── not found in this scope\n───╯\nError: cannot find type `Rld` in this document\n   ╭─[ umf.graphql:1:20 ]\n   │\n 1 │ union Hello = Wo | Rld\n   │                    ─┬─  \n   │                     ╰─── not found in this scope\n───╯\n"
     },
     {
       "line": 919,
@@ -350,7 +350,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Unknown type \"Wo\".\n\nUnknown type \"Rld\". Did you mean \"ID\"?",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Unknown type \\\"Wo\\\".\\n\\nUnknown type \\\"Rld\\\". Did you mean \\\"ID\\\"?\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: cannot find type `Wo` in this document\n   ╭─[ umf.graphql:1:17 ]\n   │\n 1 │ union Hello = | Wo | Rld\n   │                 ─┬  \n   │                  ╰── not found in this scope\n───╯\nError: cannot find type `Rld` in this document\n   ╭─[ umf.graphql:1:22 ]\n   │\n 1 │ union Hello = | Wo | Rld\n   │                      ─┬─  \n   │                       ╰─── not found in this scope\n───╯\n"
     },
     {
       "line": 941,
@@ -359,7 +359,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Expected Name, found <EOF>.\n\nGraphQL request:1:16\n1 | union Hello = |\n  |                ^",
-      "umfError": "Syntax Error: Expected Name, found <EOF>.\n\nGraphQL request:1:16\n1 | union Hello = |\n  |                ^"
+      "umfError": "UmfError: Error: syntax error: expected Union Member Type\n   ╭─[ umf.graphql:1:16 ]\n   │\n 1 │ union Hello = |\n   │                │ \n   │                ╰─ expected Union Member Type\n───╯\n"
     },
     {
       "line": 948,
@@ -368,7 +368,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Expected Name, found \"|\".\n\nGraphQL request:1:16\n1 | union Hello = || Wo | Rld\n  |                ^",
-      "umfError": "Syntax Error: Expected Name, found \"|\".\n\nGraphQL request:1:16\n1 | union Hello = || Wo | Rld\n  |                ^"
+      "umfError": "UmfError: Error: syntax error: expected Union Member Type\n   ╭─[ umf.graphql:1:16 ]\n   │\n 1 │ union Hello = || Wo | Rld\n   │                ┬  \n   │                ╰── expected Union Member Type\n───╯\n"
     },
     {
       "line": 955,
@@ -377,7 +377,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Expected Name, found \"|\".\n\nGraphQL request:1:19\n1 | union Hello = Wo || Rld\n  |                   ^",
-      "umfError": "Syntax Error: Expected Name, found \"|\".\n\nGraphQL request:1:19\n1 | union Hello = Wo || Rld\n  |                   ^"
+      "umfError": "UmfError: Error: syntax error: expected Union Member Type\n   ╭─[ umf.graphql:1:19 ]\n   │\n 1 │ union Hello = Wo || Rld\n   │                   ┬  \n   │                   ╰── expected Union Member Type\n───╯\n"
     },
     {
       "line": 962,
@@ -386,7 +386,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Expected Name, found <EOF>.\n\nGraphQL request:1:27\n1 | union Hello = | Wo | Rld |\n  |                           ^",
-      "umfError": "Syntax Error: Expected Name, found <EOF>.\n\nGraphQL request:1:27\n1 | union Hello = | Wo | Rld |\n  |                           ^"
+      "umfError": "UmfError: Error: syntax error: expected Union Member Type\n   ╭─[ umf.graphql:1:27 ]\n   │\n 1 │ union Hello = | Wo | Rld |\n   │                           │ \n   │                           ╰─ expected Union Member Type\n───╯\n"
     },
     {
       "line": 969,
@@ -395,7 +395,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Query root type must be provided.",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCALAR\",\"path\":\"/ast/definitions/0\",\"message\":\"Custom scalar coercion/serialization is external to SDL\",\"severity\":\"warning\"},{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Query root type must be provided.\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\n"
     },
     {
       "line": 987,
@@ -404,7 +404,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Query root type must be provided.",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Query root type must be provided.\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\n"
     },
     {
       "line": 1016,
@@ -413,7 +413,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Expected \":\", found \"(\".\n\nGraphQL request:3:14\n2 |       input Hello {\n3 |         world(foo: Int): String\n  |              ^\n4 |       }",
-      "umfError": "Syntax Error: Expected \":\", found \"(\".\n\nGraphQL request:3:14\n2 |       input Hello {\n3 |         world(foo: Int): String\n  |              ^\n4 |       }"
+      "umfError": "UmfError: Error: syntax error: expected a Name\n   ╭─[ umf.graphql:3:14 ]\n   │\n 3 │         world(foo: Int): String\n   │              ┬  \n   │              ╰── expected a Name\n───╯\nError: syntax error: expected R_CURLY, got (\n   ╭─[ umf.graphql:3:14 ]\n   │\n 3 │         world(foo: Int): String\n   │              ┬  \n   │              ╰── expected R_CURLY, got (\n───╯\nError: syntax error: expected a StringValue, Name or OperationDefinition\n   ╭─[ umf.graphql:3:14 ]\n   │\n 3 │         world(foo: Int): String\n   │              ┬  \n   │              ╰── expected a StringValue, Name or OperationDefinition\n───╯\nError: syntax error: expected definition\n   ╭─[ umf.graphql:3:15 ]\n   │\n 3 │         world(foo: Int): String\n   │               ─┬─  \n   │                ╰─── expected definition\n───╯\nError: syntax error: expected a StringValue, Name or OperationDefinition\n   ╭─[ umf.graphql:3:18 ]\n   │\n 3 │         world(foo: Int): String\n   │                  ┬  \n   │                  ╰── expected a StringValue, Name or OperationDefinition\n───╯\nError: syntax error: expected definition\n   ╭─[ umf.graphql:3:20 ]\n   │\n 3 │         world(foo: Int): String\n   │                    ─┬─  \n   │                     ╰─── expected definition\n───╯\nError: syntax error: expected a StringValue, Name or OperationDefinition\n   ╭─[ umf.graphql:3:23 ]\n   │\n 3 │         world(foo: Int): String\n   │                       ┬  \n   │                       ╰── expected a StringValue, Name or OperationDefinition\n───╯\nError: syntax error: expected a StringValue, Name or OperationDefinition\n   ╭─[ umf.graphql:3:24 ]\n   │\n 3 │         world(foo: Int): String\n   │                        ┬  \n   │                        ╰── expected a StringValue, Name or OperationDefinition\n───╯\nError: syntax error: expected definition\n   ╭─[ umf.graphql:3:26 ]\n   │\n 3 │         world(foo: Int): String\n   │                          ───┬──  \n   │                             ╰──── expected definition\n───╯\nError: syntax error: expected a StringValue, Name or OperationDefinition\n   ╭─[ umf.graphql:4:7 ]\n   │\n 4 │       }\n   │       ┬  \n   │       ╰── expected a StringValue, Name or OperationDefinition\n───╯\n"
     },
     {
       "line": 1101,
@@ -422,7 +422,7 @@
       "imported": false,
       "fragmentRetained": false,
       "nativeError": "Syntax Error: Unexpected Name \"INCORRECT_LOCATION\".\n\nGraphQL request:1:27\n1 | directive @foo on FIELD | INCORRECT_LOCATION\n  |                           ^",
-      "umfError": "Syntax Error: Unexpected Name \"INCORRECT_LOCATION\".\n\nGraphQL request:1:27\n1 | directive @foo on FIELD | INCORRECT_LOCATION\n  |                           ^"
+      "umfError": "UmfError: Error: syntax error: expected valid Directive Location\n   ╭─[ umf.graphql:1:27 ]\n   │\n 1 │ directive @foo on FIELD | INCORRECT_LOCATION\n   │                           ─────────┬────────  \n   │                                    ╰────────── expected valid Directive Location\n───╯\nError: syntax error: expected definition\n   ╭─[ umf.graphql:1:27 ]\n   │\n 1 │ directive @foo on FIELD | INCORRECT_LOCATION\n   │                           ─────────┬────────  \n   │                                    ╰────────── expected definition\n───╯\n"
     },
     {
       "line": 1110,
@@ -431,7 +431,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Unknown directive \"@bar\".",
-      "umfError": "UmfError: [{\"code\":\"GRAPHQL_PROFILE_EXTENSION\",\"path\":\"/ast/definitions/0\",\"message\":\"GraphQL.js grammar addition beyond the September 2025 SDL profile\",\"severity\":\"warning\"},{\"code\":\"GRAPHQL_DIRECTIVE\",\"path\":\"/ast/definitions/0/directives/0\",\"message\":\"Custom directive behavior is retained but not implemented by this adapter\",\"severity\":\"warning\"},{\"code\":\"GRAPHQL_SCHEMA\",\"path\":\"/ast\",\"severity\":\"error\",\"message\":\"Error: Unknown directive \\\"@bar\\\".\"}]"
+      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: syntax error: Unexpected <EOF>.\n   ╭─[ umf.graphql:1:27 ]\n   │\n 1 │ \n   │                           │ \n   │                           ╰─ Unexpected <EOF>.\n───╯\n"
     }
   ],
   "skippedLines": [

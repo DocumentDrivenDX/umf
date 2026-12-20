@@ -362,7 +362,37 @@ pub fn parse_with_overlay_limits(
     parse_scan(source, scan)
 }
 fn parse_scan(source: &str, scan: Scan) -> Result<(Value, Scan), String> {
-    let mut doc = crate::apollo_mapper::parse_sdl(&scan.masked)?;
+    let mut doc = match crate::apollo_mapper::parse_sdl(&scan.masked) {
+        Ok(doc) => doc,
+        Err(first) => {
+            // A document whose every declaration is a retained overlay statement
+            // leaves no parseable declaration behind. Give Apollo a discardable
+            // anchor instead; genuine syntax errors stay errors because the anchor
+            // does not repair them.
+            let anchored = format!("scalar __UmfOverlayDocumentAnchor\n{}", scan.masked);
+            match crate::apollo_mapper::parse_sdl(&anchored) {
+                Ok(mut anchored_doc) => {
+                    if let Some(defs) = anchored_doc
+                        .get_mut("definitions")
+                        .and_then(Value::as_array_mut)
+                    {
+                        let is_anchor = defs.len() == 1
+                            && defs[0].get("kind").and_then(Value::as_str)
+                                == Some("ScalarTypeDefinition")
+                            && defs[0]
+                                .pointer("/name/value")
+                                .and_then(Value::as_str)
+                                == Some("__UmfOverlayDocumentAnchor");
+                        if is_anchor {
+                            defs.clear();
+                        }
+                    }
+                    anchored_doc
+                }
+                Err(_) => return Err(first),
+            }
+        }
+    };
     let base = doc
         .get_mut("definitions")
         .and_then(Value::as_array_mut)
@@ -601,3 +631,4 @@ mod tests {
         assert_eq!(definitions[3]["name"]["value"], "Query");
     }
 }
+

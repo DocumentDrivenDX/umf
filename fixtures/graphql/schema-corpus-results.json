@@ -5,49 +5,49 @@
     {
       "code": "GRAPHQL_SCALAR",
       "path": "/ast/definitions/111",
-      "message": "Custom scalar coercion/serialization is external to SDL",
+      "message": "Custom scalar coercion and serialization are external to SDL",
       "severity": "warning"
     },
     {
       "code": "GRAPHQL_SCALAR",
       "path": "/ast/definitions/112",
-      "message": "Custom scalar coercion/serialization is external to SDL",
+      "message": "Custom scalar coercion and serialization are external to SDL",
       "severity": "warning"
     },
     {
       "code": "GRAPHQL_SCALAR",
       "path": "/ast/definitions/172",
-      "message": "Custom scalar coercion/serialization is external to SDL",
+      "message": "Custom scalar coercion and serialization are external to SDL",
       "severity": "warning"
     },
     {
       "code": "GRAPHQL_SCALAR",
       "path": "/ast/definitions/175",
-      "message": "Custom scalar coercion/serialization is external to SDL",
+      "message": "Custom scalar coercion and serialization are external to SDL",
       "severity": "warning"
     },
     {
       "code": "GRAPHQL_SCALAR",
       "path": "/ast/definitions/176",
-      "message": "Custom scalar coercion/serialization is external to SDL",
+      "message": "Custom scalar coercion and serialization are external to SDL",
       "severity": "warning"
     },
     {
       "code": "GRAPHQL_SCALAR",
       "path": "/ast/definitions/181",
-      "message": "Custom scalar coercion/serialization is external to SDL",
+      "message": "Custom scalar coercion and serialization are external to SDL",
       "severity": "warning"
     },
     {
       "code": "GRAPHQL_SCALAR",
       "path": "/ast/definitions/525",
-      "message": "Custom scalar coercion/serialization is external to SDL",
+      "message": "Custom scalar coercion and serialization are external to SDL",
       "severity": "warning"
     },
     {
       "code": "GRAPHQL_SCALAR",
       "path": "/ast/definitions/539",
-      "message": "Custom scalar coercion/serialization is external to SDL",
+      "message": "Custom scalar coercion and serialization are external to SDL",
       "severity": "warning"
     }
   ],
