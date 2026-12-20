@@ -6,11 +6,17 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- TypeSpec semantic graphs (`CONTRACT-013`, US-013 AC6) no longer throw `TYPESPEC_HOST_RESPONSE`
+  ("Compiler returned a different root count") when native compilation fails. A failed-compilation host
+  response deliberately carries zero roots and zero nodes; the strict successful-compilation root-count
+  validator now runs only for valid responses, so a failed compilation returns a `blocked` graph with an
+  empty node list and the compiler diagnostics retained in its compilation report. Unresolved selection and
+  strict-check behaviour for successful compilations are unchanged.
+
 - GraphQL SDL schema-mode import now validates default-value literals against their declared input types, so an
   invalid literal such as a string default on a built-in `Int` argument refuses with `GRAPHQL_SCHEMA` instead of
   importing. Built-in scalar shapes, enum membership and input-object field shapes are checked when the target type
   is declared in the document; custom-scalar literals remain opaque and round-trip unchanged.
-
 - Core evolution inspection (`CONTRACT-083`) again meters nonlinear comparison work before executing it: every
   admitted source now reserves the frozen element/index collision bound (element-count square, relationship
   endpoint scans and key-field reference scans) before its document validation runs and before the definition
@@ -65,6 +71,10 @@ Earlier detail is in git history and on the GitHub Releases page.
   derived-fill regrouping runs after synthetic step ids are assigned so plans keep their established step identity
   and phase layout. Regenerated metamodel manifest and action plan identity digests reflect the changed Rust
   resource bytes. (#266)
+- The TableSpec split-bundle test suite asserts the stable admission boundaries explicitly: a one-file input is
+  refused by the generic 2–1000 path-count guard, and the "at least one `columns/*.yaml` file" requirement is
+  exercised independently with `table.yaml` plus an opaque sidecar and no columns. Test-only change; no runtime
+  behavior altered.
 
 ## [0.10.22] - 2026-12-20
 
