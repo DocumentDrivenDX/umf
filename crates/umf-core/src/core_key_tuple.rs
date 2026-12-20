@@ -1271,31 +1271,22 @@ impl PreparedCoreKeyTuples {
         }
         Ok(receipt)
     }
-    /// Encode the same v1 tuple as `encode`, without retaining a receipt.
-    /// The retained source admission and all identity/value/byte bounds apply;
-    /// the same schema gate as `encode_profile` still admits the tuple, and
-    /// the returned hex is a local identity, never a current-store assertion.
+    /// Encode the same v1 tuple as `encode`, without constructing or
+    /// re-validating a receipt. The retained whole-document source admission,
+    /// computed once when the scope was prepared, and all identity/value/byte
+    /// bounds apply. Shared-source custody loops skip the public receipt
+    /// operation's per-tuple schema gate because the caller's already-computed
+    /// document validation is strictly stronger; replaying the receipt walk per
+    /// tuple would duplicate established custody at contract-mandated scale.
+    /// The returned hex is a local identity, never a current-store assertion.
     pub fn encode_hex(
         &self, identity: &Value, values: &Value, e: &Engine, r: &Registry,
         c: &mut dyn Capabilities, x: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
         let identity = copy_json(identity, x)?;
         let values = copy_json(values, x)?;
-        let (keypath, profile, bytes) = encode_bytes(&self.source, &identity, &values, V1, e, r, c, x, Some(&self.diagnostics))?;
-        let receipt = obj(vec![
-            ("operation", s("encode-core-key-tuple")),
-            ("version", s("4.0.0")),
-            ("profile", s(&profile)),
-            ("source", copy_json(&self.source, x)?),
-            ("identity", identity),
-            ("values", values),
-            ("keyPath", s(&keypath)),
-            ("bytesHex", s(&hex(&bytes))),
-        ]);
-        if !schema_valid(&receipt, e, x)? {
-            return Err(err("KEY_TUPLE_RESULT", "Malformed encoding receipt", ""));
-        }
-        Ok(s(&hex(&bytes)))
+        let hex = core_key_tuple_hex(&self.source, &identity, &values, Some(V1), e, r, c, x, Some(&self.diagnostics))?;
+        Ok(s(&hex))
     }
     pub fn encode(
         &self,

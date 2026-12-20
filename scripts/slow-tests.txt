@@ -122,7 +122,6 @@ tests/core-ideals/facets-sqlserver-projection-native.test.ts
 tests/core-ideals/facets-sqlserver-projection.test.ts
 tests/core-ideals/facets-sqlserver.test.ts
 tests/core-ideals/facets-tablespec-projection.test.ts
-tests/core-ideals/postgresql-ddl-kinds.test.ts
 tests/dbt/graph.test.ts
 tests/delta/history-upstream.test.ts
 tests/delta/schema.test.ts
@@ -216,8 +215,6 @@ tests/core-ideals/relationship-postgresql.test.ts
 tests/core-ideals/relationship-tablespec-projection.test.ts
 # killed after 5-10 min with no assertion failure (DDD PostgreSQL projection; too slow for the PR job addon)
 tests/projections/ddd-postgresql.test.ts
-# only failure is the test timeout (60 s) on the PR job addon
-tests/binding/postgresql-indexes.test.ts
 # needs the browser WASM package bindings/core/wasm/pkg (built by build:reference in the nightly job)
 tests/domain-packs/download.test.ts
 # needs the action test prerequisites (owned PostgreSQL + spawned command process), prepared by test:prepare in the nightly job
