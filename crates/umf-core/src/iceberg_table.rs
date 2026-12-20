@@ -439,6 +439,119 @@ fn inspect_table_native(
             Severity::Warning,
         ));
     }
+    if matches!(version, Some(1..=3)) {
+        // CONTRACT-021 pins these requirements under literal format-version conditionals;
+        // the ordinal-shaped validation view cannot match them, so retain them natively.
+        let mut required: Vec<&str> =
+            vec!["format-version", "location", "last-updated-ms", "last-column-id"];
+        match version {
+            Some(1) => required.extend(["schema", "partition-spec"]),
+            Some(2) | Some(3) => required.extend([
+                "table-uuid",
+                "last-sequence-number",
+                "schemas",
+                "current-schema-id",
+                "partition-specs",
+                "default-spec-id",
+                "last-partition-id",
+                "sort-orders",
+                "default-sort-order-id",
+            ]),
+            _ => {}
+        }
+        if version == Some(3) {
+            required.push("next-row-id");
+        }
+        for name in required {
+            match member(m, name) {
+                None => ds.push(diag(
+                    "ICEBERG_TABLE_STRUCTURE",
+                    &format!("/{name}"),
+                    &format!("Known table versions require {name}"),
+                    Severity::Error,
+                )),
+                Some(node)
+                    if name == "location" && !matches!(node, NativeJsonNode::String(_)) =>
+                {
+                    ds.push(diag(
+                        "ICEBERG_TABLE_STRUCTURE",
+                        "/location",
+                        "Known table versions require location to be a string",
+                        Severity::Error,
+                    ))
+                }
+                _ => {}
+            }
+        }
+        // V1/v2 partition and sort fields carry one source; v2/v3 partition fields
+        // carry field ids. Multi-source arrays remain valid only for v3, and the
+        // two source forms never appear together.
+        let want_source_id = matches!(version, Some(1) | Some(2));
+        let want_field_id = matches!(version, Some(2) | Some(3));
+        {
+            let mut partition_fields: Vec<(&NativeJsonNode, String)> = Vec::new();
+            if let Some(NativeJsonNode::Array(items)) = member(m, "partition-spec") {
+                for (index, item) in items.iter().enumerate() {
+                    partition_fields.push((item, format!("/partition-spec/{index}")));
+                }
+            }
+            if let Some(NativeJsonNode::Array(specs)) = member(m, "partition-specs") {
+                for (spec_index, spec) in specs.iter().enumerate() {
+                    if let Some(NativeJsonNode::Array(fields)) = member_named(spec, "fields") {
+                        for (field_index, field) in fields.iter().enumerate() {
+                            partition_fields.push((
+                                field,
+                                format!("/partition-specs/{spec_index}/fields/{field_index}"),
+                            ));
+                        }
+                    }
+                }
+            }
+            let mut sort_fields: Vec<(&NativeJsonNode, String)> = Vec::new();
+            if let Some(NativeJsonNode::Array(orders)) = member(m, "sort-orders") {
+                for (order_index, order) in orders.iter().enumerate() {
+                    if let Some(NativeJsonNode::Array(fields)) = member_named(order, "fields") {
+                        for (field_index, field) in fields.iter().enumerate() {
+                            sort_fields.push((
+                                field,
+                                format!("/sort-orders/{order_index}/fields/{field_index}"),
+                            ));
+                        }
+                    }
+                }
+            }
+            for (field, path) in partition_fields.iter().chain(sort_fields.iter()) {
+                if member_named(field, "source-id").is_some()
+                    && member_named(field, "source-ids").is_some()
+                {
+                    ds.push(diag(
+                        "ICEBERG_TABLE_STRUCTURE",
+                        path,
+                        "Partition and sort fields carry exactly one source identifier",
+                        Severity::Error,
+                    ));
+                }
+                if want_source_id && member_named(field, "source-id").is_none() {
+                    ds.push(diag(
+                        "ICEBERG_TABLE_STRUCTURE",
+                        path,
+                        "Known v1/v2 partition and sort fields require source-id",
+                        Severity::Error,
+                    ));
+                }
+            }
+            for (field, path) in partition_fields.iter() {
+                if want_field_id && member_named(field, "field-id").is_none() {
+                    ds.push(diag(
+                        "ICEBERG_TABLE_STRUCTURE",
+                        path,
+                        "Known v2/v3 partition fields require field-id",
+                        Severity::Error,
+                    ));
+                }
+            }
+        }
+    }
     // Field-level embedded semantics are delegated to iceberg_schema below.
     for key in [
         "current-schema-id",

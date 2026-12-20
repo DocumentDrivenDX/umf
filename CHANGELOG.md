@@ -6,6 +6,15 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Iceberg table admission (`CONTRACT-021`, US-021 AC3/AC6) again refuses invalid known shapes through import
+  and edit candidates: native inspection retains the pinned grammar's version-conditioned root requirements,
+  because the structural validation view replaces number tokens with ordinals and cannot match literal format
+  versions. Known v1–v3 tables must retain their version-specific members, `location` must be a string, v1/v2
+  partition and sort fields must carry `source-id`, v2/v3 partition fields must carry `field-id`, and the two
+  source identifier forms never appear together. Unknown format versions and unresolvable references remain
+  preservable with incomplete-context diagnostics; frozen table corpus statuses and round-tripped exports are
+  unchanged.
+
 - TypeSpec semantic graphs (`CONTRACT-013`, US-013 AC6) no longer throw `TYPESPEC_HOST_RESPONSE`
   ("Compiler returned a different root count") when native compilation fails. A failed-compilation host
   response deliberately carries zero roots and zero nodes; the strict successful-compilation root-count
