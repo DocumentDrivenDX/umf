@@ -731,7 +731,7 @@ fn independent_upstream_type_vectors_match_the_native_rust_compiler() {
 }
 
 #[test]
-fn local_and_cross_resource_reference_paths_remain_outside_the_profile() {
+fn restored_local_and_cross_resource_reference_paths_are_complete_with_matched_vectors() {
     let mut source = payload(
         r##"{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://example.test/root","type":"object","required":["item"],"properties":{"item":{"$ref":"#/$defs/text"},"other":{"$ref":"https://example.test/amount"}},"$defs":{"text":{"type":"string"}}}"##,
     );
@@ -745,11 +745,12 @@ fn local_and_cross_resource_reference_paths_remain_outside_the_profile() {
         &mut Context::ordinary(),
     )
     .unwrap();
-    assert!(
-        diagnostics
-            .iter()
-            .any(|item| item.code == Utf16::from("JSON_SCHEMA_VALIDATOR_LIMIT"))
-    );
+    // US-002 AC2: resolvable local and cross-resource references are back
+    // inside the qualified inspection profile, so the document inspects as
+    // complete with no diagnostic at all. Unresolvable references stay
+    // explicitly incomplete through JSON_SCHEMA_COMPILE (pinned above and in
+    // `inspection_reports_missing_local_references_as_incomplete`).
+    assert!(diagnostics.is_empty(), "{diagnostics:#?}");
 
     let root = from_serde(&serde_json::from_str::<serde_json::Value>(
         r##"{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://example.test/root","type":"object","required":["item"],"properties":{"item":{"$ref":"#/$defs/text"},"other":{"$ref":"https://example.test/amount"}},"$defs":{"text":{"type":"string"}}}"##,
@@ -858,6 +859,145 @@ fn local_and_cross_resource_reference_paths_remain_outside_the_profile() {
             "#/required".to_owned(),
             "required".to_owned()
         )]
+    );
+}
+
+#[test]
+fn pinned_order_fixture_and_reference_bundle_are_complete_with_matched_vectors() {
+    // US-002 AC1/AC2: the published fixtures inspect as complete, and every
+    // validation vector agrees between the native compiler and an independent
+    // Draft 2020-12 oracle, including which instance location fails.
+    let order_text = include_str!("../../../fixtures/json-schema/order.schema.json");
+    let mut source = payload(order_text);
+    source.base_uri = Utf16::from("https://example.test/order");
+    let diagnostics = json_schema_inspect::inspect_payload(
+        &source,
+        &Utf16::from("/schema"),
+        &mut Context::ordinary(),
+    )
+    .unwrap();
+    assert!(diagnostics.is_empty(), "{diagnostics:#?}");
+
+    let order_value = serde_json::from_str::<serde_json::Value>(order_text).unwrap();
+    let independent = jsonschema::draft202012::new(&order_value).unwrap();
+    let compiled = CompiledSchema::compile_consumer(
+        &from_serde(&order_value),
+        &SchemaResources::default(),
+        false,
+        &mut Context::ordinary(),
+    )
+    .unwrap();
+    for (instance, expected) in [
+        (
+            serde_json::json!({"id": "A", "amount": 5, "lines": [{"sku": "s", "quantity": 1}]}),
+            true,
+        ),
+        (serde_json::json!({"id": "A", "amount": -1, "lines": []}), false),
+        (
+            serde_json::json!({"id": "A", "amount": 0, "lines": [{"sku": "s", "quantity": 0}]}),
+            false,
+        ),
+        (
+            serde_json::json!({"id": "A", "amount": 0, "lines": [{"sku": 2, "quantity": 1}]}),
+            false,
+        ),
+        (serde_json::json!({"amount": 1}), false),
+    ] {
+        assert_eq!(independent.is_valid(&instance), expected, "{instance}");
+        let errors = compiled
+            .validate(&from_serde(&instance), &mut Context::ordinary())
+            .unwrap();
+        assert_eq!(errors.is_empty(), expected, "{instance}");
+        if !expected {
+            let native_paths = errors
+                .iter()
+                .map(|error| error.instance_path.to_utf8().unwrap())
+                .collect::<Vec<String>>();
+            let oracle_paths = independent
+                .iter_errors(&instance)
+                .map(|error| error.instance_path.to_string())
+                .collect::<Vec<String>>();
+            assert_eq!(native_paths, oracle_paths, "{instance}");
+        }
+    }
+
+    // The reference bundle keeps retrieval separate: the resolvable variant is
+    // complete and validates through its packaged resource; the same root
+    // without the resource stays explicitly incomplete.
+    let mut bundle = payload(r#"{"$ref":"https://example.test/types/amount.json"}"#);
+    bundle.resources.push((
+        Utf16::from("https://example.test/types/amount.json"),
+        tree(r#"{"type":"number","minimum":1}"#),
+    ));
+    let diagnostics = json_schema_inspect::inspect_payload(
+        &bundle,
+        &Utf16::from("/schema"),
+        &mut Context::ordinary(),
+    )
+    .unwrap();
+    assert!(diagnostics.is_empty(), "{diagnostics:#?}");
+
+    struct AmountRetriever;
+    impl jsonschema::Retrieve for AmountRetriever {
+        fn retrieve(
+            &self,
+            uri: &jsonschema::Uri<String>,
+        ) -> Result<serde_json::Value, Box<dyn std::error::Error + Send + Sync>> {
+            if uri.as_str() == "https://example.test/types/amount.json" {
+                Ok(serde_json::json!({
+                    "$id": "https://example.test/types/amount.json",
+                    "type": "number",
+                    "minimum": 1
+                }))
+            } else {
+                Err(format!("unexpected retrieval URI {uri}").into())
+            }
+        }
+    }
+    let bundle_value = serde_json::json!({"$ref": "https://example.test/types/amount.json"});
+    let independent = jsonschema::draft202012::options()
+        .with_retriever(AmountRetriever)
+        .build(&bundle_value)
+        .unwrap();
+    let resources = SchemaResources {
+        entries: vec![(
+            Utf16::from("https://example.test/types/amount.json"),
+            from_serde(&serde_json::json!({"type": "number", "minimum": 1})),
+        )],
+    };
+    let compiled = CompiledSchema::compile_consumer(
+        &from_serde(&bundle_value),
+        &resources,
+        false,
+        &mut Context::ordinary(),
+    )
+    .unwrap();
+    for (instance, expected) in [
+        (serde_json::json!(5), true),
+        (serde_json::json!(1), true),
+        (serde_json::json!(0), false),
+        (serde_json::json!("x"), false),
+    ] {
+        assert_eq!(independent.is_valid(&instance), expected, "{instance}");
+        let errors = compiled
+            .validate(&from_serde(&instance), &mut Context::ordinary())
+            .unwrap();
+        assert_eq!(errors.is_empty(), expected, "{instance}");
+    }
+
+    let missing = payload(r#"{"$ref":"https://example.test/types/amount.json"}"#);
+    let diagnostics = json_schema_inspect::inspect_payload(
+        &missing,
+        &Utf16::from("/schema"),
+        &mut Context::ordinary(),
+    )
+    .unwrap();
+    assert_eq!(
+        diagnostics
+            .iter()
+            .map(|d| d.code.to_utf8().unwrap())
+            .collect::<Vec<_>>(),
+        ["JSON_SCHEMA_COMPILE"]
     );
 }
 

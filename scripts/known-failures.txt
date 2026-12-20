@@ -26,8 +26,6 @@ tests/extension-kinds/composition.test.ts
 tests/iceberg/table-transforms.test.ts
 # standalone schema warning result differs (toEqual at iceberg/table.test.ts:13)
 tests/iceberg/table.test.ts
-# US-002-AC1: full native schema survives editable UMF tree an: expected true, got false @ expect(inspectJsonSchema(doc).complete).toBe(true);
-tests/json-schema/native.test.ts
 # US-026-AC8: full pinned flatten corpus, archives, report sch: assertion fails @ ample.org/'});await expect(proposeJsonLdFlatten(d,{} as any)).rejects.toThrow('Explicit');await expe
 tests/jsonld/flatten.test.ts
 # US-026-AC10/11: complete pinned frame corpus, archives and n: UmfError: This framing subset requires an inline object @context

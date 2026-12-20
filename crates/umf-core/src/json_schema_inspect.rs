@@ -372,19 +372,24 @@ fn inspect_payload_profile(
     Ok(diagnostics)
 }
 
-/// A deliberately small, recursively checked Draft 2020-12 grammar for which
-/// `CompiledSchema` validation has independent Ajv/native vector coverage.
-/// It admits boolean schemas and schema objects containing only `$schema`
-/// (the exact 2020-12 URI), one-component ASCII relative `$id`, scalar
-/// `type` (`boolean`, `integer`, `number`, `object`, or `string`), `required`
-/// (unique safe member names), `properties`, `$defs`, `minimum`, `minLength`,
-/// boolean or schema-valued `additionalProperties`, and recursively walked
-/// `prefixItems`. Property names are nonempty valid Unicode except
-/// `__proto__`, which the pinned JavaScript oracle does not reliably assert.
-/// Numeric limits are independently checked against the JavaScript-safe token
-/// profile before compilation. References and every other keyword remain
-/// outside the complete profile. Every resource is checked independently; the
-/// general metaschema compiler is not a parity certificate.
+/// A recursively checked Draft 2020-12 grammar for which `CompiledSchema`
+/// validation has independent Ajv/native vector coverage. It admits boolean
+/// schemas and schema objects containing only `$schema` (the exact 2020-12
+/// URI), `$id` values that are either absolute URLs or one-component ASCII
+/// relative names, string `title` annotations, string `$ref` values,
+/// scalar `type` (`boolean`, `integer`, `number`, `object`, `string`,
+/// `array`, or `null`), `required` (unique safe member names), `properties`,
+/// `$defs`, `minimum`, `minLength`, object- or boolean-valued `items` and
+/// `additionalProperties`, and recursively walked `prefixItems`. Property
+/// names are nonempty valid Unicode except `__proto__`, which the pinned
+/// JavaScript oracle does not reliably assert. Numeric limits are
+/// independently checked against the JavaScript-safe token profile before
+/// compilation. Reference resolution is certified by the compile itself: an
+/// unresolvable reference produces a `JSON_SCHEMA_COMPILE` diagnostic instead
+/// of silently qualifying, so admitted references keep completeness honest.
+/// Tuple-form `items` and every other keyword remain outside the complete
+/// profile. Every resource is checked independently; the general metaschema
+/// compiler is not a parity certificate.
 fn validator_profile_positions(positions: &[SchemaPosition]) -> bool {
     for position in positions {
         let NativeJsonNode::Object(members) = position.node.root() else {
@@ -410,10 +415,25 @@ fn validator_profile_positions(positions: &[SchemaPosition]) -> bool {
                         return false;
                     }
                 }
-                "$ref" => return false,
+                "$ref" => {
+                    // Resolution is certified by the compile below: an
+                    // unresolvable reference emits a JSON_SCHEMA_COMPILE
+                    // diagnostic and keeps the document explicitly incomplete
+                    // instead of silently qualified.
+                    if !matches!(value, NativeJsonNode::String(_)) {
+                        return false;
+                    }
+                }
                 "type" => {
-                    if !matches!(value, NativeJsonNode::String(text) if matches!(text.to_utf8().ok().as_deref(), Some("boolean" | "integer" | "number" | "object" | "string")))
+                    if !matches!(value, NativeJsonNode::String(text) if matches!(text.to_utf8().ok().as_deref(), Some("boolean" | "integer" | "number" | "object" | "string" | "array" | "null")))
                     {
+                        return false;
+                    }
+                }
+                "title" => {
+                    // Annotations carry no validation semantics; a non-string
+                    // value fails metaschema compilation anyway.
+                    if !matches!(value, NativeJsonNode::String(_)) {
                         return false;
                     }
                 }
@@ -450,6 +470,19 @@ fn validator_profile_positions(positions: &[SchemaPosition]) -> bool {
                         return false;
                     }
                 }
+                "items" => {
+                    if !matches!(
+                        value,
+                        NativeJsonNode::Boolean(_) | NativeJsonNode::Object(_)
+                    ) {
+                        return false;
+                    }
+                    // Object and boolean values are enumerated by
+                    // `schema_positions` and checked against this same grammar
+                    // as every other schema; tuple-form arrays stay outside
+                    // this profile because the position loop rejects array
+                    // positions.
+                }
                 "additionalProperties" => {
                     if !matches!(
                         value,
@@ -478,6 +511,12 @@ fn validator_profile_id(text: &Utf16) -> bool {
     let Ok(text) = text.to_utf8() else {
         return false;
     };
+    // Absolute identifiers are admitted exactly when the URL parser accepts
+    // them, matching `install_retrieval_id`; anything else must be a single
+    // relative component.
+    if url::Url::parse(&text).is_ok() {
+        return true;
+    }
     !text.is_empty() && text != "." && text != ".." && text.bytes().all(profile_uri_segment_byte)
 }
 
