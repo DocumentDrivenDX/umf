@@ -26,6 +26,11 @@ export function scanPlanJson(text:string,maximum=PLAN_BYTES,maxNodes=100000,maxD
  try {scanJsonFrame(text,maxNodes,maxDepth,validUnicode);}
  catch(error){if(error instanceof UmfError)planError(error.code==='LIMIT'?'PAP_LIMIT':'PAP_INVALID',error.message);throw error;}
 }
+/** Plan metadata is stricter than ordinary JSON: negative zero is refused. */
+function refuseNegativeZero(value:Json):void {
+ const pending:Json[]=[value];
+ while(pending.length){const next=pending.pop()!;if(Object.is(next,-0))planError('PAP_INVALID','Negative zero is not exact plan metadata');else if(next&&typeof next==='object')for(const child of Object.values(next))pending.push(child as Json);}
+}
 export function parsePlanJson(text:string,maximum=PLAN_BYTES):Json {
- scanPlanJson(text,maximum);try{return readJsonValue(text,'json');}catch(error){if(error instanceof UmfError&&error.code==='LIMIT')planError('PAP_LIMIT','Core JSON limit');return planError('PAP_INVALID','Noninteroperable JSON');}
+ scanPlanJson(text,maximum);try{const value=readJsonValue(text,'json');refuseNegativeZero(value);return value;}catch(error){if(error instanceof UmfError&&error.code==='LIMIT')planError('PAP_LIMIT','Core JSON limit');return planError('PAP_INVALID','Noninteroperable JSON');}
 }

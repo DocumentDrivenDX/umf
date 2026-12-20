@@ -6,6 +6,11 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Portable Action Plan inspection (`CONTRACT-902`) reports a digest mismatch or an unreadable context container as a
+  typed ineligible result instead of throwing, keeps the parsed plan (including uninterpreted members) on blocked
+  results, refuses over-deep plans with `PAP_LIMIT`, negative zero, lone surrogates in capability claims and frame
+  identities over 256 units, accepts a plan at its JSON node bound, and no longer caps action claim evidence at 64.
+
 - The PostgreSQL native bundle tests assert refusal by stable error codes instead of pinned prose: unknown AST
   edits and raw codec loss on `exportPostgresqlSql` must refuse with `POSTGRESQL_CODEC_LOSS`, unknown extension
   representation content with `POSTGRESQL_REPRESENTATION`, and NUL-bearing import sources are still refused.

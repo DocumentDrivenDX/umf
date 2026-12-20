@@ -194,13 +194,7 @@ impl ActionPlanRuntime {
         // JSON nodes with its own text allowance; independently typed core
         // documents keep ordinary admission limits outside this window.
         ctx.with_manifest_framing_limit(MANIFEST_MAX, |ctx| {
-            self.inspect_manifest_carrier(
-                artifact,
-                plan_inspection,
-                models,
-                actions,
-                ctx,
-            )
+            self.inspect_manifest_carrier(artifact, plan_inspection, models, actions, ctx)
         })
     }
 
@@ -272,10 +266,10 @@ impl ActionPlanRuntime {
             // the instance depth, so grant a bounded allowance for this walk;
             // source admission stays at the framing ceiling and the allowance
             // restores afterward.
-            let schema_walk = ctx.with_schema_depth_allowance(
-                crate::context::FRAMING_MAX_DEPTH + 16,
-                |ctx| validate_schema(&self.manifest_schema, &manifest, "PAP_INVALID", ctx),
-            );
+            let schema_walk = ctx
+                .with_schema_depth_allowance(crate::context::FRAMING_MAX_DEPTH + 16, |ctx| {
+                    validate_schema(&self.manifest_schema, &manifest, "PAP_INVALID", ctx)
+                });
             if let Err(failure) = schema_walk {
                 manifest_value = None;
                 return Err(failure);
@@ -328,10 +322,9 @@ impl ActionPlanRuntime {
             // its schema walk meets the same $ref-offset accounting above the
             // framing depth cap; output validation must not be stricter than
             // the source admission window that produced it.
-            ctx.with_schema_depth_allowance(
-                crate::context::FRAMING_MAX_DEPTH + 16,
-                |ctx| validate_schema(&self.inspection_schema, plan_inspection, "PAP_INVALID", ctx),
-            )?;
+            ctx.with_schema_depth_allowance(crate::context::FRAMING_MAX_DEPTH + 16, |ctx| {
+                validate_schema(&self.inspection_schema, plan_inspection, "PAP_INVALID", ctx)
+            })?;
             if bool_field(plan_inspection, "eligible") != Some(true) {
                 return Err(err("PAP_ACTION", "Original plan is ineligible"));
             }
@@ -666,10 +659,14 @@ impl ActionPlanRuntime {
         // Same boundary rationale as the admit walks above: the result retains
         // the admitted carrier verbatim, so its schema walk must not be stricter
         // than the framing window that sourced it.
-        ctx.with_schema_depth_allowance(
-            crate::context::FRAMING_MAX_DEPTH + 16,
-            |ctx| validate_schema(&self.manifest_inspection_schema, &result, "PAP_INVALID", ctx),
-        )?;
+        ctx.with_schema_depth_allowance(crate::context::FRAMING_MAX_DEPTH + 16, |ctx| {
+            validate_schema(
+                &self.manifest_inspection_schema,
+                &result,
+                "PAP_INVALID",
+                ctx,
+            )
+        })?;
         Ok(result)
     }
 
@@ -728,8 +725,7 @@ impl ActionPlanRuntime {
         if rows.len() > number(field(limits, "maxItems")).unwrap_or(0.0) as usize {
             return Err(err("PAP_LIMIT", "Selected rows exceed original plan limit"));
         }
-        let max_manifest_bytes =
-            number(field(limits, "maxManifestBytes")).unwrap_or(0.0) as usize;
+        let max_manifest_bytes = number(field(limits, "maxManifestBytes")).unwrap_or(0.0) as usize;
         let plan_inputs =
             field(plan, "inputs").ok_or_else(|| err("PAP_INVALID", "Plan inputs missing"))?;
         let entity_parameter = text(field(plan_inputs, "entityParameter"))
@@ -738,10 +734,10 @@ impl ActionPlanRuntime {
             .ok_or_else(|| err("PAP_INVALID", "Plan assignments missing"))?;
         let execution =
             field(plan, "execution").ok_or_else(|| err("PAP_INVALID", "Execution missing"))?;
-        let action_header = field(request, "action")
-            .ok_or_else(|| err("PAP_INVALID", "Action header missing"))?;
-        let manifest_basis = field(request, "basis")
-            .ok_or_else(|| err("PAP_INVALID", "Manifest basis missing"))?;
+        let action_header =
+            field(request, "action").ok_or_else(|| err("PAP_INVALID", "Action header missing"))?;
+        let manifest_basis =
+            field(request, "basis").ok_or_else(|| err("PAP_INVALID", "Manifest basis missing"))?;
         let plan_source = field(plan_inspection, "source")
             .ok_or_else(|| err("PAP_INVALID", "Plan inspection source missing"))?;
         // Enforce byte bounds on the fixed envelope and repeated plan-constant
@@ -767,9 +763,10 @@ impl ActionPlanRuntime {
                 let value = field(assignment, "value")
                     .ok_or_else(|| err("PAP_INVALID", "Assignment value missing"))?;
                 // Each assignment contributes `,<input>:<value>` inside `item.inputs`.
-                assignments_bytes_per_row = assignments_bytes_per_row.checked_add(2).ok_or_else(
-                    || err("PAP_LIMIT", "Manifest serialized JSON exceeds byte limit"),
-                )?;
+                assignments_bytes_per_row =
+                    assignments_bytes_per_row.checked_add(2).ok_or_else(|| {
+                        err("PAP_LIMIT", "Manifest serialized JSON exceeds byte limit")
+                    })?;
                 bounded_string_utf8_bytes(
                     &Utf16::from(input),
                     &mut assignments_bytes_per_row,
@@ -1161,12 +1158,20 @@ impl ActionPlanRuntime {
 
     /// Admit the external Action Plan artifact exactly as the public read
     /// boundary does, before any non-throwing inspection report is created.
+    /// Admit the artifact wrapper for inspection. A digest mismatch is report
+    /// data: the supplied wrapper is returned with the integrity failure.
     pub fn read_inspection_source(
         &self,
         artifact: &Value,
         ctx: &mut Context<'_>,
-    ) -> Result<Value, EngineError> {
-        read_artifact_source(artifact, PLAN_MAX, ctx)
+    ) -> Result<(Value, Option<EngineError>), EngineError> {
+        match read_artifact_source(artifact, PLAN_MAX, ctx) {
+            Ok(source) => Ok((source, None)),
+            Err(failure) if failure.code == "PAP_INTEGRITY" => {
+                Ok((copy_json(artifact, ctx)?, Some(failure)))
+            }
+            Err(failure) => Err(failure),
+        }
     }
 
     /// Ordinary inspection failures after artifact admission are report data,
@@ -1180,8 +1185,26 @@ impl ActionPlanRuntime {
         if failure.is_control_failure() {
             return Err(failure);
         }
+        // Retain the parsed plan, including uninterpreted members, when the
+        // authenticated source is a well-formed plan.
+        let mut plan = Value::Null;
+        if failure.code != "PAP_INTEGRITY" {
+            match parse_artifact(&source, ctx).and_then(|parsed| {
+                require_bounded_unicode_json(&parsed, ctx)?;
+                Ok(parsed)
+            }) {
+                Ok(parsed) => match self.plan_schema.validate(&parsed, ctx) {
+                    Ok(failures) if failures.is_empty() => plan = parsed,
+                    Ok(_) => {}
+                    Err(error) if error.is_control_failure() => return Err(error),
+                    Err(_) => {}
+                },
+                Err(error) if error.is_control_failure() => return Err(error),
+                Err(_) => {}
+            }
+        }
         let result = object(vec![
-            ("plan", Value::Null),
+            ("plan", plan),
             ("source", source),
             ("eligible", Value::Bool(false)),
             (
@@ -1189,8 +1212,18 @@ impl ActionPlanRuntime {
                 Value::Array(vec![error_as_plan_diagnostic(failure)]),
             ),
         ]);
-        validate_schema(&self.inspection_schema, &result, "PAP_INVALID", ctx)?;
+        self.validate_inspection(&result, ctx)?;
         Ok(result)
+    }
+
+    /// The report envelope wraps an already admitted plan and its original
+    /// source, so a plan at its own node bound needs framing headroom here.
+    fn validate_inspection(&self, value: &Value, ctx: &mut Context<'_>) -> Result<(), EngineError> {
+        ctx.with_manifest_framing_limit(16_777_216, |ctx| {
+            ctx.with_schema_depth_allowance(crate::context::FRAMING_MAX_DEPTH + 16, |ctx| {
+                validate_schema(&self.inspection_schema, value, "PAP_INVALID", ctx)
+            })
+        })
     }
 
     /// Assessment is always a report, including failures before the fresh
@@ -1305,6 +1338,7 @@ impl ActionPlanRuntime {
     ) -> Result<(ActionPlanSelectionRequest, ActionPlanPendingInspection), EngineError> {
         let source = read_artifact(artifact, PLAN_MAX, ctx)?;
         let plan = parse_artifact(&source, ctx)?;
+        require_bounded_unicode_json(&plan, ctx)?;
         validate_schema(&self.plan_schema, &plan, "PAP_INVALID", ctx)?;
         reject_unknown_members(
             &plan,
@@ -1466,7 +1500,7 @@ impl ActionPlanRuntime {
                 ("eligible", Value::Bool(eligible && issues.is_empty())),
                 ("diagnostics", Value::Array(issues)),
             ]);
-            validate_schema(&self.inspection_schema, &fresh, "PAP_INVALID", ctx)?;
+            self.validate_inspection(&fresh, ctx)?;
             Ok(fresh)
         })();
         let fresh = match completed {
@@ -1482,7 +1516,7 @@ impl ActionPlanRuntime {
                         Value::Array(vec![error_as_plan_diagnostic(error)]),
                     ),
                 ]);
-                validate_schema(&self.inspection_schema, &result, "PAP_INVALID", ctx)?;
+                self.validate_inspection(&result, ctx)?;
                 result
             }
         };
@@ -1523,7 +1557,7 @@ impl ActionPlanRuntime {
             ("eligible", Value::Bool(false)),
             ("diagnostics", Value::Array(diagnostics)),
         ]);
-        validate_schema(&self.inspection_schema, &result, "PAP_INVALID", ctx)?;
+        self.validate_inspection(&result, ctx)?;
         if let Some((supplied, capabilities)) = pending.assessment {
             self.assess_fresh(
                 &result,
@@ -1558,7 +1592,9 @@ impl ActionPlanRuntime {
             "PAP_INVALID",
             ctx,
         )?;
-        let supplied = copy_json(supplied_inspection, ctx)?;
+        // The supplied envelope wraps an admitted plan; see validate_inspection.
+        let supplied =
+            ctx.with_manifest_framing_limit(16_777_216, |ctx| copy_json(supplied_inspection, ctx))?;
         let capabilities = copy_json(capabilities, ctx)?;
         let source = field(&supplied, "source")
             .ok_or_else(|| err("PAP_INVALID", "inspection source missing"))?;
@@ -1628,6 +1664,11 @@ impl ActionPlanRuntime {
         ctx: &mut Context<'_>,
     ) -> Result<(), EngineError> {
         validate_schema(&self.capabilities_schema, capabilities, "PAP_PROFILE", ctx)?;
+        for name in ["plan", "selection", "manifest", "bulk", "guard", "snapshot"] {
+            if let Some(capability) = field(capabilities, name) {
+                require_bounded_unicode_json(capability, ctx)?;
+            }
+        }
         reject_unknown_members(
             capabilities,
             &[
@@ -1827,13 +1868,12 @@ impl ActionPlanRuntime {
             ) {
                 return Err(err("PAP_PROFILE", "Invalid action claim status"));
             }
+            // CONTRACT-900 executor profiles bound neither evidence count nor
+            // locator length; the carrier limits above still apply.
             if array_field(claim, "evidence").is_none_or(|items| {
-                items.len() > 64
-                    || items.iter().any(|item| {
-                        text(Some(item)).is_none_or(|value| {
-                            value.is_empty() || value.encode_utf16().count() > 2048
-                        })
-                    })
+                items
+                    .iter()
+                    .any(|item| text(Some(item)).is_none_or(|value| value.is_empty()))
             }) {
                 return Err(err("PAP_PROFILE", "Invalid action claim evidence"));
             }
@@ -1854,11 +1894,8 @@ impl ActionPlanRuntime {
                     "PAP_UNKNOWN",
                 )?;
                 if array_field(claim, "evidence").is_none_or(|e| {
-                    e.len() > 64
-                        || e.iter().any(|item| {
-                            text(Some(item))
-                                .is_none_or(|s| s.is_empty() || s.encode_utf16().count() > 2048)
-                        })
+                    e.iter()
+                        .any(|item| text(Some(item)).is_none_or(|s| s.is_empty()))
                 }) {
                     return Err(err("PAP_PROFILE", "Malformed action claim evidence"));
                 }
@@ -2335,6 +2372,9 @@ fn first_set_subset(
             }
             let id = text(field(frame, "id"))
                 .ok_or_else(|| err("PAP_ACTION", "frame identity missing"))?;
+            if id.is_empty() || id.encode_utf16().count() > 256 {
+                return Err(err("PAP_LIMIT", "Frame identity exceeds bound"));
+            }
             frames.push(s(&id));
             let field_refs = array_field(frame, "fields")
                 .ok_or_else(|| err("PAP_ACTION", "frame fields missing"))?;
@@ -3359,6 +3399,41 @@ fn parse_artifact(a: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError
         }
     })
 }
+/// CONTRACT-902 JSON bounds: 64 nested containers, valid Unicode text and no
+/// negative zero.
+fn require_bounded_unicode_json(value: &Value, ctx: &mut Context<'_>) -> Result<(), EngineError> {
+    let unicode = |units: &Utf16| {
+        units
+            .to_utf8()
+            .map(|_| ())
+            .map_err(|_| err("PAP_INVALID", "Unpaired Unicode surrogate"))
+    };
+    let mut pending = vec![(value, 0usize)];
+    while let Some((value, depth)) = pending.pop() {
+        ctx.charge_work(1, Utf16::default())?;
+        if matches!(value, Value::Array(_) | Value::Object(_)) && depth >= 64 {
+            return Err(err("PAP_LIMIT", "JSON nesting depth exceeded"));
+        }
+        match value {
+            Value::String(text) => unicode(text)?,
+            Value::Number(number) if *number == 0.0 && number.is_sign_negative() => {
+                return Err(err(
+                    "PAP_INVALID",
+                    "Negative zero is not exact plan metadata",
+                ));
+            }
+            Value::Array(items) => pending.extend(items.iter().map(|item| (item, depth + 1))),
+            Value::Object(fields) => {
+                for (key, item) in fields {
+                    unicode(key)?;
+                    pending.push((item, depth + 1));
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
 fn read_artifact(a: &Value, max: usize, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     let source = read_artifact_source(a, max, ctx)?;
     parse_artifact(&source, ctx)?;
@@ -3891,7 +3966,10 @@ mod tests {
             ("bmp", s("café 日本語")),
             ("astral", s("🚀")),
             ("num", Value::Number(42.5)),
-            ("flags", Value::Array(vec![Value::Bool(true), Value::Bool(false), Value::Null])),
+            (
+                "flags",
+                Value::Array(vec![Value::Bool(true), Value::Bool(false), Value::Null]),
+            ),
         ]);
         let exact = serialization::stringify_compact(&value)
             .unwrap()

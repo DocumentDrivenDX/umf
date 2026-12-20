@@ -5,7 +5,6 @@
 # intended, the test) and remove the line.
 
 # [admission-throws] retain_unknown: source retained and relevant unknown blocks,: UmfError: Artifact digest mismatch
-tests/actions-plan.test.ts
 # duplicate registration refuses; unrelated registry semantic : expected false, got true @ assessAction(source,id,completeProfile(source),r).declaredCompatible).toBe(false);
 tests/actions/api.test.ts
 # : complete exact snapshot comparison never proves execution: assertion fails @ ]!.obligations.map(({id,path,kind,status})=>({id,path,kind,status}))).toEqual(expectedObligations);
