@@ -50,8 +50,6 @@ tests/openapi/references.test.ts
 tests/postgresql/avro-projection.test.ts
 # US-015-AC6: ambiguity and unknown representation data are pr: UmfError: Duplicate qualified relation
 tests/postgresql/catalog.test.ts
-# US-015-AC3: unknown AST and representation fields cannot dis: assertion fails @ =='SELECT FALSE;')await expect(exportPostgresqlSql(doc,raw)).rejects.toThrow('drop or change');
-tests/postgresql/native.test.ts
 # US-015-AC6 qualified DDD tables/indexes: every assertion passes and the file fits UMF_TEST_TIMEOUT_MS=120000
 # on four measured runs (97.8s reviewer host; 98.9s, 104.9s, 113.1s author host, the slowest under a concurrent
 # cargo build), but the dominant "qualified DDD tables carry only native-valid bound indexes" test spends ~80-95%
