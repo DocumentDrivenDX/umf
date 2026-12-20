@@ -24,11 +24,14 @@ test('US-009-AC2: editable AST stays isolated; current source replaces stale def
  await Bun.write('fixtures/graphql/edited.graphql',bundle.schema);
 });
 test('US-009-AC3: invalid native schemas and destructive AST edits fail',()=>{
- for(const s of ['type Query { x: Missing }','type Query { x: Int x: String }','input X @oneOf { x: Int! } type Query { q(x:X): Int }','query { x }','type Query { x(a:Int="bad"):String }'])expect(()=>importGraphqlSchema(s,{id:'bad'})).toThrow();
+ const bad=['type Query { x: Missing }','type Query { x: Int x: String }','input X @oneOf { x: Int! } type Query { q(x:X): Int }','query { x }','type Query { x(a:Int="bad"):String }'];
+ // Exercise each invalid SDL independently so one refusal cannot hide the rest.
+ const accepted=bad.filter(s=>{try{importGraphqlSchema(s,{id:'bad'});return true;}catch{return false;}});
+ expect(accepted).toEqual([]);
  const doc=importGraphqlSchema(basic,{id:'basic'});
  expect(()=>editGraphqlAst(doc,ast=>{(ast as any).definitions[0].fields[0].type.type.name.value='Unknown';return ast;})).toThrow();
  const future=structuredClone(doc);(future.modules[0]!.elements[0]!.extensions['umf.graphql'] as any).ast.future={retained:true};
- expect(inspectGraphql(future).complete).toBe(false);expect(()=>exportGraphqlSchema(future)).toThrow('discard');
+ expect(inspectGraphql(future).complete).toBe(false);expect(()=>exportGraphqlSchema(future)).toThrow('lose or cannot preserve');
  expect(()=>editGraphqlAst(importGraphqlSchema(text,{id:'opaque'}),ast=>ast)).toThrow();
 });
 

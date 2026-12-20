@@ -6,6 +6,11 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- GraphQL SDL schema-mode import now validates default-value literals against their declared input types, so an
+  invalid literal such as a string default on a built-in `Int` argument refuses with `GRAPHQL_SCHEMA` instead of
+  importing. Built-in scalar shapes, enum membership and input-object field shapes are checked when the target type
+  is declared in the document; custom-scalar literals remain opaque and round-trip unchanged.
+
 - Core evolution inspection (`CONTRACT-083`) again meters nonlinear comparison work before executing it: every
   admitted source now reserves the frozen element/index collision bound (element-count square, relationship
   endpoint scans and key-field reference scans) before its document validation runs and before the definition

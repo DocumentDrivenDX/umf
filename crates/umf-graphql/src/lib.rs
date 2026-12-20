@@ -53,6 +53,24 @@ mod tests {
     }
 
     #[test]
+    fn invalid_default_literals_are_refused_in_schema_mode() {
+        // A string default on a built-in Int argument must not import.
+        let result = graphql_adapter::import(
+            "type Query { x(a:Int=\"bad\"):String }",
+            "bad-default",
+            Some("schema"),
+        );
+        assert!(result.is_err());
+        // Correct literals still import, including opaque custom-scalar values.
+        let ok = graphql_adapter::import(
+            "scalar BigInt\ntype Query { f(a:Int=1,b:Float=2,c:String=\"s\",d:Boolean=true,e:[Int]=[1],g:BigInt=9007199254740993):String }",
+            "ok-default",
+            Some("schema"),
+        );
+        assert!(ok.is_ok());
+    }
+
+    #[test]
     fn edited_ast_prints_and_reparses_before_commit() {
         let source = "type Query { old: String }";
         let doc = graphql_adapter::import(source, "edit", Some("schema")).unwrap();
