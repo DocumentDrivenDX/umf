@@ -6,6 +6,13 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Registry construction (`CONTRACT-907`, US-904 AC9): a `Registry` created through the initialized public entry
+  point now receives the shared native/WASM engine automatically instead of rejecting kind opt-in with
+  `EXTENSION_KIND_RUNTIME_REQUIRED`. Explicit engine injection remains supported, kind catalogs stay opt-in via
+  `{kinds:true}`, atomic registration refusals are unchanged, and a low-level registry built without any shared
+  runtime still rejects with `EXTENSION_KIND_RUNTIME_REQUIRED`. Contract text and the extension-kinds composition
+  test were updated to the intended behavior; no runtime code changed.
+
 - The PostgreSQL native bundle tests assert refusal by stable error codes instead of pinned prose: unknown AST
   edits and raw codec loss on `exportPostgresqlSql` must refuse with `POSTGRESQL_CODEC_LOSS`, unknown extension
   representation content with `POSTGRESQL_REPRESENTATION`, and NUL-bearing import sources are still refused.

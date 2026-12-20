@@ -20,8 +20,6 @@ tests/core/deep-json-equality.test.ts
 tests/core/key-ideals.test.ts
 # CONTRACT-001 malformed queries and unresolved core sources f: assertion fails @ rn ['Customer'];}};expect(()=>selectCoreElements(mixed,query as any)).toThrow('accessors');expect(in
 tests/core/selection.test.ts
-# : lookup snapshots, atomic failures and explicit shared-runt: assertion fails @ egister(manifest as ExtensionPackage,fixtureSemantics,{kinds:true})).toThrow('shared native/WASM');
-tests/extension-kinds/composition.test.ts
 # US-021-AC6: v3 multi-source fields preserve both formats but: assertion fails @ ked');expect(r.diagnostics.filter(d=>d.path.endsWith('/source-ids'))).toHaveLength(2);
 tests/iceberg/table-transforms.test.ts
 # standalone schema warning result differs (toEqual at iceberg/table.test.ts:13)
