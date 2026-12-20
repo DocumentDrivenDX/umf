@@ -85,8 +85,6 @@ tests/avro/candidate-edit.test.ts
 tests/jsonld/unicode-iri.test.ts
 # US-011-AC2: candidate edits validate object structure and re: UmfCoreError: Unknown tagged representation fields prevent native rendering
 tests/openapi/native.test.ts
-# CONTRACT-031 old coverage, malformed sections, duplicate obs: assertion fails @ t(()=>importSqlServerCatalog(JSON.stringify(missing),{id:'missing'})).toThrow('STRUCTURE');
-tests/sqlserver/constraints.test.ts
 # CONTRACT-030 split bundle rejects ambiguous or unmapped chan: assertion fails @ importTableSpecBundle({'table.yaml':files['table.yaml']},{id:'bad'})).toThrow('at least one');
 tests/tablespec/split.test.ts
 # file/model bundles retain unenforced Keys/relations and pair: UmfCoreError: Duplicate object key
@@ -97,5 +95,3 @@ tests/uuid-model.test.ts
 tests/uuid-native-projection.test.ts
 # composite mappings distinguish dynamic map values and refuse forged recovery reports: 6 failing tests (only the end of the output is kept by the runner)
 tests/uuid-mixed-model.test.ts
-# CONTRACT-031 v3 requires observations; older, unavailable an: assertion fails @ t(()=>importSqlServerCatalog(JSON.stringify(missing),{id:'missing'})).toThrow('STRUCTURE');missing.p
-tests/sqlserver/indexes.test.ts
