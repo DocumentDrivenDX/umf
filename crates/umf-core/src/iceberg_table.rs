@@ -162,7 +162,7 @@ impl Capabilities for TableCapabilities<'_> {
             }
         }
         let mut ordinal = 0usize;
-        let shape = shape_value(tree.root(), ctx, &mut ordinal).map_err(CapabilityError::Engine)?;
+        let shape = shape_value(tree.root(), ctx, &mut ordinal, None).map_err(CapabilityError::Engine)?;
         let issues = self
             .grammar
             .validate(&shape, ctx)
@@ -972,25 +972,39 @@ fn shape_value(
     n: &NativeJsonNode,
     ctx: &mut Context<'_>,
     ord: &mut usize,
+    key: Option<&Utf16>,
 ) -> Result<Value, EngineError> {
     ctx.charge_work(1, Utf16::default())?;
     Ok(match n {
         NativeJsonNode::Null => Value::Null,
         NativeJsonNode::Boolean(x) => Value::Bool(*x),
         NativeJsonNode::String(x) => Value::String(x.clone()),
-        NativeJsonNode::Number(_) => {
-            let x = *ord;
-            *ord = ord.saturating_add(1);
-            Value::Number(x as f64)
+        NativeJsonNode::Number(token) => {
+            // The grammar pins literal format-version conditionals; JSON object key order
+            // is not semantic, so the actual version token must reach them unchanged.
+            // Every other number stays an opaque walk-order ordinal.
+            let exact = key
+                .is_some_and(|k| k == &u("format-version"))
+                .then(|| token.parse::<i64>().ok())
+                .flatten()
+                .filter(|_| !token.contains('.') && !token.contains('e') && !token.contains('E'));
+            match exact {
+                Some(version) => Value::Number(version as f64),
+                None => {
+                    let x = *ord;
+                    *ord = ord.saturating_add(1);
+                    Value::Number(x as f64)
+                }
+            }
         }
         NativeJsonNode::Array(a) => Value::Array(
             a.iter()
-                .map(|x| shape_value(x, ctx, ord))
+                .map(|x| shape_value(x, ctx, ord, None))
                 .collect::<Result<_, _>>()?,
         ),
         NativeJsonNode::Object(o) => Value::Object(
             o.iter()
-                .map(|(k, v)| Ok((k.clone(), shape_value(v, ctx, ord)?)))
+                .map(|(k, v)| Ok((k.clone(), shape_value(v, ctx, ord, Some(k))?)))
                 .collect::<Result<_, EngineError>>()?,
         ),
     })
