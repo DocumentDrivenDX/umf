@@ -6,6 +6,13 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- TypeSpec semantic graphs (`CONTRACT-013`, US-013 AC6) no longer throw `TYPESPEC_HOST_RESPONSE`
+  ("Compiler returned a different root count") when native compilation fails. A failed-compilation host
+  response deliberately carries zero roots and zero nodes; the strict successful-compilation root-count
+  validator now runs only for valid responses, so a failed compilation returns a `blocked` graph with an
+  empty node list and the compiler diagnostics retained in its compilation report. Unresolved selection and
+  strict-check behaviour for successful compilations are unchanged.
+
 - Core evolution inspection (`CONTRACT-083`) again meters nonlinear comparison work before executing it: every
   admitted source now reserves the frozen element/index collision bound (element-count square, relationship
   endpoint scans and key-field reference scans) before its document validation runs and before the definition
