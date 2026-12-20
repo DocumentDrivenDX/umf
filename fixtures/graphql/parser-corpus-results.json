@@ -431,7 +431,7 @@
       "imported": false,
       "fragmentRetained": true,
       "nativeError": "Error: Unknown directive \"@bar\".",
-      "umfError": "UmfError: Error: missing query root operation type in schema definition\nError: syntax error: Unexpected <EOF>.\n   ╭─[ umf.graphql:1:27 ]\n   │\n 1 │ \n   │                           │ \n   │                           ╰─ Unexpected <EOF>.\n───╯\n"
+      "umfError": "UmfError: schema mode requires at least one SDL declaration; an overlay-only document imports in fragment mode"
     }
   ],
   "skippedLines": [

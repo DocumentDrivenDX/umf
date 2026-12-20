@@ -2,9 +2,10 @@
 use serde_json::Value as Json;
 use umf_core::{Context, EngineError, Utf16, Value};
 use umf_core_wire::{
-    encode, read_typescript_json_value_wire, read_typescript_json_value_wire_with_control,
-    read_value_wire, read_value_wire_with_control, write_typescript_json_value_wire,
-    write_typescript_json_value_wire_with_control, write_value_wire,
+    copy_wire_envelope, encode, read_typescript_json_value_wire,
+    read_typescript_json_value_wire_with_control, read_value_wire, read_value_wire_with_control,
+    write_typescript_json_value_wire, write_typescript_json_value_wire_with_control,
+    write_value_wire,
 };
 
 fn source_wire(source: &str) -> String {
@@ -153,6 +154,24 @@ fn typescript_json_value_catalog_scope_raises_only_the_value_budget() {
 
     let invalid = response(&read_typescript_json_value_wire(&source_wire("{"), "json", true));
     assert_eq!(invalid["status"], "error");
+
+    // Copy re-admits the semantic tree under the same scope: the wire fixture
+    // is encoded under the catalog budget, ordinary copy refuses it, catalog
+    // copy carries it through.
+    let large_array = Value::Array(vec![Value::Null; 100_002]);
+    let array_wire = encode(&large_array, &mut Context::catalog()).unwrap();
+    let copied_ordinary = response(&copy_wire_envelope(&array_wire, false));
+    assert_eq!(copied_ordinary["status"], "error");
+    assert_eq!(copied_ordinary["code"], "LIMIT");
+    let copied_catalog = response(&copy_wire_envelope(&array_wire, true));
+    assert_eq!(copied_catalog["status"], "ok");
+
+    // Receipt-side serialization carries the scope as well.
+    let written_ordinary = response(&write_typescript_json_value_wire(&array_wire, "json", false));
+    assert_eq!(written_ordinary["status"], "error");
+    assert_eq!(written_ordinary["code"], "LIMIT");
+    let written_catalog = response(&write_typescript_json_value_wire(&array_wire, "json", true));
+    assert_eq!(written_catalog["status"], "ok");
 }
 
 #[test]
@@ -259,14 +278,14 @@ fn typescript_json_value_writer_is_yaml_default_and_keeps_generic_writer_separat
         ),
     ]);
     let wire = encode(&value, &mut Context::ordinary()).unwrap();
-    let yaml = response(&write_typescript_json_value_wire(&wire, "yaml"));
+    let yaml = response(&write_typescript_json_value_wire(&wire, "yaml", false));
     assert_eq!(yaml["status"], "ok");
     assert_eq!(
         decoded_string(&yaml),
         "name: example\nitems:\n  - true\n  - 1.25\n"
     );
 
-    let json = response(&write_typescript_json_value_wire(&wire, "json"));
+    let json = response(&write_typescript_json_value_wire(&wire, "json", false));
     assert_eq!(
         decoded_string(&json),
         "{\n  \"name\": \"example\",\n  \"items\": [\n    true,\n    1.25\n  ]\n}\n"
@@ -277,7 +296,7 @@ fn typescript_json_value_writer_is_yaml_default_and_keeps_generic_writer_separat
         "\"name\": \"example\"\n\"items\":\n  - true\n  - 1.25\n"
     );
 
-    let invalid = response(&write_typescript_json_value_wire(&wire, "YAML"));
+    let invalid = response(&write_typescript_json_value_wire(&wire, "YAML", false));
     assert_eq!(invalid["code"], "FORMAT");
 }
 
@@ -285,19 +304,19 @@ fn typescript_json_value_writer_is_yaml_default_and_keeps_generic_writer_separat
 fn typescript_json_value_writer_preserves_refusals_limits_and_host_control() {
     for (bits, expected) in [("8000000000000000", "-0\n"), ("4340000000000000", "9007199254740992\n")] {
         let wire = format!(r#"{{"kind":"number","bits":"{bits}"}}"#);
-        let result = response(&write_typescript_json_value_wire(&wire, "json"));
+        let result = response(&write_typescript_json_value_wire(&wire, "json", false));
         assert_eq!(decoded_string(&result), expected);
     }
     for bits in ["7ff0000000000000", "fff0000000000000", "7ff8000000000042"] {
         let wire = format!(r#"{{"kind":"number","bits":"{bits}"}}"#);
-        let result = response(&write_typescript_json_value_wire(&wire, "json"));
+        let result = response(&write_typescript_json_value_wire(&wire, "json", false));
         assert_eq!(result["code"], "NUMBER");
         assert_eq!(message(&result), "Non-finite number requires tagged encoding");
     }
 
     let large = Value::String(Utf16::from("x".repeat(4_000_001)));
     let wire = encode(&large, &mut Context::ordinary()).unwrap();
-    let result = response(&write_typescript_json_value_wire(&wire, "json"));
+    let result = response(&write_typescript_json_value_wire(&wire, "json", false));
     assert_eq!(result["code"], "LIMIT");
     assert_eq!(message(&result), "Serialized text exceeds limit");
 
@@ -312,6 +331,7 @@ fn typescript_json_value_writer_preserves_refusals_limits_and_host_control() {
                 "Host work budget exceeded",
             ))
         },
+        false,
     ));
     assert_eq!(result["code"], "RESOURCE_LIMIT");
     assert_eq!(message(&result), "Host work budget exceeded");

@@ -780,14 +780,16 @@ pub fn encode_semantic_validator_request(
     Ok(output)
 }
 
-pub fn copy_wire(wire_json: &str) -> Result<String, EngineError> {
+pub fn copy_wire(wire_json: &str, catalog: bool) -> Result<String, EngineError> {
     // Tagged UTF-16 unit arrays inflate the token count, but copy_json's
     // ordinary contract has no aggregate copied-text ceiling. Decode and
     // transport under the separate envelope limits, then let Rust re-admit
-    // the semantic tree under ordinary structural limits.
+    // the semantic tree under structural limits; `catalog` raises only the
+    // finite value budget, mirroring the read path.
     let mut transport = transport_context();
     let value = decode(wire_json, &mut transport)?;
-    let value = copy_json(&value, &mut Context::ordinary())?;
+    let mut context = if catalog { Context::catalog() } else { Context::ordinary() };
+    let value = copy_json(&value, &mut context)?;
     encode(&value, &mut transport)
 }
 
@@ -816,8 +818,8 @@ pub fn result_envelope(result: Result<String, EngineError>) -> String {
     serde_json::to_string(&envelope).expect("JSON value serialization is infallible")
 }
 
-pub fn copy_wire_envelope(wire_json: &str) -> String {
-    result_envelope(copy_wire(wire_json))
+pub fn copy_wire_envelope(wire_json: &str, catalog: bool) -> String {
+    result_envelope(copy_wire(wire_json, catalog))
 }
 
 /// Read an arbitrary JSON/YAML value through the core serializer, preserving
@@ -852,16 +854,17 @@ pub fn read_typescript_json_value_wire_with_control(
     run_typescript_json_value_wire(wire_json, format, catalog, Some(control))
 }
 
-pub fn write_typescript_json_value_wire(wire_json: &str, format: &str) -> String {
-    run_typescript_json_value_writer_wire(wire_json, format, None)
+pub fn write_typescript_json_value_wire(wire_json: &str, format: &str, catalog: bool) -> String {
+    run_typescript_json_value_writer_wire(wire_json, format, None, catalog)
 }
 
 pub fn write_typescript_json_value_wire_with_control(
     wire_json: &str,
     format: &str,
     control: &mut dyn FnMut(usize) -> Result<(), EngineError>,
+    catalog: bool,
 ) -> String {
-    run_typescript_json_value_writer_wire(wire_json, format, Some(control))
+    run_typescript_json_value_writer_wire(wire_json, format, Some(control), catalog)
 }
 
 fn run_typescript_json_value_wire(
@@ -897,6 +900,7 @@ fn run_typescript_json_value_writer_wire(
     wire_json: &str,
     format: &str,
     control: Option<&mut dyn FnMut(usize) -> Result<(), EngineError>>,
+    catalog: bool,
 ) -> String {
     let result = (|| {
         let format = match format {
@@ -904,7 +908,7 @@ fn run_typescript_json_value_writer_wire(
             "yaml" => Some(Format::Yaml),
             _ => return Err(fail("FORMAT", "Format must be json or yaml")),
         };
-        let ctx = Context::ordinary();
+        let ctx = if catalog { Context::catalog() } else { Context::ordinary() };
         let mut ctx = if let Some(control) = control {
             ctx.with_host_control(control)
         } else {

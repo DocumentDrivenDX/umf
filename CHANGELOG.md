@@ -25,6 +25,18 @@ Earlier detail is in git history and on the GitHub Releases page.
   corrupted tokens such as `1234567890123456.7890` into shifted or truncated slots. (#264)
 - Bit128 layout validation accepts only explicit Field btree/unique indexes: index objects carrying keys beyond
   `name`, `kind`, `on` or `unique` are refused. (#264)
+- The bounded catalog resource scope now reaches `copyJson` and `writeJsonValue` as well as the JSON-value readers:
+  inside an explicit opt-in profile the finite value budget is raised for copy re-admission and receipt-side
+  serialization, while the ordinary scope and every other bound stay unchanged. (#265)
+- GraphQL AST export no longer carries empty optional lists (`directives`, `interfaces`, `arguments`) that the
+  Apollo mapper emitted as empty arrays, so pinned schemas round-trip byte-exactly through JSON and YAML without
+  those nodes. (#265)
+- The lexical compatibility overlay rescues masked documents whose residual text declares nothing by handing Apollo
+  a discardable anchor declaration; the anchor is cleared from the kept AST, a residual definition beside the anchor
+  keeps the original parse error, and schema-mode import of an overlay-only document reports a plain
+  declaration diagnostic instead of an Apollo end-of-input artifact. (#265)
+- The pinned upstream schema corpus test `US-009-AC7` runs under the runner's documented 120 s per-test allowance,
+  matching the cost of its full JSON/YAML round trip under a debug addon; its assertions are unchanged. (#265)
 
 ## [0.10.22] - 2026-12-20
 

@@ -87,13 +87,13 @@ export class UmfCoreError extends Error {
   }
 }
 
-export function copyJson(value, limits) {
+export function copyJson(value, limits, catalog = false) {
   const wire = encodeWire(value, {
     maxDepth: limits?.maxDepth ?? 128,
-    maxValues: limits?.maxValues ?? 100_000,
+    maxValues: limits?.maxValues ?? (catalog ? 1_000_000 : 100_000),
   });
   try {
-    const result = JSON.parse(addon.copyJsonWire(wire));
+    const result = JSON.parse(addon.copyJsonWire(wire, Boolean(catalog)));
     const failure = resultError(result);
     if (failure) throw new UmfCoreError(failure.code, failure.message, failure.path);
     return fromWire(JSON.parse(result.wire));
@@ -418,7 +418,11 @@ function runRawJsonValue(nativeFunction, input, format, controls, encodeOptions,
   const bridge = hasControls(controls) ? createControlBridge(controls) : undefined;
   const hostWork = admissionWork(bridge);
   const admitted = copyTypescriptJsonHostValue(input, hostWork, catalog ? 1_000_000 : undefined);
-  const wire = encodeWire(admitted, {...encodeOptions, work: hostWork});
+  const wire = encodeWire(admitted, {
+    ...encodeOptions,
+    maxValues: encodeOptions?.maxValues ?? (catalog ? 1_000_000 : 100_000),
+    work: hostWork,
+  });
   const response = JSON.parse(catalog === undefined ? nativeFunction(wire, format, bridge) : nativeFunction(wire, format, bridge, catalog));
   const failure = resultError(response);
   if (failure) {
@@ -1880,9 +1884,9 @@ function createEngineInternal(resources, options, withModel, withSchemaPropertie
       if (typeof addon.readTypescriptJsonValueWire !== 'function') throw new UmfCoreError('RUST_BINDING_MISSING', 'The TypeScript JSON-value profile binding is unavailable');
       return runRawJsonValue(addon.readTypescriptJsonValueWire, source, format === 'json' ? 'json' : 'yaml', controls, undefined, Boolean(catalog));
     },
-    writeJsonValue(value, format = 'yaml') {
+    writeJsonValue(value, format = 'yaml', catalog = false) {
       if (typeof addon.writeTypescriptJsonValueWire !== 'function') throw new UmfCoreError('RUST_BINDING_MISSING', 'The TypeScript JSON-value profile binding is unavailable');
-      return runRawJsonValue(addon.writeTypescriptJsonValueWire, value, format === 'json' ? 'json' : 'yaml', controls, {detectCycles: true});
+      return runRawJsonValue(addon.writeTypescriptJsonValueWire, value, format === 'json' ? 'json' : 'yaml', controls, {detectCycles: true}, catalog);
     },
   };
   if (withModel) {

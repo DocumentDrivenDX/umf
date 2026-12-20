@@ -455,7 +455,11 @@ function runRawJsonValue(module, nativeFunction, input, format, controls, encode
   const bridge = hasControls(controls) ? createControlBridge(controls) : undefined;
   const hostWork = admissionWork(bridge);
   const admitted = copyTypescriptJsonHostValue(input, hostWork, catalog ? 1_000_000 : undefined);
-  const wire = encodeWire(admitted, {...encodeOptions, work: hostWork});
+  const wire = encodeWire(admitted, {
+    ...encodeOptions,
+    maxValues: encodeOptions?.maxValues ?? (catalog ? 1_000_000 : 100_000),
+    work: hostWork,
+  });
   const response = JSON.parse(catalog === undefined ? nativeFunction(wire, format, bridge) : nativeFunction(wire, format, bridge, catalog));
   const failure = resultError(response);
   if (failure) {
@@ -1883,12 +1887,12 @@ function createEngineInternal(module, resources, options, withModel, includeKeyT
   if (typeof module.copyJsonWire !== 'function' || typeof module.executeRequestWire !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   const base = {
     engineVersion: typeof module.engineVersion === 'function' ? module.engineVersion() : module.engineVersion,
-    copyJson(value, limits) {
+    copyJson(value, limits, catalog = false) {
       const wire = encodeWire(value, {
         maxDepth: limits?.maxDepth ?? 128,
-        maxValues: limits?.maxValues ?? 100_000,
+        maxValues: limits?.maxValues ?? (catalog ? 1_000_000 : 100_000),
       });
-      const result = JSON.parse(module.copyJsonWire(wire));
+      const result = JSON.parse(module.copyJsonWire(wire, Boolean(catalog)));
       const failure = resultError(result);
       if (failure) throw new UmfCoreError(failure.code, failure.message, failure.path);
       return fromWire(JSON.parse(result.wire));
@@ -1899,9 +1903,9 @@ function createEngineInternal(module, resources, options, withModel, includeKeyT
       if (typeof module?.readTypescriptJsonValueWire !== 'function') throw new UmfCoreError('RUST_BINDING_MISSING', 'The TypeScript JSON-value profile binding is unavailable');
       return runRawJsonValue(module, module.readTypescriptJsonValueWire, source, format === 'json' ? 'json' : 'yaml', controls, undefined, Boolean(catalog));
     },
-    writeJsonValue(value, format = 'yaml') {
+    writeJsonValue(value, format = 'yaml', catalog = false) {
       if (typeof module?.writeTypescriptJsonValueWire !== 'function') throw new UmfCoreError('RUST_BINDING_MISSING', 'The TypeScript JSON-value profile binding is unavailable');
-      return runRawJsonValue(module, module.writeTypescriptJsonValueWire, value, format === 'json' ? 'json' : 'yaml', controls, {detectCycles: true});
+      return runRawJsonValue(module, module.writeTypescriptJsonValueWire, value, format === 'json' ? 'json' : 'yaml', controls, {detectCycles: true}, catalog);
     },
   };
   if (resources === undefined) return Object.freeze(base);
