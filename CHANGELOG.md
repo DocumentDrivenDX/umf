@@ -6,6 +6,12 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Delta Parquet checkpoint recovery agrees again with the frozen native snapshots: projected-log view warnings
+  belong to the recovery section (`/recovery/checkpoint*` for V2, replay remap for V1) instead of a duplicated
+  `/projection` block, V2 sidecar projection diagnostics precede derived-checkpoint replay diagnostics, the
+  `DELTA_SIDECAR_SCOPE` warning carries its pinned wording, and unconvertible typed Parquet values report
+  `Logical <kind> requires a Delta-specific conversion at <path>` rather than a generic message.
+
 - Transactional action profile v2 (`CONTRACT-911`) tightens admission of tx/2 read bindings, identities and
   continuation cursors. Breaking changes: integral cursor and `step.last` keys beyond ±(2⁵³ − 1) are now refused
   instead of being carried through lossy binary64 readers; record-less serialized reads serialize per strict binding

@@ -769,7 +769,7 @@ pub fn reconcile_delta_jsonl_checkpoint_sidecars(
     }
     if let Some(Value::Array(rows)) = field_mut(&mut result, "diagnostics") {
         ctx.charge_work(1, Utf16::default())?;
-        let warning = "Exact supplied reference strings and byte sizes checked; URI aliases, physical placement, modification times, and data-reader feature support remain unverified. Original checkpoint and sidecars are authoritative";
+        let warning = "Exact supplied reference strings and byte sizes checked; URI aliases, physical placement, modification times and data-reader feature support remain unverified. Original checkpoint and sidecars are authoritative";
         ctx.charge_text(warning.encode_utf16().count(), Utf16::default())?;
         rows.try_reserve(1)
             .map_err(|_| limit("Scope diagnostic allocation refused"))?;

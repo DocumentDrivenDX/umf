@@ -546,9 +546,9 @@ fn convert_typed(
             ctx.charge_text(text.len(), Utf16::default())?;
             Ok(N::String(Utf16::from(text)))
         }
-        _ => Err(unsupported(
-            "Logical Parquet meaning requires a Delta-specific conversion",
-        )),
+        _ => Err(unsupported(&format!(
+            "Logical {kind} requires a Delta-specific conversion at {path}"
+        ))),
     }?;
     if scalar_conversion {
         ctx.charge_work(1, Utf16::default())?;
