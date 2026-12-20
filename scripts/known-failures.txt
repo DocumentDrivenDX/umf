@@ -22,10 +22,6 @@ tests/core/key-ideals.test.ts
 tests/core/selection.test.ts
 # : lookup snapshots, atomic failures and explicit shared-runt: assertion fails @ egister(manifest as ExtensionPackage,fixtureSemantics,{kinds:true})).toThrow('shared native/WASM');
 tests/extension-kinds/composition.test.ts
-# US-021-AC6: v3 multi-source fields preserve both formats but: assertion fails @ ked');expect(r.diagnostics.filter(d=>d.path.endsWith('/source-ids'))).toHaveLength(2);
-tests/iceberg/table-transforms.test.ts
-# standalone schema warning result differs (toEqual at iceberg/table.test.ts:13)
-tests/iceberg/table.test.ts
 # US-002-AC1: full native schema survives editable UMF tree an: expected true, got false @ expect(inspectJsonSchema(doc).complete).toBe(true);
 tests/json-schema/native.test.ts
 # US-026-AC8: full pinned flatten corpus, archives, report sch: assertion fails @ ample.org/'});await expect(proposeJsonLdFlatten(d,{} as any)).rejects.toThrow('Explicit');await expe

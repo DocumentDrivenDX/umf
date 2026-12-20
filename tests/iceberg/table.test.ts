@@ -15,3 +15,24 @@ test('US-021-AC3: candidate failures are atomic and copy access cannot mutate or
 test('US-021-AC1: native parse and re-emission limits remain distinct',async()=>{
  const py=(await Bun.file(base+'oracle-results.json').json()).results,java=(await Bun.file(base+'java-oracle-results.json').json()).results,v3=py.find((c:any)=>c.id==='TableMetadataV3ValidMinimal');expect(v3.nativeAccepted).toBe(true);expect(v3.nativeExported).toBe(false);expect(java.find((c:any)=>c.id===v3.id).nativeAccepted).toBe(true);expect(java.filter((c:any)=>c.formatsAgree===2)).toHaveLength(6);
 });
+test('US-021-AC3: the version decision follows the actual format-version independent of JSON key order',async()=>{
+ const v3minimal=await Bun.file('fixtures/iceberg/upstream/core/src/test/resources/TableMetadataV3ValidMinimal.json').text();
+ const sortKeys=(s:string):string=>{const walk=(x:any):any=>Array.isArray(x)?x.map(walk):(x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map((k)=>[k,walk(x[k])])):x);return JSON.stringify(walk(JSON.parse(s)));};
+ const alpha=importIcebergTable(sortKeys(minimal),{id:'alpha-v2'});expect(exportIcebergTable(readDocument(writeDocument(alpha,'json'),'json'))).toBe(exportIcebergTable(alpha));
+ const alpha3=importIcebergTable(sortKeys(v3minimal),{id:'alpha-v3'});expect(exportIcebergTable(readDocument(writeDocument(alpha3,'json'),'json'))).toBe(exportIcebergTable(alpha3));
+ const moved=JSON.parse(minimal);const lastColumnId=moved['last-column-id'];delete moved['last-column-id'];const shifted:any={};shifted['last-column-id']=lastColumnId;for(const k of Object.keys(moved))shifted[k]=moved[k];
+ expect(importIcebergTable(JSON.stringify(shifted),{id:'moved-v2'})).toBeTruthy();
+});
+test('US-021-AC3: invalid known nested shapes are refused for their actual format version',async()=>{
+ const v3minimal=await Bun.file('fixtures/iceberg/upstream/core/src/test/resources/TableMetadataV3ValidMinimal.json').text();
+ const mutate=(fn:(x:any)=>void,src:string=minimal):string=>{const x=JSON.parse(src);fn(x);return JSON.stringify(x);};
+ expect(()=>importIcebergTable(mutate((x)=>delete x['partition-specs'][0]['fields'][0]['name']),{id:'no-name'})).toThrow(/must have required property 'name'/);
+ expect(()=>importIcebergTable(mutate((x)=>delete x['partition-specs'][0]['fields'][0]['transform']),{id:'no-transform'})).toThrow(/must have required property 'transform'/);
+ expect(()=>importIcebergTable(mutate((x)=>delete x['sort-orders'][0]['fields'][0]['direction']),{id:'no-direction'})).toThrow(/must have required property 'direction'/);
+ expect(()=>importIcebergTable(mutate((x)=>delete x['partition-specs'][0]['spec-id']),{id:'no-spec-id'})).toThrow(/must have required property 'spec-id'/);
+ expect(()=>importIcebergTable(mutate((x)=>delete x['partition-specs'][0]['fields']),{id:'no-fields'})).toThrow(/must have required property 'fields'/);
+ expect(()=>importIcebergTable(mutate((x)=>{x['partition-specs'][0]['fields'][0]['source-id']='1';}),{id:'string-source-id'})).toThrow(/must be integer/);
+ expect(()=>importIcebergTable(mutate((x)=>{x['current-schema-id']='0';}),{id:'string-schema-id'})).toThrow(/must be integer/);
+ expect(()=>importIcebergTable(mutate((x)=>{delete x['partition-specs'][0]['fields'][0]['source-id'];},v3minimal),{id:'v3-no-source'})).toThrow(/oneOf/);
+ expect(()=>importIcebergTable(mutate((x)=>{delete x['sort-orders'][0]['fields'][0]['source-id'];},v3minimal),{id:'v3-sort-no-source'})).toThrow(/oneOf/);
+});
