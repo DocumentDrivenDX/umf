@@ -6,6 +6,12 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- The native `validateDocument` boundary now performs ancestor-cycle detection while encoding the
+  request wire, so a host graph containing a cycle refuses with the coded `CYCLE` error
+  (`Cyclic value`) instead of exhausting the nesting-depth budget and being reported as
+  `RESOURCE_LIMIT`. `CONTRACT-001` documents that unadmittable host graphs throw coded errors at
+  `validateDocument`; the affected tests assert the coded refusal instead of the depth limit.
+
 - The PostgreSQL native bundle tests assert refusal by stable error codes instead of pinned prose: unknown AST
   edits and raw codec loss on `exportPostgresqlSql` must refuse with `POSTGRESQL_CODEC_LOSS`, unknown extension
   representation content with `POSTGRESQL_REPRESENTATION`, and NUL-bearing import sources are still refused.

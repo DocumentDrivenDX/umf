@@ -273,10 +273,13 @@ export function encodeWire(value, limits) {
   return JSON.stringify(toWire(value, limits));
 }
 
-export function encodeRequestWire(value, work, {unsupportedValuesAsNull = false} = {}) {
-  if (!unsupportedValuesAsNull) return encodeWire(value, {...REQUEST_LIMITS, work});
+export function encodeRequestWire(value, work, {unsupportedValuesAsNull = false, detectCycles = false} = {}) {
+  // The exposed validation paths enable ancestor-cycle detection so a cyclic
+  // host graph refuses with the coded CYCLE error instead of exhausting the
+  // nesting-depth budget and being misclassified as a resource-depth failure.
+  if (!unsupportedValuesAsNull) return encodeWire(value, {...REQUEST_LIMITS, work, detectCycles});
   const undefinedPaths = [];
-  const wire = toWire(value, {...REQUEST_LIMITS, work, unsupportedValuesAsNull, undefinedPaths});
+  const wire = toWire(value, {...REQUEST_LIMITS, work, unsupportedValuesAsNull, undefinedPaths, detectCycles});
   if (undefinedPaths.length) {
     const items = [];
     for (const path of undefinedPaths) {
