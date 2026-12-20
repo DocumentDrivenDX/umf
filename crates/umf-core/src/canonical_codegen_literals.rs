@@ -268,7 +268,7 @@ pub(super) static TEXTS: &[&[u16]] = &[
     &[35, 47, 36, 100, 101, 102, 115, 47, 101, 120, 116, 101, 110, 115, 105, 111, 110, 75, 105, 110, 100, 69, 110, 116, 114, 121],
     &[35, 47, 36, 100, 101, 102, 115, 47, 101, 120, 116, 101, 110, 115, 105, 111, 110, 75, 105, 110, 100, 67, 111, 118, 101, 114, 97, 103, 101],
     &[36, 99, 111, 109, 109, 101, 110, 116],
-    &[71, 101, 110, 101, 114, 97, 116, 101, 100, 32, 102, 114, 111, 109, 32, 115, 112, 101, 99, 47, 109, 101, 116, 97, 109, 111, 100, 101, 108, 47, 117, 109, 102, 46, 121, 97, 109, 108, 59, 32, 109, 111, 100, 101, 108, 32, 51, 57, 52, 100, 101, 100, 53, 101, 101, 54, 102, 102, 100, 56, 97, 101, 52, 52, 54, 53, 102, 99, 101, 100, 97, 101, 102, 98, 49, 99, 99, 100, 54, 101, 97, 101, 52, 100, 97, 53, 99, 50, 53, 57, 102, 102, 100, 100, 102, 51, 54, 98, 49, 48, 55, 55, 97, 55, 51, 99, 49, 49, 98, 102, 59, 32, 99, 111, 109, 112, 105, 108, 101, 114, 32, 98, 54, 101, 53, 55, 48, 97, 50, 50, 51, 49, 56, 55, 53, 99, 52, 102, 53, 52, 97, 53, 51, 101, 57, 101, 55, 56, 51, 102, 101, 100, 98, 50, 98, 98, 54, 102, 101, 56, 97, 102, 100, 97, 55, 97, 100, 50, 101, 56, 56, 102, 49, 97, 53, 54, 97, 102, 52, 52, 54, 102, 50, 101, 55],
+    &[71, 101, 110, 101, 114, 97, 116, 101, 100, 32, 102, 114, 111, 109, 32, 115, 112, 101, 99, 47, 109, 101, 116, 97, 109, 111, 100, 101, 108, 47, 117, 109, 102, 46, 121, 97, 109, 108, 59, 32, 109, 111, 100, 101, 108, 32, 51, 57, 52, 100, 101, 100, 53, 101, 101, 54, 102, 102, 100, 56, 97, 101, 52, 52, 54, 53, 102, 99, 101, 100, 97, 101, 102, 98, 49, 99, 99, 100, 54, 101, 97, 101, 52, 100, 97, 53, 99, 50, 53, 57, 102, 102, 100, 100, 102, 51, 54, 98, 49, 48, 55, 55, 97, 55, 51, 99, 49, 49, 98, 102, 59, 32, 99, 111, 109, 112, 105, 108, 101, 114, 32, 102, 54, 97, 50, 57, 100, 56, 51, 101, 48, 49, 57, 100, 52, 101, 100, 54, 98, 52, 102, 53, 51, 52, 55, 101, 51, 97, 102, 99, 55, 97, 57, 48, 97, 53, 50, 97, 97, 49, 102, 55, 56, 51, 57, 98, 101, 102, 102, 102, 102, 52, 52, 102, 52, 49, 52, 52, 54, 56, 100, 57, 101, 101, 51],
     &[117, 114, 110, 58, 117, 109, 102, 58, 101, 120, 116, 101, 110, 115, 105, 111, 110, 45, 112, 97, 99, 107, 97, 103, 101, 58, 48, 46, 49, 48, 46, 48],
     &[117, 109, 102, 46, 99, 111, 110, 115, 116, 114, 97, 105, 110, 116, 115, 47, 49],
     &[115, 116, 101, 112, 115],
@@ -539,7 +539,7 @@ pub(super) static TEXTS: &[&[u16]] = &[
     &[109, 111, 100, 101, 108, 83, 104, 97, 50, 53, 54],
     &[51, 57, 52, 100, 101, 100, 53, 101, 101, 54, 102, 102, 100, 56, 97, 101, 52, 52, 54, 53, 102, 99, 101, 100, 97, 101, 102, 98, 49, 99, 99, 100, 54, 101, 97, 101, 52, 100, 97, 53, 99, 50, 53, 57, 102, 102, 100, 100, 102, 51, 54, 98, 49, 48, 55, 55, 97, 55, 51, 99, 49, 49, 98, 102],
     &[99, 111, 109, 112, 105, 108, 101, 114, 83, 104, 97, 50, 53, 54],
-    &[98, 54, 101, 53, 55, 48, 97, 50, 50, 51, 49, 56, 55, 53, 99, 52, 102, 53, 52, 97, 53, 51, 101, 57, 101, 55, 56, 51, 102, 101, 100, 98, 50, 98, 98, 54, 102, 101, 56, 97, 102, 100, 97, 55, 97, 100, 50, 101, 56, 56, 102, 49, 97, 53, 54, 97, 102, 52, 52, 54, 102, 50, 101, 55],
+    &[102, 54, 97, 50, 57, 100, 56, 51, 101, 48, 49, 57, 100, 52, 101, 100, 54, 98, 52, 102, 53, 51, 52, 55, 101, 51, 97, 102, 99, 55, 97, 57, 48, 97, 53, 50, 97, 97, 49, 102, 55, 56, 51, 57, 98, 101, 102, 102, 102, 102, 52, 52, 102, 52, 49, 52, 52, 54, 56, 100, 57, 101, 101, 51],
     &[117, 110, 100, 101, 99, 108, 97, 114, 101, 100],
     &[85, 78, 68, 69, 67, 76, 65, 82, 69, 68, 95, 69, 88, 84, 69, 78, 83, 73, 79, 78],
     &[69, 120, 116, 101, 110, 115, 105, 111, 110, 32, 104, 97, 115, 32, 110, 111, 32, 118, 101, 114, 115, 105, 111, 110, 32, 100, 101, 99, 108, 97, 114, 97, 116, 105, 111, 110],
@@ -915,7 +915,7 @@ pub(super) static TEXTS: &[&[u16]] = &[
 ];
 #[rustfmt::skip]
 pub(super) static SOURCES: &[SourceLiteral] = &[
-    SourceLiteral { name: "coreSchema", path: "spec/core/schema.json", bytes: 45726, sha256: "8465721ad1f3582d1aad57f1904b599fddc34a72c38e26a90aad278229237f31", value: Literal::Object(&[
+    SourceLiteral { name: "coreSchema", path: "spec/core/schema.json", bytes: 45726, sha256: "7ac57b0fa08281e13d76c2e035228dd296545e92371cb641b04e8639084493cd", value: Literal::Object(&[
         Member { key: 0, value: Literal::Text(1) },
         Member { key: 2, value: Literal::Text(3) },
         Member { key: 4, value: Literal::Text(5) },
@@ -2889,7 +2889,7 @@ pub(super) static SOURCES: &[SourceLiteral] = &[
         ]) },
         Member { key: 263, value: Literal::Text(264) },
     ]) },
-    SourceLiteral { name: "referenceSchema", path: "spec/core/semantic-type-reference.schema.json", bytes: 45847, sha256: "c5a1917977deb5922962b72d75cfa0f40d263aa230bb7a080319a506e114012a", value: Literal::Object(&[
+    SourceLiteral { name: "referenceSchema", path: "spec/core/semantic-type-reference.schema.json", bytes: 45847, sha256: "40192a6cc7af30b8afecd72c82a719f62af4a0053efa27c9eb559c8a9b0e237e", value: Literal::Object(&[
         Member { key: 0, value: Literal::Text(1) },
         Member { key: 2, value: Literal::Text(100) },
         Member { key: 6, value: Literal::Text(186) },
@@ -4862,7 +4862,7 @@ pub(super) static SOURCES: &[SourceLiteral] = &[
         ]) },
         Member { key: 263, value: Literal::Text(264) },
     ]) },
-    SourceLiteral { name: "packageSchema", path: "spec/core/extension-package.schema.json", bytes: 45385, sha256: "d507a78bfe235fbfbbf8d21b37d25500464f6fda7dfb89cfa92ce559390ea158", value: Literal::Object(&[
+    SourceLiteral { name: "packageSchema", path: "spec/core/extension-package.schema.json", bytes: 45385, sha256: "b6320fd1a8ee3edbc796461e1cc09aac8cc887df148b13cd8806177edb718a61", value: Literal::Object(&[
         Member { key: 0, value: Literal::Text(1) },
         Member { key: 2, value: Literal::Text(265) },
         Member { key: 6, value: Literal::Text(190) },
@@ -6835,7 +6835,7 @@ pub(super) static SOURCES: &[SourceLiteral] = &[
         ]) },
         Member { key: 263, value: Literal::Text(264) },
     ]) },
-    SourceLiteral { name: "constraints", path: "spec/metamodel/generated/core-constraints.json", bytes: 196631, sha256: "e21ec2dcad8fb543afbd3884890e8b869ee8394ca2b222e559effb80ca540afc", value: Literal::Object(&[
+    SourceLiteral { name: "constraints", path: "spec/metamodel/generated/core-constraints.json", bytes: 196631, sha256: "2e19b197d7589e50e7e925c6f3a2c0535773be91894bf1dc77d6d32fa54084ce", value: Literal::Object(&[
         Member { key: 212, value: Literal::Text(266) },
         Member { key: 267, value: Literal::Array(&[
             Literal::Object(&[
@@ -13187,7 +13187,7 @@ pub(super) static SOURCES: &[SourceLiteral] = &[
             Member { key: 534, value: Literal::Text(535) },
         ]) },
     ]) },
-    SourceLiteral { name: "domainPolicy", path: "spec/metamodel/generated/domain-policy.json", bytes: 15367, sha256: "d06b9a2e2de2219c76a675d07ecc6bb05ac25e0da25bb4eef5053f210caca489", value: Literal::Object(&[
+    SourceLiteral { name: "domainPolicy", path: "spec/metamodel/generated/domain-policy.json", bytes: 15367, sha256: "0e5b995febace254b3a0106056f2d5b5c70e5e3bbaf96af926d30450946cd433", value: Literal::Object(&[
         Member { key: 187, value: Literal::Object(&[
             Member { key: 52, value: Literal::Array(&[
                 Literal::Text(41),

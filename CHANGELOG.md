@@ -6,6 +6,8 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+## [0.10.22] - 2026-12-20
+
 - Build artifacts for Cloudflare D1 from a UMF source (`CONTRACT-081`). `umf-prepare-d1`, `umf-prepare-d1-writes`
   and `umf-prepare-d1-migration` issue `umf.d1-read/1`, `umf.d1-write/1` and `umf.d1-migration/1`, and
   `umf_access.d1` installs, inspects and migrates a database without a compiler. The target covers a small subset:
@@ -24,7 +26,50 @@ Earlier detail is in git history and on the GitHub Releases page.
   public API validates the finished result together with the embedded source, while `evaluate` validates only the
   body, so a deeply nested source (the frozen `depthCase`, refused at `/source/x-deep` past `max_depth`) or a body
   plus source exceeding `max_values` is refused by the public API and accepted here. Requested for a bulk
-  loader.
+  loader. (#238)
+- The raw `umf-prepared-wasm` guest exposes the prepared evaluator for hosts that use WebAssembly without the
+  JavaScript bindings. (#241)
+- Core JSON number admission preserves finite binary64 values across the Rust, Python, Node and WASM paths.
+  The validator preserves the accepted value and still refuses input that the target representation cannot
+  carry exactly. (#244)
+- Action manifests enforce their limits at the carrier frame. Key-tuple encoding reuses the validation already
+  performed for the tuple. (#233, #256)
+- Spark schema diagnostics identify the failing field or type, and Spark string collation handling follows the
+  declared schema. DDD GraphQL and PostgreSQL projections again report unsupported content and invalid core
+  pairings. (#243, #249, #256)
+- Avro TableSpec projection qualifies decimal `precision`, `scale` and embedding `dimension` against the exact
+  source numeric token instead of a binary64 reinterpretation (`CONTRACT-033`). A token that is only whole after
+  rounding, such as `1.0000000000000000001`, negative zero, an underflowed exponent such as `1e-400`, and a
+  magnitude past the safe-integer limit now block the projection with `TABLESPEC_AVRO_UNSUPPORTED` and retain the
+  source unchanged instead of being silently interpreted. (#240)
+- Avro TableSpec numeric qualifiers spelled with exponents project at their true value: the positive exponent shift
+  applies before the safe-integer check, so `8.00e0` yields precision 8 and `1e3` and `2.5e2` project as 1000 and
+  250, while a magnitude that becomes unsafe only after the shift, such as `1e16`, stays refused. (#240)
+- JSON-LD context processing keeps the prefix rule of the selected mode for legacy IRI mappings: under JSON-LD 1.1
+  a colon-free term acts as a compact IRI prefix only when its mapping ends in a general delimiter, and a
+  blank-node identifier mapping stays literal because that retention belongs to JSON-LD 1.0. This mirrors the
+  patched `jsonld` reference implementation, and the legacy IRI-mapping and prefix corpus expands per the selected
+  processing mode instead of blocking. (#240)
+- The SHACL engine checks every Core constraint-component list (`sh:in`, `sh:languageIn`, `sh:ignoredProperties`,
+  `sh:and`, `sh:or`, `sh:xone`) before evaluation: each cell needs exactly one `rdf:first` and one `rdf:rest`,
+  traversal must reach `rdf:nil` without a cycle or a literal cell, and `rdf:nil` must not carry list values. A
+  malformed list blocks the whole run instead of yielding a conformance report, even when the constraint would
+  never be evaluated, such as `sh:ignoredProperties` on an open shape; repeated identical triples collapse under
+  RDF set semantics. (#240)
+- Generalized RDF datasets with blank-node predicates project to JSON-LD in every processing mode and loss policy:
+  the predicate becomes an `_:label` key and the report reaches `candidate` instead of `blocked`, mirroring the
+  retired TypeScript engine. An edit of a generalized dataset whose post-edit validation reports
+  `GENERALIZED_RDF_ENCODING` or `GENERALIZED_RDF_UNSUPPORTED` is refused with `GENERALIZED_RDF_EDIT` instead of
+  yielding an edited dataset that carries those diagnostics. (#240)
+- LinkML slot-value inspection refuses a slot whose base declaration is missing from the supplied global `slots`
+  map, or a parent or mixin declaration it cannot find, with a `LINKML_SLOT_VALUES` diagnostic reading
+  `Expected supplied declaration object` at the slot path. The result blocks instead of silently skipping the
+  declaration and reporting resolved values. (#240)
+- ODCS element rename reads the target element's name from `members.name`, so an element that carries its name
+  under members receives a candidate rename proposal instead of an `ODCS_RENAME_NAME` block. Relationship endpoint
+  lookups republish the reference report's own error diagnostics at the failing endpoint, and an empty reference or
+  one over 4096 characters gets an explicit diagnostic, instead of one generic "Relationship endpoint did not
+  resolve" message per unresolved pair. (#240)
 
 ## [0.10.21] - 2026-12-16
 
