@@ -59858,139 +59858,139 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "id",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "unsigned",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "amount",
-                "scalarType": "decimal",
-                "extensions": {}
+                "scalarType": "decimal"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "profile",
-                "extensions": {}
+                "name": "profile"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
                 "name": "label",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "score",
-                "scalarType": "float",
-                "extensions": {}
+                "scalarType": "float"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
-                "name": "items",
-                "extensions": {}
+                "name": "items"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:9",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:10",
-                "name": "lookup",
-                "extensions": {}
+                "name": "lookup"
               },
               {
+                "extensions": {},
                 "id": "schema:11",
-                "name": "key_value",
-                "extensions": {}
+                "name": "key_value"
               },
               {
+                "extensions": {},
                 "id": "schema:12",
                 "name": "key",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:13",
                 "name": "value",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:14",
-                "name": "matrix",
-                "extensions": {}
+                "name": "matrix"
               },
               {
+                "extensions": {},
                 "id": "schema:15",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:16",
-                "name": "element",
-                "extensions": {}
+                "name": "element"
               },
               {
+                "extensions": {},
                 "id": "schema:17",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:18",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:19",
                 "name": "stamp",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               },
               {
+                "extensions": {},
                 "id": "schema:20",
                 "name": "local",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               },
               {
+                "extensions": {},
                 "id": "schema:21",
                 "name": "day",
-                "scalarType": "date",
-                "extensions": {}
+                "scalarType": "date"
               },
               {
+                "extensions": {},
                 "id": "schema:22",
                 "name": "clock",
-                "scalarType": "time",
-                "extensions": {}
+                "scalarType": "time"
               },
               {
+                "extensions": {},
                 "id": "schema:23",
                 "name": "bytes",
-                "scalarType": "binary",
-                "extensions": {}
+                "scalarType": "binary"
               },
               {
+                "extensions": {},
                 "id": "schema:24",
                 "name": "small",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               }
             ]
           }
@@ -60098,139 +60098,139 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "id",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "unsigned",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "amount",
-                  "scalarType": "decimal",
-                  "extensions": {}
+                  "scalarType": "decimal"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "profile",
-                  "extensions": {}
+                  "name": "profile"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
                   "name": "label",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "score",
-                  "scalarType": "float",
-                  "extensions": {}
+                  "scalarType": "float"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
-                  "name": "items",
-                  "extensions": {}
+                  "name": "items"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:9",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:10",
-                  "name": "lookup",
-                  "extensions": {}
+                  "name": "lookup"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:11",
-                  "name": "key_value",
-                  "extensions": {}
+                  "name": "key_value"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:12",
                   "name": "key",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:13",
                   "name": "value",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:14",
-                  "name": "matrix",
-                  "extensions": {}
+                  "name": "matrix"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:15",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:16",
-                  "name": "element",
-                  "extensions": {}
+                  "name": "element"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:17",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:18",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:19",
                   "name": "stamp",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:20",
                   "name": "local",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:21",
                   "name": "day",
-                  "scalarType": "date",
-                  "extensions": {}
+                  "scalarType": "date"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:22",
                   "name": "clock",
-                  "scalarType": "time",
-                  "extensions": {}
+                  "scalarType": "time"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:23",
                   "name": "bytes",
-                  "scalarType": "binary",
-                  "extensions": {}
+                  "scalarType": "binary"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:24",
                   "name": "small",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 }
               ]
             }
@@ -60339,139 +60339,139 @@
                   "namespace": "",
                   "elements": [
                     {
+                      "extensions": {},
                       "id": "schema:1",
                       "name": "id",
-                      "scalarType": "integer",
-                      "extensions": {}
+                      "scalarType": "integer"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:2",
                       "name": "unsigned",
-                      "scalarType": "integer",
-                      "extensions": {}
+                      "scalarType": "integer"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:3",
                       "name": "amount",
-                      "scalarType": "decimal",
-                      "extensions": {}
+                      "scalarType": "decimal"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:4",
-                      "name": "profile",
-                      "extensions": {}
+                      "name": "profile"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:5",
                       "name": "label",
-                      "scalarType": "string",
-                      "extensions": {}
+                      "scalarType": "string"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:6",
                       "name": "score",
-                      "scalarType": "float",
-                      "extensions": {}
+                      "scalarType": "float"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:7",
-                      "name": "items",
-                      "extensions": {}
+                      "name": "items"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:8",
-                      "name": "list",
-                      "extensions": {}
+                      "name": "list"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:9",
                       "name": "element",
-                      "scalarType": "integer",
-                      "extensions": {}
+                      "scalarType": "integer"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:10",
-                      "name": "lookup",
-                      "extensions": {}
+                      "name": "lookup"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:11",
-                      "name": "key_value",
-                      "extensions": {}
+                      "name": "key_value"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:12",
                       "name": "key",
-                      "scalarType": "integer",
-                      "extensions": {}
+                      "scalarType": "integer"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:13",
                       "name": "value",
-                      "scalarType": "string",
-                      "extensions": {}
+                      "scalarType": "string"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:14",
-                      "name": "matrix",
-                      "extensions": {}
+                      "name": "matrix"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:15",
-                      "name": "list",
-                      "extensions": {}
+                      "name": "list"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:16",
-                      "name": "element",
-                      "extensions": {}
+                      "name": "element"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:17",
-                      "name": "list",
-                      "extensions": {}
+                      "name": "list"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:18",
                       "name": "element",
-                      "scalarType": "integer",
-                      "extensions": {}
+                      "scalarType": "integer"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:19",
                       "name": "stamp",
-                      "scalarType": "timestamp",
-                      "extensions": {}
+                      "scalarType": "timestamp"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:20",
                       "name": "local",
-                      "scalarType": "timestamp",
-                      "extensions": {}
+                      "scalarType": "timestamp"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:21",
                       "name": "day",
-                      "scalarType": "date",
-                      "extensions": {}
+                      "scalarType": "date"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:22",
                       "name": "clock",
-                      "scalarType": "time",
-                      "extensions": {}
+                      "scalarType": "time"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:23",
                       "name": "bytes",
-                      "scalarType": "binary",
-                      "extensions": {}
+                      "scalarType": "binary"
                     },
                     {
+                      "extensions": {},
                       "id": "schema:24",
                       "name": "small",
-                      "scalarType": "integer",
-                      "extensions": {}
+                      "scalarType": "integer"
                     }
                   ]
                 }
@@ -60784,7 +60784,7 @@
                 ]
               }
             ],
-            "nativeSchema": "{\n  \"type\": \"record\",\n  \"name\": \"ParquetRecord\",\n  \"namespace\": \"example.parquet\",\n  \"fields\": [\n    {\n      \"name\": \"id\",\n      \"type\": \"long\"\n    },\n    {\n      \"name\": \"unsigned\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"bytes\",\n          \"logicalType\": \"decimal\",\n          \"precision\": 20,\n          \"scale\": 0\n        }\n      ]\n    },\n    {\n      \"name\": \"amount\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"bytes\",\n          \"logicalType\": \"decimal\",\n          \"precision\": 20,\n          \"scale\": 4\n        }\n      ]\n    },\n    {\n      \"name\": \"profile\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"record\",\n          \"name\": \"ParquetRecord_record_4\",\n          \"fields\": [\n            {\n              \"name\": \"label\",\n              \"type\": \"string\"\n            },\n            {\n              \"name\": \"score\",\n              \"type\": [\n                \"null\",\n                \"float\"\n              ]\n            }\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"items\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"array\",\n          \"items\": [\n            \"null\",\n            \"int\"\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"lookup\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"array\",\n          \"items\": {\n            \"type\": \"record\",\n            \"name\": \"ParquetRecord_entry_10\",\n            \"fields\": [\n              {\n                \"name\": \"key\",\n                \"type\": \"int\"\n              },\n              {\n                \"name\": \"value\",\n                \"type\": \"string\"\n              }\n            ]\n          }\n        }\n      ]\n    },\n    {\n      \"name\": \"matrix\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"array\",\n          \"items\": [\n            \"null\",\n            {\n              \"type\": \"array\",\n              \"items\": [\n                \"null\",\n                \"long\"\n              ]\n            }\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"stamp\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"long\",\n          \"logicalType\": \"timestamp-nanos\"\n        }\n      ]\n    },\n    {\n      \"name\": \"local\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"long\",\n          \"logicalType\": \"local-timestamp-micros\"\n        }\n      ]\n    },\n    {\n      \"name\": \"day\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"int\",\n          \"logicalType\": \"date\"\n        }\n      ]\n    },\n    {\n      \"name\": \"clock\",\n      \"type\": [\n        \"null\",\n        \"long\"\n      ]\n    },\n    {\n      \"name\": \"bytes\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"fixed\",\n          \"name\": \"ParquetRecord_fixed_23\",\n          \"size\": 3\n        }\n      ]\n    },\n    {\n      \"name\": \"small\",\n      \"type\": [\n        \"null\",\n        \"int\"\n      ]\n    }\n  ]\n}\n",
+            "nativeSchema": "{\n  \"type\": \"record\",\n  \"name\": \"ParquetRecord\",\n  \"namespace\": \"example.parquet\",\n  \"fields\": [\n    {\n      \"name\": \"id\",\n      \"type\": \"long\"\n    },\n    {\n      \"name\": \"unsigned\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"bytes\",\n          \"logicalType\": \"decimal\",\n          \"precision\": 20,\n          \"scale\": 0\n        }\n      ]\n    },\n    {\n      \"name\": \"amount\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"bytes\",\n          \"logicalType\": \"decimal\",\n          \"precision\": 20,\n          \"scale\": 4\n        }\n      ]\n    },\n    {\n      \"name\": \"profile\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"record\",\n          \"name\": \"ParquetRecord_record_4\",\n          \"fields\": [\n            {\n              \"name\": \"label\",\n              \"type\": \"string\"\n            },\n            {\n              \"name\": \"score\",\n              \"type\": [\n                \"null\",\n                \"float\"\n              ]\n            }\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"items\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"array\",\n          \"items\": [\n            \"null\",\n            \"int\"\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"lookup\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"array\",\n          \"items\": {\n            \"type\": \"record\",\n            \"name\": \"ParquetRecord_entry_10\",\n            \"fields\": [\n              {\n                \"name\": \"key\",\n                \"type\": \"int\"\n              },\n              {\n                \"name\": \"value\",\n                \"type\": [\n                  \"null\",\n                  \"string\"\n                ]\n              }\n            ]\n          }\n        }\n      ]\n    },\n    {\n      \"name\": \"matrix\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"array\",\n          \"items\": [\n            \"null\",\n            {\n              \"type\": \"array\",\n              \"items\": [\n                \"null\",\n                \"long\"\n              ]\n            }\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"stamp\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"long\",\n          \"logicalType\": \"timestamp-nanos\"\n        }\n      ]\n    },\n    {\n      \"name\": \"local\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"long\",\n          \"logicalType\": \"local-timestamp-micros\"\n        }\n      ]\n    },\n    {\n      \"name\": \"day\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"int\",\n          \"logicalType\": \"date\"\n        }\n      ]\n    },\n    {\n      \"name\": \"clock\",\n      \"type\": [\n        \"null\",\n        \"long\"\n      ]\n    },\n    {\n      \"name\": \"bytes\",\n      \"type\": [\n        \"null\",\n        {\n          \"type\": \"fixed\",\n          \"name\": \"ParquetRecord_fixed_23\",\n          \"size\": 3\n        }\n      ]\n    },\n    {\n      \"name\": \"small\",\n      \"type\": [\n        \"null\",\n        \"int\"\n      ]\n    }\n  ]\n}\n",
             "target": {
               "umf": "0.10.0",
               "id": "avro",
@@ -61079,8 +61079,17 @@
                                                             "value": "value"
                                                           },
                                                           "type": {
-                                                            "kind": "string",
-                                                            "value": "string"
+                                                            "kind": "array",
+                                                            "items": [
+                                                              {
+                                                                "kind": "string",
+                                                                "value": "null"
+                                                              },
+                                                              {
+                                                                "kind": "string",
+                                                                "value": "string"
+                                                              }
+                                                            ]
                                                           }
                                                         }
                                                       }
@@ -61736,8 +61745,17 @@
                                                             "value": "value"
                                                           },
                                                           "type": {
-                                                            "kind": "string",
-                                                            "value": "string"
+                                                            "kind": "array",
+                                                            "items": [
+                                                              {
+                                                                "kind": "string",
+                                                                "value": "null"
+                                                              },
+                                                              {
+                                                                "kind": "string",
+                                                                "value": "string"
+                                                              }
+                                                            ]
                                                           }
                                                         }
                                                       }
