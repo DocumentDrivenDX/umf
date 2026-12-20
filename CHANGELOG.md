@@ -6,6 +6,13 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Parquet-to-Avro projection (`CONTRACT-035`) now locates Arrow refinement issues at the file metadata entry
+  that carries the embedded Arrow declaration (`/key_value_metadata/<index>/value`), keeping the decoded field
+  path in the issue detail instead of using it as the main issue location. Map lowering applies the inspected
+  map-value nullability when wrapping the lowered value, so an optional value keeps its Avro null union while
+  key requiredness and container optionality remain independent; a key-only map still lowers its value as
+  `"null"`. Strict-policy blocking on loss and the reported-loss policy are unchanged.
+
 - TypeSpec semantic graphs (`CONTRACT-013`, US-013 AC6) no longer throw `TYPESPEC_HOST_RESPONSE`
   ("Compiler returned a different root count") when native compilation fails. A failed-compilation host
   response deliberately carries zero roots and zero nodes; the strict successful-compilation root-count
