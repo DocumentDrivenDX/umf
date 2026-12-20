@@ -23,7 +23,10 @@ test('CONTRACT-030 split bundle preserves every file and derives ordered columns
 });
 test('CONTRACT-030 split bundle rejects ambiguous or unmapped changes',()=>{
  for(const path of ['../x','/absolute','columns/../x','columns\\x','./x'])expect(()=>importTableSpecBundle({...files,[path]:'x'},{id:'bad'})).toThrow('relative');
- expect(()=>importTableSpecBundle({'table.yaml':files['table.yaml']},{id:'bad'})).toThrow('at least one');
+ // One file is refused by the generic 2-1000 path-count guard before split semantics run.
+ expect(()=>importTableSpecBundle({'table.yaml':files['table.yaml']},{id:'bad'})).toThrow('between 2 and 1000 paths');
+ // The column-file requirement is exercised independently: table.yaml plus an opaque sidecar and no columns.
+ expect(()=>importTableSpecBundle({'table.yaml':files['table.yaml'],'notes.txt':files['notes.txt']},{id:'bad'})).toThrow('at least one');
  expect(()=>importTableSpecBundle({...files,'columns/b.yaml':'column: {name: a, data_type: TEXT}'},{id:'bad'})).toThrow('Duplicate');
  const d=importTableSpecBundle(files,{id:'split'});
  expect(()=>editTableSpecTable(d,{columns:{kind:'array',items:[]}})).toThrow('cannot replace columns');

@@ -60,6 +60,10 @@ Earlier detail is in git history and on the GitHub Releases page.
   derived-fill regrouping runs after synthetic step ids are assigned so plans keep their established step identity
   and phase layout. Regenerated metamodel manifest and action plan identity digests reflect the changed Rust
   resource bytes. (#266)
+- The TableSpec split-bundle test suite asserts the stable admission boundaries explicitly: a one-file input is
+  refused by the generic 2–1000 path-count guard, and the "at least one `columns/*.yaml` file" requirement is
+  exercised independently with `table.yaml` plus an opaque sidecar and no columns. Test-only change; no runtime
+  behavior altered.
 
 ## [0.10.22] - 2026-12-20
 

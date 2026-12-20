@@ -71,8 +71,6 @@ tests/avro/candidate-edit.test.ts
 tests/jsonld/unicode-iri.test.ts
 # US-011-AC2: candidate edits validate object structure and re: UmfCoreError: Unknown tagged representation fields prevent native rendering
 tests/openapi/native.test.ts
-# CONTRACT-030 split bundle rejects ambiguous or unmapped chan: assertion fails @ importTableSpecBundle({'table.yaml':files['table.yaml']},{id:'bad'})).toThrow('at least one');
-tests/tablespec/split.test.ts
 # 4 of 5 pass and the bundle body's assertions all hold, but it runs synchronously 1817s past the per-test budget on a shared host; duplicate object key fixed (measured 2026-12-20)
 tests/uuid-file-model.test.ts
 # composition and decimal-token assertions now complete end-to-end, but the first test runs synchronously 866s and the file hits its 2400s deadline before later tests report (measured 2026-12-20)
