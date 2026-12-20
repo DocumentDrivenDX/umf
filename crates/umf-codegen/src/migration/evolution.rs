@@ -861,9 +861,33 @@ pub(super) fn evolve(
                 )
             }
             if null {
+                // Options 0.3/0.4 compare against the renderer's clause order
+                // (name, type, COLLATE, NOT NULL, GENERATED, DEFAULT), so a
+                // retained literal default must keep NOT NULL ahead of DEFAULT
+                // instead of appending it after the whole definition.
+                let options_version = options
+                    .and_then(|value| get(value, "version"))
+                    .and_then(text);
+                let renderer_order = options_version.as_deref()
+                    == Some("umf.table-migration-options/0.3")
+                    || options_version.as_deref() == Some("umf.table-migration-options/0.4");
                 if get(fresh, "nullable") == Some(&Value::Bool(true)) {
-                    if let Some(x) = expected.strip_suffix(" NOT NULL") {
+                    if renderer_order {
+                        expected = expected.replacen(" NOT NULL", "", 1);
+                    } else if let Some(x) = expected.strip_suffix(" NOT NULL") {
                         expected = x.into()
+                    }
+                } else if renderer_order {
+                    let position = [
+                        expected.find(" GENERATED "),
+                        expected.find(" DEFAULT "),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .min();
+                    match position {
+                        Some(index) => expected.insert_str(index, " NOT NULL"),
+                        None => expected.push_str(" NOT NULL"),
                     }
                 } else {
                     expected.push_str(" NOT NULL")
@@ -1897,6 +1921,25 @@ fn emit(
                     format_args!("{}", String::new()),
                     ctx,
                 )?;
+                // Retired compilers kept an existing column's declared default
+                // in place and paired the fill with the ordinary tightening;
+                // installing the default here (or a second tightening under
+                // 0.4) would duplicate effects the reviewed profile admits
+                // exactly once.
+                let options_version = options
+                    .and_then(|value| get(value, "version"))
+                    .and_then(text)
+                    .unwrap_or_default();
+                let existing_target = items(get(v(previous, "expectedCatalog"), "columns"))
+                    .iter()
+                    .any(|old| {
+                        txt(old, "table") == txt(table, "id") && field_refs_equal(old, col)
+                    });
+                let retain_existing_default = existing_target
+                    && (options_version == "umf.table-migration-options/0.3"
+                        || options_version == "umf.table-migration-options/0.4");
+                let single_tighten = existing_target
+                    && options_version == "umf.table-migration-options/0.4";
                 if let Value::Object(fields) = &mut bf {
                     fields.push((Utf16::from("operation"), cp(v(backfill, "operation"), ctx)?));
                     if g11(options) {
@@ -1911,7 +1954,7 @@ fn emit(
                     }
                 }
                 steps.push(bf);
-                if let Some(default) = get(mapping, "default") {
+                if let Some(default) = get(mapping, "default").filter(|_| !retain_existing_default) {
                     let sql = match txt(default, "kind").as_str() {
                         "literal" => {
                             crate::deployment::stored_literal_sql_for_migration(v(default, "value"), v(mapping, "nativeType"), source_field(&next_document, v(mapping, "field"), ctx)?.unwrap_or(&Value::Null), ctx)?
@@ -1933,7 +1976,7 @@ fn emit(
                     }
                     steps.push(default_step)
                 }
-                if get(col, "nullable") != Some(&Value::Bool(true)) {
+                if get(col, "nullable") != Some(&Value::Bool(true)) && !single_tighten {
                     let mut tighten_step = sql_step(
                         "table",
                         &txt(col, "sourcePath"),

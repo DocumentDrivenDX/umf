@@ -424,16 +424,22 @@ fn g02_04_native_compiles_and_recompiles_derived_append() {
     assert_eq!(
         roles,
         vec![
-            None,
             Some("add-column".into()),
             Some("target-check".into()),
             Some("backfill".into()),
             Some("tighten-not-null".into()),
             None,
+            None,
         ],
         "{steps:?}"
     );
     assert!(member(&steps[0], "sql")
+        .and_then(|value| match value {
+            Value::String(text) => text.to_utf8().ok(),
+            _ => None,
+        })
+        .is_some_and(|sql| sql.contains(" ADD COLUMN ")));
+    assert!(member(&steps[4], "sql")
         .and_then(|value| match value {
             Value::String(text) => text.to_utf8().ok(),
             _ => None,
@@ -448,14 +454,10 @@ fn g02_04_native_compiles_and_recompiles_derived_append() {
     let phases = umf_codegen::value::array_items(member(plan, "phases").unwrap()).unwrap();
     assert_eq!(
         member(&phases[0], "kind"),
-        Some(&Value::string_utf8("transaction"))
-    );
-    assert_eq!(
-        member(&phases[1], "kind"),
         Some(&Value::string_utf8("backfill-add"))
     );
     assert_eq!(
-        member(&phases[2], "kind"),
+        member(&phases[1], "kind"),
         Some(&Value::string_utf8("transaction"))
     );
     assert_eq!(
