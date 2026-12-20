@@ -2,7 +2,7 @@
 
 UMF's Rust workspace is the implementation behind the native library, CLI, Python extension, Node/Bun addon and browser WASM host. It owns shared document and registry semantics, compiler operations, and the native adapter operations exposed by those hosts. The current UMF document/core version is 0.10.0.
 
-The workspace packages are not published to crates.io. Use a release tag (`umf-v<version>`) for the Rust library and CLI. For local development, use the workspace or a path dependency:
+The workspace library and CLI crates (`umf-core`, `umf-codegen`, `umf-core-wire`, `umf-tagged-wire`, `umf-metamodel`, `umf-metamodel-cli`, `umf-cli`, and `umf-graphql`) are published on crates.io (the repository manifests keep `publish = false` so releases go through `scripts/registry/workspace-crates.py`, which packages the patched fork dependencies as `umf-*` crates). Depend on them from crates.io by version (for example `umf-core = "<version>"`), by release tag (`umf-v<version>`), or locally via a path dependency:
 
 ```toml
 [dependencies]
@@ -60,15 +60,25 @@ assert_eq!(exported.to_utf8().expect("UTF-8 source"), source);
 
 ## Using the codegen engine from another crate
 
-`umf-codegen` is not published to crates.io. Depend on it by release tag rather than a branch. Release `umf-v0.10.11` includes the fixed-resource accessor:
+`umf-codegen` is published on crates.io alongside `umf-core`. Depend on it from crates.io by version, or from GitHub by release tag (`umf-v<version>`) rather than a branch.
+
+`umf-codegen` depends on `umf-core` with `default-features = false, features = ["full-core"]` and exposes an `embedded-adapters` feature (`default = ["embedded-adapters"]`) that forwards `umf-core/embedded-adapters` (the JSON-LD, RDF, and regex stack). Table lifecycle, deployment, and migration callers do not need those adapters and can disable default features:
 
 ```toml
+# From crates.io:
 [dependencies]
-umf-core = { git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v0.10.11" }
-umf-codegen = { git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v0.10.11" }
+umf-core = { version = "<version>", default-features = false, features = ["full-core"] }
+umf-codegen = { version = "<version>", default-features = false }
 ```
 
-Depending on `umf-codegen` enables `umf-core`'s default features, including `embedded-adapters` (the JSON-LD/RDF stack), because `umf-codegen` depends on `umf-core` with default features and Cargo unifies features. A downstream `default-features = false` on `umf-core` therefore has no effect once `umf-codegen` is in the graph. That is why the vendored-crate patch table below is required.
+```toml
+# Or from a GitHub release tag (no [patch.crates-io] table needed with default-features = false):
+[dependencies]
+umf-core = { git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v<version>", default-features = false, features = ["full-core"] }
+umf-codegen = { git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v<version>", default-features = false }
+```
+
+If you also depend on `umf-core` directly, keep `default-features = false` there too: `umf-core`'s default features enable `embedded-adapters`, and Cargo unifies features across the dependency graph.
 
 UMF owns the fixed resource cohort the engine compiles against, so the caller supplies no resource files. `CodegenResources::release` builds the nine-resource baseline (what `CodegenResources::new` receives from callers that do not use sagas) from the exact bytes embedded in this UMF source; `CodegenResources::release_with_sagas` additionally opts into the saga package, as `umf codegen` does:
 
@@ -86,18 +96,20 @@ let files = release_resource_digests(); // (name, sha256) for all ten resources
 
 The cohort is ten resources: nine source resources (`core.schema.json`, `core.reference-schema.json`, `core.package-schema.json`, `core.constraints.json`, `core.domain-policy.json`, and the `tables`, `actions`, `binding` and `stable-binding` `*.package.json` files) plus `saga.package.json`. `umf_codegen::release_resources()` returns all ten as named raw bytes (`ReleaseResource { name, source_path, bytes }`, with `sha256()`), and `release_manifest_json()` is the canonical manifest whose SHA-256 is `release_manifest_sha256()`; both cover all ten whichever constructor is used. These names and digests are the same ones reported by `umf codegen --version` and the Python `umf_codegen` wheel manifest. The accessor uses no filesystem, clock or thread.
 
-UMF builds against patched copies of `hashbrown` 0.12 and 0.13, `json-ld-core`, `json-ld-syntax`, `json-syntax` and `xsd-types`, applied through the `[patch.crates-io]` table in the repository's root `Cargo.toml` (sources under `crates/umf-core/vendor`; see `VENDOR-NOTES.md` there). Cargo does not apply a dependency's `[patch]` table transitively, so a downstream workspace must repeat that table, pointing at the same UMF release tag:
+Published crates.io releases of `umf-core` depend on published `umf-*` fork crates, so crates.io consumers need no `[patch.crates-io]` table even with `embedded-adapters` enabled. Only when depending on this GitHub repository directly **with `embedded-adapters` enabled** (the default on `umf-codegen` and `umf-core`), UMF builds against patched copies of `hashbrown` 0.12 and 0.13, `json-ld-compaction`, `json-ld-context-processing`, `json-ld-core`, `json-ld-expansion`, `json-ld-syntax`, and `json-syntax`, applied through the `[patch.crates-io]` table in the repository's root `Cargo.toml` (sources under `crates/umf-core/vendor`; see `VENDOR-NOTES.md` there). Cargo does not apply a dependency's `[patch]` table transitively, so a downstream workspace using git dependencies with `embedded-adapters` enabled must repeat that table, pointing at the same UMF release tag:
 
 ```toml
 [patch.crates-io]
-hashbrown-012 = { package = "hashbrown", version = "=0.12.3", git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v0.10.11" }
-hashbrown-013 = { package = "hashbrown", version = "=0.13.2", git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v0.10.11" }
-json-ld-core = { git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v0.10.11" }
-json-ld-syntax = { git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v0.10.11" }
-json-syntax = { git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v0.10.11" }
-xsd-types = { git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v0.10.11" }
+hashbrown-012 = { package = "hashbrown", version = "=0.12.3", git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v<version>" }
+hashbrown-013 = { package = "hashbrown", version = "=0.13.2", git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v<version>" }
+json-ld-compaction = { git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v<version>" }
+json-ld-context-processing = { git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v<version>" }
+json-ld-core = { git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v<version>" }
+json-ld-expansion = { git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v<version>" }
+json-ld-syntax = { git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v<version>" }
+json-syntax = { git = "https://github.com/DocumentDrivenDX/umf", tag = "umf-v<version>" }
 ```
 
-The two `hashbrown` entries need their exact `version` pins: the UMF repository holds both 0.12.3 and 0.13.2, and Cargo rejects a git patch that matches more than one version. (Checked by resolving a scratch crate with these dependencies and this patch table against a UMF commit.)
+The two `hashbrown` entries need their exact `version` pins: the UMF repository holds both 0.12.3 and 0.13.2, and Cargo rejects a git patch that matches more than one version.
 
 The public support boundary is expressed by each operation's API and capability checks. Callers provide explicit external parser/compiler callbacks where required; Rust owns UMF validation, admission, projection, receipt and recovery decisions. See the [host binding guide](../bindings/core/README.md) for Python, Node/Bun, WASM and CLI entry points.
