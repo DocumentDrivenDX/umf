@@ -802,7 +802,19 @@ impl TypeSpecRuntime {
                         .ok_or_else(|| {
                             err("TYPESPEC_SESSION", "Retained graph roots are missing")
                         })?;
-                let (roots, nodes, issues) = project_graph(&response, requested_roots, ctx)?;
+                let (roots, nodes, issues) = if valid {
+                    project_graph(&response, requested_roots, ctx)?
+                } else {
+                    // A failed compilation deliberately returns zero roots and zero
+                    // nodes. The strict root-count validator applies only to
+                    // successful compilations; surface the blocked graph with the
+                    // compiler diagnostics retained in the report instead.
+                    (
+                        Value::Array(Vec::new()),
+                        Value::Array(Vec::new()),
+                        Value::Array(Vec::new()),
+                    )
+                };
                 object(vec![
                     (
                         "status",
