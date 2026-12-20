@@ -1626,10 +1626,10 @@
     "crates/umf-graphql/src/apollo_mapper.rs": "a3e4fe53d549ece56ebdd8e8d8ddf91cce938cece7290f3f6e9a34c309bc84f8",
     "crates/umf-graphql/src/core_value_bridge.rs": "a77b7a641af6c4936c2e64d289a01b0d4cd1da680134662b808bfe9ab4949f95",
     "crates/umf-graphql/src/engine_registry.rs": "26ffc3d870c772ecfab5977d47983bebf7b55315f0ba8c343e2ad088bbfe19bb",
-    "crates/umf-graphql/src/graphql17_overlay.rs": "a7d2540a5bf6e45c906a2c6ac7e1ef82c7b8850354f16fdff64b2d32789b7b3b",
+    "crates/umf-graphql/src/graphql17_overlay.rs": "811d789684958d9d56f8e0ea365a3d1e9c1bc00fa815d325315814b35e003f56",
     "crates/umf-graphql/src/graphql_adapter.rs": "97b835364d96b1259fa20fb2a901bbe453bb9e6226407ac9c930f3128281a931",
     "crates/umf-graphql/src/graphql_input_json_schema_projection.rs": "9e51987a15b760a2b07e5023b99eb427536603681c21282ca28c0f85f00ab415",
-    "crates/umf-graphql/src/lib.rs": "e3e62e9c5ac66db529f8cf59b7f5f12427d19fdac4680483fe479ca8dd56c866",
+    "crates/umf-graphql/src/lib.rs": "aa2fc1c444da186584599a6804fab8fb3976214b95c31169c8dd86f92c8a957a",
     "scripts/metamodel/build.ts": "178dca37f810403242bb0c803111c5635ce0f02d7f9a5970c36298772f71e32f",
     "scripts/metamodel/rust.ts": "6013a5435aa93da3eee998384f5eb8a6ee3b18798bcfc613af6e76dd0986a7bc",
     "scripts/metamodel/source-closure.ts": "938644c72ef862814cc3d8d25dc9b721bb7b5899694a710188bae17d014e1fc2",
@@ -3259,10 +3259,10 @@
     "crates/umf-graphql/src/apollo_mapper.rs": "a3e4fe53d549ece56ebdd8e8d8ddf91cce938cece7290f3f6e9a34c309bc84f8",
     "crates/umf-graphql/src/core_value_bridge.rs": "a77b7a641af6c4936c2e64d289a01b0d4cd1da680134662b808bfe9ab4949f95",
     "crates/umf-graphql/src/engine_registry.rs": "26ffc3d870c772ecfab5977d47983bebf7b55315f0ba8c343e2ad088bbfe19bb",
-    "crates/umf-graphql/src/graphql17_overlay.rs": "a7d2540a5bf6e45c906a2c6ac7e1ef82c7b8850354f16fdff64b2d32789b7b3b",
+    "crates/umf-graphql/src/graphql17_overlay.rs": "811d789684958d9d56f8e0ea365a3d1e9c1bc00fa815d325315814b35e003f56",
     "crates/umf-graphql/src/graphql_adapter.rs": "97b835364d96b1259fa20fb2a901bbe453bb9e6226407ac9c930f3128281a931",
     "crates/umf-graphql/src/graphql_input_json_schema_projection.rs": "9e51987a15b760a2b07e5023b99eb427536603681c21282ca28c0f85f00ab415",
-    "crates/umf-graphql/src/lib.rs": "e3e62e9c5ac66db529f8cf59b7f5f12427d19fdac4680483fe479ca8dd56c866"
+    "crates/umf-graphql/src/lib.rs": "aa2fc1c444da186584599a6804fab8fb3976214b95c31169c8dd86f92c8a957a"
   },
   "backend": {
     "name": "Rust metamodel compiler",
