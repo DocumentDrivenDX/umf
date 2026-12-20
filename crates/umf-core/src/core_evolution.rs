@@ -8,10 +8,10 @@ use crate::{
     context::Context,
     engine::{Capabilities, Engine},
     error::{Diagnostic, EngineError, Severity, Validation},
-    record_values::validate_core_record_values,
+    record_values::evaluate_full_record_values,
     registry::Registry,
     schema::CompiledSchema,
-    value::{copy_json, Utf16, Value},
+    value::{copy_json, validate_json, Utf16, Value},
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -80,6 +80,17 @@ fn text(value: Option<&Value>) -> Option<&Utf16> {
         None
     }
 }
+/// Uncharged member lookup for conservative structural reservations whose cost
+/// is metered by the reserved term itself rather than per access.
+fn member<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
+    match value {
+        Value::Object(items) => items
+            .iter()
+            .find(|(key, _)| key == &k(name))
+            .map(|(_, value)| value),
+        _ => None,
+    }
+}
 fn arr(value: Option<&Value>) -> Option<&[Value]> {
     if let Some(Value::Array(a)) = value {
         Some(a)
@@ -98,6 +109,7 @@ fn charge(ctx: &mut Context<'_>, n: usize, path: &str) -> Result<(), EngineError
 const MAX_INPUT_VALUES: usize = 100_000;
 const MAX_INPUT_JSON_BYTES: usize = 4_000_000;
 const MAX_SEMANTIC_WORK: usize = 1_000_000;
+const WORK_LIMIT_MESSAGE: &str = "Compact dataset JSON traversal/copy/semantic budget exceeded";
 #[derive(Default)]
 struct Admission {
     values: usize,
@@ -113,15 +125,143 @@ fn charge_budget(
     a.work = a
         .work
         .checked_add(amount)
-        .ok_or_else(|| error("LIMIT", "Evolution semantic work limit exceeded", path))?;
+        .ok_or_else(|| {
+            error(
+                "LIMIT",
+                WORK_LIMIT_MESSAGE,
+                path,
+            )
+        })?;
     if a.work > MAX_SEMANTIC_WORK {
         return Err(error(
             "LIMIT",
-            "Evolution semantic work limit exceeded",
+            WORK_LIMIT_MESSAGE,
             path,
         ));
     }
     charge(ctx, amount, path)
+}
+/// Reserve the frozen predecessor's element/index collision bound before the
+/// definition diff scans run: the element-count square plus relationship
+/// endpoint and key presentation scans, and the key-field reference scan.
+/// CONTRACT-083 requires nonlinear comparisons to be metered before execution;
+/// module-less inputs contribute nothing here and remain gated by the value,
+/// depth and byte bounds above.
+fn charge_index_collision_bound(
+    modules: &[Value],
+    ctx: &mut Context<'_>,
+    admission: &mut Admission,
+) -> Result<(), EngineError> {
+    let mut elements = 0usize;
+    let mut endpoints = 0usize;
+    let mut key_field_occurrences = 0usize;
+    let mut max_field_references = 0usize;
+    let mut max_keys = 0usize;
+    for module in modules {
+        if let Some(Value::Array(relations)) = member(module, "relationships") {
+            for relation in relations {
+                for name in ["source", "target"] {
+                    if let Some(Value::Array(items)) = member(relation, name) {
+                        endpoints = endpoints.saturating_add(items.len());
+                    }
+                }
+                // Truthy association records mirror the frozen occurrence count.
+                if let Some(record) = member(relation, "associationRecord") {
+                    if !matches!(record, Value::Null | Value::Bool(false)) {
+                        endpoints = endpoints.saturating_add(1);
+                    }
+                }
+            }
+        }
+        if let Some(Value::Array(list)) = member(module, "elements") {
+            elements = elements.saturating_add(list.len());
+            for element in list {
+                if let Some(Value::Array(keys)) = member(element, "keys") {
+                    max_keys = max_keys.max(keys.len());
+                    for key in keys {
+                        if let Some(Value::Array(fields)) = member(key, "fields") {
+                            key_field_occurrences =
+                                key_field_occurrences.saturating_add(fields.len());
+                        }
+                    }
+                }
+                if let Some(Value::Array(references)) = member(element, "references") {
+                    max_field_references = max_field_references.max(references.len());
+                }
+            }
+        }
+    }
+    charge_budget(
+        ctx,
+        admission,
+        key_field_occurrences.saturating_mul(max_field_references),
+        "/modules/elements",
+    )?;
+    let collisions = elements
+        .saturating_mul(elements)
+        .saturating_add(endpoints.saturating_mul(endpoints).saturating_mul(2))
+        .saturating_add(endpoints.saturating_mul(max_keys));
+    charge_budget(ctx, admission, collisions, "/modules/elements")
+}
+/// Price the receipt's source clone by JSON nodes and copied UTF-16 units.
+/// Computing the price itself visits each node once.
+fn source_clone_work(
+    value: &Value,
+    ctx: &mut Context<'_>,
+    admission: &mut Admission,
+) -> Result<usize, EngineError> {
+    fn visit(
+        value: &Value,
+        ctx: &mut Context<'_>,
+        admission: &mut Admission,
+    ) -> Result<usize, EngineError> {
+        charge_budget(ctx, admission, 1, "/members")?;
+        let mut count = 1usize;
+        match value {
+            Value::Object(items) => {
+                for (name, child) in items {
+                    count = count
+                        .saturating_add(name.len())
+                        .saturating_add(visit(child, ctx, admission)?);
+                }
+            }
+            Value::String(text) => count = count.saturating_add(text.len()),
+            Value::Array(items) => {
+                for child in items {
+                    count = count.saturating_add(visit(child, ctx, admission)?);
+                }
+            }
+            _ => {}
+        }
+        Ok(count)
+    }
+    visit(value, ctx, admission)
+}
+
+fn evaluate_presence_check(
+    engine: &Engine,
+    after: &Value,
+    after_validation: &Validation,
+    source_copy_cost: usize,
+    identity: &Value,
+    values: &Value,
+    ctx: &mut Context<'_>,
+    admission: &mut Admission,
+) -> Result<Value, EngineError> {
+    charge_budget(ctx, admission, source_copy_cost.saturating_add(1), "/members")?;
+    let start = ctx.charged_work();
+    let result = ctx.with_work_limit(
+        MAX_SEMANTIC_WORK - admission.work,
+        "LIMIT",
+        WORK_LIMIT_MESSAGE,
+        |ctx| {
+            validate_json(identity, ctx)?;
+            validate_json(values, ctx)?;
+            evaluate_full_record_values(engine, after, identity, values, after_validation, ctx)
+        },
+    )?;
+    admission.work += (ctx.charged_work() - start) as usize;
+    Ok(result)
 }
 fn set_contains(
     set: &BTreeSet<Utf16>,
@@ -149,11 +289,17 @@ fn add(admission: &mut Admission, amount: usize) -> Result<(), EngineError> {
     admission.bytes = admission
         .bytes
         .checked_add(amount)
-        .ok_or_else(|| error("LIMIT", "Evolution aggregate source limit exceeded", ""))?;
+        .ok_or_else(|| {
+            error(
+                "LIMIT",
+                "Compact source/input serialized bytes exceeded",
+                "",
+            )
+        })?;
     if admission.bytes > MAX_INPUT_JSON_BYTES {
         return Err(error(
             "LIMIT",
-            "Evolution aggregate source limit exceeded",
+            "Compact source/input serialized bytes exceeded",
             "",
         ));
     }
@@ -200,7 +346,7 @@ fn preflight_one(
         if a.values > MAX_INPUT_VALUES {
             return Err(error(
                 "LIMIT",
-                "Evolution aggregate value limit exceeded",
+                "Evolution aggregate value limit",
                 "",
             ));
         }
@@ -488,8 +634,11 @@ fn inspect_core_evolution_admitted(
     }
     let before = copy_json(before_input, ctx)?;
     let after = copy_json(after_input, ctx)?;
-    let before_validation = source_validation(engine, &before, ctx, admission)?;
-    let after_validation = source_validation(engine, &after, ctx, admission)?;
+    // CONTRACT-083: reserve both sources' conservative structural bounds before
+    // validating either document, mirroring the frozen predecessor whose context
+    // creation metered element/index/key scans ahead of document validation.
+    // Inputs beyond the reserved bound therefore refuse with LIMIT regardless of
+    // their structural validity.
     let before_modules = arr(get(&before, "modules", ctx, admission, "/modules")?).ok_or_else(|| {
         error(
             "CORE_DATASET_SOURCE",
@@ -504,6 +653,10 @@ fn inspect_core_evolution_admitted(
             "",
         )
     })?;
+    charge_index_collision_bound(before_modules, ctx, admission)?;
+    charge_index_collision_bound(after_modules, ctx, admission)?;
+    let before_validation = source_validation(engine, &before, ctx, admission)?;
+    let after_validation = source_validation(engine, &after, ctx, admission)?;
     let mut stripped = copy_json(&after, ctx)?;
     let stripped_modules = match lookup_mut(&mut stripped, "modules", ctx, admission, "/modules")? {
         Some(Value::Array(a)) => a,
@@ -519,6 +672,8 @@ fn inspect_core_evolution_admitted(
     let mut presence_checks = Vec::new();
     let mut residuals = Vec::new();
     let mut breaking = false;
+    // Count the retained source once and reuse its cost for each receipt copy.
+    let mut source_copy_cost = None;
     if before_modules.len() > after_modules.len() {
         record_change(
             &mut changes,
@@ -818,8 +973,24 @@ fn inspect_core_evolution_admitted(
                             ("field", reference.clone()),
                             ("state", s("absent")),
                         ])]);
-                        let check =
-                            validate_core_record_values(engine, &after, &identity, &values, ctx)?;
+                        let copy_cost = match source_copy_cost {
+                            Some(cost) => cost,
+                            None => {
+                                let cost = source_clone_work(&after, ctx, admission)?;
+                                source_copy_cost = Some(cost);
+                                cost
+                            }
+                        };
+                        let check = evaluate_presence_check(
+                            engine,
+                            &after,
+                            &after_validation,
+                            copy_cost,
+                            &identity,
+                            &values,
+                            ctx,
+                            admission,
+                        )?;
                         let mut field_validation = None;
                         if let Some(fields) = arr(get(&check, "fields", ctx, admission, "/fields")?) {
                             for row in fields {
@@ -1044,8 +1215,11 @@ pub fn verify_core_evolution(
 
 #[cfg(test)]
 mod resource_boundary_tests {
-    use super::{charge_budget, preflight_one, Admission, MAX_SEMANTIC_WORK};
-    use crate::{Context, Utf16, Value};
+    use super::*;
+    use crate::{
+        engine::ResourceSet,
+        serialization::{read_json_value, Format},
+    };
     use std::cell::Cell;
 
     #[test]
@@ -1091,5 +1265,98 @@ mod resource_boundary_tests {
         // The string node is charged before its serialized bytes trigger the
         // aggregate byte refusal.
         assert_eq!(observed.get(), 1);
+    }
+
+    #[test]
+    fn presence_member_copies_stay_inside_the_shared_semantic_work_ledger() {
+        let observed = Cell::new(0usize);
+        let mut meter = |amount: usize| {
+            observed.set(observed.get().saturating_add(amount));
+            Ok(())
+        };
+        let mut ctx = Context::ordinary().with_meter(&mut meter);
+        // {"a":[1,2],"b":{"c":true}} has six nodes; counting it charges one
+        // unit per node on the shared ledger.
+        let tree = obj(vec![
+            (
+                "a",
+                Value::Array(vec![Value::Number(1.0), Value::Number(2.0)]),
+            ),
+            ("b", obj(vec![("c", Value::Bool(true))])),
+        ]);
+        let mut admission = Admission::default();
+        let copy_cost = source_clone_work(&tree, &mut ctx, &mut admission).unwrap();
+        assert_eq!(copy_cost, 9); // Six values and three one-unit member names.
+        assert_eq!(admission.work, 6);
+        assert_eq!(observed.get(), 6);
+
+        // One member's document-scale copy fits exactly at the remaining edge...
+        let cost = copy_cost.saturating_add(1);
+        admission.work = MAX_SEMANTIC_WORK - cost;
+        charge_budget(&mut ctx, &mut admission, cost, "/members").unwrap();
+        // ...and the next member refuses with the frozen wording before the
+        // host work meter sees the extra unit.
+        observed.set(0);
+        let error = charge_budget(&mut ctx, &mut admission, cost, "/members").unwrap_err();
+        assert_eq!(error.code, "LIMIT");
+        assert_eq!(
+            error.message.to_utf8().unwrap(),
+            "Compact dataset JSON traversal/copy/semantic budget exceeded"
+        );
+        assert_eq!(observed.get(), 0);
+    }
+
+    #[test]
+    fn complete_presence_check_accepts_exact_remaining_budget_and_refuses_one_less() {
+        let parse = |text: &str| {
+            read_json_value(k(text).units(), Format::Json, &mut Context::ordinary()).unwrap()
+        };
+        let engine = Engine::new(
+            ResourceSet::new(
+                parse(include_str!("../../../spec/core/schema.json")),
+                parse(include_str!("../../../spec/core/semantic-type-reference.schema.json")),
+                parse(include_str!("../../../spec/core/extension-package.schema.json")),
+                parse(include_str!("../../../spec/metamodel/generated/core-constraints.json")),
+                parse(include_str!("../../../spec/metamodel/generated/domain-policy.json")),
+            ),
+            &mut Context::ordinary(),
+        )
+        .unwrap();
+        let fixture = parse(include_str!(
+            "../../../tests/rust-core/fixtures/r5-core-evolution/frozen-typescript-0.10.json"
+        ));
+        let after = member(
+            member(member(&fixture, "cases").unwrap(), "accepted_absent_string_addition").unwrap(),
+            "after",
+        )
+        .unwrap();
+        let identity = parse(r#"{"module":"domain","element":"products"}"#);
+        let values = parse(
+            r#"[{"field":{"module":"domain","element":"products.evolution_note"},"state":"absent"}]"#,
+        );
+        let mut ctx = Context::ordinary();
+        let mut admission = Admission::default();
+        let validation = source_validation(&engine, after, &mut ctx, &mut admission).unwrap();
+        let copy_cost = source_clone_work(after, &mut ctx, &mut admission).unwrap();
+        let evaluate = |admission: &mut Admission, ctx: &mut Context<'_>| {
+            evaluate_presence_check(
+                &engine, after, &validation, copy_cost, &identity, &values, ctx, admission,
+            )
+        };
+        let before = admission.work;
+        let expected = evaluate(&mut admission, &mut ctx).unwrap();
+        let cost = admission.work - before;
+        assert!(cost > copy_cost + 1);
+
+        admission.work = MAX_SEMANTIC_WORK - cost;
+        assert_eq!(evaluate(&mut admission, &mut ctx).unwrap(), expected);
+        assert_eq!(admission.work, MAX_SEMANTIC_WORK);
+
+        admission.work = MAX_SEMANTIC_WORK - cost + 1;
+        let before = ctx.charged_work();
+        let refusal = evaluate(&mut admission, &mut ctx).unwrap_err();
+        assert_eq!(refusal.code, "LIMIT");
+        assert_eq!(refusal.message, k(WORK_LIMIT_MESSAGE));
+        assert!(ctx.charged_work() - before < cost as u64);
     }
 }

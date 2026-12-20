@@ -57,7 +57,7 @@ pub struct Context<'a> {
     limits: Limits,
     profile: ResourceProfile,
     charged_work: u64,
-    work_ceiling: Option<u64>,
+    work_ceiling: Option<(u64, &'static str, &'static str)>,
     constraint_steps: usize,
     meter: Option<&'a mut WorkMeter<'a>>,
     host_control: Option<&'a mut WorkMeter<'a>>,
@@ -541,9 +541,24 @@ impl<'a> Context<'a> {
         remaining: usize,
         operation: impl FnOnce(&mut Self) -> Result<T, EngineError>,
     ) -> Result<T, EngineError> {
+        self.with_work_limit(
+            remaining,
+            "PROTECTION_LITERAL_BOUND",
+            "resource-exhausted: literal work budget exceeded",
+            operation,
+        )
+    }
+
+    pub(crate) fn with_work_limit<T>(
+        &mut self,
+        remaining: usize,
+        code: &'static str,
+        message: &'static str,
+        operation: impl FnOnce(&mut Self) -> Result<T, EngineError>,
+    ) -> Result<T, EngineError> {
         struct Scope<'ctx, 'cap> {
             context: &'ctx mut Context<'cap>,
-            prior: Option<u64>,
+            prior: Option<(u64, &'static str, &'static str)>,
         }
         impl Drop for Scope<'_, '_> {
             fn drop(&mut self) {
@@ -552,7 +567,9 @@ impl<'a> Context<'a> {
         }
         let prior = self.work_ceiling;
         let ceiling = self.charged_work.saturating_add(remaining as u64);
-        self.work_ceiling = Some(prior.map_or(ceiling, |prior| prior.min(ceiling)));
+        if prior.is_none_or(|(limit, _, _)| ceiling < limit) {
+            self.work_ceiling = Some((ceiling, code, message));
+        }
         let scope = Scope {
             context: self,
             prior,
@@ -639,12 +656,10 @@ impl<'a> Context<'a> {
         let Some(total) = self.charged_work.checked_add(amount) else {
             return Err(EngineError::new("LIMIT", path.take(), "Work counter overflow"));
         };
-        if self.work_ceiling.is_some_and(|ceiling| total > ceiling) {
-            return Err(EngineError::new(
-                "PROTECTION_LITERAL_BOUND",
-                path.take(),
-                "resource-exhausted: literal work budget exceeded",
-            ));
+        if let Some((ceiling, code, message)) = self.work_ceiling {
+            if total > ceiling {
+                return Err(EngineError::new(code, path.take(), message));
+            }
         }
         self.charged_work = total;
         if self.meter.is_none()
