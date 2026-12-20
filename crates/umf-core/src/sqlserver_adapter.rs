@@ -47,6 +47,47 @@ pub struct SqlServerInspection {
 fn err(code: &str, message: &str) -> EngineError {
     EngineError::new(code, Utf16::default(), message)
 }
+
+fn utf16_lossy(value: &Utf16) -> String {
+    String::from_utf16_lossy(value.units())
+}
+
+fn field_text(fields: &[(Utf16, Value)], name: &str) -> Option<String> {
+    fields
+        .iter()
+        .find(|(field, _)| *field == key(name))
+        .and_then(|(_, value)| match value {
+            Value::String(text) => Some(utf16_lossy(text)),
+            _ => None,
+        })
+}
+
+/// A rejected capture must stay explicit about which observations were ambiguous:
+/// error-severity diagnostics travel with the structured rejection instead of
+/// remaining visible only through a separate inspection call.
+fn inspection_rejection_message(diagnostics: &[Value]) -> String {
+    let details: Vec<String> = diagnostics
+        .iter()
+        .filter_map(|diagnostic| {
+            let Value::Object(fields) = diagnostic else {
+                return None;
+            };
+            if field_text(fields, "severity").as_deref() != Some("error") {
+                return None;
+            }
+            let code = field_text(fields, "code")?;
+            let message = field_text(fields, "message")?;
+            Some(format!("{code}: {message}"))
+        })
+        .collect();
+    if details.is_empty() {
+        return "SQL Server catalog observations are inconsistent".to_string();
+    }
+    format!(
+        "SQL Server catalog observations are inconsistent\n{}",
+        details.join("\n")
+    )
+}
 fn key(value: &str) -> Utf16 {
     Utf16::from(value)
 }
@@ -458,7 +499,7 @@ impl SqlServerCatalog {
         if !inspection.valid {
             return Err(err(
                 "SQLSERVER_CAPTURE_STRUCTURE",
-                "SQL Server catalog observations are inconsistent",
+                &inspection_rejection_message(&inspection.diagnostics),
             ));
         }
         Ok(catalog)
@@ -908,10 +949,11 @@ impl SqlServerCatalog {
         };
         let output = Self { root: candidate };
         validate_capture_schema(&output.root, ctx)?;
-        if !output.inspect(ctx)?.valid {
+        let inspection = output.inspect(ctx)?;
+        if !inspection.valid {
             return Err(err(
                 "SQLSERVER_CAPTURE_STRUCTURE",
-                "SQL Server catalog observations are inconsistent",
+                &inspection_rejection_message(&inspection.diagnostics),
             ));
         }
         let _ = output.column_metadata(ctx)?;

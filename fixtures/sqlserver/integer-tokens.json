@@ -8752,193 +8752,193 @@
         "namespace": "",
         "elements": [
           {
+            "extensions": {},
             "id": "/tables/0/columns/0",
             "name": "id",
-            "extensions": {},
             "scalarType": "integer"
           },
           {
+            "extensions": {},
             "id": "/tables/0/columns/1",
             "name": "version_stamp",
-            "extensions": {},
             "scalarType": "binary"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/0",
             "name": "id",
-            "extensions": {},
             "scalarType": "integer"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/1",
             "name": "flag",
-            "extensions": {},
             "scalarType": "boolean"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/2",
             "name": "tiny",
-            "extensions": {},
             "scalarType": "integer"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/3",
             "name": "small",
-            "extensions": {},
             "scalarType": "integer"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/4",
             "name": "ordinary",
-            "extensions": {},
             "scalarType": "integer"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/5",
             "name": "exact",
-            "extensions": {},
             "description": "Exact decimal amount",
             "scalarType": "decimal"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/6",
             "name": "numeric_value",
-            "extensions": {},
             "scalarType": "decimal"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/7",
             "name": "cash",
-            "extensions": {},
             "scalarType": "decimal"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/8",
             "name": "small_cash",
-            "extensions": {},
             "scalarType": "decimal"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/9",
             "name": "approximate",
-            "extensions": {},
             "scalarType": "float"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/10",
             "name": "single",
-            "extensions": {},
             "scalarType": "float"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/11",
             "name": "words",
-            "extensions": {},
             "scalarType": "string"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/12",
             "name": "unicode_words",
-            "extensions": {},
             "scalarType": "string"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/13",
             "name": "unlimited",
-            "extensions": {},
             "scalarType": "string"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/14",
             "name": "fixed_text",
-            "extensions": {},
             "scalarType": "string"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/15",
             "name": "unicode_fixed",
-            "extensions": {},
             "scalarType": "string"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/16",
             "name": "bytes",
-            "extensions": {},
             "scalarType": "binary"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/17",
             "name": "fixed_bytes",
-            "extensions": {},
             "scalarType": "binary"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/18",
             "name": "version_stamp",
-            "extensions": {},
             "scalarType": "binary"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/19",
             "name": "day",
-            "extensions": {},
             "scalarType": "date"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/20",
             "name": "clock",
-            "extensions": {},
             "scalarType": "time"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/21",
             "name": "local_stamp",
-            "extensions": {},
             "scalarType": "timestamp"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/22",
             "name": "instant",
-            "extensions": {},
             "scalarType": "timestamp"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/23",
             "name": "legacy_stamp",
-            "extensions": {},
             "scalarType": "timestamp"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/24",
             "name": "small_stamp",
-            "extensions": {},
             "scalarType": "timestamp"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/25",
             "name": "amount",
-            "extensions": {},
             "scalarType": "decimal"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/26",
-            "name": "identifier",
-            "extensions": {}
+            "name": "identifier"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/27",
-            "name": "document",
-            "extensions": {}
+            "name": "document"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/28",
-            "name": "variant",
-            "extensions": {}
+            "name": "variant"
           },
           {
+            "extensions": {},
             "id": "/tables/1/columns/29",
             "name": "computed",
-            "extensions": {},
             "scalarType": "integer"
           }
         ]
