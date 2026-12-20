@@ -14,8 +14,6 @@ tests/actions/assessment.test.ts
 tests/actions/corpus.test.ts
 # [validation-missing] strict reference admission no longer throws for a key expression with component input 'id-value' (expected a throw)
 tests/actions/interpreter.test.ts
-# semantic work exhaustion no longer refuses: returns 900+ 'Existing definition or unsupported structure differs' diagnostics instead
-tests/core-evolution.test.ts
 # [limits] deep unknown native content survives TableSpec receipt verif: UmfCoreError: Schema evaluation depth exceeded
 tests/core/deep-json-equality.test.ts
 # [admission-throws] validateDocument throws AdmissionError 'JSON nesting exceeds the admission limit' where a diagnostic result is expected

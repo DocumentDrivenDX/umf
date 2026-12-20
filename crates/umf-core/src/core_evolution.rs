@@ -80,6 +80,17 @@ fn text(value: Option<&Value>) -> Option<&Utf16> {
         None
     }
 }
+/// Uncharged member lookup for conservative structural reservations whose cost
+/// is metered by the reserved term itself rather than per access.
+fn member<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
+    match value {
+        Value::Object(items) => items
+            .iter()
+            .find(|(key, _)| key == &k(name))
+            .map(|(_, value)| value),
+        _ => None,
+    }
+}
 fn arr(value: Option<&Value>) -> Option<&[Value]> {
     if let Some(Value::Array(a)) = value {
         Some(a)
@@ -113,15 +124,83 @@ fn charge_budget(
     a.work = a
         .work
         .checked_add(amount)
-        .ok_or_else(|| error("LIMIT", "Evolution semantic work limit exceeded", path))?;
+        .ok_or_else(|| {
+            error(
+                "LIMIT",
+                "Compact dataset JSON traversal/copy/semantic budget exceeded",
+                path,
+            )
+        })?;
     if a.work > MAX_SEMANTIC_WORK {
         return Err(error(
             "LIMIT",
-            "Evolution semantic work limit exceeded",
+            "Compact dataset JSON traversal/copy/semantic budget exceeded",
             path,
         ));
     }
     charge(ctx, amount, path)
+}
+/// Reserve the frozen predecessor's element/index collision bound before the
+/// definition diff scans run: the element-count square plus relationship
+/// endpoint and key presentation scans, and the key-field reference scan.
+/// CONTRACT-083 requires nonlinear comparisons to be metered before execution;
+/// module-less inputs contribute nothing here and remain gated by the value,
+/// depth and byte bounds above.
+fn charge_index_collision_bound(
+    modules: &[Value],
+    ctx: &mut Context<'_>,
+    admission: &mut Admission,
+) -> Result<(), EngineError> {
+    let mut elements = 0usize;
+    let mut endpoints = 0usize;
+    let mut key_field_occurrences = 0usize;
+    let mut max_field_references = 0usize;
+    let mut max_keys = 0usize;
+    for module in modules {
+        if let Some(Value::Array(relations)) = member(module, "relationships") {
+            for relation in relations {
+                for name in ["source", "target"] {
+                    if let Some(Value::Array(items)) = member(relation, name) {
+                        endpoints = endpoints.saturating_add(items.len());
+                    }
+                }
+                // Truthy association records mirror the frozen occurrence count.
+                if let Some(record) = member(relation, "associationRecord") {
+                    if !matches!(record, Value::Null | Value::Bool(false)) {
+                        endpoints = endpoints.saturating_add(1);
+                    }
+                }
+            }
+        }
+        if let Some(Value::Array(list)) = member(module, "elements") {
+            elements = elements.saturating_add(list.len());
+            for element in list {
+                if let Some(Value::Array(keys)) = member(element, "keys") {
+                    max_keys = max_keys.max(keys.len());
+                    for key in keys {
+                        if let Some(Value::Array(fields)) = member(key, "fields") {
+                            key_field_occurrences =
+                                key_field_occurrences.saturating_add(fields.len());
+                        }
+                    }
+                }
+                if let Some(Value::Array(references)) = member(element, "references") {
+                    max_field_references = max_field_references.max(references.len());
+                }
+            }
+        }
+    }
+    charge_budget(
+        ctx,
+        admission,
+        key_field_occurrences.saturating_mul(max_field_references),
+        "/modules/elements",
+    )?;
+    let collisions = elements
+        .saturating_mul(elements)
+        .saturating_add(endpoints.saturating_mul(endpoints).saturating_mul(2))
+        .saturating_add(endpoints.saturating_mul(max_keys));
+    charge_budget(ctx, admission, collisions, "/modules/elements")
 }
 fn set_contains(
     set: &BTreeSet<Utf16>,
@@ -149,11 +228,17 @@ fn add(admission: &mut Admission, amount: usize) -> Result<(), EngineError> {
     admission.bytes = admission
         .bytes
         .checked_add(amount)
-        .ok_or_else(|| error("LIMIT", "Evolution aggregate source limit exceeded", ""))?;
+        .ok_or_else(|| {
+            error(
+                "LIMIT",
+                "Compact source/input serialized bytes exceeded",
+                "",
+            )
+        })?;
     if admission.bytes > MAX_INPUT_JSON_BYTES {
         return Err(error(
             "LIMIT",
-            "Evolution aggregate source limit exceeded",
+            "Compact source/input serialized bytes exceeded",
             "",
         ));
     }
@@ -200,7 +285,7 @@ fn preflight_one(
         if a.values > MAX_INPUT_VALUES {
             return Err(error(
                 "LIMIT",
-                "Evolution aggregate value limit exceeded",
+                "Evolution aggregate value limit",
                 "",
             ));
         }
@@ -504,6 +589,8 @@ fn inspect_core_evolution_admitted(
             "",
         )
     })?;
+    charge_index_collision_bound(before_modules, ctx, admission)?;
+    charge_index_collision_bound(after_modules, ctx, admission)?;
     let mut stripped = copy_json(&after, ctx)?;
     let stripped_modules = match lookup_mut(&mut stripped, "modules", ctx, admission, "/modules")? {
         Some(Value::Array(a)) => a,
