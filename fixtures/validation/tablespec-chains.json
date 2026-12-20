@@ -42844,13 +42844,6 @@
             },
             "issues": [
               {
-                "path": "/modules/0/elements/0/extensions/umf.avro",
-                "code": "SEMANTICS_UNCHECKED",
-                "classification": "not-enforced",
-                "detail": "Structure checked; semantics not validated",
-                "retainedInSource": true
-              },
-              {
                 "path": "",
                 "code": "RECORD_IDENTITY",
                 "classification": "not-enforced",
@@ -44011,17 +44004,6 @@
               "code": "SQL_TEXT_REPRESENTATION",
               "classification": "representation-change",
               "detail": "Explicit application text encoding requires native formatting/session choices; Avro string does not enforce native lexical or type semantics",
-              "retainedInSource": true
-            }
-          },
-          {
-            "stage": "avroToTableSpec",
-            "sourceDocumentPath": "/stages/avroToTableSpec/source",
-            "issue": {
-              "path": "/modules/0/elements/0/extensions/umf.avro",
-              "code": "SEMANTICS_UNCHECKED",
-              "classification": "not-enforced",
-              "detail": "Structure checked; semantics not validated",
               "retainedInSource": true
             }
           },
@@ -56916,13 +56898,6 @@
             },
             "issues": [
               {
-                "path": "/modules/0/elements/0/extensions/umf.avro",
-                "code": "SEMANTICS_UNCHECKED",
-                "classification": "not-enforced",
-                "detail": "Structure checked; semantics not validated",
-                "retainedInSource": true
-              },
-              {
                 "path": "",
                 "code": "RECORD_IDENTITY",
                 "classification": "not-enforced",
@@ -58573,17 +58548,6 @@
               "code": "GENERATED_BEHAVIOR",
               "classification": "not-enforced",
               "detail": "Identity, computed or rowversion generation is not performed by an Avro writer",
-              "retainedInSource": true
-            }
-          },
-          {
-            "stage": "avroToTableSpec",
-            "sourceDocumentPath": "/stages/avroToTableSpec/source",
-            "issue": {
-              "path": "/modules/0/elements/0/extensions/umf.avro",
-              "code": "SEMANTICS_UNCHECKED",
-              "classification": "not-enforced",
-              "detail": "Structure checked; semantics not validated",
               "retainedInSource": true
             }
           },
@@ -62193,13 +62157,6 @@
             },
             "issues": [
               {
-                "path": "/modules/0/elements/0/extensions/umf.avro",
-                "code": "SEMANTICS_UNCHECKED",
-                "classification": "not-enforced",
-                "detail": "Structure checked; semantics not validated",
-                "retainedInSource": true
-              },
-              {
                 "path": "",
                 "code": "RECORD_IDENTITY",
                 "classification": "not-enforced",
@@ -63093,17 +63050,6 @@
               "code": "INTEGER_DOMAIN",
               "classification": "not-enforced",
               "detail": "Target admits values outside native signed/unsigned width; uint64 requires exact decimal encoding",
-              "retainedInSource": true
-            }
-          },
-          {
-            "stage": "avroToTableSpec",
-            "sourceDocumentPath": "/stages/avroToTableSpec/source",
-            "issue": {
-              "path": "/modules/0/elements/0/extensions/umf.avro",
-              "code": "SEMANTICS_UNCHECKED",
-              "classification": "not-enforced",
-              "detail": "Structure checked; semantics not validated",
               "retainedInSource": true
             }
           },
@@ -72843,13 +72789,6 @@
             },
             "issues": [
               {
-                "path": "/modules/0/elements/0/extensions/umf.avro",
-                "code": "SEMANTICS_UNCHECKED",
-                "classification": "not-enforced",
-                "detail": "Structure checked; semantics not validated",
-                "retainedInSource": true
-              },
-              {
                 "path": "",
                 "code": "RECORD_IDENTITY",
                 "classification": "not-enforced",
@@ -73149,17 +73088,6 @@
               "code": "TEXT_REFINEMENTS",
               "classification": "not-enforced",
               "detail": "Native byte/character limits, code page, collation and fixed-width padding are not enforced by Avro string",
-              "retainedInSource": true
-            }
-          },
-          {
-            "stage": "avroToTableSpec",
-            "sourceDocumentPath": "/stages/avroToTableSpec/source",
-            "issue": {
-              "path": "/modules/0/elements/0/extensions/umf.avro",
-              "code": "SEMANTICS_UNCHECKED",
-              "classification": "not-enforced",
-              "detail": "Structure checked; semantics not validated",
               "retainedInSource": true
             }
           },
