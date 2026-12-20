@@ -8,10 +8,10 @@ use crate::{
     context::Context,
     engine::{Capabilities, Engine},
     error::{Diagnostic, EngineError, Severity, Validation},
-    record_values::validate_core_record_values,
+    record_values::evaluate_full_record_values,
     registry::Registry,
     schema::CompiledSchema,
-    value::{copy_json, Utf16, Value},
+    value::{copy_json, validate_json, Utf16, Value},
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -109,6 +109,7 @@ fn charge(ctx: &mut Context<'_>, n: usize, path: &str) -> Result<(), EngineError
 const MAX_INPUT_VALUES: usize = 100_000;
 const MAX_INPUT_JSON_BYTES: usize = 4_000_000;
 const MAX_SEMANTIC_WORK: usize = 1_000_000;
+const WORK_LIMIT_MESSAGE: &str = "Compact dataset JSON traversal/copy/semantic budget exceeded";
 #[derive(Default)]
 struct Admission {
     values: usize,
@@ -127,14 +128,14 @@ fn charge_budget(
         .ok_or_else(|| {
             error(
                 "LIMIT",
-                "Compact dataset JSON traversal/copy/semantic budget exceeded",
+                WORK_LIMIT_MESSAGE,
                 path,
             )
         })?;
     if a.work > MAX_SEMANTIC_WORK {
         return Err(error(
             "LIMIT",
-            "Compact dataset JSON traversal/copy/semantic budget exceeded",
+            WORK_LIMIT_MESSAGE,
             path,
         ));
     }
@@ -202,10 +203,9 @@ fn charge_index_collision_bound(
         .saturating_add(endpoints.saturating_mul(max_keys));
     charge_budget(ctx, admission, collisions, "/modules/elements")
 }
-/// Count a document's nodes on the shared work ledger, charging one unit per
-/// visit while traversing. Used to price each admitted member's presence check,
-/// which re-admits the whole after document per member.
-fn count_value_nodes(
+/// Price the receipt's source clone by JSON nodes and copied UTF-16 units.
+/// Computing the price itself visits each node once.
+fn source_clone_work(
     value: &Value,
     ctx: &mut Context<'_>,
     admission: &mut Admission,
@@ -219,10 +219,13 @@ fn count_value_nodes(
         let mut count = 1usize;
         match value {
             Value::Object(items) => {
-                for (_, child) in items {
-                    count = count.saturating_add(visit(child, ctx, admission)?);
+                for (name, child) in items {
+                    count = count
+                        .saturating_add(name.len())
+                        .saturating_add(visit(child, ctx, admission)?);
                 }
             }
+            Value::String(text) => count = count.saturating_add(text.len()),
             Value::Array(items) => {
                 for child in items {
                     count = count.saturating_add(visit(child, ctx, admission)?);
@@ -233,6 +236,32 @@ fn count_value_nodes(
         Ok(count)
     }
     visit(value, ctx, admission)
+}
+
+fn evaluate_presence_check(
+    engine: &Engine,
+    after: &Value,
+    after_validation: &Validation,
+    source_copy_cost: usize,
+    identity: &Value,
+    values: &Value,
+    ctx: &mut Context<'_>,
+    admission: &mut Admission,
+) -> Result<Value, EngineError> {
+    charge_budget(ctx, admission, source_copy_cost.saturating_add(1), "/members")?;
+    let start = ctx.charged_work();
+    let result = ctx.with_work_limit(
+        MAX_SEMANTIC_WORK - admission.work,
+        "LIMIT",
+        WORK_LIMIT_MESSAGE,
+        |ctx| {
+            validate_json(identity, ctx)?;
+            validate_json(values, ctx)?;
+            evaluate_full_record_values(engine, after, identity, values, after_validation, ctx)
+        },
+    )?;
+    admission.work += (ctx.charged_work() - start) as usize;
+    Ok(result)
 }
 fn set_contains(
     set: &BTreeSet<Utf16>,
@@ -643,9 +672,8 @@ fn inspect_core_evolution_admitted(
     let mut presence_checks = Vec::new();
     let mut residuals = Vec::new();
     let mut breaking = false;
-    // Node count of the after document, charged once and reused to price each
-    // member's presence check (CONTRACT-083 bounded work).
-    let mut after_node_count: Option<usize> = None;
+    // Count the retained source once and reuse its cost for each receipt copy.
+    let mut source_copy_cost = None;
     if before_modules.len() > after_modules.len() {
         record_change(
             &mut changes,
@@ -945,28 +973,24 @@ fn inspect_core_evolution_admitted(
                             ("field", reference.clone()),
                             ("state", s("absent")),
                         ])]);
-                        // CONTRACT-083 work ledger: the presence check re-admits
-                        // the whole after document per member. Charge that
-                        // document-scale copy on the same ledger so aggregate
-                        // presence work stays bounded; the frozen predecessor
-                        // copied the after document per member under its shared
-                        // work budget.
-                        let after_nodes = match after_node_count {
-                            Some(nodes) => nodes,
+                        let copy_cost = match source_copy_cost {
+                            Some(cost) => cost,
                             None => {
-                                let nodes = count_value_nodes(&after, ctx, admission)?;
-                                after_node_count = Some(nodes);
-                                nodes
+                                let cost = source_clone_work(&after, ctx, admission)?;
+                                source_copy_cost = Some(cost);
+                                cost
                             }
                         };
-                        charge_budget(
+                        let check = evaluate_presence_check(
+                            engine,
+                            &after,
+                            &after_validation,
+                            copy_cost,
+                            &identity,
+                            &values,
                             ctx,
                             admission,
-                            after_nodes.saturating_add(1),
-                            "/members",
                         )?;
-                        let check =
-                            validate_core_record_values(engine, &after, &identity, &values, ctx)?;
                         let mut field_validation = None;
                         if let Some(fields) = arr(get(&check, "fields", ctx, admission, "/fields")?) {
                             for row in fields {
@@ -1191,8 +1215,11 @@ pub fn verify_core_evolution(
 
 #[cfg(test)]
 mod resource_boundary_tests {
-    use super::{charge_budget, count_value_nodes, obj, preflight_one, Admission, MAX_SEMANTIC_WORK};
-    use crate::{Context, Utf16, Value};
+    use super::*;
+    use crate::{
+        engine::ResourceSet,
+        serialization::{read_json_value, Format},
+    };
     use std::cell::Cell;
 
     #[test]
@@ -1258,13 +1285,13 @@ mod resource_boundary_tests {
             ("b", obj(vec![("c", Value::Bool(true))])),
         ]);
         let mut admission = Admission::default();
-        let nodes = count_value_nodes(&tree, &mut ctx, &mut admission).unwrap();
-        assert_eq!(nodes, 6);
+        let copy_cost = source_clone_work(&tree, &mut ctx, &mut admission).unwrap();
+        assert_eq!(copy_cost, 9); // Six values and three one-unit member names.
         assert_eq!(admission.work, 6);
         assert_eq!(observed.get(), 6);
 
         // One member's document-scale copy fits exactly at the remaining edge...
-        let cost = nodes.saturating_add(1);
+        let cost = copy_cost.saturating_add(1);
         admission.work = MAX_SEMANTIC_WORK - cost;
         charge_budget(&mut ctx, &mut admission, cost, "/members").unwrap();
         // ...and the next member refuses with the frozen wording before the
@@ -1277,5 +1304,59 @@ mod resource_boundary_tests {
             "Compact dataset JSON traversal/copy/semantic budget exceeded"
         );
         assert_eq!(observed.get(), 0);
+    }
+
+    #[test]
+    fn complete_presence_check_accepts_exact_remaining_budget_and_refuses_one_less() {
+        let parse = |text: &str| {
+            read_json_value(k(text).units(), Format::Json, &mut Context::ordinary()).unwrap()
+        };
+        let engine = Engine::new(
+            ResourceSet::new(
+                parse(include_str!("../../../spec/core/schema.json")),
+                parse(include_str!("../../../spec/core/semantic-type-reference.schema.json")),
+                parse(include_str!("../../../spec/core/extension-package.schema.json")),
+                parse(include_str!("../../../spec/metamodel/generated/core-constraints.json")),
+                parse(include_str!("../../../spec/metamodel/generated/domain-policy.json")),
+            ),
+            &mut Context::ordinary(),
+        )
+        .unwrap();
+        let fixture = parse(include_str!(
+            "../../../tests/rust-core/fixtures/r5-core-evolution/frozen-typescript-0.10.json"
+        ));
+        let after = member(
+            member(member(&fixture, "cases").unwrap(), "accepted_absent_string_addition").unwrap(),
+            "after",
+        )
+        .unwrap();
+        let identity = parse(r#"{"module":"domain","element":"products"}"#);
+        let values = parse(
+            r#"[{"field":{"module":"domain","element":"products.evolution_note"},"state":"absent"}]"#,
+        );
+        let mut ctx = Context::ordinary();
+        let mut admission = Admission::default();
+        let validation = source_validation(&engine, after, &mut ctx, &mut admission).unwrap();
+        let copy_cost = source_clone_work(after, &mut ctx, &mut admission).unwrap();
+        let evaluate = |admission: &mut Admission, ctx: &mut Context<'_>| {
+            evaluate_presence_check(
+                &engine, after, &validation, copy_cost, &identity, &values, ctx, admission,
+            )
+        };
+        let before = admission.work;
+        let expected = evaluate(&mut admission, &mut ctx).unwrap();
+        let cost = admission.work - before;
+        assert!(cost > copy_cost + 1);
+
+        admission.work = MAX_SEMANTIC_WORK - cost;
+        assert_eq!(evaluate(&mut admission, &mut ctx).unwrap(), expected);
+        assert_eq!(admission.work, MAX_SEMANTIC_WORK);
+
+        admission.work = MAX_SEMANTIC_WORK - cost + 1;
+        let before = ctx.charged_work();
+        let refusal = evaluate(&mut admission, &mut ctx).unwrap_err();
+        assert_eq!(refusal.code, "LIMIT");
+        assert_eq!(refusal.message, k(WORK_LIMIT_MESSAGE));
+        assert!(ctx.charged_work() - before < cost as u64);
     }
 }

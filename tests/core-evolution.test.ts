@@ -85,9 +85,8 @@ test('presence-check work is charged on the shared evolution work ledger',()=>{
  // Eighteen mapped admissions stay cheap while the after document is small.
  const before=source(),light=source();for(let i=0;i<18;i++)pushNote(light,i);
  expect((inspectCoreEvolution(before,light,policy)as any).classification).toBe('preserved');
- // Each presence check re-admits the whole after document; over a heavier
- // source the aggregate work ledger refuses with the frozen wording instead
- // of running unbounded per-member re-admissions.
+ // The original receipts each retain a source copy. Copying and checking
+ // them against a heavier document exhausts the shared work ledger.
  const heavy=source();heavy.unknown={pad:Array.from({length:60000},(_,i)=>i)};for(let i=0;i<18;i++)pushNote(heavy,i);
- expect(()=>inspectCoreEvolution(before,heavy,policy)).toThrow('budget exceeded');
+ expect(()=>inspectCoreEvolution(before,heavy,policy)).toThrow('Compact dataset JSON traversal/copy/semantic budget exceeded');
 });

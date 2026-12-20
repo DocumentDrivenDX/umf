@@ -10,9 +10,9 @@ Earlier detail is in git history and on the GitHub Releases page.
   admitted source now reserves the frozen element/index collision bound (element-count square, relationship
   endpoint scans and key-field reference scans) before its document validation runs and before the definition
   diff starts, so a document whose addition count exhausts the one-million charged-work budget refuses with
-  `LIMIT` instead of returning classification diagnostics. Each admitted member's presence check re-admits the
-  whole after document; that document-scale work is now charged on the same bounded work ledger (counted once,
-  reserved per member), keeping aggregate presence work within the budget. The limit-refusal messages are
+  `LIMIT` instead of returning classification diagnostics. Each admitted member's presence check reuses the
+  validated after document. The source copy retained in each original presence receipt is reserved before
+  cloning, and the evaluator and receipt validation draw from the same work ledger. The limit-refusal messages are
   restored to the frozen wording pinned by the predecessor: "Compact dataset JSON traversal/copy/semantic
   budget exceeded" for semantic work and "Compact source/input serialized bytes exceeded" for aggregate
   serialized input bytes; codes and thresholds are unchanged.

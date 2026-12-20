@@ -236,16 +236,29 @@ pub fn validate_core_record_values_admitted(
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
     let document_validation = admit_record_source(engine, &source, ctx)?;
+    evaluate_full_record_values(engine, &source, &identity, &values, &document_validation, ctx)
+}
+
+/// Render the original public receipt using an existing source admission.
+/// The caller has already admitted all three input trees.
+pub(crate) fn evaluate_full_record_values(
+    engine: &Engine,
+    source: &Value,
+    identity: &Value,
+    values: &Value,
+    document_validation: &Validation,
+    ctx: &mut Context<'_>,
+) -> Result<Value, EngineError> {
     let body = evaluate_core_record_values_body(
         engine,
-        &source,
-        &identity,
-        &values,
-        &document_validation,
+        source,
+        identity,
+        values,
+        document_validation,
         ctx,
         false,
     )?;
-    finalize_record_result(with_full_record_source(body, &source), ctx)
+    finalize_record_result(with_full_record_source(body, source), ctx)
 }
 
 /// The source gate shared by [`validate_core_record_values_admitted`] and
