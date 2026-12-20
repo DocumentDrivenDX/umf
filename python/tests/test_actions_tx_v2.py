@@ -135,6 +135,13 @@ def test_actions_schemas_enforce_profile_rules():
         )
     ) == []
 
+    for integer in (42.0, -(2**53 - 1), 2**53 - 1):
+        assert invoke_v.is_valid({"inputs": {}, "cursor": integer})
+        assert step_v.is_valid({"matched": 1, "more": False, "last": integer})
+    for out_of_domain in (42.5, -(2**53), 2**53 + 1, 2**63):
+        assert not invoke_v.is_valid({"inputs": {}, "cursor": out_of_domain})
+        assert not step_v.is_valid({"matched": 1, "more": False, "last": out_of_domain})
+
     # expect requires min or max even when on_unmet is set
     expect_v = make_validator("sets.schema.json", "expect")
     assert list(expect_v.iter_errors({"min": 1, "on_unmet": "report"})) == []

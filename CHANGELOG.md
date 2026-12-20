@@ -6,6 +6,15 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Transactional action profile v2 (`CONTRACT-911`) tightens admission of tx/2 read bindings, identities and
+  continuation cursors. Breaking changes: integral cursor and `step.last` keys beyond ±(2⁵³ − 1) are now refused
+  instead of being carried through lossy binary64 readers; record-less serialized reads serialize per strict binding
+  admission, so previously accepted outputs change; and public Rust construction breaks because
+  `ReadDecl::resolve_params`, `ActionPred`, `ActionLookup` and `SelectSpec` param resolution now return `Result`
+  while `InvokeRequest.cursor` is a typed `Option<Cursor>` rather than `Option<serde_json::Value>`. The codegen
+  crate enables `serde_json`'s `arbitrary_precision` feature, which reaches every UMF crate that links codegen.
+  `umf-cli`, Bun, PyO3, Node and WASM paths were not exercised with these changes; CI covers the rest.
+
 ## [0.10.22] - 2026-12-20
 
 - Build artifacts for Cloudflare D1 from a UMF source (`CONTRACT-081`). `umf-prepare-d1`, `umf-prepare-d1-writes`
