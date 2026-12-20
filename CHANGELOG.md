@@ -14,6 +14,17 @@ Earlier detail is in git history and on the GitHub Releases page.
   while `InvokeRequest.cursor` is a typed `Option<Cursor>` rather than `Option<serde_json::Value>`. The codegen
   crate enables `serde_json`'s `arbitrary_precision` feature, which reaches every UMF crate that links codegen.
   `umf-cli`, Bun, PyO3, Node and WASM paths were not exercised with these changes; CI covers the rest.
+- Bit128 projections accept a relationship `targetMultiplicity` maximum written as the JSON number `1` in addition
+  to the string form `"1"`; any other maximum still requires an explicit association Record. A projected field
+  without its own column keeps the carrier's column name instead of being emitted with an empty field name. (#264)
+- Bit128 carrier projection refuses native identifiers before SQL generation when they contain NUL bytes, exceed the
+  PostgreSQL 63 or SQL Server 128 character bound, or break the SQL Server initial-subset ASCII grammar, and when
+  lowered SQL Server column names collide under the selected case-insensitive profile. (#264)
+- Bit128 decimal slot tokens keep their declared scale: canonical digits times the power of ten are re-expanded to
+  exactly the declared fractional digit count instead of reading a trimmed power as the source scale, which had
+  corrupted tokens such as `1234567890123456.7890` into shifted or truncated slots. (#264)
+- Bit128 layout validation accepts only explicit Field btree/unique indexes: index objects carrying keys beyond
+  `name`, `kind`, `on` or `unique` are refused. (#264)
 
 ## [0.10.22] - 2026-12-20
 
