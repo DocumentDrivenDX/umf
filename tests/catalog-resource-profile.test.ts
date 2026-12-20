@@ -2,6 +2,7 @@
 import {test,expect} from 'bun:test';
 import {copyJson,withCatalogResourceProfile,LIMITS} from '../src/model/json';
 import {readJsonValue} from '../src/model/serialization';
+import {copyJson as nativeCopyJson,writeJsonValue} from '../src/index-node-v4';
 test('catalog opt-in retains the ordinary profile and restores it on success and failure',()=>{
  const data=Array.from({length:100_001},()=>null);const text=JSON.stringify(data);
  expect(()=>copyJson(data)).toThrow(/structural limit/);
@@ -29,4 +30,14 @@ test('catalog framed JSON retains escaped-key, numeric and opaque metadata seman
  expect(withCatalogResourceProfile(()=>readJsonValue('-0','json'))).toBe(-0);
  expect(withCatalogResourceProfile(()=>readJsonValue('9007199254740992','json'))).toBe(2**53);
  const deep='['.repeat(100)+'0'+']'.repeat(100);expect(withCatalogResourceProfile(()=>readJsonValue(deep,'json'))).toEqual(readJsonValue(deep,'json'));
+});
+test('catalog opt-in reaches the public native copy and write utilities',()=>{
+ const data=Array.from({length:100_001},()=>null);
+ expect(()=>nativeCopyJson(data)).toThrow(/limit/);
+ expect(withCatalogResourceProfile(()=>nativeCopyJson(data))).toEqual(data);
+ expect(()=>nativeCopyJson(data)).toThrow(/limit/);
+ expect(()=>writeJsonValue(data,'json')).toThrow(/limit/);
+ const written=withCatalogResourceProfile(()=>writeJsonValue(data,'json'));
+ expect(typeof written).toBe('string');
+ expect(JSON.parse(written)).toEqual(data);
 });

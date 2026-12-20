@@ -4755,7 +4755,7 @@ fn access_orchestrate_capture_pair(py: Python<'_>, input: &Bound<'_, PyAny>) -> 
 
 #[pyfunction]
 fn copy_json_wire(wire_json: &str) -> PyResult<String> {
-    Ok(umf_core_wire::copy_wire_envelope(wire_json))
+    Ok(umf_core_wire::copy_wire_envelope(wire_json, false))
 }
 
 #[pyfunction]

@@ -3,11 +3,11 @@ export interface UmfCoreEngine {
   listKinds?(registry?: UmfCoreRegistration[]): unknown;
   getKind?(reference: unknown, registry?: UmfCoreRegistration[]): unknown;
   inspectExtensionKinds?(document: unknown, registry?: UmfCoreRegistration[]): unknown;
-  copyJson(value: unknown, limits?: {maxDepth?: number; maxValues?: number}): unknown;
+  copyJson(value: unknown, limits?: {maxDepth?: number; maxValues?: number}, catalog?: boolean): unknown;
   readValue(source: string, format?: 'json' | 'yaml'): unknown;
   writeValue(value: unknown, format?: 'json' | 'yaml'): string;
-  readJsonValue(source: string, format?: 'json' | 'yaml'): unknown;
-  writeJsonValue(value: unknown, format?: 'json' | 'yaml'): string;
+  readJsonValue(source: string, format?: 'json' | 'yaml', catalog?: boolean): unknown;
+  writeJsonValue(value: unknown, format?: 'json' | 'yaml', catalog?: boolean): string;
   validateDocument?(document: unknown, registry?: UmfCoreRegistration[]): UmfCoreValidation;
   readDocument?(source: string, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[]): unknown;
   writeDocument?(document: unknown, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[]): string;

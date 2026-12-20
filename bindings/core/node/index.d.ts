@@ -19,7 +19,7 @@ export interface DefaultSemanticTypeRegistry extends Omit<UmfSemanticTypeRegistr
 export declare function createDefaultSemanticTypeRegistry(options?: {profile?: 'cooperative'|'hard-isolated'; controls?: UmfCoreControls}): DefaultSemanticTypeRegistry;
 /** Semantic refusals from the opt-in JSON Schema adapter retain the TypeScript UmfError name. */
 export declare class UmfError extends Error { readonly code: string; readonly path: string }
-export declare function copyJson(value: unknown, limits?: {maxDepth?: number; maxValues?: number}): unknown;
+export declare function copyJson(value: unknown, limits?: {maxDepth?: number; maxValues?: number}, catalog?: boolean): unknown;
 /** Run artifactReferences/inspect over umf.core-wire/1. The pack must be structurally validated before this call. */
 export declare function executeArtifactReferencesBindingWire(wireJson: string, controlDispatcher?: (work: number) => string): string;
 export declare const engineVersion: string;
@@ -269,8 +269,8 @@ export interface UmfCoreEngine {
   writeDocument(document: unknown, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[]): string;
   readValue(source: string, format?: 'json' | 'yaml'): unknown;
   writeValue(value: unknown, format?: 'json' | 'yaml'): string;
-  readJsonValue(source: string, format?: 'json' | 'yaml'): unknown;
-  writeJsonValue(value: unknown, format?: 'json' | 'yaml'): string;
+  readJsonValue(source: string, format?: 'json' | 'yaml', catalog?: boolean): unknown;
+  writeJsonValue(value: unknown, format?: 'json' | 'yaml', catalog?: boolean): string;
 }
 export interface UmfCoreValidation { valid: boolean; complete: boolean; diagnostics: {code: string; path: string; message: string; severity: 'error' | 'warning'}[] }
 export type UmfCoreDefaultInput = {state: 'missing'} | {state: 'present'; value: unknown};

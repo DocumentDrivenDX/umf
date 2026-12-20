@@ -14,8 +14,6 @@ tests/actions/assessment.test.ts
 tests/actions/corpus.test.ts
 # [validation-missing] strict reference admission no longer throws for a key expression with component input 'id-value' (expected a throw)
 tests/actions/interpreter.test.ts
-# [limits] catalog opt-in retains the ordinary profile and restores it : UmfError: Source structural limit exceeded
-tests/catalog-resource-profile.test.ts
 # semantic work exhaustion no longer refuses: returns 900+ 'Existing definition or unsupported structure differs' diagnostics instead
 tests/core-evolution.test.ts
 # [limits] deep unknown native content survives TableSpec receipt verif: UmfCoreError: Schema evaluation depth exceeded
@@ -30,8 +28,6 @@ tests/delta/parquet-checkpoint.test.ts
 tests/delta/sidecars.test.ts
 # : lookup snapshots, atomic failures and explicit shared-runt: assertion fails @ egister(manifest as ExtensionPackage,fixtureSemantics,{kinds:true})).toThrow('shared native/WASM');
 tests/extension-kinds/composition.test.ts
-# [limits] US-009-AC7: pinned upstream full schema survives JSON/YAML a: UmfCoreError: Serialized text limit exceeded
-tests/graphql/corpus.test.ts
 # US-009-AC3: invalid native schemas and destructive AST edits: assertion fails @ a:Int="bad"):String }'])expect(()=>importGraphqlSchema(s,{id:'bad'})).toThrow();
 tests/graphql/native.test.ts
 # US-021-AC6: v3 multi-source fields preserve both formats but: assertion fails @ ked');expect(r.diagnostics.filter(d=>d.path.endsWith('/source-ids'))).toHaveLength(2);

@@ -362,7 +362,47 @@ pub fn parse_with_overlay_limits(
     parse_scan(source, scan)
 }
 fn parse_scan(source: &str, scan: Scan) -> Result<(Value, Scan), String> {
-    let mut doc = crate::apollo_mapper::parse_sdl(&scan.masked)?;
+    let mut doc = match crate::apollo_mapper::parse_sdl(&scan.masked) {
+        Ok(doc) => doc,
+        Err(first) => {
+            // A document whose every declaration is a retained overlay statement
+            // leaves no parseable declaration behind. Give Apollo a discardable
+            // anchor instead; genuine syntax errors stay errors because the anchor
+            // does not repair them.
+            let anchored = format!("scalar __UmfOverlayDocumentAnchor\n{}", scan.masked);
+            match crate::apollo_mapper::parse_sdl(&anchored) {
+                Ok(mut anchored_doc) => {
+                    let is_anchor = anchored_doc
+                        .get("definitions")
+                        .and_then(Value::as_array)
+                        .is_some_and(|defs| {
+                            defs.len() == 1
+                                && defs[0].get("kind").and_then(Value::as_str)
+                                    == Some("ScalarTypeDefinition")
+                                && defs[0]
+                                    .pointer("/name/value")
+                                    .and_then(Value::as_str)
+                                    == Some("__UmfOverlayDocumentAnchor")
+                        });
+                    // The retry may only rescue a document whose residual text
+                    // declares nothing: any definition surviving beside the anchor
+                    // belongs to the source and must not ship inside an anchored
+                    // parse, so keep the original failure.
+                    if !is_anchor {
+                        return Err(first);
+                    }
+                    if let Some(defs) = anchored_doc
+                        .get_mut("definitions")
+                        .and_then(Value::as_array_mut)
+                    {
+                        defs.clear();
+                    }
+                    anchored_doc
+                }
+                Err(_) => return Err(first),
+            }
+        }
+    };
     let base = doc
         .get_mut("definitions")
         .and_then(Value::as_array_mut)
@@ -463,6 +503,14 @@ pub fn validate_profile_with_limits(
         Ok(x) => x.masked,
         Err(e) => return vec![e],
     };
+    if normalized.trim().is_empty() {
+        // Every declaration was a retained overlay statement, so schema mode has
+        // nothing to validate. Report that plainly instead of letting Apollo
+        // surface an unexpected end of input from an empty validation source.
+        return vec![
+            "schema mode requires at least one SDL declaration; an overlay-only document imports in fragment mode".to_string(),
+        ];
+    }
     let validation_source = apollo_validation_source(&normalized, ast);
     let mut errors = crate::apollo_mapper::validate_schema(&validation_source)
         .err()
@@ -587,6 +635,23 @@ mod tests {
     }
 
     #[test]
+    fn anchored_retry_keeps_only_the_discardable_anchor() {
+        // Overlay-only document: the anchor rescues the masked text and is
+        // cleared; the retained extension statement is reinserted instead.
+        let source = "extend directive @foo @bar\n";
+        let scan = scan_and_mask_with_limits(source, 1000, 128).unwrap();
+        let (ast, _) = parse_scan(source, scan).unwrap();
+        let defs = ast["definitions"].as_array().unwrap();
+        assert_eq!(defs.len(), 1);
+        assert_eq!(defs[0]["kind"], "DirectiveExtension");
+        // Garbage residue fails both parses; the original error survives verbatim.
+        let broken = "type Query {\n";
+        let scan = scan_and_mask_with_limits(broken, 1000, 128).unwrap();
+        let error = parse_scan(broken, scan).unwrap_err();
+        assert!(!error.is_empty());
+    }
+
+    #[test]
     fn declaration_keywords_are_not_reclassified_inside_names() {
         let source = "type type { x: String }\ndirective @type on FIELD_DEFINITION\nextend directive @type @tag\ntype Query { y: String }";
         let (ast, scan) = parse_with_overlay(source, 1000).unwrap();
@@ -601,3 +666,4 @@ mod tests {
         assert_eq!(definitions[3]["name"]["value"], "Query");
     }
 }
+

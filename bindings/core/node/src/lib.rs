@@ -329,8 +329,11 @@ pub fn execute_access_rrf_wire(
 }
 
 #[napi(js_name = "copyJsonWire")]
-pub fn copy_json_wire(wire_json: String) -> NapiResult<String> {
-    Ok(umf_core_wire::copy_wire_envelope(&wire_json))
+pub fn copy_json_wire(wire_json: String, catalog: Option<bool>) -> NapiResult<String> {
+    Ok(umf_core_wire::copy_wire_envelope(
+        &wire_json,
+        catalog.unwrap_or(false),
+    ))
 }
 
 #[napi(js_name = "executeBit128Wire")]
@@ -456,16 +459,18 @@ pub fn read_typescript_json_value_wire(
     wire_json: String,
     format: String,
     control_dispatcher: Option<JsFunction>,
+    catalog: Option<bool>,
 ) -> NapiResult<String> {
+    let catalog = catalog.unwrap_or(false);
     if let Some(dispatcher) = control_dispatcher {
         let mut control = NodeControl { env, dispatcher };
         let mut hook = |amount| control.check(amount);
         Ok(umf_core_wire::read_typescript_json_value_wire_with_control(
-            &wire_json, &format, &mut hook,
+            &wire_json, &format, catalog, &mut hook,
         ))
     } else {
         Ok(umf_core_wire::read_typescript_json_value_wire(
-            &wire_json, &format,
+            &wire_json, &format, catalog,
         ))
     }
 }
@@ -476,18 +481,20 @@ pub fn write_typescript_json_value_wire(
     wire_json: String,
     format: String,
     control_dispatcher: Option<JsFunction>,
+    catalog: Option<bool>,
 ) -> NapiResult<String> {
+    let catalog = catalog.unwrap_or(false);
     if let Some(dispatcher) = control_dispatcher {
         let mut control = NodeControl { env, dispatcher };
         let mut hook = |amount| control.check(amount);
         Ok(
             umf_core_wire::write_typescript_json_value_wire_with_control(
-                &wire_json, &format, &mut hook,
+                &wire_json, &format, &mut hook, catalog,
             ),
         )
     } else {
         Ok(umf_core_wire::write_typescript_json_value_wire(
-            &wire_json, &format,
+            &wire_json, &format, catalog,
         ))
     }
 }
