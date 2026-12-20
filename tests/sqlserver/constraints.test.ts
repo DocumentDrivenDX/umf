@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
-import {importSqlServerCatalog,exportSqlServerCatalog,getSqlServerConstraintMetadata,proposeSqlServerCatalogEdit,inspectSqlServer,readDocument,writeDocument} from '../../src/index-node-v4';
+import {importSqlServerCatalog,exportSqlServerCatalog,getSqlServerConstraintMetadata,proposeSqlServerCatalogEdit,inspectSqlServer,readDocument,writeDocument,UmfError} from '../../src/index-node-v4';
 import {createValidator} from '../../src/validation/schema';
 import schema from '../../spec/extensions/sqlserver/constraint-metadata.schema.json';
 const text=await Bun.file('fixtures/sqlserver/constraints-catalog.json').text(),source=importSqlServerCatalog(text,{id:'constraints'}),check=createValidator().compile(schema);
@@ -18,7 +18,7 @@ test('CONTRACT-031 v2 constraints retain ordering, actions, trust, disabled stat
 test('CONTRACT-031 old coverage, malformed sections, duplicate observations and edits remain explicit',async()=>{
  const empty=importSqlServerCatalog(await Bun.file('fixtures/sqlserver/constraints-empty.json').text(),{id:'empty'});expect(getSqlServerConstraintMetadata(empty)).toEqual({complete:false,tables:[]});
  const old=importSqlServerCatalog(await Bun.file('fixtures/sqlserver/catalog.json').text(),{id:'v1'}),view=getSqlServerConstraintMetadata(old);expect(view.tables.every(t=>!t.available.keys&&!t.available.foreign_keys&&!t.available.checks)).toBe(true);expect(check(view)).toBe(true);
- const missing=JSON.parse(text);delete missing.tables[0].keys;expect(()=>importSqlServerCatalog(JSON.stringify(missing),{id:'missing'})).toThrow('STRUCTURE');
+ const missing=JSON.parse(text);delete missing.tables[0].keys;let structureRejection:unknown;try{importSqlServerCatalog(JSON.stringify(missing),{id:'missing'});}catch(value){structureRejection=value;}expect(structureRejection).toBeInstanceOf(UmfError);expect((structureRejection as UmfError).code).toBe('SQLSERVER_CAPTURE_STRUCTURE');
  missing.profile='sqlserver-catalog-v1';expect(getSqlServerConstraintMetadata(importSqlServerCatalog(JSON.stringify(missing),{id:'partial'})).tables[0]!.available).toEqual({keys:false,foreign_keys:true,checks:true});
  const duplicate=JSON.parse(text);duplicate.tables[0].keys.push(duplicate.tables[0].keys[0]);expect(()=>importSqlServerCatalog(JSON.stringify(duplicate),{id:'duplicate'})).toThrow('Duplicate');
  const columns=JSON.parse(text);columns.tables[0].foreign_keys[0].columns.push(columns.tables[0].foreign_keys[0].columns[0]);expect(()=>importSqlServerCatalog(JSON.stringify(columns),{id:'duplicate-columns'})).toThrow('Duplicate constraint');

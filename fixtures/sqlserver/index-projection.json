@@ -5757,7 +5757,7 @@
         "path": "/tables/4/keys/0",
         "code": "KEY_NOT_ENFORCED",
         "classification": "not-enforced",
-        "detail": "Key \"PK_Items\" (PK) is not enforced across Avro records; column order, index behavior and disabled state remain native",
+        "detail": "Key \"PK_Items\"\n (PK) is not enforced across Avro records; column order, index behavior and disabled state remain native",
         "retainedInSource": true
       },
       {
@@ -5822,7 +5822,6 @@
         "representation": "value"
       }
     ],
-    "nativeSchema": "{\n  \"type\": \"record\",\n  \"name\": \"Item\",\n  \"namespace\": \"example.sales\",\n  \"fields\": [\n    {\n      \"name\": \"id\",\n      \"type\": \"int\"\n    },\n    {\n      \"name\": \"email\",\n      \"type\": [\n        \"null\",\n        \"string\"\n      ]\n    },\n    {\n      \"name\": \"active\",\n      \"type\": \"boolean\"\n    },\n    {\n      \"name\": \"payload\",\n      \"type\": [\n        \"null\",\n        \"string\"\n      ]\n    }\n  ]\n}\n",
     "target": {
       "umf": "0.10.0",
       "id": "index-projection",
@@ -5969,7 +5968,8 @@
           ]
         }
       ]
-    }
+    },
+    "nativeSchema": "{\n  \"type\": \"record\",\n  \"name\": \"Item\",\n  \"namespace\": \"example.sales\",\n  \"fields\": [\n    {\n      \"name\": \"id\",\n      \"type\": \"int\"\n    },\n    {\n      \"name\": \"email\",\n      \"type\": [\n        \"null\",\n        \"string\"\n      ]\n    },\n    {\n      \"name\": \"active\",\n      \"type\": \"boolean\"\n    },\n    {\n      \"name\": \"payload\",\n      \"type\": [\n        \"null\",\n        \"string\"\n      ]\n    }\n  ]\n}\n"
   },
   "exports": [
     {

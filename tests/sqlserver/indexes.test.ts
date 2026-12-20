@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
-import {importSqlServerCatalog,exportSqlServerCatalog,getSqlServerIndexMetadata,proposeSqlServerCatalogEdit,inspectSqlServer,readDocument,writeDocument} from '../../src/index-node-v4';
+import {importSqlServerCatalog,exportSqlServerCatalog,getSqlServerIndexMetadata,proposeSqlServerCatalogEdit,inspectSqlServer,readDocument,writeDocument,UmfError} from '../../src/index-node-v4';
 import {projectSqlServerToAvro} from '../../src/index-node-v4';
 import {createValidator} from '../../src/validation/schema';
 import schema from '../../spec/extensions/sqlserver/index-metadata.schema.json';
@@ -23,8 +23,8 @@ test('CONTRACT-031 index observations preserve physical ordering, filter and enf
 test('CONTRACT-031 v3 requires observations; older, unavailable and unknown index semantics stay qualified',async()=>{
  for(const file of ['catalog.json','constraints-catalog.json']){const view=getSqlServerIndexMetadata(importSqlServerCatalog(await Bun.file('fixtures/sqlserver/'+file).text(),{id:file}));expect(view.tables.every(t=>!t.available&&t.indexes.length===0)).toBe(true);expect(check(view)).toBe(true);}
  expect(getSqlServerIndexMetadata(importSqlServerCatalog(await Bun.file('fixtures/sqlserver/indexes-empty.json').text(),{id:'empty'}))).toEqual({complete:false,tables:[]});
- const missing=JSON.parse(text);delete missing.tables[0].indexes;expect(()=>importSqlServerCatalog(JSON.stringify(missing),{id:'missing'})).toThrow('STRUCTURE');missing.profile='sqlserver-catalog-v2';expect(getSqlServerIndexMetadata(importSqlServerCatalog(JSON.stringify(missing),{id:'old'})).tables[0]!.available).toBe(false);
- const noConstraints=JSON.parse(text);delete noConstraints.tables[0].keys;expect(()=>importSqlServerCatalog(JSON.stringify(noConstraints),{id:'missing'})).toThrow('STRUCTURE');
+ const missing=JSON.parse(text);delete missing.tables[0].indexes;let structureRejection:unknown;try{importSqlServerCatalog(JSON.stringify(missing),{id:'missing'});}catch(value){structureRejection=value;}expect(structureRejection).toBeInstanceOf(UmfError);expect((structureRejection as UmfError).code).toBe('SQLSERVER_CAPTURE_STRUCTURE');missing.profile='sqlserver-catalog-v2';expect(getSqlServerIndexMetadata(importSqlServerCatalog(JSON.stringify(missing),{id:'old'})).tables[0]!.available).toBe(false);
+ const noConstraints=JSON.parse(text);delete noConstraints.tables[0].keys;let constraintRejection:unknown;try{importSqlServerCatalog(JSON.stringify(noConstraints),{id:'missing'});}catch(value){constraintRejection=value;}expect(constraintRejection).toBeInstanceOf(UmfError);expect((constraintRejection as UmfError).code).toBe('SQLSERVER_CAPTURE_STRUCTURE');
  const duplicate=JSON.parse(text);duplicate.tables[0].indexes.push(duplicate.tables[0].indexes[0]);expect(()=>importSqlServerCatalog(JSON.stringify(duplicate),{id:'duplicate'})).toThrow('Duplicate index');
  const columns=JSON.parse(text);columns.tables[0].indexes[0].columns.push(columns.tables[0].indexes[0].columns[0]);expect(()=>importSqlServerCatalog(JSON.stringify(columns),{id:'duplicate-column'})).toThrow('Duplicate index column');
  const unknown=JSON.parse(text);unknown.tables[0].indexes[0].type=99;unknown.tables[0].indexes[0].type_desc='FUTURE';const future=importSqlServerCatalog(JSON.stringify(unknown),{id:'future'});expect(inspectSqlServer(future).diagnostics.some(d=>d.code==='SQLSERVER_INDEX_UNKNOWN')).toBe(true);expect(exportSqlServerCatalog(future)).toContain('FUTURE');
