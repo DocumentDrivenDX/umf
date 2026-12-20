@@ -202,6 +202,38 @@ fn charge_index_collision_bound(
         .saturating_add(endpoints.saturating_mul(max_keys));
     charge_budget(ctx, admission, collisions, "/modules/elements")
 }
+/// Count a document's nodes on the shared work ledger, charging one unit per
+/// visit while traversing. Used to price each admitted member's presence check,
+/// which re-admits the whole after document per member.
+fn count_value_nodes(
+    value: &Value,
+    ctx: &mut Context<'_>,
+    admission: &mut Admission,
+) -> Result<usize, EngineError> {
+    fn visit(
+        value: &Value,
+        ctx: &mut Context<'_>,
+        admission: &mut Admission,
+    ) -> Result<usize, EngineError> {
+        charge_budget(ctx, admission, 1, "/members")?;
+        let mut count = 1usize;
+        match value {
+            Value::Object(items) => {
+                for (_, child) in items {
+                    count = count.saturating_add(visit(child, ctx, admission)?);
+                }
+            }
+            Value::Array(items) => {
+                for child in items {
+                    count = count.saturating_add(visit(child, ctx, admission)?);
+                }
+            }
+            _ => {}
+        }
+        Ok(count)
+    }
+    visit(value, ctx, admission)
+}
 fn set_contains(
     set: &BTreeSet<Utf16>,
     value: &Utf16,
@@ -573,8 +605,11 @@ fn inspect_core_evolution_admitted(
     }
     let before = copy_json(before_input, ctx)?;
     let after = copy_json(after_input, ctx)?;
-    let before_validation = source_validation(engine, &before, ctx, admission)?;
-    let after_validation = source_validation(engine, &after, ctx, admission)?;
+    // CONTRACT-083: reserve both sources' conservative structural bounds before
+    // validating either document, mirroring the frozen predecessor whose context
+    // creation metered element/index/key scans ahead of document validation.
+    // Inputs beyond the reserved bound therefore refuse with LIMIT regardless of
+    // their structural validity.
     let before_modules = arr(get(&before, "modules", ctx, admission, "/modules")?).ok_or_else(|| {
         error(
             "CORE_DATASET_SOURCE",
@@ -591,6 +626,8 @@ fn inspect_core_evolution_admitted(
     })?;
     charge_index_collision_bound(before_modules, ctx, admission)?;
     charge_index_collision_bound(after_modules, ctx, admission)?;
+    let before_validation = source_validation(engine, &before, ctx, admission)?;
+    let after_validation = source_validation(engine, &after, ctx, admission)?;
     let mut stripped = copy_json(&after, ctx)?;
     let stripped_modules = match lookup_mut(&mut stripped, "modules", ctx, admission, "/modules")? {
         Some(Value::Array(a)) => a,
@@ -606,6 +643,9 @@ fn inspect_core_evolution_admitted(
     let mut presence_checks = Vec::new();
     let mut residuals = Vec::new();
     let mut breaking = false;
+    // Node count of the after document, charged once and reused to price each
+    // member's presence check (CONTRACT-083 bounded work).
+    let mut after_node_count: Option<usize> = None;
     if before_modules.len() > after_modules.len() {
         record_change(
             &mut changes,
@@ -905,6 +945,26 @@ fn inspect_core_evolution_admitted(
                             ("field", reference.clone()),
                             ("state", s("absent")),
                         ])]);
+                        // CONTRACT-083 work ledger: the presence check re-admits
+                        // the whole after document per member. Charge that
+                        // document-scale copy on the same ledger so aggregate
+                        // presence work stays bounded; the frozen predecessor
+                        // copied the after document per member under its shared
+                        // work budget.
+                        let after_nodes = match after_node_count {
+                            Some(nodes) => nodes,
+                            None => {
+                                let nodes = count_value_nodes(&after, ctx, admission)?;
+                                after_node_count = Some(nodes);
+                                nodes
+                            }
+                        };
+                        charge_budget(
+                            ctx,
+                            admission,
+                            after_nodes.saturating_add(1),
+                            "/members",
+                        )?;
                         let check =
                             validate_core_record_values(engine, &after, &identity, &values, ctx)?;
                         let mut field_validation = None;
@@ -1131,7 +1191,7 @@ pub fn verify_core_evolution(
 
 #[cfg(test)]
 mod resource_boundary_tests {
-    use super::{charge_budget, preflight_one, Admission, MAX_SEMANTIC_WORK};
+    use super::{charge_budget, count_value_nodes, obj, preflight_one, Admission, MAX_SEMANTIC_WORK};
     use crate::{Context, Utf16, Value};
     use std::cell::Cell;
 
@@ -1178,5 +1238,44 @@ mod resource_boundary_tests {
         // The string node is charged before its serialized bytes trigger the
         // aggregate byte refusal.
         assert_eq!(observed.get(), 1);
+    }
+
+    #[test]
+    fn presence_member_copies_stay_inside_the_shared_semantic_work_ledger() {
+        let observed = Cell::new(0usize);
+        let mut meter = |amount: usize| {
+            observed.set(observed.get().saturating_add(amount));
+            Ok(())
+        };
+        let mut ctx = Context::ordinary().with_meter(&mut meter);
+        // {"a":[1,2],"b":{"c":true}} has six nodes; counting it charges one
+        // unit per node on the shared ledger.
+        let tree = obj(vec![
+            (
+                "a",
+                Value::Array(vec![Value::Number(1.0), Value::Number(2.0)]),
+            ),
+            ("b", obj(vec![("c", Value::Bool(true))])),
+        ]);
+        let mut admission = Admission::default();
+        let nodes = count_value_nodes(&tree, &mut ctx, &mut admission).unwrap();
+        assert_eq!(nodes, 6);
+        assert_eq!(admission.work, 6);
+        assert_eq!(observed.get(), 6);
+
+        // One member's document-scale copy fits exactly at the remaining edge...
+        let cost = nodes.saturating_add(1);
+        admission.work = MAX_SEMANTIC_WORK - cost;
+        charge_budget(&mut ctx, &mut admission, cost, "/members").unwrap();
+        // ...and the next member refuses with the frozen wording before the
+        // host work meter sees the extra unit.
+        observed.set(0);
+        let error = charge_budget(&mut ctx, &mut admission, cost, "/members").unwrap_err();
+        assert_eq!(error.code, "LIMIT");
+        assert_eq!(
+            error.message.to_utf8().unwrap(),
+            "Compact dataset JSON traversal/copy/semantic budget exceeded"
+        );
+        assert_eq!(observed.get(), 0);
     }
 }

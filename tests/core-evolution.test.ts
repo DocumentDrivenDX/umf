@@ -80,3 +80,14 @@ test('new known annotations outside the closed profile remain retained unsupport
 test('semantic work exhaustion refuses without raising value or byte limits',()=>{
  const before=source(),after=source();for(let i=0;i<1000;i++)after.modules[0].elements.push({id:'extra'+i,name:'extra',kind:'field',scalarType:'string',cardinality:'one',nullability:'absent-allowed',extensions:{}});expect(()=>inspectCoreEvolution(before,after,policy)).toThrow('budget exceeded');
 });
+test('presence-check work is charged on the shared evolution work ledger',()=>{
+ const pushNote=(doc:any,i:number)=>{const domain=doc.modules.find((m:any)=>m.id==='domain');domain.elements.push({id:'evolution_note_'+i,name:'note',kind:'field',scalarType:'string',cardinality:'one',nullability:'absent-allowed',extensions:{}});domain.elements.find((e:any)=>e.id==='products').members.push({module:'domain',element:'evolution_note_'+i});};
+ // Eighteen mapped admissions stay cheap while the after document is small.
+ const before=source(),light=source();for(let i=0;i<18;i++)pushNote(light,i);
+ expect((inspectCoreEvolution(before,light,policy)as any).classification).toBe('preserved');
+ // Each presence check re-admits the whole after document; over a heavier
+ // source the aggregate work ledger refuses with the frozen wording instead
+ // of running unbounded per-member re-admissions.
+ const heavy=source();heavy.unknown={pad:Array.from({length:60000},(_,i)=>i)};for(let i=0;i<18;i++)pushNote(heavy,i);
+ expect(()=>inspectCoreEvolution(before,heavy,policy)).toThrow('budget exceeded');
+});
