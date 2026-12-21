@@ -16,7 +16,8 @@ const MAX_REFERENCE_REQUEST_BYTES: usize = 32 * 1024 * 1024;
 // Whole-input transport cap for the metamodel CLI stdin and --input sources.
 const MAX_METAMODEL_TRANSPORT_BYTES: usize = 32 * 1024 * 1024;
 // `umf core` admits a batch of request lines in one stream, so its cap applies
-// per request line rather than to the whole stream.
+// per request line rather than to the whole stream. The line terminator does
+// not count toward the cap.
 const MAX_CORE_REQUEST_LINE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_ICEBERG_REQUEST_BYTES: usize = 32 * 1024 * 1024;
 #[cfg(feature = "embedded-adapters")]
@@ -109,36 +110,15 @@ fn main() {
             );
             return;
         }
-        let input = match read_core_request() {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                println!(
-                    "{}",
-                    umf_core_wire::error_envelope(umf_core::EngineError::new(
-                        "RESOURCE_LIMIT",
-                        Utf16::default(),
-                        error
-                    ))
-                );
-                return;
-            }
-        };
-        let input = match String::from_utf8(input) {
-            Ok(input) => input,
-            Err(error) => {
-                println!(
-                    "{}",
-                    umf_core_wire::error_envelope(umf_core::EngineError::new(
-                        "SOURCE_ENCODING",
-                        Utf16::default(),
-                        error.to_string()
-                    ))
-                );
-                return;
-            }
-        };
-        for line in input.lines().filter(|line| !line.is_empty()) {
-            println!("{}", core_run(line, profile, baseline_callback));
+        if let Err(error) = stream_core_requests(profile, baseline_callback) {
+            println!(
+                "{}",
+                umf_core_wire::error_envelope(umf_core::EngineError::new(
+                    "RESOURCE_LIMIT",
+                    Utf16::default(),
+                    error
+                ))
+            );
         }
         return;
     }
@@ -3380,31 +3360,83 @@ fn parse_flags(args: &[String]) -> Result<std::collections::BTreeMap<String, Str
     Ok(out)
 }
 /// Batched core requests share one stream, so the transport cap applies per
-/// request line instead of to the total stream size. Lines are read incrementally
-/// and refused as soon as one exceeds the cap.
-fn read_core_request() -> Result<Vec<u8>, String> {
+/// request line instead of to the total stream size. Each line is read, answered,
+/// and released before the next line is read, so the process never buffers more
+/// than one request line no matter how large the total stream is. The trailing
+/// newline (or CRLF) is transport framing and does not count toward the cap. An
+/// oversized line receives its own coded refusal and the remainder of that line
+/// is discarded, so later responses stay aligned with their request lines.
+fn stream_core_requests(
+    profile: umf_core::ResourceProfile,
+    baseline_callback: bool,
+) -> Result<(), String> {
     let mut reader = io::stdin().lock();
-    let mut input = Vec::new();
-    let mut line = Vec::new();
+    let mut line: Vec<u8> = Vec::new();
     loop {
         line.clear();
-        // Allow the cap plus the newline plus one extra byte so an oversized
-        // line is detected without ever buffering more than cap + 2 bytes.
+        // Bound the read at the cap plus two bytes: an oversized line is detected
+        // after at most cap + 2 buffered bytes, while a full-cap line that ends
+        // with its newline still fits.
         let read = (&mut reader)
             .take(MAX_CORE_REQUEST_LINE_BYTES as u64 + 2)
             .read_until(b'\n', &mut line)
-            .map_err(|e| e.to_string())?;
-        if line.len() > MAX_CORE_REQUEST_LINE_BYTES {
-            return Err(format!(
-                "request line exceeds the {MAX_CORE_REQUEST_LINE_BYTES}-byte transport limit"
-            ));
+            .map_err(|error| error.to_string())?;
+        let mut content = line.as_slice();
+        if content.last() == Some(&b'\n') {
+            content = &content[..content.len() - 1];
         }
-        input.extend_from_slice(&line);
+        if content.last() == Some(&b'\r') {
+            content = &content[..content.len() - 1];
+        }
+        if content.len() > MAX_CORE_REQUEST_LINE_BYTES {
+            println!(
+                "{}",
+                umf_core_wire::error_envelope(umf_core::EngineError::new(
+                    "RESOURCE_LIMIT",
+                    Utf16::default(),
+                    format!(
+                        "request line exceeds the {MAX_CORE_REQUEST_LINE_BYTES}-byte transport limit"
+                    ),
+                ))
+            );
+            // When the read stopped on the cap instead of the newline, drop the
+            // rest of this logical line without buffering it so the next read
+            // starts at a fresh request line.
+            if line.last() != Some(&b'\n') {
+                drain_to_next_line(&mut reader)?;
+            }
+            continue;
+        }
+        if !content.is_empty() {
+            match std::str::from_utf8(content) {
+                Ok(text) => println!("{}", core_run(text, profile, baseline_callback)),
+                Err(error) => println!(
+                    "{}",
+                    umf_core_wire::error_envelope(umf_core::EngineError::new(
+                        "SOURCE_ENCODING",
+                        Utf16::default(),
+                        error.to_string(),
+                    ))
+                ),
+            }
+        }
         if read == 0 {
             break;
         }
     }
-    Ok(input)
+    Ok(())
+}
+
+/// Discards the remainder of an oversized request line up to and including its
+/// newline without accumulating it, so responses stay aligned with requests.
+fn drain_to_next_line(reader: &mut impl Read) -> Result<(), String> {
+    let mut buffer = [0u8; 8192];
+    loop {
+        let read = reader.read(&mut buffer).map_err(|error| error.to_string())?;
+        if read == 0 || buffer[..read].contains(&b'\n') {
+            return Ok(());
+        }
+    }
 }
 fn read_reference_request() -> Result<Vec<u8>, String> {
     read_limited(io::stdin(), MAX_REFERENCE_REQUEST_BYTES)
