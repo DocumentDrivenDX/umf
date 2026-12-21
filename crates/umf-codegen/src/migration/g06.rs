@@ -465,19 +465,15 @@ fn policy_dependency_subject(
                 "G11 policy SQL has an unexpected source shape",
             )
         })?;
-        let using = clauses
-            .find(" USING ")
+        let using = find_outside_quotes(clauses, " USING ", 0)
             .map(|at| {
                 let start = at + 7;
-                let end = clauses[start..]
-                    .find(" WITH CHECK ")
-                    .map(|offset| start + offset)
-                    .unwrap_or(clauses.len());
+                let end =
+                    find_outside_quotes(clauses, " WITH CHECK ", start).unwrap_or(clauses.len());
                 s(&clauses[start..end])
             })
             .unwrap_or(Value::Null);
-        let check = clauses
-            .find(" WITH CHECK ")
+        let check = find_outside_quotes(clauses, " WITH CHECK ", 0)
             .map(|at| s(&clauses[at + 12..]))
             .unwrap_or(Value::Null);
         object(vec![
@@ -568,6 +564,29 @@ fn policy_dependency_subject(
         ("sourcePath", s(source_path)),
         ("meaningDigest", s(&digest)),
     ]))
+}
+/// Locate `needle` outside any SQL quoting: double-quoted identifiers
+/// (`quote_ident` doubles `"`) and single-quoted strings (`quote_text` escapes
+/// `\` and doubles `'`, so toggling on the opening marker is enough).
+/// Keyword text embedded inside a quoted name or string literal (a column
+/// named `owner WITH CHECK x`, or a group role like `plugin"readers`
+/// rendered as an E-string) cannot shift clause boundaries.
+pub(super) fn find_outside_quotes(haystack: &str, needle: &str, from: usize) -> Option<usize> {
+    let bytes = haystack.as_bytes();
+    let needle = needle.as_bytes();
+    let mut quote: Option<u8> = None;
+    let mut at = from;
+    while at < bytes.len() {
+        if quote.is_some_and(|marker| bytes[at] == marker) {
+            quote = None;
+        } else if quote.is_none() && (bytes[at] == b'"' || bytes[at] == b'\'') {
+            quote = Some(bytes[at]);
+        } else if quote.is_none() && bytes[at..].starts_with(needle) {
+            return Some(at);
+        }
+        at += 1;
+    }
+    None
 }
 pub(super) fn dependency_subject(
     bundle: &Value,

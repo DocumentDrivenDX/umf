@@ -479,6 +479,267 @@ fn g02_04_native_compiles_and_recompiles_derived_append() {
 }
 
 #[test]
+fn g02_quoted_column_named_like_a_not_null_clause_stays_gated_by_outside_quotes() {
+    let resources = resources();
+    let engine = CodegenEngine::new(&resources);
+    let mut source = load("tests/binding/fixtures/table-lifecycle-note.json");
+    let configuration = obj(vec![
+        ("module", Value::string_utf8("demo")),
+        ("schema", Value::string_utf8("g02_demo")),
+        ("ownerRole", Value::string_utf8("g02_owner")),
+        ("personRole", Value::string_utf8("g02_person")),
+        ("batchRole", Value::string_utf8("g02_batch")),
+        ("groupRoles", obj(vec![])),
+    ]);
+    let compile_doc = |document: &Value| {
+        let text = umf_core::serialization::write_json_value(
+            document,
+            Format::Json,
+            &mut Context::ordinary(),
+        )
+        .unwrap()
+        .to_utf8()
+        .unwrap();
+        let result = engine
+            .compile_table_deployment(
+                &obj(vec![
+                    ("text", Value::string_utf8(&text)),
+                    ("configuration", configuration.clone()),
+                ]),
+                &mut Context::ordinary(),
+            )
+            .unwrap();
+        assert_eq!(
+            member(&result, "status"),
+            Some(&Value::string_utf8("compiled")),
+            "{result:?}"
+        );
+        member(&result, "bundle").unwrap().clone()
+    };
+    let previous = compile_doc(&source);
+    let module = &mut array_mut(member_mut(&mut source, "modules"))[0];
+    array_mut(member_mut(module, "elements")).push(obj(vec![
+        ("id", Value::string_utf8("summary")),
+        ("kind", Value::string_utf8("field")),
+        ("scalarType", Value::string_utf8("string")),
+        ("cardinality", Value::string_utf8("one")),
+        ("nullability", Value::string_utf8("required")),
+        (
+            "facets",
+            obj(vec![(
+                "length",
+                obj(vec![
+                    ("min", Value::Number(1.0)),
+                    ("max", Value::Number(100.0)),
+                    ("unit", Value::string_utf8("unicode-scalar")),
+                ]),
+            )]),
+        ),
+        ("extensions", obj(vec![])),
+    ]));
+    let record = array_mut(member_mut(module, "elements"))
+        .iter_mut()
+        .find(|element| member(element, "id") == Some(&Value::string_utf8("Note")))
+        .unwrap();
+    let reference = |element: &str| {
+        obj(vec![
+            ("module", Value::string_utf8("demo")),
+            ("element", Value::string_utf8(element)),
+        ])
+    };
+    array_mut(member_mut(record, "members")).push(reference("summary"));
+    let payload = member_mut(member_mut(module, "extensions"), "umf.tables");
+    let table = array_mut(member_mut(payload, "tables"))
+        .first_mut()
+        .unwrap();
+    array_mut(member_mut(table, "columns")).push(obj(vec![
+        ("field", reference("summary")),
+        ("name", Value::string_utf8("summary SET NOT NULL")),
+        (
+            "nativeType",
+            obj(vec![("kind", Value::string_utf8("text"))]),
+        ),
+    ]));
+    let expression = obj(vec![
+        ("op", Value::string_utf8("concat")),
+        (
+            "args",
+            Value::Array(vec![
+                obj(vec![
+                    ("op", Value::string_utf8("field")),
+                    ("field", reference("owner")),
+                ]),
+                obj(vec![
+                    ("op", Value::string_utf8("literal")),
+                    ("value", obj(vec![("string", Value::string_utf8(" / "))])),
+                ]),
+                obj(vec![
+                    ("op", Value::string_utf8("field")),
+                    ("field", reference("id")),
+                ]),
+            ]),
+        ),
+    ]);
+    array_mut(member_mut(payload, "commands")).push(obj(vec![
+        ("version", Value::string_utf8("umf.table-operation/0.2")),
+        ("id", Value::string_utf8("derive_summary")),
+        ("parameters", Value::Array(vec![])),
+        ("consistency", Value::string_utf8("transaction")),
+        ("replay", Value::string_utf8("caller-key-required")),
+        (
+            "body",
+            obj(vec![
+                ("kind", Value::string_utf8("update")),
+                ("table", Value::string_utf8("notes")),
+                (
+                    "where",
+                    obj(vec![
+                        ("op", Value::string_utf8("isNull")),
+                        ("field", reference("summary")),
+                    ]),
+                ),
+                (
+                    "values",
+                    Value::Array(vec![obj(vec![
+                        ("field", reference("summary")),
+                        (
+                            "value",
+                            obj(vec![
+                                ("kind", Value::string_utf8("rowExpression")),
+                                ("expression", expression),
+                            ]),
+                        ),
+                    ])]),
+                ),
+                ("returning", Value::Array(vec![])),
+                ("maxRows", Value::Number(100.0)),
+            ]),
+        ),
+    ]));
+    let next = compile_doc(&source);
+    let options = obj(vec![
+        (
+            "version",
+            Value::string_utf8("umf.table-migration-options/0.4"),
+        ),
+        (
+            "backfills",
+            Value::Array(vec![obj(vec![
+                ("table", Value::string_utf8("notes")),
+                ("column", reference("summary")),
+                ("operation", Value::string_utf8("derive_summary")),
+                ("scopedRows", Value::Bool(true)),
+            ])]),
+        ),
+        ("concurrentIndexes", Value::Array(vec![])),
+        ("reviewedChanges", Value::Array(vec![])),
+        ("validations", Value::Array(vec![])),
+    ]);
+    let request = obj(vec![
+        ("id", Value::string_utf8("g02-native-next")),
+        (
+            "predecessor",
+            obj(vec![
+                ("id", Value::string_utf8("g02-native-previous")),
+                ("digest", Value::string_utf8(&"a".repeat(64))),
+            ]),
+        ),
+        ("previous", previous),
+        ("next", next),
+        ("options", options),
+    ]);
+    let result = engine
+        .compile_table_migration(&request, &mut Context::ordinary())
+        .unwrap();
+    assert_eq!(
+        member(&result, "status"),
+        Some(&Value::string_utf8("compiled")),
+        "{result:?}"
+    );
+    let plan = member(&result, "plan").unwrap();
+    assert_eq!(
+        member(plan, "version"),
+        Some(&Value::string_utf8("umf.table-migration/0.4"))
+    );
+    assert_eq!(
+        member(plan, "executionProfile").and_then(|v| member(v, "version")),
+        Some(&Value::string_utf8("umf.table-migration-execution/0.3"))
+    );
+    let steps = umf_codegen::value::array_items(member(plan, "steps").unwrap()).unwrap();
+    let roles = steps
+        .iter()
+        .map(|step| match member(step, "phaseOperation") {
+            Some(Value::String(value)) => value.to_utf8().ok(),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        roles,
+        vec![
+            Some("add-column".into()),
+            Some("target-check".into()),
+            Some("backfill".into()),
+            Some("tighten-not-null".into()),
+            None,
+            None,
+        ],
+        "{steps:?}"
+    );
+    assert!(member(&steps[0], "sql")
+        .and_then(|value| match value {
+            Value::String(text) => text.to_utf8().ok(),
+            _ => None,
+        })
+        .is_some_and(|sql| sql.contains(" ADD COLUMN ")));
+    // The clause gates must see keywords outside quoted identifiers only: the
+    // appended column name embeds " SET NOT NULL", yet it is still annotated
+    // add-column and paired with the real tightening step.
+    assert!(member(&steps[0], "sql")
+        .and_then(|value| match value {
+            Value::String(text) => text.to_utf8().ok(),
+            _ => None,
+        })
+        .is_some_and(|sql| sql.contains(r#"ADD COLUMN "summary SET NOT NULL""#)));
+    assert!(member(&steps[4], "sql")
+        .and_then(|value| match value {
+            Value::String(text) => text.to_utf8().ok(),
+            _ => None,
+        })
+        .is_some_and(|sql| sql.starts_with("REVOKE UPDATE ")));
+    assert!(member(&steps[5], "sql")
+        .and_then(|value| match value {
+            Value::String(text) => text.to_utf8().ok(),
+            _ => None,
+        })
+        .is_some_and(|sql| sql.starts_with("GRANT UPDATE ")));
+    let phases = umf_codegen::value::array_items(member(plan, "phases").unwrap()).unwrap();
+    assert_eq!(
+        member(&phases[0], "kind"),
+        Some(&Value::string_utf8("backfill-add"))
+    );
+    assert_eq!(
+        member(&phases[1], "kind"),
+        Some(&Value::string_utf8("transaction"))
+    );
+    assert_eq!(
+        engine
+            .verify_table_migration(plan, &mut Context::ordinary())
+            .unwrap(),
+        *plan
+    );
+    let mut invalid = request;
+    let backfill = &mut array_mut(member_mut(member_mut(&mut invalid, "options"), "backfills"))[0];
+    *member_mut(backfill, "operation") = Value::string_utf8("missing_operation");
+    let refused = engine
+        .compile_table_migration(&invalid, &mut Context::ordinary())
+        .unwrap();
+    assert_eq!(
+        member(&refused, "status"),
+        Some(&Value::string_utf8("blocked"))
+    );
+}
+
+#[test]
 fn row_scope_host_admission_runs_between_native_prepare_and_integrity_checked_complete() {
     let resources = resources();
     let engine = CodegenEngine::new(&resources);

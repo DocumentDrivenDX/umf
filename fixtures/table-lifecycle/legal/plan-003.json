@@ -4,7 +4,7 @@
   "id": "003",
   "predecessor": {
     "id": "002",
-    "digest": "efef6d5e169a4ad58d70890aea371705734bb0c0447e51f0c3dbdc558d5d9221"
+    "digest": "85b73d8b47bdd6f7a3ae9689fc67dc1bbc1034e6ce1a443baa8d0f8a8c8268e9"
   },
   "previous": {
     "version": "umf.table-deployment/0.2",
@@ -54,7 +54,7 @@
         "kind": "table",
         "sourcePath": "/modules/0/extensions/umf.tables/tables/1",
         "transaction": "required",
-        "sql": "CREATE TABLE \"legal_demo\".\"timekeepers\" (\n  \"timekeeper_id\" pg_catalog.\"int4\" NOT NULL,\n  \"timekeeper_name\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"timekeeper_level\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"billing_rate\" pg_catalog.\"numeric\"(10,2) NOT NULL,\n  CONSTRAINT \"umf_k_2fc221ae5773e7cb5654db97ab8c4606\" PRIMARY KEY (\"timekeeper_id\"),\n  CONSTRAINT \"umf_d_075795fa5319b8ae591c2ed31f74cfc7\" CHECK (\"billing_rate\" NOT IN ('NaN'::pg_catalog.numeric, 'Infinity'::pg_catalog.numeric, '-Infinity'::pg_catalog.numeric))\n)"
+        "sql": "CREATE TABLE \"legal_demo\".\"timekeepers\" (\n  \"timekeeper_id\" pg_catalog.\"int4\" NOT NULL,\n  \"timekeeper_name\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"timekeeper_level\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"billing_rate\" pg_catalog.\"numeric\" NOT NULL,\n  CONSTRAINT \"umf_k_2fc221ae5773e7cb5654db97ab8c4606\" PRIMARY KEY (\"timekeeper_id\"),\n  CONSTRAINT \"umf_d_075795fa5319b8ae591c2ed31f74cfc7\" CHECK (\"billing_rate\" NOT IN ('NaN'::pg_catalog.numeric, 'Infinity'::pg_catalog.numeric, '-Infinity'::pg_catalog.numeric) AND \"billing_rate\" = \"billing_rate\"::pg_catalog.numeric(10,2))\n)"
       },
       {
         "id": "step-00005",
@@ -1317,11 +1317,11 @@
           "sourcePath": "/modules/0/extensions/umf.tables/tables/1/columns/3",
           "typeSchema": "pg_catalog",
           "typeName": "numeric",
-          "typeMod": 655366,
+          "typeMod": -1,
           "nullable": false,
           "collation": null,
           "identity": "",
-          "definitionSql": "\"billing_rate\" pg_catalog.\"numeric\"(10,2) NOT NULL"
+          "definitionSql": "\"billing_rate\" pg_catalog.\"numeric\" NOT NULL"
         },
         {
           "table": "matters",
@@ -1606,7 +1606,7 @@
           "table": "timekeepers",
           "id": "domain:legal_lifecycle.timekeepers__billing_rate",
           "name": "umf_d_075795fa5319b8ae591c2ed31f74cfc7",
-          "definitionSql": "CONSTRAINT \"umf_d_075795fa5319b8ae591c2ed31f74cfc7\" CHECK (\"billing_rate\" NOT IN ('NaN'::pg_catalog.numeric, 'Infinity'::pg_catalog.numeric, '-Infinity'::pg_catalog.numeric))"
+          "definitionSql": "CONSTRAINT \"umf_d_075795fa5319b8ae591c2ed31f74cfc7\" CHECK (\"billing_rate\" NOT IN ('NaN'::pg_catalog.numeric, 'Infinity'::pg_catalog.numeric, '-Infinity'::pg_catalog.numeric) AND \"billing_rate\" = \"billing_rate\"::pg_catalog.numeric(10,2))"
         },
         {
           "table": "matters",
@@ -2140,7 +2140,7 @@
       }
     ],
     "nativeQualified": false,
-    "bundleDigest": "7a1a01c15e137dfa784f5234b9855f14397234b25cbec897dc5316740579d78c"
+    "bundleDigest": "d7452329fd00609c3411f0440d678f84ad77f81f8dd23ac04e6ab610cc92bad0"
   },
   "next": {
     "version": "umf.table-deployment/0.2",
@@ -2190,7 +2190,7 @@
         "kind": "table",
         "sourcePath": "/modules/0/extensions/umf.tables/tables/1",
         "transaction": "required",
-        "sql": "CREATE TABLE \"legal_demo\".\"timekeepers\" (\n  \"timekeeper_id\" pg_catalog.\"int4\" NOT NULL,\n  \"timekeeper_name\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"timekeeper_level\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"billing_rate\" pg_catalog.\"numeric\"(10,2) NOT NULL,\n  CONSTRAINT \"umf_k_2fc221ae5773e7cb5654db97ab8c4606\" PRIMARY KEY (\"timekeeper_id\"),\n  CONSTRAINT \"umf_d_075795fa5319b8ae591c2ed31f74cfc7\" CHECK (\"billing_rate\" NOT IN ('NaN'::pg_catalog.numeric, 'Infinity'::pg_catalog.numeric, '-Infinity'::pg_catalog.numeric))\n)"
+        "sql": "CREATE TABLE \"legal_demo\".\"timekeepers\" (\n  \"timekeeper_id\" pg_catalog.\"int4\" NOT NULL,\n  \"timekeeper_name\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"timekeeper_level\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"billing_rate\" pg_catalog.\"numeric\" NOT NULL,\n  CONSTRAINT \"umf_k_2fc221ae5773e7cb5654db97ab8c4606\" PRIMARY KEY (\"timekeeper_id\"),\n  CONSTRAINT \"umf_d_075795fa5319b8ae591c2ed31f74cfc7\" CHECK (\"billing_rate\" NOT IN ('NaN'::pg_catalog.numeric, 'Infinity'::pg_catalog.numeric, '-Infinity'::pg_catalog.numeric) AND \"billing_rate\" = \"billing_rate\"::pg_catalog.numeric(10,2))\n)"
       },
       {
         "id": "step-00005",
@@ -3492,11 +3492,11 @@
           "sourcePath": "/modules/0/extensions/umf.tables/tables/1/columns/3",
           "typeSchema": "pg_catalog",
           "typeName": "numeric",
-          "typeMod": 655366,
+          "typeMod": -1,
           "nullable": false,
           "collation": null,
           "identity": "",
-          "definitionSql": "\"billing_rate\" pg_catalog.\"numeric\"(10,2) NOT NULL"
+          "definitionSql": "\"billing_rate\" pg_catalog.\"numeric\" NOT NULL"
         },
         {
           "table": "matters",
@@ -3781,7 +3781,7 @@
           "table": "timekeepers",
           "id": "domain:legal_lifecycle.timekeepers__billing_rate",
           "name": "umf_d_075795fa5319b8ae591c2ed31f74cfc7",
-          "definitionSql": "CONSTRAINT \"umf_d_075795fa5319b8ae591c2ed31f74cfc7\" CHECK (\"billing_rate\" NOT IN ('NaN'::pg_catalog.numeric, 'Infinity'::pg_catalog.numeric, '-Infinity'::pg_catalog.numeric))"
+          "definitionSql": "CONSTRAINT \"umf_d_075795fa5319b8ae591c2ed31f74cfc7\" CHECK (\"billing_rate\" NOT IN ('NaN'::pg_catalog.numeric, 'Infinity'::pg_catalog.numeric, '-Infinity'::pg_catalog.numeric) AND \"billing_rate\" = \"billing_rate\"::pg_catalog.numeric(10,2))"
         },
         {
           "table": "matters",
@@ -4330,10 +4330,10 @@
       }
     ],
     "nativeQualified": false,
-    "bundleDigest": "b4d4ad9c0f9581ad31e4c7ce1281a09b4cc822f86e4413d7bf7053736eb4ffb9"
+    "bundleDigest": "6d0cd5d5dc590b8c4493dca457a37259fc00c91659b4d262cfc026562961f4f9"
   },
-  "fromBundleDigest": "7a1a01c15e137dfa784f5234b9855f14397234b25cbec897dc5316740579d78c",
-  "toBundleDigest": "b4d4ad9c0f9581ad31e4c7ce1281a09b4cc822f86e4413d7bf7053736eb4ffb9",
+  "fromBundleDigest": "d7452329fd00609c3411f0440d678f84ad77f81f8dd23ac04e6ab610cc92bad0",
+  "toBundleDigest": "6d0cd5d5dc590b8c4493dca457a37259fc00c91659b4d262cfc026562961f4f9",
   "steps": [
     {
       "id": "step-00034",
@@ -4344,12 +4344,12 @@
       "preconditions": {
         "phase": "before-plan",
         "kind": "installed-source-cohort",
-        "bundleDigest": "7a1a01c15e137dfa784f5234b9855f14397234b25cbec897dc5316740579d78c"
+        "bundleDigest": "d7452329fd00609c3411f0440d678f84ad77f81f8dd23ac04e6ab610cc92bad0"
       },
       "expectedOutcome": {
         "phase": "before-commit",
         "kind": "complete-next-source-catalog",
-        "bundleDigest": "b4d4ad9c0f9581ad31e4c7ce1281a09b4cc822f86e4413d7bf7053736eb4ffb9"
+        "bundleDigest": "6d0cd5d5dc590b8c4493dca457a37259fc00c91659b4d262cfc026562961f4f9"
       },
       "verification": "native-catalog-privileges-and-role-scope",
       "recovery": "inspect-index"
@@ -4363,18 +4363,20 @@
       "preconditions": {
         "phase": "before-plan",
         "kind": "installed-source-cohort",
-        "bundleDigest": "7a1a01c15e137dfa784f5234b9855f14397234b25cbec897dc5316740579d78c"
+        "bundleDigest": "d7452329fd00609c3411f0440d678f84ad77f81f8dd23ac04e6ab610cc92bad0"
       },
       "expectedOutcome": {
         "phase": "before-commit",
         "kind": "complete-next-source-catalog",
-        "bundleDigest": "b4d4ad9c0f9581ad31e4c7ce1281a09b4cc822f86e4413d7bf7053736eb4ffb9"
+        "bundleDigest": "6d0cd5d5dc590b8c4493dca457a37259fc00c91659b4d262cfc026562961f4f9"
       },
       "verification": "native-catalog-privileges-and-role-scope",
       "recovery": "inspect-index"
     }
   ],
   "seedExecution": "none",
+  "requiresApproval": true,
+  "nativeQualified": false,
   "options": {
     "version": "umf.table-migration-options/0.1",
     "backfills": [],
@@ -4390,7 +4392,5 @@
     ]
   },
   "review": [],
-  "requiresApproval": true,
-  "nativeQualified": false,
-  "digest": "6e766b010a9e4d5de89bde9af21e416cf3c66cf82ef3ba402bed6d29c3e8e5de"
+  "digest": "a5f9665438e44a400f0d343ae2017c08b41cd9a6c81c28a3c7a29af669db4427"
 }

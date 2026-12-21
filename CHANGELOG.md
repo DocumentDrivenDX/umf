@@ -21,11 +21,29 @@ Earlier detail is in git history and on the GitHub Releases page.
   Python carrier rule that only a boolean is a boolean.
   Deployment bundles compiled with the earlier column types still verify. Migrate them from the same
   source with reviewed `change-column-type` (`pg-cast-v1`) and `replace-check` markers before other
-  changes to those columns. Compilation refuses a column type change when the installed row policy SQL names that column, including when the policy reads a different table's column of the same name.
+  changes to those columns. Compilation refuses a column type change when the installed row policy
+  SQL names that column, including when the policy reads a different table's column of the same name.
   **Re-plan required:** migration plans written by an earlier compiler are no longer guaranteed to
   verify. A plan whose next bundle keeps the earlier column shape fails with
   `TABLE_MIGRATION_REPLAN_REQUIRED` (`migration-replan-required` from `umf-access`), and an installed
   history holding one no longer verifies.
+
+- Table migration gates now match SQL clause keywords only outside quoted identifiers and string
+  literals. A reviewed NOT NULL relaxation or tightening compiles when a retained column name itself
+  reads like a clause (for example `review NOT NULL DEFAULT state`) instead of being refused as an
+  unsupported semantic change; the G02 backfill step annotations stay on the real ADD COLUMN /
+  SET NOT NULL / CHECK / SET DEFAULT steps when appended column names embed clause text; and G11
+  policy `meaningDigest` values no longer split `USING` / `WITH CHECK` inside quoted column names or
+  double-quoted group-role names rendered inside E-string literals. Digests of ordinary compiled
+  policies are unchanged.
+
+- Optional SQL containment (`check_sql_containment`, `umf-sql-check`) refuses qualified column
+  references: only unqualified column names and `*` pass the column-reference rule, and qualified
+  forms refuse with `SQL_COLUMN_REFERENCE`, including three-part references naming a table outside
+  the policy inventory. PostgreSQL reads `relation.attribute` as a function call when the attribute
+  is not a column, and this profile carries neither FROM/alias scope nor a column inventory, so
+  syntax alone cannot resolve qualified references. Regression coverage lives in
+  `tests/lifecycle/test_sql_containment.py`.
 
 - JSON-LD flatten (CONTRACT-026, US-026 AC8) accepts full target context documents and keeps the
   compacted graph array. It issues local `_:bN` labels consistently, retains unique types across

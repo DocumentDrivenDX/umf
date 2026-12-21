@@ -933,14 +933,20 @@ pub(super) fn evolve(
                     || options_version.as_deref() == Some("umf.table-migration-options/0.4");
                 if get(fresh, "nullable") == Some(&Value::Bool(true)) {
                     if renderer_order {
-                        expected = expected.replacen(" NOT NULL", "", 1);
+                        // Match outside quoted identifiers only: a retained
+                        // column name may itself contain " NOT NULL".
+                        if let Some(at) =
+                            super::g06::find_outside_quotes(&expected, " NOT NULL", 0)
+                        {
+                            expected.replace_range(at..at + " NOT NULL".len(), "");
+                        }
                     } else if let Some(x) = expected.strip_suffix(" NOT NULL") {
                         expected = x.into()
                     }
                 } else if renderer_order {
                     let position = [
-                        expected.find(" GENERATED "),
-                        expected.find(" DEFAULT "),
+                        super::g06::find_outside_quotes(&expected, " GENERATED ", 0),
+                        super::g06::find_outside_quotes(&expected, " DEFAULT ", 0),
                     ]
                     .into_iter()
                     .flatten()

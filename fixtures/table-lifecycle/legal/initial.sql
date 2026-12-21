@@ -10,9 +10,9 @@ CREATE TABLE "legal_demo"."timekeepers" (
   "timekeeper_id" pg_catalog."int4" NOT NULL,
   "timekeeper_name" pg_catalog."text" COLLATE pg_catalog."C" NOT NULL,
   "timekeeper_level" pg_catalog."text" COLLATE pg_catalog."C" NOT NULL,
-  "billing_rate" pg_catalog."numeric"(10,2) NOT NULL,
+  "billing_rate" pg_catalog."numeric" NOT NULL,
   CONSTRAINT "umf_k_2fc221ae5773e7cb5654db97ab8c4606" PRIMARY KEY ("timekeeper_id"),
-  CONSTRAINT "umf_d_075795fa5319b8ae591c2ed31f74cfc7" CHECK ("billing_rate" NOT IN ('NaN'::pg_catalog.numeric, 'Infinity'::pg_catalog.numeric, '-Infinity'::pg_catalog.numeric))
+  CONSTRAINT "umf_d_075795fa5319b8ae591c2ed31f74cfc7" CHECK ("billing_rate" NOT IN ('NaN'::pg_catalog.numeric, 'Infinity'::pg_catalog.numeric, '-Infinity'::pg_catalog.numeric) AND "billing_rate" = "billing_rate"::pg_catalog.numeric(10,2))
 );
 ALTER TABLE "legal_demo"."timekeepers" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "legal_demo"."timekeepers" FORCE ROW LEVEL SECURITY;
