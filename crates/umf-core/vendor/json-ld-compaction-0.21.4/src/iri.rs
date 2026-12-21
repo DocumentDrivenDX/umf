@@ -106,13 +106,17 @@ where
 
 	if vocab {
 		if let Some(entry) = active_context.inverse().get(var) {
+			// Framing's preserved null is a primitive for term selection. It has no
+			// index or node ID, so only @set and @none are eligible, preferring
+			// @id coercion followed by the generic type mapping.
+			let frame_null = value.and_then(crate::frame_null_marker).is_some();
 			// Initialize containers to an empty array.
 			// This array will be used to keep track of an ordered list of preferred container
 			// mapping for a term, based on what is compatible with value.
 			let mut containers = Vec::new();
 			let mut type_lang_value = None;
 
-			if let Some(value) = value {
+			if let Some(value) = value.filter(|_| !frame_null) {
 				if value.index().is_some() && !value.is_graph() {
 					containers.push(Container::Index);
 					containers.push(Container::IndexSet);
@@ -122,7 +126,9 @@ where
 			let mut has_index = false;
 			let mut is_simple_value = false; // value object with no type, no index, no language and no direction.
 
-			if reverse {
+			if frame_null {
+				containers.push(Container::Set);
+			} else if reverse {
 				type_lang_value = Some(TypeLangValue::Type(TypeSelection::Reverse));
 				containers.push(Container::Set);
 			} else {
@@ -288,7 +294,7 @@ where
 
 			containers.push(Container::None);
 
-			if options.processing_mode != ProcessingMode::JsonLd1_0 && !has_index {
+			if !frame_null && options.processing_mode != ProcessingMode::JsonLd1_0 && !has_index {
 				containers.push(Container::Index);
 				containers.push(Container::IndexSet)
 			}
@@ -308,7 +314,16 @@ where
 			}
 
 			// If type/language value is @reverse, append @reverse to preferred values.
-			let selection = if is_empty_list {
+			let selection = if frame_null {
+				Selection::Type(vec![
+					if reverse {
+						TypeSelection::Reverse
+					} else {
+						TypeSelection::Type(Type::Id)
+					},
+					TypeSelection::Type(Type::None),
+				])
+			} else if is_empty_list {
 				Selection::Any
 			} else {
 				match type_lang_value {

@@ -39,9 +39,9 @@ FORKS = {
     ("json-ld-core", "0.21.4"): ("umf-json-ld-core", "0.21.6"),
     ("json-ld-context-processing", "0.21.4"): ("umf-json-ld-context-processing", "0.21.7"),
     ("json-ld-expansion", "0.21.4"): ("umf-json-ld-expansion", "0.21.8"),
-    ("json-ld-compaction", "0.21.4"): ("umf-json-ld-compaction", "0.21.8"),
+    ("json-ld-compaction", "0.21.4"): ("umf-json-ld-compaction", "0.21.10"),
     ("json-ld-serialization", "0.21.4"): ("umf-json-ld-serialization", "0.21.6"),
-    ("json-ld", "0.21.4"): ("umf-json-ld", "0.21.8"),
+    ("json-ld", "0.21.4"): ("umf-json-ld", "0.21.10"),
 }
 DESCRIPTIONS = {
     CORE: "Host-independent Unified Metadata Format core library.",
