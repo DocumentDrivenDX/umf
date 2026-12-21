@@ -113,8 +113,8 @@ def _history_rows(connection: Any, schema: str, verify_plan=_verified_plan) -> l
         except CatalogError as error:
             if str(error) != 'migration-replan-required':
                 raise CatalogError('ledger-digest-conflict') from None
-            # The compiler raises this only for a plan with intact members,
-            # bundles and digest. It cannot recompile it (CONTRACT-081).
+            # The compiler raises this only for a plan that recompiles exactly in
+            # the earlier column shape (CONTRACT-081).
             plan = payload['plan']
         if (number != position or migration_id != plan['id'] or plan_digest != plan['digest']
                 or predecessor != (previous['entryDigest'] if previous else None)

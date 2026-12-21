@@ -1768,8 +1768,8 @@ fn rounding_bundle(bundle: &Value) -> bool {
 
 const REPLAN: &str = "The next bundle stores numeric or timestamp columns in the earlier rounding shape. Plans written by an earlier compiler are not supported: recompile the deployment bundle from its source and re-plan";
 
-fn native_type(value: &Value) -> String {
-    crate::deployment::native_type_sql(value, false)
+fn native_type(value: &Value, rounding_columns: bool) -> String {
+    crate::deployment::native_type_sql(value, rounding_columns)
         .expect("source-verified deployment native type")
 }
 fn raw_step(kind: &str, path: &str, sql: &str, extra: Vec<(&str, Value)>) -> Value {
@@ -2629,13 +2629,14 @@ impl CodegenEngine<'_> {
         input: &Value,
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
-        self.compile_migration_inner(input, ctx, false)
+        self.compile_migration_inner(input, ctx, false, false)
     }
     fn compile_migration_inner(
         &self,
         input: &Value,
         ctx: &mut Context<'_>,
         legacy: bool,
+        replay: bool,
     ) -> Result<Value, EngineError> {
         let admitted = match crate::value::admit_json(input, ctx) {
             Ok(value) => value,
@@ -2788,7 +2789,8 @@ impl CodegenEngine<'_> {
             }
             Err(error) => return Err(error),
         };
-        if rounding_bundle(&next) {
+        // Only verification recompiles an earlier plan.
+        if !replay && rounding_bundle(&next) {
             return Ok(blocked("TABLE_MIGRATION_REPLAN_REQUIRED", "/next", REPLAN));
         }
         if previous.is_some() != !matches!(predecessor, Value::Null) {
@@ -3810,62 +3812,6 @@ impl CodegenEngine<'_> {
         ]))
     }
 
-    /// Check what can be checked of a plan that can no longer be recompiled:
-    /// its members, bundles and digest, but not that a compiler produces it.
-    fn check_earlier_plan(&self, plan: &Value, ctx: &mut Context<'_>) -> Result<(), EngineError> {
-        let refuse = || {
-            error(
-                "TABLE_MIGRATION_UNSUPPORTED",
-                "",
-                "Malformed migration plan",
-            )
-        };
-        let Value::Object(fields) = plan else {
-            return Err(refuse());
-        };
-        let next = get(plan, "next").ok_or_else(refuse)?;
-        let previous = get(plan, "previous").ok_or_else(refuse)?;
-        let predecessor = get(plan, "predecessor").ok_or_else(refuse)?;
-        let is_text = |value: &Value, key: &str| matches!(get(value, key), Some(Value::String(_)));
-        let initial = matches!(previous, Value::Null);
-        let from = if initial {
-            Some(&Value::Null)
-        } else {
-            get(previous, "bundleDigest")
-        };
-        if get(plan, "canonicalization").and_then(text).as_deref() != Some("RFC8785")
-            || !is_text(plan, "id")
-            || initial != matches!(predecessor, Value::Null)
-            || !initial && !(is_text(predecessor, "id") && is_text(predecessor, "digest"))
-            || get(plan, "fromBundleDigest") != from
-            || get(plan, "toBundleDigest") != get(next, "bundleDigest")
-            || !matches!(get(plan, "steps"), Some(Value::Array(steps)) if steps
-                .iter()
-                .all(|step| ["id", "kind", "transaction"].iter().all(|key| is_text(step, key))))
-            || get(plan, "seedExecution").is_none()
-            || get(plan, "requiresApproval") != Some(&Value::Bool(true))
-            || get(plan, "nativeQualified") != Some(&Value::Bool(false))
-        {
-            return Err(refuse());
-        }
-        self.verify_table_deployment(next, ctx)?;
-        if !initial {
-            self.verify_table_deployment(previous, ctx)?;
-        }
-        let body = Value::Object(
-            fields
-                .iter()
-                .filter(|(key, _)| *key != Utf16::from("digest"))
-                .cloned()
-                .collect(),
-        );
-        let expected = digest(&body, ctx)?;
-        if get(plan, "digest") != Some(&expected) {
-            return Err(refuse());
-        }
-        Ok(())
-    }
-
     /// Recompile the retained previous/next deployment bundles and the full
     /// migration plan. A changed SQL step or a self-consistently rehashed
     /// plan never constitutes authority.
@@ -3895,12 +3841,6 @@ impl CodegenEngine<'_> {
             ));
         }
         charge_tree(&plan, ctx)?;
-        if get(&plan, "next").is_some_and(rounding_bundle) {
-            // The ledger accepts a stored plan on this signal, so it is only
-            // raised for an intact one.
-            self.check_earlier_plan(&plan, ctx)?;
-            return Err(error("TABLE_MIGRATION_REPLAN_REQUIRED", "/next", REPLAN));
-        }
         let mut request_members = vec![
             ("id", get(&plan, "id").cloned().unwrap_or(Value::Null)),
             (
@@ -3921,6 +3861,7 @@ impl CodegenEngine<'_> {
             &request,
             ctx,
             get(&plan, "version").and_then(text).as_deref() == Some("umf.table-migration/0.1"),
+            true,
         )?;
         let Some(expected) = get(&result, "plan") else {
             return Err(error(
@@ -3935,6 +3876,11 @@ impl CodegenEngine<'_> {
                 "",
                 "Migration differs from exact source recompilation; a plan written by an earlier compiler must be re-planned with this one",
             ));
+        }
+        // The ledger accepts a stored plan on this signal, so it is only raised
+        // for a plan that recompiles exactly.
+        if get(&plan, "next").is_some_and(rounding_bundle) {
+            return Err(error("TABLE_MIGRATION_REPLAN_REQUIRED", "/next", REPLAN));
         }
         Ok(plan)
     }

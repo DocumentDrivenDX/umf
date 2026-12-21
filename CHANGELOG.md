@@ -26,10 +26,10 @@ Earlier detail is in git history and on the GitHub Releases page.
   different table's column of the same name.
   **Re-plan required:** migration plans written by an earlier compiler are no longer guaranteed to
   verify. A plan whose next bundle keeps the earlier column shape fails with
-  `TABLE_MIGRATION_REPLAN_REQUIRED` (`migration-replan-required` from `umf-access`). Plans already
-  stored in an installed ledger are the exception: `umf-access` accepts them on their plan, bundle
-  and chain digests without recompiling, so for those stored plans history no longer proves a
-  compiler produces them.
+  `TABLE_MIGRATION_REPLAN_REQUIRED` (`migration-replan-required` from `umf-access`) when it still
+  recompiles exactly from its sources, and is otherwise refused as differing from recompilation.
+  Plans already stored in an installed ledger are the exception: `umf-access` accepts them on that
+  signal with their plan and chain digests, so the history can be extended.
 
 - The Python `validate_document` binding classifies host graphs that revisit an ancestor list or
   mapping as `CYCLE`, checked before the nesting-depth budget as CONTRACT-001 requires.

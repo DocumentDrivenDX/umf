@@ -220,12 +220,14 @@ a microsecond before CHECK, and PostgreSQL `bool` accepts text tokens such as
 `'1'` and `'yes'` before constraints run.
 
 Migration plans written by an earlier compiler are not supported and must be
-re-planned: a plan whose next bundle keeps the earlier column shape fails with
-`TABLE_MIGRATION_REPLAN_REQUIRED`. A plan already stored in an installed history
-is the exception: the `umf-access` ledger accepts it when its plan digest, next
-bundle digest and the history chain agree, so the history can be extended. It is
-not recompiled, so for those entries history does not prove that a compiler
-produces the plan. Applying such a plan again is still refused. The conversion
+re-planned: a plan whose next bundle keeps the earlier column shape is never
+admitted for new effects. Verification recompiles it from its sources with the
+earlier column rendering and fails with `TABLE_MIGRATION_REPLAN_REQUIRED` only
+when the result is identical; any other plan is refused as differing from
+recompilation. A plan already stored in an installed history is the exception:
+the `umf-access` ledger accepts it on that signal when its plan digest and the
+history chain agree, so the history can be extended. Applying such a plan again
+is still refused. The conversion
 plan is options 0.2, which prepared artifacts do not carry; a host that uses them
 applies it with the source-bound runner. Deployment bundles compiled with the earlier `numeric(p,s)` and
 `timestamptz(p)` columns still verify, as the `previous` side of a new plan. Discovery between such a bundle and a recompilation of the same source

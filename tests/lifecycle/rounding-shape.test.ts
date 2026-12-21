@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
+import {createHash} from 'node:crypto';
+import canonicalize from 'canonicalize';
 import {compileTableDeployment,compileTableMigration,discoverTableMigrationChanges,verifyTableDeployment,verifyTableMigration} from '../../src/index-node-v4';
 // Compiled before numeric(p,s) and timestamptz(p<6) columns became unconstrained.
 import previous from './rounding-shape-deployment.json';
@@ -35,11 +37,21 @@ test('a deployment bundle with the earlier rounding columns still verifies and m
  expect(sql).toContain('ALTER COLUMN "history" SET DEFAULT ARRAY[]::pg_catalog."timestamptz"[]');
  // A plan whose target keeps the earlier shape has to be re-planned.
  expect(()=>verifyTableMigration(earlier as any)).toThrow('re-plan');
- expect(()=>verifyTableMigration({...result.plan,next:before})).toThrow('Malformed');
+ expect(()=>verifyTableMigration({...result.plan,next:before})).toThrow('exact source recompilation');
  const back=discoverTableMigrationChanges(next,before) as any[];
  const reverse=compileTableMigration({id:'reconstrain',predecessor:{id:'unconstrain',digest:'a'.repeat(64)},previous:next,next:before,options:{version:'umf.table-migration-options/0.2',backfills:[],concurrentIndexes:[],validations:[],reviewedChanges:back.map(({oldValue:_old,newValue:_new,...marker})=>marker.kind==='change-column-type'?{...marker,conversion:'pg-cast-v1'}:marker)}});
  if(reverse.status!=='blocked')throw new Error(JSON.stringify(reverse));
  expect(reverse.diagnostics[0]!.message).toContain('re-plan');
+});
+
+test('a malformed earlier plan is refused as malformed even under a matching digest',()=>{
+ const rehash=(change:(plan:any)=>void)=>{
+  const plan=structuredClone(earlier) as any;change(plan);delete plan.digest;
+  return {...plan,digest:createHash('sha256').update(canonicalize(plan)!).digest('hex')};
+ };
+ expect(()=>verifyTableMigration(rehash(()=>{}))).toThrow('re-plan');
+ for(const change of [(plan:any)=>{delete plan.steps[0].sql;},(plan:any)=>{plan.steps[0].transaction='sometimes';},(plan:any)=>{plan.seedExecution=null;}])
+  expect(()=>verifyTableMigration(rehash(change))).toThrow('differs from exact source recompilation');
 });
 
 test('a column named only by resolved policy SQL refuses the type change',()=>{
