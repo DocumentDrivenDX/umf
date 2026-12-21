@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recover publication from an exact release run that passed artifact smoke checks."""
+"""Recover publication from an exact successful release run that built, tested and smoke-checked the artifacts."""
 
 import argparse
 import json
@@ -26,8 +26,10 @@ def verify_run(run_id, tag):
     root = f"repos/{REPO}/actions/runs/{run_id}"
     run = json.loads(gh_api(root))
     require(run["path"] == ".github/workflows/release.yml" and run["status"] == "completed"
+            and run["conclusion"] == "success"
             and run["head_repository"]["full_name"] == REPO
-            and run["event"] in {"workflow_dispatch", "push"}, "Expected a completed UMF release run")
+            and run["event"] == "push" and run["head_branch"] == tag,
+            "Expected a successful UMF release run for the tag")
     verify_release_tag(version, run["head_sha"])
     jobs = json.loads(gh_api(root + "/jobs?per_page=100"))["jobs"]
     required = {"verify"} | {f"{kind} ({platform})" for kind in ("build", "smoke") for platform in PLATFORMS}
