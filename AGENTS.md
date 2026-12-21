@@ -17,3 +17,9 @@ registry semantics and adapters; `bindings/` expose it to Python (PyO3), Node/Bu
   `python scripts/check-release-versions.py --access`.
 - Releases: push tag `umf-vX.Y.Z` from main to qualify the artifacts. Dispatch the PyPI publishers on main, then finalize with `.github/workflows/release.yml` using the tagged run ID. Never publish from a laptop.
 - Docs: edit sources under `docs/helix/` and `site/`; `pages.yml` builds the site. Keep claims to what CI tests.
+
+## Comment and suppression contract
+Comments only for URL-backed external quirks, Rust `// SAFETY:`, `@covers`/`ADR-`/`CONTRACT-`/`TD-` references where non-obvious,
+public API docs for externally consumed libraries, license headers and build directives.
+Every suppression carries a reason; Rust `#[allow]`/`#[expect]` use `reason = "..."` and never blanket allows.
+No history, bead IDs, review findings, dividers, commented-out code or unlinked TODOs.
