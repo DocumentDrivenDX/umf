@@ -23,7 +23,7 @@ test('CONTRACT-001 selection preserves distinct contexts, core reference boundar
 test('CONTRACT-001 malformed queries and unresolved core sources fail without invoking accessors',()=>{
  for(const query of [{},{references:'native'},{references:'none',names:null},{references:'none',scalarTypes:['']},{references:'none',identities:[{module:'sales',element:''}]},{references:'none',extra:true}])expect(()=>selectCoreElements(mixed,query as any)).toThrow();
  const bad=structuredClone(mixed);bad.modules[0]!.elements[0]!.references![0]!.element='missing';expect(()=>selectCoreElements(bad,{references:'none'})).toThrow('UNRESOLVED_REFERENCE');
- let invoked=false;const query={references:'none',get names(){invoked=true;return ['Customer'];}};expect(()=>selectCoreElements(mixed,query as any)).toThrow('accessors');expect(invoked).toBe(false);
+ let invoked=false;const query={references:'none',get names(){invoked=true;return ['Customer'];}};expect(()=>selectCoreElements(mixed,query as any)).toThrow('Accessor properties are not invoked during admission');expect(invoked).toBe(false);
  const large:Document={umf:'0.10.0',id:'large',vocabularies:{},modules:[{id:'m',namespace:'',elements:[{id:'e',extensions:{},future:Array(51000).fill('opaque')}]}]};expect(()=>selectCoreElements(large,{references:'none'})).toThrow('limit');
 });
 test('CONTRACT-001 cardinality filters select and validate current result envelopes',()=>{
