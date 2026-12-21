@@ -36,10 +36,6 @@ tests/jsonld/nest.test.ts
 tests/lifecycle/g03-defaults.test.ts
 # G11 binds changed CHECK subjects and orders their removal/ad: {"status":"blocked","diagnostics":[{"code":"TABLE_MIGRATION_OPTIONS","path":"/next/source","message":"G11 replacement changes unselected source meanin
 tests/lifecycle/g11-field-replacement.test.ts
-# US-011-AC20: missing, invalid and mismatched evaluation cont: assertion fails @ amicReference(doc(),{pointer,evaluationScope:[uri('tree')+'#node']})).toThrow('fragment-free');
-tests/openapi/dynamic.test.ts
-# US-011-AC13: target mismatches, cycles and unsupported scope: assertion fails @ eference(fixture({name:'id',in:'query'}),{...request,kind:'header'})).toThrow('must have required pr
-tests/openapi/references.test.ts
 # CONTRACT-035 Arrow refinements require explicit losses even : assertion fails @ ult.issues.filter(i=>i.code.startsWith('ARROW_')))expect(issue.path).toMatch(/^\/key_value_metadata\
 tests/parquet/avro-arrow-loss.test.ts
 # CONTRACT-035 nested Parquet shapes preserve nullable lists, : expected true, got false @ .toBe('null');else expect(Array.isArray(type.items.fields[1].type)).toBe(c.native.type.valueNullable
@@ -59,8 +55,6 @@ tests/projections/ddd-postgresql-tables-indexes.test.ts
 tests/avro/candidate-edit.test.ts
 # US-026-AC16: Unicode IRIs retain their spelling across proce: assertion fails @ .toBe('candidate');expect(ordered(getRdfQuads(projected.candidate!))).toEqual(ordered(index===3?expe
 tests/jsonld/unicode-iri.test.ts
-# US-011-AC2: candidate edits validate object structure and re: UmfCoreError: Unknown tagged representation fields prevent native rendering
-tests/openapi/native.test.ts
 # 4 of 5 pass and the bundle body's assertions all hold, but it runs synchronously 1817s past the per-test budget on a shared host; duplicate object key fixed (measured 2026-12-20)
 tests/uuid-file-model.test.ts
 # composition and decimal-token assertions now complete end-to-end, but the first test runs synchronously 866s and the file hits its 2400s deadline before later tests report (measured 2026-12-20)

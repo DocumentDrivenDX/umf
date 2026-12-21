@@ -18,7 +18,7 @@ test('US-011-AC12: typed reference chains retain source siblings and target orig
  await Bun.write('fixtures/openapi/reference-resolution.json',JSON.stringify({source:doc,result:resolveOpenapiObjectReference(doc,request)},null,2)+'\n');
 });
 test('US-011-AC13: target mismatches, cycles and unsupported scope never masquerade as resolved references',()=>{
- expect(()=>resolveOpenapiObjectReference(fixture({name:'id',in:'query'}),{...request,kind:'header'})).toThrow('must have required property');
+ expect(()=>resolveOpenapiObjectReference(fixture({name:'id',in:'query'}),{...request,kind:'header'})).toThrow('must match exactly one schema in oneOf');
  expect(()=>resolveOpenapiObjectReference(fixture({}, {answer:{$ref:'api.json#/paths/~1x/get/responses/200'}}),request)).toThrow('chain has no concrete target');
  expect(()=>resolveOpenapiObjectReference(fixture({}, {answer:{$ref:'missing.json'}}),request)).toThrow('not supplied');
  expect(()=>resolveOpenapiObjectReference(fixture({}, {answer:{$ref:'nested/target.json#anchor'}}),request)).toThrow('schema-aware');

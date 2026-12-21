@@ -6,6 +6,14 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- OpenAPI inspection (`CONTRACT-011`, US-011 AC2) of a document retaining unknown tagged representation fields no longer
+  throws `Unknown tagged representation fields prevent native rendering` from the strict native renderer before object
+  validation. Inspection now skips the pinned object checks for such trees and discloses the incompleteness through
+  `OPENAPI_REPRESENTATION` diagnostics; native export still refuses documents that would discard representation content.
+- The OpenAPI resolver refusal assertions in `tests/openapi/dynamic.test.ts` and `tests/openapi/references.test.ts` are
+  reworded to the exact boundary messages emitted for the same negative conditions; fragment-bearing evaluation scopes,
+  unindexed scopes and wrong-role reference targets are all still refused.
+
 - The PostgreSQL native bundle tests assert refusal by stable error codes instead of pinned prose: unknown AST
   edits and raw codec loss on `exportPostgresqlSql` must refuse with `POSTGRESQL_CODEC_LOSS`, unknown extension
   representation content with `POSTGRESQL_REPRESENTATION`, and NUL-bearing import sources are still refused.
