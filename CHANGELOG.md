@@ -6,12 +6,14 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- `registerActions` again refuses a registry that already holds the Actions package version (`DUPLICATE_VERSION`,
+  `CONTRACT-900`). `CONTRACT-900` now documents the `value` obligation that `inspectActions` emits for each read or
+  write frame `fields` entry.
+
 - Portable Action Plan inspection (`CONTRACT-902`) reports a digest mismatch or an unreadable context container as a
   typed ineligible result instead of throwing, keeps the parsed plan (including uninterpreted members) on blocked
   results, refuses over-deep plans with `PAP_LIMIT`, negative zero, lone surrogates in capability claims and frame
   identities over 256 units, accepts a plan at its JSON node bound, and no longer caps action claim evidence at 64.
-
-||||||| ae19a1d10
 
 - Parquet-to-Avro projection (`CONTRACT-035`) now locates Arrow refinement issues at the file metadata entry
   that carries the embedded Arrow declaration (`/key_value_metadata/<index>/value`), keeping the decoded field

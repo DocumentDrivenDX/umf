@@ -5,10 +5,8 @@
 # intended, the test) and remove the line.
 
 # [admission-throws] retain_unknown: source retained and relevant unknown blocks,: UmfError: Artifact digest mismatch
-# duplicate registration refuses; unrelated registry semantic : expected false, got true @ assessAction(source,id,completeProfile(source),r).declaredCompatible).toBe(false);
+# warnings at existing model obligations and transitive package qualifiers block compatibility: expected false, got true
 tests/actions/api.test.ts
-# : complete exact snapshot comparison never proves execution: assertion fails @ ]!.obligations.map(({id,path,kind,status})=>({id,path,kind,status}))).toEqual(expectedObligations);
-tests/actions/assessment.test.ts
 # language-neutral declaration corpus: known-role-declaration completeness differs
 tests/actions/corpus.test.ts
 # [validation-missing] strict reference admission no longer throws for a key expression with component input 'id-value' (expected a throw)
