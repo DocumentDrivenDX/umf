@@ -34,6 +34,16 @@ Earlier detail is in git history and on the GitHub Releases page.
   (`CONTRACT-900`). The tutorial rule example asserts the completed-inspection contract instead of the former
   blanket warning.
 
+- Ambiguous PostgreSQL catalog captures are preserved at import for inspection instead of being refused:
+  duplicate qualified relations and duplicate column names survive UMF JSON/YAML and native capture export
+  (capture-time duplicate rejection removed). One shared ambiguity guard (`POSTGRESQL_CATALOG_AMBIGUOUS`)
+  refuses every catalog-derived classification answer that would rest on a single observation: field,
+  nullability (including strict mode), facet, key (components match name and position) and cardinality
+  (correlation only sees classified column kinds); `findPostgresqlCatalogRelation` throws on duplicate
+  qualified matches; record classification still blocks whole-record publication with its member
+  identity/order diagnostics; and `projectPostgresqlToAvro` blocks or refuses duplicate-column/duplicate-relation
+  sources (CONTRACT-015, CONTRACT-034, US-015 AC6). Behaviour for unambiguous captures is unchanged.
+
 - The documentation site no longer publishes pack source PDFs.
 
 - The `validateDocument` admission boundary now performs ancestor-cycle detection while encoding
