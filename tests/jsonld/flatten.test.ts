@@ -19,18 +19,17 @@ async function checkExports(
  id:string,
  candidate:Parameters<typeof exportJsonLdDocument>[0],
  exports:{format:typeof formats[number];path:string}[],
- contexts:Parameters<typeof equalFlattenedJsonLdText>[2],
 ) {
  const live=exportJsonLdDocument(candidate);
  expect(exports.map(e=>e.format)).toEqual([...formats]);
  for(const {format,path} of exports){
   expect(roundTrip(candidate,format)).toBe(live);
-  expect(equalFlattenedJsonLdText(live,await Bun.file(path).text(),contexts),id+' '+format).toBe(true);
+  expect(equalFlattenedJsonLdText(live,await Bun.file(path).text()),id+' '+format).toBe(true);
  }
  return live;
 }
 
-test('US-026-AC8: full pinned flatten corpus, archives, report schema and qualified oracle',async()=>{
+test('US-026-AC8: full pinned flatten corpus, archives, report schema and PyLD evidence',async()=>{
  const manifest=await Bun.file('native/jsonld/sources/flatten-manifest.jsonld').json();
  const sources=await Bun.file('native/jsonld/sources/manifest.json').json();
  const cases=(await Bun.file('fixtures/jsonld/flatten/results.json').json()).cases;
@@ -51,14 +50,18 @@ test('US-026-AC8: full pinned flatten corpus, archives, report schema and qualif
   if(!r.candidate)continue;
 
   candidates++;
-  const live=await checkExports(c.id,r.candidate,c.exports,c.inputs.contexts);
+  const live=await checkExports(c.id,r.candidate,c.exports);
   expect(c.expectedPath).toBeDefined();
-  expect(equalFlattenedJsonLdText(live,await Bun.file(c.expectedPath).text(),c.inputs.contexts),c.id+' official').toBe(true);
+  expect(equalFlattenedJsonLdText(live,await Bun.file(c.expectedPath).text()),c.id+' official').toBe(true);
   const native=oracle.find((o:any)=>o.id===c.id);
   if(c.id==='t0026')expect(native.native).toBe('rejected');
   else{
    expect(native.native).toBe('accepted');
-   expect(native.exports.every((e:any)=>e.officialEqual)).toBe(true);
+   expect(native.exports.map((e:any)=>e.format)).toEqual([...formats]);
+   for(const {format, nativeEqual, officialEqual} of native.exports){
+    expect(nativeEqual,c.id+' '+format+' PyLD').toBe(!['t0014','t0038'].includes(c.id));
+    expect(officialEqual,c.id+' '+format+' W3C evidence').toBe(true);
+   }
   }
  }
  expect(candidates).toBe(57);
@@ -87,16 +90,16 @@ test('US-026-AC8: precision, lists, graph merging, remote compaction, duplicates
    expect(n.native).toBe(c.id==='loss-reject'?'accepted':'rejected');
    continue;
   }
-  const live=await checkExports(c.id,r.candidate!,e.exports,inputs.contexts);
-  expect(equalFlattenedJsonLdText(live,c.expected,inputs.contexts),c.id).toBe(true);
+  const live=await checkExports(c.id,r.candidate!,e.exports);
+  expect(equalFlattenedJsonLdText(live,c.expected),c.id).toBe(true);
   if(c.id==='precise-duplicates')expect(live).not.toMatch(/9007199254740993\.0|333333333\.333333290|10e399|10e-401/);
   if(c.id==='signed-zero')expect(live).not.toContain('-0.0');
   expect(n.native).toBe('accepted');
   expect(n.expectedEqual).toBe(!['signed-zero','direction-distinction'].includes(c.id));
   if(c.edit){
    const edited=await proposeJsonLdFlatten(proposeJsonLdNodeEdit(d,c.edit.pointer,c.edit.text).document,options);
-   const liveEdit=await checkExports(c.id,edited.candidate!,e.edits,inputs.contexts);
-   expect(equalFlattenedJsonLdText(liveEdit,c.editedExpected,inputs.contexts)).toBe(true);
+   const liveEdit=await checkExports(c.id,edited.candidate!,e.edits);
+   expect(equalFlattenedJsonLdText(liveEdit,c.editedExpected)).toBe(true);
    expect(n.editedEqual).toBe(true);
   }
   expect(exportJsonLdDocument(d)).toBe(c.source);
@@ -144,6 +147,14 @@ test('US-026-AC8: ID-only losses and retained declarations',async()=>{
   expect(r.status).toBe('candidate');
   expect(equalFlattenedJsonLdText(exportJsonLdDocument(r.candidate!),expected)).toBe(true);
  }
+ const typed=await proposeJsonLdFlatten(importJsonLdDocument(
+  '[{"@id":"urn:s","@type":["urn:T","_:b"]},{"@id":"urn:s","@type":["urn:U","urn:T","_:b"]},{"@id":"urn:g","@graph":[{"@id":"urn:s","@type":"urn:V"},{"@id":"urn:s","@type":"urn:W"}]}]',
+  inputs,
+ ),{lossPolicy:'reject'});
+ expect(typed.status).toBe('candidate');
+ expect(equalFlattenedJsonLdText(exportJsonLdDocument(typed.candidate!),
+  '[{"@id":"urn:s","@type":["urn:T","urn:U","_:b0"]},{"@id":"urn:g","@graph":[{"@id":"urn:s","@type":["urn:V","urn:W"]}]}]',
+ )).toBe(true);
  const compacted=await proposeJsonLdFlatten(importJsonLdDocument('{"urn:p":"x"}',inputs),{
   lossPolicy:'reject',context:'{"g":"@graph","p":"urn:p"}',
  });
@@ -152,6 +163,10 @@ test('US-026-AC8: ID-only losses and retained declarations',async()=>{
 
 test('Flatten comparison keeps ordered aliases, opaque literals and blank identities',()=>{
  const compare=equalFlattenedJsonLdText;
+ const context={T:{'@id':'urn:T','@context':{p:{'@id':'urn:p','@container':'@list'},data:{'@id':'urn:data','@type':'@json'}}}};
+ const scoped=(p:number[],data:number[])=>JSON.stringify({'@context':context,'@graph':[{'@id':'urn:s','@type':'T',p,data:{nested:data}}]});
+ expect(compare(scoped([1,2],[3,4]),scoped([2,1],[3,4]))).toBe(false);
+ expect(compare(scoped([1,2],[3,4]),scoped([1,2],[4,3]))).toBe(false);
  expect(compare('{"@context":{"p":{"@id":"urn:p","@container":"@list"}},"p":[1,2]}','{"@context":{"p":{"@id":"urn:p","@container":"@list"}},"p":[2,1]}')).toBe(false);
  expect(compare('{"@context":{"p":{"@id":"urn:p","@type":"@json"}},"p":{"a":[1,2],"@language":"EN"}}','{"@context":{"p":{"@id":"urn:p","@type":"@json"}},"p":{"@language":"en","a":[1,2]}}')).toBe(false);
  expect(compare('[{"@id":"_:a","_:a":[{"@id":"_:b"},{"@value":"_:literal"}]},{"@id":"_:b","@type":["_:a"]}]','[{"@id":"_:y","@type":["_:x"]},{"@id":"_:x","_:x":[{"@value":"_:literal"},{"@id":"_:y"}]}]')).toBe(true);

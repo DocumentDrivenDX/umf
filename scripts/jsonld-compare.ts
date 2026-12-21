@@ -12,8 +12,6 @@ export function equalJsonLdText(a:string,b:string){return JSON.stringify(canonic
 /** Strict compact JSON comparison: aliases cannot hide ordered lists or opaque JSON arrays. */
 export function equalCompactJsonLdText(a:string,b:string){return JSON.stringify(canonical(parseNativeJson(a),'',true))===JSON.stringify(canonical(parseNativeJson(b),'',true));}
 
-type Context = Map<string, NativeJson>;
-type Resources = Map<string, NativeJson>;
 type Shape =
  | {kind:'atom'|'blank'; value:string}
  | {kind:'ordered'|'unordered'; items:Shape[]};
@@ -22,58 +20,20 @@ function atom(value:unknown):Shape {
  return {kind:'atom',value:JSON.stringify(value)};
 }
 
-function applyContext(context:Context, definition:NativeJson, resources:Resources):Context {
- if(definition.kind==='null')return new Map();
- if(definition.kind==='array')return definition.items.reduce((current,item)=>applyContext(current,item,resources),context);
- if(definition.kind==='string'){
-  const remote=resources.get(definition.value);
-  if(!remote)return context;
-  const remaining=new Map(resources);
-  remaining.delete(definition.value);
-  return applyContext(context,remote,remaining);
+function expandedShape(node:NativeJson,key=''):Shape {
+ if(node.kind==='string'&&(key==='@id'||key==='@type')&&node.value.startsWith('_:')){
+  return {kind:'blank',value:node.value};
  }
- return definition.kind==='object'?new Map([...context,...Object.entries(definition.members)]):context;
-}
-
-function termField(term:NativeJson|undefined,key:string):NativeJson|undefined {
- return term?.kind==='object'?term.members[key]:undefined;
-}
-
-function stringValue(value:NativeJson|undefined):string|undefined {
- return value?.kind==='string'?value.value:undefined;
-}
-
-function identifier(key:string,context:Context):string {
- const term=context.get(key);
- return stringValue(term)||stringValue(termField(term,'@id'))||key;
-}
-
-function flattenShape(node:NativeJson,context:Context,resources:Resources,key='',ordered=false,ids=false):Shape {
- if(node.kind==='string'){
-  if(ids&&node.value.startsWith('_:'))return {kind:'blank',value:node.value};
-  return atom(canonical(node,key));
- }
- if(node.kind==='array')return {kind:ordered?'ordered':'unordered',items:node.items.map(item=>flattenShape(item,context,resources,key,false,ids))};
- if(node.kind!=='object')return atom(canonical(node));
- const local=node.members['@context'];
- if(local)context=applyContext(context,local,resources);
- const entries=Object.entries(node.members);
- const type=entries.find(([term])=>identifier(term,context)==='@type')?.[1];
- const jsonValue=type?.kind==='string'&&identifier(type.value,context)==='@json';
- return {kind:'unordered',items:entries.map(([term,value])=>{
-  const property=identifier(term,context);
-  const definition=context.get(term);
-  const coercion=stringValue(termField(definition,'@type'));
-  const container=termField(definition,'@container');
-  const list=stringValue(container)==='@list'||(container?.kind==='array'&&container.items.some(item=>stringValue(item)==='@list'));
-  const scoped=termField(definition,'@context');
-  const valueContext=scoped?applyContext(context,scoped,resources):context;
+ if(node.kind==='array')return {
+  kind:key==='@list'?'ordered':'unordered',
+  items:node.items.map(item=>expandedShape(item,key==='@type'?key:'')),
+ };
+ if(node.kind!=='object')return atom(canonical(node,key));
+ const type=node.members['@type'];
+ return {kind:'unordered',items:Object.entries(node.members).map(([term,value])=>{
   const name:Shape=term.startsWith('_:')?{kind:'blank',value:term}:atom(term);
-  const content=property==='@context'||(property==='@value'&&jsonValue)||coercion==='@json'
-   ?atom(canonical(value,'',true))
-   :flattenShape(value,valueContext,resources,property,property==='@list'||list,
-     property==='@id'||property==='@type'||coercion==='@id'||coercion==='@vocab');
-  return {kind:'ordered',items:[name,content]};
+  const literal=term==='@context'||(term==='@value'&&type?.kind==='string'&&type.value==='@json');
+  return {kind:'ordered',items:[name,literal?atom(canonical(value,'',true)):expandedShape(value,term)]};
  })};
 }
 
@@ -106,13 +66,9 @@ function* matchItems(a:Shape[],b:Shape[],ordered:boolean,blanks:BlankMap):Genera
  }
 }
 
-/** Flattening comparison with a single bijection across blank IDs, types and properties. */
-export function equalFlattenedJsonLdText(a:string,b:string,contexts:readonly {url:string;text:string}[]=[]):boolean {
- const resources=new Map(contexts.map(({url,text})=>{
-  const document=parseNativeJson(text);
-  return [url,document.kind==='object'&&document.members['@context']||document] as const;
- }));
- const left=flattenShape(parseNativeJson(a),new Map(),resources);
- const right=flattenShape(parseNativeJson(b),new Map(),resources);
- return !matchShape(left,right,new Map()).next().done;
+/** Preserve every array position in compact output. Expanded output permits a blank-node bijection. */
+export function equalFlattenedJsonLdText(a:string,b:string):boolean {
+ const left=parseNativeJson(a),right=parseNativeJson(b);
+ if(left.kind!=='array'||right.kind!=='array')return equalCompactJsonLdText(a,b);
+ return !matchShape(expandedShape(left),expandedShape(right),new Map()).next().done;
 }

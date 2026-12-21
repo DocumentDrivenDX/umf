@@ -18,8 +18,8 @@ try{browser=await chromium.launch({headless:true,...(process.env.UMF_CHROMIUM_PA
  for(const {id,output,edit} of liveExports){
   const c=[...cases,...authored].find(c=>c.id===id);
   const expected=edit?c.editedExpected:c.expected??await Bun.file(c.expectedPath).text();
-  if(!equalFlattenedJsonLdText(output,expected,c.inputs.contexts))throw Error('Expected output differs: '+id);
-  for(const e of edit?c.edits:c.exports)if(!equalFlattenedJsonLdText(output,e.output,c.inputs.contexts))throw Error('Golden output differs: '+id);
+  if(!equalFlattenedJsonLdText(output,expected))throw Error('Expected output differs: '+id);
+  for(const e of edit?c.edits:c.exports)if(!equalFlattenedJsonLdText(output,e.output))throw Error('Golden output differs: '+id);
  }
  if(result.candidates!==68||result.blocked!==4||result.sources!==144||result.exports!==136||result.editedExports!==2||!result.nodeGlobalsAbsent||externalRequests)throw Error('Browser baseline differs');await Bun.write('fixtures/jsonld/flatten/browser-results.json',JSON.stringify({...result,externalRequests,browser:browser.version()},null,2)+'\n');console.log(result);
 }finally{await browser?.close();server.stop(true);}
