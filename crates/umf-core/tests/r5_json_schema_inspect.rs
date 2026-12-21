@@ -1546,3 +1546,165 @@ fn duplicate_native_schema_members_are_not_validator_profile_qualified() {
         assert_eq!(parsed.unwrap_err().code, "JSON_SCHEMA_SYNTAX");
     }
 }
+
+#[test]
+fn references_into_non_schema_positions_stay_outside_the_qualified_profile() {
+    // BLOCKER regression: the compiler resolves these references and applies
+    // the target as a schema (enforcing even out-of-subset keywords such as
+    // `const` and `not`), but the interpreted profile never walks those
+    // positions, so the document must not claim completeness.
+    for source in [
+        r##"{"$ref":"#/$defs","$defs":{"const":{"type":"string"}}}"##,
+        r##"{"$ref":"#/properties","properties":{"not":{}}}"##,
+        r##"{"$ref":"#/required","required":["a"]}"##,
+        r##"{"$ref":"#/title","title":"Order"}"##,
+        r##"{"$ref":"#/minimum","minimum":1}"##,
+    ] {
+        let diagnostics = json_schema_inspect::inspect_payload(
+            &payload(source),
+            &Utf16::from("/schema"),
+            &mut Context::ordinary(),
+        )
+        .unwrap();
+        assert_eq!(
+            diagnostics
+                .iter()
+                .map(|d| d.code.to_utf8().unwrap())
+                .collect::<Vec<_>>(),
+            ["JSON_SCHEMA_VALIDATOR_LIMIT"],
+            "source={source}"
+        );
+        assert_eq!(diagnostics[0].severity, umf_core::Severity::Warning);
+    }
+
+    // Matched evidence that the target really is applied as a schema: the
+    // native compiler enforces the `const` reached through the reference and
+    // the independent Draft 2020-12 implementation agrees, which is precisely
+    // why the unqualified target keeps the document incomplete.
+    let schema = serde_json::json!({
+        "$ref": "#/$defs",
+        "$defs": {"const": {"type": "string"}}
+    });
+    let independent = jsonschema::draft202012::new(&schema).unwrap();
+    let compiled = CompiledSchema::compile_consumer(
+        &from_serde(&schema),
+        &SchemaResources {
+            entries: Vec::new(),
+        },
+        false,
+        &mut Context::ordinary(),
+    )
+    .unwrap();
+    for (instance, expected) in [
+        (serde_json::json!({"type": "string"}), true),
+        (serde_json::json!(1), false),
+        (serde_json::json!("other"), false),
+    ] {
+        assert_eq!(
+            independent.is_valid(&instance),
+            expected,
+            "oracle schema={schema}; instance={instance}"
+        );
+        let errors = compiled
+            .validate(&from_serde(&instance), &mut Context::ordinary())
+            .unwrap();
+        assert_eq!(errors.is_empty(), expected, "instance={instance}");
+    }
+}
+
+#[test]
+fn duplicate_resource_identities_stay_explicitly_incomplete() {
+    // BLOCKER regression: CONTRACT-002 states duplicate resource identities
+    // prevent complete interpreted validation, and Ajv 8.20.0 refuses the
+    // shape ("resolves to more than one schema") while the native compiler
+    // silently picks one. Both variants must surface the collision explicitly.
+    let shared = payload(
+        r##"{"$ref":"https://e.test/a","$defs":{"x":{"$id":"https://e.test/a","type":"string"},"y":{"$id":"https://e.test/a","type":"number"}}}"##,
+    );
+    let diagnostics = json_schema_inspect::inspect_payload(
+        &shared,
+        &Utf16::from("/schema"),
+        &mut Context::ordinary(),
+    )
+    .unwrap();
+    assert_eq!(
+        diagnostics
+            .iter()
+            .map(|d| d.code.to_utf8().unwrap())
+            .collect::<Vec<_>>(),
+        ["JSON_SCHEMA_RESOURCE_COLLISION"]
+    );
+    assert_eq!(diagnostics[0].severity, umf_core::Severity::Error);
+
+    let mut clash = payload(r#"{"$id":"https://example.test/root","type":"string"}"#);
+    clash.resources.push((
+        Utf16::from("https://example.test/packaged"),
+        tree(r#"{"$id":"https://example.test/root","type":"integer"}"#),
+    ));
+    let diagnostics = json_schema_inspect::inspect_payload(
+        &clash,
+        &Utf16::from("/schema"),
+        &mut Context::ordinary(),
+    )
+    .unwrap();
+    assert_eq!(
+        diagnostics
+            .iter()
+            .map(|d| d.code.to_utf8().unwrap())
+            .collect::<Vec<_>>(),
+        ["JSON_SCHEMA_RESOURCE_COLLISION"]
+    );
+    assert_eq!(diagnostics[0].severity, umf_core::Severity::Error);
+}
+
+#[test]
+fn non_productive_reference_cycles_stay_outside_the_qualified_profile() {
+    // BLOCKER regression: a reference cycle that never descends into the
+    // instance loops on one instance instead of consuming input; native
+    // validation then fails with LIMIT "Schema evaluation depth exceeded" and
+    // Ajv overflows its stack. Inspection must not claim completeness.
+    for source in [
+        r##"{"$ref":"#"}"##,
+        r##"{"$defs":{"a":{"$ref":"#/$defs/b"},"b":{"$ref":"#/$defs/a"}},"$ref":"#/$defs/a"}"##,
+    ] {
+        let diagnostics = json_schema_inspect::inspect_payload(
+            &payload(source),
+            &Utf16::from("/schema"),
+            &mut Context::ordinary(),
+        )
+        .unwrap();
+        assert_eq!(
+            diagnostics
+                .iter()
+                .map(|d| d.code.to_utf8().unwrap())
+                .collect::<Vec<_>>(),
+            ["JSON_SCHEMA_VALIDATOR_LIMIT"],
+            "source={source}"
+        );
+        assert_eq!(diagnostics[0].severity, umf_core::Severity::Warning);
+    }
+
+    // Productive control: recursion that descends into the instance stays
+    // inside the qualified profile with no diagnostic at all.
+    let recursive = payload(
+        r##"{"$ref":"#/$defs/node","$defs":{"node":{"type":"object","properties":{"child":{"$ref":"#/$defs/node"}}}}}"##,
+    );
+    let diagnostics = json_schema_inspect::inspect_payload(
+        &recursive,
+        &Utf16::from("/schema"),
+        &mut Context::ordinary(),
+    )
+    .unwrap();
+    assert!(diagnostics.is_empty(), "{diagnostics:#?}");
+
+    let mutual = payload(
+        r##"{"$ref":"#/$defs/a","$defs":{"a":{"type":"object","properties":{"x":{"$ref":"#/$defs/b"}}},"b":{"type":"object","properties":{"y":{"$ref":"#/$defs/a"}}}}}"##,
+    );
+    let diagnostics = json_schema_inspect::inspect_payload(
+        &mutual,
+        &Utf16::from("/schema"),
+        &mut Context::ordinary(),
+    )
+    .unwrap();
+    assert!(diagnostics.is_empty(), "{diagnostics:#?}");
+}
