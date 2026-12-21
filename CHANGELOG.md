@@ -11,9 +11,19 @@ Earlier detail is in git history and on the GitHub Releases page.
   Such inputs previously surfaced as the generic `LIMIT` code.
 
 - The `umf core` and `umf metamodel` CLI read paths (`--stdin-wire`, stdin, and `--input` files)
-  enforce a 32 MiB transport limit. An oversized `umf core` request line returns a coded
-  `RESOURCE_LIMIT` error envelope; oversized `umf metamodel` input is refused with a transport-limit
-  message.
+  enforce a 32 MiB transport limit. `umf core` reads a batch line by line, so a stream may exceed
+  the cap overall as long as every request line fits within 32 MiB excluding its newline; an
+  oversized line receives a coded `RESOURCE_LIMIT` error envelope and the rest of the batch is
+  still answered. Oversized `umf metamodel` input is refused with a transport-limit message.
+
+- Table migration gates now match SQL clause keywords only outside quoted identifiers and string
+  literals. A reviewed NOT NULL relaxation or tightening compiles when a retained column name itself
+  reads like a clause (for example `review NOT NULL DEFAULT state`) instead of being refused as an
+  unsupported semantic change; the G02 backfill step annotations stay on the real ADD COLUMN /
+  SET NOT NULL / CHECK / SET DEFAULT steps when appended column names embed clause text; and G11
+  policy `meaningDigest` values no longer split `USING` / `WITH CHECK` inside quoted column names or
+  double-quoted group-role names rendered inside E-string literals. Digests of ordinary compiled
+  policies are unchanged.
 
 - JSON-LD flatten (CONTRACT-026, US-026 AC8) accepts full target context documents and keeps the
   compacted graph array. It issues local `_:bN` labels consistently, retains unique types across

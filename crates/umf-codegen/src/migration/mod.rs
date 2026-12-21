@@ -1850,8 +1850,11 @@ fn g02_steps(
         for (index, step) in steps.iter_mut().enumerate() {
             let sql = text(get(step, "sql").unwrap_or(&Value::Null)).unwrap_or_default();
             let kind = text(get(step, "kind").unwrap_or(&Value::Null)).unwrap_or_default();
+            // Clause gates match outside quoted identifiers and string literals
+            // only: an appended column may itself be named like clause text
+            // (for example `summary SET NOT NULL`).
             if kind == "table"
-                && sql.contains(" ADD COLUMN ")
+                && g06::find_outside_quotes(&sql, " ADD COLUMN ", 0).is_some()
                 && sql.contains(&quote_ident(
                     text(get(column, "name").unwrap_or(&Value::Null))
                         .as_deref()
@@ -1860,7 +1863,7 @@ fn g02_steps(
             {
                 annotate_g02_step(step, "add-column", &target)?;
             } else if kind == "table"
-                && sql.contains(" SET NOT NULL")
+                && g06::find_outside_quotes(&sql, " SET NOT NULL", 0).is_some()
                 && sql.contains(&quote_ident(
                     text(get(column, "name").unwrap_or(&Value::Null))
                         .as_deref()
@@ -1870,7 +1873,7 @@ fn g02_steps(
                 annotate_g02_step(step, "tighten-not-null", &target)?;
                 tighten = Some(index);
             } else if kind == "table"
-                && sql.contains("CHECK")
+                && g06::find_outside_quotes(&sql, "CHECK", 0).is_some()
                 && sql.contains(&quote_ident(
                     text(get(column, "name").unwrap_or(&Value::Null))
                         .as_deref()
@@ -1879,7 +1882,7 @@ fn g02_steps(
             {
                 annotate_g02_step(step, "target-check", &target)?;
             } else if kind == "table"
-                && sql.contains(" SET DEFAULT")
+                && g06::find_outside_quotes(&sql, " SET DEFAULT", 0).is_some()
                 && sql.contains(&quote_ident(
                     text(get(column, "name").unwrap_or(&Value::Null))
                         .as_deref()
@@ -1892,7 +1895,7 @@ fn g02_steps(
     } else {
         for (index, step) in steps.iter_mut().enumerate() {
             let sql = text(get(step, "sql").unwrap_or(&Value::Null)).unwrap_or_default();
-            if sql.contains(" SET NOT NULL")
+            if g06::find_outside_quotes(&sql, " SET NOT NULL", 0).is_some()
                 && get(step, "sourcePath").and_then(text).as_deref() == Some(source_path.as_str())
             {
                 annotate_g02_step(step, "tighten-not-null", &target)?;
@@ -2318,7 +2321,7 @@ fn insert_g01_backfill_steps(
             && text(get(step, "sourcePath").unwrap_or(&Value::Null)).as_deref()
                 == Some(source_path.as_str())
             && text(get(step, "sql").unwrap_or(&Value::Null))
-                .is_some_and(|sql| sql.contains("SET NOT NULL"))
+                .is_some_and(|sql| g06::find_outside_quotes(&sql, "SET NOT NULL", 0).is_some())
     });
     let Some(tighten) = tighten else {
         return Err(error(
