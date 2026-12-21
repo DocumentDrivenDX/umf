@@ -6,6 +6,12 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- G11 Field replacement now admits new insert/upsert bindings for added Fields (so several fill targets
+  compile), relationship ends that name a Key in `via` policies, replaced Keys whose Record moved, and
+  generated domain CHECKs, which discovery 0.3 now points at the Field domain in `oldPath`/`newPath`.
+  G11 plan steps are numbered from `step-00001` instead of `step-90000`, so plan bytes and digests change.
+  Its test leaves `scripts/known-failures.txt`.
+
 - RDF to JSON-LD conversion (CONTRACT-026) now follows the standard serialization rules: duplicate
   statements collapse, `rdf:nil` and well-formed collections become lists (shared or cross-graph cells
   stay nodes, and JSON-LD 1.0 keeps nested list cells), named graphs merge with their node, shared

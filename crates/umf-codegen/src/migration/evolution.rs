@@ -1176,14 +1176,35 @@ pub(super) fn evolve(
                         format!("/modules/{mi}/extensions/umf.tables/tables/{ti}/{kind}/{idx}"),
                     )
                 };
-                let _ = index;
                 let rk = match kind {
                     "indexes" => "replace-index",
                     "checks" => "replace-check",
                     "keys" => "replace-primary-key",
                     _ => "replace-foreign-key",
                 };
-                if !has_review(options, rk, &path, None, ctx)? {
+                // G11 matches markers on the 0.3 discovery identity: a Key keeps its
+                // predecessor slot under the successor Record, and a generated
+                // domain CHECK is named by its Field domain.
+                let review_path = if g11(options) && kind == "keys" {
+                    let rec = v(table, "record");
+                    let module = modules_b
+                        .iter()
+                        .metered_position(ctx, |m, _ctx| Ok(get(m, "id") == get(rec, "module")))?
+                        .unwrap();
+                    let element = items(get(&modules_b[module], "elements"))
+                        .iter()
+                        .metered_position(ctx, |e, _ctx| Ok(get(e, "id") == get(rec, "element")))?
+                        .unwrap();
+                    format!("/modules/{module}/elements/{element}/keys/{index}")
+                } else if g11(options)
+                    && kind == "checks"
+                    && txt(old_item, "id").starts_with("domain:")
+                {
+                    super::g06::source_path(previous, &id, "check", &txt(old_item, "id"), ctx)?
+                } else {
+                    path.clone()
+                };
+                if !has_review(options, rk, &review_path, None, ctx)? {
                     let (message, location) = match kind {
                         "indexes" => (
                             format!(

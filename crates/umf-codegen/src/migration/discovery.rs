@@ -285,11 +285,15 @@ pub(super) fn discover(
                 } else {
                     None
                 };
-                let path = new_domain
-                    .or(old_domain)
-                    .and_then(|column| text(get(column, "sourcePath").unwrap_or(&Value::Null)))
-                    .map(|path| format!("{path}/domain"))
-                    .unwrap_or(base_path);
+                // A generated domain CHECK has no authored slot; bind it to the Field domain.
+                let domain_path = |column: Option<&Value>| {
+                    column
+                        .and_then(|column| text(get(column, "sourcePath").unwrap_or(&Value::Null)))
+                        .map(|path| format!("{path}/domain"))
+                };
+                let old_path = domain_path(old_domain).unwrap_or(old_path);
+                let new_path = domain_path(new_domain).or(new_path);
+                let path = domain_path(new_domain.or(old_domain)).unwrap_or(base_path);
                 let old_logical = old_list
                     .iter()
                     .find(|x| get(x, "id") == get(item, "id"))

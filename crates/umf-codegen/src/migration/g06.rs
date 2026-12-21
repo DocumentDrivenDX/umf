@@ -797,7 +797,13 @@ fn add_dependency_field(
 fn table_for_record(_document: &Value, payload: &Value, record: &Value) -> Option<(String, Value)> {
     fields(get(payload, "tables").unwrap_or(&Value::Null))
         .iter()
-        .find(|table| get(table, "record") == Some(record))
+        // Relationship ends also name a Key, so compare the Record identity only.
+        .find(|table| {
+            get(table, "record").is_some_and(|own| {
+                get(own, "module") == get(record, "module")
+                    && get(own, "element") == get(record, "element")
+            })
+        })
         .and_then(|table| {
             text(get(table, "id").unwrap_or(&Value::Null))
                 .map(|id| (id, get(table, "record").cloned().unwrap_or(Value::Null)))
@@ -1050,7 +1056,11 @@ fn dependency_refs(
 ) -> Result<Vec<FieldCoordinate>, EngineError> {
     let source_path = text(get(subject, "sourcePath").unwrap_or(&Value::Null)).unwrap_or_default();
     let doc = source_document(bundle, ctx)?;
-    let item = at_pointer(&doc, &source_path).ok_or_else(|| {
+    // A generated domain CHECK is declared by the column that carries its Field domain.
+    let declared = source_path
+        .strip_suffix("/domain")
+        .unwrap_or(&source_path);
+    let item = at_pointer(&doc, declared).ok_or_else(|| {
         error(
             "TABLE_MIGRATION_UNSUPPORTED",
             &source_path,
@@ -1536,6 +1546,60 @@ fn normalize_selected_refs(value: &mut Value, module: &str, selected: &[String])
         _ => {}
     }
 }
+/// An insert or upsert that never named a removed Field may start binding an
+/// added Field to a parameter declared for that same Field.
+fn drop_added_bindings(
+    previous: &Value,
+    next: &mut Value,
+    module: &str,
+    removed: &[String],
+    added: &[String],
+    ctx: &mut Context<'_>,
+) -> Result<(), EngineError> {
+    let Value::Array(commands) = next else {
+        return Ok(());
+    };
+    for command in commands {
+        if !matches!(txt(v(command, "body"), "kind").as_str(), "insert" | "upsert") {
+            continue;
+        }
+        let Some(before) = fields(previous)
+            .iter()
+            .find(|item| get(item, "id") == get(command, "id"))
+        else {
+            continue;
+        };
+        if contains_selected(before, module, removed, ctx)? {
+            continue;
+        }
+        let declared = cp(v(command, "parameters"), ctx)?;
+        let mut bound = Vec::new();
+        if let Some(values) = member_mut(command, "body")
+            .and_then(|body| member_mut(body, "values"))
+            .and_then(fields_mut)
+        {
+            values.retain(|item| {
+                let field = v(item, "field");
+                let value = v(item, "value");
+                let binds_added = txt(field, "module") == module
+                    && added.contains(&txt(field, "element"))
+                    && txt(value, "kind") == "parameter"
+                    && fields(&declared).iter().any(|parameter| {
+                        get(parameter, "id") == get(value, "parameter")
+                            && get(parameter, "field") == Some(field)
+                    });
+                if binds_added {
+                    bound.push(v(value, "parameter").clone());
+                }
+                !binds_added
+            });
+        }
+        if let Some(parameters) = member_mut(command, "parameters").and_then(fields_mut) {
+            parameters.retain(|parameter| !bound.contains(v(parameter, "id")));
+        }
+    }
+    Ok(())
+}
 /// Admit source edits only when the exact G11 discovery graph binds them to
 /// reviewed markers; retained source structure is compared after projecting
 /// selected Field identities and explicitly selected native dependencies.
@@ -1786,8 +1850,14 @@ pub(super) fn validate_mapping_replacement(
         if !markers.iter().any(|marker| get(marker, "id") == Some(&id)) {
             continue;
         }
-        let old_path = text(get(candidate, "oldPath").unwrap_or(&Value::Null));
-        let new_path = text(get(candidate, "newPath").unwrap_or(&Value::Null));
+        // Generated domain checks have no source member of their own: the selected
+        // column carrying them is already projected out.
+        let authored = |key: &str| {
+            text(get(candidate, key).unwrap_or(&Value::Null))
+                .filter(|path| !path.ends_with("/domain"))
+        };
+        let old_path = authored("oldPath");
+        let new_path = authored("newPath");
         if kind == "change-operation" && old_path.is_some() && new_path.is_some() {
             let before =
                 at_pointer(&old_normal, old_path.as_deref().unwrap()).ok_or_else(|| {
@@ -1878,6 +1948,11 @@ pub(super) fn validate_mapping_replacement(
             }
         }
     }
+    let old_commands = cp(
+        module_and_payload(&old_normal, &module_id)
+            .map_or(&Value::Null, |(_, payload)| v(payload, "commands")),
+        ctx,
+    )?;
     if let Some(old_module) = member_mut(&mut old_normal, "modules").and_then(|v| {
         fields_mut(v).and_then(|modules| {
             modules
@@ -1904,6 +1979,7 @@ pub(super) fn validate_mapping_replacement(
             member_mut(new_module, "extensions").and_then(|v| member_mut(v, "umf.tables"))
         {
             if let Some(commands) = member_mut(payload, "commands") {
+                drop_added_bindings(&old_commands, commands, &module_id, &removed, &added, ctx)?;
                 normalize_selected_refs(commands, &module_id, &added);
             }
         }
