@@ -428,11 +428,6 @@ where
 				options.compact_arrays,
 			)?;
 
-			if let Some(marker) = crate::frame_null_marker(expanded_item) {
-				add_value(nest_result, &item_active_property, marker.into(), as_array);
-				continue;
-			}
-
 			// Initialize `compacted_item` to the result of using this algorithm
 			// recursively, passing `active_context`, `item_active_property` for
 			// `active_property`, `expanded_item` for `element`, along with the
@@ -472,19 +467,25 @@ where
 					.await?
 				}
 				_ => {
-					let mut compacted_item = Box::pin(expanded_item.compact_fragment_full(
-						vocabulary,
-						active_context,
-						active_context,
-						Some(&item_active_property),
-						loader,
-						options,
-					))
-					.await?;
+					let marker = crate::frame_null_marker(expanded_item);
+					let mut compacted_item = match marker {
+						Some(marker) => marker.into(),
+						None => Box::pin(expanded_item.compact_fragment_full(
+							vocabulary,
+							active_context,
+							active_context,
+							Some(&item_active_property),
+							loader,
+							options,
+						))
+						.await?,
+					};
 
 					// if container includes @language, @index, @id,
-					// or @type and container does not include @graph:
-					if !container.contains(ContainerKind::Graph)
+					// or @type and container does not include @graph.
+					// Framing defaults are primitives, so even a graph map on
+					// the fallback key gets an @none entry.
+					if (marker.is_some() || !container.contains(ContainerKind::Graph))
 						&& (container.contains(ContainerKind::Language)
 							|| container.contains(ContainerKind::Index)
 							|| container.contains(ContainerKind::Id)
@@ -546,7 +547,10 @@ where
 						// the value associated with its @value entry.
 						// Set `map_key` to the value of @language in `expanded_item`,
 						// if any.
-						let map_key = if container_type == ContainerKind::Language
+						let map_key = if marker.is_some() {
+							// The internal marker index is not a data index.
+							None
+						} else if container_type == ContainerKind::Language
 							&& expanded_item.is_value()
 						{
 							if let object::Ref::Value(value) = expanded_item.inner().as_ref() {
@@ -759,6 +763,7 @@ where
 					} else {
 						// Otherwise, use `add_value` to add `compacted_item` to the
 						// `item_active_property` entry in `nest_result` using `as_array`.
+						let as_array = as_array || (marker.is_some() && container.contains(ContainerKind::List));
 						add_value(nest_result, &item_active_property, compacted_item, as_array)
 					}
 				}

@@ -111,6 +111,26 @@ test('US-026-AC10: an index-set mapping does not force an absent property into a
  expect(scalar['urn:indexed']).toBeNull();
  await matchesReference(source,frame,false);
 });
+test('US-026-AC10: null defaults retain containers defined on fallback keys',async()=>{
+ const context={
+  'urn:indexed':{'@id':'urn:indexed','@container':'@index'},
+  'urn:typed':{'@id':'urn:typed','@container':'@type'},
+  'urn:indexSet':{'@id':'urn:indexSet','@container':['@index','@set']},
+  'urn:graphIndex':{'@id':'urn:graphIndex','@container':['@graph','@index']},
+  'urn:list':{'@id':'urn:list','@container':'@list'},
+ };
+ const source={'@id':'urn:s','urn:label':'kept'};
+ const frame={'@context':context,'@id':'urn:s','urn:indexed':{},'urn:typed':{},'urn:indexSet':{},'urn:graphIndex':{},'urn:list':{}};
+ for(const compactArrays of [true,false]){
+  const output=await matchesReference(source,frame,compactArrays);
+  const node=compactArrays?output:output['@graph'][0];
+  expect(node['urn:indexed']).toEqual({'@none':compactArrays?null:[]});
+  expect(node['urn:typed']).toEqual({'@none':compactArrays?null:[]});
+  expect(node['urn:indexSet']).toEqual({'@none':[]});
+  expect(node['urn:graphIndex']).toEqual({'@none':compactArrays?null:[]});
+  expect(node['urn:list']).toEqual([]);
+ }
+});
 test('US-026-AC10: null defaults respect vocab, prefixes, and competing coercions',async()=>{
  const context={
   '@vocab':'https://example.org/vocab#',
