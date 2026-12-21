@@ -18,7 +18,7 @@ const MAX_METAMODEL_TRANSPORT_BYTES: usize = 32 * 1024 * 1024;
 // `umf core` admits a batch of request lines in one stream, so its cap applies
 // per request line rather than to the whole stream. The line terminator does
 // not count toward the cap.
-const MAX_CORE_REQUEST_LINE_BYTES: usize = 32 * 1024 * 1024;
+const MAX_CORE_REQUEST_LINE_BYTES: usize = 256 * 1024 * 1024;
 const MAX_ICEBERG_REQUEST_BYTES: usize = 32 * 1024 * 1024;
 #[cfg(feature = "embedded-adapters")]
 const MAX_ARROW_SCHEMA_REQUEST_BYTES: usize = 32 * 1024 * 1024;
@@ -3403,7 +3403,9 @@ fn stream_core_requests(
             // rest of this logical line without buffering it so the next read
             // starts at a fresh request line.
             if line.last() != Some(&b'\n') {
-                drain_to_next_line(&mut reader)?;
+                reader
+                    .skip_until(b'\n')
+                    .map_err(|error| error.to_string())?;
             }
             continue;
         }
@@ -3427,17 +3429,6 @@ fn stream_core_requests(
     Ok(())
 }
 
-/// Discards the remainder of an oversized request line up to and including its
-/// newline without accumulating it, so responses stay aligned with requests.
-fn drain_to_next_line(reader: &mut impl Read) -> Result<(), String> {
-    let mut buffer = [0u8; 8192];
-    loop {
-        let read = reader.read(&mut buffer).map_err(|error| error.to_string())?;
-        if read == 0 || buffer[..read].contains(&b'\n') {
-            return Ok(());
-        }
-    }
-}
 fn read_reference_request() -> Result<Vec<u8>, String> {
     read_limited(io::stdin(), MAX_REFERENCE_REQUEST_BYTES)
 }
