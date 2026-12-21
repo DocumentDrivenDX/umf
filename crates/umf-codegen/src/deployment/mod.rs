@@ -109,7 +109,7 @@ impl CodegenEngine<'_> {
         input: &Value,
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
-        self.verify_table_deployment_host(input, None, ctx)
+        self.verify_table_deployment_host(input, None, &[false, true], ctx)
     }
 
     /// [`Self::verify_table_deployment`] with the same host capabilities the
@@ -120,13 +120,26 @@ impl CodegenEngine<'_> {
         host: &mut dyn Capabilities,
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
-        self.verify_table_deployment_host(input, Some(host), ctx)
+        self.verify_table_deployment_host(input, Some(host), &[false, true], ctx)
+    }
+
+    /// [`Self::verify_table_deployment`], or with `rounding_only` just the
+    /// bundles the earlier column shape reproduces.
+    pub(crate) fn verify_table_deployment_shapes(
+        &self,
+        input: &Value,
+        rounding_only: bool,
+        ctx: &mut Context<'_>,
+    ) -> Result<Value, EngineError> {
+        let shapes: &[bool] = if rounding_only { &[true] } else { &[false, true] };
+        self.verify_table_deployment_host(input, None, shapes, ctx)
     }
 
     fn verify_table_deployment_host(
         &self,
         input: &Value,
         host: Option<&mut dyn Capabilities>,
+        shapes: &[bool],
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
         let value = crate::value::admit_json(input, ctx)?;
@@ -177,7 +190,7 @@ impl CodegenEngine<'_> {
         // which round on assignment, still verify against that exact earlier
         // shape so they can be migrated. New compilation never emits it.
         let mut host = host;
-        for rounding_columns in [false, true] {
+        for &rounding_columns in shapes {
             let reborrowed: Option<&mut dyn Capabilities> = match host {
                 Some(ref mut host) => Some(&mut **host),
                 None => None,

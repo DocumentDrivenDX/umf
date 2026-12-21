@@ -54,6 +54,28 @@ fn an_installed_widening_replays_under_the_decisions_that_wrote_it() {
     }
 }
 
+/// No compiler wrote these: an unchanged declaration moved off rounding storage
+/// without the current checks (with and without a row policy on the column), and
+/// a current column moved back to rounding storage.
+#[test]
+fn a_plan_no_compiler_emitted_is_refused() {
+    let resources = resources();
+    let engine = CodegenEngine::new(&resources);
+    let Value::Array(plans) = load("tests/lifecycle/rounding-shape-unemitted-plans.json") else {
+        panic!("plans")
+    };
+    let results: Vec<_> = plans
+        .iter()
+        .map(|plan| {
+            match engine.verify_table_migration(plan, &mut Context::ordinary()) {
+                Ok(_) => "accepted".to_owned(),
+                Err(error) => error.code.as_str().to_owned(),
+            }
+        })
+        .collect();
+    assert_eq!(results, ["TABLE_MIGRATION_UNSUPPORTED"; 3]);
+}
+
 fn replays(engine: &CodegenEngine<'_>, path: &str) {
     let Value::Array(plans) = load(path) else {
         panic!("plans")

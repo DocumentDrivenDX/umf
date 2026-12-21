@@ -524,8 +524,8 @@ pub(super) fn evolve(
     next: &Value,
     options: Option<&Value>,
     legacy: bool,
-    // Recompile a plan written before the storage shape changed: it has neither
-    // the row policy refusal nor the retained default reset.
+    // Recompile a 0.10.22 plan: it has neither the row policy refusal nor the
+    // retained default reset.
     earlier: bool,
     ctx: &mut Context<'_>,
 ) -> Result<Evolution, EngineError> {
@@ -1050,9 +1050,6 @@ pub(super) fn evolve(
                     ctx,
                 )?
                 && native_widen(v(mapping, "nativeType"), v(fresh_mapping, "nativeType"))
-                // An unchanged declaration never moves back to rounding storage.
-                && (get(mapping, "nativeType") != get(fresh_mapping, "nativeType")
-                    || !rounding_column(fresh))
                 && logical_type
                 && eq(
                     &omit(ol, &["facets"], ctx)?,

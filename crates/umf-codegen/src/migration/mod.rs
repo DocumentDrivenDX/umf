@@ -1744,17 +1744,6 @@ fn migration_options(
 fn quote_ident(value: &str) -> String {
     format!("\"{}\"", value.replace('"', "\"\""))
 }
-/// Which evolution decisions a recompile applies.
-#[derive(Clone, Copy, PartialEq)]
-enum Rules {
-    /// A new plan.
-    Compile,
-    /// Verification of a stored plan.
-    Replay,
-    /// Verification of a stored plan written by an earlier compiler.
-    ReplayEarlier,
-}
-
 /// Only a bundle compiled with the earlier column shape records a type modifier
 /// for numeric or sub-microsecond timestamp columns.
 fn rounding_column(column: &Value) -> bool {
@@ -2640,14 +2629,16 @@ impl CodegenEngine<'_> {
         input: &Value,
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
-        self.compile_migration_inner(input, ctx, false, Rules::Compile)
+        self.compile_migration_inner(input, ctx, false, false)
     }
     fn compile_migration_inner(
         &self,
         input: &Value,
         ctx: &mut Context<'_>,
         legacy: bool,
-        rules: Rules,
+        // Recompile as the released 0.10.22 compiler did: its column shape and
+        // its evolution decisions. Only verification of a stored plan asks.
+        earlier: bool,
     ) -> Result<Value, EngineError> {
         let admitted = match crate::value::admit_json(input, ctx) {
             Ok(value) => value,
@@ -2777,7 +2768,7 @@ impl CodegenEngine<'_> {
             None
         } else {
             Some(
-                match self.verify_table_deployment(get(input, "previous").unwrap(), ctx) {
+                match self.verify_table_deployment_shapes(get(input, "previous").unwrap(), earlier, ctx) {
                     Ok(v) => v,
                     Err(e) => {
                         if e.is_control_failure() {
@@ -2789,7 +2780,7 @@ impl CodegenEngine<'_> {
             )
         };
         let next_request = get(input, "next").unwrap();
-        let next = match self.verify_table_deployment(next_request, ctx) {
+        let next = match self.verify_table_deployment_shapes(next_request, earlier, ctx) {
             Ok(value) => value,
             Err(error)
                 if !error.is_control_failure()
@@ -2800,8 +2791,7 @@ impl CodegenEngine<'_> {
             }
             Err(error) => return Err(error),
         };
-        // Only verification recompiles an earlier plan.
-        if rules == Rules::Compile && rounding_bundle(&next) {
+        if !earlier && rounding_bundle(&next) {
             return Ok(blocked("TABLE_MIGRATION_REPLAN_REQUIRED", "/next", REPLAN));
         }
         if previous.is_some() != !matches!(predecessor, Value::Null) {
@@ -2938,7 +2928,7 @@ impl CodegenEngine<'_> {
                 &bundle,
                 options.as_ref(),
                 legacy,
-                rules == Rules::ReplayEarlier,
+                earlier,
                 ctx,
             ) {
                 Ok(value) => value,
@@ -3875,11 +3865,12 @@ impl CodegenEngine<'_> {
         }
         let request = object(request_members);
         let legacy = get(&plan, "version").and_then(text).as_deref() == Some("umf.table-migration/0.1");
-        // An installed plan must replay under the evolution decisions that wrote
-        // it. Accepting one authorizes no new effect: that takes a public compile.
+        // An installed plan must replay under one compiler generation: this one,
+        // or 0.10.22 for bundles it could have written. Accepting a plan
+        // authorizes no new effect: that takes a public compile.
         let mut exact = false;
-        for rules in [Rules::Replay, Rules::ReplayEarlier] {
-            let result = self.compile_migration_inner(&request, ctx, legacy, rules)?;
+        for earlier in [false, true] {
+            let result = self.compile_migration_inner(&request, ctx, legacy, earlier)?;
             if let Some(expected) = get(&result, "plan") {
                 exact = eq(&plan, expected, ctx)?;
             }
