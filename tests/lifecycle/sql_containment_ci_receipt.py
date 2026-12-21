@@ -163,14 +163,14 @@ def _run_tests() -> dict[str, object]:
         test_count = result.testsRun
         return_code = (
             0
-            if result.wasSuccessful() and test_count == 5 and discovered == 5
+            if result.wasSuccessful() and test_count == 7 and discovered == 7
             else 1
         )
-        if discovered != 5:
-            output.write(f"Expected exactly 5 parser tests, discovered {discovered}.\n")
+        if discovered != 7:
+            output.write(f"Expected exactly 7 parser tests, discovered {discovered}.\n")
         return {
             "command": ["unittest.TestLoader.loadTestsFromModule", str(test_path)],
-            "expectedTests": 5,
+            "expectedTests": 7,
             "discoveredTests": discovered,
             "testsRun": test_count,
             "returnCode": return_code,
@@ -180,7 +180,7 @@ def _run_tests() -> dict[str, object]:
     except Exception as error:
         return {
             "command": ["unittest.TestLoader.loadTestsFromModule", str(test_path)],
-            "expectedTests": 5,
+            "expectedTests": 7,
             "discoveredTests": 0,
             "testsRun": 0,
             "returnCode": 1,
