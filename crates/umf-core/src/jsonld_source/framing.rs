@@ -19,8 +19,10 @@ use super::*;
 
 /// A blocked proposal, as opposed to an exhausted budget.
 const INVALID: &str = "JSONLD_FRAME_INVALID";
-/// Stands for a `null` default until compaction is done.
-const NULL: &str = "tag:umf.invalid,2026:null";
+/// Stands for a `null` default until compaction is done. The result is compacted with each of the
+/// two, and only the places where the outputs differ become `null`, so no input text can be
+/// mistaken for a marker.
+const NULL: [&str; 2] = ["tag:umf.invalid,2026:null-a", "tag:umf.invalid,2026:null-b"];
 /// Member naming an embedded node; node maps never produce this key.
 const SLOT: &str = "\u{0}";
 
@@ -104,10 +106,12 @@ fn decimal(token: &str) -> (bool, String, i64) {
     if trimmed.is_empty() {
         return (negative, "0".into(), 0);
     }
-    let exponent = exponent.parse::<i64>().unwrap_or(i64::MAX)
-        .saturating_sub(fraction.len() as i64)
-        .saturating_add((significant.len() - trimmed.len()) as i64);
-    (negative, trimmed.into(), exponent)
+    let scale = (significant.len() - trimmed.len()) as i64 - fraction.len() as i64;
+    match exponent.parse::<i64>().ok().and_then(|e| e.checked_add(scale)) {
+        Some(exponent) => (negative, trimmed.into(), exponent),
+        // Beyond `i64`, only an identical spelling is known to be the same number.
+        None => (negative, format!("token:{lower}"), 0),
+    }
 }
 
 /// Canonical spelling used for value equality and duplicate removal.
@@ -931,6 +935,11 @@ fn frame_object(frame: &[Json]) -> Result<&Json, EngineError> {
     }
 }
 
+/// A node pattern that is more than a wildcard: it names an identifier, type or property.
+fn constrains_node(pattern: &Json) -> bool {
+    entries(pattern).any(|(key, _)| key == "@id" || key == "@type" || !key.starts_with('@'))
+}
+
 fn is_wildcard(value: &Json) -> bool {
     value.as_object().is_some_and(Object::is_empty)
 }
@@ -944,6 +953,26 @@ impl Framer<'_, '_> {
         self.ctx.charge_work(amount, Utf16::default())
     }
 
+    /// Charge for copying or comparing a whole value.
+    fn weigh(&mut self, value: &Json) -> Result<(), EngineError> {
+        match value {
+            Json::String(s) => self.spend(1 + s.len() / 16),
+            Json::Number(n) => self.spend(1 + n.as_str().len() / 16),
+            Json::Array(values) => {
+                self.spend(1)?;
+                values.iter().try_for_each(|v| self.weigh(v))
+            }
+            Json::Object(_) => {
+                self.spend(1)?;
+                entries(value).try_for_each(|(key, v)| {
+                    self.spend(key.len() / 16)?;
+                    self.weigh(v)
+                })
+            }
+            _ => self.spend(1),
+        }
+    }
+
     fn value_match(&mut self, pattern: &Json, value: &Json) -> Result<bool, EngineError> {
         let alternatives = |key: &str| get(pattern, key).map(items).unwrap_or_default();
         let json_pattern = get(pattern, "@type").is_some_and(|t| items(t).iter().any(|t| t.as_str() == Some("@json")));
@@ -953,14 +982,18 @@ impl Framer<'_, '_> {
             None => &[],
         };
         let (types, languages) = (alternatives("@type"), alternatives("@language"));
+        self.spend(1 + values.len() + types.len() + languages.len())?;
         if values.is_empty() && types.is_empty() && languages.is_empty() {
             return Ok(true);
         }
         let Some(actual) = get(value, "@value") else { return Ok(false) };
-        self.spend(values.len() + 1)?;
         let mut found = values.first().is_some_and(is_wildcard);
         for expected in values {
-            found = found || same(actual, expected, self.ctx)?;
+            if !found {
+                self.weigh(actual)?;
+                self.weigh(expected)?;
+                found = same(actual, expected, self.ctx)?;
+            }
         }
         let tag = |key: &str, expected: &[Json]| match get(value, key).and_then(Json::as_str) {
             None => expected.is_empty(),
@@ -971,6 +1004,7 @@ impl Framer<'_, '_> {
 
     fn node_match(&mut self, graph: &str, pattern: &Json, value: &Json, require_all: bool, depth: usize) -> Result<bool, EngineError> {
         let graphs = self.graphs;
+        self.spend(1)?;
         let Some(id) = get(value, "@id").and_then(Json::as_str) else { return Ok(false) };
         match graphs.get(graph).and_then(|g| g.get(id)) {
             Some(node) => self.matches(graph, id, node, pattern, require_all, depth),
@@ -981,13 +1015,15 @@ impl Framer<'_, '_> {
     /// Frame matching (framing algorithm, "node pattern" rules).
     fn matches(&mut self, graph: &str, id: &str, node: &Node, frame: &Json, require_all: bool, depth: usize) -> Result<bool, EngineError> {
         let depth = step(depth, self.ctx)?;
-        self.spend(node.len() + 1)?;
+        self.spend(node.len() + 1 + frame.as_object().map_or(0, Object::len))?;
         let mut wildcard = true;
         let mut matches_some = false;
         let mut keys: Vec<(&str, &Json)> = entries(frame).collect();
         keys.sort_by_key(|(key, _)| *key);
         for (key, pattern) in keys {
             let patterns = items(pattern);
+            // `@id` and `@type` compare every pattern with every value.
+            self.spend(patterns.len().saturating_mul(1 + if key == "@type" { node_values(node, key).len() } else { 0 }))?;
             let matched;
             if key == "@id" {
                 matched = patterns.first().is_none_or(is_wildcard) || patterns.iter().any(|p| p.as_str() == Some(id));
@@ -1044,7 +1080,7 @@ impl Framer<'_, '_> {
                                 any = any || self.value_match(this, value)?;
                             }
                             any
-                        } else if is_reference(this) {
+                        } else if constrains_node(this) {
                             let mut any = false;
                             for value in values {
                                 any = any || self.node_match(graph, this, value, require_all, depth)?;
@@ -1080,7 +1116,9 @@ impl Framer<'_, '_> {
         let Some(&(index, _)) = unique.get(id) else { return Ok(()) };
         self.arena[index].retain(|key, _| key == "@id");
         let mut removed = vec![index];
+        let mut scanned = 0usize;
         while let Some(parent) = removed.pop() {
+            scanned = scanned.saturating_add(unique.len());
             unique.retain(|_, (child, of)| {
                 let dependent = *of == Some(parent);
                 if dependent {
@@ -1089,7 +1127,7 @@ impl Framer<'_, '_> {
                 !dependent
             });
         }
-        Ok(())
+        self.spend(scanned)
     }
 
     /// An implicit frame inherits the flags of the frame above it.
@@ -1175,6 +1213,9 @@ impl Framer<'_, '_> {
             }
 
             for (property, values) in node {
+                if property == "@index" || property == "@type" {
+                    values.values.iter().try_for_each(|v| self.weigh(v))?;
+                }
                 if property == "@index" {
                     if let Some(value) = values.values.first() {
                         members.insert(property.clone(), value.clone());
@@ -1202,7 +1243,10 @@ impl Framer<'_, '_> {
                             self.ctx.charge_work(1, Utf16::default())?;
                             match get(item, "@id").and_then(Json::as_str).filter(|_| is_reference(item)) {
                                 Some(id) => framed.extend(self.frame(child, &[id], list_frame)?),
-                                None => framed.push(item.clone()),
+                                None => {
+                                    self.weigh(item)?;
+                                    framed.push(item.clone());
+                                }
                             }
                         }
                         append(&mut members, property, vec![single("@list", Json::Array(framed))]);
@@ -1213,6 +1257,7 @@ impl Framer<'_, '_> {
                         }
                     } else if let Some(first) = subframe.first() {
                         if self.value_match(first, value)? {
+                            self.weigh(value)?;
                             append(&mut members, property, vec![value.clone()]);
                         }
                     }
@@ -1248,6 +1293,7 @@ impl Framer<'_, '_> {
     /// Absent properties named by the frame take `@default`, or `null`.
     fn defaults(&mut self, frame: &Json, members: &mut Members) -> Result<(), EngineError> {
         for (property, pattern) in entries(frame) {
+            self.spend(1)?;
             let next = items(pattern).first();
             let default = next.and_then(|n| get(n, "@default"));
             if (property.starts_with('@') && !(property == "@type" && default.is_some())) || members.contains_key(property) {
@@ -1257,8 +1303,10 @@ impl Framer<'_, '_> {
             if omit {
                 continue;
             }
-            self.ctx.charge_work(1, Utf16::default())?;
-            let null = || single("@id", text(NULL));
+            if let Some(default) = default {
+                self.weigh(default)?;
+            }
+            let null = || single(SLOT, Json::Null);
             let values = match default {
                 Some(default) => items(default)
                     .iter()
@@ -1337,19 +1385,56 @@ fn prune(value: &Json, counts: &BTreeMap<String, usize>) -> Json {
     }
 }
 
-/// Turn null markers into `null`, dropping them from arrays. Opaque JSON never holds one.
-fn restore_nulls(value: Json, id_alias: &str) -> Json {
-    let is_null = |v: &Json| {
-        v.as_str() == Some(NULL) || (keys_are(v, id_alias) && get(v, id_alias).and_then(Json::as_str) == Some(NULL))
-    };
-    if is_null(&value) {
-        return Json::Null;
-    }
+/// Where `defaults` wants a `null`: an object keyed by `SLOT`, which no expanded input can hold
+/// outside a literal. Each compaction writes its own marker there.
+fn mark_nulls(value: &Json, marker: &str) -> Json {
     match value {
-        Json::Array(values) => Json::Array(values.into_iter().filter(|v| !is_null(v)).map(|v| restore_nulls(v, id_alias)).collect()),
-        Json::Object(entries) => object(entries.into_iter().map(|e| (e.key.as_str().to_owned(), restore_nulls(e.value, id_alias)))),
-        other => other,
+        Json::Array(values) => Json::Array(values.iter().map(|v| mark_nulls(v, marker)).collect()),
+        Json::Object(_) if get(value, SLOT) == Some(&Json::Null) => single("@id", text(marker)),
+        Json::Object(_) if get(value, "@value").is_none() => {
+            object(entries(value).map(|(key, child)| (key.to_owned(), mark_nulls(child, marker))))
+        }
+        _ => value.clone(),
     }
+}
+
+/// Merge the two compactions: what differs between them came from a marker and is `null`, dropped
+/// from arrays. Everything equal is kept as it is.
+fn restore_nulls(first: Json, second: &Json, id_alias: &str) -> Result<Json, EngineError> {
+    if first == *second {
+        return Ok(first);
+    }
+    let unrepresentable = || invalid("A null default cannot be represented under this context");
+    Ok(match (first, second) {
+        (Json::String(_), Json::String(_)) => Json::Null,
+        (Json::Array(values), Json::Array(others)) if values.len() == others.len() => {
+            let mut out = Vec::new();
+            for (value, other) in values.into_iter().zip(others) {
+                let marked = value != *other;
+                let restored = restore_nulls(value, other, id_alias)?;
+                if !(marked && restored.is_null()) {
+                    out.push(restored);
+                }
+            }
+            Json::Array(out)
+        }
+        (first @ Json::Object(_), second @ Json::Object(_)) => {
+            let (left, right): (Vec<_>, Vec<_>) = (entries(&first).collect(), entries(second).collect());
+            if left.len() != right.len() || left.iter().zip(&right).any(|(l, r)| l.0 != r.0) {
+                return Err(unrepresentable());
+            }
+            // A node that is nothing but a marker reference is itself the null.
+            if matches!(left.as_slice(), [(key, Json::String(_))] if *key == id_alias) {
+                return Ok(Json::Null);
+            }
+            let mut out = Vec::new();
+            for ((key, value), (_, other)) in left.into_iter().zip(right) {
+                out.push((key.to_owned(), restore_nulls(value.clone(), other, id_alias)?));
+            }
+            object(out)
+        }
+        _ => return Err(unrepresentable()),
+    })
 }
 
 /// The shortest, lexically least alias of a keyword, as compaction would choose it.
@@ -1392,6 +1477,11 @@ struct Request<'a> {
     ordered: bool,
     compact_arrays: bool,
     compact_to_relative: bool,
+}
+
+fn expanded_document(processor: &mut Processor<'_, '_>, value: Json) -> Result<json_ld::ExpandedDocument<IriIndex, BlankIdIndex>, EngineError> {
+    json_ld::ExpandedDocument::try_from_json_in(&mut processor.vocabulary, value)
+        .map_err(|_| invalid("The framed result is not expanded JSON-LD"))
 }
 
 /// Frame the expanded source and compact the result with the frame's context.
@@ -1444,8 +1534,9 @@ fn run(processor: &mut Processor<'_, '_>, expanded: &Json, request: &Request<'_>
         framed = prune(&framed, &counts);
     }
 
-    let document = json_ld::ExpandedDocument::<IriIndex, BlankIdIndex>::try_from_json_in(&mut processor.vocabulary, framed)
-        .map_err(|_| invalid("The framed result is not expanded JSON-LD"))?;
+    let marked = mark_nulls(&framed, NULL[0]);
+    let remarked = (marked != framed).then(|| mark_nulls(&framed, NULL[1]));
+    let document = expanded_document(processor, marked)?;
     if request.compact_to_relative && active.base_iri().is_none() {
         active.set_base_iri(Some(processor.base));
     }
@@ -1455,10 +1546,18 @@ fn run(processor: &mut Processor<'_, '_>, expanded: &Json, request: &Request<'_>
         compact_arrays: request.compact_arrays,
         ordered: request.ordered,
     };
-    let compacted = futures::executor::block_on(document.objects().compact_fragment_full(
-        &mut processor.vocabulary, &active, &active, None, processor.loader, compaction,
-    )).map_err(|e| invalid(e.to_string()))?;
-    let compacted = restore_nulls(compacted, &keyword_alias(&active, Keyword::Id));
+    let compact = |processor: &mut Processor<'_, '_>, document: &json_ld::ExpandedDocument<IriIndex, BlankIdIndex>| {
+        futures::executor::block_on(document.objects().compact_fragment_full(
+            &mut processor.vocabulary, &active, &active, None, processor.loader, compaction,
+        ))
+        .map_err(|e| invalid(e.to_string()))
+    };
+    let mut compacted = compact(processor, &document)?;
+    if let Some(remarked) = remarked {
+        let other = expanded_document(processor, remarked)?;
+        let other = compact(processor, &other)?;
+        compacted = restore_nulls(compacted, &other, &keyword_alias(&active, Keyword::Id))?;
+    }
 
     let graph_alias = keyword_alias(&active, Keyword::Graph);
     let mut result = match compacted {
@@ -1589,7 +1688,13 @@ pub fn propose_jsonld_framing(
             ctx: &mut *ctx,
         };
         let outcome = run(&mut processor, &expanded_root, &request);
-        for event in std::mem::take(&mut processor.events) {
+        // The frame's contexts report their own warnings. The processor cannot know framing
+        // keywords, so aliasing one is not a warning.
+        let context_warnings = std::mem::take(&mut processor.warnings.messages).into_iter().filter(|message| {
+            !is_accepted_language_warning(message)
+                && !FRAMING_KEYWORDS.iter().any(|k| *message == format!("keyword-like value `{k}`"))
+        });
+        for event in context_warnings.chain(std::mem::take(&mut processor.events)) {
             if warnings.insert(event.clone()) {
                 diagnostics.push(report_diagnostic("JSONLD_EVENT", &event, "warning"));
             }

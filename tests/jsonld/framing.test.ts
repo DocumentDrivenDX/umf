@@ -43,3 +43,37 @@ test('US-026-AC10: untrusted reference chains and repeated embedding stop at a l
  await expect(framing(500,['urn:p'],'@once')).rejects.toThrow('depth limit');
  await expect(framing(30,['urn:p','urn:q'],'@always')).rejects.toThrow('work limit');
 },120000);
+
+const framed=async(source:unknown,frame:unknown,options:any={})=>{const r=await proposeJsonLdFraming(importJsonLdDocument(JSON.stringify(source),{id:'review',baseIRI:'https://example.org/'}),{frame:JSON.stringify(frame),lossPolicy:'report',...options});return {report:r,output:r.candidate?JSON.parse(exportJsonLdDocument(r.candidate)):undefined};};
+test('US-026-AC10: node patterns match recursively',async()=>{
+ const source=[{'@id':'urn:a','urn:knows':{'@id':'urn:c'}},{'@id':'urn:b','urn:knows':{'@id':'urn:d'}},{'@id':'urn:c','urn:name':'C'},{'@id':'urn:d','urn:other':'D'},{'@id':'urn:e','urn:knows':'literal'}];
+ const {output}=await framed(source,{'urn:knows':{'urn:name':{}}});
+ expect(output['@id']).toBe('urn:a');expect(output['@graph']).toBeUndefined();
+});
+test('US-026-AC10: null defaults never rewrite literal data',async()=>{
+ const markers=['tag:umf.invalid,2026:null','tag:umf.invalid,2026:null-a','tag:umf.invalid,2026:null-b','@null'];
+ const json={'@type':'@json','@value':{list:markers,'@id':markers[1]}};
+ const {output}=await framed({'@id':'urn:s','urn:p':markers,'urn:j':json,'urn:r':{'@id':markers[1]}},{'@id':'urn:s','urn:q':{}});
+ expect(output['urn:p']).toEqual(markers);expect(output['urn:j']).toEqual(json);expect(output['urn:r']).toEqual({'@id':markers[1]});expect(output['urn:q']).toBeNull();
+});
+test('US-026-AC10: numbers beyond i64 exponents stay distinct',async()=>{
+ const source='{"@id":"urn:s","urn:p":[1e99999999999999999999,1e999999999999999999999,1e-99999999999999999999,10e9223372036854775807,1e9223372036854775807]}';
+ const r=await proposeJsonLdFraming(importJsonLdDocument(source,{id:'numbers',baseIRI:'https://example.org/'}),{frame:'{"@id":"urn:s"}',lossPolicy:'report'});
+ for(const token of ['1e99999999999999999999','1e999999999999999999999','1e-99999999999999999999','10e9223372036854775807','1e9223372036854775807'])expect(exportJsonLdDocument(r.candidate!)).toContain(token);
+});
+test('US-026-AC10: default copies and matching scans are bounded',async()=>{
+ const nodes=Array.from({length:100},(_,i)=>({'@id':'urn:n'+i,'urn:p':'v'}));
+ await expect(framed(nodes,{'urn:p':{},'urn:q':{'@default':'x'.repeat(1_000_000)}})).rejects.toThrow('work limit');
+ const types=(prefix:string,count:number)=>Array.from({length:count},(_,i)=>'urn:'+prefix+i);
+ await expect(framed({'@id':'urn:s','@type':types('a',3000)},{'@type':types('b',3000)})).rejects.toThrow('work limit');
+},120000);
+test('US-026-AC10: frame context warnings obey lossPolicy',async()=>{
+ const source={'@id':'urn:s','urn:p':'v'},frame={'@context':{ignored:'@notAKeyword'},'@id':'urn:s'};
+ const reported=await framed(source,frame);expect(reported.report.status).toBe('candidate');expect(reported.report.diagnostics.map(d=>d.code)).toContain('JSONLD_EVENT');
+ const rejected=await framed(source,frame,{lossPolicy:'reject'});expect(rejected.report.status).toBe('blocked');expect(rejected.report.candidate).toBeUndefined();
+ const aliased=await framed(source,{'@context':{e:'@embed'},'@id':'urn:s',e:'@always'},{lossPolicy:'reject'});expect(aliased.report.status).toBe('candidate');
+});
+test('US-026-AC10: @once embeds a self-referencing node without recursing',async()=>{
+ const {output}=await framed({'@id':'urn:s','urn:name':'S','urn:self':{'@id':'urn:s'}},{'@id':'urn:s'},{embed:'@once'});
+ expect(output).toEqual({'@id':'urn:s','urn:name':'S','urn:self':{'@id':'urn:s'}});
+});
