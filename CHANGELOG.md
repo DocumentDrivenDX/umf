@@ -6,6 +6,15 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Table migration gates now match SQL clause keywords only outside quoted identifiers and string
+  literals. A reviewed NOT NULL relaxation or tightening compiles when a retained column name itself
+  reads like a clause (for example `review NOT NULL DEFAULT state`) instead of being refused as an
+  unsupported semantic change; the G02 backfill step annotations stay on the real ADD COLUMN /
+  SET NOT NULL / CHECK / SET DEFAULT steps when appended column names embed clause text; and G11
+  policy `meaningDigest` values no longer split `USING` / `WITH CHECK` inside quoted column names or
+  double-quoted group-role names rendered inside E-string literals. Digests of ordinary compiled
+  policies are unchanged.
+
 - Optional SQL containment (`check_sql_containment`, `umf-sql-check`) refuses qualified column
   references: only unqualified column names and `*` pass the column-reference rule, and qualified
   forms refuse with `SQL_COLUMN_REFERENCE`, including three-part references naming a table outside
