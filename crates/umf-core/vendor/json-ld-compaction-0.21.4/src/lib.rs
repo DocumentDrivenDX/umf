@@ -29,6 +29,21 @@ use node::*;
 use property::*;
 use value::*;
 
+/// Reserved index prefix for the framing adapter's synthetic untyped null values.
+/// Expansion discards untyped nulls. JSON literals, including JSON null, are distinct.
+pub const FRAME_NULL_INDEX_PREFIX: &str = "\0umf-frame-null:";
+
+fn frame_null_marker<I, B>(value: &Indexed<impl Any<I, B>>) -> Option<&str> {
+	if matches!(
+		value.inner().as_ref(),
+		json_ld_core::object::Ref::Value(Value::Literal(json_ld_core::object::Literal::Null, None))
+	) {
+		value.index()?.strip_prefix(FRAME_NULL_INDEX_PREFIX)
+	} else {
+		None
+	}
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
 	#[error("IRI confused with prefix")]
