@@ -111,9 +111,9 @@ fn portable_blocked(error: &EngineError, ctx: &mut Context<'_>) -> Result<Value,
 fn raw_source_preflight(
     bundle: &Value,
     prefix: &str,
+    check_default_literals: bool,
     ctx: &mut Context<'_>,
 ) -> Result<(), EngineError> {
-    const MAX_RETAINED_SOURCE_BYTES: usize = 1_048_576;
     let refuse = |path: String, message: &str| -> EngineError {
         EngineError::new(
             "TABLE_DEPLOYMENT_UNSUPPORTED",
@@ -144,17 +144,6 @@ fn raw_source_preflight(
         return Err(refuse(
             format!("{prefix}/source/format"),
             "Versioned migration preflight requires exact JSON retained sources",
-        ));
-    }
-    if retained
-        .to_utf8()
-        .map(|value| value.len())
-        .unwrap_or(usize::MAX)
-        > MAX_RETAINED_SOURCE_BYTES
-    {
-        return Err(refuse(
-            format!("{prefix}/source/utf8"),
-            "Retained source literal exceeds the bounded migration preflight size",
         ));
     }
     let document = match umf_core::serialization::read_json_value(retained.units(), Format::Json, ctx) {
@@ -195,10 +184,11 @@ fn raw_source_preflight(
         };
         for (element_index, element) in elements.iter().enumerate() {
             if let Some(default) = get(element, "default") {
-                preflight_logical_default(
-                    default,
-                    &format!("{prefix}/source/modules/{index}/elements/{element_index}/default"),
-                )?;
+                let path = format!("{prefix}/source/modules/{index}/elements/{element_index}/default");
+                preflight_logical_default(default, &path)?;
+                if check_default_literals {
+                    preflight_default_literal(default, &path, ctx)?;
+                }
             }
         }
         let tables = match get(
@@ -217,12 +207,13 @@ fn raw_source_preflight(
             };
             for (column_index, column) in columns.iter().enumerate() {
                 if let Some(default) = get(column, "default") {
-                    preflight_native_default(
-                        default,
-                        &format!(
-                            "{prefix}/source/modules/{index}/extensions/umf.tables/tables/{table_index}/columns/{column_index}/default"
-                        ),
-                    )?;
+                    let path = format!(
+                        "{prefix}/source/modules/{index}/extensions/umf.tables/tables/{table_index}/columns/{column_index}/default"
+                    );
+                    preflight_native_default(default, &path)?;
+                    if check_default_literals {
+                        preflight_default_literal(default, &path, ctx)?;
+                    }
                 }
             }
         }
@@ -243,6 +234,52 @@ fn raw_source_preflight(
             "Expected a nonempty PostgreSQL identifier of at most 63 UTF-8 bytes",
         )),
     }
+}
+
+fn preflight_default_literal(
+    default: &Value,
+    path: &str,
+    ctx: &mut Context<'_>,
+) -> Result<(), EngineError> {
+    fn count(
+        value: &Value,
+        remaining: &mut usize,
+        path: &str,
+        ctx: &mut Context<'_>,
+    ) -> Result<(), EngineError> {
+        charge(ctx, 1, path)?;
+        match value {
+            Value::String(text) => {
+                charge(ctx, text.len(), path)?;
+                for scalar in char::decode_utf16(text.units().iter().copied()) {
+                    let scalar = scalar.ok().filter(|scalar| *scalar != '\0').ok_or_else(|| {
+                        error("TABLE_DEPLOYMENT_UNSUPPORTED", path, "Default literal contains NUL or an unpaired UTF-16 surrogate")
+                    })?;
+                    *remaining = remaining.checked_sub(scalar.len_utf8()).ok_or_else(|| {
+                        error("TABLE_DEPLOYMENT_UNSUPPORTED", path, "Decoded default literal exceeds 1 MiB UTF-8")
+                    })?;
+                }
+            }
+            Value::Object(members) => {
+                for (_, value) in members {
+                    count(value, remaining, path, ctx)?;
+                }
+            }
+            Value::Array(values) => {
+                for value in values {
+                    count(value, remaining, path, ctx)?;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    if let Some(value) = get(default, "value") {
+        let mut remaining = 1_048_576;
+        count(value, &mut remaining, path, ctx)?;
+    }
+    Ok(())
 }
 
 fn preflight_logical_default(default: &Value, path: &str) -> Result<(), EngineError> {
@@ -2433,36 +2470,6 @@ impl CodegenEngine<'_> {
         Ok(array(discover_verified(&previous, &next, false, ctx)?))
     }
 
-    /// Selected discovery admission: a bundle whose self-consistent
-    /// `sourceDigest` claims its retained text is reverified exactly, so a
-    /// self-consistently rehashed edit refuses. A stale digest means the
-    /// retained physical expectations predate the text edit; discovery only
-    /// identifies review candidates, so the retained catalogs still contribute.
-    fn discovery_bundle_admitted(
-        &self,
-        bundle: &Value,
-        ctx: &mut Context<'_>,
-    ) -> Result<Value, EngineError> {
-        let consistent = match (
-            get(bundle, "sourceDigest").and_then(text),
-            get(bundle, "source").and_then(|source| get(source, "utf8")),
-        ) {
-            (Some(stored), Some(Value::String(units))) => {
-                match crate::canonical::sha256_source_text(units, ctx) {
-                    Ok(digest) => hex(&digest) == stored,
-                    Err(error) if error.is_control_failure() => return Err(error),
-                    Err(_) => false,
-                }
-            }
-            _ => false,
-        };
-        if consistent {
-            self.verify_table_deployment(bundle, ctx)
-        } else {
-            Ok(bundle.clone())
-        }
-    }
-
     /// Versioned selector entry point. A newer profile is never interpreted
     /// by the older unselected discovery path.
     pub fn discover_table_migration_changes_selected(
@@ -2473,19 +2480,7 @@ impl CodegenEngine<'_> {
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
         let Some(selector) = selector else {
-            // Unselected discovery stays historical: a bundle that fails strict
-            // recompilation still contributes its retained catalogs.
-            let previous = match self.verify_table_deployment(previous, ctx) {
-                Ok(value) => value,
-                Err(error) if error.is_control_failure() => return Err(error),
-                Err(_) => previous.clone(),
-            };
-            let next = match self.verify_table_deployment(next, ctx) {
-                Ok(value) => value,
-                Err(error) if error.is_control_failure() => return Err(error),
-                Err(_) => next.clone(),
-            };
-            return Ok(array(discover_verified(&previous, &next, false, ctx)?));
+            return self.discover_table_migration_changes(previous, next, ctx);
         };
         let profile = get(selector, "version").and_then(text).ok_or_else(|| {
             error(
@@ -2532,8 +2527,8 @@ impl CodegenEngine<'_> {
                 ));
             }
         }
-        let previous = self.discovery_bundle_admitted(previous, ctx)?;
-        let next = self.discovery_bundle_admitted(next, ctx)?;
+        let previous = self.verify_table_deployment(previous, ctx)?;
+        let next = self.verify_table_deployment(next, ctx)?;
         let mut changes = discover_verified(
             &previous,
             &next,
@@ -2725,7 +2720,12 @@ impl CodegenEngine<'_> {
                 break;
             }
             if let Some(Value::Object(_)) = bundle {
-                if let Err(error) = raw_source_preflight(bundle.unwrap(), prefix, ctx) {
+                if let Err(error) = raw_source_preflight(
+                    bundle.unwrap(),
+                    prefix,
+                    options_version == "umf.table-migration-options/0.5",
+                    ctx,
+                ) {
                     if error.is_control_failure() {
                         return Err(error);
                     }

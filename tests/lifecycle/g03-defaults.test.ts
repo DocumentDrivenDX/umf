@@ -2,6 +2,7 @@
 import {expect,test} from 'bun:test';
 import {compileTableDeployment,compileTableMigration,discoverTableMigrationChanges,verifyTableMigration} from '../../src/index-node-v4';
 import type {TableDeploymentBundle} from '../../src/index-v4-default';
+import {writeDocument} from '../../src/model/document';
 import {createValidator} from '../../src/validation/schema';
 import deploymentSchema from '../../spec/extensions/tables/deployment.schema.json';
 import tablesSchema from '../../spec/extensions/tables/schema.json';
@@ -19,7 +20,8 @@ const source=(defaultValue?:unknown,immutable=false,nullable=false)=>{
  if(immutable){column.immutable=true;table.policy.person.update={kind:'deny'};}
  return doc;
 };
-function bundle(doc:any):TableDeploymentBundle{const result=compileTableDeployment({text:JSON.stringify(doc),configuration});if(result.status!=='compiled')throw Error(JSON.stringify(result));return result.bundle;}
+function bundleText(text:string,format:'json'|'yaml'='json'):TableDeploymentBundle{const result=compileTableDeployment({text,format,configuration});if(result.status!=='compiled')throw Error(JSON.stringify(result));return result.bundle;}
+function bundle(doc:any):TableDeploymentBundle{return bundleText(JSON.stringify(doc));}
 function transition(before:unknown,after:unknown,immutable=false){
  const nullable=(before as any)?.kind==='literal'&&(before as any).value===null||(after as any)?.kind==='literal'&&(after as any).value===null;
  const previous=bundle(source(before,immutable,nullable)),next=bundle(source(after,immutable,nullable));
@@ -107,8 +109,8 @@ test('G03 discovery selector is exact and legacy discovery stays unchanged',()=>
 
 test('G03 opt-in discovery refuses non-JSON sources while unselected legacy YAML behavior remains unchanged',()=>{
  const {previous,next}=transition(undefined,literal('new'));
- const yamlPrevious={...previous,source:{...previous.source,format:'yaml' as const}};
- const yamlNext={...next,source:{...next.source,format:'yaml' as const}};
+ const yamlPrevious=bundleText(writeDocument(source(),'yaml'),'yaml');
+ const yamlNext=bundleText(writeDocument(source(literal('new')),'yaml'),'yaml');
  expect(()=>discoverTableMigrationChanges(yamlPrevious,next)).not.toThrow();
  expect(discoverTableMigrationChanges(yamlPrevious,next)).toEqual([]);
  expect(()=>discoverTableMigrationChanges(yamlPrevious,next,{version:'umf.table-migration-discovery/0.999'} as any)).toThrow('Unknown table-migration discovery selector');
@@ -118,11 +120,24 @@ test('G03 opt-in discovery refuses non-JSON sources while unselected legacy YAML
  }
 });
 
+test('G03 refuses bundles with stale or missing source digests in both discovery paths',()=>{
+ const {previous,next}=transition(undefined,literal('new'));
+ const stale={...next,source:{...next.source,utf8:next.source.utf8+'\n'}};
+ const {sourceDigest:_digest,...missing}=next;
+ for(const invalid of [stale,missing as TableDeploymentBundle]){
+  for(const [before,after] of [[previous,invalid],[invalid,next]] as const){
+   for(const selector of [undefined,{version:'umf.table-migration-discovery/0.2'} as const]){
+    expect(()=>discoverTableMigrationChanges(before,after,selector)).toThrow('Deployment differs from exact source recompilation');
+   }
+  }
+ }
+});
+
 test('G03 keeps logical-only default changes out of its selector and refuses unrelated source effects',()=>{
- const previous=bundle(source()),logicalOnly=source() as any;
+ const previous=bundle(source()),logicalOnly=source(literal('new'));
+ const nativeOnly=bundle(logicalOnly);
  logicalOnly.modules[0]!.elements.find((item:any)=>item.id==='owner')!.default={on:'missing',value:{string:'new'}};
- const logicalNext={...previous,source:{...previous.source,utf8:JSON.stringify(logicalOnly)}} as TableDeploymentBundle;
- expect(discoverTableMigrationChanges(previous,logicalNext,{version:'umf.table-migration-discovery/0.2'}).some(item=>item.kind==='change-default')).toBe(false);
+ expect(discoverTableMigrationChanges(nativeOnly,bundle(logicalOnly),{version:'umf.table-migration-discovery/0.2'}).some(item=>item.kind==='change-default')).toBe(false);
  const {next,options}=transition(undefined,literal('new')),unrelated=JSON.parse(next.source.utf8);
  unrelated.modules[0]!.extensions['umf.tables'].tables[0]!.columns[0]!.name='changed_id';
  const changed=bundle(unrelated),result=compileTableMigration({id:'g03-related-001',predecessor:{id:'g03-related-000',digest:'e'.repeat(64)},previous,next:changed,options});
@@ -294,12 +309,23 @@ test('G03 preflight preserves the predecessor-specific YAML refusal path',()=>{
 });
 
 test('G03 preflight refuses an oversized predecessor literal even when the new source drops it',()=>{
- const next=bundle(source()),sourceDoc=source(literal('x'.repeat(1_048_577)));
+ const next=bundle(source()),sourceDoc=source(literal('😀'.repeat(262_145)));
  const previous={source:{format:'json',utf8:JSON.stringify(sourceDoc)},configuration} as any;
  const options={version:'umf.table-migration-options/0.5' as const,backfills:[],concurrentIndexes:[],validations:[],reviewedChanges:[{id:'review-g03',kind:'change-default' as const,path:'/modules/0/extensions/umf.tables/tables/0/columns/1/default',oldDigest:'a'.repeat(64),newDigest:'b'.repeat(64)}]};
  const result=compileTableMigration({id:'g03-default-004',predecessor:{id:'g03-default-003',digest:'c'.repeat(64)},previous,next,options});
  expect(result.status).toBe('blocked');
  expect(result.status==='blocked'&&result.diagnostics[0]?.path).toContain('/previous/source/');
+ expect(result.status==='blocked'&&result.diagnostics[0]?.message).toContain('Decoded default literal exceeds 1 MiB UTF-8');
+});
+
+test('G03 migrates a deployable source over 1 MiB with small decoded literals',()=>{
+ const previous=bundleText(JSON.stringify(source())+' '.repeat(1_100_000));
+ const {next,options}=transition(undefined,literal('new'));
+ const result=compileTableMigration({id:'g03-large-source',predecessor:{id:'g03-large-source-base',digest:'c'.repeat(64)},previous,next,options});
+ expect(result.status).toBe('compiled');
+ if(result.status!=='compiled')throw Error(JSON.stringify(result.diagnostics));
+ expect(result.plan.steps).toHaveLength(1);
+ expect(result.plan.steps[0]?.operation).toBe('set-default');
 });
 
 test('G03 reports logical-default errors at the actual module element pointer',()=>{

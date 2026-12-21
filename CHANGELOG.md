@@ -144,10 +144,11 @@ Earlier detail is in git history and on the GitHub Releases page.
   behavior altered.
 - Table lifecycle source admission (CONTRACT-081) keeps phase-specific retained-source checks inside the phased
   JSON profiles: options 0.4/0.5/0.6 plans run a bounded preflight that refuses malformed retained sources with
-  located `TABLE_DEPLOYMENT_UNSUPPORTED` diagnostics before any plan effect is produced, while historical
-  unselected discovery and options 0.2/0.3 plans retain their exact YAML-inclusive behavior. Selected discovery
+  located `TABLE_DEPLOYMENT_UNSUPPORTED` diagnostics before any plan effect is produced. G03 applies its
+  1 MiB limit to each decoded default literal, so larger retained documents can migrate. Unselected discovery
+  and options 0.2/0.3 plans continue to accept valid YAML deployments. Selected discovery
   rejects non-JSON retained sources at each side's `/source/format`, refuses unknown discovery selectors at
-  `/selector`, and recomputes marker context from bundles whose stored digest is self-consistent. G11
+  `/selector`. Both discovery paths require exact source recompilation of both bundles before reporting candidates. G11
   Field-replacement admission additionally requires the complete authored `seedSets` array to remain unchanged
   and compares authored CHECK declarations rather than rendered constraint SQL, so distinct CHECK expressions
   emit ordered `dependency-drop`/`dependency-add` steps around their exact Field carriers. The Node default
