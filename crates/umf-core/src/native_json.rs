@@ -205,6 +205,22 @@ impl NativeJsonTree {
         })
     }
 
+    /// Return an isolated structural copy withheld of unknown tagged
+    /// representation fields. Validation paths use this copy so pinned object
+    /// rules still reject structurally invalid candidates; every export and
+    /// render path continues to refuse trees retaining those fields.
+    pub(crate) fn clone_without_representation_extras(
+        &self,
+        ctx: &mut Context<'_>,
+    ) -> Result<Self, EngineError> {
+        let mut values = 0usize;
+        let root = clone_node(&self.root, &mut Vec::new(), 0, &mut values, ctx)?;
+        Ok(Self {
+            root,
+            representation_extras: Vec::new(),
+        })
+    }
+
     /// Render compact JSON after checking the complete tree and measuring the
     /// output before allocating its buffer.
     pub fn render_compact(&self, ctx: &mut Context<'_>) -> Result<Utf16, EngineError> {

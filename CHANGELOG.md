@@ -27,6 +27,17 @@ Earlier detail is in git history and on the GitHub Releases page.
   pins to `true`, so a returned candidate can carry error diagnostics. The frozen wire-case fixture hash is re-pinned
   for the regenerated proposals. `tests/avro/candidate-edit.test.ts` passes and leaves the quarantine list.
 
+- OpenAPI inspection (`CONTRACT-011`, US-011 AC2) of a document retaining unknown tagged representation fields no longer
+  throws `Unknown tagged representation fields prevent native rendering` from the strict native renderer before object
+  validation. Inspection now runs the pinned object and embedded-schema checks on a copy withheld of those fields, so
+  structurally invalid candidates still refuse with `OPENAPI_OBJECT_SCHEMA` diagnostics while valid ones disclose the
+  withheld content through `OPENAPI_REPRESENTATION`; native export still refuses documents that would discard
+  representation content.
+- The OpenAPI resolver refusal assertions in `tests/openapi/dynamic.test.ts` and `tests/openapi/references.test.ts` are
+  reworded to the exact boundary messages emitted for the same negative conditions; fragment-bearing evaluation scopes,
+  unindexed scopes and wrong-role reference targets are all still refused, and the wrong-role assertion now isolates the
+  role mismatch with a parameter-valid target.
+
 - Parquet-to-Avro projection (`CONTRACT-035`) now locates Arrow refinement issues at the file metadata entry
   that carries the embedded Arrow declaration (`/key_value_metadata/<index>/value`), keeping the decoded field
   path in the issue detail instead of using it as the main issue location. Map lowering applies the inspected
