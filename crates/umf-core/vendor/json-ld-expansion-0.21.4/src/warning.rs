@@ -8,6 +8,7 @@ use std::fmt;
 pub enum Warning<B> {
 	MalformedIri(String),
 	EmptyTerm,
+	DroppedIdOnlyNode(String),
 	BlankNodeIdProperty(B),
 	MalformedLanguageTag(String, InvalidLangTag<String>),
 }
@@ -23,6 +24,7 @@ impl<B: fmt::Display> fmt::Display for Warning<B> {
 		match self {
 			Self::MalformedIri(s) => write!(f, "malformed IRI `{s}`"),
 			Self::EmptyTerm => write!(f, "empty term"),
+			Self::DroppedIdOnlyNode(id) => write!(f, "Dropped free-floating ID-only node `{id}` during expansion"),
 			Self::BlankNodeIdProperty(b) => {
 				write!(f, "blank node identifier `{b}` used as property")
 			}
@@ -36,6 +38,7 @@ impl<B, N: BlankIdVocabulary<BlankId = B>> DisplayWithContext<N> for Warning<B> 
 		match self {
 			Self::MalformedIri(s) => write!(f, "malformed IRI `{s}`"),
 			Self::EmptyTerm => write!(f, "empty term"),
+			Self::DroppedIdOnlyNode(id) => write!(f, "Dropped free-floating ID-only node `{id}` during expansion"),
 			Self::BlankNodeIdProperty(b) => {
 				write!(
 					f,

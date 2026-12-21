@@ -10,15 +10,26 @@ Earlier detail is in git history and on the GitHub Releases page.
   value equals its `numeric(p,s)` cast. Inserts that would round at the declared scale are refused
   (CONTRACT-081). Catalog `typeMod` for those columns is `-1`. `information_schema` reports null
   `numeric_precision` and `numeric_scale`; declared precision remains in the CHECK. Numeric precision
-  widening keeps the unconstrained column type and replaces the domain CHECK. Generated `timestamp` and `timestamptz` columns with
-  declared precision below 6 use the unconstrained type and a CHECK against `timestamp(p)` or
-  `timestamptz(p)`. Catalog `typeMod` is `-1`. Precision 6 and omitted precision keep microsecond
-  storage; PostgreSQL rounds a finer fraction before CHECK. PostgreSQL `bool` still accepts text
-  tokens such as `'1'` and `'yes'` because the input cast runs before constraints. D1 STRICT INTEGER
-  boolean columns still convert `1.0` and text `'1'`/`'0'` to `0`/`1` before CHECK. SQL Server `bit`
-  projection reports a residual because bit assignment stores any nonzero value as `1`, and a CHECK
-  cannot see the original value. CONTRACT-068 remains the Python carrier rule that only a boolean is
-  a boolean.
+  widening keeps the unconstrained column type and replaces the domain CHECK. Generated
+  `timestamptz` columns with declared precision below 6 use the unconstrained type, a CHECK against
+  `timestamptz(p)` and, for transaction-timestamp defaults, `CURRENT_TIMESTAMP(p)`. Precision 6 and
+  omitted precision keep microsecond storage; PostgreSQL rounds a finer fraction before CHECK.
+  PostgreSQL `bool` still accepts text tokens such as `'1'` and `'yes'` because the input cast runs
+  before constraints. D1 STRICT INTEGER boolean columns still convert `1.0` and text `'1'`/`'0'` to
+  `0`/`1` before CHECK. SQL Server `bit` projection reports a residual because bit assignment stores
+  any nonzero value as `1`, and a CHECK cannot see the original value. CONTRACT-068 remains the
+  Python carrier rule that only a boolean is a boolean.
+  Deployment bundles compiled with the earlier column types still verify. Migrate them from the same
+  source with reviewed `change-column-type` (`pg-cast-v1`) and `replace-check` markers before other
+  changes to those columns.
+
+- JSON-LD flatten (CONTRACT-026, US-026 AC8) accepts full target context documents and keeps the
+  compacted graph array. It issues local `_:bN` labels consistently, retains unique types across
+  merged descriptions, and deduplicates equal numeric and JSON values without changing list order.
+  Omitted ID-only declarations are reported and block the candidate under `lossPolicy: "reject"`.
+  The regular Bun suite compares live exports with the pinned W3C expectations and checks the stored
+  independent PyLD results separately. It also covers the authored cases and verifies byte-identical
+  JSON and YAML round trips for each live export.
 
 - JSON-LD framing now compacts absent-property null defaults using the effective context, including
   property and type scopes. Defaults under index and type mappings can use a compatible alias,

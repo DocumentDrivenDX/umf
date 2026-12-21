@@ -48,6 +48,20 @@ test('G04 .7 emits typed empty-SQL conversion phases and recompiles retained and
  }
 });
 
+test('G04 numeric-rescale selects a precision change between unconstrained numeric columns',()=>{
+ const compile=(scale:number)=>{
+  const document=structuredClone(fixture) as any,module=document.modules[0],record=module.elements.find((element:any)=>element.id==='Note');
+  module.elements.splice(module.elements.indexOf(record),0,{id:'rank',kind:'field',scalarType:'decimal',cardinality:'one',nullability:'absent-allowed',facets:{precision:8,scale},extensions:{}});
+  record.members.push(field);module.extensions['umf.tables'].tables[0].columns.push({field,name:'rank',nativeType:{kind:'numeric',precision:8,scale}});
+  const result=compileTableDeployment({text:JSON.stringify(document),configuration});if(result.status!=='compiled')throw new Error(JSON.stringify(result));return result.bundle;
+ };
+ const previous=compile(4),next=compile(2),intent={...selection,recipe:{...selection.recipe,kind:'numeric-rescale' as const,parameters:{rounding:'half-even' as const}},recovery:{mode:'retained-originals' as const,policy:{id:'archive-primary',revision:'v1'}}};
+ const discovered=discoverTableMigrationChanges(previous,next,{version:'umf.table-migration-discovery/0.4',conversionIntents:[intent]}) as any[];
+ const result=compileTableMigration({id:'g04-rescale',predecessor:{id:'g04-installed-000',digest:'a'.repeat(64)},previous,next,options:{version:'umf.table-migration-options/0.7',backfills:[],concurrentIndexes:[],validations:[],reviewedChanges:discovered.map(({oldValue:_old,newValue:_new,oldPath:_oldPath,newPath:_newPath,...marker})=>marker),conversions:[intent]}});
+ if(result.status!=='compiled')throw new Error(JSON.stringify(result));
+ expect(verifyTableMigration(result.plan)).toEqual(result.plan);
+});
+
 test('G04 discovery strips only irreversible marker references and binds complete source meaning',()=>{
  const input=request('irreversible'),candidates=discoverTableMigrationChanges(input.request.previous!,input.request.next,input.cycleFree) as any[];
  expect(()=>discoverTableMigrationChanges(input.request.previous!,input.request.next,{version:'umf.table-migration-discovery/0.4',conversionIntents:[]})).toThrow();

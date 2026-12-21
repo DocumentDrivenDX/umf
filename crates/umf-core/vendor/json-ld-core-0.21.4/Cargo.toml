@@ -101,6 +101,9 @@ version = "0.4.17"
 [dependencies.mime]
 version = "0.3"
 
+[dependencies.num-bigint]
+version = "0.4.8"
+
 [dependencies.once_cell]
 version = "^1.4"
 

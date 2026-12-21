@@ -6,7 +6,7 @@ use rdf_types::{
 	vocabulary::{BlankIdVocabulary, IriVocabulary},
 	Generator, Vocabulary,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
 /// Conflicting indexes error.
@@ -67,6 +67,21 @@ impl<T: Eq + Hash, B: Eq + Hash> NodeMap<T, B> {
 			Some(id) => self.graphs.get_mut(id),
 			None => Some(&mut self.default_graph),
 		}
+	}
+
+	/// Explicit ID-only declarations that will be omitted from the flattened document.
+	pub fn dropped_declarations(&self) -> impl Iterator<Item = &Id<T, B>> {
+		self.iter().flat_map(move |(name, graph)| {
+			graph.id_only_declarations.iter().filter(move |id| {
+				let node = &graph.nodes[*id];
+				node.index().is_none()
+					&& if name.is_some() {
+						node.types.is_none() && node.properties().is_empty()
+					} else {
+						node.is_empty() && !self.graphs.contains_key(*id)
+					}
+			})
+		})
 	}
 
 	pub fn declare_graph(&mut self, id: Id<T, B>) {
@@ -150,12 +165,14 @@ impl<T, B> IntoIterator for NodeMap<T, B> {
 #[educe(Default)]
 pub struct NodeMapGraph<T, B> {
 	nodes: HashMap<Id<T, B>, IndexedNode<T, B>>,
+	id_only_declarations: HashSet<Id<T, B>>,
 }
 
 impl<T, B> NodeMapGraph<T, B> {
 	pub fn new() -> Self {
 		Self {
 			nodes: HashMap::new(),
+			id_only_declarations: HashSet::new(),
 		}
 	}
 }
@@ -374,12 +391,13 @@ where
 			.declare_node(id.clone(), index)?;
 
 		if let Some(entry) = node.types.as_deref() {
-			flat_node.types = Some(
-				entry
-					.iter()
-					.map(|ty| env.assign_node_id(Some(ty)))
-					.collect(),
-			);
+			let types = flat_node.types_mut_or_default();
+			for ty in entry {
+				let ty = env.assign_node_id(Some(ty));
+				if !types.contains(&ty) {
+					types.push(ty);
+				}
+			}
 		}
 	}
 
@@ -405,11 +423,17 @@ where
 
 	if let Some(included_entry) = node.included_entry() {
 		for inode in included_entry {
-			extend_node_map_from_node(env, node_map, inode.inner(), inode.index(), active_graph)?;
+			let declaration =
+				extend_node_map_from_node(env, node_map, inode.inner(), inode.index(), active_graph)?;
+			if inode.id.is_some() && inode.index().is_none() && inode.is_empty() {
+				node_map.graph_mut(active_graph).unwrap().id_only_declarations
+					.insert(declaration.id.clone().unwrap());
+			}
 		}
 	}
 
 	for (property, objects) in node.properties() {
+		let property = env.assign_node_id(Some(property));
 		let mut flat_objects = Vec::new();
 		for object in objects {
 			let flat_object = extend_node_map(env, node_map, object, active_graph)?;
@@ -421,11 +445,12 @@ where
 			.get_mut(&id)
 			.unwrap()
 			.properties_mut()
-			.insert_all_unique(property.clone(), flat_objects)
+			.insert_all_unique_by(property, flat_objects, super::value::equivalent)
 	}
 
 	if let Some(reverse_properties) = node.reverse_properties_entry() {
 		for (property, nodes) in reverse_properties.iter() {
+			let property = env.assign_node_id(Some(property));
 			for subject in nodes {
 				let flat_subject = extend_node_map_from_node(
 					env,

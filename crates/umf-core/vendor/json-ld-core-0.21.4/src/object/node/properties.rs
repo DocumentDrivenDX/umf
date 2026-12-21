@@ -141,9 +141,18 @@ impl<T: Eq + Hash, B: Eq + Hash> Properties<T, B> {
 		prop: Id<T, B>,
 		values: Objects,
 	) {
+		self.insert_all_unique_by(prop, values, IndexedObject::equivalent);
+	}
+
+	pub(crate) fn insert_all_unique_by<Objects: IntoIterator<Item = IndexedObject<T, B>>>(
+		&mut self,
+		prop: Id<T, B>,
+		values: Objects,
+		equivalent: impl Fn(&IndexedObject<T, B>, &IndexedObject<T, B>) -> bool,
+	) {
 		if let Some(node_values) = self.0.get_mut(&prop) {
 			for value in values {
-				if node_values.iter().all(|v| !v.equivalent(&value)) {
+				if node_values.iter().all(|v| !equivalent(v, &value)) {
 					node_values.insert(value)
 				}
 			}
@@ -152,7 +161,7 @@ impl<T: Eq + Hash, B: Eq + Hash> Properties<T, B> {
 			let mut node_values: PropertyObjects<T, B> =
 				Multiset::with_capacity(values.size_hint().0);
 			for value in values {
-				if node_values.iter().all(|v| !v.equivalent(&value)) {
+				if node_values.iter().all(|v| !equivalent(v, &value)) {
 					node_values.insert(value)
 				}
 			}

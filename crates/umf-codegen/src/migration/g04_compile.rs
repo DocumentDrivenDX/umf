@@ -561,6 +561,8 @@ pub(super) fn compile(
             Some("change-column-type") => type_candidates.push(candidate),
             Some("conversion-effects") => effect_candidates.push(candidate),
             Some("change-operation-context") => {}
+            // validate_source_delta admits only the selected Fields' domain CHECKs.
+            Some("replace-check") => {}
             _ => {
                 return Err(fail(
                     "/next/source",

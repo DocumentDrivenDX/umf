@@ -208,14 +208,21 @@ Native numeric/date/instant arrays also exclude nonfinite or out-of-profile valu
 the native default of six digits. Stored literals that would round at the declared
 precision are refused. Unix milliseconds require an explicit conversion to the
 instant domain; no bigint timestamp variant is inferred.
-PostgreSQL assignment to `numeric(p,s)` or to `timestamp(p)` / `timestamptz(p)`
-with `p` below 6 rounds before CHECK, so generated columns use unconstrained
-`numeric`, `timestamp` or `timestamptz` and a CHECK that the stored value equals
-the declared cast. Catalog `typeMod` for those columns is `-1`. Declared
-timestamp precision 6 matches native microsecond storage; finer input still
-rounds before CHECK. PostgreSQL `bool` input accepts text tokens such as `'1'`
-and `'yes'` before constraints run; the generated schema cannot refuse those
-carriers.
+PostgreSQL assignment to `numeric(p,s)` or `timestamptz(p)` rounds before CHECK.
+Generated `numeric` columns, and `timestamptz` columns with `p` below 6, therefore
+use the unconstrained type, a CHECK that the stored value equals the declared cast,
+and catalog `typeMod` `-1`; arrays of these follow the same rule. A
+`currentTimestamp` default on such a column is `CURRENT_TIMESTAMP(p)`. A writer
+that supplies its own finer instant, including an unqualified `now()`, is refused.
+This applies to `timestamptz` only; timezone-free `timestamp` mappings stay
+unqualified. Carrier limits: precision 6 or omitted still rounds input finer than
+a microsecond before CHECK, and PostgreSQL `bool` accepts text tokens such as
+`'1'` and `'yes'` before constraints run.
+
+Bundles compiled with the earlier `numeric(p,s)` and `timestamptz(p)` columns still
+verify. Discovery between such a bundle and a recompilation of the same source
+yields `change-column-type` (`pg-cast-v1`) and `replace-check` markers for an
+options 0.2 plan. Apply that plan before other changes to those columns.
 A `jsonb` default is a core `{json:...}` literal rendered as `'...'::jsonb`.
 Typed expressions cannot compare `json` values; `isNull` remains available.
 
@@ -1431,7 +1438,7 @@ the binding only to trusted code. The target has no batch identity and no delega
 
 | Part | Supported |
 | --- | --- |
-| Fields | Required string (`TEXT`), Boolean (`INTEGER` 0/1), Decimal(8,2) (`INTEGER` cents, range checked). SQLite STRICT converts boolean `1.0` and text `'1'`/`'0'` to integers before CHECK, so those carriers are stored as `0`/`1`. |
+| Fields | Required string (`TEXT`), Boolean (`INTEGER` 0/1), Decimal(8,2) (`INTEGER` cents, range checked). SQLite STRICT converts boolean `1.0` and text `'1'`/`'0'` to integers before CHECK, so those carriers are stored as `0`/`1`. An `ANY` column with a `typeof` CHECK would refuse them, but is not emitted: it changes the guarded DDL and needs a table rebuild in every installed database. |
 | Keys | One primary Key of one string Field |
 | Policy | `native-rls` with one owner Field for every person operation, batch select only |
 | Relationships | Required forward foreign key, `restrict` on delete; a join needs the same owner on both sides |
@@ -3902,6 +3909,9 @@ Source inputs resolve against the original before source/column, never a target
 Field that happens to have the same name. Bind the original source format, full
 byte digest and field pointer plus exact native source domain in the derived
 plan. Complete original bytes remain available for replay and unknown content.
+
+A numeric precision or scale change also replaces the converted Field's generated
+domain CHECK; discovery lists it as `replace-check`.
 
 First mode changes logical/native type only. Nullability changes, old-only copies,
 arbitrary edits and fills require separately selected composition; they do not

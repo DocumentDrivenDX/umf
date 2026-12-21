@@ -24,6 +24,11 @@ crates.io. Original manifests and license files are retained.
     `canonical_double` form, which umf-core also calls directly;
   - i18n datatype IRIs use lower-case language tags, and `#_ltr` / `#_rtl`
     when there is no language.
+  - flattening remaps blank-node property identifiers through the same issuer
+    used for subjects, types and references, retains type-only members of
+    named graphs, and tracks omitted ID-only declarations from `@included`.
+    Unordered property values use exact signed decimal and JSON literal
+    equality while retaining the first lexical representation.
 - `json-ld-context-processing` 0.21.4 applies JSON-LD 1.0 rules in 1.0
   processing mode where upstream applies 1.1 rules (prefix flags,
   `@direction`, `@vocab` values, recursive remote contexts), keeps
@@ -31,11 +36,12 @@ crates.io. Original manifests and license files are retained.
   on a reverse property only with an index container.
 - `json-ld-expansion` 0.21.4 expands keys ahead of an object's local context
   only when a previous context exists, records an `@id` that expands to null,
-  and reports lists of lists in JSON-LD 1.0 mode
-  (only when a list really holds a list).
+  reports lists of lists in JSON-LD 1.0 mode when a list really holds a list,
+  and emits an event for the omission of a free-floating ID-only node.
 - `json-ld-compaction` 0.21.4 picks the shortest compact IRI (then the
   lexically least), expands a custom index's compact prefix before choosing
-  the container key, and honours `compactArrays: false` in index containers.
+  the container key, honours `compactArrays: false` in index containers,
+  and keeps the outer graph array when compacting flattened documents.
   Framing's synthetic nulls use primitive term selection in the effective
   context and use `@none` for container maps on fallback keys.
 - `oxttl` 0.2.5: see `oxttl/PROVENANCE.md`. In UMF's blank-label mode the
