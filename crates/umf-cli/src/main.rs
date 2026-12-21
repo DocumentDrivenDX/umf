@@ -13,6 +13,11 @@ use umf_core::serialization::Format;
 use umf_core::{Context, Utf16, Value};
 
 const MAX_REFERENCE_REQUEST_BYTES: usize = 32 * 1024 * 1024;
+// Whole-input transport cap for the metamodel CLI stdin and --input sources.
+const MAX_METAMODEL_TRANSPORT_BYTES: usize = 32 * 1024 * 1024;
+// `umf core` admits a batch of request lines in one stream, so its cap applies
+// per request line rather than to the whole stream.
+const MAX_CORE_REQUEST_LINE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_ICEBERG_REQUEST_BYTES: usize = 32 * 1024 * 1024;
 #[cfg(feature = "embedded-adapters")]
 const MAX_ARROW_SCHEMA_REQUEST_BYTES: usize = 32 * 1024 * 1024;
@@ -104,9 +109,21 @@ fn main() {
             );
             return;
         }
-        let input = match read_stdin()
-            .and_then(|bytes| String::from_utf8(bytes).map_err(|error| error.to_string()))
-        {
+        let input = match read_core_request() {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                println!(
+                    "{}",
+                    umf_core_wire::error_envelope(umf_core::EngineError::new(
+                        "RESOURCE_LIMIT",
+                        Utf16::default(),
+                        error
+                    ))
+                );
+                return;
+            }
+        };
+        let input = match String::from_utf8(input) {
             Ok(input) => input,
             Err(error) => {
                 println!(
@@ -114,7 +131,7 @@ fn main() {
                     umf_core_wire::error_envelope(umf_core::EngineError::new(
                         "SOURCE_ENCODING",
                         Utf16::default(),
-                        error
+                        error.to_string()
                     ))
                 );
                 return;
@@ -816,14 +833,20 @@ fn run(args: Vec<String>) -> Result<(), String> {
     match operation {
         "parse" => {
             let source_units = if flags.contains_key("stdin-wire") {
-                let wire = String::from_utf8(read_stdin()?)
-                    .map_err(|_| "wire input is not valid UTF-8".to_owned())?;
+                let wire = String::from_utf8(read_limited(
+                    io::stdin(),
+                    MAX_METAMODEL_TRANSPORT_BYTES,
+                )?)
+                .map_err(|_| "wire input is not valid UTF-8".to_owned())?;
                 match umf_core_wire::decode(&wire, &mut ctx).map_err(|e| e.to_string())? {
                     Value::String(source) => source.into_units(),
                     _ => return Err("parse wire input must be a UTF-16 string".into()),
                 }
             } else if let Some(path) = flags.get("input") {
-                let bytes = fs::read(path).map_err(|e| e.to_string())?;
+                let bytes = read_limited(
+                    fs::File::open(path).map_err(|e| e.to_string())?,
+                    MAX_METAMODEL_TRANSPORT_BYTES,
+                )?;
                 String::from_utf8(bytes)
                     .map_err(|_| "source is not valid UTF-8".to_owned())?
                     .encode_utf16()
@@ -840,7 +863,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
             );
         }
         "compile" => {
-            let wire = read_stdin()?;
+            let wire = read_limited(io::stdin(), MAX_METAMODEL_TRANSPORT_BYTES)?;
             let wire =
                 String::from_utf8(wire).map_err(|_| "wire input is not valid UTF-8".to_owned())?;
             let model = umf_core_wire::decode(&wire, &mut ctx).map_err(|e| e.to_string())?;
@@ -853,7 +876,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
             );
         }
         "shape" => {
-            let wire = read_stdin()?;
+            let wire = read_limited(io::stdin(), MAX_METAMODEL_TRANSPORT_BYTES)?;
             let wire =
                 String::from_utf8(wire).map_err(|_| "wire input is not valid UTF-8".to_owned())?;
             let request = decode_transport(&wire, &mut ctx).map_err(|e| e.to_string())?;
@@ -894,7 +917,10 @@ fn run(args: Vec<String>) -> Result<(), String> {
                 .get("compiler-sha256")
                 .ok_or("--compiler-sha256 is required")?
                 .clone();
-            let bytes = fs::read(path).map_err(|e| e.to_string())?;
+            let bytes = read_limited(
+                fs::File::open(path).map_err(|e| e.to_string())?,
+                MAX_METAMODEL_TRANSPORT_BYTES,
+            )?;
             let source =
                 String::from_utf8(bytes).map_err(|_| "source is not valid UTF-8".to_owned())?;
             let model_sha256 = sha256(source.as_bytes());
@@ -3353,12 +3379,32 @@ fn parse_flags(args: &[String]) -> Result<std::collections::BTreeMap<String, Str
     }
     Ok(out)
 }
-fn read_stdin() -> Result<Vec<u8>, String> {
-    let mut bytes = Vec::new();
-    io::stdin()
-        .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
-    Ok(bytes)
+/// Batched core requests share one stream, so the transport cap applies per
+/// request line instead of to the total stream size. Lines are read incrementally
+/// and refused as soon as one exceeds the cap.
+fn read_core_request() -> Result<Vec<u8>, String> {
+    let mut reader = io::stdin().lock();
+    let mut input = Vec::new();
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        // Allow the cap plus the newline plus one extra byte so an oversized
+        // line is detected without ever buffering more than cap + 2 bytes.
+        let read = (&mut reader)
+            .take(MAX_CORE_REQUEST_LINE_BYTES as u64 + 2)
+            .read_until(b'\n', &mut line)
+            .map_err(|e| e.to_string())?;
+        if line.len() > MAX_CORE_REQUEST_LINE_BYTES {
+            return Err(format!(
+                "request line exceeds the {MAX_CORE_REQUEST_LINE_BYTES}-byte transport limit"
+            ));
+        }
+        input.extend_from_slice(&line);
+        if read == 0 {
+            break;
+        }
+    }
+    Ok(input)
 }
 fn read_reference_request() -> Result<Vec<u8>, String> {
     read_limited(io::stdin(), MAX_REFERENCE_REQUEST_BYTES)

@@ -6,6 +6,15 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- The Python `validate_document` binding classifies host graphs that revisit an ancestor list or
+  mapping as `CYCLE`, checked before the nesting-depth budget as CONTRACT-001 requires.
+  Such inputs previously surfaced as the generic `LIMIT` code.
+
+- The `umf core` and `umf metamodel` CLI read paths (`--stdin-wire`, stdin, and `--input` files)
+  enforce a 32 MiB transport limit. An oversized `umf core` request line returns a coded
+  `RESOURCE_LIMIT` error envelope; oversized `umf metamodel` input is refused with a transport-limit
+  message.
+
 - JSON-LD flatten (CONTRACT-026, US-026 AC8) accepts full target context documents and keeps the
   compacted graph array. It issues local `_:bN` labels consistently, retains unique types across
   merged descriptions, and deduplicates equal numeric and JSON values without changing list order.

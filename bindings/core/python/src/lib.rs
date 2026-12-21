@@ -5570,7 +5570,9 @@ impl NativeEngine {
             );
         }
         let mut count = 0;
-        let document = match python_value::from_python(py, document, &mut ctx, 0, &mut count) {
+        // CONTRACT-001: validateDocument admits host graphs through ancestor-cycle
+        // detection, refusing cycles with the coded CYCLE error before validation.
+        let document = match python_value::from_python_detecting_cycles(py, document, &mut ctx, 0, &mut count) {
             Ok(document) => document,
             Err(error) => return Err(py_error_preserving_origin(py, error, &mut ctx)),
         };
