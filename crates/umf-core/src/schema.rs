@@ -493,6 +493,58 @@ impl CompiledSchema {
     pub(crate) fn catalogue_entries(&self)->admitted_bank::Catalogue<'_> {
         match &self.resource_bank {Some(bank)=>admitted_bank::Catalogue::Bank(bank),None=>admitted_bank::Catalogue::Borrowed(&self.resources.entries)}
     }
+
+    pub(crate) fn inspection_roots(&self) -> impl Iterator<Item = &Value> {
+        std::iter::once(self.schema_value())
+            .chain(self.catalogue_entries().iter().map(|(_, value)| value))
+    }
+
+    /// Locate a walked schema position by its physical (unencoded) pointer.
+    /// Keep its effective scope separate from its physical location.
+    pub(crate) fn inspection_position<'a>(
+        &self,
+        mut node: &'a Value,
+        pointer: &str,
+        ctx: &mut Context<'_>,
+    ) -> Result<Option<(&'a Value, String)>, EngineError> {
+        ctx.charge_work(pointer.len(), Utf16::default())?;
+        let mut scope = schema_id_metered(node, ctx, &Utf16::default())?.unwrap_or_default();
+        if let Some(steps) = pointer.strip_prefix('/') {
+            for step in steps.split('/') {
+                let next = match node {
+                    Value::Object(members) => {
+                        ctx.charge_work(members.len(), Utf16::default())?;
+                        let key = unescape_pointer(step);
+                        members.iter().find(|(name, _)| name.units() == key).map(|(_, value)| value)
+                    }
+                    Value::Array(items) => step.parse::<usize>().ok().and_then(|index| items.get(index)),
+                    _ => None,
+                };
+                let Some(next) = next else { return Ok(None) };
+                node = next;
+                if let Some(id) = schema_id_metered(node, ctx, &Utf16::default())? {
+                    ctx.charge_work(scope.len().saturating_add(id.len()), Utf16::default())?;
+                    scope = resolve_schema_uri(self.dialect, &scope, &id).unwrap_or(id);
+                }
+            }
+        }
+        Ok(Some((node, scope)))
+    }
+
+    pub(crate) fn inspection_reference_target<'a>(
+        &'a self,
+        source: &Value,
+        scope: &str,
+        path: &Utf16,
+        ctx: &mut Context<'_>,
+    ) -> Result<Option<&'a Value>, EngineError> {
+        let Some(reference) = get(source, "$ref") else { return Ok(None) };
+        match self.resolve_ref_unplanned(reference, path, Some(scope), ctx) {
+            Ok((target, _)) => Ok(Some(target)),
+            Err(error) if error.is_control_failure() || error.code == "LIMIT" => Err(error),
+            Err(_) => Ok(None),
+        }
+    }
     // Only ordinary strict compilation is eligible. Every other origin,
     // keyword, regex, reference or duplicate/numeric policy retains its full
     // original operation; no partial policy key can accidentally match it.

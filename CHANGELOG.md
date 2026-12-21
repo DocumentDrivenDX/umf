@@ -6,6 +6,16 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- The Rust JSON Schema inspector's qualified Draft 2020-12 profile (`CONTRACT-002`, US-002 AC1/AC2) again admits
+  the constructs the pinned fixtures use: resolvable string `$ref` values, absolute `$id` URLs alongside relative
+  names, string `title` annotations, scalar `type` including `array` and `null`, and object- or boolean-valued
+  `items`. Inspection uses the compiler's resolved schema positions and reports incomplete interpretation when
+  a reference cannot be qualified, targets a non-schema position, or forms a cycle on the same instance.
+  Tuple-form `items`, unknown keywords and dialects, dynamic-reference shapes and unsafe numerics remain
+  outside the profile.
+  Matched validation vectors for the Order fixture and the reference bundle are pinned against independent
+  Draft 2020-12 oracles in the Rust evidence tests; round-trip and edit-safety coverage is unchanged.
+
 - The documentation site no longer publishes pack source PDFs.
 
 - The `validateDocument` admission boundary now performs ancestor-cycle detection while encoding
@@ -60,7 +70,6 @@ Earlier detail is in git history and on the GitHub Releases page.
   map-value nullability when wrapping the lowered value, so an optional value keeps its Avro null union while
   key requiredness and container optionality remain independent; a key-only map still lowers its value as
   `"null"`. Strict-policy blocking on loss and the reported-loss policy are unchanged.
-
 - The PostgreSQL native bundle tests assert refusal by stable error codes instead of pinned prose: unknown AST
   edits and raw codec loss on `exportPostgresqlSql` must refuse with `POSTGRESQL_CODEC_LOSS`, unknown extension
   representation content with `POSTGRESQL_REPRESENTATION`, and NUL-bearing import sources are still refused.
