@@ -328,6 +328,18 @@ test('G03 migrates a deployable source over 1 MiB with small decoded literals',(
  expect(result.plan.steps[0]?.operation).toBe('set-default');
 });
 
+test('G03 refuses an oversized decoded logical default at its source path',()=>{
+ const request=transition(undefined,literal('new'));
+ const doc=source(literal('new'));
+ doc.modules[0]!.elements.find((item:any)=>item.id==='owner')!.default={on:'missing',value:{string:'😀'.repeat(262_145)}};
+ const next={...request.next,source:{...request.next.source,utf8:JSON.stringify(doc)}};
+ const result=compileTableMigration({id:'g03-large-logical-default',predecessor:{id:'g03-large-logical-base',digest:'c'.repeat(64)},...request,next});
+ expect(result).toMatchObject({status:'blocked',diagnostics:[{
+  code:'TABLE_DEPLOYMENT_UNSUPPORTED',path:'/next/source/modules/0/elements/1/default',
+  message:'Decoded default literal exceeds 1 MiB UTF-8',
+ }]});
+});
+
 test('G03 reports logical-default errors at the actual module element pointer',()=>{
  const malformed=source(literal('native'));
  malformed.modules[0]!.elements.find((item:any)=>item.id==='owner')!.default={on:'always',value:{string:'native'}};

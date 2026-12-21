@@ -6,6 +6,44 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- The Rust JSON Schema inspector's qualified Draft 2020-12 profile (`CONTRACT-002`, US-002 AC1/AC2) again admits
+  the constructs the pinned fixtures use: resolvable string `$ref` values, absolute `$id` URLs alongside relative
+  names, string `title` annotations, scalar `type` including `array` and `null`, and object- or boolean-valued
+  `items`. Inspection uses the compiler's resolved schema positions and reports incomplete interpretation when
+  a reference cannot be qualified, targets a non-schema position, or forms a cycle on the same instance.
+  Tuple-form `items`, unknown keywords and dialects, dynamic-reference shapes and unsafe numerics remain
+  outside the profile.
+  Matched validation vectors for the Order fixture and the reference bundle are pinned against independent
+  Draft 2020-12 oracles in the Rust evidence tests; round-trip and edit-safety coverage is unchanged.
+
+- Action declaration inspection and assessment (`CONTRACT-900`, US-900) enforce exact dependency meaning end to
+  end: a stripped native Action owner no longer downgrades its own registration to unchecked (no spurious
+  `SEMANTICS_UNCHECKED` for exactly registered actions), and validation warnings co-located with declared
+  obligations or their dependencies now flip `declaredCompatible` to false like capability claims. Rule compilation,
+  admission and identity selection refuse resolved Records/Keys/Fields that carry uninterpreted meaning (`future`
+  members or non-empty extensions), and selector component inputs require an exact `{module, element}` field
+  reference, closing the `document:'foreign'` bypass. Empty `extensions:{}` remains legal.
+
+- `inspectActions` reconciles native availability warnings narrowly for the DDD binding case: only the two exact
+  native diagnostics claiming an unavailable version (`Exact extension version unavailable; content retained`) or a
+  separately interpreted profile (`Referenced native meaning requires a separately interpreted action profile`) are
+  dropped, and only for element content an inspected action binds through `dddOperation` while the caller registry
+  registers `umf.ddd` semantics at exactly the declared version, because the registered owner interprets that content
+  through the merged validators. Every other namespace keeps its diagnostics — a vocabulary registered with even a
+  no-op validator, or `umf.ddd` content not bound by any `dddOperation`, still surfaces its unchecked meanings
+  (`CONTRACT-900`). The tutorial rule example asserts the completed-inspection contract instead of the former
+  blanket warning.
+
+- Ambiguous PostgreSQL catalog captures are preserved at import for inspection instead of being refused:
+  duplicate qualified relations and duplicate column names survive UMF JSON/YAML and native capture export
+  (capture-time duplicate rejection removed). One shared ambiguity guard (`POSTGRESQL_CATALOG_AMBIGUOUS`)
+  refuses every catalog-derived classification answer that would rest on a single observation: field,
+  nullability (including strict mode), facet, key (components match name and position) and cardinality
+  (correlation only sees classified column kinds); `findPostgresqlCatalogRelation` throws on duplicate
+  qualified matches; record classification still blocks whole-record publication with its member
+  identity/order diagnostics; and `projectPostgresqlToAvro` blocks or refuses duplicate-column/duplicate-relation
+  sources (CONTRACT-015, CONTRACT-034, US-015 AC6). Behaviour for unambiguous captures is unchanged.
+
 - The documentation site no longer publishes pack source PDFs.
 
 - The `validateDocument` admission boundary now performs ancestor-cycle detection while encoding
@@ -60,7 +98,6 @@ Earlier detail is in git history and on the GitHub Releases page.
   map-value nullability when wrapping the lowered value, so an optional value keeps its Avro null union while
   key requiredness and container optionality remain independent; a key-only map still lowers its value as
   `"null"`. Strict-policy blocking on loss and the reported-loss policy are unchanged.
-
 - The PostgreSQL native bundle tests assert refusal by stable error codes instead of pinned prose: unknown AST
   edits and raw codec loss on `exportPostgresqlSql` must refuse with `POSTGRESQL_CODEC_LOSS`, unknown extension
   representation content with `POSTGRESQL_REPRESENTATION`, and NUL-bearing import sources are still refused.

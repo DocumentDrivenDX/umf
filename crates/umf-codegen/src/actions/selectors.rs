@@ -88,6 +88,7 @@ fn selected_key<'a>(
                 "Exact Record and stable Key must resolve",
             )
         })?;
+    super::record_meaning_checked(document, record, "/reference")?;
     Ok((record, key))
 }
 
@@ -382,7 +383,9 @@ pub fn compile_action_selector(
                     .find(|p| text(p, "id") == Some(id));
                 let exact_field = parameter
                     .and_then(|p| value::get(p, "field"))
-                    .is_some_and(|f| same_ref(f, field));
+                    .is_some_and(|f| {
+                        exact_members(f, &["module", "element"]) && same_ref(f, field)
+                    });
                 let required = parameter
                     .is_some_and(|p| value::get(p, "required") == Some(&Value::Bool(true)));
                 let is_value = parameter
@@ -632,6 +635,12 @@ fn admit_inputs(
                         "Input value domain is not qualified",
                     ));
                 }
+                if super::uninterpreted_meaning(field_def) {
+                    return Err(err(
+                        "ACTION_PARAMETER",
+                        "Declared Field carries uninterpreted meaning",
+                    ));
+                }
                 if !action_literal_errors(
                     engine.resources(),
                     document,
@@ -673,6 +682,23 @@ fn admit_inputs(
                 key_tuple(engine, document, key, components, ctx)?;
             }
             _ => return Err(err("ACTION_PARAMETER", "Unknown parameter kind")),
+        }
+    }
+    for group in ["reads", "writes"] {
+        for frame in arr(value::get(action, group).unwrap_or(&Value::Null)) {
+            ctx.charge_work(1, Utf16::default())?;
+            let record_ref = value::get(frame, "record").unwrap_or(&Value::Null);
+            let Some((record, _, _)) = string_member(record_ref, "module")
+                .zip(string_member(record_ref, "element"))
+                .and_then(|(module, element)| find_element(document, module, element))
+            else {
+                return Err(at(
+                    "ACTION_REFERENCE",
+                    "/frame/record",
+                    "Declared frame Record does not resolve",
+                ));
+            };
+            super::record_meaning_checked(document, record, "/frame/record")?;
         }
     }
     Ok(supplied)
