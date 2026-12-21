@@ -10,7 +10,5 @@
 tests/jsonld/flatten.test.ts
 # US-026-AC10/11: complete pinned frame corpus, archives and n: UmfError: This framing subset requires an inline object @context
 tests/jsonld/framing.test.ts
-# G11 binds changed CHECK subjects and orders their removal/ad: {"status":"blocked","diagnostics":[{"code":"TABLE_MIGRATION_OPTIONS","path":"/next/source","message":"G11 replacement changes unselected source meanin
-tests/lifecycle/g11-field-replacement.test.ts
 # decodeBit128Record accepts JSON-text null for detailObject and returns logical null, collapsing a JSON value into carrier absence (CONTRACT-076).
 tests/uuid-mixed-model.test.ts

@@ -141,7 +141,7 @@ test('G11 supports definition removal at a middle source position and orders mul
  const multiple=compileTableMigration(multipleFillRequest());expect(multiple.status).toBe('compiled');if(multiple.status!=='compiled')throw new Error(JSON.stringify(multiple));
  const roles=multiple.plan.steps.map(step=>[step.phaseOperation,step.phaseTarget?.field.element]);
  for(const field of ['displaySummary','displayCaption'])expect(roles).toContainEqual(['backfill',field]);
- expect(multiple.plan.steps.map(step=>step.id)).toEqual(multiple.plan.steps.map((_,index)=>'step-'+String(index+1).padStart(5,'0')));
+ expect(multiple.plan.steps.map(step=>step.id)).toEqual(multiple.plan.steps.map((_,index)=>'step-'+String(90000+index)));
  for(const field of ['displaySummary','displayCaption'])expect(roles.findIndex(role=>role[0]==='add-column'&&role[1]===field)).toBeLessThan(roles.findIndex(role=>role[0]==='backfill'&&role[1]===field));
 });
 
@@ -387,4 +387,20 @@ test('discovery 0.3 hashes exact source bytes and preserves both pointers for op
  const operation=discoverTableMigrationChanges(oldBundle,newBundle,{version:'umf.table-migration-discovery/0.3'}).find(candidate=>candidate.kind==='change-operation'&&candidate.path.endsWith('/commands/0'))!;
  expect(operation.oldPath).toBe('/modules/0/extensions/umf.tables/commands/0');
  expect(operation.newPath).toBe('/modules/0/extensions/umf.tables/commands/0');
+});
+
+test('G11 resolves a replaced Key on each side when an added Field precedes the retained Record',()=>{
+ const {before,after}=sourcePair(),elements=after.modules[0]!.elements;
+ const [added]=elements.splice(elements.findIndex((item:any)=>item.id==='displaySummary'),1);elements.splice(elements.findIndex((item:any)=>item.id==='Note'),0,added);
+ for(const [doc,fields] of [[before,['id','owner']],[after,['owner','id']]] as const){
+  doc.modules[0]!.elements.find((item:any)=>item.id==='Note').keys.push({id:'owner_lookup',name:'owner_lookup',primary:false,fields:fields.map(ref)});
+  doc.modules[0]!.extensions['umf.tables'].commands=doc.modules[0]!.extensions['umf.tables'].commands.filter((item:any)=>!['rename','put_update'].includes(item.id));
+ }
+ const previous=compiledBundle(before),next=compiledBundle(after),candidates=discoverTableMigrationChanges(previous,next,{version:'umf.table-migration-discovery/0.3'}),key=candidates.find(item=>item.kind==='replace-primary-key')!;
+ const recordIndex=(doc:any)=>doc.modules[0].elements.findIndex((item:any)=>item.id==='Note');
+ expect(recordIndex(after)).toBe(recordIndex(before)+1);
+ expect(key.oldPath).toBe('/modules/0/elements/'+recordIndex(before)+'/keys/1');expect(key.newPath).toBe('/modules/0/elements/'+recordIndex(after)+'/keys/1');
+ const reviewedChanges=candidates.map(({oldValue:_old,newValue:_new,oldPath:_oldPath,newPath:_newPath,...marker})=>marker);
+ const result=compileTableMigration({id:'g11-shifted-key',predecessor:{id:'g11-shifted-key-previous',digest:'7'.repeat(64)},previous,next,options:{version:'umf.table-migration-options/0.6',backfills:[],concurrentIndexes:[],reviewedChanges,validations:[]}});
+ if(result.status!=='compiled')throw new Error(JSON.stringify(result));expect(result.status).toBe('compiled');
 });
