@@ -24,6 +24,9 @@ crates.io. Original manifests and license files are retained.
     `canonical_double` form, which umf-core also calls directly;
   - i18n datatype IRIs use lower-case language tags, and `#_ltr` / `#_rtl`
     when there is no language.
+  - flattening remaps blank-node property identifiers through the same issuer
+    used for subjects, types and references, and retains type-only members of
+    named graphs.
 - `json-ld-context-processing` 0.21.4 applies JSON-LD 1.0 rules in 1.0
   processing mode where upstream applies 1.1 rules (prefix flags,
   `@direction`, `@vocab` values, recursive remote contexts), keeps
