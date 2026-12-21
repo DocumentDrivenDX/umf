@@ -569,8 +569,10 @@ fn lower_node(
                     ctx,
                     true,
                 )?;
+                let value_nullable =
+                    bool_value(field(container, "valueNullable")) == Some(true);
                 let value_type = if let (Some(n), Some(_)) = (value_node, value_index) {
-                    lower_node(
+                    let lowered = lower_node(
                         n,
                         schema,
                         annotations,
@@ -583,7 +585,15 @@ fn lower_node(
                         fatal,
                         ctx,
                         true,
-                    )?
+                    )?;
+                    // Container optionality and key requiredness are independent:
+                    // apply the inspected map-value nullability to the lowered value
+                    // so an optional value keeps its Avro null union.
+                    if value_nullable {
+                        Value::Array(vec![string("null"), lowered])
+                    } else {
+                        lowered
+                    }
                 } else {
                     string("null")
                 };
@@ -1269,7 +1279,7 @@ fn append_embedded_arrow_issues(
         fail(issues, "Duplicate ARROW:schema entries are ambiguous");
         return Ok(true);
     }
-    let (index, entry) = matches[0];
+    let (_, entry) = matches[0];
     let Some(encoded) = text(field(entry, "value")) else {
         fail(issues, "ARROW:schema requires a nonempty base64 value");
         return Ok(true);
@@ -1359,18 +1369,19 @@ fn append_embedded_arrow_issues(
             return Ok(true);
         }
     };
-    push(issues,entry_path,"EMBEDDED_ARROW_SCHEMA_NOT_PROJECTED","representation-change","Avro is derived from the physical Parquet schema. The independent embedded Arrow declaration, custom metadata and schema/data correspondence remain in source; no field correspondence or semantic equivalence is inferred.");
-    arrow_fields_issues(&fields, &Utf16::from("/fields"), index, issues, ctx)?;
+    push(issues,entry_path.clone(),"EMBEDDED_ARROW_SCHEMA_NOT_PROJECTED","representation-change","Avro is derived from the physical Parquet schema. The independent embedded Arrow declaration, custom metadata and schema/data correspondence remain in source; no field correspondence or semantic equivalence is inferred.");
+    arrow_fields_issues(&fields, &Utf16::from("/fields"), &entry_path, issues, ctx)?;
     Ok(false)
 }
 fn arrow_fields_issues(
     fields: &[ArrowField],
     base: &Utf16,
-    metadata_index: usize,
+    issue_path: &Utf16,
     issues: &mut Vec<Value>,
     ctx: &mut Context<'_>,
 ) -> Result<(), EngineError> {
-    let _ = metadata_index;
+    // Refinement issues locate the file metadata entry that carries the Arrow
+    // declaration; the decoded field path stays in the issue detail.
     for (index, field) in fields.iter().enumerate() {
         ctx.charge_work(1, base.clone())?;
         let path = Utf16::from(format!("{}/{}", base.to_utf8().unwrap_or_default(), index));
@@ -1385,7 +1396,7 @@ fn arrow_fields_issues(
             json_name
         );
         if kind == "Duration" {
-            push(issues,path.clone(),"ARROW_DURATION_NOT_PROJECTED","not-enforced",&format!("{context}duration unit {} is not a physical integer or Avro duration semantic; any row binding must preserve the unit explicitly.",field.unit.as_deref().unwrap_or("undefined")));
+            push(issues,issue_path.clone(),"ARROW_DURATION_NOT_PROJECTED","not-enforced",&format!("{context}duration unit {} is not a physical integer or Avro duration semantic; any row binding must preserve the unit explicitly.",field.unit.as_deref().unwrap_or("undefined")));
         }
         if kind == "Timestamp" && field.timezone.as_ref().is_some_and(|tz| !tz.is_empty()) {
             let timezone = serialization::write_json_value(
@@ -1395,7 +1406,7 @@ fn arrow_fields_issues(
             )?
             .to_utf8()
             .unwrap_or_default();
-            push(issues,path.clone(),"ARROW_TIMEZONE_NOT_PROJECTED","not-enforced",&format!("{context}named timezone {timezone} is not retained by Avro instant timestamps."));
+            push(issues,issue_path.clone(),"ARROW_TIMEZONE_NOT_PROJECTED","not-enforced",&format!("{context}named timezone {timezone} is not retained by Avro instant timestamps."));
         }
         if ["LargeList", "FixedSizeList", "ListView", "LargeListView"].contains(&kind) {
             let size = field
@@ -1404,14 +1415,14 @@ fn arrow_fields_issues(
                 .unwrap_or_default();
             push(
                 issues,
-                path.clone(),
+                issue_path.clone(),
                 "ARROW_LIST_REFINEMENT_NOT_PROJECTED",
                 "not-enforced",
                 &format!("{context}{kind} width/layout{size} are not enforced by an Avro array."),
             );
         }
         let nested = Utf16::from(format!("{}/children", path.to_utf8().unwrap_or_default()));
-        arrow_fields_issues(&field.children, &nested, metadata_index, issues, ctx)?;
+        arrow_fields_issues(&field.children, &nested, issue_path, issues, ctx)?;
     }
     Ok(())
 }

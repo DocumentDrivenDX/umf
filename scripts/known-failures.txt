@@ -22,10 +22,6 @@ tests/core/key-ideals.test.ts
 tests/core/selection.test.ts
 # : lookup snapshots, atomic failures and explicit shared-runt: assertion fails @ egister(manifest as ExtensionPackage,fixtureSemantics,{kinds:true})).toThrow('shared native/WASM');
 tests/extension-kinds/composition.test.ts
-# US-021-AC6: v3 multi-source fields preserve both formats but: assertion fails @ ked');expect(r.diagnostics.filter(d=>d.path.endsWith('/source-ids'))).toHaveLength(2);
-tests/iceberg/table-transforms.test.ts
-# standalone schema warning result differs (toEqual at iceberg/table.test.ts:13)
-tests/iceberg/table.test.ts
 # US-026-AC8: full pinned flatten corpus, archives, report sch: assertion fails @ ample.org/'});await expect(proposeJsonLdFlatten(d,{} as any)).rejects.toThrow('Explicit');await expe
 tests/jsonld/flatten.test.ts
 # US-026-AC10/11: complete pinned frame corpus, archives and n: UmfError: This framing subset requires an inline object @context
@@ -42,10 +38,6 @@ tests/lifecycle/g11-field-replacement.test.ts
 tests/openapi/dynamic.test.ts
 # US-011-AC13: target mismatches, cycles and unsupported scope: assertion fails @ eference(fixture({name:'id',in:'query'}),{...request,kind:'header'})).toThrow('must have required pr
 tests/openapi/references.test.ts
-# CONTRACT-035 Arrow refinements require explicit losses even : assertion fails @ ult.issues.filter(i=>i.code.startsWith('ARROW_')))expect(issue.path).toMatch(/^\/key_value_metadata\
-tests/parquet/avro-arrow-loss.test.ts
-# CONTRACT-035 nested Parquet shapes preserve nullable lists, : expected true, got false @ .toBe('null');else expect(Array.isArray(type.items.fields[1].type)).toBe(c.native.type.valueNullable
-tests/parquet/avro-projection.test.ts
 # CONTRACT-034 unsupported mappings, ambiguity, stale metadata: UmfError: Duplicate column name
 tests/postgresql/avro-projection.test.ts
 # US-015-AC6: ambiguity and unknown representation data are pr: UmfError: Duplicate qualified relation

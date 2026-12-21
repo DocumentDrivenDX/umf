@@ -15,11 +15,24 @@ Earlier detail is in git history and on the GitHub Releases page.
   Matched validation vectors for the Order fixture and the reference bundle are pinned against independent
   Draft 2020-12 oracles in the Rust evidence tests; round-trip and edit-safety coverage is unchanged.
 
+- Parquet-to-Avro projection (`CONTRACT-035`) now locates Arrow refinement issues at the file metadata entry
+  that carries the embedded Arrow declaration (`/key_value_metadata/<index>/value`), keeping the decoded field
+  path in the issue detail instead of using it as the main issue location. Map lowering applies the inspected
+  map-value nullability when wrapping the lowered value, so an optional value keeps its Avro null union while
+  key requiredness and container optionality remain independent; a key-only map still lowers its value as
+  `"null"`. Strict-policy blocking on loss and the reported-loss policy are unchanged.
 - The PostgreSQL native bundle tests assert refusal by stable error codes instead of pinned prose: unknown AST
   edits and raw codec loss on `exportPostgresqlSql` must refuse with `POSTGRESQL_CODEC_LOSS`, unknown extension
   representation content with `POSTGRESQL_REPRESENTATION`, and NUL-bearing import sources are still refused.
   Test-only change; no runtime behavior altered.
 
+- Iceberg table admission (`CONTRACT-021`, US-021 AC3/AC6) again refuses invalid known shapes through import
+  and edit candidates independently of JSON key order: the structural validation view now lets the actual
+  `format-version` token reach the pinned grammar's version-conditioned branches, so each version's required
+  roots, nested partition/sort field and spec requirements, integer identifiers and the single-source rule
+  apply to the document's real version instead of walk-order ordinals. Alphabetically reordered valid
+  metadata still imports; unknown format versions and unresolvable references remain preservable with
+  incomplete-context diagnostics; frozen table corpus statuses and round-tripped exports are unchanged.
 - TypeSpec semantic graphs (`CONTRACT-013`, US-013 AC6) no longer throw `TYPESPEC_HOST_RESPONSE`
   ("Compiler returned a different root count") when native compilation fails. A failed-compilation host
   response deliberately carries zero roots and zero nodes; the strict successful-compilation root-count

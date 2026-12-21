@@ -26,7 +26,7 @@ test('US-021-AC6: invalid current binding is diagnosed without interpreting hist
 test('US-021-AC6: v3 multi-source fields preserve both formats but remain unbound',()=>{
  const x=structuredClone(minimal);x['format-version']=3;x['next-row-id']=0;
  for(const field of [x['partition-specs'][0].fields[0],x['sort-orders'][0].fields[0]]){delete field['source-id'];field['source-ids']=[1,2];field.transform='future_pair';}
- const r=check(x);expect(r.status).toBe('blocked');expect(r.diagnostics.filter(d=>d.path.endsWith('/source-ids'))).toHaveLength(2);
+ const r=check(x);expect(r.status).toBe('blocked');expect(r.diagnostics.filter(d=>d.code==='ICEBERG_TABLE_TRANSFORM'&&d.message==='Multi-source transform preserved; binding semantics unavailable').map(d=>d.path)).toEqual(['/partition-specs/0/fields/0','/sort-orders/0/fields/0']);
  const v2=structuredClone(x);v2['format-version']=2;expect(()=>importIcebergTable(JSON.stringify(v2),{id:'bad'})).toThrow();
  x['partition-specs'][0].fields[0]['source-id']=1;expect(()=>importIcebergTable(JSON.stringify(x),{id:'both'})).toThrow();
  const missing=structuredClone(minimal);delete missing['partition-specs'][0].fields[0]['field-id'];expect(()=>importIcebergTable(JSON.stringify(missing),{id:'missing'})).toThrow();
