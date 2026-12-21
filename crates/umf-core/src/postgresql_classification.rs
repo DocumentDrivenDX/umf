@@ -1242,6 +1242,21 @@ fn classify_cardinality_inner(
                 "Column metadata missing",
             )
         })?;
+    // The correlation above only sees columns of classified kinds, so a second
+    // observation contributing no columns would slip through; refuse ambiguity
+    // keyed on the selected column instead.
+    pg::refuse_ambiguous_capture_column(
+        &capture,
+        &metadata.schema,
+        &metadata.relation,
+        text(&metadata.element, "name").ok_or_else(|| {
+            error(
+                "POSTGRESQL_CARDINALITY_COLUMN",
+                "/modules/elements",
+                "Captured column name required",
+            )
+        })?,
+    )?;
     let modules = arr(source, "modules").ok_or_else(|| {
         error(
             "POSTGRESQL_CARDINALITY_SOURCE",

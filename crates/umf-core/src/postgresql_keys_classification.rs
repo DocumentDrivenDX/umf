@@ -1633,6 +1633,22 @@ fn classify_inner(
                     "Correlated column is missing",
                 )
             })?;
+            // Component resolution matches name and position, so a repeated
+            // column name at another position resolves uniquely and would
+            // classify from one observation; refuse ambiguity keyed on the
+            // selected column instead.
+            pg::refuse_ambiguous_capture_column(
+                &capture,
+                &col.schema,
+                &col.relation,
+                text(&col.element, "name").ok_or_else(|| {
+                    err(
+                        "POSTGRESQL_KEY_COLUMN",
+                        "/matches/componentPaths",
+                        "Correlated column name missing",
+                    )
+                })?,
+            )?;
             fields.push(obj(vec![
                 ("module", t("postgresql.columns")),
                 (
