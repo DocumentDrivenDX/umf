@@ -876,7 +876,7 @@ pub(super) fn evolve(
                         // Match outside quoted identifiers only: a retained
                         // column name may itself contain " NOT NULL".
                         if let Some(at) =
-                            super::g06::find_outside_quotes(expected.as_bytes(), b" NOT NULL", 0)
+                            super::g06::find_outside_quotes(&expected, " NOT NULL", 0)
                         {
                             expected.replace_range(at..at + " NOT NULL".len(), "");
                         }
@@ -885,12 +885,8 @@ pub(super) fn evolve(
                     }
                 } else if renderer_order {
                     let position = [
-                        super::g06::find_outside_quotes(
-                            expected.as_bytes(),
-                            b" GENERATED ",
-                            0,
-                        ),
-                        super::g06::find_outside_quotes(expected.as_bytes(), b" DEFAULT ", 0),
+                        super::g06::find_outside_quotes(&expected, " GENERATED ", 0),
+                        super::g06::find_outside_quotes(&expected, " DEFAULT ", 0),
                     ]
                     .into_iter()
                     .flatten()

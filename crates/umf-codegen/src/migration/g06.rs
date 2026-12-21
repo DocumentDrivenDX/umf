@@ -465,15 +465,15 @@ fn policy_dependency_subject(
                 "G11 policy SQL has an unexpected source shape",
             )
         })?;
-        let using = find_outside_quotes(clauses.as_bytes(), b" USING ", 0)
+        let using = find_outside_quotes(clauses, " USING ", 0)
             .map(|at| {
                 let start = at + 7;
-                let end = find_outside_quotes(clauses.as_bytes(), b" WITH CHECK ", start)
-                    .unwrap_or(clauses.len());
+                let end =
+                    find_outside_quotes(clauses, " WITH CHECK ", start).unwrap_or(clauses.len());
                 s(&clauses[start..end])
             })
             .unwrap_or(Value::Null);
-        let check = find_outside_quotes(clauses.as_bytes(), b" WITH CHECK ", 0)
+        let check = find_outside_quotes(clauses, " WITH CHECK ", 0)
             .map(|at| s(&clauses[at + 12..]))
             .unwrap_or(Value::Null);
         object(vec![
@@ -565,30 +565,26 @@ fn policy_dependency_subject(
         ("meaningDigest", s(&digest)),
     ]))
 }
-/// Locate `needle` outside any double-quoted SQL identifier, so keyword text
-/// embedded inside quoted names (for example a column named
-/// `owner WITH CHECK x`) cannot shift clause boundaries. Doubled quotes
-/// (`""`, the `quote_ident` escape) keep the scanner inside the identifier.
-pub(super) fn find_outside_quotes(
-    haystack: &[u8],
-    needle: &[u8],
-    from: usize,
-) -> Option<usize> {
-    let mut in_quotes = false;
+/// Locate `needle` outside any SQL quoting: double-quoted identifiers
+/// (`quote_ident` doubles `"`) and single-quoted strings (`quote_text` escapes
+/// `\` and doubles `'`, so toggling on the opening marker is enough).
+/// Keyword text embedded inside a quoted name or string literal (a column
+/// named `owner WITH CHECK x`, or a group role like `plugin"readers`
+/// rendered as an E-string) cannot shift clause boundaries.
+pub(super) fn find_outside_quotes(haystack: &str, needle: &str, from: usize) -> Option<usize> {
+    let bytes = haystack.as_bytes();
+    let needle = needle.as_bytes();
+    let mut quote: Option<u8> = None;
     let mut at = from;
-    while at < haystack.len() {
-        match haystack[at] {
-            b'"' => {
-                in_quotes = !in_quotes;
-                at += 1;
-            }
-            _ => {
-                if !in_quotes && haystack[at..].starts_with(needle) {
-                    return Some(at);
-                }
-                at += 1;
-            }
+    while at < bytes.len() {
+        if quote.is_some_and(|marker| bytes[at] == marker) {
+            quote = None;
+        } else if quote.is_none() && (bytes[at] == b'"' || bytes[at] == b'\'') {
+            quote = Some(bytes[at]);
+        } else if quote.is_none() && bytes[at..].starts_with(needle) {
+            return Some(at);
         }
+        at += 1;
     }
     None
 }

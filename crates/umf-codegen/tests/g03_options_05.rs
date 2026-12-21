@@ -246,7 +246,7 @@ fn g03_options_05_compiles_and_reverifies_one_source_bound_default_change() {
         member(plan, "version"),
         Some(&Value::string_utf8("umf.table-migration/0.5"))
     );
-    let step = &umf_codegen::value::array_items(member(plan, "steps").unwrap()).unwrap()[0];
+    let step = &umf_codegen::value::array_items(member(&plan, "steps").unwrap()).unwrap()[0];
     assert!(
         matches!(member(step, "sql"), Some(Value::String(sql)) if sql.to_utf8().unwrap().contains("SET DEFAULT"))
     );
@@ -549,7 +549,7 @@ fn g11_options_06_compiles_multiple_field_replacements_and_binds_key_effects() {
         member(phase, "kind"),
         Some(&Value::string_utf8("field-replacement"))
     );
-    let steps = umf_codegen::value::array_items(member(plan, "steps").unwrap()).unwrap();
+    let steps = umf_codegen::value::array_items(member(&plan, "steps").unwrap()).unwrap();
     assert!(steps.iter().any(|step| {
         member(step, "phaseOperation") == Some(&Value::string_utf8("dependency-add"))
             && member(member(step, "phaseDependency").unwrap(), "kind")
@@ -624,6 +624,16 @@ fn g11_policy_subject_bundle(
     column_name: &str,
     select_owner: bool,
 ) -> Value {
+    g11_policy_subject_bundle_with_rule(engine, config, column_name, select_owner, None)
+}
+
+fn g11_policy_subject_bundle_with_rule(
+    engine: &CodegenEngine<'_>,
+    config: &Value,
+    column_name: &str,
+    select_owner: bool,
+    group_alias: Option<&str>,
+) -> Value {
     // G11 migrations require a stored Field removal and addition, so the
     // "previous" side retires a field while the "next" side adds the guarded
     // field that the person SELECT policy then binds to.
@@ -682,6 +692,18 @@ fn g11_policy_subject_bundle(
     };
     let person = child_mut(child_mut(table, "policy"), "person");
     set(person, "select", select_rule);
+    if let Some(alias) = group_alias {
+        // UPDATE policies compile to both USING and WITH CHECK, so the role
+        // literal inside them exercises the clause splitter on both sides.
+        set(
+            person,
+            "update",
+            obj(vec![
+                ("kind", Value::string_utf8("memberOfRole")),
+                ("role", Value::string_utf8(alias)),
+            ]),
+        );
+    }
     let text = write_json_value(&source, Format::Json, &mut Context::ordinary())
         .unwrap()
         .to_utf8()
@@ -701,6 +723,84 @@ fn g11_policy_subject_bundle(
     member(&result, "bundle").unwrap().clone()
 }
 
+fn g11_compile_policy_migration(
+    engine: &CodegenEngine<'_>,
+    previous: &Value,
+    next: &Value,
+    id: &str,
+) -> Value {
+    let candidates = engine
+        .discover_table_migration_changes(previous, next, &mut Context::ordinary())
+        .unwrap();
+    let markers = umf_codegen::value::array_items(&candidates)
+        .unwrap()
+        .iter()
+        .map(|item| {
+            obj(vec![
+                ("id", member(item, "id").unwrap().clone()),
+                ("kind", member(item, "kind").unwrap().clone()),
+                ("path", member(item, "path").unwrap().clone()),
+                ("oldDigest", member(item, "oldDigest").unwrap().clone()),
+                ("newDigest", member(item, "newDigest").unwrap().clone()),
+            ])
+        })
+        .collect::<Vec<_>>();
+    let request = obj(vec![
+        ("id", Value::string_utf8(id)),
+        (
+            "predecessor",
+            obj(vec![
+                ("id", Value::string_utf8(format!("{id}-previous"))),
+                ("digest", member(previous, "bundleDigest").unwrap().clone()),
+            ]),
+        ),
+        ("previous", previous.clone()),
+        ("next", next.clone()),
+        (
+            "options",
+            obj(vec![
+                (
+                    "version",
+                    Value::string_utf8("umf.table-migration-options/0.6"),
+                ),
+                ("backfills", Value::Array(vec![])),
+                ("concurrentIndexes", Value::Array(vec![])),
+                ("reviewedChanges", Value::Array(markers)),
+                ("validations", Value::Array(vec![])),
+            ]),
+        ),
+    ]);
+    let result = engine
+        .compile_table_migration(&request, &mut Context::ordinary())
+        .unwrap();
+    assert_eq!(
+        member(&result, "status"),
+        Some(&Value::string_utf8("compiled")),
+        "{result:?}"
+    );
+    member(&result, "plan").unwrap().clone()
+}
+
+fn g11_policy_steps(plan: &Value) -> Vec<(String, String)> {
+    umf_codegen::value::array_items(member(&plan, "steps").unwrap())
+        .unwrap()
+        .iter()
+        .filter_map(|step| {
+            let operation = umf_codegen::value::string_member(step, "phaseOperation")?
+                .to_utf8()
+                .ok()?;
+            let dependency = member(step, "phaseDependency")?;
+            if member(dependency, "kind") != Some(&Value::string_utf8("policy")) {
+                return None;
+            }
+            let digest = umf_codegen::value::string_member(dependency, "meaningDigest")?
+                .to_utf8()
+                .ok()?;
+            Some((operation, digest))
+        })
+        .collect()
+}
+
 #[test]
 fn g11_policy_meaning_digest_keeps_clause_keywords_outside_quoted_names_intact() {
     let resources = resources();
@@ -716,82 +816,15 @@ fn g11_policy_meaning_digest_keeps_clause_keywords_outside_quoted_names_intact()
             obj(vec![("readers", Value::string_utf8("plugin_readers"))]),
         ),
     ]);
-    let migrate = |previous: &Value, next: &Value, id: &str| -> Value {
-        let candidates = engine
-            .discover_table_migration_changes(previous, next, &mut Context::ordinary())
-            .unwrap();
-        let markers = umf_codegen::value::array_items(&candidates)
-            .unwrap()
-            .iter()
-            .map(|item| {
-                obj(vec![
-                    ("id", member(item, "id").unwrap().clone()),
-                    ("kind", member(item, "kind").unwrap().clone()),
-                    ("path", member(item, "path").unwrap().clone()),
-                    ("oldDigest", member(item, "oldDigest").unwrap().clone()),
-                    ("newDigest", member(item, "newDigest").unwrap().clone()),
-                ])
-            })
-            .collect::<Vec<_>>();
-        let request = obj(vec![
-            ("id", Value::string_utf8(id)),
-            (
-                "predecessor",
-                obj(vec![
-                    ("id", Value::string_utf8(format!("{id}-previous"))),
-                    (
-                        "digest",
-                        member(previous, "bundleDigest").unwrap().clone(),
-                    ),
-                ]),
-            ),
-            ("previous", previous.clone()),
-            ("next", next.clone()),
-            (
-                "options",
-                obj(vec![
-                    (
-                        "version",
-                        Value::string_utf8("umf.table-migration-options/0.6"),
-                    ),
-                    ("backfills", Value::Array(vec![])),
-                    ("concurrentIndexes", Value::Array(vec![])),
-                    ("reviewedChanges", Value::Array(markers)),
-                    ("validations", Value::Array(vec![])),
-                ]),
-            ),
-        ]);
-        let result = engine
-            .compile_table_migration(&request, &mut Context::ordinary())
-            .unwrap();
-        assert_eq!(
-            member(&result, "status"),
-            Some(&Value::string_utf8("compiled")),
-            "{result:?}"
-        );
-        member(&result, "plan").unwrap().clone()
-    };
-    let policy_steps = |plan: &Value| -> Vec<(String, String)> {
-        umf_codegen::value::array_items(member(plan, "steps").unwrap())
-            .unwrap()
-            .iter()
-            .filter_map(|step| {
-                let operation =
-                    umf_codegen::value::string_member(step, "phaseOperation")?.to_utf8().ok()?;
-                let dependency = member(step, "phaseDependency")?;
-                if member(dependency, "kind") != Some(&Value::string_utf8("policy")) {
-                    return None;
-                }
-                let digest =
-                    umf_codegen::value::string_member(dependency, "meaningDigest")?.to_utf8().ok()?;
-                Some((operation, digest))
-            })
-            .collect()
-    };
     let tricky_previous = g11_policy_subject_bundle(&engine, &config, "owner WITH CHECK x", false);
     let tricky_next = g11_policy_subject_bundle(&engine, &config, "owner WITH CHECK x", true);
-    let tricky_plan = migrate(&tricky_previous, &tricky_next, "g11-quoted-clause-subject");
-    let tricky_steps = policy_steps(&tricky_plan);
+    let tricky_plan = g11_compile_policy_migration(
+        &engine,
+        &tricky_previous,
+        &tricky_next,
+        "g11-quoted-clause-subject",
+    );
+    let tricky_steps = g11_policy_steps(&tricky_plan);
     assert_eq!(
         tricky_steps
             .iter()
@@ -802,8 +835,13 @@ fn g11_policy_meaning_digest_keeps_clause_keywords_outside_quoted_names_intact()
     );
     let ordinary_previous = g11_policy_subject_bundle(&engine, &config, "owner_state", false);
     let ordinary_next = g11_policy_subject_bundle(&engine, &config, "owner_state", true);
-    let ordinary_plan = migrate(&ordinary_previous, &ordinary_next, "g11-ordinary-clause-subject");
-    let ordinary_steps = policy_steps(&ordinary_plan);
+    let ordinary_plan = g11_compile_policy_migration(
+        &engine,
+        &ordinary_previous,
+        &ordinary_next,
+        "g11-ordinary-clause-subject",
+    );
+    let ordinary_steps = g11_policy_steps(&ordinary_plan);
     assert_eq!(
         ordinary_steps
             .iter()
@@ -836,5 +874,70 @@ fn g11_policy_meaning_digest_keeps_clause_keywords_outside_quoted_names_intact()
     );
     engine
         .verify_table_migration(&tricky_plan, &mut Context::ordinary())
+        .unwrap();
+}
+
+#[test]
+fn g11_policy_meaning_digest_ignores_double_quotes_inside_role_string_literals() {
+    let resources = resources();
+    let engine = CodegenEngine::new(&resources);
+    // quote_text escapes only backslash and single quote, so a group role name
+    // keeps its raw double quotes inside the pg_has_role(...) E-string literal.
+    // The clause scanner must treat that E-string as a string, not open an
+    // identifier quote that hides WITH CHECK.
+    let config = obj(vec![
+        ("module", Value::string_utf8("demo")),
+        ("schema", Value::string_utf8("plugin_demo")),
+        ("ownerRole", Value::string_utf8("plugin_owner")),
+        ("personRole", Value::string_utf8("plugin_person")),
+        ("batchRole", Value::string_utf8("plugin_batch")),
+        (
+            "groupRoles",
+            obj(vec![("readers", Value::string_utf8("plugin\"readers"))]),
+        ),
+    ]);
+    let previous =
+        g11_policy_subject_bundle_with_rule(&engine, &config, "owner_state", false, None);
+    let next =
+        g11_policy_subject_bundle_with_rule(&engine, &config, "owner_state", true, Some("readers"));
+    let plan = g11_compile_policy_migration(&engine, &previous, &next, "g11-quoted-role-literal");
+    let steps = g11_policy_steps(&plan);
+    assert_eq!(
+        steps
+            .iter()
+            .map(|(operation, _)| operation.as_str())
+            .collect::<Vec<_>>(),
+        vec![
+            "dependency-drop",
+            "dependency-add",
+            "dependency-drop",
+            "dependency-add",
+        ],
+        "quoted role plan policy steps: {steps:?}"
+    );
+    // Digests pinned under literal-aware clause splitting. The first pair are
+    // the unchanged ordinary SELECT-policy digests; its UPDATE ADD replaces
+    // the corrupted pre-fix digest
+    // 0e39b689be59ae4e9d747698cdf50d79f4407e2acea9e09da90081faec659d85, which
+    // split on WITH CHECK after the lone double quote inside E'plugin"readers'
+    // hid the real clause boundary.
+    assert_eq!(
+        steps[0].1,
+        "101dfa455df0c26c142072d21eb6879aad81caa6be2088d49eca5b428b704c36"
+    );
+    assert_eq!(
+        steps[1].1,
+        "767e4813f06b52903e37a1654058cc1daa79ced9495e2e7f91d6d20bbff322f1"
+    );
+    assert_eq!(
+        steps[2].1,
+        "f36a922d8beaa1387041b47ced2801a18329ddf5b57e923f6b754081e0c6b7ca"
+    );
+    assert_eq!(
+        steps[3].1,
+        "ad20d38e7bd13fc24bcbfb53b492929d1b874b48a47dfb6767a6f11cb6cfdf30"
+    );
+    engine
+        .verify_table_migration(&plan, &mut Context::ordinary())
         .unwrap();
 }
