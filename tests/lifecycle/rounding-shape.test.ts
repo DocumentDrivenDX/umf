@@ -6,6 +6,7 @@ import previous from './rounding-shape-deployment.json';
 import {relatedSource} from '../unified/table-related-fixture';
 // Its notes policy reaches parents through a relationship (`via`), so no rule names parent_id.
 import related from './rounding-shape-policy-deployment.json';
+import earlier from './rounding-shape-plan.json';
 
 const compileSame=()=>{
  const result=compileTableDeployment({text:previous.source.utf8,configuration:previous.configuration});
@@ -33,7 +34,8 @@ test('a deployment bundle with the earlier rounding columns still verifies and m
 
  expect(sql).toContain('ALTER COLUMN "history" SET DEFAULT ARRAY[]::pg_catalog."timestamptz"[]');
  // A plan whose target keeps the earlier shape has to be re-planned.
- expect(()=>verifyTableMigration({...result.plan,next:before})).toThrow('re-plan');
+ expect(()=>verifyTableMigration(earlier as any)).toThrow('re-plan');
+ expect(()=>verifyTableMigration({...result.plan,next:before})).toThrow('Malformed');
  const back=discoverTableMigrationChanges(next,before) as any[];
  const reverse=compileTableMigration({id:'reconstrain',predecessor:{id:'unconstrain',digest:'a'.repeat(64)},previous:next,next:before,options:{version:'umf.table-migration-options/0.2',backfills:[],concurrentIndexes:[],validations:[],reviewedChanges:back.map(({oldValue:_old,newValue:_new,...marker})=>marker.kind==='change-column-type'?{...marker,conversion:'pg-cast-v1'}:marker)}});
  if(reverse.status!=='blocked')throw new Error(JSON.stringify(reverse));

@@ -3810,6 +3810,62 @@ impl CodegenEngine<'_> {
         ]))
     }
 
+    /// Check what can be checked of a plan that can no longer be recompiled:
+    /// its members, bundles and digest, but not that a compiler produces it.
+    fn check_earlier_plan(&self, plan: &Value, ctx: &mut Context<'_>) -> Result<(), EngineError> {
+        let refuse = || {
+            error(
+                "TABLE_MIGRATION_UNSUPPORTED",
+                "",
+                "Malformed migration plan",
+            )
+        };
+        let Value::Object(fields) = plan else {
+            return Err(refuse());
+        };
+        let next = get(plan, "next").ok_or_else(refuse)?;
+        let previous = get(plan, "previous").ok_or_else(refuse)?;
+        let predecessor = get(plan, "predecessor").ok_or_else(refuse)?;
+        let is_text = |value: &Value, key: &str| matches!(get(value, key), Some(Value::String(_)));
+        let initial = matches!(previous, Value::Null);
+        let from = if initial {
+            Some(&Value::Null)
+        } else {
+            get(previous, "bundleDigest")
+        };
+        if get(plan, "canonicalization").and_then(text).as_deref() != Some("RFC8785")
+            || !is_text(plan, "id")
+            || initial != matches!(predecessor, Value::Null)
+            || !initial && !(is_text(predecessor, "id") && is_text(predecessor, "digest"))
+            || get(plan, "fromBundleDigest") != from
+            || get(plan, "toBundleDigest") != get(next, "bundleDigest")
+            || !matches!(get(plan, "steps"), Some(Value::Array(steps)) if steps
+                .iter()
+                .all(|step| ["id", "kind", "transaction"].iter().all(|key| is_text(step, key))))
+            || get(plan, "seedExecution").is_none()
+            || get(plan, "requiresApproval") != Some(&Value::Bool(true))
+            || get(plan, "nativeQualified") != Some(&Value::Bool(false))
+        {
+            return Err(refuse());
+        }
+        self.verify_table_deployment(next, ctx)?;
+        if !initial {
+            self.verify_table_deployment(previous, ctx)?;
+        }
+        let body = Value::Object(
+            fields
+                .iter()
+                .filter(|(key, _)| *key != Utf16::from("digest"))
+                .cloned()
+                .collect(),
+        );
+        let expected = digest(&body, ctx)?;
+        if get(plan, "digest") != Some(&expected) {
+            return Err(refuse());
+        }
+        Ok(())
+    }
+
     /// Recompile the retained previous/next deployment bundles and the full
     /// migration plan. A changed SQL step or a self-consistently rehashed
     /// plan never constitutes authority.
@@ -3840,6 +3896,9 @@ impl CodegenEngine<'_> {
         }
         charge_tree(&plan, ctx)?;
         if get(&plan, "next").is_some_and(rounding_bundle) {
+            // The ledger accepts a stored plan on this signal, so it is only
+            // raised for an intact one.
+            self.check_earlier_plan(&plan, ctx)?;
             return Err(error("TABLE_MIGRATION_REPLAN_REQUIRED", "/next", REPLAN));
         }
         let mut request_members = vec![

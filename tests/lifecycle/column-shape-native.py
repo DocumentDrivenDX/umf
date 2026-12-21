@@ -6,11 +6,13 @@ The stored bundles were compiled before these columns became unconstrained.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
 import psycopg
 from psycopg import sql
+from umf_access.canonical import canonical_json
 from umf_access.lifecycle import (
     CatalogError,
     apply_mixed_migration,
@@ -23,6 +25,7 @@ from umf_codegen import (
     compile_table_deployment,
     compile_table_migration,
     discover_table_migration_changes,
+    verify_table_migration,
 )
 
 parser = argparse.ArgumentParser()
@@ -122,7 +125,23 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
 
 # A ledger installed by the earlier compiler stays extendable.
 earlier = json.loads((here / "rounding-shape-plan.json").read_text())
-extension = migrate("002", plain, plain_current, {"id": "001", "digest": earlier["digest"]})["plan"]
+assert not earlier["next"]["configuration"]["groupRoles"]["équipe"].isspace()
+current = compile_table_deployment(earlier["next"]["source"]["utf8"],
+                                   configuration=earlier["next"]["configuration"])["bundle"]
+extension = migrate("002", earlier["next"], current, {"id": "001", "digest": earlier["digest"]})["plan"]
+configuration = earlier["next"]["configuration"]
+schema = sql.Identifier(configuration["schema"])
+roles = [configuration[key] for key in ("ownerRole", "personRole", "batchRole")]
+roles += [*configuration["groupRoles"].values(), person]
+# A plan without its steps is malformed, even under a matching digest.
+malformed = {key: value for key, value in earlier.items() if key not in ("steps", "digest")}
+malformed["digest"] = hashlib.sha256(canonical_json(malformed).encode()).hexdigest()
+try:
+    verify_table_migration(malformed)
+except ValueError as error:
+    assert error.code == "TABLE_MIGRATION_UNSUPPORTED", error
+else:
+    raise AssertionError("a plan without steps was accepted")
 owner = sql.Identifier(configuration["ownerRole"])
 history = sql.SQL("{}.umf_lifecycle_history").format(schema)
 with psycopg.connect(args.dsn, autocommit=True) as admin:
@@ -152,7 +171,7 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
             admin.execute(sql.SQL("ALTER TABLE {} DISABLE TRIGGER USER").format(history))
             admin.execute(sql.SQL("UPDATE {} SET payload=jsonb_set(payload,'{{plan,id}}','\"000\"')").format(history))
             try:
-                inspect_table_history(admin, plain, person_roles=(person,))
+                inspect_table_history(admin, earlier["next"], person_roles=(person,))
             except CatalogError as error:
                 assert str(error) == "ledger-digest-conflict", error
             else:
@@ -160,7 +179,7 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
         apply_mixed_migration(admin, extension, approved_digest=extension["digest"], expected_head=head,
                               person_roles=(person,), file_digest="b" * 64)
         with admin.transaction():
-            entries = inspect_table_history(admin, plain_current, person_roles=(person,))["entries"]
+            entries = inspect_table_history(admin, current, person_roles=(person,))["entries"]
         assert [entry["migrationId"] for entry in entries] == ["001", "002"], entries
     finally:
         admin.execute("RESET ROLE")
