@@ -15,6 +15,14 @@ Earlier detail is in git history and on the GitHub Releases page.
   double-quoted group-role names rendered inside E-string literals. Digests of ordinary compiled
   policies are unchanged.
 
+- Optional SQL containment (`check_sql_containment`, `umf-sql-check`) refuses qualified column
+  references: only unqualified column names and `*` pass the column-reference rule, and qualified
+  forms refuse with `SQL_COLUMN_REFERENCE`, including three-part references naming a table outside
+  the policy inventory. PostgreSQL reads `relation.attribute` as a function call when the attribute
+  is not a column, and this profile carries neither FROM/alias scope nor a column inventory, so
+  syntax alone cannot resolve qualified references. Regression coverage lives in
+  `tests/lifecycle/test_sql_containment.py`.
+
 - JSON-LD flatten (CONTRACT-026, US-026 AC8) accepts full target context documents and keeps the
   compacted graph array. It issues local `_:bN` labels consistently, retains unique types across
   merged descriptions, and deduplicates equal numeric and JSON values without changing list order.

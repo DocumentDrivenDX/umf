@@ -72,6 +72,10 @@ and `pg_catalog.uuid` explicitly. Comparisons require explicit
 `OPERATOR(pg_catalog.>=)` or another admitted catalog comparison; search-path
 operator lookup refuses. All function calls currently refuse, including catalog
 calls, because syntax alone does not establish argument types or overloads.
+Column references must be unqualified or `*`; a qualified column reference
+refuses because PostgreSQL reads `relation.attribute` as a function call when
+the attribute is not a column, and this profile has neither FROM/alias scope
+nor a column inventory.
 
 Foreign schemas, schema/role/session changes, stored code, functions, procedures,
 triggers, COPY, custom types/collations/access methods, external grants, grant

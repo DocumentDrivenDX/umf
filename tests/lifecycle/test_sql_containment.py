@@ -99,6 +99,37 @@ class ContainmentTests(unittest.TestCase):
                 self.assertEqual(result['status'], 'blocked', result)
                 self.assertTrue(result['diagnostics'][0]['path'])
 
+    def test_schema_qualified_column_reference_requires_inventoried_table(self):
+        # A three-part column reference names schema.table.column. Resolving it
+        # needs FROM/alias scope the profile does not track, so qualified forms
+        # refuse; a table outside the policy inventory can no longer appear in a
+        # statement that passes as checked.
+        statements = [
+            'SELECT tenant.secret.id FROM tenant.person;',
+            'SELECT id FROM tenant.person WHERE tenant.missing.id OPERATOR(pg_catalog.=) 1;',
+        ]
+        for sql in statements:
+            with self.subTest(sql=sql):
+                result = self.check(sql)
+                self.assertEqual(result['status'], 'blocked', result)
+                self.assertEqual(result['diagnostics'][0]['code'], 'SQL_COLUMN_REFERENCE')
+
+    def test_qualified_column_reference_cannot_hide_an_attribute_call(self):
+        # PostgreSQL reads relation.attribute as a function call when attribute is not
+        # a column. This profile carries neither a column inventory nor FROM/alias
+        # scope, so syntax cannot separate the two forms; qualified column
+        # references refuse instead of passing as checked.
+        statements = [
+            'SELECT person.peek FROM tenant.person;',
+            'SELECT tenant.person.peek FROM tenant.person;',
+            'SELECT id FROM tenant.person WHERE person.peek OPERATOR(pg_catalog.<>) 0;',
+        ]
+        for sql in statements:
+            with self.subTest(sql=sql):
+                result = self.check(sql)
+                self.assertEqual(result['status'], 'blocked', result)
+                self.assertEqual(result['diagnostics'][0]['code'], 'SQL_COLUMN_REFERENCE')
+
     def test_limits_and_inventories_fail_closed(self):
         for sql in ['', 'SELECT 1;\x00', 'x' * (MAX_BYTES + 1), 'SELECT 1;' * 129, '\ud800']:
             self.assertEqual(self.check(sql)['status'], 'blocked')

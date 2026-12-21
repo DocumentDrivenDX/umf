@@ -198,7 +198,10 @@ class _Check:
             if names == [{'A_Star': {}}]:
                 return
             names = _strings(names, p + '/fields')
-            if len(names) > 3 or len(names) == 3 and names[0] != self.schema:
+            # Resolving a qualified name needs FROM/alias scope or a column
+            # inventory, and PostgreSQL reads relation.attribute as a function call
+            # when attribute is not a column; refuse every qualified form.
+            if len(names) != 1:
                 _fail('SQL_COLUMN_REFERENCE', p, value)
         elif tag == 'A_Const':
             fields('ival', 'fval', 'sval', 'boolval', 'isnull', 'location')
