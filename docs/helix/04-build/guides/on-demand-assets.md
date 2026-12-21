@@ -56,9 +56,9 @@ Known limits:
 - Six of the seven `legal` originals have unknown redistribution rights. They
   can be fetched for local use only and no mirror is published for them.
 - A publisher can also withdraw a file, and no mirror is published. A cache that
-  already holds the file keeps working. Without it, the site build, the release
-  archive builder and, where fetching is permitted (the nightly job), the legal
-  pack tests fail and name the file. Offline tests report its bytes as not checked.
+  already holds the file keeps working. Without it, the release archive builder
+  and, where fetching is permitted (the nightly job), the legal pack tests fail
+  and name the file. Offline tests report its bytes as not checked.
 - `scripts/build-domain-pack-releases.ts` takes the appellate originals from the
   cache, or from their pinned addresses when `UMF_PACK_ASSET_DOWNLOAD` is set, and
   refuses when one is missing.
