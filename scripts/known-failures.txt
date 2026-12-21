@@ -4,13 +4,6 @@
 # failing assertion or error, tagged with the likely shared cause. Fix the behaviour (or, where the new behaviour is
 # intended, the test) and remove the line.
 
-# [admission-throws] retain_unknown: source retained and relevant unknown blocks,: UmfError: Artifact digest mismatch
-# warnings at existing model obligations and transitive package qualifiers block compatibility: expected false, got true
-tests/actions/api.test.ts
-# language-neutral declaration corpus: known-role-declaration completeness differs
-tests/actions/corpus.test.ts
-# [validation-missing] strict reference admission no longer throws for a key expression with component input 'id-value' (expected a throw)
-tests/actions/interpreter.test.ts
 # [limits] deep unknown native content survives TableSpec receipt verif: UmfCoreError: Schema evaluation depth exceeded
 tests/core/deep-json-equality.test.ts
 # [admission-throws] validateDocument throws AdmissionError 'JSON nesting exceeds the admission limit' where a diagnostic result is expected

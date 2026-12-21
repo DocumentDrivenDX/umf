@@ -187,6 +187,50 @@ fn find_element<'a>(
     None
 }
 
+/// Reserved `future` slots or non-empty extension payloads carry meaning this
+/// profile cannot interpret; strict consumers must refuse them instead of
+/// silently treating the dependency as checked.
+pub(super) fn uninterpreted_meaning(value: &Value) -> bool {
+    value::get(value, "future").is_some()
+        || value
+            ::object(value::get(value, "extensions").unwrap_or(&Value::Null))
+            .is_some_and(|fields| !fields.is_empty())
+}
+
+pub(super) fn record_meaning_checked(
+    document: &Value,
+    record: &Value,
+    path: &str,
+) -> Result<(), EngineError> {
+    let refused = || {
+        action_rule_error(
+            "ACTION_REFERENCE",
+            "Exact model dependency carries uninterpreted meaning",
+            path,
+        )
+    };
+    if uninterpreted_meaning(record) {
+        return Err(refused());
+    }
+    for key in aa(record, "keys") {
+        if uninterpreted_meaning(key) {
+            return Err(refused());
+        }
+        for reference in aa(key, "fields") {
+            let Some((field, _, _)) = string_member(reference, "module")
+                .zip(string_member(reference, "element"))
+                .and_then(|(module, element)| find_element(document, module, element))
+            else {
+                continue;
+            };
+            if uninterpreted_meaning(field) {
+                return Err(refused());
+            }
+        }
+    }
+    Ok(())
+}
+
 fn field_expression_type(
     document: &Value,
     reference: &Value,
@@ -244,6 +288,13 @@ fn field_expression_type(
         return Err(action_rule_error(
             "ACTION_RULE_TYPE",
             "Field is outside rules/1 scalar subset",
+            path,
+        ));
+    }
+    if uninterpreted_meaning(field) {
+        return Err(action_rule_error(
+            "ACTION_RULE_TYPE",
+            "Selected Field carries uninterpreted meaning",
             path,
         ));
     }
@@ -4992,6 +5043,7 @@ fn validate_rule_frame(
                 path,
             )
         })?;
+    record_meaning_checked(document, record, path)?;
     for f in aa(frame, "fields") {
         ctx.charge_work(1, Utf16::from(path))?;
         if !aa(record, "members").iter().any(|m| same_ref(m, f)) {
