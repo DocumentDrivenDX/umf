@@ -112,11 +112,14 @@ shape kind and extension classifications. Neither overwrites the other.
 
 The language-neutral operations below use JSON-compatible owned snapshots.
 TypeScript names specify the presentation surface; Rust owns shared mechanics.
-`new Registry(runtime)` takes an explicitly initialized shared native/WASM engine
-for this operation family. Existing ordinary registrations remain unchanged.
+`Registry` from an initialized public entry point receives that entry point's shared
+native/WASM engine automatically; `new Registry(runtime)` with an explicitly initialized
+engine remains supported and both forms serve this operation family identically. Existing
+ordinary registrations remain unchanged.
 `register(package, validator?, {kinds:true})` copies, validates and indexes kind
-metadata in the same atomic registration. Opt-in without the shared capability
-MUST reject with `EXTENSION_KIND_RUNTIME_REQUIRED`, without mutation or a
+metadata in the same atomic registration. An opt-in with no shared capability anywhere —
+for example a low-level registry constructed without a runtime — MUST reject with
+`EXTENSION_KIND_RUNTIME_REQUIRED`, without mutation or a
 TypeScript semantic fallback. All kind APIs require that runtime even when the
 registry is empty; an initialized empty registry reports unavailable packages.
 Python supplies the equivalent `register_package(manifest, semantics, kinds=True)`.
@@ -211,7 +214,7 @@ consumers may retain it; they cannot claim kind discovery or validation.
 | Condition | Code / outcome | Recovery |
 | --- | --- | --- |
 | Malformed supported catalog or uncovered package scope | `PACKAGE_KIND_CATALOG`; registration unchanged | Correct/reversion package |
-| Opt-in or kind API without shared runtime | `EXTENSION_KIND_RUNTIME_REQUIRED` | Initialize native/WASM engine explicitly |
+| Opt-in or kind API with no shared runtime | `EXTENSION_KIND_RUNTIME_REQUIRED` | Initialize the native/WASM engine via the public entry point or pass it explicitly |
 | Duplicate exact package | Existing `DUPLICATE_VERSION` | Use distinct version or fresh registry |
 | Missing/non-string/empty own payload tag | `EXTENSION_KIND_REQUIRED`, error at payload `/kind` | Supply declared tag; missing pointer denotes required location |
 | Undeclared local kind | `EXTENSION_KIND_UNKNOWN`, error at payload `/kind` | Correct tag or install intended exact package |

@@ -13,6 +13,13 @@ Earlier detail is in git history and on the GitHub Releases page.
   unadmittable host graphs throw coded errors at `validateDocument`; the affected tests assert the
   coded refusal instead of the depth limit.
 
+- Registry construction (`CONTRACT-907`, US-904 AC9): a `Registry` created through the initialized public entry
+  point now receives the shared native/WASM engine automatically instead of rejecting kind opt-in with
+  `EXTENSION_KIND_RUNTIME_REQUIRED`. Explicit engine injection remains supported, kind catalogs stay opt-in via
+  `{kinds:true}`, atomic registration refusals are unchanged, and a low-level registry built without any shared
+  runtime still rejects with `EXTENSION_KIND_RUNTIME_REQUIRED`. Contract text and the extension-kinds composition
+  test were updated to the intended behavior; no runtime code changed.
+
 - Parquet-to-Avro projection (`CONTRACT-035`) now locates Arrow refinement issues at the file metadata entry
   that carries the embedded Arrow declaration (`/key_value_metadata/<index>/value`), keeping the decoded field
   path in the issue detail instead of using it as the main issue location. Map lowering applies the inspected
