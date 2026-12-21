@@ -2,6 +2,8 @@
 //! Private `umf.core-wire/1` transport shared by native language bindings.
 use std::{collections::{BTreeSet, HashMap}, sync::{Arc, Mutex}};
 mod fixed_resources;
+#[doc(hidden)]
+pub mod process_engine_cache;
 pub mod access_rrf_binding;
 pub mod access_temporal_binding;
 #[cfg(feature = "embedded-adapters")]
@@ -3138,7 +3140,11 @@ fn execute_request_inner(
     drop(operation_context);
     let mut operation = if controlled { Context::ordinary().with_host_control(control) } else { Context::ordinary_construction() };
     operation.carry_transport_usage(prior_work, prior_constraint_steps);
-    let mut owned_engine: Option<Engine> = None;
+    // Only unobserved ordinary cooperative constructions may share one process
+    // engine; anything controlled, observed, or differently limited rebuilds.
+    let process_engine_eligible =
+        operation.can_reuse_fixed_resource_profile(umf_core::Limits::ordinary());
+    let mut owned_engine: Option<Arc<Engine>> = None;
     let admitted = operation.with_catalog_value_limit(|catalog| {
         let resource = |resources: &mut Value, name: &str| {
             take_field(resources, name).ok_or_else(|| {
@@ -3150,7 +3156,7 @@ fn execute_request_inner(
             })
         };
         if retained_engine.is_none() {
-            owned_engine = Some(Engine::new(
+            owned_engine = Some(process_engine_cache::get_or_build(
                 ResourceSet::new(
                     resource(&mut resources, "coreSchema")?,
                     resource(&mut resources, "referenceSchema")?,
@@ -3158,11 +3164,13 @@ fn execute_request_inner(
                     resource(&mut resources, "constraints")?,
                     resource(&mut resources, "domainPolicy")?,
                 ),
+                process_engine_eligible,
                 catalog,
+                |resources, catalog| Engine::new(resources, catalog),
             )?);
         }
         let engine = retained_engine
-            .or(owned_engine.as_ref())
+            .or(owned_engine.as_deref())
             .expect("engine selected");
 
         if let Some(key) = cache_key {
@@ -3350,7 +3358,7 @@ fn execute_request_inner(
     })?;
     let registry = &admitted.registry;
     let engine = retained_engine
-        .or(owned_engine.as_ref())
+        .or(owned_engine.as_deref())
         .expect("engine selected");
     let mut native_capabilities = NativeCapabilities {
         inner: capabilities,
