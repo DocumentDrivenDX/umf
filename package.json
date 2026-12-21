@@ -96,6 +96,7 @@
     "check:metamodel": "bun scripts/metamodel/build.ts --check",
     "test:metamodel": "bun test tests/metamodel && bun scripts/metamodel-browser.ts",
     "check:core-authority": "bun scripts/check-core-authority.ts",
+    "check:comments": "uv run --script skills/helix/scripts/check-comments.py --base origin/main",
     "test:rust-core": "cargo test --locked -p umf-core -p umf-core-wire -p umf-tagged-wire -p umf-codegen -p umf-metamodel -p umf-metamodel-cli -p umf-cli -p umf-graphql",
     "check:release-versions": "python3 scripts/check-release-versions.py",
     "test:sdk-installed": "node scripts/test-native-sdk-install.mjs \"$UMF_SDK_PACKAGE\"",
