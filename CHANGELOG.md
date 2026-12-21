@@ -14,12 +14,15 @@ Earlier detail is in git history and on the GitHub Releases page.
   members or non-empty extensions), and selector component inputs require an exact `{module, element}` field
   reference, closing the `document:'foreign'` bypass. Empty `extensions:{}` remains legal.
 
-- `inspectActions` reconciles native availability warnings against the caller registry: `UNKNOWN_EXTENSION` and
-  `ACTION_UNCHECKED` warnings claiming an unavailable version for a vocabulary the caller registered with semantics
-  at exactly the declared version are dropped before host validation merges, because the registered owner
-  interprets that content through the merged validators; every other namespace keeps its diagnostics. With these
-  fixes `tests/actions/assessment.test.ts` passes again and leaves `scripts/known-failures.txt`; the tutorial rule
-  example asserts the completed-inspection contract instead of the former blanket warning.
+- `inspectActions` reconciles native availability warnings narrowly for the DDD binding case: only the two exact
+  native diagnostics claiming an unavailable version (`Exact extension version unavailable; content retained`) or a
+  separately interpreted profile (`Referenced native meaning requires a separately interpreted action profile`) are
+  dropped, and only for element content an inspected action binds through `dddOperation` while the caller registry
+  registers `umf.ddd` semantics at exactly the declared version, because the registered owner interprets that content
+  through the merged validators. Every other namespace keeps its diagnostics — a vocabulary registered with even a
+  no-op validator, or `umf.ddd` content not bound by any `dddOperation`, still surfaces its unchecked meanings
+  (`CONTRACT-900`). The tutorial rule example asserts the completed-inspection contract instead of the former
+  blanket warning.
 
 - The `validateDocument` admission boundary now performs ancestor-cycle detection while encoding
   the request wire in both the Node and WASM bindings, and the ancestor check runs before the

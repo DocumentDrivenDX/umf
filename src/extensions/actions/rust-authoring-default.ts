@@ -40,22 +40,38 @@ export function createActionAuthoringRustDefault(createEngine:()=>Engine,isNativ
  };
  const mergeHostValidation=(inspection:ActionInspection,registry:RegistryBase):ActionInspection=>{
   const out=copyJson(inspection) as unknown as ActionInspection;
-  // The native engine validates against its pinned resource manifest, so it reports
-  // "version unavailable"/"separately interpreted profile" for namespaces the caller did not
-  // hand to it. When the caller registry registers semantics for the exact declared version,
-  // the registered owner interprets that content through the host validation merged below, which
-  // makes those two native warnings false at this API boundary; reconcile them against real
-  // registrations and leave every other diagnostic untouched.
-  const interpreted=new Set<string>();
-  for(const registration of registry.registrations())if(registration.semantics!==undefined)interpreted.add(`${registration.manifest.id}\u0000${registration.manifest.version}`);
+  // The native engine validates against its pinned resource manifest, so for umf.ddd content it
+  // reports "version unavailable"/"separately interpreted profile" warnings even when the caller's
+  // registry registered real DDD semantics that interpret the payload through the host validation
+  // merged below. Reconcile only those two exact native diagnostics, and only for element content
+  // an inspected action actually binds through `dddOperation` (the frozen explicit-ddd-binding case).
+  // Any other registered semantics — including a no-op validator over another vocabulary — must not
+  // silence unchecked meanings; CONTRACT-900 keeps every remaining diagnostic visible.
+  const registrations=registry.registrations();
   const declaredVersion=(id:string):string|undefined=>{const entry=(out.source.vocabularies as Record<string,unknown>|undefined)?.[id];return entry&&typeof entry==='object'&&typeof (entry as {version?:unknown}).version==='string'?(entry as {version:string}).version:undefined;};
-  const decoded=(segment:string)=>segment.replace(/~1/g,'/').replace(/~0/g,'~');
-  const stale=(code:string,path:string):string|undefined=>{
-   if(code==='UNKNOWN_EXTENSION'&&path.startsWith('/vocabularies/'))return decoded(path.slice('/vocabularies/'.length));
-   const element=/^\/modules\/\d+\/elements\/\d+\/extensions\/([^/]+)/.exec(path);
-   return code==='ACTION_UNCHECKED'&&element?decoded(element[1]!):undefined;
-  };
-  out.validation.diagnostics=out.validation.diagnostics.filter(diagnostic=>{const id=stale(diagnostic.code,diagnostic.path);return !(id!==undefined&&interpreted.has(`${id}\u0000${declaredVersion(id)??''}`));});
+  const dddVersion=declaredVersion('umf.ddd');
+  const dddInterpreted=dddVersion!==undefined&&registrations.some(registration=>registration.manifest.id==='umf.ddd'&&registration.manifest.version===dddVersion&&registration.semantics!==undefined);
+  const dddBoundPaths=new Set<string>();
+  if(dddInterpreted){
+   const modules=(out.source.modules??[])as readonly {id?:unknown;elements?:readonly {id?:unknown}[];extensions?:Record<string,unknown>}[];
+   modules.forEach((module,moduleIndex)=>{
+    const actions=(module.extensions?.['umf.actions'] as {actions?:unknown}|undefined)?.actions;
+    if(!Array.isArray(actions))return;
+    for(const action of actions){
+     const operation=(action as {dddOperation?:{module?:unknown;element?:unknown}}|null)?.dddOperation;
+     if(!operation||typeof operation.module!=='string'||typeof operation.element!=='string')continue;
+     const targetIndex=modules.findIndex(candidate=>candidate.id===operation.module);
+     if(targetIndex<0)continue;
+     const elementIndex=(modules[targetIndex]?.elements??[]).findIndex(element=>element.id===operation.element);
+     if(elementIndex>=0)dddBoundPaths.add(`/modules/${targetIndex}/elements/${elementIndex}/extensions/umf.ddd`);
+    }
+   });
+  }
+  out.validation.diagnostics=out.validation.diagnostics.filter(diagnostic=>{
+   if(!dddInterpreted||dddBoundPaths.size===0)return true;
+   if(diagnostic.code==='UNKNOWN_EXTENSION'&&diagnostic.path==='/vocabularies/umf.ddd')return diagnostic.message!=='Exact extension version unavailable; content retained';
+   return !(diagnostic.code==='ACTION_UNCHECKED'&&diagnostic.message==='Referenced native meaning requires a separately interpreted action profile'&&dddBoundPaths.has(diagnostic.path));
+  });
   const existing=new Set(out.validation.diagnostics.map(d=>`${d.code}\0${d.path}\0${d.severity}`));
   for(const diagnostic of actionRegistryDiagnostics(out.source,registry,validateWithRuntime))if(!existing.has(`${diagnostic.code}\0${diagnostic.path}\0${diagnostic.severity}`))out.validation.diagnostics.push(diagnostic);
   out.validation.valid=!out.validation.diagnostics.some(d=>d.severity==='error');
