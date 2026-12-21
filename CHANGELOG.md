@@ -16,6 +16,34 @@ Earlier detail is in git history and on the GitHub Releases page.
   Matched validation vectors for the Order fixture and the reference bundle are pinned against independent
   Draft 2020-12 oracles in the Rust evidence tests; round-trip and edit-safety coverage is unchanged.
 
+- Action declaration inspection and assessment (`CONTRACT-900`, US-900) enforce exact dependency meaning end to
+  end: a stripped native Action owner no longer downgrades its own registration to unchecked (no spurious
+  `SEMANTICS_UNCHECKED` for exactly registered actions), and validation warnings co-located with declared
+  obligations or their dependencies now flip `declaredCompatible` to false like capability claims. Rule compilation,
+  admission and identity selection refuse resolved Records/Keys/Fields that carry uninterpreted meaning (`future`
+  members or non-empty extensions), and selector component inputs require an exact `{module, element}` field
+  reference, closing the `document:'foreign'` bypass. Empty `extensions:{}` remains legal.
+
+- `inspectActions` reconciles native availability warnings narrowly for the DDD binding case: only the two exact
+  native diagnostics claiming an unavailable version (`Exact extension version unavailable; content retained`) or a
+  separately interpreted profile (`Referenced native meaning requires a separately interpreted action profile`) are
+  dropped, and only for element content an inspected action binds through `dddOperation` while the caller registry
+  registers `umf.ddd` semantics at exactly the declared version, because the registered owner interprets that content
+  through the merged validators. Every other namespace keeps its diagnostics — a vocabulary registered with even a
+  no-op validator, or `umf.ddd` content not bound by any `dddOperation`, still surfaces its unchecked meanings
+  (`CONTRACT-900`). The tutorial rule example asserts the completed-inspection contract instead of the former
+  blanket warning.
+
+- Ambiguous PostgreSQL catalog captures are preserved at import for inspection instead of being refused:
+  duplicate qualified relations and duplicate column names survive UMF JSON/YAML and native capture export
+  (capture-time duplicate rejection removed). One shared ambiguity guard (`POSTGRESQL_CATALOG_AMBIGUOUS`)
+  refuses every catalog-derived classification answer that would rest on a single observation: field,
+  nullability (including strict mode), facet, key (components match name and position) and cardinality
+  (correlation only sees classified column kinds); `findPostgresqlCatalogRelation` throws on duplicate
+  qualified matches; record classification still blocks whole-record publication with its member
+  identity/order diagnostics; and `projectPostgresqlToAvro` blocks or refuses duplicate-column/duplicate-relation
+  sources (CONTRACT-015, CONTRACT-034, US-015 AC6). Behaviour for unambiguous captures is unchanged.
+
 - The documentation site no longer publishes pack source PDFs.
 
 - The `validateDocument` admission boundary now performs ancestor-cycle detection while encoding
