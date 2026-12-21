@@ -2519,6 +2519,50 @@ pub fn get_node(
         .subtree_clone(pointer, ctx)?
         .tagged_value_preserving_extras(ctx)
 }
+/// Shared ambiguity refusal for every catalog-derived classification (field, nullability,
+/// facets). Capture admission deliberately preserves duplicate qualified relation observations
+/// and repeated column names so the ambiguous evidence stays inspectable (CONTRACT-015,
+/// US-015 AC6); no classifier may answer from a single observation of such a capture. Refuses
+/// when the qualified relation is observed more than once or when the column name repeats
+/// inside its relation; an absent relation is left to the caller's not-found handling.
+pub fn refuse_ambiguous_capture_column(
+    capture: &PostgresqlCatalogCapture,
+    schema: &Utf16,
+    relation: &Utf16,
+    column: &Utf16,
+) -> Result<(), EngineError> {
+    let relations = field(capture.root.root(), "snapshot")
+        .and_then(|snapshot| as_array(field(snapshot, "relations")))
+        .unwrap_or(&[]);
+    let matching: Vec<&NativeJsonNode> = relations
+        .iter()
+        .filter(|r| {
+            as_text(field(r, "schema")) == Some(schema)
+                && as_text(field(r, "name")) == Some(relation)
+        })
+        .collect();
+    if matching.len() > 1 {
+        return Err(fail(
+            "POSTGRESQL_CATALOG_AMBIGUOUS",
+            "Duplicate qualified relation observations",
+        ));
+    }
+    let Some(relation_node) = matching.first() else {
+        return Ok(());
+    };
+    let columns = as_array(field(relation_node, "columns")).unwrap_or(&[]);
+    let repeats = columns
+        .iter()
+        .filter(|c| as_text(field(c, "name")) == Some(column))
+        .count();
+    if repeats > 1 {
+        return Err(fail(
+            "POSTGRESQL_CATALOG_AMBIGUOUS",
+            "Duplicate column name within qualified relation",
+        ));
+    }
+    Ok(())
+}
 pub fn find_relation(
     document: &Value,
     schema: &Utf16,

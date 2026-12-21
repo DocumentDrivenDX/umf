@@ -350,6 +350,18 @@ fn classify_field_inner(
                 "Captured column path not found",
             )
         })?;
+    pg::refuse_ambiguous_capture_column(
+        &captured,
+        &metadata.schema,
+        &metadata.relation,
+        text(&metadata.element, "name").ok_or_else(|| {
+            error(
+                "POSTGRESQL_FIELD_METADATA",
+                "/modules/elements",
+                "Column name required",
+            )
+        })?,
+    )?;
     let modules = arr(source, "modules")
         .ok_or_else(|| error("POSTGRESQL_FIELD_METADATA", "/modules", "Modules required"))?;
     let mi = modules
@@ -855,6 +867,20 @@ pub fn classify_record(
             fields.push((u("author"), copy_json(author, ctx)?));
         }
         let field_request = Value::Object(fields);
+        // Members of an ambiguous capture are already refused through the member
+        // identity and order reasons above; field classification must not answer
+        // from a single observation of them.
+        let column_name = text(&column.element, "name").cloned().unwrap_or_default();
+        if pg::refuse_ambiguous_capture_column(
+            &capture,
+            &column.schema,
+            &column.relation,
+            &column_name,
+        )
+        .is_err()
+        {
+            continue;
+        }
         let classified = classify_field_inner(source, &field_request, &rt, ctx)?;
         if let Some(mapping) = get(&classified, "mapping") {
             mappings.push(copy_json(mapping, ctx)?);
@@ -1808,6 +1834,18 @@ fn classify_nullability_inner(
                 "Native column not found",
             )
         })?;
+    pg::refuse_ambiguous_capture_column(
+        &source_capture,
+        &column.schema,
+        &column.relation,
+        text(&column.element, "name").ok_or_else(|| {
+            error(
+                "POSTGRESQL_NULLABILITY_COLUMN",
+                "/request/column",
+                "Captured column name required",
+            )
+        })?,
+    )?;
     let modules = arr(source, "modules").ok_or_else(|| {
         error(
             "POSTGRESQL_NULLABILITY_SOURCE",

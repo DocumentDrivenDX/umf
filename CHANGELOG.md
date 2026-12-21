@@ -7,12 +7,67 @@ Earlier detail is in git history and on the GitHub Releases page.
 ## Unreleased
 
 - Ambiguous PostgreSQL catalog captures are preserved at import for inspection instead of being refused:
-  duplicate qualified relations and duplicate column names survive UMF JSON/YAML and native capture export,
-  and the ambiguity is rejected where it would mislead — `findPostgresqlCatalogRelation` throws on duplicate
-  qualified matches (`POSTGRESQL_CATALOG_AMBIGUOUS`), record classification refuses the ambiguous relation,
-  and `projectPostgresqlToAvro` blocks or refuses duplicate-column/duplicate-relation sources (CONTRACT-015,
-  CONTRACT-034, US-015 AC6). Lookup, projection and contract behaviour are unchanged; only capture admission
-  moved.
+  duplicate qualified relations and duplicate column names survive UMF JSON/YAML and native capture export
+  (capture-time duplicate rejection removed). The ambiguity is refused wherever answering from a single
+  observation would mislead: `findPostgresqlCatalogRelation` throws on duplicate qualified matches, and one
+  shared ambiguity guard (`POSTGRESQL_CATALOG_AMBIGUOUS`) makes field, nullability (including strict mode)
+  and facet classification refuse duplicate qualified relations or repeated column names within a relation;
+  record classification still blocks whole-record publication with its member identity/order diagnostics, and
+  `projectPostgresqlToAvro` blocks or refuses duplicate-column/duplicate-relation sources (CONTRACT-015,
+  CONTRACT-034, US-015 AC6). Behaviour for unambiguous captures is unchanged.
+
+- The `validateDocument` admission boundary now performs ancestor-cycle detection while encoding
+  the request wire in both the Node and WASM bindings, and the ancestor check runs before the
+  nesting-depth budget, so a host graph containing a cycle refuses with the coded `CYCLE` error
+  (`Cyclic value`) instead of being reported as `RESOURCE_LIMIT`. `CONTRACT-001` documents that
+  unadmittable host graphs throw coded errors at `validateDocument`; the affected tests assert the
+  coded refusal instead of the depth limit.
+
+- Registry construction (`CONTRACT-907`, US-904 AC9): a `Registry` created through the initialized public entry
+  point now receives the shared native/WASM engine automatically instead of rejecting kind opt-in with
+  `EXTENSION_KIND_RUNTIME_REQUIRED`. Explicit engine injection remains supported, kind catalogs stay opt-in via
+  `{kinds:true}`, atomic registration refusals are unchanged, and a low-level registry built without any shared
+  runtime still rejects with `EXTENSION_KIND_RUNTIME_REQUIRED`. Contract text and the extension-kinds composition
+  test were updated to the intended behavior; no runtime code changed.
+
+- `proposeAvroNodeEdit` again returns the shipping node-edit proposal report
+  (`spec/extensions/avro/node-edit-proposal.schema.json`) instead of the `umf-r5-avro-candidate/0.1.0` envelope, which
+  the opt-in Rust core operation keeps (CONTRACT-007). `validation.diagnostics` and `validation.complete` are those of
+  `inspectAvro` on the proposed document; `validation.valid` reports candidate UMF/payload admission, which the schema
+  pins to `true`, so a returned candidate can carry error diagnostics. The frozen wire-case fixture hash is re-pinned
+  for the regenerated proposals. `tests/avro/candidate-edit.test.ts` passes and leaves the quarantine list.
+
+- OpenAPI inspection (`CONTRACT-011`, US-011 AC2) of a document retaining unknown tagged representation fields no longer
+  throws `Unknown tagged representation fields prevent native rendering` from the strict native renderer before object
+  validation. Inspection now runs the pinned object and embedded-schema checks on a copy withheld of those fields, so
+  structurally invalid candidates still refuse with `OPENAPI_OBJECT_SCHEMA` diagnostics while valid ones disclose the
+  withheld content through `OPENAPI_REPRESENTATION`; native export still refuses documents that would discard
+  representation content.
+- The OpenAPI resolver refusal assertions in `tests/openapi/dynamic.test.ts` and `tests/openapi/references.test.ts` are
+  reworded to the exact boundary messages emitted for the same negative conditions; fragment-bearing evaluation scopes,
+  unindexed scopes and wrong-role reference targets are all still refused, and the wrong-role assertion now isolates the
+  role mismatch with a parameter-valid target.
+
+- `registerActions` again refuses a registry that already holds the Actions package version (`DUPLICATE_VERSION`,
+  `CONTRACT-900`). `CONTRACT-900` now documents the `value` obligation that `inspectActions` emits for each read or
+  write frame `fields` entry.
+
+- Portable Action Plan inspection (`CONTRACT-902`) reports a digest mismatch or an unreadable context container as a
+  typed ineligible result instead of throwing, keeps the parsed plan (including uninterpreted members) on blocked
+  results, refuses over-deep plans with `PAP_LIMIT`, negative zero, lone surrogates in capability claims and frame
+  identities over 256 units, accepts a plan at its JSON node bound, and no longer caps action claim evidence at 64.
+
+- JSON-LD scoped nesting (`US-026-AC5`): the `@nest` blocked negative control now checks both the stable
+  `JSONLD_EXPANSION_BLOCKED` diagnostic code and that the message names the invalid `@nest` value, because the
+  code alone is a catch-all for expansion failures and would not prove the rejection reason; the blocked result
+  and the positive controls stay checked. Test-only change; no runtime behaviour altered.
+
+- Parquet-to-Avro projection (`CONTRACT-035`) now locates Arrow refinement issues at the file metadata entry
+  that carries the embedded Arrow declaration (`/key_value_metadata/<index>/value`), keeping the decoded field
+  path in the issue detail instead of using it as the main issue location. Map lowering applies the inspected
+  map-value nullability when wrapping the lowered value, so an optional value keeps its Avro null union while
+  key requiredness and container optionality remain independent; a key-only map still lowers its value as
+  `"null"`. Strict-policy blocking on loss and the reported-loss policy are unchanged.
 
 - The PostgreSQL native bundle tests assert refusal by stable error codes instead of pinned prose: unknown AST
   edits and raw codec loss on `exportPostgresqlSql` must refuse with `POSTGRESQL_CODEC_LOSS`, unknown extension

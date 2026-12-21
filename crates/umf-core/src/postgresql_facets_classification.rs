@@ -634,6 +634,18 @@ fn classify_inner(
         .into_iter()
         .find(|c| &c.path == column)
         .ok_or_else(|| err("POSTGRESQL_FACET_COLUMN", "/column", "Column not captured"))?;
+    pg::refuse_ambiguous_capture_column(
+        &captured,
+        &metadata.schema,
+        &metadata.relation,
+        text(&metadata.element, "name").ok_or_else(|| {
+            err(
+                "POSTGRESQL_FACET_COLUMN",
+                "/column",
+                "Captured column name required",
+            )
+        })?,
+    )?;
     let modules = array(source, "modules")
         .ok_or_else(|| err("POSTGRESQL_FACET_SOURCE", "/modules", "Modules required"))?;
     let mi = modules
