@@ -1232,12 +1232,13 @@ pub fn propose_jsonld_flatten(
             use json_ld::syntax::TryFromJson;
             let context = json_ld::syntax::Context::try_from_json(value)
                 .map_err(|e| error_owned("JSONLD_CONTEXT", e.to_string()))?;
-            (
-                tree.tagged_value_preserving_extras(ctx)?,
-                Some(json_ld::RemoteDocumentReference::Loaded(
-                    json_ld::RemoteDocument::new(None, None, context),
-                )),
-            )
+            // A null target context means no compaction, as when none is given.
+            let target = (!matches!(tree.root(), NativeJsonNode::Null)).then(|| {
+                json_ld::RemoteDocumentReference::Loaded(json_ld::RemoteDocument::new(
+                    None, None, context,
+                ))
+            });
+            (tree.tagged_value_preserving_extras(ctx)?, target)
         }
     };
     let mut vocabulary: LexicalVocabulary =
@@ -2381,27 +2382,23 @@ fn frame_matches(node: &NativeJsonNode, frame: &NativeJsonNode, require_all: boo
     }
 }
 
-#[derive(Clone, Copy)]
-struct FrameCandidateRef<'a> {
-    node: &'a NativeJsonNode,
-    graph_id: Option<&'a Utf16>,
-}
-
-fn collect_merged_frame_candidates<'a>(
-    node: &'a NativeJsonNode,
-    graph_id: Option<&'a Utf16>,
-    out: &mut Vec<FrameCandidateRef<'a>>,
+/// Merge the default and named graphs into one node per identifier.
+fn merge_frame_nodes(
+    node: &NativeJsonNode,
+    in_graph: bool,
+    out: &mut Vec<NativeJsonNode>,
+    ids: &mut BTreeMap<Utf16, usize>,
     ctx: &mut Context<'_>,
 ) -> Result<(), EngineError> {
     match node {
         NativeJsonNode::Array(items) => {
             for item in items {
-                collect_merged_frame_candidates(item, graph_id, out, ctx)?;
+                merge_frame_nodes(item, in_graph, out, ids, ctx)?;
             }
         }
         NativeJsonNode::Object(fields) => {
             if let Some(NativeJsonNode::Array(graph)) = native_member(node, "@graph") {
-                if graph_id.is_some()
+                if in_graph
                     || fields
                         .iter()
                         .any(|(key, _)| key != &Utf16::from("@id") && key != &Utf16::from("@graph"))
@@ -2411,13 +2408,38 @@ fn collect_merged_frame_candidates<'a>(
                         "Nested or annotated named graph containers are not supported by this framing profile",
                     ));
                 }
-                let nested_graph_id = native_string(native_member(node, "@id")).or(graph_id);
                 for item in graph {
-                    collect_merged_frame_candidates(item, nested_graph_id, out, ctx)?;
+                    merge_frame_nodes(item, true, out, ids, ctx)?;
                 }
-            } else {
-                ctx.charge_work(1, Utf16::default())?;
-                out.push(FrameCandidateRef { node, graph_id });
+                return Ok(());
+            }
+            ctx.charge_work(1, Utf16::default())?;
+            let id = native_string(native_member(node, "@id"));
+            let Some(&index) = id.and_then(|id| ids.get(id)) else {
+                if let Some(id) = id {
+                    ids.insert(clone_text(id, ctx)?, out.len());
+                }
+                out.push(clone_native_node(node, ctx)?);
+                return Ok(());
+            };
+            let NativeJsonNode::Object(merged) = &mut out[index] else {
+                return Ok(());
+            };
+            for (key, value) in fields {
+                let Some((_, existing)) = merged.iter_mut().find(|(name, _)| name == key) else {
+                    merged.push((clone_text(key, ctx)?, clone_native_node(value, ctx)?));
+                    continue;
+                };
+                if let (NativeJsonNode::Array(existing), NativeJsonNode::Array(values)) =
+                    (existing, value)
+                {
+                    for item in values {
+                        ctx.charge_work(existing.len(), Utf16::default())?;
+                        if !existing.contains(item) {
+                            existing.push(clone_native_node(item, ctx)?);
+                        }
+                    }
+                }
             }
         }
         _ => {}
@@ -2535,31 +2557,17 @@ pub fn propose_jsonld_framing(
     let NativeJsonNode::Array(root_items) = payload.root.root() else {
         return Err(error("JSONLD_FRAME", "Expanded source is not an array"));
     };
-    let mut frame_candidates = Vec::new();
-    if frame_default {
+    let mut merged = Vec::new();
+    if !frame_default {
+        let mut ids = BTreeMap::new();
         for item in root_items {
-            ctx.charge_work(1, Utf16::default())?;
-            frame_candidates.push(FrameCandidateRef {
-                node: item,
-                graph_id: None,
-            });
-        }
-    } else {
-        for item in root_items {
-            collect_merged_frame_candidates(item, None, &mut frame_candidates, ctx)?;
+            merge_frame_nodes(item, false, &mut merged, &mut ids, ctx)?;
         }
     }
     let mut selected = Vec::new();
-    let mut selected_graph_ids = Vec::new();
-    for candidate in frame_candidates {
-        if frame_matches(candidate.node, frame_tree.root(), require_all) {
-            selected.push(clone_native_node(candidate.node, ctx)?);
-            selected_graph_ids.push(
-                candidate
-                    .graph_id
-                    .map(|id| clone_text(id, ctx))
-                    .transpose()?,
-            );
+    for node in if frame_default { root_items } else { &merged } {
+        if frame_matches(node, frame_tree.root(), require_all) {
+            selected.push(clone_native_node(node, ctx)?);
         }
     }
     for node in &mut selected {
@@ -2586,10 +2594,8 @@ pub fn propose_jsonld_framing(
         }
     }
     let mut embed_index = BTreeMap::new();
-    if let NativeJsonNode::Array(items) = payload.root.root() {
-        for item in items {
-            collect_frame_nodes(item, &mut embed_index);
-        }
+    for item in merged.iter().chain(root_items) {
+        collect_frame_nodes(item, &mut embed_index);
     }
     if embed != &Utf16::from("@never") {
         let mut reference_counts = BTreeMap::new();
@@ -2622,14 +2628,9 @@ pub fn propose_jsonld_framing(
         }
     }
     if ordered {
-        let mut pairs = selected
-            .into_iter()
-            .zip(selected_graph_ids)
-            .collect::<Vec<_>>();
-        pairs.sort_by(|(a, _), (b, _)| {
+        selected.sort_by(|a, b| {
             native_string(native_member(a, "@id")).cmp(&native_string(native_member(b, "@id")))
         });
-        (selected, selected_graph_ids) = pairs.into_iter().unzip();
     }
     let base = payload_from_valid_document(document, ctx)?;
     let document_id = string(field(document, "id"))
@@ -2641,36 +2642,12 @@ pub fn propose_jsonld_framing(
         .transpose()?;
     let mut text = String::new();
     let mut output_units = 0;
-    let mut framed_items = Vec::new();
-    let mut named_graphs: Vec<(Utf16, Vec<NativeJsonNode>)> = Vec::new();
-    for (node, graph_id) in selected.into_iter().zip(selected_graph_ids) {
-        if let Some(graph_id) = graph_id {
-            if let Some((_, nodes)) = named_graphs
-                .iter_mut()
-                .find(|(existing, _)| existing == &graph_id)
-            {
-                nodes.push(node);
-            } else {
-                ctx.charge_text(graph_id.len(), Utf16::default())?;
-                ctx.charge_work(1, Utf16::default())?;
-                named_graphs.push((graph_id, vec![node]));
-            }
-        } else {
-            framed_items.push(node);
-        }
-    }
-    for (id, nodes) in named_graphs {
-        framed_items.push(NativeJsonNode::Object(vec![
-            (Utf16::from("@id"), NativeJsonNode::String(id)),
-            (Utf16::from("@graph"), NativeJsonNode::Array(nodes)),
-        ]));
-    }
     let framed_root = if omit_graph_value {
-        NativeJsonNode::Array(framed_items)
+        NativeJsonNode::Array(selected)
     } else {
         NativeJsonNode::Object(vec![(
             Utf16::from("@graph"),
-            NativeJsonNode::Array(framed_items),
+            NativeJsonNode::Array(selected),
         )])
     };
     write_native_node(&framed_root, &mut text, &mut output_units, ctx)?;
@@ -2700,13 +2677,7 @@ pub fn propose_jsonld_framing(
     )?;
     let context_node = match native_member(frame_tree.root(), "@context") {
         None => NativeJsonNode::Object(Vec::new()),
-        Some(context @ NativeJsonNode::Object(_)) => clone_native_node(context, ctx)?,
-        Some(_) => {
-            return Err(error(
-                "JSONLD_OPTIONS",
-                "This framing subset requires an inline object @context",
-            ))
-        }
+        Some(context) => clone_native_node(context, ctx)?,
     };
     let mut context_text = String::new();
     let mut context_units = 0;
@@ -6049,8 +6020,11 @@ mod jsonld_rdf_projection_tests {
             &runtime,
             &mut ctx,
         )
-        .unwrap_err();
-        assert_eq!(refused_option.code, "JSONLD_OPTIONS");
+        .unwrap();
+        assert_eq!(
+            string(field(&refused_option, "status")),
+            Some(&Utf16::from("blocked"))
+        );
     }
 
     #[test]
@@ -6239,17 +6213,16 @@ mod jsonld_rdf_projection_tests {
             payload_from_valid_document(field(&graph_report, "candidate").unwrap(), &mut ctx)
                 .unwrap();
         let graph_root = graph_payload.root.root();
+        // Named graphs merge into the default graph, so no graph container remains.
+        assert!(native_member(graph_root, "@graph").is_none());
         assert_eq!(
             native_member(graph_root, "@id"),
-            Some(&NativeJsonNode::String(Utf16::from("graph")))
+            Some(&NativeJsonNode::String(Utf16::from("person")))
         );
-        let Some(NativeJsonNode::Array(graph_nodes)) = native_member(graph_root, "@graph") else {
-            panic!("compacted graph root should retain its graph array");
-        };
-        assert!(graph_nodes.iter().any(|node| {
-            native_member(node, "@id") == Some(&NativeJsonNode::String(Utf16::from("person")))
-                && native_member(node, "name") == Some(&NativeJsonNode::String(Utf16::from("Ada")))
-        }));
+        assert_eq!(
+            native_member(graph_root, "name"),
+            Some(&NativeJsonNode::String(Utf16::from("Ada")))
+        );
 
         let referenced_source = Utf16::from(
             r#"[{"@id":"https://example.test/parent","https://schema.org/knows":[{"@id":"_:person"}]},{"@id":"_:person","https://schema.org/name":[{"@value":"Ada"}]}]"#,
