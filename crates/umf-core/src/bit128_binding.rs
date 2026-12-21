@@ -2638,7 +2638,11 @@ pub fn decode_record(
                 } else {
                     let token = text(Some(token))
                         .ok_or_else(|| layout_error("Stored composite JSON token required"))?;
-                    read_json_value(token.units(), Format::Json, ctx)?
+                    let parsed = read_json_value(token.units(), Format::Json, ctx)?;
+                    if matches!(parsed, Value::Null) {
+                        return Err(layout_error("JSON null is not a stored absence token"));
+                    }
+                    parsed
                 };
                 let recovered = unshape_value(binding, logical, member, &native, &engine, ctx, 0)?;
                 let _ = shape_value(binding, logical, member, &recovered, &engine, ctx, 0)?;
