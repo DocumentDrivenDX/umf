@@ -508,6 +508,19 @@ impl<'a> Context<'a> {
             && self.fallible_clock.is_none() && self.deadline_ms.is_none()
     }
 
+    pub(crate) fn can_reuse_ordinary_bit128_resources(&self) -> bool {
+        self.profile == ResourceProfile::Cooperative
+            && self.limits == Limits::ordinary()
+            && self.schema_construction.is_none()
+            && self.owned_core_operation.is_none()
+            && self.evaluation_paths.is_none()
+            && self.work_phase_observer.is_none()
+            && self.constructor_root_observer.is_none()
+            && !self.full_branch_diagnostics
+            && !self.manifest_framing
+            && self.can_batch_work()
+    }
+
     // Exact work-only aggregation is independent of schema ownership or
     // evaluator path custody. Without a live control capability, individual
     // notifications cannot be observed; overflow still uses the original path.
