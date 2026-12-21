@@ -259,6 +259,30 @@ fn validate_source_delta(
         for key in ["typeSchema", "typeName", "typeMod", "definitionSql"] {
             assign_member(new_column, key, get(old_column, key), ctx)?;
         }
+        // The generated domain CHECK carries declared precision, so it follows
+        // the converted Field's native type definition.
+        let domain = format!(
+            "domain:{}.{}",
+            get(field, "module").and_then(text).unwrap_or_default(),
+            get(field, "element").and_then(text).unwrap_or_default()
+        );
+        let is_domain = |check: &&Value| {
+            get(check, "table") == Some(table_id)
+                && get(check, "id").and_then(text).as_deref() == Some(domain.as_str())
+        };
+        if let Some(old_check) = items(get(&old_catalog, "checks")).iter().find(is_domain) {
+            if let Some(new_check) = items_mut(&mut new_catalog, "checks")?
+                .iter_mut()
+                .find(|check| is_domain(&&**check))
+            {
+                assign_member(
+                    new_check,
+                    "definitionSql",
+                    get(old_check, "definitionSql"),
+                    ctx,
+                )?;
+            }
+        }
     }
     if !eq(&old_catalog, &new_catalog, ctx)? {
         return Err(fail(

@@ -1744,8 +1744,15 @@ fn migration_options(
 fn quote_ident(value: &str) -> String {
     format!("\"{}\"", value.replace('"', "\"\""))
 }
-fn native_type(value: &Value) -> String {
-    crate::deployment::native_type_sql(value).expect("source-verified deployment native type")
+/// Only a bundle compiled with the earlier column shape records a type modifier
+/// for numeric or sub-microsecond timestamp columns.
+fn rounding_column(column: &Value) -> bool {
+    !matches!(get(column, "typeMod"), Some(Value::Number(n)) if *n == -1.0)
+}
+
+fn native_type(value: &Value, rounding_columns: bool) -> String {
+    crate::deployment::native_type_sql(value, rounding_columns)
+        .expect("source-verified deployment native type")
 }
 fn raw_step(kind: &str, path: &str, sql: &str, extra: Vec<(&str, Value)>) -> Value {
     let mut fields = vec![

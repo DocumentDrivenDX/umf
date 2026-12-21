@@ -108,12 +108,35 @@ where
 }
 impl<I: Iterator> MigrationScan for I where I::Item: ScanItem {}
 
+fn retained_timestamp_default(
+    changes: &mut TableChanges,
+    old: &Value,
+    fresh: &Value,
+    mapping: &Value,
+    fresh_mapping: &Value,
+    ctx: &mut Context<'_>,
+) -> Result<(), EngineError> {
+    if txt(v(fresh_mapping, "default"), "kind") != "currentTimestamp" {
+        return Ok(());
+    }
+    let render = |column: &Value, mapping: &Value| {
+        crate::deployment::current_timestamp_sql(v(mapping, "nativeType"), rounding_column(column))
+    };
+    let sql = render(fresh, fresh_mapping);
+    if sql != render(old, mapping) {
+        changes.timestamp_defaults.push((cp(fresh, ctx)?, sql));
+    }
+    Ok(())
+}
+
 #[derive(Default)]
 struct TableChanges {
     renames: Vec<(Value, Value)>,
     tighten: Vec<Value>,
     relax: Vec<Value>,
     types: Vec<(Value, Value)>,
+    /// Retained transaction-timestamp defaults whose rendered precision changes.
+    timestamp_defaults: Vec<(Value, String)>,
     append: Vec<Value>,
     drops: Vec<Value>,
     index_drops: Vec<Value>,
@@ -285,6 +308,11 @@ fn has_review(
         })?)
 }
 fn native_widen(a: &Value, b: &Value) -> bool {
+    // An unchanged declaration reaches here only when its catalog column moves
+    // from the earlier rounding shape to the unconstrained one.
+    if a == b {
+        return true;
+    }
     match (txt(a, "kind").as_str(), txt(b, "kind").as_str()) {
         ("int2", "int4") | ("int4", "int8") | ("int2", "int8") => true,
         ("array", "array") => native_widen(v(a, "element"), v(b, "element")),
@@ -995,6 +1023,7 @@ pub(super) fn evolve(
                     return Err(destructive(format!("Safe type widening for {}.{} requires an exact pg-cast-v1 review marker",txt(table,"name"),txt(old,"name")),path));
                 }
                 c.types.push((cp(old, ctx)?, cp(fresh, ctx)?));
+                retained_timestamp_default(&mut c, old, fresh, mapping, fresh_mapping, ctx)?;
                 evolved.insert(field_key(old));
                 continue;
             }
@@ -1026,6 +1055,7 @@ pub(super) fn evolve(
                 )? {
                     return Err(destructive(format!("Safe type widening for {}.{} requires an exact pg-cast-v1 review marker",txt(table,"name"),txt(old,"name")),path));
                 }
+                retained_timestamp_default(&mut c, old, fresh, mapping, fresh_mapping, ctx)?;
                 evolved.insert(field_key(old));
                 continue;
             }
@@ -1821,7 +1851,7 @@ fn emit(
                     .metered_find(ctx, |x, _ctx| Ok(field_refs_equal(x, fresh)))?
                     .unwrap();
                 precharge(v(mapping, "nativeType"), ctx)?;
-                let ty = native_type(v(mapping, "nativeType"));
+                let ty = native_type(v(mapping, "nativeType"), rounding_column(fresh));
                 steps.push(sql_step(
                     "table",
                     &txt(fresh, "sourcePath"),
@@ -1829,6 +1859,18 @@ fn emit(
                         "ALTER TABLE {relation} ALTER COLUMN {} TYPE {ty} USING {}::{ty}",
                         quote_ident(&txt(fresh, "name")),
                         quote_ident(&txt(old, "name"))
+                    ),
+                    ctx,
+                )?)
+            }
+            for (column, sql) in &c.timestamp_defaults {
+                precharge(column, ctx)?;
+                steps.push(sql_step(
+                    "table",
+                    &txt(column, "sourcePath"),
+                    format_args!(
+                        "ALTER TABLE {relation} ALTER COLUMN {} SET DEFAULT {sql}",
+                        quote_ident(&txt(column, "name"))
                     ),
                     ctx,
                 )?)
@@ -1955,7 +1997,7 @@ fn emit(
                     .metered_find(ctx, |x, _ctx| Ok(field_refs_equal(x, col)))?
                     .unwrap();
                 precharge(v(mapping, "nativeType"), ctx)?;
-                let ty = native_type(v(mapping, "nativeType"));
+                let ty = native_type(v(mapping, "nativeType"), rounding_column(col));
                 let mut step = sql_step(
                     "table",
                     &txt(col, "sourcePath"),
@@ -2030,10 +2072,10 @@ fn emit(
                 if let Some(default) = get(mapping, "default").filter(|_| !retain_existing_default) {
                     let sql = match txt(default, "kind").as_str() {
                         "literal" => {
-                            crate::deployment::stored_literal_sql_for_migration(v(default, "value"), v(mapping, "nativeType"), source_field(&next_document, v(mapping, "field"), ctx)?.unwrap_or(&Value::Null), ctx)?
+                            crate::deployment::stored_literal_sql_for_migration(v(default, "value"), v(mapping, "nativeType"), source_field(&next_document, v(mapping, "field"), ctx)?.unwrap_or(&Value::Null), rounding_column(col), ctx)?
                         }
                         "randomUuid" => "pg_catalog.gen_random_uuid()".into(),
-                        _ => "CURRENT_TIMESTAMP".into(),
+                        _ => crate::deployment::current_timestamp_sql(v(mapping, "nativeType"), rounding_column(col)),
                     };
                     let mut default_step = sql_step(
                         "table",
@@ -2091,10 +2133,10 @@ fn emit(
                     };
                     let sql = match txt(default, "kind").as_str() {
                         "literal" => {
-                            crate::deployment::stored_literal_sql_for_migration(v(default, "value"), v(mapping, "nativeType"), source_field(&next_document, v(mapping, "field"), ctx)?.unwrap_or(&Value::Null), ctx)?
+                            crate::deployment::stored_literal_sql_for_migration(v(default, "value"), v(mapping, "nativeType"), source_field(&next_document, v(mapping, "field"), ctx)?.unwrap_or(&Value::Null), rounding_column(col), ctx)?
                         }
                         "randomUuid" => "pg_catalog.gen_random_uuid()".into(),
-                        _ => "CURRENT_TIMESTAMP".into(),
+                        _ => crate::deployment::current_timestamp_sql(v(mapping, "nativeType"), rounding_column(col)),
                     };
                     let mut step = sql_step(
                         "table",

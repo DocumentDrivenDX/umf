@@ -86,7 +86,7 @@ impl CodegenEngine<'_> {
         host: Option<&mut dyn Capabilities>,
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
-        match self.compile_deployment_inner(input, ctx, false, host) {
+        match self.compile_deployment_inner(input, ctx, false, false, host) {
             Ok(bundle) => Ok(object(vec![
                 ("status", s("compiled")),
                 ("bundle", bundle),
@@ -173,36 +173,35 @@ impl CodegenEngine<'_> {
             ("format", s(format)),
             ("configuration", configuration.clone()),
         ]);
-        let compiled = match self.compile_deployment_inner(
-            &request,
-            ctx,
-            version == "umf.table-deployment/0.1",
-            host,
-        ) {
-            Ok(bundle) => object(vec![
-                ("status", s("compiled")),
-                ("bundle", bundle),
-                ("diagnostics", Value::Array(vec![])),
-            ]),
-            Err(Refusal::Terminal(error)) => return Err(error),
-            Err(refusal) => blocked(&refusal),
-        };
-        if string_member(&compiled, "status") != Some(&Utf16::from("compiled")) {
-            return Err(EngineError::new(
-                "TABLE_DEPLOYMENT_UNSUPPORTED",
-                Utf16::default(),
-                "Deployment differs from exact source recompilation",
-            ));
+        // Bundles already deployed with numeric(p,s) and timestamp(p) columns,
+        // which round on assignment, still verify against that exact earlier
+        // shape so they can be migrated. New compilation never emits it.
+        let mut host = host;
+        for rounding_columns in [false, true] {
+            let reborrowed: Option<&mut dyn Capabilities> = match host {
+                Some(ref mut host) => Some(&mut **host),
+                None => None,
+            };
+            let bundle = match self.compile_deployment_inner(
+                &request,
+                ctx,
+                version == "umf.table-deployment/0.1",
+                rounding_columns,
+                reborrowed,
+            ) {
+                Ok(bundle) => bundle,
+                Err(Refusal::Terminal(error)) => return Err(error),
+                Err(_) => continue,
+            };
+            if canonical_json_admitted(&value, ctx)? == canonical_json_admitted(&bundle, ctx)? {
+                return Ok(bundle);
+            }
         }
-        let bundle = member(&compiled, "bundle").expect("compiled response has bundle");
-        if canonical_json_admitted(&value, ctx)? != canonical_json_admitted(bundle, ctx)? {
-            return Err(EngineError::new(
-                "TABLE_DEPLOYMENT_UNSUPPORTED",
-                Utf16::default(),
-                "Deployment differs from exact source recompilation",
-            ));
-        }
-        Ok(bundle.clone())
+        Err(EngineError::new(
+            "TABLE_DEPLOYMENT_UNSUPPORTED",
+            Utf16::default(),
+            "Deployment differs from exact source recompilation",
+        ))
     }
 
     fn compile_deployment_inner(
@@ -210,6 +209,7 @@ impl CodegenEngine<'_> {
         input: &Value,
         ctx: &mut Context<'_>,
         legacy_comments: bool,
+        rounding_columns: bool,
         host: Option<&mut dyn Capabilities>,
     ) -> Result<Value, Refusal> {
         let input = crate::value::admit_json(input, ctx).map_err(Refusal::from_error)?;
@@ -321,6 +321,7 @@ impl CodegenEngine<'_> {
             text,
             source_digest,
             legacy_comments,
+            rounding_columns,
             ctx,
         )
     }
@@ -886,6 +887,7 @@ fn build_deployment_bundle(
     source_text: &Utf16,
     source_digest: [u8; 32],
     legacy_comments: bool,
+    rounding_columns: bool,
     ctx: &mut Context<'_>,
 ) -> Result<Value, Refusal> {
     for key in ["schema", "ownerRole", "personRole", "batchRole"] {
@@ -1038,7 +1040,7 @@ fn build_deployment_bundle(
                 return Err(Refusal::unsupported(&col_path,"Selected Field extension/semantic type requires a qualified native interpretation"));
             }
             let native = member(column, "nativeType").unwrap_or(&Value::Null);
-            let (type_sql, type_name, type_mod) = native_type(native)
+            let (type_sql, type_name, type_mod) = native_type(native, rounding_columns)
                 .map_err(|msg| Refusal::unsupported(append_path(&col_path, "nativeType"), msg))?;
             let kind = u8ext(native, "kind").unwrap_or_default();
             let element_kind = (kind == "array")
@@ -1098,10 +1100,10 @@ fn build_deployment_bundle(
             if let Some(default) = member(column, "default") {
                 let sql = match u8ext(default, "kind").as_deref() {
                     Some("literal") => {
-                        stored_literal_sql(member(default, "value").unwrap_or(&Value::Null), native, field, ctx)?
+                        stored_literal_sql(member(default, "value").unwrap_or(&Value::Null), native, field, rounding_columns, ctx)?
                     }
                     Some("randomUuid") => "pg_catalog.gen_random_uuid()".to_string(),
-                    Some("currentTimestamp") => "CURRENT_TIMESTAMP".to_string(),
+                    Some("currentTimestamp") => current_timestamp_sql(native, rounding_columns),
                     _ => {
                         return Err(Refusal::unsupported(
                             append_path(&col_path, "default"),
@@ -1207,7 +1209,7 @@ fn build_deployment_bundle(
         for (ci, column) in columns.iter().enumerate() {
             let field = resolve_ref(document, member(column, "field").unwrap_or(&Value::Null))
                 .unwrap_or(&Value::Null);
-            let predicates = domain_predicates(column, field, document, ctx)?;
+            let predicates = domain_predicates(column, field, document, rounding_columns, ctx)?;
             if !predicates.is_empty() {
                 let field_ref = member(column, "field").cloned().unwrap_or(Value::Null);
                 let name_hash = hash_value(
@@ -1732,7 +1734,7 @@ fn hex(bytes: &[u8]) -> String {
 fn hash_value(value: &Value, ctx: &mut Context<'_>) -> Result<String, EngineError> {
     Ok(hex(&canonical_sha256_admitted(value, ctx)?))
 }
-fn native_type(value: &Value) -> Result<(String, String, i32), String> {
+fn native_type(value: &Value, rounding_columns: bool) -> Result<(String, String, i32), String> {
     let kind = u8ext(value, "kind").unwrap_or_default();
     if kind == "array" {
         // One-dimensional PostgreSQL array of a scalar native element.
@@ -1740,7 +1742,7 @@ fn native_type(value: &Value) -> Result<(String, String, i32), String> {
         if u8ext(element, "kind").as_deref() == Some("array") {
             return Err("Nested native arrays are not in this profile".into());
         }
-        let (sql, name, tm) = native_type(element)?;
+        let (sql, name, tm) = native_type(element, rounding_columns)?;
         return Ok((format!("{sql}[]"), format!("_{name}"), tm));
     }
     let name = match kind.as_str() {
@@ -1766,10 +1768,16 @@ fn native_type(value: &Value) -> Result<(String, String, i32), String> {
     // PostgreSQL assignment to numeric(p,s) or timestamptz(p) with p<6 rounds
     // before CHECK. Store the unconstrained type and refuse rounding in CHECK.
     // timestamptz(6) matches native microsecond storage; finer input still rounds.
-    let roundless_instant = matches!(kind.as_str(), "timestamp" | "timestamptz")
+    let roundless_instant = !rounding_columns
+        && matches!(kind.as_str(), "timestamp" | "timestamptz")
         && declared_precision.is_some_and(|p| p < 6.0);
+    let precision_scale = (
+        number_member(value, "precision").unwrap_or(0.0) as i32,
+        number_member(value, "scale").unwrap_or(0.0) as i32,
+    );
     let tm = match kind.as_str() {
         "varchar" | "char" => number_member(value, "length").unwrap_or(0.0) as i32 + 4,
+        "numeric" if rounding_columns => (precision_scale.0 << 16) + precision_scale.1 + 4,
         "numeric" => -1,
         "timestamp" | "timestamptz" if roundless_instant => -1,
         "timestamp" | "timestamptz" => declared_precision.map_or(-1, |p| p as i32),
@@ -1781,7 +1789,12 @@ fn native_type(value: &Value) -> Result<(String, String, i32), String> {
             quote_ident(name),
             number_member(value, "length").unwrap_or(0.0) as usize
         ),
-        "numeric" => format!("pg_catalog.{}", quote_ident(name)),
+        "numeric" if rounding_columns => format!(
+            "pg_catalog.{}({},{})",
+            quote_ident(name),
+            precision_scale.0,
+            precision_scale.1
+        ),
         "timestamp" | "timestamptz" if declared_precision.is_some() && !roundless_instant => {
             format!("pg_catalog.{}({})", quote_ident(name), tm)
         }
@@ -1792,8 +1805,19 @@ fn native_type(value: &Value) -> Result<(String, String, i32), String> {
 
 /// Shared native SQL type mapping for migration compilation. The caller must
 /// charge for its authored input before invoking this bounded enum mapper.
-pub(crate) fn native_type_sql(value: &Value) -> Result<String, String> {
-    native_type(value).map(|(sql, _, _)| sql)
+pub(crate) fn native_type_sql(value: &Value, rounding_columns: bool) -> Result<String, String> {
+    native_type(value, rounding_columns).map(|(sql, _, _)| sql)
+}
+
+/// An unconstrained millisecond column refuses a finer instant, so its
+/// transaction-timestamp default has to be produced at the declared precision.
+pub(crate) fn current_timestamp_sql(native: &Value, rounding_columns: bool) -> String {
+    match number_member(native, "precision") {
+        Some(precision) if precision < 6.0 && !rounding_columns => {
+            format!("CURRENT_TIMESTAMP({})", precision as usize)
+        }
+        _ => "CURRENT_TIMESTAMP".into(),
+    }
 }
 
 fn literal_sql(value: &Value, ctx: &mut Context<'_>) -> Result<String, Refusal> {
@@ -1877,16 +1901,16 @@ fn literal_sql(value: &Value, ctx: &mut Context<'_>) -> Result<String, Refusal> 
     ))
 }
 
-fn stored_literal_sql(value: &Value, native: &Value, field: &Value, ctx: &mut Context<'_>) -> Result<String, Refusal> {
-    let literal = column_literal_sql(value, native, ctx)?;
+fn stored_literal_sql(value: &Value, native: &Value, field: &Value, rounding_columns: bool, ctx: &mut Context<'_>) -> Result<String, Refusal> {
+    let literal = column_literal_sql(value, native, rounding_columns, ctx)?;
     if u8ext(field, "cardinality").as_deref() == Some("set") {
         let text = member(native, "element").and_then(|e| u8ext(e, "kind")).as_deref() == Some("text");
         Ok(format!("pg_catalog.array_sort({literal}{})", if text { " COLLATE pg_catalog.\"C\"" } else { "" }))
     } else { Ok(literal) }
 }
 
-pub(crate) fn stored_literal_sql_for_migration(value: &Value, native: &Value, field: &Value, ctx: &mut Context<'_>) -> Result<String, EngineError> {
-    match stored_literal_sql(value, native, field, ctx) {
+pub(crate) fn stored_literal_sql_for_migration(value: &Value, native: &Value, field: &Value, rounding_columns: bool, ctx: &mut Context<'_>) -> Result<String, EngineError> {
+    match stored_literal_sql(value, native, field, rounding_columns, ctx) {
         Ok(sql) => Ok(sql),
         Err(Refusal::Terminal(error)) => Err(error),
         Err(Refusal::Semantic { code, path, message }) => Err(EngineError::new(code, path, message)),
@@ -1895,13 +1919,13 @@ pub(crate) fn stored_literal_sql_for_migration(value: &Value, native: &Value, fi
 }
 
 /// Render a literal with its exact native capacity, including typed empty arrays.
-fn column_literal_sql(value: &Value, native: &Value, ctx: &mut Context<'_>) -> Result<String, Refusal> {
+fn column_literal_sql(value: &Value, native: &Value, rounding_columns: bool, ctx: &mut Context<'_>) -> Result<String, Refusal> {
     if value == &Value::Null { return Ok("NULL".into()); }
     if u8ext(native, "kind").as_deref() == Some("array") {
         let items = member(value, "array").and_then(array_items).ok_or_else(|| Refusal::unsupported("", "Expected an array literal"))?;
         let element = member(native, "element").unwrap_or(&Value::Null);
-        let parts = items.iter().map(|item| column_literal_sql(item, element, ctx)).collect::<Result<Vec<_>, _>>()?;
-        let ty = native_type_sql(native).map_err(|m| Refusal::unsupported("", m))?;
+        let parts = items.iter().map(|item| column_literal_sql(item, element, rounding_columns, ctx)).collect::<Result<Vec<_>, _>>()?;
+        let ty = native_type_sql(native, rounding_columns).map_err(|m| Refusal::unsupported("", m))?;
         return Ok(format!("ARRAY[{}]::{ty}", parts.join(", ")));
     }
     if let (Some(timestamp), Some(precision)) = (u8ext(value, "timestamp"), number_member(native, "precision")) {
@@ -2233,6 +2257,7 @@ fn domain_predicates(
     column: &Value,
     field: &Value,
     document: &Value,
+    rounding_columns: bool,
     ctx: &mut Context<'_>,
 ) -> Result<Vec<String>, Refusal> {
     let path = Utf16::default();
@@ -2261,10 +2286,17 @@ fn domain_predicates(
         let element_kind = u8ext(element, "kind").unwrap_or_default();
         if element_kind == "numeric" {
             // Unconstrained numeric accepts NaN and infinities; refuse them here.
+            // numeric(p,s) already refuses infinities.
             element_checks.push(format!(
-                "pg_catalog.array_position({quoted}, 'NaN'::pg_catalog.numeric) IS NULL AND pg_catalog.array_position({quoted}, 'Infinity'::pg_catalog.numeric) IS NULL AND pg_catalog.array_position({quoted}, '-Infinity'::pg_catalog.numeric) IS NULL"
+                "pg_catalog.array_position({quoted}, 'NaN'::pg_catalog.numeric) IS NULL"
             ));
-            if let (Some(precision), Some(scale)) = (
+            if !rounding_columns {
+                element_checks.push(format!(
+                    "pg_catalog.array_position({quoted}, 'Infinity'::pg_catalog.numeric) IS NULL AND pg_catalog.array_position({quoted}, '-Infinity'::pg_catalog.numeric) IS NULL"
+                ));
+            }
+            if let (false, Some(precision), Some(scale)) = (
+                rounding_columns,
                 number_member(element, "precision"),
                 number_member(element, "scale"),
             ) {
@@ -2276,7 +2308,7 @@ fn domain_predicates(
         }
         if matches!(element_kind.as_str(), "timestamp" | "timestamptz") {
             if let Some(precision) = number_member(element, "precision") {
-                if precision < 6.0 {
+                if precision < 6.0 && !rounding_columns {
                     element_checks.push(format!(
                         "{quoted} = {quoted}::pg_catalog.{}({})[]",
                         element_kind, precision as usize
@@ -2318,14 +2350,14 @@ fn domain_predicates(
         let first = format!("({sorted})[1]");
         let last = format!("({sorted})[pg_catalog.cardinality({sorted})]");
         let mut checks = Vec::new();
-        for predicate in domain_predicates(&scalar_column, &item_domain, document, ctx)? {
+        for predicate in domain_predicates(&scalar_column, &item_domain, document, rounding_columns, ctx)? {
             checks.push(predicate.replace("\"__umf_item\"", &first));
             checks.push(predicate.replace("\"__umf_item\"", &last));
         }
         if let Some(values) = member(item, "allowedValues").and_then(array_items) {
             if !values.is_empty() {
                 let allowed = object(vec![("array", Value::Array(values.iter().filter(|v| **v != Value::Null).cloned().collect()))]);
-                let sql = column_literal_sql(&allowed, native, ctx)?;
+                let sql = column_literal_sql(&allowed, native, rounding_columns, ctx)?;
                 checks.push(format!("pg_catalog.array_remove({quoted}, NULL) <@ {sql}"));
             }
         }
@@ -2357,7 +2389,8 @@ fn domain_predicates(
     if kind == "numeric" {
         out.push(format!("{quoted} NOT IN ('NaN'::pg_catalog.numeric, 'Infinity'::pg_catalog.numeric, '-Infinity'::pg_catalog.numeric)"));
         let native = member(column, "nativeType").unwrap_or(&Value::Null);
-        if let (Some(precision), Some(scale)) = (
+        if let (false, Some(precision), Some(scale)) = (
+            rounding_columns,
             number_member(native, "precision"),
             number_member(native, "scale"),
         ) {
@@ -2370,7 +2403,7 @@ fn domain_predicates(
     if matches!(kind.as_str(), "timestamp" | "timestamptz") {
         let native = member(column, "nativeType").unwrap_or(&Value::Null);
         if let Some(precision) = number_member(native, "precision") {
-            if precision < 6.0 {
+            if precision < 6.0 && !rounding_columns {
                 out.push(format!(
                     "{quoted} = {quoted}::pg_catalog.{}({})",
                     kind, precision as usize
@@ -3360,7 +3393,11 @@ mod admission_tests {
             ("scale", Value::Number(4.0)),
         ]);
         assert_eq!(
-            native_type_sql(&native).unwrap(),
+            native_type_sql(&native, false).unwrap(),
+            "pg_catalog.\"numeric\""
+        );
+        assert_eq!(
+            native_type_sql(&native, true).unwrap(),
             "pg_catalog.\"numeric\"(18,4)"
         );
         let literal = object(vec![("integerToken", Value::string_utf8("42"))]);
