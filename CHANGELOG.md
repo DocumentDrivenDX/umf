@@ -21,7 +21,7 @@ Earlier detail is in git history and on the GitHub Releases page.
   Python carrier rule that only a boolean is a boolean.
   Deployment bundles compiled with the earlier column types still verify. Migrate them from the same
   source with reviewed `change-column-type` (`pg-cast-v1`) and `replace-check` markers before other
-  changes to those columns.
+  changes to those columns. Compilation refuses a type change on a column that a row policy reads.
 
 - JSON-LD flatten (CONTRACT-026, US-026 AC8) accepts full target context documents and keeps the
   compacted graph array. It issues local `_:bN` labels consistently, retains unique types across

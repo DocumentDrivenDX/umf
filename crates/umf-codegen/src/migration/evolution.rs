@@ -108,25 +108,83 @@ where
 }
 impl<I: Iterator> MigrationScan for I where I::Item: ScanItem {}
 
-fn retained_timestamp_default(
+/// ALTER COLUMN TYPE keeps a default's explicit casts, so reset one whose
+/// rendering differs between the two column shapes.
+fn retained_default(
     changes: &mut TableChanges,
     old: &Value,
     fresh: &Value,
     mapping: &Value,
     fresh_mapping: &Value,
+    field: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<(), EngineError> {
-    if txt(v(fresh_mapping, "default"), "kind") != "currentTimestamp" {
+    let default = v(fresh_mapping, "default");
+    let kind = txt(default, "kind");
+    // Widening between two rounding columns keeps its earlier plan bytes.
+    if !matches!(kind.as_str(), "literal" | "currentTimestamp")
+        || rounding_column(old) && rounding_column(fresh)
+    {
         return Ok(());
     }
-    let render = |column: &Value, mapping: &Value| {
-        crate::deployment::current_timestamp_sql(v(mapping, "nativeType"), rounding_column(column))
+    let mut render = |column: &Value, mapping: &Value| {
+        let native = v(mapping, "nativeType");
+        let rounding = rounding_column(column);
+        if kind == "literal" {
+            crate::deployment::stored_literal_sql_for_migration(
+                v(default, "value"),
+                native,
+                field,
+                rounding,
+                ctx,
+            )
+        } else {
+            Ok(crate::deployment::current_timestamp_sql(native, rounding))
+        }
     };
-    let sql = render(fresh, fresh_mapping);
-    if sql != render(old, mapping) {
-        changes.timestamp_defaults.push((cp(fresh, ctx)?, sql));
+    let sql = render(fresh, fresh_mapping)?;
+    if sql != render(old, mapping)? {
+        changes.retained_defaults.push((cp(fresh, ctx)?, sql));
     }
     Ok(())
+}
+
+/// PostgreSQL refuses ALTER COLUMN TYPE on any column a row policy reads,
+/// including through a related-row rule on another table.
+fn policy_reads(document: &Value, field: &Value, ctx: &mut Context<'_>) -> Result<bool, EngineError> {
+    fn reads(value: &Value, field: &Value, ctx: &mut Context<'_>) -> Result<bool, EngineError> {
+        charge(ctx, 1, "/previous/source")?;
+        Ok(match value {
+            Value::Object(members) => {
+                if members.len() == 2 && refs_equal(value, field) {
+                    return Ok(true);
+                }
+                for (_, child) in members {
+                    if reads(child, field, ctx)? {
+                        return Ok(true);
+                    }
+                }
+                false
+            }
+            Value::Array(children) => {
+                for child in children {
+                    if reads(child, field, ctx)? {
+                        return Ok(true);
+                    }
+                }
+                false
+            }
+            _ => false,
+        })
+    }
+    for module in items(get(document, "modules")) {
+        for table in items(get(v(v(module, "extensions"), "umf.tables"), "tables")) {
+            if reads(v(table, "policy"), field, ctx)? {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 #[derive(Default)]
@@ -135,8 +193,8 @@ struct TableChanges {
     tighten: Vec<Value>,
     relax: Vec<Value>,
     types: Vec<(Value, Value)>,
-    /// Retained transaction-timestamp defaults whose rendered precision changes.
-    timestamp_defaults: Vec<(Value, String)>,
+    /// Retained defaults whose rendering changes with the column shape.
+    retained_defaults: Vec<(Value, String)>,
     append: Vec<Value>,
     drops: Vec<Value>,
     index_drops: Vec<Value>,
@@ -1006,6 +1064,9 @@ pub(super) fn evolve(
                     ctx,
                 )?
                 && native_widen(v(mapping, "nativeType"), v(fresh_mapping, "nativeType"))
+                // An unchanged declaration never moves back to rounding storage.
+                && (get(mapping, "nativeType") != get(fresh_mapping, "nativeType")
+                    || !rounding_column(fresh))
                 && logical_type
                 && eq(
                     &omit(ol, &["facets"], ctx)?,
@@ -1022,8 +1083,14 @@ pub(super) fn evolve(
                 )? {
                     return Err(destructive(format!("Safe type widening for {}.{} requires an exact pg-cast-v1 review marker",txt(table,"name"),txt(old,"name")),path));
                 }
+                if policy_reads(&docs[0], v(old, "field"), ctx)? {
+                    return Err(fail(
+                        format!("Cannot change the type of column {}.{}: a row policy reads it and PostgreSQL refuses the change",txt(table,"name"),txt(old,"name")),
+                        path,
+                    ));
+                }
                 c.types.push((cp(old, ctx)?, cp(fresh, ctx)?));
-                retained_timestamp_default(&mut c, old, fresh, mapping, fresh_mapping, ctx)?;
+                retained_default(&mut c, old, fresh, mapping, fresh_mapping, nl, ctx)?;
                 evolved.insert(field_key(old));
                 continue;
             }
@@ -1055,7 +1122,7 @@ pub(super) fn evolve(
                 )? {
                     return Err(destructive(format!("Safe type widening for {}.{} requires an exact pg-cast-v1 review marker",txt(table,"name"),txt(old,"name")),path));
                 }
-                retained_timestamp_default(&mut c, old, fresh, mapping, fresh_mapping, ctx)?;
+                retained_default(&mut c, old, fresh, mapping, fresh_mapping, nl, ctx)?;
                 evolved.insert(field_key(old));
                 continue;
             }
@@ -1863,7 +1930,7 @@ fn emit(
                     ctx,
                 )?)
             }
-            for (column, sql) in &c.timestamp_defaults {
+            for (column, sql) in &c.retained_defaults {
                 precharge(column, ctx)?;
                 steps.push(sql_step(
                     "table",

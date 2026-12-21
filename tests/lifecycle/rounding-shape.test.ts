@@ -27,4 +27,10 @@ test('a deployment bundle with the earlier rounding columns still verifies and m
  expect(sql).toContain('ALTER COLUMN "seen_at" SET DEFAULT CURRENT_TIMESTAMP(3)');
  expect(sql).toContain('"amount" = "amount"::pg_catalog.numeric(8,2)');
  expect(verifyTableMigration(result.plan)).toEqual(result.plan);
+
+ expect(sql).toContain('ALTER COLUMN "history" SET DEFAULT ARRAY[]::pg_catalog."timestamptz"[]');
+ // An unchanged declaration does not move back to rounding storage.
+ const back=discoverTableMigrationChanges(next,before) as any[];
+ const reverse=compileTableMigration({id:'reconstrain',predecessor:{id:'unconstrain',digest:'a'.repeat(64)},previous:next,next:before,options:{version:'umf.table-migration-options/0.2',backfills:[],concurrentIndexes:[],validations:[],reviewedChanges:back.map(({oldValue:_old,newValue:_new,...marker})=>marker.kind==='change-column-type'?{...marker,conversion:'pg-cast-v1'}:marker)}});
+ expect(reverse.status).toBe('blocked');
 });
