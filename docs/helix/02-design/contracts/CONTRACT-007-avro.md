@@ -132,15 +132,23 @@ returned even when either native inspection contains errors. Resource, deadline,
 cancellation, and host-control failures are operation errors.
 
 This Rust report deliberately has no predecessor `validation` member. The
-TypeScript `proposeAvroNodeEdit` currently reports its validator result under
-`validation`; the Rust profile separates complete UMF/payload admission from
-the bounded native structural inspection so neither is presented as the other.
-This is an explicit profile difference, not full report parity. The opt-in
-`avro.schema.proposeNodeEdit` request is carried by `umf.core-wire/1` and exposed
-through `umf avro candidate-edit` and the Node, Python, and WASM bindings. Those
-transports retain the `umf-r5-avro-candidate/0.1.0` report; their presence does
-not select the operation as a default SDK route or establish TypeScript report
-parity. Installed-artifact and browser claims require their own scoped evidence.
+TypeScript `proposeAvroNodeEdit` maps the alternate result onto the shipping
+proposal schema: `status` is `candidate`, `source`, `document` and `edit` are
+copied from the report, and `validation.diagnostics` and `validation.complete`
+are those `inspectAvro` returns for the proposed document. `validation.valid`
+reports candidate UMF/payload admission, which the proposal schema pins to
+`true`: a returned candidate is admitted, not certified. It can therefore differ
+from `inspectAvro`'s `valid`; error-severity diagnostics stay listed and keep
+`complete` false.
+The Rust profile separates complete UMF/payload admission from the bounded
+native structural inspection so neither is presented as the other; this is an
+explicit profile difference, not full report parity. The opt-in
+`avro.schema.proposeNodeEdit` request is carried by `umf.core-wire/1` and
+exposed through `umf avro candidate-edit` and the Node, Python, and WASM
+bindings. Those transports retain the `umf-r5-avro-candidate/0.1.0` report;
+their presence does not select the operation as a default SDK route or
+establish TypeScript report parity. Installed-artifact and browser claims
+require their own scoped evidence.
 
 Refusal order is normative: source UMF/payload admission and stale `avro.fields`
 metadata; unknown Avro envelope or tagged representation content anywhere in

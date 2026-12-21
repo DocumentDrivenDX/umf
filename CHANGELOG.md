@@ -20,6 +20,13 @@ Earlier detail is in git history and on the GitHub Releases page.
   runtime still rejects with `EXTENSION_KIND_RUNTIME_REQUIRED`. Contract text and the extension-kinds composition
   test were updated to the intended behavior; no runtime code changed.
 
+- `proposeAvroNodeEdit` again returns the shipping node-edit proposal report
+  (`spec/extensions/avro/node-edit-proposal.schema.json`) instead of the `umf-r5-avro-candidate/0.1.0` envelope, which
+  the opt-in Rust core operation keeps (CONTRACT-007). `validation.diagnostics` and `validation.complete` are those of
+  `inspectAvro` on the proposed document; `validation.valid` reports candidate UMF/payload admission, which the schema
+  pins to `true`, so a returned candidate can carry error diagnostics. The frozen wire-case fixture hash is re-pinned
+  for the regenerated proposals. `tests/avro/candidate-edit.test.ts` passes and leaves the quarantine list.
+
 - Parquet-to-Avro projection (`CONTRACT-035`) now locates Arrow refinement issues at the file metadata entry
   that carries the embedded Arrow declaration (`/key_value_metadata/<index>/value`), keeping the decoded field
   path in the issue detail instead of using it as the main issue location. Map lowering applies the inspected
