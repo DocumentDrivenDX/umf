@@ -6,6 +6,16 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Bit128 codec operations reuse their compiled schema engine and registry within a process instead of re-parsing
+  the embedded spec resources on every call. Ordinary encode/decode/projection work no longer pays repeated
+  resource-construction cost (the first call in a process still charges its own text and work to that call's
+  context, and hard-isolated/codegen-construction contexts keep separate instances). With the watchdog timeouts
+  gone, `tests/uuid-file-model.test.ts` passes with every assertion intact and leaves
+  `scripts/known-failures.txt`; `tests/uuid-mixed-model.test.ts` now completes inside the budgets and stays
+  quarantined for one pre-existing semantic failure (a forged `detailObject` token is accepted by
+  `decodeBit128Record`) rather than a timeout; and `tests/projections/ddd-postgresql-tables-indexes.test.ts`
+  (all assertions passing) moves to `scripts/slow-tests.txt` so the nightly job runs it with headroom.
+
 - TableSpec import preserves nested opaque source content within a bounded evaluator depth for the
   pinned tagged-tree schema. The ordinary document admission limit still applies (CONTRACT-001).
   Sources beyond the evaluator or document limit return a coded `LIMIT` during import. Boundary

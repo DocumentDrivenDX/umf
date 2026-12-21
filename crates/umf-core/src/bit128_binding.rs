@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Native owner for the retained `umf-binding-3` Bit128 carrier semantics.
 use crate::{
-    context::Context,
+    context::{Context, ResourceProfile},
     engine::{Capabilities, Engine, ResourceSet, SemanticContext},
     error::{Diagnostic, EngineError, Severity, Validation},
     registry::Registry,
     serialization::{check_compact_json_text_limit, read_json_value, Format},
     value::{Utf16, Value},
 };
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 const TOKEN: u64 = 0x4249_5431_2803;
 const MANIFEST: &str = include_str!("../../../spec/extensions/binding-128/package.json");
@@ -1060,6 +1061,36 @@ pub fn resources(ctx: &mut Context<'_>) -> Result<(Engine, Registry), EngineErro
     )?;
     Ok((engine, registry))
 }
+
+/// The embedded schema sources are compile-time constants, so the compiled engine and
+/// registry they produce never change within a process. Rebuilding them for every ordinary
+/// codec call dominated the Bit128 cost; the first construction per profile still charges its
+/// text and work to that call's context, and later calls reuse the immutable result.
+pub(crate) struct SharedBit128Resources {
+    pub(crate) engine: Engine,
+    pub(crate) registry: Registry,
+}
+thread_local! {
+    static SHARED_BIT128_RESOURCES:
+        RefCell<HashMap<(bool, bool), Rc<SharedBit128Resources>>> = RefCell::new(HashMap::new());
+}
+/// Returns the process-shared Bit128 engine and registry, building and charging them once
+/// per resource profile and codegen-construction state instead of per operation.
+pub(crate) fn shared_resources(ctx: &mut Context<'_>) -> Result<Rc<SharedBit128Resources>, EngineError> {
+    let key = (
+        ctx.profile() == ResourceProfile::HardIsolated,
+        ctx.in_codegen_construction(),
+    );
+    if let Some(shared) = SHARED_BIT128_RESOURCES.with(|cache| cache.borrow().get(&key).cloned()) {
+        return Ok(shared);
+    }
+    let (engine, registry) = resources(ctx)?;
+    let shared = Rc::new(SharedBit128Resources { engine, registry });
+    SHARED_BIT128_RESOURCES.with(|cache| {
+        cache.borrow_mut().insert(key, Rc::clone(&shared));
+    });
+    Ok(shared)
+}
 struct Bit128Capabilities;
 impl Capabilities for Bit128Capabilities {
     fn validate_extension(
@@ -1093,7 +1124,9 @@ pub fn inspect_bit128_binding(
     logical: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Validation, EngineError> {
-    let (engine, registry) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
+    let registry = &shared.registry;
     let mut capabilities = Bit128Capabilities;
     let binding_report = engine.validate_document(binding, &registry, &mut capabilities, ctx)?;
     let mut diagnostics: Vec<_> = binding_report
@@ -1559,7 +1592,8 @@ pub fn encode_carrier_value(
     literal: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    let (engine, _registry) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
     let inspected = inspect_bit128_binding(binding, logical, ctx)?;
     if !inspected.valid || !inspected.complete {
         return Err(EngineError::new(
@@ -1641,7 +1675,8 @@ pub fn decode_carrier_value(
     slots: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    let (engine, _registry) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
     let inspected = inspect_bit128_binding(binding, logical, ctx)?;
     if !inspected.valid || !inspected.complete {
         return Err(EngineError::new(
@@ -2368,7 +2403,8 @@ pub fn encode_record(
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
     let (payload, record, _table) = model_record(binding, logical, identity, ctx)?;
-    let (engine, _) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
     let members = array(get(record, "members")).unwrap_or(&[]);
     let Value::Array(values) = values else {
         return Err(layout_error("Exact complete logical row required"));
@@ -2467,7 +2503,8 @@ pub fn decode_record(
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
     let (payload, record, _table) = model_record(binding, logical, identity, ctx)?;
-    let (engine, _) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
     let members = array(get(record, "members")).unwrap_or(&[]);
     let Value::Object(entries) = slots else {
         return Err(layout_error("Exact complete native row required"));
@@ -2557,7 +2594,8 @@ pub fn encode_file_record(
 ) -> Result<Value, EngineError> {
     let (payload, record, _table) = model_record(binding, logical, identity, ctx)?;
     require_file_record_target(payload)?;
-    let (engine, _) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
     let members = array(get(record, "members")).unwrap_or(&[]);
     let Value::Array(values) = values else {
         return Err(layout_error("Exact complete logical row required"));
@@ -2704,7 +2742,8 @@ pub fn decode_file_record(
 ) -> Result<Value, EngineError> {
     let (payload, record, _table) = model_record(binding, logical, identity, ctx)?;
     require_file_record_target(payload)?;
-    let (engine, _) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
     let members = array(get(record, "members")).unwrap_or(&[]);
     let Value::Object(entries) = datum else {
         return Err(layout_error("Exact complete native datum required"));
@@ -3323,7 +3362,8 @@ pub fn project_carrier_schema(
         }
     }
     let mut source_diags = Vec::new();
-    let (engine, _) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
     let mut no_extensions = NoExtensions;
     let source_validation =
         engine.validate_document(logical, &Registry::new(), &mut no_extensions, ctx)?;
@@ -4196,7 +4236,7 @@ pub fn project_model(
     let mut composite_mappings = Vec::new();
     let mut native_records = Vec::new();
     let mut sql_statements = Vec::new();
-    let sql_engine = if sql { Some(resources(ctx)?.0) } else { None };
+    let sql_engine = if sql { Some(shared_resources(ctx)?) } else { None };
     if system == "sqlserver" {
         for statement in [
             "SET ANSI_NULLS ON;",
@@ -4572,7 +4612,7 @@ pub fn project_model(
                 let default_tokens = if let Some(default) = get(field, "default") {
                     if let Some(value) = get(default, "value") {
                         Some(sql_literal_slots(
-                            sql_engine.as_ref().unwrap(),
+                            &sql_engine.as_ref().unwrap().engine,
                             binding,
                             logical,
                             member,
@@ -4688,7 +4728,7 @@ pub fn project_model(
                         .iter()
                         .map(|literal| {
                             let values = sql_literal_slots(
-                                sql_engine.as_ref().unwrap(),
+                                &sql_engine.as_ref().unwrap().engine,
                                 binding,
                                 logical,
                                 member,

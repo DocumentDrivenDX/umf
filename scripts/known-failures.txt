@@ -16,16 +16,11 @@ tests/jsonld/from-rdf.test.ts
 tests/lifecycle/g03-defaults.test.ts
 # G11 binds changed CHECK subjects and orders their removal/ad: {"status":"blocked","diagnostics":[{"code":"TABLE_MIGRATION_OPTIONS","path":"/next/source","message":"G11 replacement changes unselected source meanin
 tests/lifecycle/g11-field-replacement.test.ts
-# US-015-AC6 qualified DDD tables/indexes: every assertion passes and the file fits UMF_TEST_TIMEOUT_MS=120000
-# on four measured runs (97.8s reviewer host; 98.9s, 104.9s, 113.1s author host, the slowest under a concurrent
-# cargo build), but the dominant "qualified DDD tables carry only native-valid bound indexes" test spends ~80-95%
-# of the hard-coded 120s per-test budget on native-parser round-trips and CI runs files with --jobs 2 on shared
-# runners, where that margin disappears. Quarantined for timeout flake risk, not failing behaviour; remove once the
-# projection cost drops well under the budget or the per-test budget rises. No assertion change required.
-tests/projections/ddd-postgresql-tables-indexes.test.ts
 # US-026-AC16: Unicode IRIs retain their spelling across proce: assertion fails @ .toBe('candidate');expect(ordered(getRdfQuads(projected.candidate!))).toEqual(ordered(index===3?expe
 tests/jsonld/unicode-iri.test.ts
-# 4 of 5 pass and the bundle body's assertions all hold, but it runs synchronously 1817s past the per-test budget on a shared host; duplicate object key fixed (measured 2026-12-20)
-tests/uuid-file-model.test.ts
-# composition and decimal-token assertions now complete end-to-end, but the first test runs synchronously 866s and the file hits its 2400s deadline before later tests report (measured 2026-12-20)
+# Timing resolved: the Bit128 codec now reuses its compiled schema engine/registry across ordinary operations,
+# so all eight tests complete inside the budgets (file ~190 s locally). The remaining failure is a pre-existing
+# semantic defect, reproduced at origin/main 4555107f, not a watchdog timeout: "composite mappings distinguish
+# dynamic map values and refuse forged recovery reports" expects decodeBit128Record to reject a forged
+# detailObject scalar token, but the decoder accepts it. Tracked as behaviour until fixed; no assertion change.
 tests/uuid-mixed-model.test.ts
