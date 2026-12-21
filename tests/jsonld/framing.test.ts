@@ -4,6 +4,7 @@ import {test,expect} from 'bun:test';
 import {parseNativeJson} from '../../src/model/native-json';
 import {createHash} from 'node:crypto';
 import Ajv2020 from 'ajv/dist/2020';
+import jsonld from 'jsonld';
 import core from '../../spec/core/schema.json';
 import schema from '../../spec/extensions/jsonld/framing-schema.json';
 import {equalCompactJsonLdText} from '../../scripts/jsonld-compare';
@@ -45,6 +46,12 @@ test('US-026-AC10: untrusted reference chains and repeated embedding stop at a l
 },120000);
 
 const framed=async(source:unknown,frame:unknown,options:any={})=>{const r=await proposeJsonLdFraming(importJsonLdDocument(JSON.stringify(source),{id:'review',baseIRI:'https://example.org/'}),{frame:JSON.stringify(frame),lossPolicy:'report',...options});return {report:r,output:r.candidate?JSON.parse(exportJsonLdDocument(r.candidate)):undefined};};
+const matchesReference=async(source:object,frame:object,compactArrays:boolean)=>{
+ const expected=await jsonld().frame(structuredClone(source),structuredClone(frame),{base:'https://example.org/',compactArrays});
+ const {output}=await framed(source,frame,{compactArrays});
+ expect(output).toEqual(expected);
+ return output;
+};
 test('US-026-AC10: node patterns match recursively',async()=>{
  const source=[{'@id':'urn:a','urn:knows':{'@id':'urn:c'}},{'@id':'urn:b','urn:knows':{'@id':'urn:d'}},{'@id':'urn:c','urn:name':'C'},{'@id':'urn:d','urn:other':'D'},{'@id':'urn:e','urn:knows':'literal'}];
  const {output}=await framed(source,{'urn:knows':{'urn:name':{}}});
@@ -74,6 +81,52 @@ test('US-026-AC10: absent index and type containers keep bare null defaults on t
  const expandedArrays=await framed(source,frame,{compactArrays:false});
  expect(expandedArrays.output['@graph'][0]).toEqual({'@id':'urn:s','urn:other':['o'],'urn:p':[],'urn:q':[]});
 });
+test('US-026-AC10: marker-like @none entries survive alongside an index default',async()=>{
+ const context={
+  missing:{'@id':'urn:missing','@container':'@index'},
+  indexed:{'@id':'urn:indexed','@container':'@index'},
+  raw:{'@id':'urn:raw','@type':'@json'},
+ };
+ const marker={'@none':'_:umf-null-a-0'};
+ const payload={scalar:marker,array:{'@none':['_:umf-null-a-0']}};
+ const source={'@context':context,'@id':'urn:s',indexed:marker,raw:payload};
+ const frame={'@context':context,'@id':'urn:s',missing:{}};
+ for(const compactArrays of [true,false]) await matchesReference(source,frame,compactArrays);
+});
+test('US-026-AC10: index and type defaults use property and type scoped contexts',async()=>{
+ const context={
+  types:{'@id':'@type','@container':'@set'},
+  child:{'@id':'urn:child','@context':{none:'@none',indexed:{'@id':'urn:indexed','@container':'@index'}}},
+  Kind:{'@id':'urn:Kind','@context':{typed:{'@id':'urn:typed','@container':'@type'}}},
+ };
+ const source={'@id':'urn:s','urn:child':{'@id':'urn:c','@type':'urn:Kind'}};
+ const frame={'@context':context,'@id':'urn:s',child:{'@type':'Kind',indexed:{},typed:{}}};
+ for(const compactArrays of [true,false]) await matchesReference(source,frame,compactArrays);
+});
+test('US-026-AC10: an index-set mapping does not force an absent property into an array',async()=>{
+ const context={indexed:{'@id':'urn:indexed','@container':['@index','@set']}};
+ const source={'@id':'urn:s','urn:label':'kept'};
+ const frame={'@context':context,'@id':'urn:s',indexed:{}};
+ const scalar=await matchesReference(source,frame,true);
+ expect(scalar['urn:indexed']).toBeNull();
+ await matchesReference(source,frame,false);
+});
+test('US-026-AC10: null defaults respect vocab, prefixes, and competing coercions',async()=>{
+ const context={
+  '@vocab':'https://example.org/vocab#',
+  ex:{'@id':'https://example.org/terms#','@prefix':true},
+  indexed:{'@id':'https://example.org/vocab#missing','@container':'@index'},
+  typed:{'@id':'https://example.org/terms#missing','@container':'@type'},
+  map:{'@id':'urn:coerced','@container':'@index'},
+  v:{'@id':'urn:coerced','@type':'@vocab'},
+  idAlias:{'@id':'urn:coerced','@type':'@id'},
+ };
+ const source={'@id':'urn:s','urn:label':'kept'};
+ const frame={'@context':context,'@id':'urn:s',indexed:{},typed:{},map:{}};
+ const output=await matchesReference(source,frame,true);
+ expect(output).toMatchObject({missing:null,'ex:missing':null,idAlias:null});
+ await matchesReference(source,frame,false);
+});
 test('US-026-AC10: scoped ID containers preserve adjacent coerced default aliases',async()=>{
  const context={top:{'@id':'urn:missing','@type':'@id'},child:{'@id':'urn:child','@context':{
   top:null,
@@ -86,7 +139,7 @@ test('US-026-AC10: scoped ID containers preserve adjacent coerced default aliase
  const {output}=await framed(source,frame);
  expect(output).toEqual({'@context':context,'@id':'urn:s',top:null,child:{...child,'urn:missing':null,coerced:null}});
 });
-test('US-026-AC10: scoped keyword aliases unwrap reference and literal null markers',async()=>{
+test('US-026-AC10: scoped keyword aliases preserve neighboring values and null defaults',async()=>{
  const context={child:{'@id':'urn:child','@context':{
   '@language':'en',v:'@value',i:'@id',q:{'@id':'urn:q','@container':'@id'},
  }}};

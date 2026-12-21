@@ -428,6 +428,11 @@ where
 				options.compact_arrays,
 			)?;
 
+			if let Some(marker) = crate::frame_null_marker(expanded_item) {
+				add_value(nest_result, &item_active_property, marker.into(), as_array);
+				continue;
+			}
+
 			// Initialize `compacted_item` to the result of using this algorithm
 			// recursively, passing `active_context`, `item_active_property` for
 			// `active_property`, `expanded_item` for `element`, along with the

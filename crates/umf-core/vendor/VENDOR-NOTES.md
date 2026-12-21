@@ -36,6 +36,8 @@ crates.io. Original manifests and license files are retained.
 - `json-ld-compaction` 0.21.4 picks the shortest compact IRI (then the
   lexically least), expands a custom index's compact prefix before choosing
   the container key, and honours `compactArrays: false` in index containers.
+  Framing's synthetic nulls use primitive term selection in the effective
+  context and bypass container maps.
 - `oxttl` 0.2.5: see `oxttl/PROVENANCE.md`. In UMF's blank-label mode the
   Turtle and TriG parser also emits each collection's `rdf:first` and
   `rdf:rest` triples, and a list item's property-list triples, in source order.

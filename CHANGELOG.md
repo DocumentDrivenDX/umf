@@ -6,9 +6,11 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
-- JSON-LD framing parity: an absent property framed under an `@index` or `@type` container now
-  compacts to a bare `null` (or an empty array with `compactArrays:false`) on the property's full IRI,
-  matching the pinned reference processor instead of an `@none` map entry.
+- JSON-LD framing now compacts absent-property null defaults using the effective context, including
+  property and type scopes. Defaults under index and type mappings can use a compatible alias,
+  vocabulary suffix, or compact IRI. They appear as `null` or as an empty array when array
+  compaction is disabled or the selected term requires an array. Marker-like strings in source
+  values and JSON literals are preserved.
 
 - JSON-LD framing (CONTRACT-026) now implements the JSON-LD 1.1 framing algorithm: wildcards, value
   and node patterns, `@default`, `@embed`, `@explicit`, `@requireAll`, `@omitDefault`, `@reverse`,
