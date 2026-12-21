@@ -1750,8 +1750,29 @@ fn rounding_column(column: &Value) -> bool {
     !matches!(get(column, "typeMod"), Some(Value::Number(n)) if *n == -1.0)
 }
 
-fn native_type(value: &Value, rounding_columns: bool) -> String {
-    crate::deployment::native_type_sql(value, rounding_columns)
+/// Whether the bundle stores any column in that earlier shape.
+fn rounding_bundle(bundle: &Value) -> bool {
+    get(bundle, "expectedCatalog")
+        .and_then(|catalog| get(catalog, "columns"))
+        .is_some_and(|columns| {
+            items(columns).iter().any(|column| {
+                let name = get(column, "typeName").and_then(text).unwrap_or_default();
+                let Some(Value::Number(modifier)) = get(column, "typeMod") else {
+                    return false;
+                };
+                match name.trim_start_matches('_') {
+                    "numeric" => *modifier >= 0.0,
+                    "timestamp" | "timestamptz" => (0.0..6.0).contains(modifier),
+                    _ => false,
+                }
+            })
+        })
+}
+
+const REPLAN: &str = "The next bundle stores numeric or timestamp columns in the earlier rounding shape. Plans written by an earlier compiler are not supported: recompile the deployment bundle from its source and re-plan";
+
+fn native_type(value: &Value) -> String {
+    crate::deployment::native_type_sql(value, false)
         .expect("source-verified deployment native type")
 }
 fn raw_step(kind: &str, path: &str, sql: &str, extra: Vec<(&str, Value)>) -> Value {
@@ -2767,6 +2788,9 @@ impl CodegenEngine<'_> {
             }
             Err(error) => return Err(error),
         };
+        if rounding_bundle(&next) {
+            return Ok(blocked("TABLE_MIGRATION_REPLAN_REQUIRED", "/next", REPLAN));
+        }
         if previous.is_some() != !matches!(predecessor, Value::Null) {
             return Ok(blocked(
                 "TABLE_MIGRATION_UNSUPPORTED",
@@ -3815,6 +3839,9 @@ impl CodegenEngine<'_> {
             ));
         }
         charge_tree(&plan, ctx)?;
+        if get(&plan, "next").is_some_and(rounding_bundle) {
+            return Err(error("TABLE_MIGRATION_REPLAN_REQUIRED", "/next", REPLAN));
+        }
         let mut request_members = vec![
             ("id", get(&plan, "id").cloned().unwrap_or(Value::Null)),
             (
@@ -3840,14 +3867,14 @@ impl CodegenEngine<'_> {
             return Err(error(
                 "TABLE_MIGRATION_UNSUPPORTED",
                 "",
-                "Migration differs from exact source recompilation",
+                "Migration differs from exact source recompilation; a plan written by an earlier compiler must be re-planned with this one",
             ));
         };
         if !eq(&plan, expected, ctx)? {
             return Err(error(
                 "TABLE_MIGRATION_UNSUPPORTED",
                 "",
-                "Migration differs from exact source recompilation",
+                "Migration differs from exact source recompilation; a plan written by an earlier compiler must be re-planned with this one",
             ));
         }
         Ok(plan)

@@ -121,15 +121,12 @@ fn retained_default(
 ) -> Result<(), EngineError> {
     let default = v(fresh_mapping, "default");
     let kind = txt(default, "kind");
-    // A literal keeps its rendering unless the storage shape changes, and
-    // earlier plans must recompile to the same bytes.
-    if !matches!(kind.as_str(), "literal" | "currentTimestamp")
-        || kind == "literal" && rounding_column(old) == rounding_column(fresh)
-    {
+    if !matches!(kind.as_str(), "literal" | "currentTimestamp") {
         return Ok(());
     }
     let mut render = |column: &Value, mapping: &Value| {
         let native = v(mapping, "nativeType");
+        // Only the installed side can still have the earlier rounding shape.
         let rounding = rounding_column(column);
         if kind == "literal" {
             crate::deployment::stored_literal_sql_for_migration(
@@ -1041,9 +1038,6 @@ pub(super) fn evolve(
                     ctx,
                 )?
                 && native_widen(v(mapping, "nativeType"), v(fresh_mapping, "nativeType"))
-                // An unchanged declaration never moves back to rounding storage.
-                && (get(mapping, "nativeType") != get(fresh_mapping, "nativeType")
-                    || !rounding_column(fresh))
                 && logical_type
                 && eq(
                     &omit(ol, &["facets"], ctx)?,
@@ -1060,11 +1054,7 @@ pub(super) fn evolve(
                 )? {
                     return Err(destructive(format!("Safe type widening for {}.{} requires an exact pg-cast-v1 review marker",txt(table,"name"),txt(old,"name")),path));
                 }
-                // Only a change of storage shape is new here. Earlier plans,
-                // such as an integer widening, must still recompile.
-                if rounding_column(old) != rounding_column(fresh)
-                    && policy_names(previous, &txt(old, "name"), ctx)?
-                {
+                if policy_names(previous, &txt(old, "name"), ctx)? {
                     return Err(fail(
                         format!("Cannot change the type of column {}.{}: the installed row policy SQL names \"{}\" and PostgreSQL refuses to alter a column a policy reads; a column sharing that name in any table is refused too",txt(table,"name"),txt(old,"name"),txt(old,"name")),
                         path,
@@ -1899,7 +1889,7 @@ fn emit(
                     .metered_find(ctx, |x, _ctx| Ok(field_refs_equal(x, fresh)))?
                     .unwrap();
                 precharge(v(mapping, "nativeType"), ctx)?;
-                let ty = native_type(v(mapping, "nativeType"), rounding_column(fresh));
+                let ty = native_type(v(mapping, "nativeType"));
                 steps.push(sql_step(
                     "table",
                     &txt(fresh, "sourcePath"),
@@ -2045,7 +2035,7 @@ fn emit(
                     .metered_find(ctx, |x, _ctx| Ok(field_refs_equal(x, col)))?
                     .unwrap();
                 precharge(v(mapping, "nativeType"), ctx)?;
-                let ty = native_type(v(mapping, "nativeType"), rounding_column(col));
+                let ty = native_type(v(mapping, "nativeType"));
                 let mut step = sql_step(
                     "table",
                     &txt(col, "sourcePath"),
@@ -2120,10 +2110,10 @@ fn emit(
                 if let Some(default) = get(mapping, "default").filter(|_| !retain_existing_default) {
                     let sql = match txt(default, "kind").as_str() {
                         "literal" => {
-                            crate::deployment::stored_literal_sql_for_migration(v(default, "value"), v(mapping, "nativeType"), source_field(&next_document, v(mapping, "field"), ctx)?.unwrap_or(&Value::Null), rounding_column(col), ctx)?
+                            crate::deployment::stored_literal_sql_for_migration(v(default, "value"), v(mapping, "nativeType"), source_field(&next_document, v(mapping, "field"), ctx)?.unwrap_or(&Value::Null), false, ctx)?
                         }
                         "randomUuid" => "pg_catalog.gen_random_uuid()".into(),
-                        _ => crate::deployment::current_timestamp_sql(v(mapping, "nativeType"), rounding_column(col)),
+                        _ => crate::deployment::current_timestamp_sql(v(mapping, "nativeType"), false),
                     };
                     let mut default_step = sql_step(
                         "table",
@@ -2181,10 +2171,10 @@ fn emit(
                     };
                     let sql = match txt(default, "kind").as_str() {
                         "literal" => {
-                            crate::deployment::stored_literal_sql_for_migration(v(default, "value"), v(mapping, "nativeType"), source_field(&next_document, v(mapping, "field"), ctx)?.unwrap_or(&Value::Null), rounding_column(col), ctx)?
+                            crate::deployment::stored_literal_sql_for_migration(v(default, "value"), v(mapping, "nativeType"), source_field(&next_document, v(mapping, "field"), ctx)?.unwrap_or(&Value::Null), false, ctx)?
                         }
                         "randomUuid" => "pg_catalog.gen_random_uuid()".into(),
-                        _ => crate::deployment::current_timestamp_sql(v(mapping, "nativeType"), rounding_column(col)),
+                        _ => crate::deployment::current_timestamp_sql(v(mapping, "nativeType"), false),
                     };
                     let mut step = sql_step(
                         "table",

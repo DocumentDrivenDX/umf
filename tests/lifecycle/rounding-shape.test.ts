@@ -5,8 +5,6 @@ import {compileTableDeployment,compileTableMigration,discoverTableMigrationChang
 import previous from './rounding-shape-deployment.json';
 // Its notes policy reaches parents through a relationship (`via`), so no rule names parent_id.
 import related from './rounding-shape-policy-deployment.json';
-// Compiled by the earlier compiler: notes.person widens while a policy reads memberships.person.
-import widening from './historical-widening-plan.json';
 
 const compileSame=()=>{
  const result=compileTableDeployment({text:previous.source.utf8,configuration:previous.configuration});
@@ -33,16 +31,15 @@ test('a deployment bundle with the earlier rounding columns still verifies and m
  expect(verifyTableMigration(result.plan)).toEqual(result.plan);
 
  expect(sql).toContain('ALTER COLUMN "history" SET DEFAULT ARRAY[]::pg_catalog."timestamptz"[]');
- // An unchanged declaration does not move back to rounding storage.
+ // A plan whose target keeps the earlier shape has to be re-planned.
+ expect(()=>verifyTableMigration({...result.plan,next:before})).toThrow('re-plan');
  const back=discoverTableMigrationChanges(next,before) as any[];
  const reverse=compileTableMigration({id:'reconstrain',predecessor:{id:'unconstrain',digest:'a'.repeat(64)},previous:next,next:before,options:{version:'umf.table-migration-options/0.2',backfills:[],concurrentIndexes:[],validations:[],reviewedChanges:back.map(({oldValue:_old,newValue:_new,...marker})=>marker.kind==='change-column-type'?{...marker,conversion:'pg-cast-v1'}:marker)}});
- expect(reverse.status).toBe('blocked');
+ if(reverse.status!=='blocked')throw new Error(JSON.stringify(reverse));
+ expect(reverse.diagnostics[0]!.message).toContain('re-plan');
 });
 
-test('policy-name refusal covers a new storage cast and leaves earlier plans verifiable',()=>{
- expect(widening.steps.some(step=>step.sql.includes('ALTER COLUMN "person" TYPE'))).toBe(true);
- expect(widening.previous.steps.some(step=>step.kind==='policy'&&step.sql.includes('"person"'))).toBe(true);
- expect(verifyTableMigration(widening)).toEqual(widening as any);
+test('a column named only by resolved policy SQL refuses the type change',()=>{
  const before=related as any,result=compileTableDeployment({text:before.source.utf8,configuration:before.configuration});
  if(result.status!=='compiled')throw new Error(JSON.stringify(result));
  const reviewedChanges=(discoverTableMigrationChanges(before,result.bundle) as any[]).map(({oldValue:_old,newValue:_new,...marker})=>marker.kind==='change-column-type'?{...marker,conversion:'pg-cast-v1'}:marker);

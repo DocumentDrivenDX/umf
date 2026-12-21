@@ -21,7 +21,11 @@ Earlier detail is in git history and on the GitHub Releases page.
   Python carrier rule that only a boolean is a boolean.
   Deployment bundles compiled with the earlier column types still verify. Migrate them from the same
   source with reviewed `change-column-type` (`pg-cast-v1`) and `replace-check` markers before other
-  changes to those columns. Compilation refuses a column's move between rounding and unconstrained storage when the installed row policy SQL names that column, including when the policy reads a different table's column of the same name. Other type changes compile as before.
+  changes to those columns. Compilation refuses a column type change when the installed row policy SQL names that column, including when the policy reads a different table's column of the same name.
+  **Re-plan required:** migration plans written by an earlier compiler are no longer guaranteed to
+  verify. A plan whose next bundle keeps the earlier column shape fails with
+  `TABLE_MIGRATION_REPLAN_REQUIRED` (`migration-replan-required` from `umf-access`), and an installed
+  history holding one no longer verifies.
 
 - JSON-LD flatten (CONTRACT-026, US-026 AC8) accepts full target context documents and keeps the
   compacted graph array. It issues local `_:bN` labels consistently, retains unique types across

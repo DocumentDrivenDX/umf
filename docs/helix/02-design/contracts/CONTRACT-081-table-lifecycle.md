@@ -219,14 +219,16 @@ unqualified. Carrier limits: precision 6 or omitted still rounds input finer tha
 a microsecond before CHECK, and PostgreSQL `bool` accepts text tokens such as
 `'1'` and `'yes'` before constraints run.
 
-Bundles compiled with the earlier `numeric(p,s)` and `timestamptz(p)` columns still
-verify. Discovery between such a bundle and a recompilation of the same source
+Migration plans written by an earlier compiler are not supported and must be
+re-planned: a plan whose next bundle keeps the earlier column shape fails with
+`TABLE_MIGRATION_REPLAN_REQUIRED`. An installed history holding such a plan no
+longer verifies. Deployment bundles compiled with the earlier `numeric(p,s)` and
+`timestamptz(p)` columns still verify, as the `previous` side of a new plan. Discovery between such a bundle and a recompilation of the same source
 yields `change-column-type` (`pg-cast-v1`) and `replace-check` markers for an
 options 0.2 plan. Apply that plan before other changes to those columns.
 PostgreSQL refuses `ALTER COLUMN TYPE` on a column that a row policy reads, so
-compilation refuses to move a column between rounding and unconstrained storage
-when any installed policy statement names the column. Other type changes, such as
-integer widening, compile as before so that existing plans still verify. The match is by name: a column sharing its name with a policy-read column
+compilation refuses a type change when any installed policy statement names the
+column. The match is by name: a column sharing its name with a policy-read column
 in any table is refused too. Such a column keeps its earlier type.
 A `jsonb` default is a core `{json:...}` literal rendered as `'...'::jsonb`.
 Typed expressions cannot compare `json` values; `isNull` remains available.

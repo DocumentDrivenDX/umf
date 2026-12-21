@@ -41,7 +41,9 @@ def _verified_plan(plan: dict[str, object]) -> dict[str, Any]:
 
     try:
         return cast(dict[str, Any],verify_table_migration(plan))
-    except (ValueError,TypeError):
+    except (ValueError,TypeError) as error:
+        if getattr(error,'code',None) == 'TABLE_MIGRATION_REPLAN_REQUIRED':
+            raise CatalogError('migration-replan-required') from None
         raise CatalogError('source-mismatch') from None
 
 
@@ -108,7 +110,9 @@ def _history_rows(connection: Any, schema: str, verify_plan=_verified_plan) -> l
             raise CatalogError('ledger-digest-conflict')
         try:
             plan = verify_plan(payload['plan'])
-        except CatalogError:
+        except CatalogError as error:
+            if str(error) == 'migration-replan-required':
+                raise
             raise CatalogError('ledger-digest-conflict') from None
         if (number != position or migration_id != plan['id'] or plan_digest != plan['digest']
                 or predecessor != (previous['entryDigest'] if previous else None)

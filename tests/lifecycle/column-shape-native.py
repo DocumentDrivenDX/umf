@@ -11,7 +11,7 @@ from pathlib import Path
 
 import psycopg
 from psycopg import sql
-from umf_access.lifecycle import apply_mixed_migration, apply_table_migration
+from umf_access.lifecycle import verify_native_catalog
 from umf_codegen import compile_table_deployment, compile_table_migration, discover_table_migration_changes
 
 parser = argparse.ArgumentParser()
@@ -50,8 +50,9 @@ schema = sql.Identifier(configuration["schema"])
 roles = [configuration[key] for key in ("ownerRole", "personRole", "batchRole")]
 roles += [*configuration["groupRoles"].values(), person]
 
-installed = migrate("001", None, plain, None)["plan"]
-upgrade = migrate("002", plain, plain_current, {"id": installed["id"], "digest": installed["digest"]})
+replan = migrate("001", None, plain, None)
+assert replan["status"] == "blocked" and "re-plan" in replan["diagnostics"][0]["message"], replan
+upgrade = migrate("002", plain, plain_current, {"id": "001", "digest": "a" * 64})
 assert upgrade["status"] == "compiled", upgrade
 
 refused = migrate("002", related, related_current, {"id": "001", "digest": "a" * 64})
@@ -71,26 +72,14 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
             admin.execute(sql.SQL("CREATE SCHEMA {} AUTHORIZATION {}").format(
                 schema, sql.Identifier(configuration["ownerRole"])))
 
-        def apply(plan, expected_head):
-            admin.execute(sql.SQL("SET ROLE {}").format(sql.Identifier(configuration["ownerRole"])))
-            admin.execute("SET search_path=pg_catalog")
-            try:
-                outcome = apply_mixed_migration(
-                    admin, plan, approved_digest=plan["digest"], expected_head=expected_head,
-                    person_roles=(person,), file_digest="a" * 64)
-            finally:
-                admin.execute("RESET ROLE")
-                admin.execute("RESET search_path")
-            assert outcome["status"] == "committed", outcome
-            return outcome["headDigest"]
-
-        def install(plan):
+        def as_owner(statements, verified=None):
             with admin.transaction():
                 admin.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(configuration["ownerRole"])))
                 admin.execute("SET LOCAL search_path=pg_catalog")
-                return apply_table_migration(
-                    admin, plan, approved_digest=plan["digest"], expected_head=None,
-                    person_roles=(person,))["entryDigest"]
+                for statement in statements:
+                    admin.execute(statement)
+                if verified is not None:
+                    verify_native_catalog(admin, verified)
 
         def insert(row_id):
             return admin.execute(sql.SQL(
@@ -98,10 +87,9 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
             ).format(schema), (row_id,)).fetchone()
 
         create_schema()
-        head = install(installed)
+        as_owner(step["sql"] for step in plain["steps"])
         assert insert("old") == ("1.00", "{}")
-        # Exact target verification runs inside the apply.
-        apply(upgrade["plan"], head)
+        as_owner((step["sql"] for step in upgrade["plan"]["steps"]), verified=plain_current)
         assert insert("new") == ("1", "{}")
         admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(schema))
 
