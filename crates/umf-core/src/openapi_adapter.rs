@@ -1375,7 +1375,19 @@ fn inspect_native_tree(
                 ));
                 return Ok(diagnostics);
             }
-            let rendered = tree.render_compact(ctx)?;
+            // Structural candidates stay validated even when unknown tagged
+            // representation fields are retained: run the pinned object rules on
+            // a copy withheld of those fields, so invalid edits still refuse
+            // (US-011 AC2). The disclosure below reports the withheld content,
+            // and native export still refuses documents that would discard it.
+            let validation_tree;
+            let checked_tree: &NativeJsonTree = if tree.has_representation_extras() {
+                validation_tree = tree.clone_without_representation_extras(ctx)?;
+                &validation_tree
+            } else {
+                tree
+            };
+            let rendered = checked_tree.render_compact(ctx)?;
             let native = serialization::read_json_value(rendered.units(), Format::Json, ctx)?;
             let (_, schema) = object_schemas.iter().find(|(key, _)| Some(key.as_str()) == profile)
                 .ok_or_else(|| error("OPENAPI_VALIDATOR", "Pinned OpenAPI validator is unavailable"))?;

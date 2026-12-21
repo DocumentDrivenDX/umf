@@ -15,6 +15,14 @@ type ImportAvroSchema = (text: string, options: { id: string; dependencies?: { i
 type InspectAvro = (document: Document) => Validation;
 type ProposeAvroNodeEdit = (input: Document, path: string, text: string, dependencyId?: string | undefined) => AvroNodeEditProposal;
 
+/** Members of the opt-in Rust `umf-r5-avro-candidate/0.1.0` envelope that the public proposal uses. */
+interface RustAvroCandidateReport {
+  source: Document;
+  document: Document;
+  edit: {path: string; dependencyId?: string; replacement: NativeJson};
+  admission: {candidate: {valid: boolean}};
+}
+
 export interface AvroNativeFamilyEngine {
   avro: {
     import(fields: {source: string; id: string; dependencies?: {id: string; schema: string}[]}): unknown;
@@ -127,7 +135,24 @@ export function createAvroRustDefault(
       dependencyId?: Parameters<ProposeAvroNodeEdit>[3],
     ): ReturnType<ProposeAvroNodeEdit> {
       admittedPayload(document);
-      return call<AvroNodeEditProposal>(() => engine.avro.proposeNodeEdit({document, path, replacementJson: text, ...(dependencyId === undefined ? {} : {dependencyId})}));
+      const report = call<RustAvroCandidateReport>(() => engine.avro.proposeNodeEdit({document, path, replacementJson: text, ...(dependencyId === undefined ? {} : {dependencyId})}));
+      // The Rust operation answers on the alternate umf-r5-avro-candidate/0.1.0
+      // envelope (CONTRACT-007); this method ships node-edit-proposal.schema.json.
+      // Diagnostics and completeness come from the same inspection as inspectAvro
+      // on the proposed document. valid reports admission, which that schema pins
+      // to true: a candidate is admitted, not certified, and may carry errors.
+      const inspection = call<Validation>(() => engine.avro.inspect({document: report.document}));
+      return {
+        status: 'candidate',
+        source: report.source,
+        document: report.document,
+        validation: {
+          valid: report.admission.candidate.valid,
+          complete: inspection.complete,
+          diagnostics: inspection.diagnostics,
+        },
+        edit: report.edit,
+      };
     },
   });
 }

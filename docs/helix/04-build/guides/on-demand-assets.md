@@ -27,10 +27,13 @@ SHA-256. A file that cannot be obtained is reported, never substituted.
   Pull-request CI runs them offline. The nightly job sets
   `UMF_PACK_ASSET_DOWNLOAD=local-use` and caches the result; there an original
   that cannot be obtained fails the test.
-- The site explorer publishes the 34 redistributable appellate originals. Its
-  build (`docs/helix/05-deploy/microsite/build-explorer.ts`) adds the verified
-  originals to a temporary copy of the pack and fails if one is missing. The pages
-  workflow sets `UMF_PACK_ASSET_DOWNLOAD=redistribute` and caches the result.
+- The site publishes no PDF originals. Its explorer build
+  (`docs/helix/05-deploy/microsite/build-explorer.ts`) exports the appellate pack
+  without them and offers no download for them, the pages workflow fetches none,
+  and that workflow fails if the built site contains a PDF file. A `release_tag`
+  build of source that tracks the originals and publishes them fails at that
+  check. One of source that would fetch them fails earlier, in the explorer build,
+  because the workflow does not allow fetching.
 - `scripts/export-domain-pack.ts --include-sources` on the checked-in pack now
   reports the missing original. Materialize a complete pack first:
 
@@ -55,9 +58,9 @@ Known limits:
 - Six of the seven `legal` originals have unknown redistribution rights. They
   can be fetched for local use only and no mirror is published for them.
 - A publisher can also withdraw a file, and no mirror is published. A cache that
-  already holds the file keeps working. Without it, the site build, the release
-  archive builder and, where fetching is permitted (the nightly job), the legal
-  pack tests fail and name the file. Offline tests report its bytes as not checked.
+  already holds the file keeps working. Without it, the release archive builder
+  and, where fetching is permitted (the nightly job), the legal pack tests fail
+  and name the file. Offline tests report its bytes as not checked.
 - `scripts/build-domain-pack-releases.ts` takes the appellate originals from the
   cache, or from their pinned addresses when `UMF_PACK_ASSET_DOWNLOAD` is set, and
   refuses when one is missing.

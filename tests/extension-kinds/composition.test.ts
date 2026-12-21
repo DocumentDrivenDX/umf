@@ -4,6 +4,7 @@ import {createEngine} from '../../bindings/core/node/index.js';
 import {coreSchema,semanticTypeReferenceSchema,extensionPackageSchema,coreConstraints,domainPolicy} from '../../src/generated/core-model';
 import manifest from '../../fixtures/extension-kinds/dashboard-package.json';
 import {Registry} from '../../src/registry/registry';
+import {RegistryBase} from '../../src/registry/base';
 import {readDocument,writeDocument} from '../../src/model/document';
 import {validateDocument} from '../../src/validation/document';
 import {inspectExtensionKinds} from '../../src/model/extension-kinds';
@@ -58,7 +59,7 @@ test('@covers US-904-AC4, US-904-AC6, US-904-AC7: unknowns and independent class
   expect(validateDocument(load(),legacy).valid).toBe(true);
 },60_000);
 
-test('@covers US-904-AC9: lookup snapshots, atomic failures and explicit shared-runtime construction',()=>{
+test('@covers US-904-AC9: lookup snapshots, atomic failures and automatically injected shared-runtime construction',()=>{
   const r=registry(),reference={extension:manifest.id,version:manifest.version,kind:'dashboard'};
   const definition=r.getKind(reference)!;definition.title='mutated';expect(r.getKind(reference)!.title).toBe('Dashboard');
   expect(r.getKind({...reference,version:'99.0.0'})).toBeUndefined();
@@ -66,5 +67,12 @@ test('@covers US-904-AC9: lookup snapshots, atomic failures and explicit shared-
   // Other element kinds still cover element scope: make one scope fall outside the package.
   bad.kindCatalog.definitions.dataset.scopes=['not-a-scope'];
   expect(()=>r.register(bad,()=>[],{kinds:true})).toThrow();expect(r.get('broken','1.0.0')).toBeUndefined();
-  expect(()=>new Registry().register(manifest as ExtensionPackage,fixtureSemantics,{kinds:true})).toThrow('shared native/WASM');
+  // CONTRACT-907 Generic APIs: the initialized public entry point injects its shared engine automatically.
+  const injected=new Registry();
+  injected.register(manifest as ExtensionPackage,fixtureSemantics,{kinds:true});
+  expect(injected.getKind({extension:manifest.id,version:manifest.version,kind:'dashboard'})?.title).toBe('Dashboard');
+  // A low-level registry built without a shared runtime still rejects with EXTENSION_KIND_RUNTIME_REQUIRED.
+  let runtimeMissing:unknown;
+  try{new RegistryBase(undefined as any,undefined as any);}catch(error){runtimeMissing=error;}
+  expect((runtimeMissing as {code?:string}|undefined)?.code).toBe('EXTENSION_KIND_RUNTIME_REQUIRED');
 },60_000);
