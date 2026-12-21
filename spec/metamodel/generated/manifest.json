@@ -1639,7 +1639,7 @@
     "scripts/metamodel/build.ts": "178dca37f810403242bb0c803111c5635ce0f02d7f9a5970c36298772f71e32f",
     "scripts/metamodel/rust.ts": "6013a5435aa93da3eee998384f5eb8a6ee3b18798bcfc613af6e76dd0986a7bc",
     "scripts/metamodel/source-closure.ts": "938644c72ef862814cc3d8d25dc9b721bb7b5899694a710188bae17d014e1fc2",
-    "package.json": "485c02092ace534bf68ff53fdbaeff68982c610a9f95a36c5dd904ce593263de",
+    "package.json": "b3f689c9ffbc7ec123559eaf9947b930300b73156f1cd0401a35b5a774fb7a33",
     "bun.lock": "f2541edcf68e6fc1d04be437c935674f18d6f7fe755fce9d0dd00069c146a91a"
   },
   "compilerInputs": {
@@ -3284,7 +3284,7 @@
       "scripts/metamodel/rust.ts": "6013a5435aa93da3eee998384f5eb8a6ee3b18798bcfc613af6e76dd0986a7bc",
       "scripts/metamodel/source-closure.ts": "938644c72ef862814cc3d8d25dc9b721bb7b5899694a710188bae17d014e1fc2",
       "bindings/core/node/src/wire.js": "d043187ca1746ecf80a95c28aff1ccb46d5f2bde4372bbb601c9d29132be8ccd",
-      "package.json": "485c02092ace534bf68ff53fdbaeff68982c610a9f95a36c5dd904ce593263de",
+      "package.json": "b3f689c9ffbc7ec123559eaf9947b930300b73156f1cd0401a35b5a774fb7a33",
       "bun.lock": "f2541edcf68e6fc1d04be437c935674f18d6f7fe755fce9d0dd00069c146a91a"
     }
   },
