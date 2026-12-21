@@ -617,3 +617,224 @@ fn g11_options_06_compiles_multiple_field_replacements_and_binds_key_effects() {
         Some(&Value::string_utf8("blocked"))
     );
 }
+
+fn g11_policy_subject_bundle(
+    engine: &CodegenEngine<'_>,
+    config: &Value,
+    column_name: &str,
+    select_owner: bool,
+) -> Value {
+    // G11 migrations require a stored Field removal and addition, so the
+    // "previous" side retires a field while the "next" side adds the guarded
+    // field that the person SELECT policy then binds to.
+    let mut source = load("tests/binding/fixtures/table-lifecycle-note.json");
+    let module = &mut arr(&mut source, "modules")[0];
+    let (guard_id, guard_column) = if select_owner {
+        ("guardOwner", column_name)
+    } else {
+        ("guardRetired", "retired_guard_state")
+    };
+    arr(module, "elements").push(obj(vec![
+        ("id", Value::string_utf8(guard_id)),
+        ("kind", Value::string_utf8("field")),
+        ("scalarType", Value::string_utf8("string")),
+        ("cardinality", Value::string_utf8("one")),
+        ("nullability", Value::string_utf8("absent-allowed")),
+        ("extensions", obj(vec![])),
+    ]));
+    let record = arr(module, "elements")
+        .iter_mut()
+        .find(|value| member(value, "id") == Some(&Value::string_utf8("Note")))
+        .unwrap();
+    arr(record, "members").push(obj(vec![
+        ("module", Value::string_utf8("demo")),
+        ("element", Value::string_utf8(guard_id)),
+    ]));
+    let tables_ext = child_mut(child_mut(module, "extensions"), "umf.tables");
+    let table = arr(tables_ext, "tables").first_mut().unwrap();
+    arr(table, "columns").push(obj(vec![
+        (
+            "field",
+            obj(vec![
+                ("module", Value::string_utf8("demo")),
+                ("element", Value::string_utf8(guard_id)),
+            ]),
+        ),
+        ("name", Value::string_utf8(guard_column)),
+        (
+            "nativeType",
+            obj(vec![("kind", Value::string_utf8("text"))]),
+        ),
+    ]));
+    let select_rule = if select_owner {
+        obj(vec![
+            ("kind", Value::string_utf8("owner")),
+            (
+                "field",
+                obj(vec![
+                    ("module", Value::string_utf8("demo")),
+                    ("element", Value::string_utf8(guard_id)),
+                ]),
+            ),
+        ])
+    } else {
+        obj(vec![("kind", Value::string_utf8("allow"))])
+    };
+    let person = child_mut(child_mut(table, "policy"), "person");
+    set(person, "select", select_rule);
+    let text = write_json_value(&source, Format::Json, &mut Context::ordinary())
+        .unwrap()
+        .to_utf8()
+        .unwrap();
+    let request = obj(vec![
+        ("text", Value::string_utf8(&text)),
+        ("configuration", config.clone()),
+    ]);
+    let result = engine
+        .compile_table_deployment(&request, &mut Context::ordinary())
+        .unwrap();
+    assert_eq!(
+        member(&result, "status"),
+        Some(&Value::string_utf8("compiled")),
+        "{result:?}"
+    );
+    member(&result, "bundle").unwrap().clone()
+}
+
+#[test]
+fn g11_policy_meaning_digest_keeps_clause_keywords_outside_quoted_names_intact() {
+    let resources = resources();
+    let engine = CodegenEngine::new(&resources);
+    let config = obj(vec![
+        ("module", Value::string_utf8("demo")),
+        ("schema", Value::string_utf8("plugin_demo")),
+        ("ownerRole", Value::string_utf8("plugin_owner")),
+        ("personRole", Value::string_utf8("plugin_person")),
+        ("batchRole", Value::string_utf8("plugin_batch")),
+        (
+            "groupRoles",
+            obj(vec![("readers", Value::string_utf8("plugin_readers"))]),
+        ),
+    ]);
+    let migrate = |previous: &Value, next: &Value, id: &str| -> Value {
+        let candidates = engine
+            .discover_table_migration_changes(previous, next, &mut Context::ordinary())
+            .unwrap();
+        let markers = umf_codegen::value::array_items(&candidates)
+            .unwrap()
+            .iter()
+            .map(|item| {
+                obj(vec![
+                    ("id", member(item, "id").unwrap().clone()),
+                    ("kind", member(item, "kind").unwrap().clone()),
+                    ("path", member(item, "path").unwrap().clone()),
+                    ("oldDigest", member(item, "oldDigest").unwrap().clone()),
+                    ("newDigest", member(item, "newDigest").unwrap().clone()),
+                ])
+            })
+            .collect::<Vec<_>>();
+        let request = obj(vec![
+            ("id", Value::string_utf8(id)),
+            (
+                "predecessor",
+                obj(vec![
+                    ("id", Value::string_utf8(format!("{id}-previous"))),
+                    (
+                        "digest",
+                        member(previous, "bundleDigest").unwrap().clone(),
+                    ),
+                ]),
+            ),
+            ("previous", previous.clone()),
+            ("next", next.clone()),
+            (
+                "options",
+                obj(vec![
+                    (
+                        "version",
+                        Value::string_utf8("umf.table-migration-options/0.6"),
+                    ),
+                    ("backfills", Value::Array(vec![])),
+                    ("concurrentIndexes", Value::Array(vec![])),
+                    ("reviewedChanges", Value::Array(markers)),
+                    ("validations", Value::Array(vec![])),
+                ]),
+            ),
+        ]);
+        let result = engine
+            .compile_table_migration(&request, &mut Context::ordinary())
+            .unwrap();
+        assert_eq!(
+            member(&result, "status"),
+            Some(&Value::string_utf8("compiled")),
+            "{result:?}"
+        );
+        member(&result, "plan").unwrap().clone()
+    };
+    let policy_steps = |plan: &Value| -> Vec<(String, String)> {
+        umf_codegen::value::array_items(member(plan, "steps").unwrap())
+            .unwrap()
+            .iter()
+            .filter_map(|step| {
+                let operation =
+                    umf_codegen::value::string_member(step, "phaseOperation")?.to_utf8().ok()?;
+                let dependency = member(step, "phaseDependency")?;
+                if member(dependency, "kind") != Some(&Value::string_utf8("policy")) {
+                    return None;
+                }
+                let digest =
+                    umf_codegen::value::string_member(dependency, "meaningDigest")?.to_utf8().ok()?;
+                Some((operation, digest))
+            })
+            .collect()
+    };
+    let tricky_previous = g11_policy_subject_bundle(&engine, &config, "owner WITH CHECK x", false);
+    let tricky_next = g11_policy_subject_bundle(&engine, &config, "owner WITH CHECK x", true);
+    let tricky_plan = migrate(&tricky_previous, &tricky_next, "g11-quoted-clause-subject");
+    let tricky_steps = policy_steps(&tricky_plan);
+    assert_eq!(
+        tricky_steps
+            .iter()
+            .map(|(operation, _)| operation.as_str())
+            .collect::<Vec<_>>(),
+        vec!["dependency-drop", "dependency-add"],
+        "tricky plan policy steps: {tricky_steps:?}"
+    );
+    let ordinary_previous = g11_policy_subject_bundle(&engine, &config, "owner_state", false);
+    let ordinary_next = g11_policy_subject_bundle(&engine, &config, "owner_state", true);
+    let ordinary_plan = migrate(&ordinary_previous, &ordinary_next, "g11-ordinary-clause-subject");
+    let ordinary_steps = policy_steps(&ordinary_plan);
+    assert_eq!(
+        ordinary_steps
+            .iter()
+            .map(|(operation, _)| operation.as_str())
+            .collect::<Vec<_>>(),
+        vec!["dependency-drop", "dependency-add"],
+        "ordinary plan policy steps: {ordinary_steps:?}"
+    );
+    // Digests pinned under quote-aware clause splitting. The ORDINARY_* values
+    // are byte-identical to pre-fix output: ordinary compiled policies never
+    // place USING / WITH CHECK inside quoted identifiers, so their meanings
+    // must not move. The TRICKY_ADD value replaces the corrupted pre-fix
+    // digest 0edabdf5d753efbb0e425801566f6de0393901a61e58982d4886fc9e4470412f,
+    // which split inside the quoted column name.
+    assert_eq!(
+        tricky_steps[0].1,
+        "101dfa455df0c26c142072d21eb6879aad81caa6be2088d49eca5b428b704c36"
+    );
+    assert_eq!(
+        tricky_steps[1].1,
+        "af7da9a376e94207ecd3d44070af997d412e709d666c1e4ea3577b98ba6352da"
+    );
+    assert_eq!(
+        ordinary_steps[0].1,
+        "101dfa455df0c26c142072d21eb6879aad81caa6be2088d49eca5b428b704c36"
+    );
+    assert_eq!(
+        ordinary_steps[1].1,
+        "767e4813f06b52903e37a1654058cc1daa79ced9495e2e7f91d6d20bbff322f1"
+    );
+    engine
+        .verify_table_migration(&tricky_plan, &mut Context::ordinary())
+        .unwrap();
+}

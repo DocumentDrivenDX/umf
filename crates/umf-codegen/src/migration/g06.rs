@@ -465,19 +465,15 @@ fn policy_dependency_subject(
                 "G11 policy SQL has an unexpected source shape",
             )
         })?;
-        let using = clauses
-            .find(" USING ")
+        let using = find_outside_quotes(clauses.as_bytes(), b" USING ", 0)
             .map(|at| {
                 let start = at + 7;
-                let end = clauses[start..]
-                    .find(" WITH CHECK ")
-                    .map(|offset| start + offset)
+                let end = find_outside_quotes(clauses.as_bytes(), b" WITH CHECK ", start)
                     .unwrap_or(clauses.len());
                 s(&clauses[start..end])
             })
             .unwrap_or(Value::Null);
-        let check = clauses
-            .find(" WITH CHECK ")
+        let check = find_outside_quotes(clauses.as_bytes(), b" WITH CHECK ", 0)
             .map(|at| s(&clauses[at + 12..]))
             .unwrap_or(Value::Null);
         object(vec![
@@ -568,6 +564,33 @@ fn policy_dependency_subject(
         ("sourcePath", s(source_path)),
         ("meaningDigest", s(&digest)),
     ]))
+}
+/// Locate `needle` outside any double-quoted SQL identifier, so keyword text
+/// embedded inside quoted names (for example a column named
+/// `owner WITH CHECK x`) cannot shift clause boundaries. Doubled quotes
+/// (`""`, the `quote_ident` escape) keep the scanner inside the identifier.
+pub(super) fn find_outside_quotes(
+    haystack: &[u8],
+    needle: &[u8],
+    from: usize,
+) -> Option<usize> {
+    let mut in_quotes = false;
+    let mut at = from;
+    while at < haystack.len() {
+        match haystack[at] {
+            b'"' => {
+                in_quotes = !in_quotes;
+                at += 1;
+            }
+            _ => {
+                if !in_quotes && haystack[at..].starts_with(needle) {
+                    return Some(at);
+                }
+                at += 1;
+            }
+        }
+    }
+    None
 }
 pub(super) fn dependency_subject(
     bundle: &Value,

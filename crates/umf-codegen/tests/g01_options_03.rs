@@ -576,3 +576,294 @@ fn g01_options_03_compiles_and_reverifies_reviewed_existing_field_fill() {
         "{refused:?}"
     );
 }
+
+fn compile_source(engine: &CodegenEngine<'_>, config: &Value, source: &Value) -> Value {
+    let text = write_json_value(source, Format::Json, &mut Context::ordinary())
+        .unwrap()
+        .to_utf8()
+        .unwrap();
+    let request = obj(vec![
+        ("text", Value::string_utf8(&text)),
+        ("configuration", config.clone()),
+    ]);
+    let result = engine
+        .compile_table_deployment(&request, &mut Context::ordinary())
+        .unwrap();
+    assert_eq!(
+        member(&result, "status"),
+        Some(&Value::string_utf8("compiled")),
+        "{result:?}"
+    );
+    member(&result, "bundle").unwrap().clone()
+}
+
+fn quoted_gate_bundle(
+    engine: &CodegenEngine<'_>,
+    config: &Value,
+    required: bool,
+    with_fill: bool,
+) -> Value {
+    let mut source = load("tests/binding/fixtures/table-lifecycle-note.json");
+    let module = &mut arr(&mut source, "modules")[0];
+    // The physical column name deliberately reads like rendered SQL clauses;
+    // the tables grammar admits any non-NUL identifier of 1..63 characters.
+    arr(module, "elements").push(obj(vec![
+        ("id", Value::string_utf8("reviewState")),
+        ("kind", Value::string_utf8("field")),
+        ("scalarType", Value::string_utf8("string")),
+        ("cardinality", Value::string_utf8("one")),
+        (
+            "nullability",
+            Value::string_utf8(if required {
+                "required"
+            } else {
+                "absent-allowed"
+            }),
+        ),
+        ("extensions", obj(vec![])),
+    ]));
+    let record = arr(module, "elements")
+        .iter_mut()
+        .find(|value| member(value, "id") == Some(&Value::string_utf8("Note")))
+        .unwrap();
+    arr(record, "members").push(obj(vec![
+        ("module", Value::string_utf8("demo")),
+        ("element", Value::string_utf8("reviewState")),
+    ]));
+    let payload = child_mut(child_mut(module, "extensions"), "umf.tables");
+    let table = arr(payload, "tables").first_mut().unwrap();
+    arr(table, "columns").push(obj(vec![
+        (
+            "field",
+            obj(vec![
+                ("module", Value::string_utf8("demo")),
+                ("element", Value::string_utf8("reviewState")),
+            ]),
+        ),
+        ("name", Value::string_utf8("review NOT NULL DEFAULT state")),
+        (
+            "nativeType",
+            obj(vec![("kind", Value::string_utf8("text"))]),
+        ),
+    ]));
+    if with_fill {
+        arr(payload, "commands").push(obj(vec![
+            ("version", Value::string_utf8("umf.table-operation/0.1")),
+            ("id", Value::string_utf8("fill_review_state")),
+            ("parameters", Value::Array(vec![])),
+            ("consistency", Value::string_utf8("transaction")),
+            ("replay", Value::string_utf8("caller-key-required")),
+            (
+                "body",
+                obj(vec![
+                    ("kind", Value::string_utf8("update")),
+                    ("table", Value::string_utf8("notes")),
+                    (
+                        "where",
+                        obj(vec![
+                            ("op", Value::string_utf8("isNull")),
+                            (
+                                "field",
+                                obj(vec![
+                                    ("module", Value::string_utf8("demo")),
+                                    ("element", Value::string_utf8("reviewState")),
+                                ]),
+                            ),
+                        ]),
+                    ),
+                    (
+                        "values",
+                        Value::Array(vec![obj(vec![
+                            (
+                                "field",
+                                obj(vec![
+                                    ("module", Value::string_utf8("demo")),
+                                    ("element", Value::string_utf8("reviewState")),
+                                ]),
+                            ),
+                            (
+                                "value",
+                                obj(vec![
+                                    ("kind", Value::string_utf8("literal")),
+                                    (
+                                        "value",
+                                        obj(vec![("string", Value::string_utf8("filled"))]),
+                                    ),
+                                ]),
+                            ),
+                        ])]),
+                    ),
+                    ("returning", Value::Array(vec![])),
+                    ("maxRows", Value::Number(100.0)),
+                ]),
+            ),
+        ]));
+    }
+    set(payload, "seedSets", Value::Array(vec![]));
+    compile_source(engine, config, &source)
+}
+
+#[test]
+fn reviewed_nullability_changes_compile_when_the_quoted_column_name_reads_like_sql_clauses() {
+    let resources = resources();
+    let engine = CodegenEngine::new(&resources);
+    let config = obj(vec![
+        ("module", Value::string_utf8("demo")),
+        ("schema", Value::string_utf8("quoted_gate")),
+        ("ownerRole", Value::string_utf8("qg_owner")),
+        ("personRole", Value::string_utf8("qg_person")),
+        ("batchRole", Value::string_utf8("qg_batch")),
+        (
+            "groupRoles",
+            obj(vec![("readers", Value::string_utf8("qg_readers"))]),
+        ),
+    ]);
+    let required_previous = quoted_gate_bundle(&engine, &config, true, false);
+    let nullable_next = quoted_gate_bundle(&engine, &config, false, false);
+    let candidates = engine
+        .discover_table_migration_changes(&required_previous, &nullable_next, &mut Context::ordinary())
+        .unwrap();
+    let markers = umf_codegen::value::array_items(&candidates)
+        .unwrap()
+        .iter()
+        .map(|item| {
+            obj(vec![
+                ("id", member(item, "id").unwrap().clone()),
+                ("kind", member(item, "kind").unwrap().clone()),
+                ("path", member(item, "path").unwrap().clone()),
+                ("oldDigest", member(item, "oldDigest").unwrap().clone()),
+                ("newDigest", member(item, "newDigest").unwrap().clone()),
+            ])
+        })
+        .collect::<Vec<_>>();
+    let relax_request = obj(vec![
+        ("id", Value::string_utf8("quoted-gate-relax")),
+        (
+            "predecessor",
+            obj(vec![
+                ("id", Value::string_utf8("quoted-gate-before")),
+                (
+                    "digest",
+                    member(&required_previous, "bundleDigest").unwrap().clone(),
+                ),
+            ]),
+        ),
+        ("previous", required_previous.clone()),
+        ("next", nullable_next),
+        (
+            "options",
+            obj(vec![
+                (
+                    "version",
+                    Value::string_utf8("umf.table-migration-options/0.3"),
+                ),
+                ("backfills", Value::Array(vec![])),
+                ("concurrentIndexes", Value::Array(vec![])),
+                ("reviewedChanges", Value::Array(markers)),
+                ("validations", Value::Array(vec![])),
+            ]),
+        ),
+    ]);
+    let relax_result = engine
+        .compile_table_migration(&relax_request, &mut Context::ordinary())
+        .unwrap();
+    assert_eq!(
+        member(&relax_result, "status"),
+        Some(&Value::string_utf8("compiled")),
+        "relaxation result: {relax_result:?}"
+    );
+    let migration_sql = |plan: &Value| -> Vec<String> {
+        umf_codegen::value::array_items(member(plan, "steps").unwrap())
+            .unwrap()
+            .iter()
+            .filter_map(|step| umf_codegen::value::string_member(step, "sql"))
+            .filter_map(|sql| sql.to_utf8().ok())
+            .collect()
+    };
+    let plan = member(&relax_result, "plan").unwrap();
+    assert!(
+        migration_sql(plan).iter().any(|sql| {
+            sql.contains("DROP NOT NULL") && sql.contains("\"review NOT NULL DEFAULT state\"")
+        }),
+        "relax plan lacks DROP NOT NULL for the quoted column: {plan:?}"
+    );
+
+    let nullable_previous = quoted_gate_bundle(&engine, &config, false, false);
+    let required_next = quoted_gate_bundle(&engine, &config, true, true);
+    let candidates = engine
+        .discover_table_migration_changes(&nullable_previous, &required_next, &mut Context::ordinary())
+        .unwrap();
+    let markers = umf_codegen::value::array_items(&candidates)
+        .unwrap()
+        .iter()
+        .map(|item| {
+            obj(vec![
+                ("id", member(item, "id").unwrap().clone()),
+                ("kind", member(item, "kind").unwrap().clone()),
+                ("path", member(item, "path").unwrap().clone()),
+                ("oldDigest", member(item, "oldDigest").unwrap().clone()),
+                ("newDigest", member(item, "newDigest").unwrap().clone()),
+            ])
+        })
+        .collect::<Vec<_>>();
+    let tighten_request = obj(vec![
+        ("id", Value::string_utf8("quoted-gate-tighten")),
+        (
+            "predecessor",
+            obj(vec![
+                ("id", Value::string_utf8("quoted-gate-before")),
+                (
+                    "digest",
+                    member(&nullable_previous, "bundleDigest").unwrap().clone(),
+                ),
+            ]),
+        ),
+        ("previous", nullable_previous),
+        ("next", required_next),
+        (
+            "options",
+            obj(vec![
+                (
+                    "version",
+                    Value::string_utf8("umf.table-migration-options/0.3"),
+                ),
+                (
+                    "backfills",
+                    Value::Array(vec![obj(vec![
+                        ("table", Value::string_utf8("notes")),
+                        (
+                            "column",
+                            obj(vec![
+                                ("module", Value::string_utf8("demo")),
+                                ("element", Value::string_utf8("reviewState")),
+                            ]),
+                        ),
+                        ("operation", Value::string_utf8("fill_review_state")),
+                        ("scopedRows", Value::Bool(true)),
+                    ])]),
+                ),
+                ("concurrentIndexes", Value::Array(vec![])),
+                ("reviewedChanges", Value::Array(markers)),
+                ("validations", Value::Array(vec![])),
+            ]),
+        ),
+    ]);
+    let tighten_result = engine
+        .compile_table_migration(&tighten_request, &mut Context::ordinary())
+        .unwrap();
+    assert_eq!(
+        member(&tighten_result, "status"),
+        Some(&Value::string_utf8("compiled")),
+        "tightening result: {tighten_result:?}"
+    );
+    let plan = member(&tighten_result, "plan").unwrap();
+    assert!(
+        migration_sql(plan).iter().any(|sql| {
+            sql.contains("SET NOT NULL") && sql.contains("\"review NOT NULL DEFAULT state\"")
+        }),
+        "tighten plan lacks SET NOT NULL for the quoted column: {plan:?}"
+    );
+    engine
+        .verify_table_migration(plan, &mut Context::ordinary())
+        .unwrap();
+}

@@ -6,6 +6,12 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Table migration gates now match SQL clause keywords only outside quoted identifiers. A reviewed
+  NOT NULL relaxation or tightening compiles when a retained column name itself reads like a clause
+  (for example `review NOT NULL DEFAULT state`) instead of being refused as an unsupported semantic
+  change, and G11 policy `meaningDigest` values no longer split `USING` / `WITH CHECK` inside quoted
+  column names. Digests of ordinary compiled policies are unchanged.
+
 - JSON-LD flatten (CONTRACT-026, US-026 AC8) accepts full target context documents and keeps the
   compacted graph array. It issues local `_:bN` labels consistently, retains unique types across
   merged descriptions, and deduplicates equal numeric and JSON values without changing list order.
