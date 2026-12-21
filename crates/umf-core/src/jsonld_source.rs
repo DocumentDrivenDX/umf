@@ -3962,6 +3962,7 @@ fn apply_from_rdf_options(
     use_native_types: bool,
     use_rdf_type: bool,
     i18n_direction: bool,
+    raw_tokens: &mut Vec<(String, String)>,
     ctx: &mut Context<'_>,
 ) -> Result<(), EngineError> {
     const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
@@ -3969,13 +3970,27 @@ fn apply_from_rdf_options(
         Value::Array(items) => {
             for item in items {
                 ctx.charge_work(1, Utf16::default())?;
-                apply_from_rdf_options(item, use_native_types, use_rdf_type, i18n_direction, ctx)?;
+                apply_from_rdf_options(
+                    item,
+                    use_native_types,
+                    use_rdf_type,
+                    i18n_direction,
+                    raw_tokens,
+                    ctx,
+                )?;
             }
         }
         Value::Object(fields) => {
             ctx.charge_work(fields.len(), Utf16::default())?;
             for (_, child) in fields.iter_mut() {
-                apply_from_rdf_options(child, use_native_types, use_rdf_type, i18n_direction, ctx)?;
+                apply_from_rdf_options(
+                    child,
+                    use_native_types,
+                    use_rdf_type,
+                    i18n_direction,
+                    raw_tokens,
+                    ctx,
+                )?;
             }
             let value_index = fields
                 .iter()
@@ -4036,17 +4051,22 @@ fn apply_from_rdf_options(
                         } else if type_iri == "http://www.w3.org/2001/XMLSchema#integer"
                             || type_iri == "http://www.w3.org/2001/XMLSchema#double"
                         {
-                            lexical.to_utf8().ok().and_then(|token| {
-                                let number = token.parse::<f64>().ok()?;
-                                (number.is_finite()
-                                    && (type_iri.ends_with("#double") || number.fract() == 0.0)
-                                    && number.abs() <= 9_007_199_254_740_991.0
-                                    && crate::serialization::decimal_canonical(&token)
-                                        == crate::serialization::decimal_canonical(
-                                            &crate::ecma_number_to_string(number),
-                                        ))
-                                .then_some(Value::Number(number))
-                            })
+                            let token = lexical.to_utf8().ok().and_then(|lexical| {
+                                native_number_token(&lexical, type_iri.ends_with("#double"))
+                            });
+                            match token {
+                                Some(token) => {
+                                    let marker =
+                                        format!("__UMF_RAW_JSON_LITERAL_{}__", raw_tokens.len());
+                                    ctx.charge_text(
+                                        marker.len().saturating_add(token.len()),
+                                        Utf16::default(),
+                                    )?;
+                                    raw_tokens.push((marker.clone(), token));
+                                    Some(Value::String(Utf16::from(marker)))
+                                }
+                                None => None,
+                            }
                         } else {
                             None
                         };
@@ -4473,6 +4493,8 @@ fn index_compound_literals(
     (
         std::collections::BTreeMap<Utf16, Value>,
         std::collections::BTreeSet<usize>,
+        // Whether folding omits additional properties of a compound node.
+        bool,
     ),
     EngineError,
 > {
@@ -4480,6 +4502,7 @@ fn index_compound_literals(
 
     let mut groups: BTreeMap<Utf16, CompoundParts> = BTreeMap::new();
     let mut blank_graphs: BTreeMap<Utf16, BTreeSet<Utf16>> = BTreeMap::new();
+    let mut references: BTreeMap<Utf16, usize> = BTreeMap::new();
     for (index, quad) in quads.iter().enumerate() {
         ctx.charge_work(1, Utf16::default())?;
         let subject = field(quad, "subject")
@@ -4494,6 +4517,7 @@ fn index_compound_literals(
                     let object_graph = compound_graph_key(graph, object_id, ctx)?;
                     ctx.charge_text(object_id.len(), Utf16::default())?;
                     ctx.charge_text(object_graph.len(), Utf16::default())?;
+                    *references.entry(object_id.clone()).or_default() += 1;
                     blank_graphs
                         .entry(object_id.clone())
                         .or_default()
@@ -4531,6 +4555,7 @@ fn index_compound_literals(
             Some(2)
         } else {
             parts.has_other_statement = true;
+            parts.component_indices.push(index);
             None
         };
         if let Some(component) = component {
@@ -4562,12 +4587,12 @@ fn index_compound_literals(
 
     let mut values = BTreeMap::new();
     let mut consumed = BTreeSet::new();
+    let mut omits_properties = false;
     for (key, parts) in groups {
         if !parts.has_direction_component {
             continue;
         }
         if parts.invalid_component
-            || parts.has_other_statement
             || parts.value.is_none()
             || parts.direction.is_none()
         {
@@ -4612,6 +4637,9 @@ fn index_compound_literals(
         ctx.charge_text(subject.len().saturating_add(2), Utf16::default())?;
         ctx.charge_work(2, Utf16::default())?;
         let subject = Utf16::new(subject.to_vec());
+        if references.get(&subject).is_some_and(|count| *count > 1) {
+            continue;
+        }
         if blank_graphs
             .get(&subject)
             .is_some_and(|graphs| graphs.len() != 1)
@@ -4634,10 +4662,11 @@ fn index_compound_literals(
             fields.push((Utf16::from("@language"), Value::String(language)));
         }
         ctx.charge_work(parts.component_indices.len(), Utf16::default())?;
+        omits_properties |= parts.has_other_statement;
         values.insert(Utf16::new(reference_units), Value::Object(fields));
         consumed.extend(parts.component_indices);
     }
-    Ok((values, consumed))
+    Ok((values, consumed, omits_properties))
 }
 
 fn replace_compound_references(
@@ -4664,6 +4693,236 @@ fn replace_compound_references(
     } else if let Value::Array(items) = value {
         for item in items {
             replace_compound_references(item, values, used, ctx)?;
+        }
+    }
+    Ok(())
+}
+
+/// Every blocked ordinary projection has one stable code; the message names the cause.
+fn from_rdf_blocked(cause: &str, message: &str, severity: &str) -> Value {
+    report_diagnostic(
+        "JSONLD_FROM_RDF_BLOCKED",
+        &format!("{cause}: {message}"),
+        severity,
+    )
+}
+
+/// The JSON number token for an XSD integer or double lexical form, keeping all
+/// of its digits. Forms JSON cannot express (INF, NaN, overflow) return None.
+fn native_number_token(lexical: &str, double: bool) -> Option<String> {
+    let (negative, body) = match lexical.as_bytes().first()? {
+        b'-' => (true, &lexical[1..]),
+        b'+' => (false, &lexical[1..]),
+        _ => (false, lexical),
+    };
+    let digits = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
+    let (mantissa, exponent) = match body.find(['e', 'E']) {
+        Some(at) => body.split_at(at),
+        None => (body, ""),
+    };
+    let (whole, fraction) = match mantissa.split_once('.') {
+        Some((whole, fraction)) => (whole, Some(fraction)),
+        None => (mantissa, None),
+    };
+    let fraction_digits = fraction.unwrap_or_default();
+    if (whole.is_empty() && fraction_digits.is_empty())
+        || !digits(whole)
+        || !digits(fraction_digits)
+        || (!double && (fraction.is_some() || !exponent.is_empty()))
+    {
+        return None;
+    }
+    if !exponent.is_empty() {
+        let power = &exponent[1..];
+        let power = power.strip_prefix(['+', '-']).unwrap_or(power);
+        if power.is_empty() || !digits(power) {
+            return None;
+        }
+    }
+    if double && !lexical.parse::<f64>().ok()?.is_finite() {
+        return None;
+    }
+    let whole = whole.trim_start_matches('0');
+    let mut token = String::from(if negative { "-" } else { "" });
+    token.push_str(if whole.is_empty() { "0" } else { whole });
+    if fraction.is_some() {
+        token.push('.');
+        token.push_str(if fraction_digits.is_empty() {
+            "0"
+        } else {
+            fraction_digits
+        });
+    }
+    token.push_str(exponent);
+    Some(token)
+}
+
+type FromRdfGroups = BTreeMap<Option<Utf16>, BTreeMap<Utf16, Vec<(Utf16, Value)>>>;
+/// Graph, node, property and value position of one object reference.
+type FromRdfSlot = (Option<Utf16>, Utf16, Utf16, usize);
+
+/// List conversion of the JSON-LD "Serialize RDF as JSON-LD" algorithm: walk
+/// back from each rdf:nil through well-formed blank cells referenced exactly
+/// once in the dataset. Every other cell stays an ordinary node.
+fn convert_from_rdf_lists(
+    groups: &mut FromRdfGroups,
+    json_ld_10: bool,
+    ctx: &mut Context<'_>,
+) -> Result<(), EngineError> {
+    const FIRST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#first";
+    const REST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest";
+    const NIL: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
+    const LIST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#List";
+
+    let (first_key, rest_key, type_key, id_key) = (
+        Utf16::from(FIRST),
+        Utf16::from(REST),
+        Utf16::from("@type"),
+        Utf16::from("@id"),
+    );
+    // `None` marks a blank node referenced more than once.
+    let mut referenced = BTreeMap::<Utf16, Option<FromRdfSlot>>::new();
+    let mut nil_usages = Vec::<FromRdfSlot>::new();
+    for (graph, nodes) in groups.iter() {
+        for (node_id, fields) in nodes {
+            for (property, value) in fields {
+                let Value::Array(values) = value else {
+                    continue;
+                };
+                for (index, item) in values.iter().enumerate() {
+                    ctx.charge_work(1, Utf16::default())?;
+                    let Some(object) = string(field(item, "@id")) else {
+                        continue;
+                    };
+                    let is_nil = object == &Utf16::from(NIL);
+                    if !is_nil && !object.units().starts_with(&[95, 58]) {
+                        continue;
+                    }
+                    ctx.charge_text(
+                        node_id.len().saturating_add(object.len()),
+                        Utf16::default(),
+                    )?;
+                    let slot = (graph.clone(), node_id.clone(), property.clone(), index);
+                    if is_nil {
+                        nil_usages.push(slot);
+                    } else {
+                        referenced
+                            .entry(object.clone())
+                            .and_modify(|slot| *slot = None)
+                            .or_insert(Some(slot));
+                    }
+                }
+            }
+        }
+    }
+
+    // Each head reference maps to its cells, last cell first.
+    let mut heads = BTreeMap::<FromRdfSlot, Vec<Utf16>>::new();
+    let mut cells = BTreeSet::<(Option<Utf16>, Utf16)>::new();
+    for usage in nil_usages {
+        let graph = usage.0.clone();
+        let mut head = usage;
+        let mut chain = Vec::new();
+        while head.2 == rest_key && head.1.units().starts_with(&[95, 58]) {
+            ctx.charge_work(1, Utf16::default())?;
+            let Some(Some(reference)) = referenced.get(&head.1) else {
+                break;
+            };
+            let Some(fields) = groups.get(&graph).and_then(|nodes| nodes.get(&head.1)) else {
+                break;
+            };
+            let well_formed = fields.iter().all(|(name, value)| match value {
+                Value::Array(values) if name == &first_key || name == &rest_key => values.len() == 1,
+                Value::Array(values) if name == &type_key => {
+                    matches!(values.as_slice(), [Value::String(kind)] if kind == &Utf16::from(LIST))
+                }
+                _ => name == &id_key,
+            }) && fields.iter().any(|(name, _)| name == &first_key);
+            // A reference from another graph keeps the cell as a node.
+            if !well_formed || reference.0 != graph || !cells.insert((graph.clone(), head.1.clone()))
+            {
+                break;
+            }
+            chain.push(head.1.clone());
+            head = reference.clone();
+        }
+        // JSON-LD 1.0 has no lists of lists: a list that is itself a list
+        // member keeps its first cell as a node.
+        if json_ld_10 && head.2 == first_key {
+            let Some(cell) = chain.pop() else {
+                continue;
+            };
+            cells.remove(&(graph.clone(), cell.clone()));
+            head = (graph, cell, rest_key.clone(), 0);
+        }
+        heads.insert(head, chain);
+    }
+
+    fn build(
+        slot: &FromRdfSlot,
+        groups: &FromRdfGroups,
+        heads: &BTreeMap<FromRdfSlot, Vec<Utf16>>,
+        depth: usize,
+        ctx: &mut Context<'_>,
+    ) -> Result<Value, EngineError> {
+        // Also terminates a list that contains itself.
+        if depth > 128 {
+            return Err(error("JSONLD_RDF_LIST", "Cyclic or too deeply nested RDF collection"));
+        }
+        let chain = heads
+            .get(slot)
+            .ok_or_else(|| error("JSONLD_RDF_LIST", "RDF collection head is missing"))?;
+        let mut items = Vec::with_capacity(chain.len());
+        for cell in chain.iter().rev() {
+            ctx.charge_work(1, Utf16::default())?;
+            let first = (
+                slot.0.clone(),
+                cell.clone(),
+                Utf16::from("http://www.w3.org/1999/02/22-rdf-syntax-ns#first"),
+                0,
+            );
+            if heads.contains_key(&first) {
+                items.push(build(&first, groups, heads, depth + 1, ctx)?);
+                continue;
+            }
+            let value = groups
+                .get(&slot.0)
+                .and_then(|nodes| nodes.get(cell))
+                .and_then(|fields| fields.iter().find(|(name, _)| name == &first.2))
+                .and_then(|(_, value)| match value {
+                    Value::Array(values) => values.first(),
+                    _ => None,
+                })
+                .ok_or_else(|| error("JSONLD_RDF_LIST", "RDF collection value is missing"))?;
+            items.push(copy_json(value, ctx)?);
+        }
+        Ok(Value::Object(vec![(
+            Utf16::from("@list"),
+            Value::Array(items),
+        )]))
+    }
+
+    let mut lists = Vec::new();
+    for slot in heads.keys() {
+        // Heads inside converted cells are built with the enclosing list.
+        if !cells.contains(&(slot.0.clone(), slot.1.clone())) {
+            lists.push((slot.clone(), build(slot, groups, &heads, 0, ctx)?));
+        }
+    }
+    for ((graph, node_id, property, index), list) in lists {
+        if let Some((_, Value::Array(values))) = groups
+            .get_mut(&graph)
+            .and_then(|nodes| nodes.get_mut(&node_id))
+            .and_then(|fields| fields.iter_mut().find(|(name, _)| name == &property))
+        {
+            if let Some(value) = values.get_mut(index) {
+                *value = list;
+            }
+        }
+    }
+    for (graph, cell) in cells {
+        if let Some(nodes) = groups.get_mut(&graph) {
+            nodes.remove(&cell);
         }
     }
     Ok(())
@@ -4778,10 +5037,19 @@ pub fn propose_rdf_to_jsonld(
         return Ok(report);
     }
     let quads_value = crate::rdf::get_rdf_quads(rdf_runtime, rdf_document, ctx)?;
-    let Value::Array(quads) = &quads_value else {
+    let Value::Array(all_quads) = quads_value else {
         return Err(error("JSONLD_RDF_SOURCE", "RDF quads must be an array"));
     };
-    let (compound_values, consumed_component_quads) =
+    let mut seen_quads = BTreeSet::new();
+    let mut quads = Vec::with_capacity(all_quads.len());
+    for quad in all_quads {
+        let identity = serialization::write_json_value(&quad, Format::Json, ctx)?;
+        if seen_quads.insert(identity) {
+            quads.push(quad);
+        }
+    }
+    let quads = &quads;
+    let (compound_values, consumed_component_quads, omits_properties) =
         if rdf_direction == Some(&Utf16::from("compound-literal")) {
             match index_compound_literals(quads, ctx) {
                 Ok(index) => index,
@@ -4792,8 +5060,7 @@ pub fn propose_rdf_to_jsonld(
                     set_field(
                         &mut report,
                         "diagnostics",
-                        Value::Array(vec![report_diagnostic(
-                            "JSONLD_RDF_DIRECTION",
+                        Value::Array(vec![from_rdf_blocked("JSONLD_RDF_DIRECTION",
                             &failure
                                 .message
                                 .to_utf8()
@@ -4805,7 +5072,7 @@ pub fn propose_rdf_to_jsonld(
                 }
             }
         } else {
-            (BTreeMap::new(), BTreeSet::new())
+            (BTreeMap::new(), BTreeSet::new(), false)
         };
     let native_types_changed = use_native_types
         && quads.iter().any(|quad| {
@@ -4834,6 +5101,19 @@ pub fn propose_rdf_to_jsonld(
                     "JSONLD_RDF_LOSS: Native scalar conversion may change RDF datatype and lexical representation.",
                     "error",
                 ),
+            ]),
+        )?;
+        return Ok(report);
+    }
+    const OMITTED: &str = "compound literal additional properties: Compound literal conversion omits additional node properties.";
+    if omits_properties && loss_policy == &Utf16::from("reject") {
+        ctx.charge_work(2, Utf16::default())?;
+        set_field(
+            &mut report,
+            "diagnostics",
+            Value::Array(vec![
+                report_diagnostic("JSONLD_RDF_EVENT", OMITTED, "warning"),
+                from_rdf_blocked("JSONLD_RDF_LOSS", OMITTED, "error"),
             ]),
         )?;
         return Ok(report);
@@ -4910,8 +5190,7 @@ pub fn propose_rdf_to_jsonld(
                         set_field(
                             &mut report,
                             "diagnostics",
-                            Value::Array(vec![report_diagnostic(
-                                "JSONLD_RDF_JSON",
+                            Value::Array(vec![from_rdf_blocked("JSONLD_RDF_JSON",
                                 &failure
                                     .message
                                     .to_utf8()
@@ -4990,72 +5269,66 @@ pub fn propose_rdf_to_jsonld(
             "Named graph inventory must be an array",
         ));
     };
-    for graph_nodes in groups.values_mut() {
-        if let Err(failure) = collapse_rdf_lists(graph_nodes, ctx) {
-            if failure.is_control_failure() || failure.code == "LIMIT" {
-                return Err(failure);
-            }
-            set_field(
-                &mut report,
-                "diagnostics",
-                Value::Array(vec![report_diagnostic(
-                    "JSONLD_RDF_LIST",
-                    &failure
-                        .message
-                        .to_utf8()
-                        .unwrap_or_else(|_| "Malformed RDF collection".to_owned()),
-                    "error",
-                )]),
-            )?;
-            return Ok(report);
+    if let Err(failure) = convert_from_rdf_lists(
+        &mut groups,
+        processing_mode == &Utf16::from("json-ld-1.0"),
+        ctx,
+    ) {
+        if failure.is_control_failure() || failure.code == "LIMIT" {
+            return Err(failure);
         }
+        set_field(
+            &mut report,
+            "diagnostics",
+            Value::Array(vec![from_rdf_blocked("JSONLD_RDF_LIST",
+                &failure
+                    .message
+                    .to_utf8()
+                    .unwrap_or_else(|_| "Malformed RDF collection".to_owned()),
+                "error",
+            )]),
+        )?;
+        return Ok(report);
     }
-    let mut nodes = Vec::new();
-    let default_nodes = groups.remove(&None).unwrap_or_default();
-    for (_, fields) in default_nodes {
-        nodes.push(Value::Object(fields));
-    }
+    let mut default_nodes = groups.remove(&None).unwrap_or_default();
+    let mut graphs = BTreeMap::<Utf16, Vec<Value>>::new();
     for (graph_id, graph_nodes) in groups {
         let graph_id =
             graph_id.ok_or_else(|| error("JSONLD_RDF_SOURCE", "Named graph id missing"))?;
-        let mut members = Vec::with_capacity(graph_nodes.len());
-        for (_, fields) in graph_nodes {
-            members.push(Value::Object(fields));
-        }
-        nodes.push(Value::Object(vec![
-            (Utf16::from("@id"), Value::String(graph_id)),
-            (Utf16::from("@graph"), Value::Array(members)),
-        ]));
+        ctx.charge_work(graph_nodes.len(), Utf16::default())?;
+        let members = graph_nodes
+            .into_values()
+            .map(Value::Object)
+            .collect::<Vec<_>>();
+        graphs.insert(graph_id, members);
     }
-    ctx.charge_work(
-        named_graphs.len().saturating_mul(quads.len()),
-        Utf16::default(),
-    )?;
+    // Empty named graphs have no statements but stay in the inventory.
     for graph in named_graphs {
-        let present = quads
-            .iter()
-            .any(|quad| field(quad, "graph") == Some(&graph));
-        if present {
-            continue;
-        }
         let kind = string(field(&graph, "kind"));
-        let raw = string(field(&graph, "value"))
+        let mut id = string(field(&graph, "value"))
             .map(|value| clone_text(value, ctx))
             .transpose()?
             .unwrap_or_default();
-        let id = if kind == Some(&Utf16::from("blank")) {
-            let value = Utf16::from("_:");
-            let mut units = value.units().to_vec();
-            units.extend_from_slice(raw.units());
-            Utf16::new(units)
-        } else {
-            raw
-        };
-        nodes.push(Value::Object(vec![
-            (Utf16::from("@id"), Value::String(id)),
-            (Utf16::from("@graph"), Value::Array(Vec::new())),
-        ]));
+        if kind == Some(&Utf16::from("blank")) {
+            let mut units = Utf16::from("_:").units().to_vec();
+            units.extend_from_slice(id.units());
+            id = Utf16::new(units);
+        }
+        ctx.charge_text(id.len(), Utf16::default())?;
+        graphs.entry(id).or_default();
     }
+    // A graph name that also describes a node is one node object.
+    for (graph_id, members) in graphs {
+        ctx.charge_text(graph_id.len(), Utf16::default())?;
+        default_nodes
+            .entry(graph_id.clone())
+            .or_insert_with(|| vec![(Utf16::from("@id"), Value::String(graph_id))])
+            .push((Utf16::from("@graph"), Value::Array(members)));
+    }
+    let nodes = default_nodes
+        .into_values()
+        .map(Value::Object)
+        .collect::<Vec<_>>();
     let mut projected = Value::Array(nodes);
     if !compound_values.is_empty() {
         let mut used = BTreeSet::new();
@@ -5068,8 +5341,7 @@ pub fn propose_rdf_to_jsonld(
             set_field(
                 &mut report,
                 "diagnostics",
-                Value::Array(vec![report_diagnostic(
-                    "JSONLD_RDF_DIRECTION",
+                Value::Array(vec![from_rdf_blocked("JSONLD_RDF_DIRECTION",
                     &failure
                         .message
                         .to_utf8()
@@ -5083,8 +5355,7 @@ pub fn propose_rdf_to_jsonld(
             set_field(
                 &mut report,
                 "diagnostics",
-                Value::Array(vec![report_diagnostic(
-                    "JSONLD_RDF_DIRECTION",
+                Value::Array(vec![from_rdf_blocked("JSONLD_RDF_DIRECTION",
                     "An unreferenced compound literal component cannot be removed safely",
                     "error",
                 )]),
@@ -5097,14 +5368,14 @@ pub fn propose_rdf_to_jsonld(
         use_native_types,
         use_rdf_type,
         rdf_direction == Some(&Utf16::from("i18n-datatype")),
+        &mut raw_json_tokens,
         ctx,
     ) {
         if failure.code == "JSONLD_RDF_DIRECTION" {
             set_field(
                 &mut report,
                 "diagnostics",
-                Value::Array(vec![report_diagnostic(
-                    "JSONLD_RDF_DIRECTION",
+                Value::Array(vec![from_rdf_blocked("JSONLD_RDF_DIRECTION",
                     &failure
                         .message
                         .to_utf8()
@@ -5179,6 +5450,10 @@ pub fn propose_rdf_to_jsonld(
             "Native scalar conversion may change RDF datatype and lexical representation; the full RDF source is retained in this report.",
             "warning",
         ));
+    }
+    if omits_properties {
+        ctx.charge_work(1, Utf16::default())?;
+        diagnostics.push(report_diagnostic("JSONLD_RDF_EVENT", OMITTED, "warning"));
     }
     ctx.charge_work(1, Utf16::default())?;
     diagnostics.push(report_diagnostic(
@@ -5479,7 +5754,7 @@ mod jsonld_rdf_projection_tests {
         );
         assert!(matches!(
             field(&malformed, "diagnostics"),
-            Some(Value::Array(items)) if items.iter().any(|item| string(field(item, "code")) == Some(&Utf16::from("JSONLD_RDF_DIRECTION")))
+            Some(Value::Array(items)) if items.iter().any(|item| string(field(item, "code")) == Some(&Utf16::from("JSONLD_FROM_RDF_BLOCKED")) && string(field(item, "message")).and_then(|message| message.to_utf8().ok()).is_some_and(|message| message.starts_with("JSONLD_RDF_DIRECTION: ")))
         ));
     }
 
@@ -6143,7 +6418,7 @@ mod jsonld_rdf_projection_tests {
         assert!(field(&report, "candidate").is_none());
         assert!(matches!(
             field(&report, "diagnostics"),
-            Some(Value::Array(items)) if items.iter().any(|item| string(field(item, "code")) == Some(&Utf16::from("JSONLD_RDF_DIRECTION")))
+            Some(Value::Array(items)) if items.iter().any(|item| string(field(item, "code")) == Some(&Utf16::from("JSONLD_FROM_RDF_BLOCKED")) && string(field(item, "message")).and_then(|message| message.to_utf8().ok()).is_some_and(|message| message.starts_with("JSONLD_RDF_DIRECTION: ")))
         ));
     }
 
