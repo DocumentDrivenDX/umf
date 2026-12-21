@@ -196,15 +196,20 @@ pub(super) fn discover(
         let old_record = logical_field(&old_doc, record).unwrap_or(&Value::Null);
         let new_record = logical_field(&new_doc, record).unwrap_or(&Value::Null);
         let record_module = txt(record, "module");
-        let record_index = module(&new_doc, &record_module)
-            .map(|m| {
-                items(get(m, "elements"))
-                    .iter()
-                    .position(|e| get(e, "id") == get(record, "element"))
-                    .map(|i| i as isize)
-                    .unwrap_or(-1)
-            })
-            .unwrap_or(0);
+        let element_index = |doc: &Value| {
+            module(doc, &record_module)
+                .map(|m| {
+                    items(get(m, "elements"))
+                        .iter()
+                        .position(|e| get(e, "id") == get(record, "element"))
+                        .map(|i| i as isize)
+                        .unwrap_or(-1)
+                })
+                .unwrap_or(0)
+        };
+        // Markers keep the successor Record index; each side's pointer resolves its own.
+        let record_index = element_index(&new_doc);
+        let old_record_index = element_index(&old_doc);
         for kind in ["checks", "foreignKeys", "indexes", "keys"] {
             let old = filtered(previous, kind, table, ctx)?;
             let fresh = filtered(next, kind, table, ctx)?;
@@ -259,7 +264,7 @@ pub(super) fn discover(
                         .position(|x| get(x, "id") == get(fresh_item, "id"))
                 });
                 let old_path = if kind == "keys" {
-                    format!("/modules/{mi}/elements/{record_index}/keys/{old_index}")
+                    format!("/modules/{mi}/elements/{old_record_index}/keys/{old_index}")
                 } else {
                     format!("/modules/{mi}/extensions/umf.tables/tables/{ti}/{kind}/{old_index}")
                 };

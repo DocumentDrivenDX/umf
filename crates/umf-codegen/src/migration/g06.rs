@@ -1814,22 +1814,6 @@ pub(super) fn validate_mapping_replacement(
     let markers = fields(get(options, "reviewedChanges").unwrap_or(&Value::Null));
     let mut old_normal = copy(&old_doc, ctx)?;
     let mut new_normal = copy(&new_doc, ctx)?;
-    strip_selected(
-        &mut old_normal,
-        &module_id,
-        &removed,
-        &added,
-        &removed_declarations,
-        ctx,
-    )?;
-    strip_selected(
-        &mut new_normal,
-        &module_id,
-        &removed,
-        &added,
-        &removed_declarations,
-        ctx,
-    )?;
     for candidate in &candidates {
         let kind = text(get(candidate, "kind").unwrap_or(&Value::Null)).unwrap_or_default();
         if !dependency_candidate(&kind) {
@@ -1948,6 +1932,23 @@ pub(super) fn validate_mapping_replacement(
             }
         }
     }
+    // Candidate pointers index the authored documents, so project Fields afterwards.
+    strip_selected(
+        &mut old_normal,
+        &module_id,
+        &removed,
+        &added,
+        &removed_declarations,
+        ctx,
+    )?;
+    strip_selected(
+        &mut new_normal,
+        &module_id,
+        &removed,
+        &added,
+        &removed_declarations,
+        ctx,
+    )?;
     let old_commands = cp(
         module_and_payload(&old_normal, &module_id)
             .map_or(&Value::Null, |(_, payload)| v(payload, "commands")),
