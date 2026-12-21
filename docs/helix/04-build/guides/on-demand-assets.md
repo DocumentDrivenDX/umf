@@ -31,7 +31,9 @@ SHA-256. A file that cannot be obtained is reported, never substituted.
   (`docs/helix/05-deploy/microsite/build-explorer.ts`) exports the appellate pack
   without them and offers no download for them, the pages workflow fetches none,
   and that workflow fails if the built site contains a PDF file. A `release_tag`
-  build of source that still publishes them fails at the same check.
+  build of source that tracks the originals and publishes them fails at that
+  check. One of source that would fetch them fails earlier, in the explorer build,
+  because the workflow does not allow fetching.
 - `scripts/export-domain-pack.ts --include-sources` on the checked-in pack now
   reports the missing original. Materialize a complete pack first:
 
