@@ -6,15 +6,24 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
-- Bit128 codec operations reuse their compiled schema engine and registry within a process instead of re-parsing
-  the embedded spec resources on every call. Ordinary encode/decode/projection work no longer pays repeated
-  resource-construction cost (the first call in a process still charges its own text and work to that call's
-  context, and hard-isolated/codegen-construction contexts keep separate instances). With the watchdog timeouts
-  gone, `tests/uuid-file-model.test.ts` passes with every assertion intact and leaves
-  `scripts/known-failures.txt`; `tests/uuid-mixed-model.test.ts` now completes inside the budgets and stays
-  quarantined for one pre-existing semantic failure (a forged `detailObject` token is accepted by
-  `decodeBit128Record`) rather than a timeout; and `tests/projections/ddd-postgresql-tables-indexes.test.ts`
-  (all assertions passing) moves to `scripts/slow-tests.txt` so the nightly job runs it with headroom.
+- Bit128 codec operations reuse their compiled schema engine and registry per thread for ordinary
+  calls without live controls, charging the same construction work on cache hits. Calls with custom
+  limits or live controls construct resources on each call. `tests/uuid-file-model.test.ts` leaves
+  `scripts/known-failures.txt`. `tests/uuid-mixed-model.test.ts` stays quarantined because
+  `decodeBit128Record` treats JSON-text null as an absent `detailObject`.
+  `tests/projections/ddd-postgresql-tables-indexes.test.ts` moves to the nightly slow suite.
+
+- JSON-LD framing (CONTRACT-026) merges named graphs into one default-graph node per identifier unless
+  `frameDefault` is set, as the pinned oracle does, and accepts a frame `@context` given as a supplied
+  URL or array. Flattening with a `null` target context now matches flattening without one. The pinned
+  flatten and framing corpora do not yet pass.
+- RDF to JSON-LD conversion (CONTRACT-026) now follows the standard serialization rules: duplicate
+  statements collapse, `rdf:nil` and well-formed collections become lists (shared or cross-graph cells
+  stay nodes, and JSON-LD 1.0 keeps nested list cells), named graphs merge with their node, shared
+  compound literals are not inlined, and `useNativeTypes` keeps every digit of integer and double
+  lexical forms. Extra compound-literal properties are a reported or rejected loss. Blocked reports use
+  `JSONLD_FROM_RDF_BLOCKED`, with the specific cause in the message. Its test leaves
+  `scripts/known-failures.txt`.
 
 - TableSpec import preserves nested opaque source content within a bounded evaluator depth for the
   pinned tagged-tree schema. The ordinary document admission limit still applies (CONTRACT-001).
@@ -205,6 +214,19 @@ Earlier detail is in git history and on the GitHub Releases page.
   refused by the generic 2–1000 path-count guard, and the "at least one `columns/*.yaml` file" requirement is
   exercised independently with `table.yaml` plus an opaque sidecar and no columns. Test-only change; no runtime
   behavior altered.
+- Table lifecycle source admission (CONTRACT-081) keeps phase-specific retained-source checks inside the phased
+  JSON profiles: options 0.4/0.5/0.6 plans run a bounded preflight that refuses malformed retained sources with
+  located `TABLE_DEPLOYMENT_UNSUPPORTED` diagnostics before any plan effect is produced. G03 applies its
+  1 MiB limit to each decoded default literal, so larger retained documents can migrate. Unselected discovery
+  and options 0.2/0.3 plans continue to accept valid YAML deployments. Selected discovery
+  rejects non-JSON retained sources at each side's `/source/format`, refuses unknown discovery selectors at
+  `/selector`. Both discovery paths require exact source recompilation of both bundles before reporting candidates. G11
+  Field-replacement admission additionally requires the complete authored `seedSets` array to remain unchanged
+  and compares authored CHECK declarations rather than rendered constraint SQL, so distinct CHECK expressions
+  emit ordered `dependency-drop`/`dependency-add` steps around their exact Field carriers. The Node default
+  `compileTableMigration` root returns `blocked` results for these non-control admission refusals instead of
+  throwing. Regenerated metamodel manifest and action plan identity digests reflect the changed Rust resource
+  bytes.
 
 ## [0.10.22] - 2026-12-20
 

@@ -375,7 +375,8 @@ test('G11 refuses to revise retained authored seed-set behavior',()=>{
 
 test('discovery 0.3 hashes exact source bytes and preserves both pointers for operation identities containing null',()=>{
  const {before,after}=sourcePair(),previous=compiledBundle(before),next=compiledBundle(after);
- previous.sourceDigest='f'.repeat(64);
+ const stale={...previous,sourceDigest:'f'.repeat(64)};
+ expect(()=>discoverTableMigrationChanges(stale,next,{version:'umf.table-migration-discovery/0.3'})).toThrow('Deployment differs from exact source recompilation');
  const candidates=discoverTableMigrationChanges(previous,next,{version:'umf.table-migration-discovery/0.3'});
  const context=candidates.find(candidate=>candidate.kind==='change-operation-context'&&candidate.path.endsWith('/commands/0'))!;
  expect(context.oldValue).toMatchObject({source:{format:'json',sha256:sha256Text(previous.source.utf8)}});

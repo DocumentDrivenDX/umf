@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Native owner for the retained `umf-binding-3` Bit128 carrier semantics.
 use crate::{
-    context::{Context, ResourceProfile},
+    context::Context,
     engine::{Capabilities, Engine, ResourceSet, SemanticContext},
     error::{Diagnostic, EngineError, Severity, Validation},
     registry::Registry,
     serialization::{check_compact_json_text_limit, read_json_value, Format},
     value::{Utf16, Value},
 };
-use std::{cell::RefCell, collections::HashMap, rc::Rc};
+use std::cell::OnceCell;
 
 const TOKEN: u64 = 0x4249_5431_2803;
 const MANIFEST: &str = include_str!("../../../spec/extensions/binding-128/package.json");
@@ -1062,35 +1062,106 @@ pub fn resources(ctx: &mut Context<'_>) -> Result<(Engine, Registry), EngineErro
     Ok((engine, registry))
 }
 
-/// The embedded schema sources are compile-time constants, so the compiled engine and
-/// registry they produce never change within a process. Rebuilding them for every ordinary
-/// codec call dominated the Bit128 cost; the first construction per profile still charges its
-/// text and work to that call's context, and later calls reuse the immutable result.
-pub(crate) struct SharedBit128Resources {
+#[derive(Clone)]
+pub(crate) struct Bit128Resources {
     pub(crate) engine: Engine,
     pub(crate) registry: Registry,
 }
 thread_local! {
-    static SHARED_BIT128_RESOURCES:
-        RefCell<HashMap<(bool, bool), Rc<SharedBit128Resources>>> = RefCell::new(HashMap::new());
+    // This entry is keyed by exactly Limits::ordinary(), with no construction
+    // scope or live controls. Replay the work charged by the original build.
+    static SHARED_BIT128_RESOURCES: OnceCell<(Bit128Resources, u64)> =
+        const { OnceCell::new() };
 }
-/// Returns the process-shared Bit128 engine and registry, building and charging them once
-/// per resource profile and codegen-construction state instead of per operation.
-pub(crate) fn shared_resources(ctx: &mut Context<'_>) -> Result<Rc<SharedBit128Resources>, EngineError> {
-    let key = (
-        ctx.profile() == ResourceProfile::HardIsolated,
-        ctx.in_codegen_construction(),
-    );
-    if let Some(shared) = SHARED_BIT128_RESOURCES.with(|cache| cache.borrow().get(&key).cloned()) {
-        return Ok(shared);
+
+/// Reuse the compiled Bit128 resources on this thread when construction work
+/// can be replayed as a single charge without changing observable behavior.
+pub(crate) fn shared_resources(
+    ctx: &mut Context<'_>,
+) -> Result<Bit128Resources, EngineError> {
+    let reuse = ctx.can_reuse_ordinary_bit128_resources();
+    if reuse {
+        let cached = SHARED_BIT128_RESOURCES.with(|cache| {
+            let (resources, work) = cache.get()?;
+            // Let the original charge report the exact overflow path and prefix.
+            ctx.charged_work().checked_add(*work)?;
+            // CompiledSchema clones start with empty lookup caches. A previous
+            // invocation's validation must not change this invocation's work.
+            Some((resources.clone(), *work))
+        });
+        if let Some((resources, work)) = cached {
+            ctx.charge_work_u64(work, Utf16::default())?;
+            return Ok(resources);
+        }
     }
+    let before = ctx.charged_work();
+    let steps = ctx.constraint_steps();
     let (engine, registry) = resources(ctx)?;
-    let shared = Rc::new(SharedBit128Resources { engine, registry });
-    SHARED_BIT128_RESOURCES.with(|cache| {
-        cache.borrow_mut().insert(key, Rc::clone(&shared));
-    });
-    Ok(shared)
+    let resources = Bit128Resources { engine, registry };
+    if reuse && ctx.constraint_steps() == steps {
+        let work = ctx.charged_work() - before;
+        SHARED_BIT128_RESOURCES.with(|cache| {
+            let _ = cache.set((resources.clone(), work));
+        });
+    }
+    Ok(resources)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::context::{Limits, ResourceProfile};
+
+    #[test]
+    fn bit128_resource_cache_preserves_cold_limits_and_work() {
+        let inspect = |ctx: &mut Context<'_>| inspect_bit128_binding(&Value::Null, &Value::Null, ctx);
+        let limited = |limits| {
+            let mut ctx = Context::with_limits(ResourceProfile::Cooperative, limits).unwrap();
+            let error = inspect(&mut ctx).unwrap_err();
+            assert_eq!(error.code, "LIMIT");
+            (error, ctx.charged_work())
+        };
+        let budgeted = || {
+            let mut remaining = 100_000_usize;
+            let mut calls = 0;
+            let mut control = |amount| {
+                calls += 1;
+                remaining = remaining.checked_sub(amount).ok_or_else(|| {
+                    EngineError::new("BUDGET", Utf16::default(), "Work budget exceeded")
+                })?;
+                Ok(())
+            };
+            let mut ctx = Context::ordinary().with_host_control(&mut control);
+            let error = inspect(&mut ctx).unwrap_err();
+            assert_eq!(error.code, "BUDGET");
+            (error, ctx.charged_work(), calls, remaining)
+        };
+
+        let text_limit = Limits {
+            max_text_units: 100_000,
+            ..Limits::ordinary()
+        };
+        let depth_limit = Limits {
+            max_depth: 4,
+            ..Limits::ordinary()
+        };
+        let cold_failures = (limited(text_limit), limited(depth_limit), budgeted());
+
+        let mut cold = Context::ordinary();
+        let expected = inspect(&mut cold).unwrap();
+        assert!(SHARED_BIT128_RESOURCES.with(|cache| cache.get().is_some()));
+        let mut warm = Context::ordinary();
+        assert_eq!(inspect(&mut warm).unwrap(), expected);
+        assert_eq!(warm.charged_work(), cold.charged_work());
+        assert_eq!(warm.constraint_steps(), cold.constraint_steps());
+
+        assert_eq!(
+            cold_failures,
+            (limited(text_limit), limited(depth_limit), budgeted())
+        );
+    }
+}
+
 struct Bit128Capabilities;
 impl Capabilities for Bit128Capabilities {
     fn validate_extension(

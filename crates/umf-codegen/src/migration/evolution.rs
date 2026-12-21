@@ -1124,7 +1124,28 @@ pub(super) fn evolve(
                 }
                 if let Some(x) = fresh_item {
                     if eq(old_item, x, ctx)? {
-                        continue;
+                        // G11 compares authored dependency declarations too:
+                        // distinct CHECK expressions can render identical SQL
+                        // when a replacement Field retains the column name.
+                        let source_equal = !(g11(options) && kind == "checks")
+                            || {
+                                let old_decl = items(get(table, "checks"))
+                                    .iter()
+                                    .find(|item| txt(item, "id") == txt(old_item, "id"))
+                                    .map(|item| cp(item, ctx))
+                                    .transpose()?
+                                    .unwrap_or(Value::Null);
+                                let new_decl = items(get(target, "checks"))
+                                    .iter()
+                                    .find(|item| txt(item, "id") == txt(old_item, "id"))
+                                    .map(|item| cp(item, ctx))
+                                    .transpose()?
+                                    .unwrap_or(Value::Null);
+                                eq(&old_decl, &new_decl, ctx)?
+                            };
+                        if source_equal {
+                            continue;
+                        }
                     }
                 }
                 let (index, path) = if kind == "keys" {
