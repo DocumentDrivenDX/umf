@@ -1,1 +1,1 @@
-[{"@id":"","@graph":[{"@id":"","http://example.com/baz":[{"@value":"bam"}]},{"@id":"0","http://example.com/baaaaaz":[{"@value":"baaaam"}]}],"http://example.com/foo":[{"@value":"bar"}]}]
+[{"@id":"","http://example.com/foo":[{"@value":"bar"}],"@graph":[{"@id":"","http://example.com/baz":[{"@value":"bam"}]},{"@id":"0","http://example.com/baaaaaz":[{"@value":"baaaam"}]}]}]

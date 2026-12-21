@@ -141,6 +141,11 @@ impl<I, B> Compact<I, B> for FlattenedDocument<I, B> {
 			)
 			.await?;
 
+		// Keep the flattened graph array even when its sole node compacts to an object.
+		if compacted_output.is_object() {
+			compacted_output = json_syntax::Value::Array(vec![compacted_output]);
+		}
+
 		compacted_output.embed_context(vocabulary, context, options)?;
 
 		Ok(compacted_output)

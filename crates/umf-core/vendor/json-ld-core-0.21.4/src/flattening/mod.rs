@@ -8,6 +8,7 @@ use std::hash::Hash;
 
 mod environment;
 mod node_map;
+mod value;
 
 pub use environment::Environment;
 pub use node_map::*;
@@ -94,14 +95,10 @@ fn filter_graph<T, B>(node: IndexedNode<T, B>) -> Option<IndexedNode<T, B>> {
 }
 
 fn filter_sub_graph<T, B>(mut node: IndexedNode<T, B>) -> Option<IndexedObject<T, B>> {
-	if node.index().is_none() && node.properties().is_empty() && node.types().is_empty() {
-		None
-	} else {
-		node.set_graph_entry(None);
-		node.set_included(None);
-		node.set_reverse_properties(None);
-		Some(node.map_inner(Object::node))
-	}
+	node.set_graph_entry(None);
+	node.set_included(None);
+	node.set_reverse_properties(None);
+	filter_graph(node).map(|node| node.map_inner(Object::node))
 }
 
 impl<T: Clone + Eq + Hash, B: Clone + Eq + Hash> NodeMap<T, B> {

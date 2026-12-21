@@ -1,1 +1,1 @@
-[{"@id":"ex:test","http://example.org/valueOf":[{"@value":"first"}],"http://example.org/toString":[{"@value":"second"}]}]
+[{"@id":"ex:test","http://example.org/toString":[{"@value":"second"}],"http://example.org/valueOf":[{"@value":"first"}]}]

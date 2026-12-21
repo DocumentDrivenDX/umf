@@ -19,6 +19,12 @@
       "resourcesUsed": [],
       "diagnostics": [
         {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "Dropped free-floating ID-only node `http://example.org/test#example` during expansion",
+          "severity": "warning"
+        },
+        {
           "code": "JSONLD_FLATTEN",
           "path": "",
           "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
@@ -102,6 +108,12 @@
           "code": "JSONLD_EVENT",
           "path": "",
           "message": "malformed IRI `regularJson`",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "Dropped free-floating ID-only node `http://example.org/id` during expansion",
           "severity": "warning"
         },
         {
@@ -1535,7 +1547,7 @@
           "path": "fixtures/jsonld/flatten/t0038.yaml.jsonld"
         }
       ],
-      "matchesExpected": false
+      "matchesExpected": true
     },
     {
       "id": "t0039",
@@ -1629,6 +1641,12 @@
       "status": "candidate",
       "resourcesUsed": [],
       "diagnostics": [
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "Dropped free-floating ID-only node `http://example.com/free-floating-node` during expansion",
+          "severity": "warning"
+        },
         {
           "code": "JSONLD_FLATTEN",
           "path": "",

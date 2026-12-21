@@ -1090,6 +1090,7 @@ dependencies = [
  "linked-data",
  "log",
  "mime",
+ "num-bigint",
  "once_cell",
  "permutohedron",
  "pretty_dtoa",
