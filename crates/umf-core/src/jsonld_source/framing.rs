@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use json_ld::{
     compaction::CompactFragment,
     context_processing::{algorithm::{expand_iri_simple, Action}, Process},
-    rdf_types::vocabulary::{BlankIdIndex, IriIndex, IriVocabularyMut},
+    rdf_types::vocabulary::{BlankIdIndex, IriIndex, IriVocabulary, IriVocabularyMut},
     syntax::{Keyword, Object, Value as Json},
     ContainerKind, Nullable, Term, TryFromJson, Type,
 };
@@ -92,9 +92,8 @@ fn is_absolute(iri: &str) -> bool {
 }
 
 /// Exact decimal identity of a JSON number token; negative zero stays distinct.
-fn decimal(token: &str) -> (bool, String, i64) {
-    let lower = token.to_ascii_lowercase();
-    let (mantissa, exponent) = lower.split_once('e').unwrap_or((&lower, "0"));
+fn decimal(token: &str) -> (bool, String, String) {
+    let (mantissa, exponent) = token.split_once(['e', 'E']).unwrap_or((token, "0"));
     let (negative, mantissa) = match mantissa.strip_prefix('-') {
         Some(rest) => (true, rest),
         None => (false, mantissa),
@@ -104,14 +103,38 @@ fn decimal(token: &str) -> (bool, String, i64) {
     let significant = digits.trim_start_matches('0');
     let trimmed = significant.trim_end_matches('0');
     if trimmed.is_empty() {
-        return (negative, "0".into(), 0);
+        return (negative, "0".into(), "0".into());
     }
-    let scale = (significant.len() - trimmed.len()) as i64 - fraction.len() as i64;
-    match exponent.parse::<i64>().ok().and_then(|e| e.checked_add(scale)) {
-        Some(exponent) => (negative, trimmed.into(), exponent),
-        // Beyond `i64`, only an identical spelling is known to be the same number.
-        None => (negative, format!("token:{lower}"), 0),
+    let scale = (significant.len() - trimmed.len()) as i128 - fraction.len() as i128;
+    (negative, trimmed.into(), shift_exponent(exponent, scale))
+}
+
+fn shift_exponent(exponent: &str, scale: i128) -> String {
+    let negative = exponent.starts_with('-');
+    let digits = exponent.trim_start_matches(['-', '+']).trim_start_matches('0');
+    if digits.len() <= 20 {
+        let magnitude = digits.parse::<i128>().unwrap_or(0);
+        return (if negative { -magnitude } else { magnitude } + scale).to_string();
     }
+    // The scale is a difference of token lengths, so it cannot change the sign here.
+    // Add it in decimal to keep work linear even for arbitrarily long exponents.
+    let mut carry = if negative { -scale } else { scale };
+    let mut reversed = Vec::with_capacity(digits.len() + 2);
+    for digit in digits.bytes().rev() {
+        let sum = i128::from(digit - b'0') + carry;
+        reversed.push(b'0' + sum.rem_euclid(10) as u8);
+        carry = sum.div_euclid(10);
+    }
+    if carry > 0 {
+        reversed.push(b'0' + carry as u8);
+    }
+    while reversed.last() == Some(&b'0') {
+        reversed.pop();
+    }
+    if negative {
+        reversed.push(b'-');
+    }
+    reversed.into_iter().rev().map(char::from).collect()
 }
 
 /// Canonical spelling used for value equality and duplicate removal.
@@ -120,7 +143,10 @@ fn identity(value: &Json, out: &mut String, depth: usize, ctx: &mut Context<'_>)
     match value {
         Json::Null => out.push('n'),
         Json::Boolean(b) => out.push(if *b { 't' } else { 'f' }),
-        Json::Number(n) => out.push_str(&format!("#{:?}", decimal(n.as_str()))),
+        Json::Number(n) => {
+            ctx.charge_text(n.as_str().len(), Utf16::default())?;
+            out.push_str(&format!("#{:?}", decimal(n.as_str())));
+        }
         Json::String(s) => {
             ctx.charge_text(s.len(), Utf16::default())?;
             out.push_str(&format!("{:?}", s.as_str()));
@@ -288,7 +314,6 @@ impl Processor<'_, '_> {
         }
         let mut members = vec![("@value".to_owned(), value.clone())];
         if let Some(Type::Iri(iri)) = typ {
-            use json_ld::rdf_types::vocabulary::IriVocabulary;
             let iri = self.vocabulary.iri(&iri).ok_or_else(|| invalid("Unknown datatype"))?;
             members.push(("@type".to_owned(), text(iri.as_str())));
         } else if matches!(value, Json::String(_)) {
@@ -1112,14 +1137,13 @@ impl Framer<'_, '_> {
     /// `@last`: turn an earlier embed back into a reference and forget what it contained.
     fn remove_embed(&mut self, graph: &str, id: &str) -> Result<(), EngineError> {
         self.spend(self.unique.get(graph).map_or(0, BTreeMap::len))?;
-        let Some(unique) = self.unique.get_mut(graph) else { return Ok(()) };
+        let Some(unique) = self.unique.get(graph) else { return Ok(()) };
         let Some(&(index, _)) = unique.get(id) else { return Ok(()) };
         self.arena[index].retain(|key, _| key == "@id");
         let mut removed = vec![index];
-        let mut scanned = 0usize;
         while let Some(parent) = removed.pop() {
-            scanned = scanned.saturating_add(unique.len());
-            unique.retain(|_, (child, of)| {
+            self.spend(self.unique[graph].len())?;
+            self.unique.get_mut(graph).expect("embedding graph").retain(|_, (child, of)| {
                 let dependent = *of == Some(parent);
                 if dependent {
                     removed.push(*child);
@@ -1127,7 +1151,7 @@ impl Framer<'_, '_> {
                 !dependent
             });
         }
-        self.spend(scanned)
+        Ok(())
     }
 
     /// An implicit frame inherits the flags of the frame above it.
@@ -1387,12 +1411,14 @@ fn prune(value: &Json, counts: &BTreeMap<String, usize>) -> Json {
 
 /// Where `defaults` wants a `null`: an object keyed by `SLOT`, which no expanded input can hold
 /// outside a literal. Each compaction writes its own marker there.
-fn mark_nulls(value: &Json, marker: &str) -> Json {
+fn mark_nulls(value: &Json, marker: &str, property: &str, literal: &impl Fn(&str) -> bool) -> Json {
     match value {
-        Json::Array(values) => Json::Array(values.iter().map(|v| mark_nulls(v, marker)).collect()),
-        Json::Object(_) if get(value, SLOT) == Some(&Json::Null) => single("@id", text(marker)),
+        Json::Array(values) => Json::Array(values.iter().map(|v| mark_nulls(v, marker, property, literal)).collect()),
+        Json::Object(_) if get(value, SLOT) == Some(&Json::Null) => {
+            single(if literal(property) { "@value" } else { "@id" }, text(marker))
+        }
         Json::Object(_) if get(value, "@value").is_none() => {
-            object(entries(value).map(|(key, child)| (key.to_owned(), mark_nulls(child, marker))))
+            object(entries(value).map(|(key, child)| (key.to_owned(), mark_nulls(child, marker, key, literal))))
         }
         _ => value.clone(),
     }
@@ -1400,7 +1426,7 @@ fn mark_nulls(value: &Json, marker: &str) -> Json {
 
 /// Merge the two compactions: what differs between them came from a marker and is `null`, dropped
 /// from arrays. Everything equal is kept as it is.
-fn restore_nulls(first: Json, second: &Json, id_alias: &str) -> Result<Json, EngineError> {
+fn restore_nulls(first: Json, second: &Json, marker_aliases: [&str; 2]) -> Result<Json, EngineError> {
     if first == *second {
         return Ok(first);
     }
@@ -1411,7 +1437,7 @@ fn restore_nulls(first: Json, second: &Json, id_alias: &str) -> Result<Json, Eng
             let mut out = Vec::new();
             for (value, other) in values.into_iter().zip(others) {
                 let marked = value != *other;
-                let restored = restore_nulls(value, other, id_alias)?;
+                let restored = restore_nulls(value, other, marker_aliases)?;
                 if !(marked && restored.is_null()) {
                     out.push(restored);
                 }
@@ -1423,13 +1449,13 @@ fn restore_nulls(first: Json, second: &Json, id_alias: &str) -> Result<Json, Eng
             if left.len() != right.len() || left.iter().zip(&right).any(|(l, r)| l.0 != r.0) {
                 return Err(unrepresentable());
             }
-            // A node that is nothing but a marker reference is itself the null.
-            if matches!(left.as_slice(), [(key, Json::String(_))] if *key == id_alias) {
+            // A node or value object that only wraps the marker is itself the null.
+            if matches!(left.as_slice(), [(key, Json::String(_))] if marker_aliases.contains(key)) {
                 return Ok(Json::Null);
             }
             let mut out = Vec::new();
             for ((key, value), (_, other)) in left.into_iter().zip(right) {
-                out.push((key.to_owned(), restore_nulls(value.clone(), other, id_alias)?));
+                out.push((key.to_owned(), restore_nulls(value.clone(), other, marker_aliases)?));
             }
             object(out)
         }
@@ -1534,8 +1560,20 @@ fn run(processor: &mut Processor<'_, '_>, expanded: &Json, request: &Request<'_>
         framed = prune(&framed, &counts);
     }
 
-    let marked = mark_nulls(&framed, NULL[0]);
-    let remarked = (marked != framed).then(|| mark_nulls(&framed, NULL[1]));
+    // An @id container consumes a reference marker as a map key. A literal
+    // marker bypasses the container, as a preserved null does.
+    let id_maps: BTreeSet<String> = active.definitions().iter().filter_map(|binding| {
+        let definition = binding.definition();
+        match definition.value() {
+            Some(Term::Id(id)) if definition.container().contains(ContainerKind::Id) => {
+                processor.vocabulary.iri(id.as_iri()?).map(|iri| iri.as_str().to_owned())
+            }
+            _ => None,
+        }
+    }).collect();
+    let literal = |property: &str| id_maps.contains(property);
+    let marked = mark_nulls(&framed, NULL[0], "", &literal);
+    let has_nulls = marked != framed;
     let document = expanded_document(processor, marked)?;
     if request.compact_to_relative && active.base_iri().is_none() {
         active.set_base_iri(Some(processor.base));
@@ -1553,10 +1591,21 @@ fn run(processor: &mut Processor<'_, '_>, expanded: &Json, request: &Request<'_>
         .map_err(|e| invalid(e.to_string()))
     };
     let mut compacted = compact(processor, &document)?;
-    if let Some(remarked) = remarked {
-        let other = expanded_document(processor, remarked)?;
+    if has_nulls {
+        let id_alias = keyword_alias(&active, Keyword::Id);
+        let value_alias = keyword_alias(&active, Keyword::Value);
+        let aliases = [id_alias.as_str(), value_alias.as_str()];
+        let other = expanded_document(processor, mark_nulls(&framed, NULL[1], "", &literal))?;
         let other = compact(processor, &other)?;
-        compacted = restore_nulls(compacted, &other, &keyword_alias(&active, Keyword::Id))?;
+        compacted = match restore_nulls(compacted, &other, aliases) {
+            Ok(restored) => restored,
+            // A scoped context can also introduce an @id container.
+            Err(_) => {
+                let first = expanded_document(processor, mark_nulls(&framed, NULL[0], "", &|_| true))?;
+                let second = expanded_document(processor, mark_nulls(&framed, NULL[1], "", &|_| true))?;
+                restore_nulls(compact(processor, &first)?, &compact(processor, &second)?, aliases)?
+            }
+        };
     }
 
     let graph_alias = keyword_alias(&active, Keyword::Graph);
@@ -1747,4 +1796,36 @@ pub fn propose_jsonld_framing(
     ];
     report.extend(candidate.map(|c| ("candidate", c)));
     Ok(Value::Object(report.into_iter().map(|(k, v)| (Utf16::from(k), v)).collect()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::context::{Limits, ResourceProfile};
+
+    #[test]
+    fn last_embed_charges_each_dependent_scan_before_mutating() {
+        let limits = Limits { max_constraint_steps: 6, ..Limits::ordinary() };
+        let mut ctx = Context::with_limits(ResourceProfile::Cooperative, limits).unwrap();
+        let mut framer = Framer {
+            graphs: &BTreeMap::new(),
+            options: FramingOptions {
+                embed: Embed::Last, explicit: false, require_all: false, omit_default: false, is_11: false,
+            },
+            arena: vec![Members::new()],
+            unique: BTreeMap::from([("@default".into(), BTreeMap::from([
+                ("urn:root".into(), (0, None)),
+                ("urn:child".into(), (1, Some(0))),
+                ("urn:grandchild".into(), (2, Some(1))),
+            ]))]),
+            stack: Vec::new(),
+            spent: 0,
+            ctx: &mut ctx,
+        };
+
+        assert_eq!(framer.remove_embed("@default", "urn:root").unwrap_err().code, "RESOURCE_LIMIT");
+        let unique = &framer.unique["@default"];
+        assert!(!unique.contains_key("urn:child"));
+        assert!(unique.contains_key("urn:grandchild"));
+    }
 }

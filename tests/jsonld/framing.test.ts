@@ -56,10 +56,23 @@ test('US-026-AC10: null defaults never rewrite literal data',async()=>{
  const {output}=await framed({'@id':'urn:s','urn:p':markers,'urn:j':json,'urn:r':{'@id':markers[1]}},{'@id':'urn:s','urn:q':{}});
  expect(output['urn:p']).toEqual(markers);expect(output['urn:j']).toEqual(json);expect(output['urn:r']).toEqual({'@id':markers[1]});expect(output['urn:q']).toBeNull();
 });
-test('US-026-AC10: numbers beyond i64 exponents stay distinct',async()=>{
- const source='{"@id":"urn:s","urn:p":[1e99999999999999999999,1e999999999999999999999,1e-99999999999999999999,10e9223372036854775807,1e9223372036854775807]}';
- const r=await proposeJsonLdFraming(importJsonLdDocument(source,{id:'numbers',baseIRI:'https://example.org/'}),{frame:'{"@id":"urn:s"}',lossPolicy:'report'});
- for(const token of ['1e99999999999999999999','1e999999999999999999999','1e-99999999999999999999','10e9223372036854775807','1e9223372036854775807'])expect(exportJsonLdDocument(r.candidate!)).toContain(token);
+test('US-026-AC10: absent ID containers use null defaults',async()=>{
+ const context={id:'@id',missing:{'@id':'urn:missing','@container':'@id'},present:{'@id':'urn:present','@container':'@id'},coerced:{'@id':'urn:coerced','@type':'@id'}};
+ const source={'@context':context,id:'urn:s',present:{'tag:umf.invalid,2026:null-a':{'urn:name':'kept'}}};
+ const frame={'@context':context,id:'urn:s',missing:{},coerced:{}};
+ const {output}=await framed(source,frame);
+ expect(output).toEqual({...source,'urn:missing':null,coerced:null});
+ const expandedArrays=await framed(source,frame,{compactArrays:false});
+ expect(expandedArrays.output['@graph'][0]['urn:missing']).toEqual([]);
+});
+test('US-026-AC10: exact exponent normalization for deduplication and matching',async()=>{
+ const distinct=['1e999999999999999999999','1e-999999999999999999999','10e9223372036854775807','1e9223372036854775807'];
+ const equivalents=['10E+0999999999999999999998','0.1e-999999999999999999998','1e9223372036854775808'];
+ const source='{"@id":"urn:s","urn:p":['+[...distinct,...equivalents].join(',')+']}';
+ const d=importJsonLdDocument(source,{id:'numbers',baseIRI:'https://example.org/'});
+ const run=async(frame:string)=>exportJsonLdDocument((await proposeJsonLdFraming(d,{frame,lossPolicy:'report'})).candidate!).trimEnd();
+ expect(await run('{"@id":"urn:s"}')).toBe('{"@id":"urn:s","urn:p":['+distinct.join(',')+']}');
+ expect(await run('{"urn:p":{"@value":1e9223372036854775808}}')).toBe('{"@id":"urn:s","urn:p":10e9223372036854775807}');
 });
 test('US-026-AC10: default copies and matching scans are bounded',async()=>{
  const nodes=Array.from({length:100},(_,i)=>({'@id':'urn:n'+i,'urn:p':'v'}));
@@ -73,7 +86,9 @@ test('US-026-AC10: frame context warnings obey lossPolicy',async()=>{
  const rejected=await framed(source,frame,{lossPolicy:'reject'});expect(rejected.report.status).toBe('blocked');expect(rejected.report.candidate).toBeUndefined();
  const aliased=await framed(source,{'@context':{e:'@embed'},'@id':'urn:s',e:'@always'},{lossPolicy:'reject'});expect(aliased.report.status).toBe('candidate');
 });
-test('US-026-AC10: @once embeds a self-referencing node without recursing',async()=>{
- const {output}=await framed({'@id':'urn:s','urn:name':'S','urn:self':{'@id':'urn:s'}},{'@id':'urn:s'},{embed:'@once'});
- expect(output).toEqual({'@id':'urn:s','urn:name':'S','urn:self':{'@id':'urn:s'}});
+test('US-026-AC10: @once embeds a nested target once and leaves its back-reference',async()=>{
+ const target={'@id':'urn:t','urn:name':'T','urn:back':{'@id':'urn:s'}};
+ const source=[{'@id':'urn:s','urn:first':{'@id':'urn:t'},'urn:second':{'@id':'urn:t'}},target];
+ const {output}=await framed(source,{'@id':'urn:s'},{embed:'@once'});
+ expect(output).toEqual({'@id':'urn:s','urn:first':target,'urn:second':{'@id':'urn:t'}});
 });
