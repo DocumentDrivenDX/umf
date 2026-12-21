@@ -1226,17 +1226,22 @@ pub fn propose_jsonld_flatten(
         Some(source) => {
             ctx.charge_text(source.len(), Utf16::default())?;
             let tree = NativeJsonTree::parse_json(source.units(), ctx)?;
-            let text = source
-                .to_utf8()
+            // The API accepts either a context value or a full context document; only
+            // processing selects @context, mirroring compaction. The original tree stays
+            // in the report so no supplied content is lost.
+            let effective = if matches!(tree.root(), NativeJsonNode::Object(fields) if fields.iter().any(|(key,_)| key == &Utf16::from("@context"))) {
+                tree.subtree_clone(&Utf16::from("/@context"), ctx)?
+            } else { tree.clone_tree(ctx)? };
+            let context_text = effective.render_compact(ctx)?.to_utf8()
                 .map_err(|_| error("JSONLD_CONTEXT", "Target context is not well-formed UTF-16"))?;
-            let value = json_ld::syntax::Value::parse_str(&text)
+            let value = json_ld::syntax::Value::parse_str(&context_text)
                 .map_err(|e| error_owned("JSONLD_CONTEXT", e.to_string()))?
                 .0;
             use json_ld::syntax::TryFromJson;
             let context = json_ld::syntax::Context::try_from_json(value)
                 .map_err(|e| error_owned("JSONLD_CONTEXT", e.to_string()))?;
             // A null target context means no compaction, as when none is given.
-            let target = (!matches!(tree.root(), NativeJsonNode::Null)).then(|| {
+            let target = (!matches!(effective.root(), NativeJsonNode::Null)).then(|| {
                 json_ld::RemoteDocumentReference::Loaded(json_ld::RemoteDocument::new(
                     None, None, context,
                 ))
@@ -1249,16 +1254,9 @@ pub fn propose_jsonld_flatten(
     use json_ld::rdf_types::vocabulary::IriVocabularyMut;
     options.base = Some(vocabulary.insert(base.as_iri()));
     input.set_url(options.base.clone());
-    let mut generator = json_ld::rdf_types::generator::Blank::new();
-    let mut warnings = ProcessorWarnings::default();
-    use json_ld::JsonLdProcessor;
-    let flattened = futures::executor::block_on(input.flatten_full(
-        &mut vocabulary,
-        &mut generator,
-        target,
-        &loader,
-        options,
-        &mut warnings,
+    let mut warnings = ProcessorWarnings { report_id_only_drops: true, ..Default::default() };
+    let flattened = futures::executor::block_on(flatten_jsonld(
+        &input, &mut vocabulary, target, &loader, options, &mut warnings,
     ));
     let report_diagnostics = warnings
         .messages
@@ -1323,6 +1321,51 @@ pub fn propose_jsonld_flatten(
         }
     }
     Ok(Value::Object(fields))
+}
+
+async fn flatten_jsonld(
+    input: &json_ld::RemoteDocument<json_ld::rdf_types::vocabulary::IriIndex>,
+    vocabulary: &mut LexicalVocabulary,
+    target: Option<json_ld::RemoteContextReference<json_ld::rdf_types::vocabulary::IriIndex>>,
+    loader: &SuppliedContextLoader,
+    options: json_ld::Options<json_ld::rdf_types::vocabulary::IriIndex>,
+    warnings: &mut ProcessorWarnings,
+) -> Result<json_ld::syntax::Value, json_ld::FlattenError<
+    json_ld::rdf_types::vocabulary::IriIndex,
+    json_ld::rdf_types::vocabulary::BlankIdIndex,
+>> {
+    use contextual::WithContext;
+    use json_ld::{context_processing::Process, CompactError, FlattenError, Compact,
+        JsonLdProcessor, syntax::IntoJson};
+
+    let expanded = input.expand_full(vocabulary, loader, options.clone().unordered(), &mut *warnings)
+        .await.map_err(FlattenError::Expand)?;
+    let generator = json_ld::rdf_types::generator::Blank::new_with_prefix("b".to_owned());
+    let node_map = expanded.generate_node_map_with(vocabulary, generator)
+        .map_err(FlattenError::ConflictingIndexes)?;
+    let mut dropped: Vec<_> = node_map.dropped_declarations()
+        .map(|id| id.with(&*vocabulary).to_string()).collect();
+    dropped.sort();
+    warnings.messages.extend(dropped.into_iter().map(|id|
+        format!("Dropped ID-only node `{id}` declared by @included during flattening")));
+    let flattened = node_map.flatten_with(vocabulary, options.ordered);
+    let Some(target) = target else {
+        return Ok(flattened.into_with(vocabulary).into_json());
+    };
+
+    let compact = async {
+        let target = target.load_context_with(vocabulary, loader).await
+            .map_err(CompactError::ContextLoading)?.into_document();
+        let mut context = target.process_full(
+            vocabulary, &json_ld::Context::new(None), loader, input.url().or(options.base.as_ref()).cloned(),
+            options.context_processing_options(), warnings,
+        ).await.map_err(CompactError::ContextProcessing)?;
+        // Flatten supplies the source base for relative IRI compaction.
+        context.set_base_iri(options.base.clone());
+        flattened.compact_full(vocabulary, context.as_ref(), loader, options.compaction_options())
+            .await.map_err(CompactError::Compaction)
+    };
+    compact.await.map_err(FlattenError::Compact)
 }
 
 fn blocked_transform_report(
@@ -1587,14 +1630,23 @@ fn processing_context_source(tree: &NativeJsonTree, ctx: &mut Context<'_>) -> Re
 #[derive(Default)]
 struct ProcessorWarnings {
     messages: Vec<String>,
+    report_id_only_drops: bool,
 }
 
-impl<N, W: contextual::DisplayWithContext<N>> json_ld::warning::Handler<N, W>
-    for ProcessorWarnings
+impl<N> json_ld::warning::Handler<N, json_ld::context_processing::Warning> for ProcessorWarnings {
+    fn handle(&mut self, _: &N, warning: json_ld::context_processing::Warning) {
+        self.messages.push(warning.to_string());
+    }
+}
+
+impl<N: json_ld::rdf_types::vocabulary::BlankIdVocabulary>
+    json_ld::warning::Handler<N, json_ld::expansion::Warning<N::BlankId>> for ProcessorWarnings
 {
-    fn handle(&mut self, vocabulary: &N, warning: W) {
+    fn handle(&mut self, vocabulary: &N, warning: json_ld::expansion::Warning<N::BlankId>) {
         use contextual::WithContext;
-        self.messages.push(warning.with(vocabulary).to_string());
+        if self.report_id_only_drops || !matches!(warning, json_ld::expansion::Warning::DroppedIdOnlyNode(_)) {
+            self.messages.push(warning.with(vocabulary).to_string());
+        }
     }
 }
 

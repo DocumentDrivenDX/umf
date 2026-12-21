@@ -48,7 +48,11 @@ where
 	// let mut has_value_object_entries = false;
 
 	let (result, has_value_object_entries) = expand_node_entries(
-		env,
+		Environment {
+			vocabulary: env.vocabulary,
+			loader: env.loader,
+			warnings: env.warnings,
+		},
 		Indexed::new(Node::new(), None),
 		false,
 		active_context,
@@ -84,7 +88,11 @@ where
 		// set `result` to null.
 		// Otherwise, if result is a map whose only entry is @id, set result to null.
 		if result.is_empty() && result.index().is_none() {
-			// both cases are covered by checking `is_empty`.
+			// Both cases are covered by checking `is_empty`.
+			if let Some(id) = &result.id {
+				let id = id.with(&*env.vocabulary).to_string();
+				env.warnings.handle(env.vocabulary, Warning::DroppedIdOnlyNode(id));
+			}
 			return Ok(None);
 		}
 	}

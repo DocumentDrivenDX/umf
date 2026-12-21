@@ -21,14 +21,14 @@
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "object with only @id: Dropping object with only @id."
+          "message": "Dropped free-floating ID-only node `http://example.org/test#example` during expansion",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -64,8 +64,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -101,20 +101,26 @@
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "invalid property: Dropping property that did not expand into an absolute IRI or keyword."
+          "message": "malformed IRI `regularJson`",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "object with only @id: Dropping object with only @id."
+          "message": "malformed IRI `regularJson`",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "Dropped free-floating ID-only node `http://example.org/id` during expansion",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -148,16 +154,10 @@
       "resourcesUsed": [],
       "diagnostics": [
         {
-          "code": "JSONLD_EVENT",
-          "path": "",
-          "severity": "warning",
-          "message": "null @value value: Dropping null @value value."
-        },
-        {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -191,16 +191,10 @@
       "resourcesUsed": [],
       "diagnostics": [
         {
-          "code": "JSONLD_EVENT",
-          "path": "",
-          "severity": "warning",
-          "message": "reserved term: Terms beginning with \"@\" are reserved for future use and dropped."
-        },
-        {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -236,8 +230,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -273,8 +267,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -308,16 +302,10 @@
       "resourcesUsed": [],
       "diagnostics": [
         {
-          "code": "JSONLD_EVENT",
-          "path": "",
-          "severity": "warning",
-          "message": "object with only @language: Dropping object with only @language."
-        },
-        {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -353,8 +341,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -390,8 +378,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -427,8 +415,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -464,8 +452,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -501,8 +489,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -536,16 +524,10 @@
       "resourcesUsed": [],
       "diagnostics": [
         {
-          "code": "JSONLD_EVENT",
-          "path": "",
-          "severity": "warning",
-          "message": "null @value value: Dropping null @value value."
-        },
-        {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -581,8 +563,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -618,56 +600,104 @@
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "invalid property: Dropping property that did not expand into an absolute IRI or keyword."
+          "message": "malformed IRI `mylist1`",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "invalid property: Dropping property that did not expand into an absolute IRI or keyword."
+          "message": "malformed IRI `mylist2`",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "invalid property: Dropping property that did not expand into an absolute IRI or keyword."
+          "message": "malformed IRI `myset1`",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "invalid property: Dropping property that did not expand into an absolute IRI or keyword."
+          "message": "malformed IRI `myset2`",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "invalid property: Dropping property that did not expand into an absolute IRI or keyword."
+          "message": "malformed IRI `mylist1`",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "invalid property: Dropping property that did not expand into an absolute IRI or keyword."
+          "message": "malformed IRI `mylist2`",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "invalid property: Dropping property that did not expand into an absolute IRI or keyword."
+          "message": "malformed IRI `myset1`",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "invalid property: Dropping property that did not expand into an absolute IRI or keyword."
+          "message": "malformed IRI `myset2`",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "malformed IRI `mylist1`",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "malformed IRI `mylist2`",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "malformed IRI `myset1`",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "malformed IRI `myset2`",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "malformed IRI `mylist1`",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "malformed IRI `mylist2`",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "malformed IRI `myset1`",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "malformed IRI `myset2`",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -703,8 +733,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -740,8 +770,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -775,22 +805,10 @@
       "resourcesUsed": [],
       "diagnostics": [
         {
-          "code": "JSONLD_EVENT",
-          "path": "",
-          "severity": "warning",
-          "message": "null @value value: Dropping null @value value."
-        },
-        {
-          "code": "JSONLD_EVENT",
-          "path": "",
-          "severity": "warning",
-          "message": "empty object: Dropping empty object."
-        },
-        {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -826,8 +844,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -863,8 +881,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -900,8 +918,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -937,8 +955,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -974,8 +992,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1011,8 +1029,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1048,8 +1066,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1085,8 +1103,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1122,8 +1140,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1157,10 +1175,28 @@
       "resourcesUsed": [],
       "diagnostics": [
         {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "malformed IRI `en`",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "malformed IRI `de`",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "malformed IRI `de`",
+          "severity": "warning"
+        },
+        {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1196,8 +1232,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1231,22 +1267,10 @@
       "resourcesUsed": [],
       "diagnostics": [
         {
-          "code": "JSONLD_EVENT",
-          "path": "",
-          "severity": "warning",
-          "message": "invalid property: Dropping property that did not expand into an absolute IRI or keyword."
-        },
-        {
-          "code": "JSONLD_EVENT",
-          "path": "",
-          "severity": "warning",
-          "message": "invalid property: Dropping property that did not expand into an absolute IRI or keyword."
-        },
-        {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1282,8 +1306,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1319,8 +1343,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1356,8 +1380,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1393,14 +1417,26 @@
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "null @value value: Dropping null @value value."
+          "message": "malformed IRI `A`",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "malformed IRI `B`",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "malformed IRI `C`",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1436,8 +1472,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1471,10 +1507,34 @@
       "resourcesUsed": [],
       "diagnostics": [
         {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "blank node identifier `_:term` used as property",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "blank node identifier `_:term` used as property",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "blank node identifier `_:term` used as property",
+          "severity": "warning"
+        },
+        {
+          "code": "JSONLD_EVENT",
+          "path": "",
+          "message": "blank node identifier `_:term` used as property",
+          "severity": "warning"
+        },
+        {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1510,8 +1570,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1547,8 +1607,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1584,32 +1644,14 @@
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "free-floating scalar: Dropping free-floating scalar not in a list."
-        },
-        {
-          "code": "JSONLD_EVENT",
-          "path": "",
-          "severity": "warning",
-          "message": "object with only @id: Dropping object with only @id."
-        },
-        {
-          "code": "JSONLD_EVENT",
-          "path": "",
-          "severity": "warning",
-          "message": "free-floating scalar: Dropping free-floating scalar not in a list."
-        },
-        {
-          "code": "JSONLD_EVENT",
-          "path": "",
-          "severity": "warning",
-          "message": "object with only @list: Dropping object with only @list."
+          "message": "Dropped free-floating ID-only node `http://example.com/free-floating-node` during expansion",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1645,8 +1687,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1682,8 +1724,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1720,8 +1762,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1757,8 +1799,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1794,26 +1836,26 @@
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "relative @id reference: Relative @id reference found."
+          "message": "malformed IRI ``",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "relative @id reference: Relative @id reference found."
+          "message": "malformed IRI ``",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_EVENT",
           "path": "",
-          "severity": "warning",
-          "message": "relative @id reference: Relative @id reference found."
+          "message": "malformed IRI `0`",
+          "severity": "warning"
         },
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1849,8 +1891,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1886,8 +1928,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1923,8 +1965,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -1960,8 +2002,8 @@
         {
           "code": "JSONLD_FLATTEN_BLOCKED",
           "path": "",
-          "severity": "error",
-          "message": "jsonld.SyntaxError: Invalid JSON-LD syntax; conflicting @index property detected."
+          "message": "Conflicting indexes: Index `bar` conflicts with index `baz`",
+          "severity": "error"
         }
       ],
       "exports": []
@@ -1987,8 +2029,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -2024,8 +2066,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -2061,8 +2103,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -2098,8 +2140,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -2135,8 +2177,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -2170,16 +2212,10 @@
       "resourcesUsed": [],
       "diagnostics": [
         {
-          "code": "JSONLD_EVENT",
-          "path": "",
-          "severity": "warning",
-          "message": "invalid property: Dropping property that did not expand into an absolute IRI or keyword."
-        },
-        {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -2215,8 +2251,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -2252,8 +2288,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [
@@ -2289,8 +2325,8 @@
         {
           "code": "JSONLD_FLATTEN",
           "path": "",
-          "severity": "warning",
-          "message": "Flattened candidate retains source/context archives. Node descriptions merge by identifier, blank labels are assigned locally and duplicate unordered values are removed; target context may compact aliases. This is not an RDF equivalence or global blank-node identity proof."
+          "message": "Flattened candidate retains source/context archives; node descriptions merge by identifier and local blank labels may be assigned. This is not an RDF or ontology equivalence proof.",
+          "severity": "warning"
         }
       ],
       "exports": [

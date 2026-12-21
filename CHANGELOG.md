@@ -6,6 +6,14 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- JSON-LD flatten (CONTRACT-026, US-026 AC8) accepts full target context documents and keeps the
+  compacted graph array. It issues local `_:bN` labels consistently, retains unique types across
+  merged descriptions, and deduplicates equal numeric and JSON values without changing list order.
+  Omitted ID-only declarations are reported and block the candidate under `lossPolicy: "reject"`.
+  The regular Bun suite compares live exports with the pinned W3C expectations and checks the stored
+  independent PyLD results separately. It also covers the authored cases and verifies byte-identical
+  JSON and YAML round trips for each live export.
+
 - JSON-LD framing now compacts absent-property null defaults using the effective context, including
   property and type scopes. Defaults under index and type mappings can use a compatible alias,
   vocabulary suffix, compact IRI, or full IRI. If the resulting key defines a map container, the
