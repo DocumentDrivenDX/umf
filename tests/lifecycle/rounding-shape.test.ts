@@ -3,6 +3,7 @@ import {expect,test} from 'bun:test';
 import {compileTableDeployment,compileTableMigration,discoverTableMigrationChanges,verifyTableDeployment,verifyTableMigration} from '../../src/index-node-v4';
 // Compiled before numeric(p,s) and timestamptz(p<6) columns became unconstrained.
 import previous from './rounding-shape-deployment.json';
+import {relatedSource} from '../unified/table-related-fixture';
 // Its notes policy reaches parents through a relationship (`via`), so no rule names parent_id.
 import related from './rounding-shape-policy-deployment.json';
 
@@ -46,4 +47,23 @@ test('a column named only by resolved policy SQL refuses the type change',()=>{
  const plan=compileTableMigration({id:'unconstrain',predecessor:{id:'installed',digest:'a'.repeat(64)},previous:before,next:result.bundle,options:{version:'umf.table-migration-options/0.2',backfills:[],concurrentIndexes:[],validations:[],reviewedChanges}});
  if(plan.status!=='blocked')throw new Error(JSON.stringify(plan));
  expect(plan.diagnostics[0]!.message).toContain('notes.parent_id: the installed row policy SQL names "parent_id"');
+});
+
+test('integer widening compiles when a policy names only another column of the same name',()=>{
+ const configuration={module:'demo',schema:'related_schema',ownerRole:'related_owner',personRole:'related_person',batchRole:'related_batch',groupRoles:{}};
+ // notes.person widens while the notes policy reads memberships.person.
+ const compile=(kind:'int4'|'int8')=>{
+  const source=relatedSource() as any,module=source.modules[0];
+  module.elements.push({id:'notePerson',kind:'field',scalarType:'integer',cardinality:'one',nullability:'absent-allowed',extensions:{}});
+  module.elements.find((e:any)=>e.id==='Note').members.push({module:'demo',element:'notePerson'});
+  module.extensions['umf.tables'].tables[0].columns.push({field:{module:'demo',element:'notePerson'},name:'person',nativeType:{kind}});
+  const result=compileTableDeployment({text:JSON.stringify(source),configuration});if(result.status!=='compiled')throw new Error(JSON.stringify(result));
+  return result.bundle;
+ };
+ const before=compile('int4'),next=compile('int8');
+ expect(before.steps.some(step=>step.kind==='policy'&&step.sql.includes('"person"'))).toBe(true);
+ const reviewedChanges=(discoverTableMigrationChanges(before,next) as any[]).map(({oldValue:_old,newValue:_new,...marker})=>marker.kind==='change-column-type'?{...marker,conversion:'pg-cast-v1'}:marker);
+ const plan=compileTableMigration({id:'widen',predecessor:{id:'installed',digest:'a'.repeat(64)},previous:before,next,options:{version:'umf.table-migration-options/0.2',backfills:[],concurrentIndexes:[],validations:[],reviewedChanges}});
+ if(plan.status!=='compiled')throw new Error(JSON.stringify(plan));
+ expect(plan.plan.steps.some(step=>step.sql.includes('ALTER COLUMN "person" TYPE'))).toBe(true);
 });

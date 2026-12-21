@@ -1060,7 +1060,11 @@ pub(super) fn evolve(
                 )? {
                     return Err(destructive(format!("Safe type widening for {}.{} requires an exact pg-cast-v1 review marker",txt(table,"name"),txt(old,"name")),path));
                 }
-                if policy_names(previous, &txt(old, "name"), ctx)? {
+                // An integer widening keeps its shape, so a shared name alone does
+                // not refuse it.
+                if rounding_column(old) != rounding_column(fresh)
+                    && policy_names(previous, &txt(old, "name"), ctx)?
+                {
                     return Err(fail(
                         format!("Cannot change the type of column {}.{}: the installed row policy SQL names \"{}\" and PostgreSQL refuses to alter a column a policy reads; a column sharing that name in any table is refused too",txt(table,"name"),txt(old,"name"),txt(old,"name")),
                         path,
