@@ -500,6 +500,23 @@ impl TableSpecRuntime {
         document: &Value,
         ctx: &mut Context<'_>,
     ) -> Result<Validation, EngineError> {
+        // Documents reaching this runtime were admitted at this Context's
+        // ordinary JSON depth bound, and the wire transport carries them at its
+        // own bounded depth ceiling. The pinned package schema walks the tagged
+        // tree with recursive $ref/oneOf scaffolding whose keyword accounting
+        // descends faster than the instance itself, so this fixed-schema
+        // validation gets the same bounded hop allowance the table codegen uses.
+        // Source admission keeps the ordinary ceiling; the allowance restores
+        // afterward and all work counters stay on the original Context.
+        let schema_depth = ctx.limits().max_depth.saturating_mul(4).saturating_add(32);
+        ctx.with_schema_depth_allowance(schema_depth, |ctx| self.inspect_document(document, ctx))
+    }
+
+    fn inspect_document(
+        &self,
+        document: &Value,
+        ctx: &mut Context<'_>,
+    ) -> Result<Validation, EngineError> {
         let mut capabilities = StructuralOnly;
         let mut result =
             self.engine

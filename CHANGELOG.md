@@ -6,6 +6,16 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- TableSpec native-source import (`importTableSpec`) validates the retained tagged tree against the
+  pinned package schema inside a bounded schema-depth allowance, matching the table-codegen idiom for
+  already-admitted declarations: recursive `$ref`/`oneOf` scaffolding consumes evaluator hops faster
+  than instance descent, which previously refused admitted opaque objects well below the JSON admission
+  depth (`CONTRACT-001`). Source admission keeps its ordinary depth ceiling and still refuses over-deep
+  sources with an explicit coded `LIMIT`; opaque content stays preserved exactly (`CONTRACT-030`). The
+  regression covers both sides of the input-depth boundary on a normal thread stack in
+  `crates/umf-core/src/tablespec_adapter_test.rs`, and `tests/core/deep-json-equality.test.ts` passes
+  and leaves `scripts/known-failures.txt`.
+
 - The documentation site no longer publishes pack source PDFs.
 
 - The `validateDocument` admission boundary now performs ancestor-cycle detection while encoding
