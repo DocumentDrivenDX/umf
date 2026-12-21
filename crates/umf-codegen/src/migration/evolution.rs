@@ -149,39 +149,15 @@ fn retained_default(
     Ok(())
 }
 
-/// PostgreSQL refuses ALTER COLUMN TYPE on any column a row policy reads,
-/// including through a related-row rule on another table.
-fn policy_reads(document: &Value, field: &Value, ctx: &mut Context<'_>) -> Result<bool, EngineError> {
-    fn reads(value: &Value, field: &Value, ctx: &mut Context<'_>) -> Result<bool, EngineError> {
-        charge(ctx, 1, "/previous/source")?;
-        Ok(match value {
-            Value::Object(members) => {
-                if members.len() == 2 && refs_equal(value, field) {
-                    return Ok(true);
-                }
-                for (_, child) in members {
-                    if reads(child, field, ctx)? {
-                        return Ok(true);
-                    }
-                }
-                false
-            }
-            Value::Array(children) => {
-                for child in children {
-                    if reads(child, field, ctx)? {
-                        return Ok(true);
-                    }
-                }
-                false
-            }
-            _ => false,
-        })
-    }
-    for module in items(get(document, "modules")) {
-        for table in items(get(v(v(module, "extensions"), "umf.tables"), "tables")) {
-            if reads(v(table, "policy"), field, ctx)? {
-                return Ok(true);
-            }
+/// PostgreSQL refuses ALTER COLUMN TYPE on a column any row policy reads. The
+/// emitted policy SQL names every such column, however the rule reached it, so
+/// match the name alone; a column sharing it elsewhere is refused too.
+fn policy_names(bundle: &Value, column: &str, ctx: &mut Context<'_>) -> Result<bool, EngineError> {
+    let quoted = quote_ident(column);
+    for step in items(get(bundle, "steps")) {
+        precharge(step, ctx)?;
+        if txt(step, "kind") == "policy" && txt(step, "sql").contains(&quoted) {
+            return Ok(true);
         }
     }
     Ok(false)
@@ -1083,9 +1059,9 @@ pub(super) fn evolve(
                 )? {
                     return Err(destructive(format!("Safe type widening for {}.{} requires an exact pg-cast-v1 review marker",txt(table,"name"),txt(old,"name")),path));
                 }
-                if policy_reads(&docs[0], v(old, "field"), ctx)? {
+                if policy_names(previous, &txt(old, "name"), ctx)? {
                     return Err(fail(
-                        format!("Cannot change the type of column {}.{}: a row policy reads it and PostgreSQL refuses the change",txt(table,"name"),txt(old,"name")),
+                        format!("Cannot change the type of column {}.{}: the installed row policy SQL names \"{}\" and PostgreSQL refuses to alter a column a policy reads; a column sharing that name in any table is refused too",txt(table,"name"),txt(old,"name"),txt(old,"name")),
                         path,
                     ));
                 }

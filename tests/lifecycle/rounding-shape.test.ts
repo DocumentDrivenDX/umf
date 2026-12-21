@@ -3,6 +3,8 @@ import {expect,test} from 'bun:test';
 import {compileTableDeployment,compileTableMigration,discoverTableMigrationChanges,verifyTableDeployment,verifyTableMigration} from '../../src/index-node-v4';
 // Compiled before numeric(p,s) and timestamptz(p<6) columns became unconstrained.
 import previous from './rounding-shape-deployment.json';
+// Its notes policy reaches parents through a relationship (`via`), so no rule names parent_id.
+import related from './rounding-shape-policy-deployment.json';
 
 const compileSame=()=>{
  const result=compileTableDeployment({text:previous.source.utf8,configuration:previous.configuration});
@@ -33,4 +35,13 @@ test('a deployment bundle with the earlier rounding columns still verifies and m
  const back=discoverTableMigrationChanges(next,before) as any[];
  const reverse=compileTableMigration({id:'reconstrain',predecessor:{id:'unconstrain',digest:'a'.repeat(64)},previous:next,next:before,options:{version:'umf.table-migration-options/0.2',backfills:[],concurrentIndexes:[],validations:[],reviewedChanges:back.map(({oldValue:_old,newValue:_new,...marker})=>marker.kind==='change-column-type'?{...marker,conversion:'pg-cast-v1'}:marker)}});
  expect(reverse.status).toBe('blocked');
+});
+
+test('a column named only by resolved policy SQL refuses the type change',()=>{
+ const before=related as any,result=compileTableDeployment({text:before.source.utf8,configuration:before.configuration});
+ if(result.status!=='compiled')throw new Error(JSON.stringify(result));
+ const reviewedChanges=(discoverTableMigrationChanges(before,result.bundle) as any[]).map(({oldValue:_old,newValue:_new,...marker})=>marker.kind==='change-column-type'?{...marker,conversion:'pg-cast-v1'}:marker);
+ const plan=compileTableMigration({id:'unconstrain',predecessor:{id:'installed',digest:'a'.repeat(64)},previous:before,next:result.bundle,options:{version:'umf.table-migration-options/0.2',backfills:[],concurrentIndexes:[],validations:[],reviewedChanges}});
+ if(plan.status!=='blocked')throw new Error(JSON.stringify(plan));
+ expect(plan.diagnostics[0]!.message).toContain('notes.parent_id: the installed row policy SQL names "parent_id"');
 });

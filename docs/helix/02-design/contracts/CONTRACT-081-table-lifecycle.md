@@ -223,9 +223,10 @@ Bundles compiled with the earlier `numeric(p,s)` and `timestamptz(p)` columns st
 verify. Discovery between such a bundle and a recompilation of the same source
 yields `change-column-type` (`pg-cast-v1`) and `replace-check` markers for an
 options 0.2 plan. Apply that plan before other changes to those columns.
-A column that any row policy reads, including through a related-row rule, is not
-migrated: PostgreSQL refuses `ALTER COLUMN TYPE` there, so compilation refuses it.
-Such an installed table keeps its earlier column type.
+PostgreSQL refuses `ALTER COLUMN TYPE` on a column that a row policy reads, so
+compilation refuses a type change when any installed policy statement names the
+column. The match is by name: a column sharing its name with a policy-read column
+in any table is refused too. Such a column keeps its earlier type.
 A `jsonb` default is a core `{json:...}` literal rendered as `'...'::jsonb`.
 Typed expressions cannot compare `json` values; `isNull` remains available.
 

@@ -56,7 +56,8 @@ assert upgrade["status"] == "compiled", upgrade
 
 refused = migrate("002", related, related_current, {"id": "001", "digest": "a" * 64})
 assert refused["status"] == "blocked", refused
-assert "a row policy reads it" in refused["diagnostics"][0]["message"], refused
+message = refused["diagnostics"][0]["message"]
+assert "notes.parent_id" in message and "row policy SQL names" in message, refused
 assert migrate("003", plain_current, plain, {"id": "002", "digest": "a" * 64})["status"] == "blocked"
 
 with psycopg.connect(args.dsn, autocommit=True) as admin:
@@ -109,7 +110,7 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
         for step in related["steps"]:
             admin.execute(step["sql"])
         try:
-            admin.execute(sql.SQL("ALTER TABLE {}.notes ALTER COLUMN amount TYPE numeric").format(schema))
+            admin.execute(sql.SQL("ALTER TABLE {}.notes ALTER COLUMN parent_id TYPE numeric").format(schema))
         except psycopg.errors.FeatureNotSupported:
             pass
         else:
