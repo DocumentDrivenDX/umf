@@ -16,6 +16,8 @@ Earlier detail is in git history and on the GitHub Releases page.
   Matched validation vectors for the Order fixture and the reference bundle are pinned against independent
   Draft 2020-12 oracles in the Rust evidence tests; round-trip and edit-safety coverage is unchanged.
 
+- The documentation site no longer publishes pack source PDFs.
+
 - The `validateDocument` admission boundary now performs ancestor-cycle detection while encoding
   the request wire in both the Node and WASM bindings, and the ancestor check runs before the
   nesting-depth budget, so a host graph containing a cycle refuses with the coded `CYCLE` error
