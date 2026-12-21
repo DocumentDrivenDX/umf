@@ -6,14 +6,6 @@
 
 # [admission-throws] retain_unknown: source retained and relevant unknown blocks,: UmfError: Artifact digest mismatch
 tests/actions-plan.test.ts
-# duplicate registration refuses; unrelated registry semantic : expected false, got true @ assessAction(source,id,completeProfile(source),r).declaredCompatible).toBe(false);
-tests/actions/api.test.ts
-# : complete exact snapshot comparison never proves execution: assertion fails @ ]!.obligations.map(({id,path,kind,status})=>({id,path,kind,status}))).toEqual(expectedObligations);
-tests/actions/assessment.test.ts
-# language-neutral declaration corpus: known-role-declaration completeness differs
-tests/actions/corpus.test.ts
-# [validation-missing] strict reference admission no longer throws for a key expression with component input 'id-value' (expected a throw)
-tests/actions/interpreter.test.ts
 # [limits] deep unknown native content survives TableSpec receipt verif: UmfCoreError: Schema evaluation depth exceeded
 tests/core/deep-json-equality.test.ts
 # [admission-throws] validateDocument throws AdmissionError 'JSON nesting exceeds the admission limit' where a diagnostic result is expected

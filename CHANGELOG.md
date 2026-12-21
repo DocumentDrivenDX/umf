@@ -6,6 +6,26 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Action declaration inspection and assessment (`CONTRACT-900`, US-900) enforce exact dependency meaning end to
+  end: re-registering an already registered action package version refuses with `DUPLICATE_VERSION`; a stripped
+  native Action owner no longer downgrades its own registration to unchecked (no spurious `SEMANTICS_UNCHECKED`
+  for exactly registered actions), and validation warnings co-located with declared obligations or their
+  dependencies now flip `declaredCompatible` to false like capability claims. Rule compilation, admission and
+  identity selection refuse resolved Records/Keys/Fields that carry uninterpreted meaning (`future` members or
+  non-empty extensions), and selector component inputs require an exact `{module, element}` field reference,
+  closing the `document:'foreign'` bypass. Empty `extensions:{}` remains legal.
+
+- `inspectActions` reconciles native availability warnings against the caller registry: `UNKNOWN_EXTENSION` and
+  `ACTION_UNCHECKED` warnings claiming an unavailable version for a vocabulary the caller registered with
+  semantics at exactly the declared version are dropped before host validation merges, because the registered
+  owner interprets that content through the merged validators; every other namespace keeps its diagnostics.
+  Each field reference resolved inside a read/write frame receives its own checked `value` obligation under
+  `<frame>/fields/<index>` (two additions to the create-order snapshot; existing claim IDs stay stable, now
+  documented in `CONTRACT-900`). With these fixes the quarantined files
+  `tests/actions/{api,assessment,corpus,interpreter}.test.ts` pass again and their
+  `scripts/known-failures.txt` lines are removed; the tutorial rule example asserts the completed-inspection
+  contract instead of the former blanket warning.
+
 - The PostgreSQL native bundle tests assert refusal by stable error codes instead of pinned prose: unknown AST
   edits and raw codec loss on `exportPostgresqlSql` must refuse with `POSTGRESQL_CODEC_LOSS`, unknown extension
   representation content with `POSTGRESQL_REPRESENTATION`, and NUL-bearing import sources are still refused.

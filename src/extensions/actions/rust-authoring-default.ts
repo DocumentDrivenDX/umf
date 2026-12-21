@@ -40,6 +40,22 @@ export function createActionAuthoringRustDefault(createEngine:()=>Engine,isNativ
  };
  const mergeHostValidation=(inspection:ActionInspection,registry:RegistryBase):ActionInspection=>{
   const out=copyJson(inspection) as unknown as ActionInspection;
+  // The native engine validates against its pinned resource manifest, so it reports
+  // "version unavailable"/"separately interpreted profile" for namespaces the caller did not
+  // hand to it. When the caller registry registers semantics for the exact declared version,
+  // the registered owner interprets that content through the host validation merged below, which
+  // makes those two native warnings false at this API boundary; reconcile them against real
+  // registrations and leave every other diagnostic untouched.
+  const interpreted=new Set<string>();
+  for(const registration of registry.registrations())if(registration.semantics!==undefined)interpreted.add(`${registration.manifest.id}\u0000${registration.manifest.version}`);
+  const declaredVersion=(id:string):string|undefined=>{const entry=(out.source.vocabularies as Record<string,unknown>|undefined)?.[id];return entry&&typeof entry==='object'&&typeof (entry as {version?:unknown}).version==='string'?(entry as {version:string}).version:undefined;};
+  const decoded=(segment:string)=>segment.replace(/~1/g,'/').replace(/~0/g,'~');
+  const stale=(code:string,path:string):string|undefined=>{
+   if(code==='UNKNOWN_EXTENSION'&&path.startsWith('/vocabularies/'))return decoded(path.slice('/vocabularies/'.length));
+   const element=/^\/modules\/\d+\/elements\/\d+\/extensions\/([^/]+)/.exec(path);
+   return code==='ACTION_UNCHECKED'&&element?decoded(element[1]!):undefined;
+  };
+  out.validation.diagnostics=out.validation.diagnostics.filter(diagnostic=>{const id=stale(diagnostic.code,diagnostic.path);return !(id!==undefined&&interpreted.has(`${id}\u0000${declaredVersion(id)??''}`));});
   const existing=new Set(out.validation.diagnostics.map(d=>`${d.code}\0${d.path}\0${d.severity}`));
   for(const diagnostic of actionRegistryDiagnostics(out.source,registry,validateWithRuntime))if(!existing.has(`${diagnostic.code}\0${diagnostic.path}\0${diagnostic.severity}`))out.validation.diagnostics.push(diagnostic);
   out.validation.valid=!out.validation.diagnostics.some(d=>d.severity==='error');
@@ -53,6 +69,12 @@ export function createActionAuthoringRustDefault(createEngine:()=>Engine,isNativ
   inspectActions:(source:Document,registry:RegistryBase)=>translate(isNative,()=>{requireRegistry(registry);return mergeHostValidation(get().inspectActions(source) as ActionInspection,registry);}),
   declareAction:(source:Document,module:string,action:Action,registry:RegistryBase)=>translate(isNative,()=>{requireRegistry(registry);hostValid(source,registry);const next=get().declareAction(source,module,action) as Document;hostValid(next,registry);return next;}),
   editAction:(source:Document,identity:ActionIdentity,replacement:Action,registry:RegistryBase)=>translate(isNative,()=>{requireRegistry(registry);hostValid(source,registry);const next=get().editAction(source,identity,replacement) as Document;hostValid(next,registry);return next;}),
-  assessAction:(source:Document,identity:ActionIdentity,profile:ActionExecutorProfile,registry:RegistryBase)=>translate(isNative,()=>{requireRegistry(registry);hostValid(source,registry);return get().assessAction(source,identity,profile) as ActionAssessment;}),
+  assessAction:(source:Document,identity:ActionIdentity,profile:ActionExecutorProfile,registry:RegistryBase)=>translate(isNative,()=>{requireRegistry(registry);hostValid(source,registry);const assessment=get().assessAction(source,identity,profile) as ActionAssessment;
+   // Caller validators may report warnings exactly at declared obligations or their
+   // dependencies; those warnings block declared compatibility like capability claims.
+   const relevant=actionRegistryDiagnostics(source,registry,validateWithRuntime).filter(diagnostic=>diagnostic.severity==='warning'&&assessment.outcomes.some(outcome=>outcome.path!==''&&(diagnostic.path===outcome.path||diagnostic.path.startsWith(outcome.path+'/'))));
+   if(!relevant.length)return assessment;
+   return {...assessment,declaredCompatible:false,diagnostics:[...assessment.diagnostics,...relevant.filter(diagnostic=>!assessment.diagnostics.some(existing=>existing.code===diagnostic.code&&existing.path===diagnostic.path&&existing.severity===diagnostic.severity))]};
+  }),
  });
 }

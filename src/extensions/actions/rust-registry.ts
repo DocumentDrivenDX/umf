@@ -5,7 +5,7 @@ import {canonicalSchemaJson} from '../../model/canonical-schema-json';
 import type {Diagnostic,Document} from '../../model/types';
 import type {Registry,SemanticValidator} from '../../registry/registry';
 import {actionsPackage} from './package';
-import {actionSemanticParts,composeRustOwnedActionSemanticValidator} from './native-semantic-owner';
+import {actionSemanticParts,composeRustOwnedActionSemanticValidator,isRustOwnedActionSemanticValidator} from './native-semantic-owner';
 
 interface ActionValidationEngine {inspectActions(source:unknown):unknown}
 interface ActionInspectionResult {validation:{diagnostics:Diagnostic[]}}
@@ -32,6 +32,7 @@ export function createActionRegistryRustDefault(createEngine:()=>ActionValidatio
    const existing=registry.get(actionsPackage.id,actionsPackage.version);
    if(existing&&canonicalSchemaJson(existing.manifest)!==canonicalSchemaJson(actionsPackage))throw new UmfError('ACTION_STRUCTURE','Existing Action registration differs from the distributed package');
    const owner={id:actionsPackage.id,version:actionsPackage.version};
+   if(existing&&isRustOwnedActionSemanticValidator(existing.semantics,owner))throw new UmfError('DUPLICATE_VERSION','Action package version is already registered');
    const callers=actionSemanticParts(existing?.semantics,owner).callers;
    return registry.register(actionsPackage,composeRustOwnedActionSemanticValidator(owner,nativeSemantic,callers),{replaceActions:true});
   },

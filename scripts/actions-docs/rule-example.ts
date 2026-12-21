@@ -3,11 +3,11 @@ import {createUmfRegistry,readDocument,inspectActions,compileActionRule,evaluate
 import fixture from '../../fixtures/actions/tutorial-postcondition.json';
 const document=readDocument(JSON.stringify(fixture),'json');
 const inspection=inspectActions(document,createUmfRegistry());
-// Generic inspection does not claim complete extension semantics. The exact
-// warning must remain visible; the native rule compiler/evaluator checks the
-// explicitly supplied rule and state below.
+// An exactly registered umf.actions owner gives generic inspection complete semantics:
+// every obligation above is checked and no warning remains. The native rule
+// compiler/evaluator still checks the explicitly supplied rule and state below.
 const diagnostics=inspection.validation.diagnostics;
-if(!inspection.validation.valid||inspection.validation.complete||diagnostics.length!==1||diagnostics[0]!.code!=='SEMANTICS_UNCHECKED'||diagnostics[0]!.path!=='/modules/0/extensions/umf.actions'||diagnostics[0]!.severity!=='warning')throw Error('Tutorial inspection contract differs');
+if(!inspection.validation.valid||!inspection.validation.complete||diagnostics.length!==0)throw Error('Tutorial inspection contract differs');
 const action=inspection.actions[0]!.action,rule=action.postconditions[0]!.rule;
 const compiled=compileActionRule(document,action,rule,'post');
 const inputs={order:{key:{module:'sales',element:'order',key:'pk'},components:[{string:'order-1'}]}};

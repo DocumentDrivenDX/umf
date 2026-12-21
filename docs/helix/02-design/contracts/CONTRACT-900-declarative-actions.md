@@ -371,7 +371,10 @@ attachment path; model obligations use their absolute definition pointers. Kinds
 receives an entry;
 value/Key/model checks include every transitive required dependency.
 Dependency obligations MUST be deduplicated by exact pointer; action/model IDs
-share one pointer-based namespace in the inventory. A dependency cycle terminates
+share one pointer-based namespace in the inventory. Each field reference resolved
+inside a read/write frame receives its own checked `value` dependency entry under
+the frame pointer (`<frame>/fields/<index>`), so an exact snapshot comparison
+enumerates every such reference individually. A dependency cycle terminates
 at the first revisited pointer and remains reported without discarding source.
 
 ExecutorProfile is `{id,version,actionVersion:"0.1.0",coreVersion:"0.10.0",
