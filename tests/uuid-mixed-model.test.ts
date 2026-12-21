@@ -64,8 +64,9 @@ test('association bounds count distinct endpoints and include zero-degree record
 test('composite mappings distinguish dynamic map values and refuse forged recovery reports',()=>{
  const m=compositeModel('parquet'),r=projectBit128Model(m.binding,m.logical,'report');expect(r.compositeMappings!.some(m=>m.path.some(s=>s.kind==='map-value')&&m.path.some(s=>s.kind==='array-item'))).toBe(true);
  const forged=structuredClone(r);forged.compositeMappings!.pop();expect(()=>recoverBit128ModelProjection(forged,r.candidate!.text)).toThrow();
- const row=encodeBit128Record(m.binding,m.logical,CHILD,compositeValues as any);expect(()=>decodeBit128Record(m.binding,m.logical,CHILD,{...row,detailObject:'null'})).toThrow();
- expect(()=>decodeBit128Record(m.binding,m.logical,CHILD,{...row,detailObject:' null '})).toThrow();
- expect(()=>decodeBit128Record(m.binding,m.logical,CHILD,{...row,itemMap:'null'})).toThrow();
+ const row=encodeBit128Record(m.binding,m.logical,CHILD,compositeValues as any);const layoutRefusal=expect.objectContaining({name:'UmfError',code:'BIT128_LAYOUT',message:'JSON null is not a stored absence token'});
+ expect(()=>decodeBit128Record(m.binding,m.logical,CHILD,{...row,detailObject:'null'})).toThrow(layoutRefusal);
+ expect(()=>decodeBit128Record(m.binding,m.logical,CHILD,{...row,detailObject:' null '})).toThrow(layoutRefusal);
+ expect(()=>decodeBit128Record(m.binding,m.logical,CHILD,{...row,itemMap:'null'})).toThrow(layoutRefusal);
  const absent=structuredClone(compositeValues) as any;absent.at(-1).value=null;expect(decodeBit128Record(m.binding,m.logical,CHILD,{...row,detailObject:null})).toEqual(absent);
 });
