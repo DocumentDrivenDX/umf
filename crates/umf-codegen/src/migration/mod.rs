@@ -1744,6 +1744,17 @@ fn migration_options(
 fn quote_ident(value: &str) -> String {
     format!("\"{}\"", value.replace('"', "\"\""))
 }
+/// Which evolution decisions a recompile applies.
+#[derive(Clone, Copy, PartialEq)]
+enum Rules {
+    /// A new plan.
+    Compile,
+    /// Verification of a stored plan.
+    Replay,
+    /// Verification of a stored plan written by an earlier compiler.
+    ReplayEarlier,
+}
+
 /// Only a bundle compiled with the earlier column shape records a type modifier
 /// for numeric or sub-microsecond timestamp columns.
 fn rounding_column(column: &Value) -> bool {
@@ -2629,14 +2640,14 @@ impl CodegenEngine<'_> {
         input: &Value,
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
-        self.compile_migration_inner(input, ctx, false, false)
+        self.compile_migration_inner(input, ctx, false, Rules::Compile)
     }
     fn compile_migration_inner(
         &self,
         input: &Value,
         ctx: &mut Context<'_>,
         legacy: bool,
-        replay: bool,
+        rules: Rules,
     ) -> Result<Value, EngineError> {
         let admitted = match crate::value::admit_json(input, ctx) {
             Ok(value) => value,
@@ -2790,7 +2801,7 @@ impl CodegenEngine<'_> {
             Err(error) => return Err(error),
         };
         // Only verification recompiles an earlier plan.
-        if !replay && rounding_bundle(&next) {
+        if rules == Rules::Compile && rounding_bundle(&next) {
             return Ok(blocked("TABLE_MIGRATION_REPLAN_REQUIRED", "/next", REPLAN));
         }
         if previous.is_some() != !matches!(predecessor, Value::Null) {
@@ -2922,8 +2933,14 @@ impl CodegenEngine<'_> {
         let mut evolved_drops = Vec::new();
         let mut evolved_policies = Vec::new();
         let mut steps: Vec<Value> = if let Some(previous) = &previous {
-            let evolved = match evolution::evolve(previous, &bundle, options.as_ref(), legacy, ctx)
-            {
+            let evolved = match evolution::evolve(
+                previous,
+                &bundle,
+                options.as_ref(),
+                legacy,
+                rules == Rules::ReplayEarlier,
+                ctx,
+            ) {
                 Ok(value) => value,
                 Err(error) if error.is_control_failure() => return Err(error),
                 Err(error) => return Ok(portable_blocked(&error, ctx)?),
@@ -3857,20 +3874,20 @@ impl CodegenEngine<'_> {
             request_members.push(("options", options.clone()));
         }
         let request = object(request_members);
-        let result = self.compile_migration_inner(
-            &request,
-            ctx,
-            get(&plan, "version").and_then(text).as_deref() == Some("umf.table-migration/0.1"),
-            true,
-        )?;
-        let Some(expected) = get(&result, "plan") else {
-            return Err(error(
-                "TABLE_MIGRATION_UNSUPPORTED",
-                "",
-                "Migration differs from exact source recompilation; a plan written by an earlier compiler must be re-planned with this one",
-            ));
-        };
-        if !eq(&plan, expected, ctx)? {
+        let legacy = get(&plan, "version").and_then(text).as_deref() == Some("umf.table-migration/0.1");
+        // An installed plan must replay under the evolution decisions that wrote
+        // it. Accepting one authorizes no new effect: that takes a public compile.
+        let mut exact = false;
+        for rules in [Rules::Replay, Rules::ReplayEarlier] {
+            let result = self.compile_migration_inner(&request, ctx, legacy, rules)?;
+            if let Some(expected) = get(&result, "plan") {
+                exact = eq(&plan, expected, ctx)?;
+            }
+            if exact {
+                break;
+            }
+        }
+        if !exact {
             return Err(error(
                 "TABLE_MIGRATION_UNSUPPORTED",
                 "",

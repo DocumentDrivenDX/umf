@@ -19,6 +19,7 @@ from umf_access.lifecycle import (
     apply_table_migration,
     inspect_table_history,
     ledger,
+    mixed,
     verify_native_catalog,
 )
 from umf_codegen import (
@@ -181,6 +182,68 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
         with admin.transaction():
             entries = inspect_table_history(admin, current, person_roles=(person,))["entries"]
         assert [entry["migrationId"] for entry in entries] == ["001", "002"], entries
+    finally:
+        admin.execute("RESET ROLE")
+        admin.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(schema))
+        for role in reversed(roles):
+            admin.execute(sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role)))
+            admin.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
+
+# umf-codegen 0.10.22 wrote this history: 002 widens events.owner from
+# timestamptz(3) to timestamptz while the notes policy names its own owner.
+installed = json.loads((here / "rounding-shape-history.json").read_text())
+configuration = installed[-1]["next"]["configuration"]
+schema = sql.Identifier(configuration["schema"])
+roles = [configuration[key] for key in ("ownerRole", "personRole", "batchRole")] + [person]
+owner = sql.Identifier(configuration["ownerRole"])
+source = json.loads(installed[-1]["next"]["source"]["utf8"])
+module = source["modules"][0]
+module["elements"].append({"id": "eventNote", "kind": "field", "scalarType": "string", "cardinality": "one",
+                           "nullability": "absent-allowed", "extensions": {}})
+next(element for element in module["elements"] if element["id"] == "Event")["members"].append(
+    {"module": "demo", "element": "eventNote"})
+module["extensions"]["umf.tables"]["tables"][1]["columns"].append(
+    {"field": {"module": "demo", "element": "eventNote"}, "name": "note", "nativeType": {"kind": "text"}})
+current = compile_table_deployment(json.dumps(source), configuration=configuration)["bundle"]
+successor = migrate("003", installed[-1]["next"], current,
+                    {"id": "002", "digest": installed[-1]["digest"]})["plan"]
+with psycopg.connect(args.dsn, autocommit=True) as admin:
+    for role in roles:
+        admin.execute(sql.SQL("CREATE ROLE {} NOLOGIN").format(sql.Identifier(role)))
+    try:
+        admin.execute(sql.SQL("GRANT {} TO {} WITH INHERIT TRUE, SET FALSE").format(
+            sql.Identifier(configuration["personRole"]), sql.Identifier(person)))
+        admin.execute(sql.SQL("CREATE SCHEMA {} AUTHORIZATION {}").format(schema, owner))
+        head = None
+        checks = [(module, name, getattr(module, name)) for module in (ledger, mixed)
+                  for name in ("_verified_plan", "_authorize_new_effects")]
+        for module, name, _ in checks:
+            setattr(module, name, (lambda plan: plan) if name == "_verified_plan" else (lambda plan: None))
+        try:
+            for plan in installed:
+                with admin.transaction():
+                    admin.execute(sql.SQL("SET LOCAL ROLE {}").format(owner))
+                    admin.execute("SET LOCAL search_path=pg_catalog")
+                    if head is None:
+                        head = apply_table_migration(admin, plan, approved_digest=plan["digest"],
+                                                     expected_head=None, person_roles=(person,))["headDigest"]
+                        continue
+                admin.execute(sql.SQL("SET ROLE {}").format(owner))
+                admin.execute("SET search_path=pg_catalog")
+                head = apply_mixed_migration(admin, plan, approved_digest=plan["digest"], expected_head=head,
+                                             person_roles=(person,), file_digest="b" * 64)["headDigest"]
+                admin.execute("RESET ROLE")
+        finally:
+            for module, name, check in checks:
+                setattr(module, name, check)
+
+        admin.execute(sql.SQL("SET ROLE {}").format(owner))
+        admin.execute("SET search_path=pg_catalog")
+        apply_mixed_migration(admin, successor, approved_digest=successor["digest"], expected_head=head,
+                              person_roles=(person,), file_digest="c" * 64)
+        with admin.transaction():
+            entries = inspect_table_history(admin, current, person_roles=(person,))["entries"]
+        assert [entry["migrationId"] for entry in entries] == ["001", "002", "003"], entries
     finally:
         admin.execute("RESET ROLE")
         admin.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(schema))

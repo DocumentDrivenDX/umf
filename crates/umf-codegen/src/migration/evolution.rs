@@ -524,6 +524,9 @@ pub(super) fn evolve(
     next: &Value,
     options: Option<&Value>,
     legacy: bool,
+    // Recompile a plan written before the storage shape changed: it has neither
+    // the row policy refusal nor the retained default reset.
+    earlier: bool,
     ctx: &mut Context<'_>,
 ) -> Result<Evolution, EngineError> {
     if !eq(v(previous, "configuration"), v(next, "configuration"), ctx)? {
@@ -1068,7 +1071,8 @@ pub(super) fn evolve(
                 }
                 // An integer widening keeps its shape, so a shared name alone does
                 // not refuse it.
-                if rounding_column(old) != rounding_column(fresh)
+                if !earlier
+                    && rounding_column(old) != rounding_column(fresh)
                     && policy_names(previous, &txt(old, "name"), ctx)?
                 {
                     return Err(fail(
@@ -1077,7 +1081,9 @@ pub(super) fn evolve(
                     ));
                 }
                 c.types.push((cp(old, ctx)?, cp(fresh, ctx)?));
-                retained_default(&mut c, old, fresh, mapping, fresh_mapping, nl, ctx)?;
+                if !earlier {
+                    retained_default(&mut c, old, fresh, mapping, fresh_mapping, nl, ctx)?;
+                }
                 evolved.insert(field_key(old));
                 continue;
             }

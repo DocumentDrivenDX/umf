@@ -227,7 +227,11 @@ when the result is identical; any other plan is refused as differing from
 recompilation. A plan already stored in an installed history is the exception:
 the `umf-access` ledger accepts it on that signal when its plan digest and the
 history chain agree, so the history can be extended. Applying such a plan again
-is still refused. The conversion
+is still refused.
+An earlier plan whose next bundle has no such column verifies as before, such as
+a widening from `timestamptz(3)` to `timestamptz`: verification also recompiles
+with the earlier evolution decisions, which have neither the row policy refusal
+below nor the default reset. A new compilation keeps both. The conversion
 plan is options 0.2, which prepared artifacts do not carry; a host that uses them
 applies it with the source-bound runner. Deployment bundles compiled with the earlier `numeric(p,s)` and
 `timestamptz(p)` columns still verify, as the `previous` side of a new plan. Discovery between such a bundle and a recompilation of the same source
