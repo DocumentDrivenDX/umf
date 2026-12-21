@@ -3363,6 +3363,37 @@ pub fn project_carrier_schema(
     if system == "tablespec" {
         source_diags.push(Value::Object(vec![(key("code"), string_value("BIT128_TABLESPEC_MODEL_ONLY")), (key("path"), string_value(&ideal_path)), (key("message"), string_value("This target is the captured native model; checked-in JSON Schema agreement and Spark execution are not established")), (key("severity"), string_value("warning"))]));
     }
+    // CONTRACT-076 BIT128_PROJECTION refusal rule: an unknown qualifier attached to the selected
+    // Field has no defined projection meaning under either loss policy, so the proposal refuses
+    // with a coded error instead of warning while emitting native output. Qualifiers elsewhere in
+    // the document stay retained diagnostics and do not block this Field.
+    let ideal_exact = Utf16::from(ideal_path.as_str());
+    let ideal_prefix = Utf16::from(format!("{ideal_path}/"));
+    for diag in &source_diags {
+        let severity = text(get(diag, "severity"))
+            .and_then(|v| v.to_utf8().ok())
+            .unwrap_or_default();
+        if severity != "warning" {
+            continue;
+        }
+        let code = text(get(diag, "code"))
+            .and_then(|v| v.to_utf8().ok())
+            .unwrap_or_default();
+        if !["UNKNOWN_KEY_QUALIFIER", "UNKNOWN_FACET", "UNKNOWN_FACET_UNIT"].contains(&code.as_str()) {
+            continue;
+        }
+        let diag_path = match get(diag, "path") {
+            Some(Value::String(path)) => path.clone(),
+            _ => continue,
+        };
+        if diag_path == ideal_exact || diag_path.units().starts_with(ideal_prefix.units()) {
+            return Err(EngineError::new(
+                "BIT128_PROJECTION",
+                diag_path,
+                "Relevant unknown qualifier has no defined projection meaning",
+            ));
+        }
+    }
     let losses = outcomes.iter().any(|row| !eq(get(row, "outcome"), "exact"));
     let blocked = !supported || losses && eq(get(policy, "lossPolicy"), "strict");
     let status = if blocked {

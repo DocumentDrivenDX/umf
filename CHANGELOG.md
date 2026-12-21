@@ -12,6 +12,16 @@ Earlier detail is in git history and on the GitHub Releases page.
   tests cover exact export through Rust and the public wire, and the deep JSON equality suite
   leaves `scripts/known-failures.txt`.
 
+- Bit128 carrier-schema projections (`CONTRACT-076`): proposals now refuse with the coded
+  `BIT128_PROJECTION` error under either loss policy when an unknown element qualifier
+  (`UNKNOWN_KEY_QUALIFIER`, `UNKNOWN_FACET`, `UNKNOWN_FACET_UNIT`) is attached to the field being
+  projected, instead of warning while still emitting native output; qualifiers elsewhere in the
+  document remain retained diagnostics. Model projections are unchanged: they keep raising
+  `BIT128_MODEL_SOURCE` for unknown facets, and text-grammar UUID targets stay report-only, so
+  strict model projection blocks them with the explicit grammar/collation residual. The covering
+  tests `tests/uuid-native-projection.test.ts` and `tests/uuid-model.test.ts` pass and leave the
+  quarantine list.
+
 - The Rust JSON Schema inspector's qualified Draft 2020-12 profile (`CONTRACT-002`, US-002 AC1/AC2) again admits
   the constructs the pinned fixtures use: resolvable string `$ref` values, absolute `$id` URLs alongside relative
   names, string `title` annotations, scalar `type` including `array` and `null`, and object- or boolean-valued
@@ -21,6 +31,34 @@ Earlier detail is in git history and on the GitHub Releases page.
   outside the profile.
   Matched validation vectors for the Order fixture and the reference bundle are pinned against independent
   Draft 2020-12 oracles in the Rust evidence tests; round-trip and edit-safety coverage is unchanged.
+
+- Action declaration inspection and assessment (`CONTRACT-900`, US-900) enforce exact dependency meaning end to
+  end: a stripped native Action owner no longer downgrades its own registration to unchecked (no spurious
+  `SEMANTICS_UNCHECKED` for exactly registered actions), and validation warnings co-located with declared
+  obligations or their dependencies now flip `declaredCompatible` to false like capability claims. Rule compilation,
+  admission and identity selection refuse resolved Records/Keys/Fields that carry uninterpreted meaning (`future`
+  members or non-empty extensions), and selector component inputs require an exact `{module, element}` field
+  reference, closing the `document:'foreign'` bypass. Empty `extensions:{}` remains legal.
+
+- `inspectActions` reconciles native availability warnings narrowly for the DDD binding case: only the two exact
+  native diagnostics claiming an unavailable version (`Exact extension version unavailable; content retained`) or a
+  separately interpreted profile (`Referenced native meaning requires a separately interpreted action profile`) are
+  dropped, and only for element content an inspected action binds through `dddOperation` while the caller registry
+  registers `umf.ddd` semantics at exactly the declared version, because the registered owner interprets that content
+  through the merged validators. Every other namespace keeps its diagnostics — a vocabulary registered with even a
+  no-op validator, or `umf.ddd` content not bound by any `dddOperation`, still surfaces its unchecked meanings
+  (`CONTRACT-900`). The tutorial rule example asserts the completed-inspection contract instead of the former
+  blanket warning.
+
+- Ambiguous PostgreSQL catalog captures are preserved at import for inspection instead of being refused:
+  duplicate qualified relations and duplicate column names survive UMF JSON/YAML and native capture export
+  (capture-time duplicate rejection removed). One shared ambiguity guard (`POSTGRESQL_CATALOG_AMBIGUOUS`)
+  refuses every catalog-derived classification answer that would rest on a single observation: field,
+  nullability (including strict mode), facet, key (components match name and position) and cardinality
+  (correlation only sees classified column kinds); `findPostgresqlCatalogRelation` throws on duplicate
+  qualified matches; record classification still blocks whole-record publication with its member
+  identity/order diagnostics; and `projectPostgresqlToAvro` blocks or refuses duplicate-column/duplicate-relation
+  sources (CONTRACT-015, CONTRACT-034, US-015 AC6). Behaviour for unambiguous captures is unchanged.
 
 - The documentation site no longer publishes pack source PDFs.
 

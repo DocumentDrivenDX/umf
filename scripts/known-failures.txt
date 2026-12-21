@@ -4,13 +4,6 @@
 # failing assertion or error, tagged with the likely shared cause. Fix the behaviour (or, where the new behaviour is
 # intended, the test) and remove the line.
 
-# [admission-throws] retain_unknown: source retained and relevant unknown blocks,: UmfError: Artifact digest mismatch
-# warnings at existing model obligations and transitive package qualifiers block compatibility: expected false, got true
-tests/actions/api.test.ts
-# language-neutral declaration corpus: known-role-declaration completeness differs
-tests/actions/corpus.test.ts
-# [validation-missing] strict reference admission no longer throws for a key expression with component input 'id-value' (expected a throw)
-tests/actions/interpreter.test.ts
 # [admission-throws] validateDocument throws AdmissionError 'JSON nesting exceeds the admission limit' where a diagnostic result is expected
 # CONTRACT-001 malformed queries and unresolved core sources f: assertion fails @ rn ['Customer'];}};expect(()=>selectCoreElements(mixed,query as any)).toThrow('accessors');expect(in
 # US-026-AC8: full pinned flatten corpus, archives, report sch: assertion fails @ ample.org/'});await expect(proposeJsonLdFlatten(d,{} as any)).rejects.toThrow('Explicit');await expe
@@ -23,10 +16,6 @@ tests/jsonld/from-rdf.test.ts
 tests/lifecycle/g03-defaults.test.ts
 # G11 binds changed CHECK subjects and orders their removal/ad: {"status":"blocked","diagnostics":[{"code":"TABLE_MIGRATION_OPTIONS","path":"/next/source","message":"G11 replacement changes unselected source meanin
 tests/lifecycle/g11-field-replacement.test.ts
-# CONTRACT-034 unsupported mappings, ambiguity, stale metadata: UmfError: Duplicate column name
-tests/postgresql/avro-projection.test.ts
-# US-015-AC6: ambiguity and unknown representation data are pr: UmfError: Duplicate qualified relation
-tests/postgresql/catalog.test.ts
 # US-015-AC6 qualified DDD tables/indexes: every assertion passes and the file fits UMF_TEST_TIMEOUT_MS=120000
 # on four measured runs (97.8s reviewer host; 98.9s, 104.9s, 113.1s author host, the slowest under a concurrent
 # cargo build), but the dominant "qualified DDD tables carry only native-valid bound indexes" test spends ~80-95%
@@ -40,7 +29,3 @@ tests/jsonld/unicode-iri.test.ts
 tests/uuid-file-model.test.ts
 # composition and decimal-token assertions now complete end-to-end, but the first test runs synchronously 866s and the file hits its 2400s deadline before later tests report (measured 2026-12-20)
 tests/uuid-mixed-model.test.ts
-# 5 of 6 pass; strict projection of the complete model still returns blocked for one system/kind pair and that test also runs 333s past budget (measured 2026-12-20)
-tests/uuid-model.test.ts
-# 6 of 8 pass; unknown element qualifiers are warned instead of refused before SQL generation, and one earlier failure scrolled out of the runner's 60-line window; identifier bounds/NUL/UTF-16 refusal fixed (measured 2026-12-20)
-tests/uuid-native-projection.test.ts
