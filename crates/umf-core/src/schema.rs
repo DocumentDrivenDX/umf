@@ -300,6 +300,7 @@ pub struct CompiledSchema {
     root_keyword_policy: KeywordPolicy,
     regex_profile: RegexProfile,
     resolve_references_at_compile: bool,
+    evaluation_depth: Option<usize>,
     /// Original Python code-point text keyed by projected schema pointer.
     python_text_origins: std::collections::BTreeMap<Vec<u16>, crate::python_value::PyText>,
     python_member_keys: std::collections::BTreeMap<(Vec<u16>, usize), crate::python_value::PyText>,
@@ -373,6 +374,7 @@ impl Clone for CompiledSchema {
             root_keyword_policy: self.root_keyword_policy,
             regex_profile: self.regex_profile,
             resolve_references_at_compile: self.resolve_references_at_compile,
+            evaluation_depth: self.evaluation_depth,
             python_text_origins: self.python_text_origins.clone(),
             python_member_keys: self.python_member_keys.clone(),
             python_source_strings: self.python_source_strings.clone(),
@@ -555,6 +557,7 @@ impl CompiledSchema {
         Ok(Self { schema, cold_resource_index: self.cold_resource_index.clone(), owner_plans: self.owner_plans.clone(), owner_lineage:self.owner_lineage.clone(), owner_locations:self.owner_locations.clone(), lookup_budget: Arc::clone(&self.lookup_budget), resources: self.resources.clone(), resource_bank:self.resource_bank.clone(), dialect: self.dialect,
             strict: self.strict, root_keyword_policy: self.root_keyword_policy,
             regex_profile: self.regex_profile, resolve_references_at_compile: self.resolve_references_at_compile,
+            evaluation_depth: self.evaluation_depth,
             python_text_origins: Default::default(), python_member_keys: Default::default(),
             python_source_strings: Default::default(), python_source_keys: Default::default(),
             python_exact_values: Default::default(), python_reference_targets: Default::default(),
@@ -1733,6 +1736,9 @@ impl CompiledSchema {
     pub fn schema_value(&self) -> &Value {
         &*self.schema
     }
+    pub(crate) fn set_evaluation_depth(&mut self, depth: usize) {
+        self.evaluation_depth = Some(depth);
+    }
     pub fn snapshot_with_context(&self, ctx: &mut Context<'_>) -> Result<Self, EngineError> {
         for (path, text) in &self.python_text_origins {
             ctx.charge_work_u64(path.len() as u64 + text.len() as u64 + 2, Utf16::default())?;
@@ -1791,6 +1797,7 @@ impl CompiledSchema {
             root_keyword_policy: self.root_keyword_policy,
             regex_profile: self.regex_profile,
             resolve_references_at_compile: self.resolve_references_at_compile,
+            evaluation_depth: self.evaluation_depth,
             python_text_origins: self.python_text_origins.clone(),
             python_member_keys: self.python_member_keys.clone(),
             python_source_strings: self.python_source_strings.clone(),
@@ -2242,6 +2249,7 @@ impl CompiledSchema {
             root_keyword_policy,
             regex_profile,
             resolve_references_at_compile,
+            evaluation_depth: None,
             python_text_origins: std::collections::BTreeMap::new(),
             python_member_keys: std::collections::BTreeMap::new(),
             python_source_strings: std::collections::BTreeMap::new(),
@@ -7552,7 +7560,7 @@ impl CompiledSchema {
         let mode = evaluated.mode;
         let initial_error_count = out.len();
         ctx.charge_work(1, ip.text().clone())?;
-        if depth > ctx.limits().max_depth {
+        if depth > self.evaluation_depth.unwrap_or(ctx.limits().max_depth) {
             return Err(EngineError::new(
                 "LIMIT",
                 ip.text().clone(),
@@ -8408,6 +8416,7 @@ fn validate_schema_against_metaschema_mode(
         root_keyword_policy: KeywordPolicy::DRAFT2020,
         regex_profile,
         resolve_references_at_compile: false,
+        evaluation_depth: None,
         python_text_origins: std::collections::BTreeMap::new(),
         python_member_keys: std::collections::BTreeMap::new(),
         python_source_strings: std::collections::BTreeMap::new(),

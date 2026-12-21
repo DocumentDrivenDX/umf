@@ -498,6 +498,26 @@ impl Registry {
         self.register_inner(manifest, token, None, package_schema, schema_resources, ctx)
     }
 
+    /// Register a built-in schema with a separate budget for evaluator hops.
+    /// The budget applies only to this compiled schema after instance admission.
+    pub(crate) fn register_with_evaluation_depth(
+        &mut self,
+        manifest: &Value,
+        token: u64,
+        package_schema: &CompiledSchema,
+        schema_resources: &SchemaResources,
+        max_depth: usize,
+        ctx: &mut Context<'_>,
+    ) -> Result<(), EngineError> {
+        self.register(manifest, Some(token), package_schema, schema_resources, ctx)?;
+        self.entries
+            .last_mut()
+            .expect("registration just appended")
+            .schema
+            .set_evaluation_depth(max_depth);
+        Ok(())
+    }
+
     pub fn register_kind_package(
         &mut self,
         manifest: &Value,

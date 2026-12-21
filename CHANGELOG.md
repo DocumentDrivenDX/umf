@@ -6,6 +6,12 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- TableSpec import preserves nested opaque source content within a bounded evaluator depth for the
+  pinned tagged-tree schema. The ordinary document admission limit still applies (CONTRACT-001).
+  Sources beyond the evaluator or document limit return a coded `LIMIT` during import. Boundary
+  tests cover exact export through Rust and the public wire, and the deep JSON equality suite
+  leaves `scripts/known-failures.txt`.
+
 - Bit128 carrier-schema projections (`CONTRACT-076`): proposals now refuse with the coded
   `BIT128_PROJECTION` error under either loss policy when an unknown element qualifier
   (`UNKNOWN_KEY_QUALIFIER`, `UNKNOWN_FACET`, `UNKNOWN_FACET_UNIT`) is attached to the field being
