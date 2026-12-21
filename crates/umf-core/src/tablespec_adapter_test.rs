@@ -257,10 +257,14 @@ fn insert_field(value: &mut Value, name: &str, replacement: Value) {
 
 /// A TableSpec source whose opaque `future` content nests `depth` levels deep
 /// around the same scalar/array leaf used by the deep-equality suite.
-fn deep_future_source(depth: usize) -> String {
+fn deep_future_source(depth: usize, arrays: bool) -> String {
     let mut value = r#"{"quoted":"q","array":["a","b"]}"#.to_string();
     for _ in 0..depth {
-        value = format!(r#"{{"nested":{}}}"#, value);
+        value = if arrays {
+            format!("[{value}]")
+        } else {
+            format!(r#"{{"nested":{value}}}"#)
+        };
     }
     format!(
         r#"{{"version":"1.0","table_name":"Deep","columns":[{{"name":"id","data_type":"INTEGER"}}],"primary_key":["id"],"future":{}}}"#,
@@ -269,48 +273,64 @@ fn deep_future_source(depth: usize) -> String {
 }
 
 #[test]
-fn deep_admitted_opaque_content_imports_within_budget_and_overdeep_sources_stay_refused() {
-    // Both sides of the TableSpec input-depth boundary on an ordinary 2 MiB
-    // stack. Recursive tagged-tree schema scaffolding consumes evaluator hops
-    // faster than instance descent, so admitted opaque content gets a bounded
-    // schema-depth allowance; source admission itself keeps its ordinary depth
-    // ceiling and must still refuse over-deep sources explicitly.
+fn tablespec_depth_boundary_round_trips_on_a_small_stack() {
     thread::Builder::new()
-        .name("tablespec-depth-2m-stack".into())
-        .stack_size(2 * 1024 * 1024)
+        .stack_size(1024 * 1024)
         .spawn(|| {
             let runtime = TableSpecRuntime::new(&mut Context::ordinary()).unwrap();
-            // Admitted side: the reported 40-level specimen plus a chain near
-            // the admission wall import and stay valid under verification.
-            for depth in [40usize, 100] {
-                let source = Utf16::from(deep_future_source(depth).as_str());
-                let mut ctx = Context::ordinary();
-                let document = runtime
-                    .import(
-                        &source,
-                        &Utf16::from("deep"),
-                        TableSpecFormat::Json,
-                        &mut ctx,
-                    )
-                    .unwrap_or_else(|error| panic!("admitted depth {depth} refused: {error:?}"));
-                let validation = runtime.inspect(&document, &mut ctx).unwrap();
-                assert!(validation.valid, "{validation:?}");
+            for (arrays, format) in [(false, TableSpecFormat::Json), (true, TableSpecFormat::Yaml)] {
+                let import = |depth| {
+                    let source = k(&deep_future_source(depth, arrays));
+                    runtime
+                        .import(&source, &k("deep"), format, &mut Context::ordinary())
+                        .map(|document| (source, document))
+                };
+
+                let (source, document) = import(41).unwrap();
+                assert!(runtime.inspect(&document, &mut Context::ordinary()).unwrap().valid);
+                assert_eq!(runtime.export(&document, &mut Context::ordinary()).unwrap(), source);
+
+                // The leaf is three native levels below the added wrappers. Check
+                // the evaluator boundary, the former export and wire gap, the
+                // release-stack regression, and both sides of native depth 128.
+                for depth in [42, 59, 60, 61, 87, 97, 125, 126] {
+                    let error = import(depth).unwrap_err();
+                    assert_eq!(error.code, "LIMIT", "source with {depth} wrappers: {error:?}");
+                }
             }
-            // Refused side: beyond the ordinary JSON admission depth the import
-            // remains an explicit LIMIT refusal; the schema allowance never
-            // widens source admission.
-            let mut ctx = Context::ordinary();
-            let error = runtime
-                .import(
-                    &Utf16::from(deep_future_source(200).as_str()),
-                    &Utf16::from("deep"),
-                    TableSpecFormat::Json,
-                    &mut ctx,
-                )
-                .expect_err("over-deep source must stay refused");
-            assert_eq!(error.code, "LIMIT");
         })
-        .expect("spawn 2 MiB test thread")
+        .unwrap()
         .join()
-        .expect("bounded schema traversal must not overflow a normal 2 MiB stack");
+        .unwrap();
+}
+
+#[test]
+fn inspect_applies_the_ordinary_document_admission_limit() {
+    let runtime = TableSpecRuntime::new(&mut Context::ordinary()).unwrap();
+    let mut document = runtime
+        .import(
+            &k(&deep_future_source(0, false)),
+            &k("deep"),
+            TableSpecFormat::Json,
+            &mut Context::ordinary(),
+        )
+        .unwrap();
+
+    let extensions = object_field_mut(&mut document, "extensions").unwrap();
+    let payload = object_field_mut(extensions, "umf.tablespec").unwrap();
+    let mut opaque = Value::Null;
+    // The opaque property starts at document depth three.
+    for _ in 0..125 {
+        opaque = Value::Array(vec![opaque]);
+    }
+    insert_field(payload, "opaque", opaque);
+    assert!(runtime.inspect(&document, &mut Context::ordinary()).unwrap().valid);
+
+    let extensions = object_field_mut(&mut document, "extensions").unwrap();
+    let payload = object_field_mut(extensions, "umf.tablespec").unwrap();
+    let opaque = object_field_mut(payload, "opaque").unwrap();
+    *opaque = Value::Array(vec![std::mem::replace(opaque, Value::Null)]);
+    let error = runtime.inspect(&document, &mut Context::ordinary()).unwrap_err();
+    assert_eq!(error.code, "LIMIT");
+    assert_eq!(error.message, k("JSON nesting depth exceeded"));
 }

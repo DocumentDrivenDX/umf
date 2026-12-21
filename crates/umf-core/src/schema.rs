@@ -300,6 +300,7 @@ pub struct CompiledSchema {
     root_keyword_policy: KeywordPolicy,
     regex_profile: RegexProfile,
     resolve_references_at_compile: bool,
+    evaluation_depth: Option<usize>,
     /// Original Python code-point text keyed by projected schema pointer.
     python_text_origins: std::collections::BTreeMap<Vec<u16>, crate::python_value::PyText>,
     python_member_keys: std::collections::BTreeMap<(Vec<u16>, usize), crate::python_value::PyText>,
@@ -373,6 +374,7 @@ impl Clone for CompiledSchema {
             root_keyword_policy: self.root_keyword_policy,
             regex_profile: self.regex_profile,
             resolve_references_at_compile: self.resolve_references_at_compile,
+            evaluation_depth: self.evaluation_depth,
             python_text_origins: self.python_text_origins.clone(),
             python_member_keys: self.python_member_keys.clone(),
             python_source_strings: self.python_source_strings.clone(),
@@ -493,6 +495,58 @@ impl CompiledSchema {
     pub(crate) fn catalogue_entries(&self)->admitted_bank::Catalogue<'_> {
         match &self.resource_bank {Some(bank)=>admitted_bank::Catalogue::Bank(bank),None=>admitted_bank::Catalogue::Borrowed(&self.resources.entries)}
     }
+
+    pub(crate) fn inspection_roots(&self) -> impl Iterator<Item = &Value> {
+        std::iter::once(self.schema_value())
+            .chain(self.catalogue_entries().iter().map(|(_, value)| value))
+    }
+
+    /// Locate a walked schema position by its physical (unencoded) pointer.
+    /// Keep its effective scope separate from its physical location.
+    pub(crate) fn inspection_position<'a>(
+        &self,
+        mut node: &'a Value,
+        pointer: &str,
+        ctx: &mut Context<'_>,
+    ) -> Result<Option<(&'a Value, String)>, EngineError> {
+        ctx.charge_work(pointer.len(), Utf16::default())?;
+        let mut scope = schema_id_metered(node, ctx, &Utf16::default())?.unwrap_or_default();
+        if let Some(steps) = pointer.strip_prefix('/') {
+            for step in steps.split('/') {
+                let next = match node {
+                    Value::Object(members) => {
+                        ctx.charge_work(members.len(), Utf16::default())?;
+                        let key = unescape_pointer(step);
+                        members.iter().find(|(name, _)| name.units() == key).map(|(_, value)| value)
+                    }
+                    Value::Array(items) => step.parse::<usize>().ok().and_then(|index| items.get(index)),
+                    _ => None,
+                };
+                let Some(next) = next else { return Ok(None) };
+                node = next;
+                if let Some(id) = schema_id_metered(node, ctx, &Utf16::default())? {
+                    ctx.charge_work(scope.len().saturating_add(id.len()), Utf16::default())?;
+                    scope = resolve_schema_uri(self.dialect, &scope, &id).unwrap_or(id);
+                }
+            }
+        }
+        Ok(Some((node, scope)))
+    }
+
+    pub(crate) fn inspection_reference_target<'a>(
+        &'a self,
+        source: &Value,
+        scope: &str,
+        path: &Utf16,
+        ctx: &mut Context<'_>,
+    ) -> Result<Option<&'a Value>, EngineError> {
+        let Some(reference) = get(source, "$ref") else { return Ok(None) };
+        match self.resolve_ref_unplanned(reference, path, Some(scope), ctx) {
+            Ok((target, _)) => Ok(Some(target)),
+            Err(error) if error.is_control_failure() || error.code == "LIMIT" => Err(error),
+            Err(_) => Ok(None),
+        }
+    }
     // Only ordinary strict compilation is eligible. Every other origin,
     // keyword, regex, reference or duplicate/numeric policy retains its full
     // original operation; no partial policy key can accidentally match it.
@@ -503,6 +557,7 @@ impl CompiledSchema {
         Ok(Self { schema, cold_resource_index: self.cold_resource_index.clone(), owner_plans: self.owner_plans.clone(), owner_lineage:self.owner_lineage.clone(), owner_locations:self.owner_locations.clone(), lookup_budget: Arc::clone(&self.lookup_budget), resources: self.resources.clone(), resource_bank:self.resource_bank.clone(), dialect: self.dialect,
             strict: self.strict, root_keyword_policy: self.root_keyword_policy,
             regex_profile: self.regex_profile, resolve_references_at_compile: self.resolve_references_at_compile,
+            evaluation_depth: self.evaluation_depth,
             python_text_origins: Default::default(), python_member_keys: Default::default(),
             python_source_strings: Default::default(), python_source_keys: Default::default(),
             python_exact_values: Default::default(), python_reference_targets: Default::default(),
@@ -1681,6 +1736,9 @@ impl CompiledSchema {
     pub fn schema_value(&self) -> &Value {
         &*self.schema
     }
+    pub(crate) fn set_evaluation_depth(&mut self, depth: usize) {
+        self.evaluation_depth = Some(depth);
+    }
     pub fn snapshot_with_context(&self, ctx: &mut Context<'_>) -> Result<Self, EngineError> {
         for (path, text) in &self.python_text_origins {
             ctx.charge_work_u64(path.len() as u64 + text.len() as u64 + 2, Utf16::default())?;
@@ -1739,6 +1797,7 @@ impl CompiledSchema {
             root_keyword_policy: self.root_keyword_policy,
             regex_profile: self.regex_profile,
             resolve_references_at_compile: self.resolve_references_at_compile,
+            evaluation_depth: self.evaluation_depth,
             python_text_origins: self.python_text_origins.clone(),
             python_member_keys: self.python_member_keys.clone(),
             python_source_strings: self.python_source_strings.clone(),
@@ -2190,6 +2249,7 @@ impl CompiledSchema {
             root_keyword_policy,
             regex_profile,
             resolve_references_at_compile,
+            evaluation_depth: None,
             python_text_origins: std::collections::BTreeMap::new(),
             python_member_keys: std::collections::BTreeMap::new(),
             python_source_strings: std::collections::BTreeMap::new(),
@@ -7500,7 +7560,7 @@ impl CompiledSchema {
         let mode = evaluated.mode;
         let initial_error_count = out.len();
         ctx.charge_work(1, ip.text().clone())?;
-        if depth > ctx.limits().max_depth {
+        if depth > self.evaluation_depth.unwrap_or(ctx.limits().max_depth) {
             return Err(EngineError::new(
                 "LIMIT",
                 ip.text().clone(),
@@ -8356,6 +8416,7 @@ fn validate_schema_against_metaschema_mode(
         root_keyword_policy: KeywordPolicy::DRAFT2020,
         regex_profile,
         resolve_references_at_compile: false,
+        evaluation_depth: None,
         python_text_origins: std::collections::BTreeMap::new(),
         python_member_keys: std::collections::BTreeMap::new(),
         python_source_strings: std::collections::BTreeMap::new(),

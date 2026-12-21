@@ -6,15 +6,21 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
-- TableSpec native-source import (`importTableSpec`) validates the retained tagged tree against the
-  pinned package schema inside a bounded schema-depth allowance, matching the table-codegen idiom for
-  already-admitted declarations: recursive `$ref`/`oneOf` scaffolding consumes evaluator hops faster
-  than instance descent, which previously refused admitted opaque objects well below the JSON admission
-  depth (`CONTRACT-001`). Source admission keeps its ordinary depth ceiling and still refuses over-deep
-  sources with an explicit coded `LIMIT`; opaque content stays preserved exactly (`CONTRACT-030`). The
-  regression covers both sides of the input-depth boundary on a normal thread stack in
-  `crates/umf-core/src/tablespec_adapter_test.rs`, and `tests/core/deep-json-equality.test.ts` passes
-  and leaves `scripts/known-failures.txt`.
+- TableSpec import preserves nested opaque source content within a bounded evaluator depth for the
+  pinned tagged-tree schema. The ordinary document admission limit still applies (CONTRACT-001).
+  Sources beyond the evaluator or document limit return a coded `LIMIT` during import. Boundary
+  tests cover exact export through Rust and the public wire, and the deep JSON equality suite
+  leaves `scripts/known-failures.txt`.
+
+- The Rust JSON Schema inspector's qualified Draft 2020-12 profile (`CONTRACT-002`, US-002 AC1/AC2) again admits
+  the constructs the pinned fixtures use: resolvable string `$ref` values, absolute `$id` URLs alongside relative
+  names, string `title` annotations, scalar `type` including `array` and `null`, and object- or boolean-valued
+  `items`. Inspection uses the compiler's resolved schema positions and reports incomplete interpretation when
+  a reference cannot be qualified, targets a non-schema position, or forms a cycle on the same instance.
+  Tuple-form `items`, unknown keywords and dialects, dynamic-reference shapes and unsafe numerics remain
+  outside the profile.
+  Matched validation vectors for the Order fixture and the reference bundle are pinned against independent
+  Draft 2020-12 oracles in the Rust evidence tests; round-trip and edit-safety coverage is unchanged.
 
 - The documentation site no longer publishes pack source PDFs.
 
@@ -70,7 +76,6 @@ Earlier detail is in git history and on the GitHub Releases page.
   map-value nullability when wrapping the lowered value, so an optional value keeps its Avro null union while
   key requiredness and container optionality remain independent; a key-only map still lowers its value as
   `"null"`. Strict-policy blocking on loss and the reported-loss policy are unchanged.
-
 - The PostgreSQL native bundle tests assert refusal by stable error codes instead of pinned prose: unknown AST
   edits and raw codec loss on `exportPostgresqlSql` must refuse with `POSTGRESQL_CODEC_LOSS`, unknown extension
   representation content with `POSTGRESQL_REPRESENTATION`, and NUL-bearing import sources are still refused.
