@@ -1375,33 +1375,38 @@ fn inspect_native_tree(
                 ));
                 return Ok(diagnostics);
             }
-            // Unknown tagged representation fields retained in the copied tree cannot be
-            // rendered for the pinned object validator. Skip the native object checks here
-            // so the representation disclosure below reports an incomplete inspection
-            // instead of failing; native export still refuses documents that would discard
-            // this content.
-            if !tree.has_representation_extras() {
-                let rendered = tree.render_compact(ctx)?;
-                let native = serialization::read_json_value(rendered.units(), Format::Json, ctx)?;
-                let (_, schema) = object_schemas.iter().find(|(key, _)| Some(key.as_str()) == profile)
-                    .ok_or_else(|| error("OPENAPI_VALIDATOR", "Pinned OpenAPI validator is unavailable"))?;
-                for failure in schema.validate(&native, ctx)? {
-                    let suffix = failure.instance_path.to_utf8().unwrap_or_default();
-                    let message = failure.message.to_utf8().unwrap_or_else(|_| "Invalid OpenAPI object".into());
-                    diagnostics.push(diagnostic(
-                        "OPENAPI_OBJECT_SCHEMA",
-                        &format!("/root{suffix}"),
-                        &message,
-                        Severity::Error,
-                    ));
-                }
-                diagnostics.extend(inspect_embedded_schemas(&native, profile.unwrap(), meta_schemas, ctx)?);
-                diagnostics.push(warning(
-                    "OPENAPI_VALIDATION_LIMIT",
-                    "/root",
-                    "Pinned official-schema checks do not prove reference resolution, URI formats, security execution, parameter serialization or all normative prose rules; known 3.1/3.2 embedded dialect keyword syntax is checked, while instances, unknown dialects and referenced resource contexts remain incomplete; legacy schemas check their declared Schema Object subset; extension content remains source-owned",
+            // Structural candidates stay validated even when unknown tagged
+            // representation fields are retained: run the pinned object rules on
+            // a copy withheld of those fields, so invalid edits still refuse
+            // (US-011 AC2). The disclosure below reports the withheld content,
+            // and native export still refuses documents that would discard it.
+            let validation_tree;
+            let checked_tree: &NativeJsonTree = if tree.has_representation_extras() {
+                validation_tree = tree.clone_without_representation_extras(ctx)?;
+                &validation_tree
+            } else {
+                tree
+            };
+            let rendered = checked_tree.render_compact(ctx)?;
+            let native = serialization::read_json_value(rendered.units(), Format::Json, ctx)?;
+            let (_, schema) = object_schemas.iter().find(|(key, _)| Some(key.as_str()) == profile)
+                .ok_or_else(|| error("OPENAPI_VALIDATOR", "Pinned OpenAPI validator is unavailable"))?;
+            for failure in schema.validate(&native, ctx)? {
+                let suffix = failure.instance_path.to_utf8().unwrap_or_default();
+                let message = failure.message.to_utf8().unwrap_or_else(|_| "Invalid OpenAPI object".into());
+                diagnostics.push(diagnostic(
+                    "OPENAPI_OBJECT_SCHEMA",
+                    &format!("/root{suffix}"),
+                    &message,
+                    Severity::Error,
                 ));
             }
+            diagnostics.extend(inspect_embedded_schemas(&native, profile.unwrap(), meta_schemas, ctx)?);
+            diagnostics.push(warning(
+                "OPENAPI_VALIDATION_LIMIT",
+                "/root",
+                "Pinned official-schema checks do not prove reference resolution, URI formats, security execution, parameter serialization or all normative prose rules; known 3.1/3.2 embedded dialect keyword syntax is checked, while instances, unknown dialects and referenced resource contexts remain incomplete; legacy schemas check their declared Schema Object subset; extension content remains source-owned",
+            ));
         }
     }
     if tree.has_representation_extras() {
