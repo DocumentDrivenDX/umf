@@ -12,6 +12,12 @@ test('complete model expands Keys, indexes and foreign keys into every paired sl
    // Text grammar/collation qualification remains report-only: strict projection blocks with an explicit residual instead of emitting DDL.
    expect(result.status).toBe('blocked');expect(result.candidate).toBeUndefined();
    expect(result.residuals.some(row=>String(row.reason).includes('grammar')&&String(row.reason).includes('collation'))).toBe(true);
+   // Under the report policy the same model still emits full native DDL, so the structural assertions hold there.
+   const reported=projectBit128Model(binding,logical,'report');
+   expect(reported.status).toBe('reported');
+   expect(reported.candidate!.text).toContain('FOREIGN KEY');expect(reported.candidate!.text).toContain('parent_lookup');
+   expect(recoverBit128ModelProjection(reported,reported.candidate!.text)).toEqual({logical,binding});
+   expect(()=>recoverBit128ModelProjection(reported,reported.candidate!.text+' ')).toThrow();
   }else{
    expect(result.status).toBe('projected');
    expect(result.candidate!.text).toContain('FOREIGN KEY');expect(result.candidate!.text).toContain('parent_lookup');

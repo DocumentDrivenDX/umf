@@ -6,12 +6,15 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
-- Bit128 native projections (`CONTRACT-076`): strict carrier-schema and model proposals now refuse with the coded
-  `BIT128_PROJECTION` error when an unknown element qualifier (`UNKNOWN_KEY_QUALIFIER`, `UNKNOWN_FACET`,
-  `UNKNOWN_FACET_UNIT`) is attached to the field being projected, instead of warning while still emitting native
-  output; qualifiers elsewhere in the document remain retained diagnostics. Text-grammar UUID targets stay
-  report-only, so strict projection blocks them with the explicit grammar/collation residual. The covering tests
-  `tests/uuid-native-projection.test.ts` and `tests/uuid-model.test.ts` pass and leave the quarantine list.
+- Bit128 carrier-schema projections (`CONTRACT-076`): proposals now refuse with the coded
+  `BIT128_PROJECTION` error under either loss policy when an unknown element qualifier
+  (`UNKNOWN_KEY_QUALIFIER`, `UNKNOWN_FACET`, `UNKNOWN_FACET_UNIT`) is attached to the field being
+  projected, instead of warning while still emitting native output; qualifiers elsewhere in the
+  document remain retained diagnostics. Model projections are unchanged: they keep raising
+  `BIT128_MODEL_SOURCE` for unknown facets, and text-grammar UUID targets stay report-only, so
+  strict model projection blocks them with the explicit grammar/collation residual. The covering
+  tests `tests/uuid-native-projection.test.ts` and `tests/uuid-model.test.ts` pass and leave the
+  quarantine list.
 
 - The `validateDocument` admission boundary now performs ancestor-cycle detection while encoding
   the request wire in both the Node and WASM bindings, and the ancestor check runs before the
