@@ -13,6 +13,12 @@ use umf_core::serialization::Format;
 use umf_core::{Context, Utf16, Value};
 
 const MAX_REFERENCE_REQUEST_BYTES: usize = 32 * 1024 * 1024;
+// Whole-input transport cap for the metamodel CLI stdin and --input sources.
+const MAX_METAMODEL_TRANSPORT_BYTES: usize = 32 * 1024 * 1024;
+// `umf core` admits a batch of request lines in one stream, so its cap applies
+// per request line rather than to the whole stream. The line terminator does
+// not count toward the cap.
+const MAX_CORE_REQUEST_LINE_BYTES: usize = 256 * 1024 * 1024;
 const MAX_ICEBERG_REQUEST_BYTES: usize = 32 * 1024 * 1024;
 #[cfg(feature = "embedded-adapters")]
 const MAX_ARROW_SCHEMA_REQUEST_BYTES: usize = 32 * 1024 * 1024;
@@ -104,24 +110,15 @@ fn main() {
             );
             return;
         }
-        let input = match read_stdin()
-            .and_then(|bytes| String::from_utf8(bytes).map_err(|error| error.to_string()))
-        {
-            Ok(input) => input,
-            Err(error) => {
-                println!(
-                    "{}",
-                    umf_core_wire::error_envelope(umf_core::EngineError::new(
-                        "SOURCE_ENCODING",
-                        Utf16::default(),
-                        error
-                    ))
-                );
-                return;
-            }
-        };
-        for line in input.lines().filter(|line| !line.is_empty()) {
-            println!("{}", core_run(line, profile, baseline_callback));
+        if let Err(error) = stream_core_requests(profile, baseline_callback) {
+            println!(
+                "{}",
+                umf_core_wire::error_envelope(umf_core::EngineError::new(
+                    "RESOURCE_LIMIT",
+                    Utf16::default(),
+                    error
+                ))
+            );
         }
         return;
     }
@@ -816,14 +813,20 @@ fn run(args: Vec<String>) -> Result<(), String> {
     match operation {
         "parse" => {
             let source_units = if flags.contains_key("stdin-wire") {
-                let wire = String::from_utf8(read_stdin()?)
-                    .map_err(|_| "wire input is not valid UTF-8".to_owned())?;
+                let wire = String::from_utf8(read_limited(
+                    io::stdin(),
+                    MAX_METAMODEL_TRANSPORT_BYTES,
+                )?)
+                .map_err(|_| "wire input is not valid UTF-8".to_owned())?;
                 match umf_core_wire::decode(&wire, &mut ctx).map_err(|e| e.to_string())? {
                     Value::String(source) => source.into_units(),
                     _ => return Err("parse wire input must be a UTF-16 string".into()),
                 }
             } else if let Some(path) = flags.get("input") {
-                let bytes = fs::read(path).map_err(|e| e.to_string())?;
+                let bytes = read_limited(
+                    fs::File::open(path).map_err(|e| e.to_string())?,
+                    MAX_METAMODEL_TRANSPORT_BYTES,
+                )?;
                 String::from_utf8(bytes)
                     .map_err(|_| "source is not valid UTF-8".to_owned())?
                     .encode_utf16()
@@ -840,7 +843,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
             );
         }
         "compile" => {
-            let wire = read_stdin()?;
+            let wire = read_limited(io::stdin(), MAX_METAMODEL_TRANSPORT_BYTES)?;
             let wire =
                 String::from_utf8(wire).map_err(|_| "wire input is not valid UTF-8".to_owned())?;
             let model = umf_core_wire::decode(&wire, &mut ctx).map_err(|e| e.to_string())?;
@@ -853,7 +856,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
             );
         }
         "shape" => {
-            let wire = read_stdin()?;
+            let wire = read_limited(io::stdin(), MAX_METAMODEL_TRANSPORT_BYTES)?;
             let wire =
                 String::from_utf8(wire).map_err(|_| "wire input is not valid UTF-8".to_owned())?;
             let request = decode_transport(&wire, &mut ctx).map_err(|e| e.to_string())?;
@@ -894,7 +897,10 @@ fn run(args: Vec<String>) -> Result<(), String> {
                 .get("compiler-sha256")
                 .ok_or("--compiler-sha256 is required")?
                 .clone();
-            let bytes = fs::read(path).map_err(|e| e.to_string())?;
+            let bytes = read_limited(
+                fs::File::open(path).map_err(|e| e.to_string())?,
+                MAX_METAMODEL_TRANSPORT_BYTES,
+            )?;
             let source =
                 String::from_utf8(bytes).map_err(|_| "source is not valid UTF-8".to_owned())?;
             let model_sha256 = sha256(source.as_bytes());
@@ -3353,13 +3359,76 @@ fn parse_flags(args: &[String]) -> Result<std::collections::BTreeMap<String, Str
     }
     Ok(out)
 }
-fn read_stdin() -> Result<Vec<u8>, String> {
-    let mut bytes = Vec::new();
-    io::stdin()
-        .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
-    Ok(bytes)
+/// Batched core requests share one stream, so the transport cap applies per
+/// request line instead of to the total stream size. Each line is read, answered,
+/// and released before the next line is read, so the process never buffers more
+/// than one request line no matter how large the total stream is. The trailing
+/// newline (or CRLF) is transport framing and does not count toward the cap. An
+/// oversized line receives its own coded refusal and the remainder of that line
+/// is discarded, so later responses stay aligned with their request lines.
+fn stream_core_requests(
+    profile: umf_core::ResourceProfile,
+    baseline_callback: bool,
+) -> Result<(), String> {
+    let mut reader = io::stdin().lock();
+    let mut line: Vec<u8> = Vec::new();
+    loop {
+        line.clear();
+        // Bound the read at the cap plus two bytes: an oversized line is detected
+        // after at most cap + 2 buffered bytes, while a full-cap line that ends
+        // with its newline still fits.
+        let read = (&mut reader)
+            .take(MAX_CORE_REQUEST_LINE_BYTES as u64 + 2)
+            .read_until(b'\n', &mut line)
+            .map_err(|error| error.to_string())?;
+        let mut content = line.as_slice();
+        if content.last() == Some(&b'\n') {
+            content = &content[..content.len() - 1];
+        }
+        if content.last() == Some(&b'\r') {
+            content = &content[..content.len() - 1];
+        }
+        if content.len() > MAX_CORE_REQUEST_LINE_BYTES {
+            println!(
+                "{}",
+                umf_core_wire::error_envelope(umf_core::EngineError::new(
+                    "RESOURCE_LIMIT",
+                    Utf16::default(),
+                    format!(
+                        "request line exceeds the {MAX_CORE_REQUEST_LINE_BYTES}-byte transport limit"
+                    ),
+                ))
+            );
+            // When the read stopped on the cap instead of the newline, drop the
+            // rest of this logical line without buffering it so the next read
+            // starts at a fresh request line.
+            if line.last() != Some(&b'\n') {
+                reader
+                    .skip_until(b'\n')
+                    .map_err(|error| error.to_string())?;
+            }
+            continue;
+        }
+        if !content.is_empty() {
+            match std::str::from_utf8(content) {
+                Ok(text) => println!("{}", core_run(text, profile, baseline_callback)),
+                Err(error) => println!(
+                    "{}",
+                    umf_core_wire::error_envelope(umf_core::EngineError::new(
+                        "SOURCE_ENCODING",
+                        Utf16::default(),
+                        error.to_string(),
+                    ))
+                ),
+            }
+        }
+        if read == 0 {
+            break;
+        }
+    }
+    Ok(())
 }
+
 fn read_reference_request() -> Result<Vec<u8>, String> {
     read_limited(io::stdin(), MAX_REFERENCE_REQUEST_BYTES)
 }

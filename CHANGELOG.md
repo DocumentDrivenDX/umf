@@ -29,6 +29,16 @@ Earlier detail is in git history and on the GitHub Releases page.
   `TABLE_MIGRATION_REPLAN_REQUIRED` (`migration-replan-required` from `umf-access`), and an installed
   history holding one no longer verifies.
 
+- The Python `validate_document` binding classifies host graphs that revisit an ancestor list or
+  mapping as `CYCLE`, checked before the nesting-depth budget as CONTRACT-001 requires.
+  Such inputs previously surfaced as the generic `LIMIT` code.
+
+- The `umf core` and `umf metamodel` CLI read paths now bound their input. `umf core` reads a batch
+  line by line and limits each request line to 256 MiB excluding its newline, with no limit on the
+  stream as a whole; an oversized line receives a coded `RESOURCE_LIMIT` error envelope and the rest
+  of the batch is still answered. `umf metamodel` stdin and `--input` reads are limited to 32 MiB
+  and refuse larger input with a transport-limit message.
+
 - Table migration gates now match SQL clause keywords only outside quoted identifiers and string
   literals. A reviewed NOT NULL relaxation or tightening compiles when a retained column name itself
   reads like a clause (for example `review NOT NULL DEFAULT state`) instead of being refused as an
