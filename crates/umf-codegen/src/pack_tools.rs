@@ -30,6 +30,7 @@ struct Column {
     nullable: bool,
     precision: Option<u32>,
     scale: Option<u32>,
+    length: Option<u32>,
     description: Option<String>,
     domain_type: Option<String>,
 }
@@ -376,6 +377,7 @@ fn table_spec_omissions(source: &Source, diagnostics: &mut Vec<Value>) {
                     "nullable",
                     "precision",
                     "scale",
+                    "length",
                     "description",
                     "domain_type",
                 ],
@@ -383,6 +385,20 @@ fn table_spec_omissions(source: &Source, diagnostics: &mut Vec<Value>) {
                 &format!("/columns/{index}"),
                 diagnostics,
             );
+            if string_member(column, "data_type")
+                .and_then(|value| value.to_utf8().ok())
+                .as_deref()
+                != Some("VARCHAR")
+                && member(column, "length").is_some()
+            {
+                diagnostics.push(diagnostic(
+                    "warning",
+                    "PACK_TOOLS_ATTRIBUTE_NOT_GENERATED",
+                    &source.id,
+                    &format!("/columns/{index}/length"),
+                    "This declared property is preserved in source-companion.json but is not interpreted by the pack-tools v1 relational subset.",
+                ));
+            }
         }
     }
     if let Some(relationships) = member(&source.value, "relationships") {
@@ -566,6 +582,19 @@ fn parse_table(source: &Source, ctx: &mut Context<'_>) -> Result<Table, EngineEr
         let scale = member(raw, "scale")
             .map(|v| number_u32(v, &format!("{path}/scale")))
             .transpose()?;
+        let length = member(raw, "length")
+            .map(|v| {
+                let length = number_u32(v, &format!("{path}/length"))?;
+                if length == 0 {
+                    return Err(err(
+                        "PACK_TOOLS_TABLESPEC",
+                        &format!("{path}/length"),
+                        "Expected a positive integer length",
+                    ));
+                }
+                Ok(length)
+            })
+            .transpose()?;
         if precision.is_some() != scale.is_some() {
             return Err(err(
                 "PACK_TOOLS_TABLESPEC",
@@ -594,6 +623,7 @@ fn parse_table(source: &Source, ctx: &mut Context<'_>) -> Result<Table, EngineEr
             nullable,
             precision,
             scale,
+            length,
             description,
             domain_type,
         });
@@ -705,7 +735,10 @@ fn parse_table(source: &Source, ctx: &mut Context<'_>) -> Result<Table, EngineEr
 
 fn postgres_type(column: &Column) -> Option<String> {
     match column.data_type.as_str() {
-        "VARCHAR" => Some("VARCHAR".into()),
+        "VARCHAR" => Some(match column.length {
+            Some(length) => format!("VARCHAR({length})"),
+            None => "VARCHAR".into(),
+        }),
         "TEXT" => Some("TEXT".into()),
         "CHAR" => None,
         "INTEGER" => Some("INTEGER".into()),
@@ -724,7 +757,13 @@ fn postgres_type(column: &Column) -> Option<String> {
 
 fn sqlalchemy_type(column: &Column) -> Option<(&'static str, String)> {
     match column.data_type.as_str() {
-        "VARCHAR" => Some(("str", "String()".into())),
+        "VARCHAR" => Some((
+            "str",
+            match column.length {
+                Some(length) => format!("String({length})"),
+                None => "String()".into(),
+            },
+        )),
         "TEXT" => Some(("str", "Text()".into())),
         "INTEGER" => Some(("int", "Integer()".into())),
         "DECIMAL" => Some((
@@ -846,6 +885,7 @@ fn same_sql_type(left: &Column, right: &Column) -> bool {
     left.data_type == right.data_type
         && left.precision == right.precision
         && left.scale == right.scale
+        && left.length == right.length
 }
 
 fn orm_fk_target<'a>(
@@ -2030,6 +2070,56 @@ mod tests {
         assert!(all.contains("CREATE TABLE"));
         assert!(!all.contains("class Things(Base)"));
         assert!(all.contains("PACK_TOOLS_CRUD_KEY_REQUIRED"));
+    }
+
+    #[test]
+    fn varchar_length_is_interpreted_as_varchar_and_string_lengths() {
+        let pack = r#"{"id":"mini","version":"1.0.0","schemas":[{"id":"things","reference":"things.json","format":"tablespec"}]}"#;
+        let source = r#"{"version":"1.0","table_name":"things","columns":[{"name":"id","data_type":"INTEGER","nullable":false},{"name":"label","data_type":"VARCHAR","nullable":false,"length":40}],"primary_key":["id"]}"#;
+        let output = generate_pack_tools(
+            &request(
+                pack,
+                vec![("things", "things.json", "json", source)],
+                &["ddl", "orm"],
+            ),
+            &mut Context::ordinary(),
+        )
+        .unwrap();
+        assert_eq!(
+            super::string_member(&output, "status")
+                .unwrap()
+                .to_utf8()
+                .unwrap(),
+            "generated"
+        );
+        let diagnostics =
+            super::array_items(super::member(&output, "diagnostics").unwrap()).unwrap();
+        for diagnostic in diagnostics {
+            let path = super::string_member(diagnostic, "path");
+            if let Some(path) = path {
+                assert!(
+                    !path.to_utf8().unwrap_or_default().ends_with("/length"),
+                    "VARCHAR length must not be reported as not generated"
+                );
+            }
+        }
+        let files = super::array_items(super::member(&output, "files").unwrap()).unwrap();
+        let texts = files
+            .iter()
+            .filter_map(|file| {
+                super::string_member(file, "text").and_then(|value| value.to_utf8().ok())
+            })
+            .collect::<Vec<_>>();
+        let ddl = texts
+            .iter()
+            .find(|text| text.contains("CREATE TABLE"))
+            .unwrap();
+        assert!(ddl.contains("\"label\" VARCHAR(40) NOT NULL"));
+        let orm = texts
+            .iter()
+            .find(|text| text.contains("class Things(Base)"))
+            .unwrap();
+        assert!(orm.contains("String(40)"));
     }
 
     #[test]
