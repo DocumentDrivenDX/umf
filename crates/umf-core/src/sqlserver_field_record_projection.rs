@@ -713,6 +713,16 @@ fn field_project(
             )?;
         }
     }
+    if native == "bit" {
+        push_residual(
+            &mut residuals,
+            format!("{path}/nativeType"),
+            &s("bit"),
+            "SQL Server bit stores any nonzero value as 1; assignment rewrite is not refused",
+            "approximated",
+            ctx,
+        )?;
+    }
     let blocked = fatal || mode == "strict" && !residuals.is_empty();
     let outcome = if residuals
         .iter()
@@ -1317,6 +1327,16 @@ fn record_project(
                         ctx,
                     )?;
                 }
+            }
+            if *native == "bit" {
+                push_residual(
+                    &mut residuals,
+                    format!("{path}/nativeType"),
+                    &s("bit"),
+                    "SQL Server bit stores any nonzero value as 1; assignment rewrite is not refused",
+                    "unknown",
+                    ctx,
+                )?;
             }
         }
     }

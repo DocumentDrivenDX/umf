@@ -998,6 +998,37 @@ pub(super) fn evolve(
                 evolved.insert(field_key(old));
                 continue;
             }
+            // Unconstrained numeric/timestamp columns keep typeMod -1 when only
+            // declared precision changes. Capacity then lives in the domain CHECK.
+            if !typ
+                && get(mapping, "nativeType") != get(fresh_mapping, "nativeType")
+                && !name
+                && !null
+                && eq(
+                    &omit(mapping, &["nativeType", "sourcePath"], ctx)?,
+                    &omit(fresh_mapping, &["nativeType", "sourcePath"], ctx)?,
+                    ctx,
+                )?
+                && native_widen(v(mapping, "nativeType"), v(fresh_mapping, "nativeType"))
+                && logical_type
+                && eq(
+                    &omit(ol, &["facets"], ctx)?,
+                    &omit(nl, &["facets"], ctx)?,
+                    ctx,
+                )?
+            {
+                if !has_review(
+                    options,
+                    "change-column-type",
+                    &path,
+                    Some("pg-cast-v1"),
+                    ctx,
+                )? {
+                    return Err(destructive(format!("Safe type widening for {}.{} requires an exact pg-cast-v1 review marker",txt(table,"name"),txt(old,"name")),path));
+                }
+                evolved.insert(field_key(old));
+                continue;
+            }
             if !eq(
                 &omit(mapping, &["name", "sourcePath"], ctx)?,
                 &omit(fresh_mapping, &["name", "sourcePath"], ctx)?,

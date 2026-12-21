@@ -6,6 +6,20 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Generated PostgreSQL `numeric` columns use unconstrained `numeric`, with a CHECK that the stored
+  value equals its `numeric(p,s)` cast. Inserts that would round at the declared scale are refused
+  (CONTRACT-081). Catalog `typeMod` for those columns is `-1`. `information_schema` reports null
+  `numeric_precision` and `numeric_scale`; declared precision remains in the CHECK. Numeric precision
+  widening keeps the unconstrained column type and replaces the domain CHECK. Generated `timestamp` and `timestamptz` columns with
+  declared precision below 6 use the unconstrained type and a CHECK against `timestamp(p)` or
+  `timestamptz(p)`. Catalog `typeMod` is `-1`. Precision 6 and omitted precision keep microsecond
+  storage; PostgreSQL rounds a finer fraction before CHECK. PostgreSQL `bool` still accepts text
+  tokens such as `'1'` and `'yes'` because the input cast runs before constraints. D1 STRICT INTEGER
+  boolean columns still convert `1.0` and text `'1'`/`'0'` to `0`/`1` before CHECK. SQL Server `bit`
+  projection reports a residual because bit assignment stores any nonzero value as `1`, and a CHECK
+  cannot see the original value. CONTRACT-068 remains the Python carrier rule that only a boolean is
+  a boolean.
+
 - JSON-LD framing (CONTRACT-026) now implements the JSON-LD 1.1 framing algorithm: wildcards, value
   and node patterns, `@default`, `@embed`, `@explicit`, `@requireAll`, `@omitDefault`, `@reverse`,
   `@included`, `@graph` and container maps, blank label pruning and `omitGraph`. Invalid frames and

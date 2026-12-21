@@ -157,6 +157,7 @@ pub(super) fn discover(
             if ["typeSchema", "typeName", "typeMod"]
                 .iter()
                 .any(|k| get(old, k) != get(fresh, k))
+                || get(old_map, "nativeType") != get(new_map, "nativeType")
             {
                 add(
                     &mut out,

@@ -179,6 +179,8 @@ class RowOriginalsProfileTests(unittest.TestCase):
         with patch.object(originals, '_one', return_value=numeric_response):
             self.assertEqual(originals._source_type_sql(object(), numeric_domain),
                              'pg_catalog.numeric(12,-2)')
+            self.assertEqual(originals._source_type_sql(object(), {**numeric_domain, 'typeMod': -1}),
+                             'pg_catalog.numeric')
             too_wide = {**numeric_domain, 'typeMod': numeric_typmod(12, -1001)}
             with self.assertRaisesRegex(CatalogError, 'row-originals-native-domain-unsupported'):
                 originals._source_type_sql(object(), too_wide)

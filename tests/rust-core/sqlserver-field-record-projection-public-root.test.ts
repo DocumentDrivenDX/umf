@@ -7,8 +7,9 @@ import {copyJson} from '../../src/model/json';
 
 test('V4 Field SQL Server projection retains source, recovers from its receipt and refuses strict loss',()=>{
  const fixture=sqlServerFieldCases()[0]!;
- const receipt=projectFieldToSqlServer(fixture.author,fixture.request);
+ const receipt=projectFieldToSqlServer(fixture.author,{...fixture.request,mode:'report'});
  expect(receipt.status).toBe('projected');
+ expect(receipt.mapping.outcome).not.toBe('exact');
  expect(receipt.nativeSql).toContain('CREATE TABLE [sales].[field_0]');
  expect(recoverFieldFromSqlServer(receipt,receipt.nativeSql!)).toEqual(fixture.author.target);
  const refusal=projectFieldToSqlServer(fixture.author,{...fixture.request,columnName:'renamed',mode:'strict'});
@@ -19,8 +20,9 @@ test('V4 Field SQL Server projection retains source, recovers from its receipt a
 
 test('V4 Record SQL Server projection follows authored member order and recovery checks native SQL',()=>{
  const fixture=sqlServerRecordCases()[0]!;
- const receipt=projectRecordToSqlServer(fixture.author,fixture.request);
+ const receipt=projectRecordToSqlServer(fixture.author,{...fixture.request,mode:'report'});
  expect(receipt.status).toBe('projected');
+ expect(receipt.mappings[0]!.outcome).not.toBe('exact');
  expect(receipt.nativeSql).toContain('CREATE TABLE [sales].[Orders] ([id] int NULL, [label] nvarchar(max) NULL, [active] bit NULL)');
  expect(recoverRecordFromSqlServer(receipt,receipt.nativeSql!)).toEqual(fixture.author.target);
  expect(()=>recoverRecordFromSqlServer(receipt,receipt.nativeSql!+' ')).toThrow();

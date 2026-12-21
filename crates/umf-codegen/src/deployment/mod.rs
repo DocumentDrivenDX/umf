@@ -1762,14 +1762,17 @@ fn native_type(value: &Value) -> Result<(String, String, i32), String> {
         "jsonb" => "jsonb",
         _ => return Err("Unknown native type".into()),
     };
+    let declared_precision = number_member(value, "precision");
+    // PostgreSQL assignment to numeric(p,s) or timestamptz(p) with p<6 rounds
+    // before CHECK. Store the unconstrained type and refuse rounding in CHECK.
+    // timestamptz(6) matches native microsecond storage; finer input still rounds.
+    let roundless_instant = matches!(kind.as_str(), "timestamp" | "timestamptz")
+        && declared_precision.is_some_and(|p| p < 6.0);
     let tm = match kind.as_str() {
         "varchar" | "char" => number_member(value, "length").unwrap_or(0.0) as i32 + 4,
-        "numeric" => {
-            ((number_member(value, "precision").unwrap_or(0.0) as i32) << 16)
-                + number_member(value, "scale").unwrap_or(0.0) as i32
-                + 4
-        }
-        "timestamp" | "timestamptz" => number_member(value, "precision").map_or(-1, |p| p as i32),
+        "numeric" => -1,
+        "timestamp" | "timestamptz" if roundless_instant => -1,
+        "timestamp" | "timestamptz" => declared_precision.map_or(-1, |p| p as i32),
         _ => -1,
     };
     let sql = match kind.as_str() {
@@ -1778,13 +1781,10 @@ fn native_type(value: &Value) -> Result<(String, String, i32), String> {
             quote_ident(name),
             number_member(value, "length").unwrap_or(0.0) as usize
         ),
-        "numeric" => format!(
-            "pg_catalog.{}({},{})",
-            quote_ident(name),
-            number_member(value, "precision").unwrap_or(0.0) as usize,
-            number_member(value, "scale").unwrap_or(0.0) as usize
-        ),
-        "timestamp" | "timestamptz" if number_member(value, "precision").is_some() => format!("pg_catalog.{}({})", quote_ident(name), tm),
+        "numeric" => format!("pg_catalog.{}", quote_ident(name)),
+        "timestamp" | "timestamptz" if declared_precision.is_some() && !roundless_instant => {
+            format!("pg_catalog.{}({})", quote_ident(name), tm)
+        }
         _ => format!("pg_catalog.{}", quote_ident(name)),
     };
     Ok((sql, name.to_string(), tm))
@@ -2260,10 +2260,29 @@ fn domain_predicates(
         let element = member(native, "element").unwrap_or(&Value::Null);
         let element_kind = u8ext(element, "kind").unwrap_or_default();
         if element_kind == "numeric" {
-            // The required numeric typmod rejects infinities but still accepts NaN.
+            // Unconstrained numeric accepts NaN and infinities; refuse them here.
             element_checks.push(format!(
-                "pg_catalog.array_position({quoted}, 'NaN'::pg_catalog.numeric) IS NULL"
+                "pg_catalog.array_position({quoted}, 'NaN'::pg_catalog.numeric) IS NULL AND pg_catalog.array_position({quoted}, 'Infinity'::pg_catalog.numeric) IS NULL AND pg_catalog.array_position({quoted}, '-Infinity'::pg_catalog.numeric) IS NULL"
             ));
+            if let (Some(precision), Some(scale)) = (
+                number_member(element, "precision"),
+                number_member(element, "scale"),
+            ) {
+                element_checks.push(format!(
+                    "{quoted} = {quoted}::pg_catalog.numeric({},{})[]",
+                    precision as usize, scale as usize
+                ));
+            }
+        }
+        if matches!(element_kind.as_str(), "timestamp" | "timestamptz") {
+            if let Some(precision) = number_member(element, "precision") {
+                if precision < 6.0 {
+                    element_checks.push(format!(
+                        "{quoted} = {quoted}::pg_catalog.{}({})[]",
+                        element_kind, precision as usize
+                    ));
+                }
+            }
         }
         if let Some((lo, hi)) = temporal_domain_bounds(&element_kind) {
             // Check the extreme non-null values. Empty and all-null arrays
@@ -2337,6 +2356,27 @@ fn domain_predicates(
     }
     if kind == "numeric" {
         out.push(format!("{quoted} NOT IN ('NaN'::pg_catalog.numeric, 'Infinity'::pg_catalog.numeric, '-Infinity'::pg_catalog.numeric)"));
+        let native = member(column, "nativeType").unwrap_or(&Value::Null);
+        if let (Some(precision), Some(scale)) = (
+            number_member(native, "precision"),
+            number_member(native, "scale"),
+        ) {
+            out.push(format!(
+                "{quoted} = {quoted}::pg_catalog.numeric({},{})",
+                precision as usize, scale as usize
+            ));
+        }
+    }
+    if matches!(kind.as_str(), "timestamp" | "timestamptz") {
+        let native = member(column, "nativeType").unwrap_or(&Value::Null);
+        if let Some(precision) = number_member(native, "precision") {
+            if precision < 6.0 {
+                out.push(format!(
+                    "{quoted} = {quoted}::pg_catalog.{}({})",
+                    kind, precision as usize
+                ));
+            }
+        }
     }
     if let Some((lo, hi)) = temporal_domain_bounds(&kind) {
         out.push(format!("{quoted} >= {lo} AND {quoted} <= {hi}"));

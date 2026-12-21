@@ -498,7 +498,10 @@ fn millisecond_timestamp_uses_native_precision_without_silent_default_rounding()
     let result = engine.compile_table_deployment_with_host(&request(&text, true), &mut host, &mut Context::ordinary()).unwrap();
     assert_eq!(member(&result, "status"), Some(&s("compiled")), "{result:?}");
     let bundle = member(&result, "bundle").unwrap();
-    assert!(steps_sql(bundle).join("\n").contains(r#""due_at" pg_catalog."timestamptz"(3)"#));
+    let sql = steps_sql(bundle).join("\n");
+    assert!(sql.contains(r#""due_at" pg_catalog."timestamptz""#));
+    assert!(sql.contains(r#""due_at" = "due_at"::pg_catalog.timestamptz(3)"#));
+    assert!(!sql.contains(r#""due_at" pg_catalog."timestamptz"(3)"#));
     assert_eq!(engine.verify_table_deployment_with_host(bundle, &mut host, &mut Context::ordinary()).unwrap(), *bundle);
 }
 

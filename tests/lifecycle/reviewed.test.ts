@@ -153,16 +153,22 @@ test('type changes require a digest-bound explicit safe PostgreSQL widening conv
  const source=legalSource(),before=deploy(source),widened=structuredClone(source),module=widened.modules[0]!,table=module.extensions['umf.tables'].tables.find(x=>x.id==='timekeepers')!;
  const field=module.elements.find(e=>e.id==='timekeepers__billing_rate')!;field.facets={precision:12,scale:2};
  table.columns.find((c:any)=>c.field.element==='timekeepers__billing_rate')!.nativeType={kind:'numeric',precision:12,scale:2};
- const next=deploy(widened),candidate=discoverTableMigrationChanges(before,next).find(x=>x.kind==='change-column-type')!;
+ const next=deploy(widened),changes=discoverTableMigrationChanges(before,next);
+ const candidate=changes.find(x=>x.kind==='change-column-type')!,check=changes.find(x=>x.kind==='replace-check')!;
  const reviewed=marker(candidate);reviewed.conversion='pg-cast-v1';
- const options={version:'umf.table-migration-options/0.2' as const,backfills:[],concurrentIndexes:[],validations:[],reviewedChanges:[reviewed]};
+ const options={version:'umf.table-migration-options/0.2' as const,backfills:[],concurrentIndexes:[],validations:[],reviewedChanges:[reviewed,marker(check)]};
  expect(compileTableMigration({id:'type-unreviewed',predecessor:{id:'old',digest:'a'.repeat(64)},previous:before,next}).status).toBe('blocked');
  const result=compileTableMigration({id:'type-reviewed',predecessor:{id:'old',digest:'a'.repeat(64)},previous:before,next,options});
- expect(result.status).toBe('compiled');if(result.status==='compiled')expect(result.plan.steps.some(s=>s.sql.includes('ALTER COLUMN "billing_rate" TYPE pg_catalog."numeric"(12,2) USING "billing_rate"::pg_catalog."numeric"(12,2)'))).toBe(true);
+ expect(result.status).toBe('compiled');if(result.status==='compiled'){
+  const sql=result.plan.steps.map(s=>s.sql).join('\n');
+  expect(sql).toContain('numeric(12,2)');
+  expect(sql.includes('ALTER COLUMN "billing_rate" TYPE')).toBe(false);
+ }
  const unsafe=structuredClone(widened);unsafe.modules[0]!.extensions['umf.tables'].tables.find((x:any)=>x.id==='timekeepers')!.columns.find((c:any)=>c.field.element==='timekeepers__billing_rate')!.nativeType={kind:'numeric',precision:5,scale:2};unsafe.modules[0]!.elements.find((e:any)=>e.id==='timekeepers__billing_rate')!.facets={precision:5,scale:2};
- const unsafeBundle=deploy(unsafe),unsafeCandidate=discoverTableMigrationChanges(before,unsafeBundle).find(x=>x.kind==='change-column-type')!;
+ const unsafeBundle=deploy(unsafe),unsafeChanges=discoverTableMigrationChanges(before,unsafeBundle);
+ const unsafeCandidate=unsafeChanges.find(x=>x.kind==='change-column-type')!,unsafeCheck=unsafeChanges.find(x=>x.kind==='replace-check')!;
  const unsafeMarker=marker(unsafeCandidate);unsafeMarker.conversion='pg-cast-v1';
- const unsafeOptions={...options,reviewedChanges:[unsafeMarker]};
+ const unsafeOptions={...options,reviewedChanges:[unsafeMarker,marker(unsafeCheck)]};
  const narrowing=compileTableMigration({id:'type-narrowing',predecessor:{id:'old',digest:'a'.repeat(64)},previous:before,next:unsafeBundle,options:unsafeOptions});
  expect(narrowing.status).toBe('blocked');if(narrowing.status==='blocked')expect(narrowing.diagnostics[0]!.code).toBe('TABLE_MIGRATION_UNSUPPORTED');
  for(const [label,mutate] of [
@@ -171,9 +177,10 @@ test('type changes require a digest-bound explicit safe PostgreSQL widening conv
  ] as const){
   const hidden=structuredClone(widened),hiddenColumn=hidden.modules[0]!.extensions['umf.tables'].tables.find((item:any)=>item.id==='timekeepers')!.columns.find((column:any)=>column.field.element==='timekeepers__billing_rate');
   mutate(hiddenColumn);
-  const hiddenBundle=deploy(hidden),hiddenCandidate=discoverTableMigrationChanges(before,hiddenBundle).find(item=>item.kind==='change-column-type')!;
+  const hiddenBundle=deploy(hidden),hiddenChanges=discoverTableMigrationChanges(before,hiddenBundle);
+  const hiddenCandidate=hiddenChanges.find(item=>item.kind==='change-column-type')!;
   const hiddenMarker=marker(hiddenCandidate);hiddenMarker.conversion='pg-cast-v1';
-  const hiddenResult=compileTableMigration({id:'type-plus-'+label,predecessor:{id:'old',digest:'a'.repeat(64)},previous:before,next:hiddenBundle,options:{...options,reviewedChanges:[hiddenMarker]}});
+  const hiddenResult=compileTableMigration({id:'type-plus-'+label,predecessor:{id:'old',digest:'a'.repeat(64)},previous:before,next:hiddenBundle,options:{...options,reviewedChanges:[hiddenMarker,...hiddenChanges.filter(item=>item.kind!=='change-column-type').map(marker)]}});
   expect(hiddenResult.status).toBe('blocked');if(hiddenResult.status==='blocked')expect(hiddenResult.diagnostics[0]!.code).toBe('TABLE_MIGRATION_UNSUPPORTED');
  }
 });

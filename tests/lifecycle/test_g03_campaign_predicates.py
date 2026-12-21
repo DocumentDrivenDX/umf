@@ -385,7 +385,7 @@ class CampaignPredicateTests(unittest.TestCase):
         step = report["steps"][0]
         step["variant"] = "decimal"
         rows = [["decimal-1", expected["roleNames"][3], {"$type":"decimal","value":"2.25"}, "42", "901", "(0,1)"]]
-        native_type = {"oid":1700,"typeName":"numeric","formatted":"numeric(8,2)"}
+        native_type = {"oid":1700,"typeName":"numeric","formatted":"numeric"}
         step["before"].update(rows=copy.deepcopy(rows),columnNativeType=native_type)
         step["after"].update(rows=copy.deepcopy(rows),columnNativeType=native_type)
         step["nativeDomainFutureWritesAsPerson"] = {"omitted":{"$type":"decimal","value":"1.00"}}

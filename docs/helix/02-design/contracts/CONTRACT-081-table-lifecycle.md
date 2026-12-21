@@ -208,6 +208,14 @@ Native numeric/date/instant arrays also exclude nonfinite or out-of-profile valu
 the native default of six digits. Stored literals that would round at the declared
 precision are refused. Unix milliseconds require an explicit conversion to the
 instant domain; no bigint timestamp variant is inferred.
+PostgreSQL assignment to `numeric(p,s)` or to `timestamp(p)` / `timestamptz(p)`
+with `p` below 6 rounds before CHECK, so generated columns use unconstrained
+`numeric`, `timestamp` or `timestamptz` and a CHECK that the stored value equals
+the declared cast. Catalog `typeMod` for those columns is `-1`. Declared
+timestamp precision 6 matches native microsecond storage; finer input still
+rounds before CHECK. PostgreSQL `bool` input accepts text tokens such as `'1'`
+and `'yes'` before constraints run; the generated schema cannot refuse those
+carriers.
 A `jsonb` default is a core `{json:...}` literal rendered as `'...'::jsonb`.
 Typed expressions cannot compare `json` values; `isNull` remains available.
 
@@ -1423,7 +1431,7 @@ the binding only to trusted code. The target has no batch identity and no delega
 
 | Part | Supported |
 | --- | --- |
-| Fields | Required string (`TEXT`), Boolean (`INTEGER` 0/1), Decimal(8,2) (`INTEGER` cents, range checked) |
+| Fields | Required string (`TEXT`), Boolean (`INTEGER` 0/1), Decimal(8,2) (`INTEGER` cents, range checked). SQLite STRICT converts boolean `1.0` and text `'1'`/`'0'` to integers before CHECK, so those carriers are stored as `0`/`1`. |
 | Keys | One primary Key of one string Field |
 | Policy | `native-rls` with one owner Field for every person operation, batch select only |
 | Relationships | Required forward foreign key, `restrict` on delete; a join needs the same owner on both sides |
