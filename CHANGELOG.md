@@ -6,6 +6,14 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- RDF to JSON-LD conversion (CONTRACT-026) now follows the standard serialization rules: duplicate
+  statements collapse, `rdf:nil` and well-formed collections become lists (shared or cross-graph cells
+  stay nodes, and JSON-LD 1.0 keeps nested list cells), named graphs merge with their node, shared
+  compound literals are not inlined, and `useNativeTypes` keeps every digit of integer and double
+  lexical forms. Extra compound-literal properties are a reported or rejected loss. Blocked reports use
+  `JSONLD_FROM_RDF_BLOCKED`, with the specific cause in the message. Its test leaves
+  `scripts/known-failures.txt`.
+
 - TableSpec import preserves nested opaque source content within a bounded evaluator depth for the
   pinned tagged-tree schema. The ordinary document admission limit still applies (CONTRACT-001).
   Sources beyond the evaluator or document limit return a coded `LIMIT` during import. Boundary

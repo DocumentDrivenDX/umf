@@ -10,8 +10,6 @@
 tests/jsonld/flatten.test.ts
 # US-026-AC10/11: complete pinned frame corpus, archives and n: UmfError: This framing subset requires an inline object @context
 tests/jsonld/framing.test.ts
-# US-026-AC12: Rust fromRDF public reports and exports differ from the frozen corpus (diagnostic wording, compact text, authored native literals).
-tests/jsonld/from-rdf.test.ts
 # G11 binds changed CHECK subjects and orders their removal/ad: {"status":"blocked","diagnostics":[{"code":"TABLE_MIGRATION_OPTIONS","path":"/next/source","message":"G11 replacement changes unselected source meanin
 tests/lifecycle/g11-field-replacement.test.ts
 # US-015-AC6 qualified DDD tables/indexes: every assertion passes and the file fits UMF_TEST_TIMEOUT_MS=120000
