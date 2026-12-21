@@ -31,7 +31,8 @@ crates.io. Original manifests and license files are retained.
   on a reverse property only with an index container.
 - `json-ld-expansion` 0.21.4 expands keys ahead of an object's local context
   only when a previous context exists, records an `@id` that expands to null,
-  and reports lists of lists in JSON-LD 1.0 mode.
+  and reports lists of lists in JSON-LD 1.0 mode
+  (only when a list really holds a list).
 - `json-ld-compaction` 0.21.4 picks the shortest compact IRI (then the
   lexically least), expands a custom index's compact prefix before choosing
   the container key, and honours `compactArrays: false` in index containers.

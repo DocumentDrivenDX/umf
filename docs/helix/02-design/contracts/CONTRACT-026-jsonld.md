@@ -24,8 +24,8 @@ ddx:
 ## Purpose and Scope
 
 umf.jsonld preserves source documents and supplied contexts independently of semantic processing.
-Expansion, flattening, compaction, framing and RDF-to-JSON-LD projection use jsonld.js 9.0.0 with
-the pinned UMF processing patch and no network fallback. HTTP/HTML loading, JSON-LD-to-RDF
+Expansion, flattening, compaction and RDF conversion use the pinned Rust processor crates, and framing
+uses the UMF framing algorithm over them, with no network fallback. HTTP/HTML loading, JSON-LD-to-RDF
 conversion, remaining compatibility gaps and ontology reasoning remain required work.
 
 ## Normative Surface
@@ -247,36 +247,23 @@ are omitted unless explicitly supplied, allowing the processor's mode/context de
 Framing can select a subset, merge named graphs, suppress properties, introduce defaults and
 change embedding. A candidate is a view with retained source, never a lossless replacement or an
 RDF equivalence proof. report policy permits this disclosed transformation; reject policy blocks
-processor warning events, not the intended selection inherent in the requested frame. The source
-is validated by expansion, then the native frame API interprets the original source to preserve
-base/context semantics. It never re-expands an already-expanded input. Only explicitly supplied
-resource documents may be loaded for source or frame. Errors produce no partial candidate.
-Exercise all 92 official framing cases and independently authored cases in Bun and Chromium.
-Authority: [JSON-LD framing](https://www.w3.org/TR/json-ld11-framing/).
+warning events, not the intended selection inherent in the requested frame. Warning events cover
+processor warnings, frame or source keys that expand to nothing and discarded free-floating nodes.
+The source is expanded once from its original text, preserving base/context semantics. Only
+explicitly supplied resource documents may be loaded for source or frame. Errors produce no partial
+candidate. The candidate replaces the root and keeps the original source archive.
+Authority: [JSON-LD 1.1 framing](https://www.w3.org/TR/json-ld11-framing/).
 
+Untrusted input is bounded: recursion depth by the depth limit, embeds and visited values by the
+value and step limits. Exceeding a bound fails the call with `RESOURCE_LIMIT` or `LIMIT`.
 
-US-026-AC10 adds framing proposals, full report schema and a separately pinned official framing
-corpus (w3c/json-ld-framing commit 3bf782ba9a40dd1b143435abe386d38df64f2b47, 271 resources/92 cases).
-Eighty-eight candidates match strict expected JSON, all three negatives block, and positive t0010
-also blocks because the source uses literal dcterms:creator without defining that prefix while
-its frame assigns the prefix a different IRI meaning. The retained source is authoritative; this
-legacy corpus disagreement remains explicit. PyLD accepts 87 official sources and rejects five,
-including t0010 and positive t0069; every comparable candidate agrees with its output.
-
-Twelve authored cases yield ten candidates/two blocks, 20 exports and two edited exports. They
-exercise exact numeric frame matching/defaults, source precision, explicit selection, default versus
-merged graphs, cycles as references, requireAll, explicit remote contexts, missing resources,
-loss rejection, ordered lists and opaque JSON. PyLD matches nine authored candidates and the edit;
-it ignores frameDefault in the authored graph case and accepts the source warning UMF rejects.
-Chromium repeats 104 cases: 98 candidates/six blocks, 208 unchanged source recoveries, 196 candidate
-exports and two edits, no external requests and Node globals absent. Evidence is under
-fixtures/jsonld/framing; native/jsonld/README.md records reproduction.
-
-The pinned jsonld.js patch honors frameDefault; frame.js uses exact value equality for numeric
-pattern matching. Fresh installation covers six patched files. Framing is a selected view, not an
-assertion of lossless semantic round trip: sources, frame and resource bundles remain archived and
-reports disclose selection, defaults, embedding and graph merging. HTTP/HTML retrieval, RDF
-projection, the documented legacy disagreements and the wider extension/consumer goal remain open.
+The pinned official framing corpus (w3c/json-ld-framing commit
+3bf782ba9a40dd1b143435abe386d38df64f2b47, 92 cases) yields 86 expected candidates and six blocks:
+the three negative cases, t0010 (the source uses literal dcterms:creator while its frame defines the
+dcterms prefix), and tg005/tg008, which spell @omitDefault as the string "true". The 26 authored
+cases yield 13 candidates and 13 blocks. tests/jsonld/framing.test.ts compares diagnostics by code,
+path and severity, and outputs by exact JSON equality. Browser execution of this implementation is
+not covered by that test.
 
 
 ## Framing flag validation (US-026-AC11)
@@ -288,25 +275,6 @@ legacy 1.0 only. Nonstandard @link is rejected in supplied frames as well as API
 aliases are resolved by expansion before validation. @value and @default contain data, so recursive
 frame validation MUST NOT interpret keyword-looking object members inside them as frame flags.
 Blocked reports retain the complete original frame and source and contain no candidate.
-
-
-US-026-AC11 supersedes the framing counts above. Framing now validates flags and identifier/type
-patterns before subject matching, including nested and aliased frames on empty input. Expansion
-checks raw flag types before nulls can disappear; preflight checks expanded cardinality and mode
-rules before building the node map. Nonstandard @link and 1.1 @first/@last are rejected. Data inside
-@default and @value is not interpreted as framing instructions.
-
-The official corpus now yields 86 exact expected candidates and six blocks. In addition to the
-three negative cases and the known t0010 collision, positive tg005/tg008 contain @omitDefault:
-"true" strings where the syntax requires booleans. These are explicit compatibility discrepancies;
-UMF does not silently coerce them. PyLD accepts those two cases, rejects t0069 and otherwise agrees
-with comparable candidate outputs. The authored set grows to 26 cases: 13 candidates/13 blocks,
-26 exports plus two edited exports. Eleven new invalid frames are accepted by PyLD but rejected
-by UMF. Controls retain legacy 1.0 behavior and keyword-looking JSON literal/default data. PyLD
-rejects the @json value-pattern control and still ignores frameDefault; these disagreements remain
-recorded. Blocked reports retain exact source and NativeJson frame and expose no partial candidate.
-Current Chromium baseline: 118 cases, 99 candidates/19 blocks, 236 source recoveries, 198 candidate
-exports and two edits; no external requests, Node globals absent. See fixtures/jsonld/framing.
 
 The boolean requirement follows the [frame object syntax](https://www.w3.org/TR/json-ld11/#frame-objects).
 This check applies after keyword aliases are resolved, so aliasing cannot bypass validation.

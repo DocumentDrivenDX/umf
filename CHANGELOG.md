@@ -6,6 +6,15 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- JSON-LD framing (CONTRACT-026) now implements the JSON-LD 1.1 framing algorithm: wildcards, value
+  and node patterns, `@default`, `@embed`, `@explicit`, `@requireAll`, `@omitDefault`, `@reverse`,
+  `@included`, `@graph` and container maps, blank label pruning and `omitGraph`. Invalid frames and
+  missing contexts return blocked reports with `JSONLD_FRAMING_BLOCKED`. Dropped frame or source
+  content is reported as `JSONLD_EVENT`, blank node labels are reissued as the algorithm requires, framed candidates keep the original source archive, and deep
+  or exponential embedding stops at a resource limit. In JSON-LD 1.0 mode an ordinary array under an
+  `@list` container is no longer rejected as a list of lists. `tests/jsonld/framing.test.ts` leaves
+  `scripts/known-failures.txt`.
+
 - Bit128 codecs and dataset validation reuse their compiled schema engine and registry per thread
   for ordinary calls without live controls, charging the same construction work on cache hits. Calls with custom
   limits or live controls construct resources on each call. `tests/uuid-file-model.test.ts` leaves

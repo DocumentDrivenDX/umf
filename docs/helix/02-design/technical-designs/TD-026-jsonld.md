@@ -115,35 +115,13 @@ The full corpus has one unresolved prefix expectation (tp001); do not change beh
 that case while breaking t0038. Record this as an open compatibility discrepancy.
 
 
-AC10 reuses source inspection, resource loading, loss policy and exact-number output reconstruction.
-After source validation, call the pinned frame API on original NativeJson input, avoiding relative
-IRI changes caused by re-expansion. Deduplicate repeated source-validation warnings only for this
-operation. Store all selected options and frame in the report. Support frameDefault explicitly:
-the processor must select the default graph when requested instead of always merging graphs.
-Use the separately pinned w3c/json-ld-framing corpus, retaining its license and resource hashes.
-
-
-The native framing implementation ignored frameDefault; patch jsonld.js to suppress merged-graph
-framing when that option is true. Patch frame.js value-pattern matching to use the shared exact
-comparison instead of wrapper identity, retaining false/zero patterns via own-property lookup.
-The public embed option accepts standard booleans and normalizes them in the report. Legacy
-@first/@last remain subject to native mode validation; cyclic @link is not a public
-embed option. Framed output is copied back to NativeJson; no linked runtime object escapes.
-The blocked legacy t0010 source/frame IRI collision is retained as an explicit compatibility gap.
-
-
-AC11 adds a preflight over expanded frames at frameMergedOrDefault, before node-map construction
-or matching. Validate flag cardinality, boolean types and mode-dependent embed values, including
-nested frames. Skip @value/@default payloads and identity/type/language patterns during recursion.
-This fixes the processor's match-dependent legacy-embed checks and permissive truthiness flags.
-
-
-AC11 also validates raw framing flag values in expand.js after keyword alias resolution and before
-null expansion. Recursive preflight invokes existing identifier/type checks for each frame object,
-so unmatched nested blank identifiers cannot bypass validation. Expanded @default/@value data is
-excluded. Official tg005/tg008 use string booleans and are now recorded as compatibility blocks;
-no native truthiness rule is silently substituted for the boolean syntax requirement.
-
+AC10/AC11 framing is implemented in umf-core (`jsonld_source/framing.rs`), following the
+[W3C framing algorithm](https://www.w3.org/TR/json-ld11-framing/). The pinned Rust processor expands
+the source and compacts the framed result. The module supplies frame expansion, node map generation,
+matching and embedding, blank label pruning, null restoration and `omitGraph`. Embeds are placeholders
+into an arena, so legacy `@last` can turn an earlier embed back into a reference. Recursion depth is
+bounded by the caller's depth limit; embeds and visited values are capped by its value and step limits.
+Flags and identifier/type patterns are validated before matching. `@value` and `@default` are data.
 
 AC12 uses the existing RDF adapter for validation and N-Quads serialization, preserving the source
 copy in the report. A temporary input envelope omits only empty graph inventory, which is restored
