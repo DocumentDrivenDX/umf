@@ -1618,10 +1618,8 @@ fn references_into_non_schema_positions_stay_outside_the_qualified_profile() {
 
 #[test]
 fn duplicate_resource_identities_stay_explicitly_incomplete() {
-    // BLOCKER regression: CONTRACT-002 states duplicate resource identities
-    // prevent complete interpreted validation, and Ajv 8.20.0 refuses the
-    // shape ("resolves to more than one schema") while the native compiler
-    // silently picks one. Both variants must surface the collision explicitly.
+    // Ajv refuses the duplicate nested ID while the native compiler can
+    // silently pick one. Nested identity qualification must remain incomplete.
     let shared = payload(
         r##"{"$ref":"https://e.test/a","$defs":{"x":{"$id":"https://e.test/a","type":"string"},"y":{"$id":"https://e.test/a","type":"number"}}}"##,
     );
@@ -1636,14 +1634,14 @@ fn duplicate_resource_identities_stay_explicitly_incomplete() {
             .iter()
             .map(|d| d.code.to_utf8().unwrap())
             .collect::<Vec<_>>(),
-        ["JSON_SCHEMA_RESOURCE_COLLISION"]
+        ["JSON_SCHEMA_VALIDATOR_LIMIT"]
     );
-    assert_eq!(diagnostics[0].severity, umf_core::Severity::Error);
+    assert_eq!(diagnostics[0].severity, umf_core::Severity::Warning);
 
     let mut clash = payload(r#"{"$id":"https://example.test/root","type":"string"}"#);
     clash.resources.push((
         Utf16::from("https://example.test/packaged"),
-        tree(r#"{"$id":"https://example.test/root","type":"integer"}"#),
+        tree(r##"{"$id":"https://example.test/root#","type":"integer"}"##),
     ));
     let diagnostics = json_schema_inspect::inspect_payload(
         &clash,
@@ -1717,13 +1715,19 @@ fn non_productive_reference_cycles_stay_outside_the_qualified_profile() {
 }
 
 #[test]
-fn reference_to_an_embedded_resource_is_qualified() {
-    let source = r#"{"$ref":"https://e.test/x","$defs":{"x":{"$id":"https://e.test/x","type":"string"}}}"#;
+fn reference_to_an_embedded_resource_compiles_with_an_identity_warning() {
+    let source =
+        r#"{"$ref":"https://e.test/x","$defs":{"x":{"$id":"https://e.test/x","type":"string"}}}"#;
     let diagnostics = json_schema_inspect::inspect_payload(
         &payload(source),
         &Utf16::from("/schema"),
         &mut Context::ordinary(),
     )
     .unwrap();
-    assert!(diagnostics.is_empty(), "{diagnostics:#?}");
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:#?}");
+    assert_eq!(
+        diagnostics[0].code,
+        Utf16::from("JSON_SCHEMA_VALIDATOR_LIMIT")
+    );
+    assert_eq!(diagnostics[0].severity, umf_core::Severity::Warning);
 }

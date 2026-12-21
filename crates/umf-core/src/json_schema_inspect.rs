@@ -355,16 +355,20 @@ fn inspect_payload_profile(
     // reference cycle must descend into the instance so evaluation
     // terminates. These are concrete limitations, so they also apply to the
     // separately trusted edit path.
-    let trees: Vec<(&Utf16, &NativeJsonTree)> =
-        std::iter::once((&payload.base_uri, &payload.root))
-            .chain(payload.resources.iter().map(|(uri, tree)| (uri, tree)))
-            .collect();
+    let trees: Vec<(&Utf16, &NativeJsonTree)> = std::iter::once((&payload.base_uri, &payload.root))
+        .chain(payload.resources.iter().map(|(uri, tree)| (uri, tree)))
+        .collect();
     let mut walk = QualificationWalk::default();
     for (index, (_, tree)) in trees.iter().enumerate() {
         ctx.charge_work(1, Utf16::default())?;
         walk.resource(index, tree, ctx)?;
     }
-    if resource_collision(&trees, &walk, extension_path, &mut diagnostics) {
+    let root_identities_known =
+        inspect_root_identities(&trees, extension_path, ctx, &mut diagnostics)?;
+    if diagnostics
+        .iter()
+        .any(|item| item.severity == Severity::Error)
+    {
         return Ok(diagnostics);
     }
 
@@ -374,6 +378,15 @@ fn inspect_payload_profile(
     match compile_payload(payload, ctx) {
         Ok(compiled) => {
             qualification_findings(&compiled, &walk, extension_path, ctx, &mut diagnostics)?;
+            if diagnostics.is_empty() && (walk.has_nested_id || !root_identities_known) {
+                push(
+                    &mut diagnostics,
+                    "JSON_SCHEMA_VALIDATOR_LIMIT",
+                    extension_path,
+                    "Resource identity uniqueness could not be established for this schema",
+                    Severity::Warning,
+                );
+            }
             if include_profile_warning
                 && !interpretation_unknown
                 && !validator_profile
@@ -559,87 +572,81 @@ fn profile_uri_segment_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-')
 }
 
-fn resource_collision(
+/// A nested declaration depends on its enclosing schema scope. Only compare
+/// the identities of packaged roots here, where the retrieval base is known.
+fn inspect_root_identities(
     trees: &[(&Utf16, &NativeJsonTree)],
-    walk: &QualificationWalk,
     extension_path: &Utf16,
+    ctx: &mut Context<'_>,
     diagnostics: &mut Vec<Diagnostic>,
-) -> bool {
-    // Resource identities: a resource resolves to its root-level embedded
-    // `$id` when present, otherwise to its retrieval URI; nested declarations
-    // count as their own identities. Anything the URL parser cannot settle is
-    // deferred to the compiler's error handling.
-    let retrievals: Vec<String> = trees
-        .iter()
-        .map(|(uri, _)| {
-            normalized_identity(uri.to_utf8().ok().as_deref().unwrap_or(""))
-        })
-        .collect();
-    let raw_retrievals: Vec<String> = trees
-        .iter()
-        .map(|(uri, _)| uri.to_utf8().ok().unwrap_or_default())
-        .collect();
-    let mut declared: Vec<(String, usize, bool)> = Vec::new();
-    for (index, pointer, raw_id) in &walk.id_candidates {
-        if let Some(identity) = resolved_identity(&raw_retrievals[*index], raw_id) {
-            declared.push((identity, *index, pointer.is_empty()));
+) -> Result<bool, EngineError> {
+    let id_key = Utf16::from("$id");
+    let mut identities = HashSet::new();
+    let mut all_known = true;
+    for (uri, tree) in trees {
+        let id = match tree.root() {
+            NativeJsonNode::Object(members) => {
+                ctx.charge_work(members.len(), Utf16::default())?;
+                members
+                    .iter()
+                    .find(|(key, _)| key == &id_key)
+                    .map(|(_, value)| value)
+            }
+            _ => None,
+        };
+        if let Some(NativeJsonNode::String(text)) = id {
+            ctx.charge_work(text.len(), Utf16::default())?;
         }
+        ctx.charge_work(uri.len(), Utf16::default())?;
+        let identity = match id {
+            Some(NativeJsonNode::String(text)) => uri
+                .to_utf8()
+                .ok()
+                .zip(text.to_utf8().ok())
+                .and_then(|(base, id)| root_identity(&base, &id)),
+            Some(_) => None,
+            None => uri.to_utf8().ok().and_then(|uri| canonical_identity(&uri)),
+        };
+        let Some(identity) = identity else {
+            all_known = false;
+            continue;
+        };
+        if identities.contains(&identity) {
+            push(
+                diagnostics,
+                "JSON_SCHEMA_RESOURCE_COLLISION",
+                extension_path,
+                &format!("Duplicate resource identity {identity} makes resolution ambiguous"),
+                Severity::Error,
+            );
+            return Ok(false);
+        }
+        identities.insert(identity);
     }
-    // Effective identity per resource: the root-level declaration wins over
-    // the retrieval URI, exactly what the compiler installs for resolution.
-    let effective: Vec<String> = (0..trees.len())
-        .map(|index| {
-            declared
-                .iter()
-                .find(|(_, owner, is_root)| *owner == index && *is_root)
-                .map(|(identity, _, _)| identity.clone())
-                .unwrap_or_else(|| retrievals[index].clone())
-        })
-        .collect();
+    Ok(all_known)
+}
 
-    // Duplicate identities: two resources sharing an effective identity, two
-    // declarations sharing one, or a declaration colliding with another
-    // resource's effective identity all make resolution ambiguous.
-    let mut collision: Option<String> = None;
-    'effective_pairs: for i in 0..effective.len() {
-        for j in (i + 1)..effective.len() {
-            if effective[i] == effective[j] {
-                collision = Some(effective[i].clone());
-                break 'effective_pairs;
-            }
-        }
+fn canonical_identity(value: &str) -> Option<String> {
+    let value = value.strip_suffix('#').unwrap_or(value);
+    let url = url::Url::parse(value).ok()?;
+    // Only use spellings for which URL parsing adds no aliasing assumptions.
+    (url.fragment().is_none() && url.as_str() == value).then(|| value.to_owned())
+}
+
+fn root_identity(base: &str, id: &str) -> Option<String> {
+    if let Some(identity) = canonical_identity(id) {
+        return Some(identity);
     }
-    if collision.is_none() {
-        'declaration_pairs: for i in 0..declared.len() {
-            for j in (i + 1)..declared.len() {
-                if declared[i].0 == declared[j].0 {
-                    collision = Some(declared[i].0.clone());
-                    break 'declaration_pairs;
-                }
-            }
-        }
+    let relative = id.strip_suffix('#').unwrap_or(id);
+    if !relative.is_empty()
+        && relative != "."
+        && relative != ".."
+        && relative.bytes().all(profile_uri_segment_byte)
+    {
+        let base = url::Url::parse(&canonical_identity(base)?).ok()?;
+        return Some(base.join(relative).ok()?.into());
     }
-    if collision.is_none() {
-        'declaration_vs_resource: for (identity, owner, _) in &declared {
-            for (index, effective_identity) in effective.iter().enumerate() {
-                if index != *owner && effective_identity == identity {
-                    collision = Some(identity.clone());
-                    break 'declaration_vs_resource;
-                }
-            }
-        }
-    }
-    if let Some(identity) = collision {
-        push(
-            diagnostics,
-            "JSON_SCHEMA_RESOURCE_COLLISION",
-            extension_path,
-            &format!("Duplicate resource identity {} makes resolution ambiguous", identity),
-            Severity::Error,
-        );
-        return true;
-    }
-    false
+    None
 }
 
 /// Use the compiler's resolver, then identify its target by physical position
@@ -762,7 +769,7 @@ struct QualificationWalk {
     schema_positions: Vec<(usize, String)>,
     refs: Vec<(usize, String)>,
     same_instance_edges: Vec<(usize, String, String)>,
-    id_candidates: Vec<(usize, String, String)>,
+    has_nested_id: bool,
 }
 
 impl QualificationWalk {
@@ -788,12 +795,8 @@ impl QualificationWalk {
                     continue;
                 };
                 ctx.charge_work(keyword.len(), Utf16::default())?;
-                if keyword == "$id" {
-                    if let NativeJsonNode::String(text) = value {
-                        if let Ok(text) = text.to_utf8() {
-                            self.id_candidates.push((index, pointer.clone(), text));
-                        }
-                    }
+                if keyword == "$id" && !pointer.is_empty() {
+                    self.has_nested_id = true;
                 } else if keyword == "$ref" {
                     self.refs.push((index, pointer.clone()));
                 }
@@ -870,20 +873,6 @@ fn qualification_child_pointer(pointer: &str, keyword: &str) -> String {
 
 fn utf16_from(value: &str) -> Utf16 {
     Utf16::from(value)
-}
-
-fn normalized_identity(value: &str) -> String {
-    url::Url::parse(value)
-        .map(|url| url.as_str().to_owned())
-        .unwrap_or_else(|_| value.to_owned())
-}
-
-fn resolved_identity(base_uri: &str, raw_id: &str) -> Option<String> {
-    if let Ok(url) = url::Url::parse(raw_id) {
-        return Some(normalized_identity(url.as_str()));
-    }
-    let base = url::Url::parse(base_uri).ok()?;
-    Some(normalized_identity(base.join(raw_id).ok()?.as_str()))
 }
 
 fn handle_compile_error(
