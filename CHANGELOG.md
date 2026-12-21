@@ -9,7 +9,8 @@ Earlier detail is in git history and on the GitHub Releases page.
 - G11 Field replacement now admits new insert/upsert bindings for added Fields (so several fill targets
   compile), relationship ends that name a Key in `via` policies, replaced Keys whose Record moved, and
   generated domain CHECKs, which discovery 0.3 now points at the Field domain in `oldPath`/`newPath`.
-  G11 plan steps are numbered from `step-00001` instead of `step-90000`, so plan bytes and digests change.
+  G11 plan steps keep the released numbering from `step-90000`; its test's one step-id assertion now
+  expects that exact sequence. Discovery 0.3 also resolves a replaced Key's `oldPath` in the predecessor.
   Its test leaves `scripts/known-failures.txt`.
 
 - RDF to JSON-LD conversion (CONTRACT-026) now follows the standard serialization rules: duplicate

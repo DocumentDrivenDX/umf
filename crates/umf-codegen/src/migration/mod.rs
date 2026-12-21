@@ -3138,13 +3138,7 @@ impl CodegenEngine<'_> {
                 "Migration step count exceeds8192",
             ));
         }
-        // G11 plans number their scheduled steps; earlier profiles keep the frozen
-        // synthetic range.
-        let mut generated_id = if plan_version_is_g11(options.as_ref()) {
-            1
-        } else {
-            90000usize
-        };
+        let mut generated_id = 90000usize;
         let mut step_ids = steps
             .iter()
             .filter_map(|step| get(step, "id").and_then(text))

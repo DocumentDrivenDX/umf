@@ -141,7 +141,7 @@ test('G11 supports definition removal at a middle source position and orders mul
  const multiple=compileTableMigration(multipleFillRequest());expect(multiple.status).toBe('compiled');if(multiple.status!=='compiled')throw new Error(JSON.stringify(multiple));
  const roles=multiple.plan.steps.map(step=>[step.phaseOperation,step.phaseTarget?.field.element]);
  for(const field of ['displaySummary','displayCaption'])expect(roles).toContainEqual(['backfill',field]);
- expect(multiple.plan.steps.map(step=>step.id)).toEqual(multiple.plan.steps.map((_,index)=>'step-'+String(index+1).padStart(5,'0')));
+ expect(multiple.plan.steps.map(step=>step.id)).toEqual(multiple.plan.steps.map((_,index)=>'step-'+String(90000+index)));
  for(const field of ['displaySummary','displayCaption'])expect(roles.findIndex(role=>role[0]==='add-column'&&role[1]===field)).toBeLessThan(roles.findIndex(role=>role[0]==='backfill'&&role[1]===field));
 });
 
