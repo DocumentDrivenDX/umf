@@ -65,6 +65,15 @@ test('US-026-AC10: absent ID containers use null defaults',async()=>{
  const expandedArrays=await framed(source,frame,{compactArrays:false});
  expect(expandedArrays.output['@graph'][0]['urn:missing']).toEqual([]);
 });
+test('US-026-AC10: absent index and type containers keep bare null defaults on the full IRI',async()=>{
+ const context={idx:{'@id':'urn:p','@container':'@index'},typ:{'@id':'urn:q','@container':'@type'}};
+ const source={'@context':context,'@id':'urn:s','urn:other':'o'};
+ const frame={'@context':context,'@id':'urn:s','urn:p':{},'urn:q':{}};
+ const {output}=await framed(source,frame);
+ expect(output).toEqual({'@context':context,'@id':'urn:s','urn:other':'o','urn:p':null,'urn:q':null});
+ const expandedArrays=await framed(source,frame,{compactArrays:false});
+ expect(expandedArrays.output['@graph'][0]).toEqual({'@id':'urn:s','urn:other':['o'],'urn:p':[],'urn:q':[]});
+});
 test('US-026-AC10: scoped ID containers preserve adjacent coerced default aliases',async()=>{
  const context={top:{'@id':'urn:missing','@type':'@id'},child:{'@id':'urn:child','@context':{
   top:null,

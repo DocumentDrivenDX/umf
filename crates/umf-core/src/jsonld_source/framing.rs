@@ -25,6 +25,10 @@ const INVALID: &str = "JSONLD_FRAME_INVALID";
 const NULL: [&str; 2] = ["_:umf-null-a-", "_:umf-null-b-"];
 /// Member naming an embedded node; node maps never produce this key.
 const SLOT: &str = "\u{0}";
+/// Stands for a `null` default under an `@index` or `@type` container. Those container maps cannot
+/// hold the reference processor's `@null`, which compacts to a bare value on the full IRI, so the
+/// marker must take the literal form instead of moving through a map key.
+const VALUE_SLOT: &str = "\u{1}";
 
 /// Keywords that only frames use; the context processor does not know them.
 const FRAMING_KEYWORDS: [&str; 5] = ["@default", "@embed", "@explicit", "@omitDefault", "@requireAll"];
@@ -946,6 +950,8 @@ struct Framer<'a, 'c> {
     /// Values visited. An ordinary context meters work without capping it, and `@always` can
     /// embed exponentially, so framing enforces its own ceiling.
     spent: usize,
+    /// IRIs whose term definition maps them into an `@index` or `@type` container.
+    value_containers: &'a BTreeSet<String>,
     ctx: &'a mut Context<'c>,
 }
 
@@ -1331,7 +1337,9 @@ impl Framer<'_, '_> {
             if let Some(default) = default {
                 self.weigh(default)?;
             }
-            let null = || single(SLOT, Json::Null);
+            // Under an `@index` or `@type` container the null keeps the literal marker form.
+            let literal = self.value_containers.contains(property);
+            let null = || single(if literal { VALUE_SLOT } else { SLOT }, Json::Null);
             let values = match default {
                 Some(default) => items(default)
                     .iter()
@@ -1415,10 +1423,11 @@ fn prune(value: &Json, counts: &BTreeMap<String, usize>) -> Json {
 fn mark_nulls(value: &Json, marker: &str, next: &mut usize, literals: &BTreeSet<usize>) -> Json {
     match value {
         Json::Array(values) => Json::Array(values.iter().map(|v| mark_nulls(v, marker, next, literals)).collect()),
-        Json::Object(_) if get(value, SLOT) == Some(&Json::Null) => {
+        Json::Object(_) if get(value, SLOT) == Some(&Json::Null) || get(value, VALUE_SLOT) == Some(&Json::Null) => {
             let index = *next;
             *next += 1;
-            single(if literals.contains(&index) { "@value" } else { "@id" }, text(&format!("{marker}{index}")))
+            let literal = literals.contains(&index) || get(value, VALUE_SLOT).is_some();
+            single(if literal { "@value" } else { "@id" }, text(&format!("{marker}{index}")))
         }
         Json::Object(_) if get(value, "@value").is_none() => {
             object(entries(value).map(|(key, child)| (key.to_owned(), mark_nulls(child, marker, next, literals))))
@@ -1455,6 +1464,70 @@ fn null_marker_index(first: &str, second: &str) -> Option<usize> {
         return None;
     }
     index.parse().ok()
+}
+
+/// Number the placeholders in marking order and keep the ones under an `@index` or `@type`
+/// container, whose compaction output lifts back onto the full IRI.
+fn lifted_slots(value: &Json, lifted: &mut BTreeSet<usize>, next: &mut usize) {
+    match value {
+        Json::Array(values) => values.iter().for_each(|v| lifted_slots(v, lifted, next)),
+        Json::Object(_) if get(value, SLOT) == Some(&Json::Null) || get(value, VALUE_SLOT) == Some(&Json::Null) => {
+            if get(value, VALUE_SLOT) == Some(&Json::Null) {
+                lifted.insert(*next);
+            }
+            *next += 1;
+        }
+        Json::Object(_) if get(value, "@value").is_none() => {
+            for (_, child) in entries(value) {
+                lifted_slots(child, lifted, next);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// One of these markers, restored as the reference's bare `null` rather than an `@none` entry.
+fn lifted_marker(value: &str, lifted: &BTreeSet<usize>) -> bool {
+    let Some(rest) = value.strip_prefix(NULL[0]).or_else(|| value.strip_prefix(NULL[1])) else {
+        return false;
+    };
+    rest.parse::<usize>().is_ok_and(|index| lifted.contains(&index))
+}
+
+/// An `@index` or `@type` container cannot hold the reference's `@null`, so compaction folds
+/// its marker into a single-entry `@none` map. Undo that fold: the value returns bare on the
+/// property's full IRI, empty when arrays stay expanded.
+fn lift_container_nulls(value: &Json, lifted: &BTreeSet<usize>, none_alias: &str, aliases: &BTreeMap<String, String>) -> Json {
+    match value {
+        Json::Array(values) => Json::Array(values.iter().map(|v| lift_container_nulls(v, lifted, none_alias, aliases)).collect()),
+        Json::Object(_) => {
+            let mut out = Object::new();
+            for (key, child) in entries(value) {
+                let replacement = match child {
+                    Json::Object(map) if map.len() == 1 => entries(child).find_map(|(alias, inner)| {
+                        (alias == none_alias).then_some(()).and_then(|()| match inner {
+                            Json::String(marker) if lifted_marker(marker, lifted) => Some(Json::Null),
+                            Json::Array(items)
+                                if !items.is_empty()
+                                    && items.iter().all(|v| matches!(v, Json::String(s) if lifted_marker(s, lifted))) =>
+                            {
+                                Some(Json::Array(Vec::new()))
+                            }
+                            _ => None,
+                        })
+                    }),
+                    _ => None,
+                };
+                if let Some(replacement) = replacement {
+                    out.push((aliases.get(key).cloned().unwrap_or_else(|| key.to_owned())).into(), replacement);
+                } else {
+                    out.push(key.into(), lift_container_nulls(child, lifted, none_alias, aliases));
+                }
+            }
+            Json::Object(out)
+        }
+        _ => value.clone(),
+    }
 }
 
 /// With array compaction disabled, a marker string under an ordinary property
@@ -1609,6 +1682,20 @@ fn run(processor: &mut Processor<'_, '_>, expanded: &Json, request: &Request<'_>
         map.graphs.insert(graph.into(), merged);
     }
     let subjects: Vec<&str> = map.graphs[graph].keys().map(String::as_str).collect();
+    // A null default under an `@index` or `@type` container must compact like the pinned
+    // processor's `@null`: a bare value on the full IRI, never an `@none` entry of the map.
+    let mut value_containers = BTreeSet::new();
+    let mut aliases = BTreeMap::new();
+    for binding in active.definitions() {
+        let json_ld::context::BindingRef::Normal(key, definition) = binding else { continue };
+        let Some(Term::Id(id)) = definition.value.as_ref() else { continue };
+        use contextual::WithContext;
+        let iri = id.with(&processor.vocabulary).to_string();
+        if definition.container.contains(ContainerKind::Index) || definition.container.contains(ContainerKind::Type) {
+            value_containers.insert(iri.clone());
+        }
+        aliases.insert(key.to_string(), iri);
+    }
     let mut framer = Framer {
         graphs: &map.graphs,
         options,
@@ -1616,6 +1703,7 @@ fn run(processor: &mut Processor<'_, '_>, expanded: &Json, request: &Request<'_>
         unique: BTreeMap::new(),
         stack: Vec::new(),
         spent: 0,
+        value_containers: &value_containers,
         ctx: processor.ctx,
     };
     let framed = framer.frame(State { graph, embedded: false, top: true, parent: None, depth: 0 }, &subjects, &frame)?;
@@ -1625,6 +1713,9 @@ fn run(processor: &mut Processor<'_, '_>, expanded: &Json, request: &Request<'_>
         count_blank_labels(&framed, &mut counts);
         framed = prune(&framed, &counts);
     }
+
+    let mut lifted = BTreeSet::new();
+    lifted_slots(&framed, &mut lifted, &mut 0);
 
     let mut literals = BTreeSet::new();
     let mut null_count = 0;
@@ -1667,6 +1758,11 @@ fn run(processor: &mut Processor<'_, '_>, expanded: &Json, request: &Request<'_>
             wrapped_nulls(&first, &second, &mut wrapped);
         } else {
             wrapped_nulls(&compacted, &other, &mut wrapped);
+        }
+        if !lifted.is_empty() {
+            let none_alias = keyword_alias(&active, Keyword::None);
+            compacted = lift_container_nulls(&compacted, &lifted, &none_alias, &aliases);
+            other = lift_container_nulls(&other, &lifted, &none_alias, &aliases);
         }
         compacted = restore_nulls(compacted, &other, &wrapped)?;
     }
@@ -1870,6 +1966,7 @@ mod tests {
     fn last_embed_charges_each_dependent_scan_before_mutating() {
         let limits = Limits { max_constraint_steps: 6, ..Limits::ordinary() };
         let mut ctx = Context::with_limits(ResourceProfile::Cooperative, limits).unwrap();
+        let value_containers = BTreeSet::new();
         let mut framer = Framer {
             graphs: &BTreeMap::new(),
             options: FramingOptions {
@@ -1883,6 +1980,7 @@ mod tests {
             ]))]),
             stack: Vec::new(),
             spent: 0,
+            value_containers: &value_containers,
             ctx: &mut ctx,
         };
 
