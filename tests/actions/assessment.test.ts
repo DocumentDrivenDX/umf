@@ -15,8 +15,6 @@ const expectedObligationIds=[
  '/modules/0/relationships/0','/modules/0/relationships/1','/modules/0/extensions/umf.actions/actions/0/writes/1','/modules/0/extensions/umf.actions/actions/0/writes/1/selector','/modules/0/extensions/umf.actions/actions/0/writes/2','/modules/0/extensions/umf.actions/actions/0/writes/2/selector',
  '/modules/0/extensions/umf.actions/actions/0/authorization','/modules/0/extensions/umf.actions/actions/0/attribution','/modules/0/extensions/umf.actions/actions/0/atomicity','/modules/0/extensions/umf.actions/actions/0/idempotency','/modules/0/extensions/umf.actions/actions/0/result','/modules/0/extensions/umf.actions/actions/0/binding',
  '/modules/0/extensions/umf.actions/actions/0/binding/effects/0','/modules/0/extensions/umf.actions/actions/0/binding/effects/1','/modules/0/extensions/umf.actions/actions/0/binding/effects/2',
- // Resolved write-frame field references are exact model dependencies: their meaning check
- // yields two additional checked value claims (CONTRACT-900, R3 semantic-dependency ruling).
  '/modules/0/extensions/umf.actions/actions/0/writes/0/fields/0','/modules/0/extensions/umf.actions/actions/0/writes/0/fields/1'
 ];
 const expectedObligationKinds=['value','model','key','model','model','key','key','model','model','key','frame','model','model','key','selector','model','model','frame','selector','frame','selector','authorization','attribution','atomicity','idempotency','result','binding','effect','effect','effect','value','value'] as const;

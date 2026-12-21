@@ -142,25 +142,25 @@
             "path": "/key_value_metadata/1/value",
             "code": "ARROW_LIST_REFINEMENT_NOT_PROJECTED",
             "classification": "not-enforced",
-            "detail": "Embedded Arrow /fields/0 (\"events\"): LargeList width/layout are not enforced by an Avro array.",
+            "detail": "Embedded Arrow /fields/0 (\"events\"\n): LargeList width/layout are not enforced by an Avro array.",
             "retainedInSource": true
           },
           {
             "path": "/key_value_metadata/1/value",
             "code": "ARROW_DURATION_NOT_PROJECTED",
             "classification": "not-enforced",
-            "detail": "Embedded Arrow /fields/1 (\"elapsed\"): duration unit MICROSECOND is not a physical integer or Avro duration semantic; any row binding must preserve the unit explicitly.",
+            "detail": "Embedded Arrow /fields/1 (\"elapsed\"\n): duration unit MICROSECOND is not a physical integer or Avro duration semantic; any row binding must preserve the unit explicitly.",
             "retainedInSource": true
           },
           {
             "path": "/key_value_metadata/1/value",
             "code": "ARROW_TIMEZONE_NOT_PROJECTED",
             "classification": "not-enforced",
-            "detail": "Embedded Arrow /fields/2 (\"created\"): named timezone \"America/New_York\" is not retained by Avro instant timestamps.",
+            "detail": "Embedded Arrow /fields/2 (\"created\"\n): named timezone \"America/New_York\"\n is not retained by Avro instant timestamps.",
             "retainedInSource": true
           },
           {
-            "path": "/schema/0",
+            "path": "",
             "code": "SCHEMA_ONLY",
             "classification": "representation-change",
             "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -541,7 +541,7 @@
             "retainedInSource": true
           },
           {
-            "path": "/schema/0",
+            "path": "",
             "code": "SCHEMA_ONLY",
             "classification": "representation-change",
             "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -960,25 +960,25 @@
             "path": "/key_value_metadata/1/value",
             "code": "ARROW_LIST_REFINEMENT_NOT_PROJECTED",
             "classification": "not-enforced",
-            "detail": "Embedded Arrow /fields/0 (\"events\"): LargeList width/layout are not enforced by an Avro array.",
+            "detail": "Embedded Arrow /fields/0 (\"events\"\n): LargeList width/layout are not enforced by an Avro array.",
             "retainedInSource": true
           },
           {
             "path": "/key_value_metadata/1/value",
             "code": "ARROW_DURATION_NOT_PROJECTED",
             "classification": "not-enforced",
-            "detail": "Embedded Arrow /fields/1 (\"elapsed\"): duration unit MICROSECOND is not a physical integer or Avro duration semantic; any row binding must preserve the unit explicitly.",
+            "detail": "Embedded Arrow /fields/1 (\"elapsed\"\n): duration unit MICROSECOND is not a physical integer or Avro duration semantic; any row binding must preserve the unit explicitly.",
             "retainedInSource": true
           },
           {
             "path": "/key_value_metadata/1/value",
             "code": "ARROW_TIMEZONE_NOT_PROJECTED",
             "classification": "not-enforced",
-            "detail": "Embedded Arrow /fields/2 (\"created\"): named timezone \"America/New_York\" is not retained by Avro instant timestamps.",
+            "detail": "Embedded Arrow /fields/2 (\"created\"\n): named timezone \"America/New_York\"\n is not retained by Avro instant timestamps.",
             "retainedInSource": true
           },
           {
-            "path": "/schema/0",
+            "path": "",
             "code": "SCHEMA_ONLY",
             "classification": "representation-change",
             "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -1444,13 +1444,6 @@
         },
         "issues": [
           {
-            "path": "/root/fields/2/type/1/logicalType",
-            "code": "AVRO_LOGICAL_TYPE",
-            "classification": "not-enforced",
-            "detail": "Logical type retained; this browser profile validates its underlying carrier only",
-            "retainedInSource": true
-          },
-          {
             "path": "",
             "code": "RECORD_IDENTITY",
             "classification": "not-enforced",
@@ -1544,7 +1537,6 @@
             "nullable": true
           }
         ],
-        "nativeSchema": "{\n  \"version\": \"1.0\",\n  \"table_name\": \"Sample\",\n  \"columns\": [\n    {\n      \"name\": \"events\",\n      \"nullable\": true,\n      \"data_type\": \"TEXT\"\n    },\n    {\n      \"name\": \"elapsed\",\n      \"nullable\": true,\n      \"data_type\": \"TEXT\"\n    },\n    {\n      \"name\": \"created\",\n      \"nullable\": true,\n      \"data_type\": \"TIMESTAMP\"\n    },\n    {\n      \"name\": \"label\",\n      \"nullable\": true,\n      \"data_type\": \"TEXT\"\n    }\n  ]\n}\n",
         "target": {
           "umf": "0.10.0",
           "id": "table",
@@ -1654,31 +1646,32 @@
                 {
                   "id": "column:0",
                   "name": "events",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "extensions": {},
+                  "scalarType": "string"
                 },
                 {
                   "id": "column:1",
                   "name": "elapsed",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "extensions": {},
+                  "scalarType": "string"
                 },
                 {
                   "id": "column:2",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "extensions": {},
+                  "scalarType": "timestamp"
                 },
                 {
                   "id": "column:3",
                   "name": "label",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "extensions": {},
+                  "scalarType": "string"
                 }
               ]
             }
           ]
-        }
+        },
+        "nativeSchema": "{\n  \"version\": \"1.0\",\n  \"table_name\": \"Sample\",\n  \"columns\": [\n    {\n      \"name\": \"events\",\n      \"nullable\": true,\n      \"data_type\": \"TEXT\"\n    },\n    {\n      \"name\": \"elapsed\",\n      \"nullable\": true,\n      \"data_type\": \"TEXT\"\n    },\n    {\n      \"name\": \"created\",\n      \"nullable\": true,\n      \"data_type\": \"TIMESTAMP\"\n    },\n    {\n      \"name\": \"label\",\n      \"nullable\": true,\n      \"data_type\": \"TEXT\"\n    }\n  ]\n}\n"
       }
     },
     "issues": [
@@ -1788,7 +1781,7 @@
           "path": "/key_value_metadata/1/value",
           "code": "ARROW_LIST_REFINEMENT_NOT_PROJECTED",
           "classification": "not-enforced",
-          "detail": "Embedded Arrow /fields/0 (\"events\"): LargeList width/layout are not enforced by an Avro array.",
+          "detail": "Embedded Arrow /fields/0 (\"events\"\n): LargeList width/layout are not enforced by an Avro array.",
           "retainedInSource": true
         }
       },
@@ -1799,7 +1792,7 @@
           "path": "/key_value_metadata/1/value",
           "code": "ARROW_DURATION_NOT_PROJECTED",
           "classification": "not-enforced",
-          "detail": "Embedded Arrow /fields/1 (\"elapsed\"): duration unit MICROSECOND is not a physical integer or Avro duration semantic; any row binding must preserve the unit explicitly.",
+          "detail": "Embedded Arrow /fields/1 (\"elapsed\"\n): duration unit MICROSECOND is not a physical integer or Avro duration semantic; any row binding must preserve the unit explicitly.",
           "retainedInSource": true
         }
       },
@@ -1810,7 +1803,7 @@
           "path": "/key_value_metadata/1/value",
           "code": "ARROW_TIMEZONE_NOT_PROJECTED",
           "classification": "not-enforced",
-          "detail": "Embedded Arrow /fields/2 (\"created\"): named timezone \"America/New_York\" is not retained by Avro instant timestamps.",
+          "detail": "Embedded Arrow /fields/2 (\"created\"\n): named timezone \"America/New_York\"\n is not retained by Avro instant timestamps.",
           "retainedInSource": true
         }
       },
@@ -1818,7 +1811,7 @@
         "stage": "sourceToAvro",
         "sourceDocumentPath": "/stages/sourceToAvro/source",
         "issue": {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -1844,17 +1837,6 @@
           "code": "TEMPORAL_INTERPRETATION",
           "classification": "not-enforced",
           "detail": "Native UTC-adjustment, time-of-day bounds and target runtime range/annotation support require a value encoder; no units are rounded",
-          "retainedInSource": true
-        }
-      },
-      {
-        "stage": "avroToTableSpec",
-        "sourceDocumentPath": "/stages/avroToTableSpec/source",
-        "issue": {
-          "path": "/root/fields/2/type/1/logicalType",
-          "code": "AVRO_LOGICAL_TYPE",
-          "classification": "not-enforced",
-          "detail": "Logical type retained; this browser profile validates its underlying carrier only",
           "retainedInSource": true
         }
       },
@@ -2067,26 +2049,26 @@
             {
               "id": "column:0",
               "name": "events",
-              "scalarType": "string",
-              "extensions": {}
+              "extensions": {},
+              "scalarType": "string"
             },
             {
               "id": "column:1",
               "name": "elapsed",
-              "scalarType": "string",
-              "extensions": {}
+              "extensions": {},
+              "scalarType": "string"
             },
             {
               "id": "column:2",
               "name": "created",
-              "scalarType": "timestamp",
-              "extensions": {}
+              "extensions": {},
+              "scalarType": "timestamp"
             },
             {
               "id": "column:3",
               "name": "label",
-              "scalarType": "string",
-              "extensions": {}
+              "extensions": {},
+              "scalarType": "string"
             }
           ]
         }

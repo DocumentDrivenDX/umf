@@ -57,7 +57,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -193,7 +193,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -329,7 +329,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -586,7 +586,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -722,7 +722,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -794,7 +794,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -930,7 +930,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -1059,7 +1059,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -1195,7 +1195,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -1324,7 +1324,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -1403,7 +1403,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -1525,7 +1525,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -1647,7 +1647,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -1776,7 +1776,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -1898,7 +1898,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -2027,7 +2027,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -2099,7 +2099,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -2171,7 +2171,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -2243,7 +2243,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -2315,7 +2315,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -2387,7 +2387,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -2466,21 +2466,21 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
           "retainedInSource": true
         },
         {
-          "path": "/schema/2",
+          "path": "/schema/1",
           "code": "LIST_LAYOUT",
           "classification": "representation-change",
           "detail": "Native LIST wrappers and repetition levels lower to an Avro array; source layout remains in the capture",
           "retainedInSource": true
         },
         {
-          "path": "/schema/1",
+          "path": "/schema/2",
           "code": "LIST_LAYOUT",
           "classification": "representation-change",
           "detail": "Native LIST wrappers and repetition levels lower to an Avro array; source layout remains in the capture",
@@ -2744,7 +2744,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -2823,7 +2823,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -2895,7 +2895,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",
@@ -2967,7 +2967,7 @@
           "retainedInSource": true
         },
         {
-          "path": "/schema/0",
+          "path": "",
           "code": "SCHEMA_ONLY",
           "classification": "representation-change",
           "detail": "Schema lowering only: page encodings, column metadata, statistics, field IDs, sort order, unknown metadata and stored values remain in the source; a separate encoder is required",

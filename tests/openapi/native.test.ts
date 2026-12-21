@@ -23,6 +23,7 @@ test('US-011-AC2: candidate edits validate object structure and retain original 
  expect(()=>proposeOpenapiEdit(doc,'/missing','0')).toThrow();
  const future=structuredClone(doc);(future.modules[0]!.elements[0]!.extensions['umf.openapi'] as any).root.future=true;
  expect(inspectOpenapi(future).complete).toBe(false);expect(()=>exportOpenapiDocument(future)).toThrow('discard');
+ expect(()=>proposeOpenapiEdit(future,'/info','{}')).toThrow('OPENAPI_OBJECT_SCHEMA');
 });
 test('US-011-AC3: exact native YAML numbers and unsupported versions stay preserved without false interpretation',()=>{
  const text='openapi: 3.1.2\ninfo: {title: Exact, version: "1"}\npaths: {}\nx-number: 9007199254740993\nx-fraction: 1.0000000000000001\n';

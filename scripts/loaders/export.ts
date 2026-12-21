@@ -9,7 +9,7 @@ import {importTableSpec,exportTableSpec} from "../../src/index-node-v4";
 import {verifyCompanion} from './companion';
 import {hash} from './state';
 import {readBounded} from './bytes';
-export async function snapshotPack(input:string,includeSources=false):Promise<{pack:any;entries:Map<string,Uint8Array>}> {
+export async function snapshotPack(input:string,includeSources=false,omitSource?:(reference:string)=>boolean):Promise<{pack:any;entries:Map<string,Uint8Array>}> {
  const budget={used:0,limit:100*1024*1024};
  const root=await realpath(dirname(resolve(input))),raw=await readBounded(await realpath(input),4*1024*1024,budget),text=new TextDecoder().decode(raw),pack=readJsonValue(text,'json') as any;
  requireDomainPackProfile(pack);
@@ -33,7 +33,7 @@ export async function snapshotPack(input:string,includeSources=false):Promise<{p
  const inclusion=profile?new Set<string>([...profile.include_sources,...(pack.source_bindings??[]).filter((b:any)=>b.role==='rows'&&profile.targets.tabular?.includes(b.schema_id)).map((b:any)=>b.source_id)]):null;
  if(includeSources)for(const [id,source] of Object.entries(pack.sources??{}) as [string,any][]){
   if(inclusion&&!inclusion.has(id))continue;
-  const reference=source.reference;if(!reference||reference.includes(':'))continue;
+  const reference=source.reference;if(!reference||reference.includes(':')||omitSource?.(reference))continue;
   if(source.kind!=='external'||source.license?.redistribution!=='allowed')throw Error('Source redistribution is not cleared');
   if(source.checksum?.algorithm!=='sha256')throw Error('Source checksum is required');
   let bytes:Uint8Array;try{bytes=await read(reference);}catch(error:any){if(error?.code!=='ENOENT')throw error;throw Error('Source original is not in the pack directory: '+reference+'. Originals kept outside the repository are placed by scripts/domain-pack-assets.ts (docs/helix/04-build/guides/on-demand-assets.md)');}
@@ -46,8 +46,8 @@ export async function snapshotPack(input:string,includeSources=false):Promise<{p
  if([...entries.values()].some(b=>b.length>10*1024*1024)||[...entries.values()].reduce((a,b)=>a+b.length,0)>100*1024*1024)throw Error('Pack export exceeds byte budget');
  return {pack,entries};
 }
-export async function exportPack(input:string,output:string,options:{check?:boolean;includeSources?:boolean;afterSnapshot?:()=>Promise<void>}={}) {
- const {pack,entries}=await snapshotPack(input,options.includeSources);await options.afterSnapshot?.();
+export async function exportPack(input:string,output:string,options:{check?:boolean;includeSources?:boolean;omitSource?:(reference:string)=>boolean;afterSnapshot?:()=>Promise<void>}={}) {
+ const {pack,entries}=await snapshotPack(input,options.includeSources,options.omitSource);await options.afterSnapshot?.();
  const destination=resolve(output);
  if(options.check){
   for(const [name,bytes] of entries){let actual:Uint8Array;try{const path=await realpath(join(destination,name)),root=await realpath(destination),inside=relative(root,path);if(inside==='..'||inside.startsWith('../')||isAbsolute(inside))throw Error();actual=await readBounded(path,bytes.length);}catch{throw Error('Stale pack export: '+name);}if(hash(actual)!==hash(bytes))throw Error('Stale pack export: '+name);}

@@ -100,7 +100,17 @@ pub fn execute_wire_with_session(
             let manifest_carrier_op = field(&request, "op")
                 .and_then(|value| text(Some(value)).ok())
                 .map(|op| {
-                    op == "actions.inspectManifest" || op == "actions.constructManifest"
+                    // An admitted plan at its own node bound is returned
+                    // inside an inspection envelope, which needs the same
+                    // margin.
+                    matches!(
+                        op.as_str(),
+                        "actions.inspectManifest"
+                            | "actions.constructManifest"
+                            | "actions.completeSelection"
+                            | "actions.completeRegistry"
+                            | "actions.prepareInspect"
+                    )
                 })
                 .unwrap_or(false);
             let output = execute(session, &request, &mut ctx)?;
@@ -123,8 +133,9 @@ pub fn execute_wire_with_session(
             // window legitimately retained.
             let encoded = if manifest_carrier_op {
                 ctx.with_manifest_framing_limit(16_777_216, |ctx| {
-                    ctx.with_schema_depth_allowance(FRAMING_MAX_DEPTH + 8,
-                        |ctx| encode(&output, ctx))
+                    ctx.with_schema_depth_allowance(FRAMING_MAX_DEPTH + 8, |ctx| {
+                        encode(&output, ctx)
+                    })
                 })
             } else {
                 encode(&output, &mut ctx)
@@ -191,6 +202,7 @@ fn execute(
             "models",
             "actions",
             "selections",
+            "contextFailure",
         ],
         "actions.prepareAssess" => &[
             "profile",
@@ -396,6 +408,21 @@ fn prepare_inspection(
                 .read_inspection_source(req(request, "artifact")?, ctx)?,
         )
     };
+    // A digest mismatch, or a host context container the adapter refused to
+    // read, is a blocked report and never reaches preparation or callbacks.
+    if let Some((source, integrity)) = &admitted_source {
+        let refusal = match (integrity, field(request, "contextFailure")) {
+            (Some(failure), _) => Some(failure.clone()),
+            (None, Some(failure)) => Some(context_failure(failure)?),
+            (None, None) => None,
+        };
+        if let Some(refusal) = refusal {
+            let source = umf_core::copy_json(source, ctx)?;
+            return session
+                .runtime(ctx)?
+                .blocked_inspection(source, refusal, ctx);
+        }
+    }
     let prepared = if assess {
         session.runtime(ctx)?.prepare_assessment(
             req(request, "inspection")?,
@@ -421,7 +448,9 @@ fn prepare_inspection(
         }
         Err(failure) => {
             return session.runtime(ctx)?.blocked_inspection(
-                admitted_source.expect("inspection source admitted before preparation"),
+                admitted_source
+                    .expect("inspection source admitted before preparation")
+                    .0,
                 failure,
                 ctx,
             );
@@ -444,6 +473,20 @@ fn prepare_inspection(
             Err(error)
         }
     }
+}
+
+fn context_failure(value: &Value) -> Result<EngineError, EngineError> {
+    closed_object(value, &["code", "message", "path"])?;
+    let code = match text(Some(req(value, "code")?))?.as_str() {
+        "PAP_INVALID" => "PAP_INVALID",
+        "PAP_LIMIT" => "PAP_LIMIT",
+        _ => return Err(error("Unknown context failure code")),
+    };
+    Ok(EngineError::new(
+        code,
+        Utf16::from(text(Some(req(value, "path")?))?.as_str()),
+        text(Some(req(value, "message")?))?,
+    ))
 }
 
 fn complete_registry(
@@ -558,18 +601,23 @@ fn complete_selection(
         req(request, "response")?,
         &["eligible", "dependencies", "diagnostics"],
     )?;
+    // The plan was admitted under its own bounds during preparation; the
+    // completion copies and compares it inside report envelopes.
     let receipt = if let Some((inspection, capabilities)) = &state.assessment {
-        Some((
-            umf_core::copy_json(inspection, ctx)?,
-            umf_core::copy_json(capabilities, ctx)?,
-        ))
+        Some(ctx.with_manifest_framing_limit(16_777_216, |ctx| {
+            Ok::<_, EngineError>((
+                umf_core::copy_json(inspection, ctx)?,
+                umf_core::copy_json(capabilities, ctx)?,
+            ))
+        })?)
     } else {
         None
     };
-    let result =
-        session
-            .runtime(ctx)?
-            .complete_inspection(state, req(request, "response")?, ctx)?;
+    let response = req(request, "response")?;
+    let runtime = session.runtime(ctx)?;
+    let result = ctx.with_manifest_framing_limit(16_777_216, |ctx| {
+        runtime.complete_inspection(state, response, ctx)
+    })?;
     if let Some((inspection, capabilities)) = receipt {
         session.manifest_assessment = Some((inspection, capabilities, result.clone()));
     } else if field(&result, "eligible") == Some(&Value::Bool(true)) {

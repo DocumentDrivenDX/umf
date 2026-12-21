@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /** Native-backed Action package registration for the V4 shared runtime. */
 import {UmfError} from '../../model/errors';
-import {canonicalSchemaJson} from '../../model/canonical-schema-json';
 import type {Diagnostic,Document} from '../../model/types';
 import type {Registry,SemanticValidator} from '../../registry/registry';
 import {actionsPackage} from './package';
-import {actionSemanticParts,composeRustOwnedActionSemanticValidator,isRustOwnedActionSemanticValidator} from './native-semantic-owner';
+import {composeRustOwnedActionSemanticValidator} from './native-semantic-owner';
 
 interface ActionValidationEngine {inspectActions(source:unknown):unknown}
 interface ActionInspectionResult {validation:{diagnostics:Diagnostic[]}}
 const CONTROL=new Set(['RESOURCE_LIMIT','CANCELLED','METER_FAILURE','CANCELLATION_CHECK_FAILURE','CLOCK_CAPABILITY_REQUIRED','DEADLINE','DEADLINE_EXCEEDED']);
 
-/** Registers the exact package with Rust meaning and keeps caller validators composed. */
+/** Registers the exact package with Rust meaning and refuses a duplicate registration. */
 export function createActionRegistryRustDefault(createEngine:()=>ActionValidationEngine,isNativeError:(error:unknown)=>boolean) {
  let engine:ActionValidationEngine|undefined;
  const get=()=>engine??=createEngine();
@@ -29,12 +28,9 @@ export function createActionRegistryRustDefault(createEngine:()=>ActionValidatio
  };
  return Object.freeze({
   registerActions(registry:Registry):Registry {
-   const existing=registry.get(actionsPackage.id,actionsPackage.version);
-   if(existing&&canonicalSchemaJson(existing.manifest)!==canonicalSchemaJson(actionsPackage))throw new UmfError('ACTION_STRUCTURE','Existing Action registration differs from the distributed package');
+   if(registry.get(actionsPackage.id,actionsPackage.version))throw new UmfError('DUPLICATE_VERSION','Extension version is already registered');
    const owner={id:actionsPackage.id,version:actionsPackage.version};
-   if(existing&&isRustOwnedActionSemanticValidator(existing.semantics,owner))throw new UmfError('DUPLICATE_VERSION','Action package version is already registered');
-   const callers=actionSemanticParts(existing?.semantics,owner).callers;
-   return registry.register(actionsPackage,composeRustOwnedActionSemanticValidator(owner,nativeSemantic,callers),{replaceActions:true});
+   return registry.register(actionsPackage,composeRustOwnedActionSemanticValidator(owner,nativeSemantic,[]),{replaceActions:true});
   },
  });
 }
