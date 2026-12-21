@@ -31,7 +31,3 @@ tests/jsonld/unicode-iri.test.ts
 tests/uuid-file-model.test.ts
 # composition and decimal-token assertions now complete end-to-end, but the first test runs synchronously 866s and the file hits its 2400s deadline before later tests report (measured 2026-12-20)
 tests/uuid-mixed-model.test.ts
-# 5 of 6 pass; strict projection of the complete model still returns blocked for one system/kind pair and that test also runs 333s past budget (measured 2026-12-20)
-tests/uuid-model.test.ts
-# 6 of 8 pass; unknown element qualifiers are warned instead of refused before SQL generation, and one earlier failure scrolled out of the runner's 60-line window; identifier bounds/NUL/UTF-16 refusal fixed (measured 2026-12-20)
-tests/uuid-native-projection.test.ts

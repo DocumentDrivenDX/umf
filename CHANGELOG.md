@@ -6,6 +6,16 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Bit128 carrier-schema projections (`CONTRACT-076`): proposals now refuse with the coded
+  `BIT128_PROJECTION` error under either loss policy when an unknown element qualifier
+  (`UNKNOWN_KEY_QUALIFIER`, `UNKNOWN_FACET`, `UNKNOWN_FACET_UNIT`) is attached to the field being
+  projected, instead of warning while still emitting native output; qualifiers elsewhere in the
+  document remain retained diagnostics. Model projections are unchanged: they keep raising
+  `BIT128_MODEL_SOURCE` for unknown facets, and text-grammar UUID targets stay report-only, so
+  strict model projection blocks them with the explicit grammar/collation residual. The covering
+  tests `tests/uuid-native-projection.test.ts` and `tests/uuid-model.test.ts` pass and leave the
+  quarantine list.
+
 - The Rust JSON Schema inspector's qualified Draft 2020-12 profile (`CONTRACT-002`, US-002 AC1/AC2) again admits
   the constructs the pinned fixtures use: resolvable string `$ref` values, absolute `$id` URLs alongside relative
   names, string `title` annotations, scalar `type` including `array` and `null`, and object- or boolean-valued
