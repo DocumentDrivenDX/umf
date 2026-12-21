@@ -148,8 +148,19 @@ jobs:
         name: Did the package or its WASM route change?
         run: |
           run=true
-          if [[ "$GITHUB_EVENT_NAME" == pull_request || "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == push ]] &&
-            git diff --quiet HEAD^1 HEAD -- package.json bun.lock bindings/core \
+          base="HEAD^1"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            before='${{ github.event.before }}'
+            # A multi-commit push must be diffed from the pre-push tip, not just the last commit.
+            if git fetch --quiet --depth=1 origin "$before"; then
+              base="$before"
+            else
+              base=''
+            fi
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == pull_request || ( "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == push ) ]] &&
+            [ -n "$base" ] &&
+            git diff --quiet "$base" HEAD -- package.json bun.lock bindings/core \
               src/index-node-v4.ts src/index-browser-v4.ts fixtures/metamodel/current-conformance.json \
               'scripts/package-sdk*' scripts/sdk-node-entry.ts scripts/loader-contract-assets.ts \
               scripts/registry/package-npm-candidate.py scripts/registry/check-npm-runtime.mjs
