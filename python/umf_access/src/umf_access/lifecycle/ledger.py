@@ -6,6 +6,7 @@ methods never admit generated data operations or infer that commit succeeded.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from typing import Any, cast
@@ -28,7 +29,7 @@ from .ledger_schema import HISTORY, _create_history, _verify_history_schema
 from .outcome_schema import _create_outcomes
 from .privileges import _verify_native_privileges
 from .seeds import _apply_seeds
-from .witness import _capture_witness, _entry_digest
+from .witness import _capture_witness, _entry_digest, _json_bytes
 
 # A plan whose only effect is to change the `tolerated*` configuration lists (CONTRACT-081).
 TOLERATED_CHANGE = 'umf.table-migration/0.8'
@@ -45,6 +46,20 @@ def _verified_plan(plan: dict[str, object]) -> dict[str, Any]:
         if getattr(error,'code',None) == 'TABLE_MIGRATION_REPLAN_REQUIRED':
             raise CatalogError('migration-replan-required') from None
         raise CatalogError('source-mismatch') from None
+
+
+def _stored_earlier_plan(plan: dict[str, Any]) -> dict[str, Any]:
+    """Admit a stored plan from an earlier compiler on its own digests (CONTRACT-081).
+
+    It cannot be recompiled, so history does not prove that a compiler produces it.
+    """
+    bundle = plan.get('next')
+    for value, member, digest in ((plan, 'digest', plan.get('digest')),
+                                  (bundle, 'bundleDigest', plan.get('toBundleDigest'))):
+        if type(value) is not dict or value.get(member) != digest or hashlib.sha256(_json_bytes(
+                {key: item for key, item in value.items() if key != member})).hexdigest() != digest:
+            raise CatalogError('ledger-digest-conflict')
+    return plan
 
 
 def _authorize_new_effects(plan: dict[str, Any]) -> None:
@@ -111,9 +126,9 @@ def _history_rows(connection: Any, schema: str, verify_plan=_verified_plan) -> l
         try:
             plan = verify_plan(payload['plan'])
         except CatalogError as error:
-            if str(error) == 'migration-replan-required':
-                raise
-            raise CatalogError('ledger-digest-conflict') from None
+            if str(error) != 'migration-replan-required':
+                raise CatalogError('ledger-digest-conflict') from None
+            plan = _stored_earlier_plan(payload['plan'])
         if (number != position or migration_id != plan['id'] or plan_digest != plan['digest']
                 or predecessor != (previous['entryDigest'] if previous else None)
                 or entry_digest != _entry_digest(position,predecessor,plan_digest,payload['witness'],payload.get('fileDigest'))

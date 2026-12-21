@@ -221,8 +221,13 @@ a microsecond before CHECK, and PostgreSQL `bool` accepts text tokens such as
 
 Migration plans written by an earlier compiler are not supported and must be
 re-planned: a plan whose next bundle keeps the earlier column shape fails with
-`TABLE_MIGRATION_REPLAN_REQUIRED`. An installed history holding such a plan no
-longer verifies. Deployment bundles compiled with the earlier `numeric(p,s)` and
+`TABLE_MIGRATION_REPLAN_REQUIRED`. A plan already stored in an installed history
+is the exception: the `umf-access` ledger accepts it when its plan digest, next
+bundle digest and the history chain agree, so the history can be extended. It is
+not recompiled, so for those entries history does not prove that a compiler
+produces the plan. Applying such a plan again is still refused. The conversion
+plan is options 0.2, which prepared artifacts do not carry; a host that uses them
+applies it with the source-bound runner. Deployment bundles compiled with the earlier `numeric(p,s)` and
 `timestamptz(p)` columns still verify, as the `previous` side of a new plan. Discovery between such a bundle and a recompilation of the same source
 yields `change-column-type` (`pg-cast-v1`) and `replace-check` markers for an
 options 0.2 plan. Apply that plan before other changes to those columns.

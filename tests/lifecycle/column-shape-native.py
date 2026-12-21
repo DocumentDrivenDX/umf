@@ -11,8 +11,19 @@ from pathlib import Path
 
 import psycopg
 from psycopg import sql
-from umf_access.lifecycle import verify_native_catalog
-from umf_codegen import compile_table_deployment, compile_table_migration, discover_table_migration_changes
+from umf_access.lifecycle import (
+    CatalogError,
+    apply_mixed_migration,
+    apply_table_migration,
+    inspect_table_history,
+    ledger,
+    verify_native_catalog,
+)
+from umf_codegen import (
+    compile_table_deployment,
+    compile_table_migration,
+    discover_table_migration_changes,
+)
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--dsn", default="dbname=postgres")
@@ -104,6 +115,55 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
         else:
             raise AssertionError("PostgreSQL altered a column that a row policy reads")
     finally:
+        admin.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(schema))
+        for role in reversed(roles):
+            admin.execute(sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role)))
+            admin.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
+
+# A ledger installed by the earlier compiler stays extendable.
+earlier = json.loads((here / "rounding-shape-plan.json").read_text())
+extension = migrate("002", plain, plain_current, {"id": "001", "digest": earlier["digest"]})["plan"]
+owner = sql.Identifier(configuration["ownerRole"])
+history = sql.SQL("{}.umf_lifecycle_history").format(schema)
+with psycopg.connect(args.dsn, autocommit=True) as admin:
+    for role in roles:
+        admin.execute(sql.SQL("CREATE ROLE {} NOLOGIN").format(sql.Identifier(role)))
+    try:
+        admin.execute(sql.SQL("GRANT {} TO {} WITH INHERIT TRUE, SET FALSE").format(
+            sql.Identifier(configuration["personRole"]), sql.Identifier(person)))
+        admin.execute(sql.SQL("CREATE SCHEMA {} AUTHORIZATION {}").format(schema, owner))
+
+        # Install 001 as the earlier release did: today's runner admits no such new plan.
+        current_checks = ledger._verified_plan, ledger._authorize_new_effects
+        ledger._verified_plan, ledger._authorize_new_effects = lambda plan: plan, lambda plan: None
+        try:
+            with admin.transaction():
+                admin.execute(sql.SQL("SET LOCAL ROLE {}").format(owner))
+                admin.execute("SET LOCAL search_path=pg_catalog")
+                head = apply_table_migration(admin, earlier, approved_digest=earlier["digest"],
+                                             expected_head=None, person_roles=(person,))["headDigest"]
+        finally:
+            ledger._verified_plan, ledger._authorize_new_effects = current_checks
+
+        admin.execute(sql.SQL("SET ROLE {}").format(owner))
+        admin.execute("SET search_path=pg_catalog")
+        # A stored plan that no longer matches its own digest is still refused.
+        with admin.transaction(force_rollback=True):
+            admin.execute(sql.SQL("ALTER TABLE {} DISABLE TRIGGER USER").format(history))
+            admin.execute(sql.SQL("UPDATE {} SET payload=jsonb_set(payload,'{{plan,id}}','\"000\"')").format(history))
+            try:
+                inspect_table_history(admin, plain, person_roles=(person,))
+            except CatalogError as error:
+                assert str(error) == "ledger-digest-conflict", error
+            else:
+                raise AssertionError("an edited stored plan was accepted")
+        apply_mixed_migration(admin, extension, approved_digest=extension["digest"], expected_head=head,
+                              person_roles=(person,), file_digest="b" * 64)
+        with admin.transaction():
+            entries = inspect_table_history(admin, plain_current, person_roles=(person,))["entries"]
+        assert [entry["migrationId"] for entry in entries] == ["001", "002"], entries
+    finally:
+        admin.execute("RESET ROLE")
         admin.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(schema))
         for role in reversed(roles):
             admin.execute(sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role)))
