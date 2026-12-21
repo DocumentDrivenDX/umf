@@ -1440,13 +1440,49 @@ fn map_nulls(first: &Json, second: &Json, literals: &mut BTreeSet<usize>) {
             for ((left_key, left), (right_key, right)) in entries(first).zip(entries(second)) {
                 if left_key == right_key {
                     map_nulls(left, right, literals);
-                } else if let Some(index) = left_key.strip_prefix(NULL[0]) {
-                    if right_key.strip_prefix(NULL[1]) == Some(index) {
-                        if let Ok(index) = index.parse() {
-                            literals.insert(index);
+                } else if let Some(index) = null_marker_index(left_key, right_key) {
+                    literals.insert(index);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn null_marker_index(first: &str, second: &str) -> Option<usize> {
+    let index = first.strip_prefix(NULL[0])?;
+    if second.strip_prefix(NULL[1])? != index {
+        return None;
+    }
+    index.parse().ok()
+}
+
+/// With array compaction disabled, a marker string under an ordinary property
+/// is in an array. A bare marker in a singleton object therefore identifies an
+/// @id or @value wrapper, using whichever keyword alias compaction selected.
+fn wrapped_nulls(first: &Json, second: &Json, wrapped: &mut BTreeSet<usize>) {
+    if first == second {
+        return;
+    }
+    match (first, second) {
+        (Json::Array(left), Json::Array(right)) => {
+            for (left, right) in left.iter().zip(right) {
+                wrapped_nulls(left, right, wrapped);
+            }
+        }
+        (Json::Object(left), Json::Object(right)) => {
+            for (left_entry, right_entry) in left.iter().zip(right.iter()) {
+                if left_entry.key != right_entry.key {
+                    continue;
+                }
+                if left.len() == 1 && right.len() == 1 {
+                    if let (Some(a), Some(b)) = (left_entry.value.as_str(), right_entry.value.as_str()) {
+                        if let Some(index) = null_marker_index(a, b) {
+                            wrapped.insert(index);
                         }
                     }
                 }
+                wrapped_nulls(&left_entry.value, &right_entry.value, wrapped);
             }
         }
         _ => {}
@@ -1455,7 +1491,7 @@ fn map_nulls(first: &Json, second: &Json, literals: &mut BTreeSet<usize>) {
 
 /// Merge the two compactions: what differs between them came from a marker and is `null`, dropped
 /// from arrays. Everything equal is kept as it is.
-fn restore_nulls(first: Json, second: &Json, marker_aliases: [&str; 2]) -> Result<Json, EngineError> {
+fn restore_nulls(first: Json, second: &Json, wrapped: &BTreeSet<usize>) -> Result<Json, EngineError> {
     if first == *second {
         return Ok(first);
     }
@@ -1466,7 +1502,7 @@ fn restore_nulls(first: Json, second: &Json, marker_aliases: [&str; 2]) -> Resul
             let mut out = Vec::new();
             for (value, other) in values.into_iter().zip(others) {
                 let marked = value != *other;
-                let restored = restore_nulls(value, other, marker_aliases)?;
+                let restored = restore_nulls(value, other, wrapped)?;
                 if !(marked && restored.is_null()) {
                     out.push(restored);
                 }
@@ -1478,13 +1514,14 @@ fn restore_nulls(first: Json, second: &Json, marker_aliases: [&str; 2]) -> Resul
             if left.len() != right.len() || left.iter().zip(&right).any(|(l, r)| l.0 != r.0) {
                 return Err(unrepresentable());
             }
-            // A node or value object that only wraps the marker is itself the null.
-            if matches!(left.as_slice(), [(key, Json::String(_))] if marker_aliases.contains(key)) {
-                return Ok(Json::Null);
+            if let ([(_, Json::String(a))], [(_, Json::String(b))]) = (left.as_slice(), right.as_slice()) {
+                if null_marker_index(a.as_str(), b.as_str()).is_some_and(|index| wrapped.contains(&index)) {
+                    return Ok(Json::Null);
+                }
             }
             let mut out = Vec::new();
             for ((key, value), (_, other)) in left.into_iter().zip(right) {
-                out.push((key.to_owned(), restore_nulls(value.clone(), other, marker_aliases)?));
+                out.push((key.to_owned(), restore_nulls(value.clone(), other, wrapped)?));
             }
             object(out)
         }
@@ -1602,30 +1639,36 @@ fn run(processor: &mut Processor<'_, '_>, expanded: &Json, request: &Request<'_>
         compact_arrays: request.compact_arrays,
         ordered: request.ordered,
     };
-    let compact = |processor: &mut Processor<'_, '_>, document: &json_ld::ExpandedDocument<IriIndex, BlankIdIndex>| {
+    let compact = |processor: &mut Processor<'_, '_>, document: &json_ld::ExpandedDocument<IriIndex, BlankIdIndex>, options| {
         futures::executor::block_on(document.objects().compact_fragment_full(
-            &mut processor.vocabulary, &active, &active, None, processor.loader, compaction,
+            &mut processor.vocabulary, &active, &active, None, processor.loader, options,
         ))
         .map_err(|e| invalid(e.to_string()))
     };
-    let mut compacted = compact(processor, &document)?;
+    let mut compacted = compact(processor, &document, compaction)?;
     if null_count > 0 {
-        let id_alias = keyword_alias(&active, Keyword::Id);
-        let value_alias = keyword_alias(&active, Keyword::Value);
-        let aliases = [id_alias.as_str(), value_alias.as_str()];
-        let compact_marked = |processor: &mut Processor<'_, '_>, marker: &str, literals: &BTreeSet<usize>| {
+        let compact_marked = |processor: &mut Processor<'_, '_>, marker: &str, literals: &BTreeSet<usize>, options| {
             let marked = mark_nulls(&framed, marker, &mut 0, literals);
             let document = expanded_document(processor, marked)?;
-            compact(processor, &document)
+            compact(processor, &document, options)
         };
-        let mut other = compact_marked(processor, NULL[1], &literals)?;
+        let mut other = compact_marked(processor, NULL[1], &literals, compaction)?;
         map_nulls(&compacted, &other, &mut literals);
         if !literals.is_empty() {
             // Only the defaults consumed as map keys need a literal marker.
-            compacted = compact_marked(processor, NULL[0], &literals)?;
-            other = compact_marked(processor, NULL[1], &literals)?;
+            compacted = compact_marked(processor, NULL[0], &literals, compaction)?;
+            other = compact_marked(processor, NULL[1], &literals, compaction)?;
         }
-        compacted = restore_nulls(compacted, &other, aliases)?;
+        let mut wrapped = BTreeSet::new();
+        if compaction.compact_arrays {
+            let options = json_ld::compaction::Options { compact_arrays: false, ..compaction };
+            let first = compact_marked(processor, NULL[0], &literals, options)?;
+            let second = compact_marked(processor, NULL[1], &literals, options)?;
+            wrapped_nulls(&first, &second, &mut wrapped);
+        } else {
+            wrapped_nulls(&compacted, &other, &mut wrapped);
+        }
+        compacted = restore_nulls(compacted, &other, &wrapped)?;
     }
 
     let graph_alias = keyword_alias(&active, Keyword::Graph);

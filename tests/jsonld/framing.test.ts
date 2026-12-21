@@ -77,6 +77,17 @@ test('US-026-AC10: scoped ID containers preserve adjacent coerced default aliase
  const {output}=await framed(source,frame);
  expect(output).toEqual({'@context':context,'@id':'urn:s',top:null,child:{...child,'urn:missing':null,coerced:null}});
 });
+test('US-026-AC10: scoped keyword aliases unwrap reference and literal null markers',async()=>{
+ const context={child:{'@id':'urn:child','@context':{
+  '@language':'en',v:'@value',i:'@id',q:{'@id':'urn:q','@container':'@id'},
+ }}};
+ const source={'@id':'urn:s','urn:child':{'@id':'urn:c','urn:p':{'@value':'kept','@language':'en'}}};
+ const frame={'@context':context,'@id':'urn:s',child:{i:'urn:c',q:{},'urn:r':{}}};
+ const {output}=await framed(source,frame);
+ expect(output).toEqual({'@context':context,'@id':'urn:s',child:{i:'urn:c','urn:p':'kept','urn:q':null,'urn:r':null}});
+ const arrays=await framed(source,frame,{compactArrays:false});
+ expect(arrays.output['@graph'][0].child).toEqual([{i:'urn:c','urn:p':['kept'],'urn:q':[],'urn:r':[]}]);
+});
 test('US-026-AC10: exact exponent normalization for deduplication and matching',async()=>{
  const distinct=['1e999999999999999999999','1e-999999999999999999999','10e9223372036854775807','1e9223372036854775807'];
  const equivalents=['10E+0999999999999999999998','0.1e-999999999999999999998','1e9223372036854775808'];
