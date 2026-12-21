@@ -101,6 +101,23 @@ test('warnings at existing model obligations and transitive package qualifiers b
  expect(assessAction(d,identity,profile,dr).declaredCompatible).toBe(false);expect(()=>editAction(d,identity,target.action,dr)).toThrow();
 });
 
+test('registered no-op semantics cannot silence unchecked meanings outside dddOperation bindings',async()=>{
+ const {default:fixture}=await import('../../fixtures/actions/ddd-binding.json'),{dddPackage}=await import('../../src/extensions/ddd');
+ const source=structuredClone(fixture) as unknown as Document;
+ source.vocabularies['test.note']={version:'1.0.0'};
+ const elementIndex=source.modules[0]!.elements.findIndex(element=>element.id==='order-service');
+ (source.modules[0]!.elements[elementIndex]!.extensions as Record<string,unknown>)['test.note']={uninterpreted:true};
+ const r=registerActions(new Registry().register(dddPackage,dddRegistry().get('umf.ddd','0.1.0')!.semantics));
+ r.register({id:'test.note',version:'1.0.0',coreVersion:CURRENT_CORE_VERSION,description:'noop',schema:true,semantics:'note',scopes:['element'],capabilities:{validation:'semantic',directions:[],evidence:[]}},()=>[]);
+ const result=inspectActions(source,r),path=`/modules/0/elements/${elementIndex}/extensions/test.note`;
+ expect(result.validation.valid).toBe(true);
+ expect(result.validation.complete).toBe(false);
+ expect(result.validation.diagnostics.some(diagnostic=>diagnostic.code==='ACTION_UNCHECKED'&&diagnostic.path===path)).toBe(true);
+ expect(result.actions[0]!.obligations.some(obligation=>obligation.status==='unchecked'&&obligation.path===path)).toBe(true);
+ // The bound dddOperation case stays reconciled: registered real DDD semantics keep umf.ddd content silent.
+ expect(result.validation.diagnostics.some(diagnostic=>diagnostic.path.includes('umf.ddd'))).toBe(false);
+});
+
 test('relationship dependency indexes do not import unrelated element vocabulary qualifiers',async()=>{
  const {default:create}=await import('../../fixtures/actions/create-link.json'),source=structuredClone(create) as unknown as Document;
  source.vocabularies['future.note']={version:'1.0.0',future:{retained:true}} as any;source.modules[0]!.elements.unshift({id:'unrelated',extensions:{'future.note':{uninterpreted:true}}});

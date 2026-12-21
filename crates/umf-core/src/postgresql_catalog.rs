@@ -147,7 +147,10 @@ fn validate_root(root: &NativeJsonTree, ctx: &mut Context<'_>) -> Result<Utf16, 
         )
     })?;
     ctx.charge_work(relations.len(), Utf16::default())?;
-    let mut names = BTreeSet::new();
+    // Duplicate qualified relations and duplicate column names are ambiguous
+    // capture evidence (CONTRACT-015/US-015-AC6): admission preserves every
+    // observation for inspection, and lookup/projection boundaries refuse to
+    // resolve an ambiguous qualified match instead of rejecting it here.
     for relation in relations {
         let schema = as_text(field(relation, "schema")).ok_or_else(|| {
             fail(
@@ -162,12 +165,6 @@ fn validate_root(root: &NativeJsonTree, ctx: &mut Context<'_>) -> Result<Utf16, 
             )
         })?;
         ctx.charge_work(schema.len().saturating_add(name.len()), Utf16::default())?;
-        if !names.insert((schema.clone(), name.clone())) {
-            return Err(fail(
-                "POSTGRESQL_CATALOG_DUPLICATE",
-                "Duplicate qualified relation",
-            ));
-        }
         // The capture schema allows null for a relation with no columns because
         // the capture query's jsonb_agg yields null over an empty set.
         let columns = match field(relation, "columns") {
@@ -179,18 +176,11 @@ fn validate_root(root: &NativeJsonTree, ctx: &mut Context<'_>) -> Result<Utf16, 
                 )
             })?,
         };
-        let mut column_names = BTreeSet::new();
         for column in columns {
             let name = as_text(field(column, "name")).ok_or_else(|| {
                 fail("POSTGRESQL_CATALOG_CAPTURE", "Column name must be a string")
             })?;
             ctx.charge_work(name.len(), Utf16::default())?;
-            if !column_names.insert(name.clone()) {
-                return Err(fail(
-                    "POSTGRESQL_CATALOG_DUPLICATE",
-                    "Duplicate column name",
-                ));
-            }
         }
     }
     validate_capture_schema(root, ctx)?;
@@ -2528,6 +2518,50 @@ pub fn get_node(
         .root
         .subtree_clone(pointer, ctx)?
         .tagged_value_preserving_extras(ctx)
+}
+/// Shared ambiguity refusal for every catalog-derived classification (field, nullability,
+/// facets). Capture admission deliberately preserves duplicate qualified relation observations
+/// and repeated column names so the ambiguous evidence stays inspectable (CONTRACT-015,
+/// US-015 AC6); no classifier may answer from a single observation of such a capture. Refuses
+/// when the qualified relation is observed more than once or when the column name repeats
+/// inside its relation; an absent relation is left to the caller's not-found handling.
+pub fn refuse_ambiguous_capture_column(
+    capture: &PostgresqlCatalogCapture,
+    schema: &Utf16,
+    relation: &Utf16,
+    column: &Utf16,
+) -> Result<(), EngineError> {
+    let relations = field(capture.root.root(), "snapshot")
+        .and_then(|snapshot| as_array(field(snapshot, "relations")))
+        .unwrap_or(&[]);
+    let matching: Vec<&NativeJsonNode> = relations
+        .iter()
+        .filter(|r| {
+            as_text(field(r, "schema")) == Some(schema)
+                && as_text(field(r, "name")) == Some(relation)
+        })
+        .collect();
+    if matching.len() > 1 {
+        return Err(fail(
+            "POSTGRESQL_CATALOG_AMBIGUOUS",
+            "Duplicate qualified relation observations",
+        ));
+    }
+    let Some(relation_node) = matching.first() else {
+        return Ok(());
+    };
+    let columns = as_array(field(relation_node, "columns")).unwrap_or(&[]);
+    let repeats = columns
+        .iter()
+        .filter(|c| as_text(field(c, "name")) == Some(column))
+        .count();
+    if repeats > 1 {
+        return Err(fail(
+            "POSTGRESQL_CATALOG_AMBIGUOUS",
+            "Duplicate column name within qualified relation",
+        ));
+    }
+    Ok(())
 }
 pub fn find_relation(
     document: &Value,

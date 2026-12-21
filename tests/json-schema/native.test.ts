@@ -47,6 +47,26 @@ test('US-002-AC3: only actual applicator locations are exposed as schemas',()=>{
  expect(getJsonSchemaNode(doc,'/properties/a~1b~0c/type')).toEqual({kind:'string',value:'string'});
  for(const path of ['properties','/~2','/absent'])expect(()=>getJsonSchemaNode(doc,path)).toThrow();
 });
+test('nested IDs with separate enclosing bases remain importable',()=>{
+ const schema={$defs:{
+  a:{$id:'https://e.test/a/',$defs:{x:{$id:'c'}}},
+  b:{$id:'https://e.test/b/',$defs:{x:{$id:'c'}}},
+ }};
+ expect(new Ajv2020({strict:false}).compile(schema)({})).toBe(true);
+ const doc=importJsonSchema(JSON.stringify(schema),options);
+ expect(JSON.parse(exportJsonSchema(doc))).toEqual(schema);
+ expect(inspectJsonSchema(doc).complete).toBe(false);
+});
+test('nested identity collisions remain incomplete',()=>{
+ for(const schema of [
+  {$ref:'https://e.test/a',$defs:{x:{$id:'https://e.test/a',type:'string'},y:{$id:'https://e.test/a#',type:'number'}}},
+  {$ref:'https://e.test/d/c',$defs:{a:{$id:'https://e.test/d/',$defs:{b:{$id:'c',type:'string'}}},d:{$id:'https://e.test/d/c',type:'number'}}},
+  {$id:'https://e.test/d/s',$ref:'c',$defs:{b:{$id:'c',type:'string'},d:{$id:'https://e.test/d/c',type:'number'}}},
+ ]){
+  expect(()=>new Ajv2020({strict:false}).compile(schema)).toThrow('resolves to more than one schema');
+  expect(inspectJsonSchema(importJsonSchema(JSON.stringify(schema),options)).complete).toBe(false);
+ }
+});
 test('US-002-AC4: dialect uncertainty, invalid schemas and duplicate keys are distinct',()=>{
  const unknown=importJsonSchema('{"$schema":"https://example.test/custom","type":"alien"}',options);
  expect(inspectJsonSchema(unknown).complete).toBe(false);
