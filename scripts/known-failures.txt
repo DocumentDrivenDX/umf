@@ -17,9 +17,7 @@ tests/actions/interpreter.test.ts
 # [limits] deep unknown native content survives TableSpec receipt verif: UmfCoreError: Schema evaluation depth exceeded
 tests/core/deep-json-equality.test.ts
 # [admission-throws] validateDocument throws AdmissionError 'JSON nesting exceeds the admission limit' where a diagnostic result is expected
-tests/core/key-ideals.test.ts
 # CONTRACT-001 malformed queries and unresolved core sources f: assertion fails @ rn ['Customer'];}};expect(()=>selectCoreElements(mixed,query as any)).toThrow('accessors');expect(in
-tests/core/selection.test.ts
 # : lookup snapshots, atomic failures and explicit shared-runt: assertion fails @ egister(manifest as ExtensionPackage,fixtureSemantics,{kinds:true})).toThrow('shared native/WASM');
 tests/extension-kinds/composition.test.ts
 # US-002-AC1: full native schema survives editable UMF tree an: expected true, got false @ expect(inspectJsonSchema(doc).complete).toBe(true);

@@ -377,7 +377,10 @@ function runRequest(request, callbacks, profile, controls, accountHost = false, 
   };
   const controlBridge = sharedControlBridge ?? (hasControls(controls) ? createControlBridge(controls) : undefined);
   const hostWork = accountHost ? (sharedHostWork ?? admissionWork(controlBridge)) : undefined;
-  const requestWire = encodeRequestWire(request, hostWork);
+  // CONTRACT-001 public signaling: unadmittable host graphs throw coded errors
+  // at validateDocument; ancestor-cycle detection keeps cycles out of the
+  // depth-budget classification on this validation boundary.
+  const requestWire = encodeRequestWire(request, hostWork, {detectCycles: request.op === 'validate'});
   let responseText;
   if (editor) {
     if (typeof retainedRuntime?.executeModelEditWire !== 'function') throw new UmfCoreError('RUST_BINDING_MISSING', 'The Rust extension edit callback route is unavailable');

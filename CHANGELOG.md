@@ -6,6 +6,13 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- The `validateDocument` admission boundary now performs ancestor-cycle detection while encoding
+  the request wire in both the Node and WASM bindings, and the ancestor check runs before the
+  nesting-depth budget, so a host graph containing a cycle refuses with the coded `CYCLE` error
+  (`Cyclic value`) instead of being reported as `RESOURCE_LIMIT`. `CONTRACT-001` documents that
+  unadmittable host graphs throw coded errors at `validateDocument`; the affected tests assert the
+  coded refusal instead of the depth limit.
+
 - Parquet-to-Avro projection (`CONTRACT-035`) now locates Arrow refinement issues at the file metadata entry
   that carries the embedded Arrow declaration (`/key_value_metadata/<index>/value`), keeping the decoded field
   path in the issue detail instead of using it as the main issue location. Map lowering applies the inspected
