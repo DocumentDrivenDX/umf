@@ -115,5 +115,5 @@ Compare candidate expansion against official expected documents and an independe
 ## Dependencies and Remaining Work
 
 CONTRACT-001 and ADR-002 govern the envelope and runtimes. CONTRACT-026 defines this extension.
-Remaining framing compatibility gaps, HTTP/HTML loading, RDF projection and their native corpora
+HTTP/HTML loading, RDF projection and their native corpora
 remain required follow-up work. Expansion evidence does not establish RDF or ontology equivalence.
