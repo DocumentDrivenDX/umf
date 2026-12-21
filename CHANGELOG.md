@@ -195,6 +195,19 @@ Earlier detail is in git history and on the GitHub Releases page.
   refused by the generic 2–1000 path-count guard, and the "at least one `columns/*.yaml` file" requirement is
   exercised independently with `table.yaml` plus an opaque sidecar and no columns. Test-only change; no runtime
   behavior altered.
+- Table lifecycle source admission (CONTRACT-081) keeps phase-specific retained-source checks inside the phased
+  JSON profiles: options 0.4/0.5/0.6 plans run a bounded preflight that refuses malformed retained sources with
+  located `TABLE_DEPLOYMENT_UNSUPPORTED` diagnostics before any plan effect is produced. G03 applies its
+  1 MiB limit to each decoded default literal, so larger retained documents can migrate. Unselected discovery
+  and options 0.2/0.3 plans continue to accept valid YAML deployments. Selected discovery
+  rejects non-JSON retained sources at each side's `/source/format`, refuses unknown discovery selectors at
+  `/selector`. Both discovery paths require exact source recompilation of both bundles before reporting candidates. G11
+  Field-replacement admission additionally requires the complete authored `seedSets` array to remain unchanged
+  and compares authored CHECK declarations rather than rendered constraint SQL, so distinct CHECK expressions
+  emit ordered `dependency-drop`/`dependency-add` steps around their exact Field carriers. The Node default
+  `compileTableMigration` root returns `blocked` results for these non-control admission refusals instead of
+  throwing. Regenerated metamodel manifest and action plan identity digests reflect the changed Rust resource
+  bytes.
 
 ## [0.10.22] - 2026-12-20
 

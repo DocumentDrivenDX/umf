@@ -69,7 +69,15 @@ export function createTableMigrationRustDefault(createEngine:()=>NativeMigration
   function compileTableMigration(request:Omit<TableMigrationRequest,'options'>&{options?:LegacyTableMigrationOptions}):LegacyTableMigrationResult;
   function compileTableMigration(request:TableMigrationRequest):TableMigrationResult;
   function compileTableMigration(request:TableMigrationRequest):TableMigrationResult{
-    return call(native=>native.compileTableMigration(request));
+    try{return call(native=>native.compileTableMigration(request));}
+    catch(error){
+      // Admission refusals (including accessor non-invocation) are located
+      // diagnostics of the compile result, never thrown control failures.
+      if(!(error instanceof UmfError))throw error;
+      const code=error.code;
+      if(!code||CONTROL_CODES.has(code))throw error;
+      return {status:'blocked',diagnostics:[{code,path:error.path,message:error.message,severity:'error'}]};
+    }
   }
   return Object.freeze({
     compileTableMigration,

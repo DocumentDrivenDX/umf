@@ -105,6 +105,258 @@ fn portable_blocked(error: &EngineError, ctx: &mut Context<'_>) -> Result<Value,
         ),
     ]))
 }
+/// Phase-specific admission of a retained source bundle before deployment
+/// recompilation. Malformed retained sources are refused with located
+/// diagnostics instead of opaque verification failures.
+fn raw_source_preflight(
+    bundle: &Value,
+    prefix: &str,
+    check_default_literals: bool,
+    ctx: &mut Context<'_>,
+) -> Result<(), EngineError> {
+    let refuse = |path: String, message: &str| -> EngineError {
+        EngineError::new(
+            "TABLE_DEPLOYMENT_UNSUPPORTED",
+            Utf16::from(path.as_str()),
+            message,
+        )
+    };
+    charge(ctx, 4, prefix)?;
+    let source = match get(bundle, "source") {
+        Some(value @ Value::Object(_)) => value,
+        _ => {
+            return Err(refuse(
+                format!("{prefix}/source"),
+                "Malformed retained deployment bundle; reread the exact installed source",
+            ))
+        }
+    };
+    let retained = match get(source, "utf8") {
+        Some(Value::String(units)) => units,
+        _ => {
+            return Err(refuse(
+                format!("{prefix}/source/utf8"),
+                "Retained deployment source must retain exact JSON text",
+            ))
+        }
+    };
+    if text(get(source, "format").unwrap_or(&Value::Null)).as_deref() != Some("json") {
+        return Err(refuse(
+            format!("{prefix}/source/format"),
+            "Versioned migration preflight requires exact JSON retained sources",
+        ));
+    }
+    let document = match umf_core::serialization::read_json_value(retained.units(), Format::Json, ctx) {
+        Ok(value) => value,
+        Err(error) if error.is_control_failure() => return Err(error),
+        Err(_) => {
+            return Err(refuse(
+                format!("{prefix}/source"),
+                "Malformed retained source document",
+            ))
+        }
+    };
+    if !matches!(document, Value::Object(_)) {
+        return Err(refuse(
+            format!("{prefix}/source"),
+            "Retained source document must be an object",
+        ));
+    }
+    let modules = match get(&document, "modules") {
+        Some(Value::Array(values)) => values,
+        _ => {
+            return Err(refuse(
+                format!("{prefix}/source/modules"),
+                "Retained source modules must remain an array",
+            ))
+        }
+    };
+    for (index, module) in modules.iter().enumerate() {
+        charge(ctx, 2, prefix)?;
+        let elements = match get(module, "elements") {
+            Some(Value::Array(values)) => values,
+            _ => {
+                return Err(refuse(
+                    format!("{prefix}/source/modules/{index}/elements"),
+                    "Module elements must remain an array",
+                ))
+            }
+        };
+        for (element_index, element) in elements.iter().enumerate() {
+            if let Some(default) = get(element, "default") {
+                let path = format!("{prefix}/source/modules/{index}/elements/{element_index}/default");
+                preflight_logical_default(default, &path)?;
+                if check_default_literals {
+                    preflight_default_literal(default, &path, ctx)?;
+                }
+            }
+        }
+        let tables = match get(
+            get(module, "extensions").unwrap_or(&Value::Null),
+            "umf.tables",
+        )
+        .and_then(|extension| get(extension, "tables"))
+        {
+            Some(Value::Array(values)) => values,
+            _ => continue,
+        };
+        for (table_index, table) in tables.iter().enumerate() {
+            let columns = match get(table, "columns") {
+                Some(Value::Array(values)) => values,
+                _ => continue,
+            };
+            for (column_index, column) in columns.iter().enumerate() {
+                if let Some(default) = get(column, "default") {
+                    let path = format!(
+                        "{prefix}/source/modules/{index}/extensions/umf.tables/tables/{table_index}/columns/{column_index}/default"
+                    );
+                    preflight_native_default(default, &path)?;
+                    if check_default_literals {
+                        preflight_default_literal(default, &path, ctx)?;
+                    }
+                }
+            }
+        }
+    }
+    let configuration = match get(bundle, "configuration") {
+        Some(value @ Value::Object(_)) => value,
+        _ => {
+            return Err(refuse(
+                format!("{prefix}/configuration/schema"),
+                "Expected exact deployment configuration",
+            ))
+        }
+    };
+    match get(configuration, "schema") {
+        Some(Value::String(identifier)) if !identifier.is_empty() => Ok(()),
+        _ => Err(refuse(
+            format!("{prefix}/configuration/schema"),
+            "Expected a nonempty PostgreSQL identifier of at most 63 UTF-8 bytes",
+        )),
+    }
+}
+
+fn preflight_default_literal(
+    default: &Value,
+    path: &str,
+    ctx: &mut Context<'_>,
+) -> Result<(), EngineError> {
+    fn count(
+        value: &Value,
+        remaining: &mut usize,
+        path: &str,
+        ctx: &mut Context<'_>,
+    ) -> Result<(), EngineError> {
+        charge(ctx, 1, path)?;
+        match value {
+            Value::String(text) => {
+                charge(ctx, text.len(), path)?;
+                for scalar in char::decode_utf16(text.units().iter().copied()) {
+                    let scalar = scalar.ok().filter(|scalar| *scalar != '\0').ok_or_else(|| {
+                        error("TABLE_DEPLOYMENT_UNSUPPORTED", path, "Default literal contains NUL or an unpaired UTF-16 surrogate")
+                    })?;
+                    *remaining = remaining.checked_sub(scalar.len_utf8()).ok_or_else(|| {
+                        error("TABLE_DEPLOYMENT_UNSUPPORTED", path, "Decoded default literal exceeds 1 MiB UTF-8")
+                    })?;
+                }
+            }
+            Value::Object(members) => {
+                for (_, value) in members {
+                    count(value, remaining, path, ctx)?;
+                }
+            }
+            Value::Array(values) => {
+                for value in values {
+                    count(value, remaining, path, ctx)?;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    if let Some(value) = get(default, "value") {
+        let mut remaining = 1_048_576;
+        count(value, &mut remaining, path, ctx)?;
+    }
+    Ok(())
+}
+
+fn preflight_logical_default(default: &Value, path: &str) -> Result<(), EngineError> {
+    let refuse = || EngineError::new(
+        "TABLE_DEPLOYMENT_UNSUPPORTED",
+        Utf16::from(path),
+        "Logical default qualifiers are not admitted during migration preflight",
+    );
+    match default {
+        Value::Object(members) => {
+            if members.len() > 2
+                || members
+                    .iter()
+                    .any(|(key, _)| key != &Utf16::from("on") && key != &Utf16::from("value"))
+            {
+                return Err(refuse());
+            }
+            let on = members.iter().find_map(|(key, value)| {
+                if key == &Utf16::from("on") {
+                    text(value)
+                } else {
+                    None
+                }
+            });
+            let valid_on = matches!(
+                on.as_deref(),
+                Some("missing") | Some("null") | Some("missing-or-null")
+            );
+            let has_value = members
+                .iter()
+                .any(|(key, _)| key == &Utf16::from("value"));
+            if !valid_on || !has_value {
+                return Err(refuse());
+            }
+            Ok(())
+        }
+        _ => Err(refuse()),
+    }
+}
+
+fn preflight_native_default(default: &Value, path: &str) -> Result<(), EngineError> {
+    let refuse = || EngineError::new(
+        "TABLE_DEPLOYMENT_UNSUPPORTED",
+        Utf16::from(path),
+        "Native default qualifiers are not admitted during migration preflight",
+    );
+    match default {
+        Value::Object(members) => {
+            if members
+                .iter()
+                .any(|(key, _)| key != &Utf16::from("kind") && key != &Utf16::from("value"))
+            {
+                return Err(refuse());
+            }
+            let kind = members.iter().find_map(|(key, value)| {
+                if key == &Utf16::from("kind") {
+                    text(value)
+                } else {
+                    None
+                }
+            });
+            match kind.as_deref() {
+                Some("literal") => {
+                    if members.iter().any(|(key, _)| key == &Utf16::from("value")) {
+                        Ok(())
+                    } else {
+                        Err(refuse())
+                    }
+                }
+                Some("currentTimestamp") | Some("randomUuid") => Ok(()),
+                _ => Err(refuse()),
+            }
+        }
+        _ => Err(refuse()),
+    }
+}
+
 fn hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bytes.len() * 2);
@@ -788,6 +1040,14 @@ fn discover_verified(
 ) -> Result<Vec<Value>, EngineError> {
     discovery::discover(previous, next, domain_aware, ctx)
 }
+fn module_table_payload<'a>(document: &'a Value, module_id: &str) -> Option<&'a Value> {
+    let module = items(get(document, "modules"))
+        .iter()
+        .find(|item| {
+            text(get(item, "id").unwrap_or(&Value::Null)).as_deref() == Some(module_id)
+        })?;
+    get(get(module, "extensions")?, "umf.tables")
+}
 fn migration_options(
     value: Option<&Value>,
     previous: Option<&Value>,
@@ -857,7 +1117,9 @@ fn migration_options(
     }
     let Some(previous) = previous else {
         return Err(fail(
-            if v2 || v3 || v4 || v6 {
+            if v2 {
+                "Version 0.2 phased plans require a previous installed source; initial publication is not supported"
+            } else if v3 || v4 || v6 {
                 "Phased plans require a previous installed source; initial publication is not supported"
             } else {
                 "Options require a previous installed source"
@@ -1095,6 +1357,37 @@ fn migration_options(
                 return Err(fail(
                     "G11 reviewed markers do not admit conversion qualifiers",
                     "/options/reviewedChanges",
+                ));
+            }
+            // Authored seed sets are immutable across a G11 replacement except for
+            // reviewed dropped-column seed values. Compare them before any Field
+            // removal/addition diagnostic can mask the seed revision refusal.
+            let old_doc = source_document(previous, ctx)?;
+            let new_doc = source_document(next, ctx)?;
+            let module_id =
+                text(get(next, "module").unwrap_or(&Value::Null)).unwrap_or_default();
+            let old_seed =
+                module_table_payload(&old_doc, &module_id).and_then(|payload| get(payload, "seedSets"));
+            let new_seed =
+                module_table_payload(&new_doc, &module_id).and_then(|payload| get(payload, "seedSets"));
+            if !eq(
+                old_seed.unwrap_or(&Value::Null),
+                new_seed.unwrap_or(&Value::Null),
+                ctx,
+            )? {
+                let module_index = items(get(next, "modules"))
+                    .iter()
+                    .position(|item| {
+                        text(get(item, "id").unwrap_or(&Value::Null)).as_deref()
+                            == Some(module_id.as_str())
+                    })
+                    .unwrap_or(0);
+                return Err(error(
+                    "TABLE_MIGRATION_UNSUPPORTED",
+                    &format!(
+                        "/next/source/modules/{module_index}/extensions/umf.tables/seedSets"
+                    ),
+                    "G11 requires the complete authored seedSets array to remain unchanged",
                 ));
             }
             g06::validate_mapping_replacement(previous, next, value, ctx)?;
@@ -2186,10 +2479,8 @@ impl CodegenEngine<'_> {
         selector: Option<&Value>,
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
-        let previous = self.verify_table_deployment(previous, ctx)?;
-        let next = self.verify_table_deployment(next, ctx)?;
         let Some(selector) = selector else {
-            return Ok(array(discover_verified(&previous, &next, false, ctx)?));
+            return self.discover_table_migration_changes(previous, next, ctx);
         };
         let profile = get(selector, "version").and_then(text).ok_or_else(|| {
             error(
@@ -2206,7 +2497,13 @@ impl CodegenEngine<'_> {
                 exact_members(selector, &["version", "conversionIntents"])
                     && valid_g04_discovery_intents(get(selector, "conversionIntents"))
             }
-            _ => false,
+            _ => {
+                return Err(error(
+                    "MIGRATION_CHANGES_FAILED",
+                    "/selector",
+                    "Unknown table-migration discovery selector",
+                ))
+            }
         };
         if !valid_shape {
             return Err(error(
@@ -2215,19 +2512,23 @@ impl CodegenEngine<'_> {
                 "Unknown selector members or invalid resource bounds",
             ));
         }
-        if !matches!(
-            get(&previous, "source").and_then(|source| get(source, "format")),
-            Some(Value::String(format)) if format == &Utf16::from("json")
-        ) || !matches!(
-            get(&next, "source").and_then(|source| get(source, "format")),
-            Some(Value::String(format)) if format == &Utf16::from("json")
-        ) {
-            return Err(error(
-                "TABLE_MIGRATION_OPTIONS",
-                "/previous/source/format",
-                "Versioned migration discovery requires exact JSON retained sources",
-            ));
+        for (bundle, side) in [(previous, "/previous"), (next, "/next")] {
+            if text(
+                get(get(bundle, "source").unwrap_or(&Value::Null), "format")
+                    .unwrap_or(&Value::Null),
+            )
+            .as_deref()
+                != Some("json")
+            {
+                return Err(error(
+                    "TABLE_MIGRATION_OPTIONS",
+                    &format!("{side}/source/format"),
+                    "Versioned migration discovery requires exact JSON retained sources",
+                ));
+            }
         }
+        let previous = self.verify_table_deployment(previous, ctx)?;
+        let next = self.verify_table_deployment(next, ctx)?;
         let mut changes = discover_verified(
             &previous,
             &next,
@@ -2394,6 +2695,44 @@ impl CodegenEngine<'_> {
                 ));
             }
         }
+        // Historical unselected/admission plans (options 0.2/0.3 and option-less)
+        // retain their exact YAML-inclusive behavior; only the phased JSON profiles
+        // admit retained sources through this preflight.
+        let options_version = text(
+            get(
+                get(input, "options").unwrap_or(&Value::Null),
+                "version",
+            )
+            .unwrap_or(&Value::Null),
+        )
+        .unwrap_or_default();
+        let phased_preflight = matches!(
+            options_version.as_str(),
+            "umf.table-migration-options/0.4"
+                | "umf.table-migration-options/0.5"
+                | "umf.table-migration-options/0.6"
+        );
+        for (prefix, bundle) in [
+            ("/previous", get(input, "previous")),
+            ("/next", get(input, "next")),
+        ] {
+            if !phased_preflight {
+                break;
+            }
+            if let Some(Value::Object(_)) = bundle {
+                if let Err(error) = raw_source_preflight(
+                    bundle.unwrap(),
+                    prefix,
+                    options_version == "umf.table-migration-options/0.5",
+                    ctx,
+                ) {
+                    if error.is_control_failure() {
+                        return Err(error);
+                    }
+                    return Ok(portable_blocked(&error, ctx)?);
+                }
+            }
+        }
         let previous = if matches!(get(input, "previous"), Some(Value::Null)) {
             None
         } else {
@@ -2507,6 +2846,33 @@ impl CodegenEngine<'_> {
                         "/next/expectedCatalog/tables",
                         "Version 0.2 phased plans cannot add or remove tables until the runtime models absent and newly created table identities explicitly",
                     ));
+                }
+            }
+        }
+        if plan_version_is_g11(options.as_ref()) {
+            if let Some(previous) = &previous {
+                if let (Some(Value::Array(old)), Some(Value::Array(fresh))) =
+                    (get(previous, "seedSets"), get(&bundle, "seedSets"))
+                {
+                    let retained = retained_seed_sets(previous, &bundle, ctx)?;
+                    if fresh.len() < old.len()
+                        || !eq(
+                            &retained,
+                            &array(
+                                fresh[..old.len()]
+                                    .iter()
+                                    .map(|value| copy_value(value, ctx))
+                                    .collect::<Result<Vec<_>, _>>()?,
+                            ),
+                            ctx,
+                        )?
+                    {
+                        return Ok(blocked(
+                            "TABLE_MIGRATION_UNSUPPORTED",
+                            "/next/seedSets",
+                            "The authored seedSets array to remain unchanged; existing seed sets are immutable except reviewed dropped-column seed values",
+                        ));
+                    }
                 }
             }
         }
