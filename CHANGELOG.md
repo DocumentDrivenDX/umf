@@ -6,6 +6,11 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- JSON-LD scoped nesting (`US-026-AC5`): the `@nest` blocked negative control now checks both the stable
+  `JSONLD_EXPANSION_BLOCKED` diagnostic code and that the message names the invalid `@nest` value, because the
+  code alone is a catch-all for expansion failures and would not prove the rejection reason; the blocked result
+  and the positive controls stay checked. Test-only change; no runtime behaviour altered.
+
 - Parquet-to-Avro projection (`CONTRACT-035`) now locates Arrow refinement issues at the file metadata entry
   that carries the embedded Arrow declaration (`/key_value_metadata/<index>/value`), keeping the decoded field
   path in the issue detail instead of using it as the main issue location. Map lowering applies the inspected
