@@ -118,8 +118,19 @@ export function createActionPlanRustDefault(session: Session, isNative: Guard, v
       return completeRegistry(stage, data(context, 'registry') as RegistryBase) as unknown as ActionPlanArtifact;
     },
     inspectActionPlan: (artifact: ActionPlanArtifact, context: ActionPlanInspectionContext) => {
-      const selections = list<ActionPlanSelectionInspector>(data(context, 'selections'), 'selections', 64);
-      const stage = call<Record<string, unknown>>('prepareInspect', {artifact, models: data(context, 'models'), actions: data(context, 'actions'), selections: selections.map(entry => ({profile: copyJson(data(entry, 'profile'))}))});
+      let originals: Record<string, unknown>;
+      try {
+        const selections = list<ActionPlanSelectionInspector>(data(context, 'selections'), 'selections', 64);
+        originals = {
+          models: list(data(context, 'models'), 'models', 100000),
+          actions: list(data(context, 'actions'), 'actions', 100000),
+          selections: selections.map(entry => ({profile: copyJson(data(entry, 'profile'))})),
+        };
+      } catch (error) {
+        if (!(error instanceof UmfError) || (error.code !== 'PAP_INVALID' && error.code !== 'PAP_LIMIT')) throw error;
+        originals = {models: [], actions: [], selections: [], contextFailure: {code: error.code, message: error.message, path: error.path}};
+      }
+      const stage = call<Record<string, unknown>>('prepareInspect', {artifact, ...originals});
       const registered = Object.prototype.hasOwnProperty.call(stage, 'stage')
         ? completeRegistry(stage, data(context, 'registry') as RegistryBase)
         : stage;
