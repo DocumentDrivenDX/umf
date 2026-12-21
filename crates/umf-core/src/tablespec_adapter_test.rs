@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+use std::thread;
+
 use super::{TableSpecFormat, TableSpecRuntime};
 use crate::{Context, Utf16, Value};
 
@@ -251,4 +253,84 @@ fn insert_field(value: &mut Value, name: &str, replacement: Value) {
     } else {
         fields.push((k(name), replacement));
     }
+}
+
+/// A TableSpec source whose opaque `future` content nests `depth` levels deep
+/// around the same scalar/array leaf used by the deep-equality suite.
+fn deep_future_source(depth: usize, arrays: bool) -> String {
+    let mut value = r#"{"quoted":"q","array":["a","b"]}"#.to_string();
+    for _ in 0..depth {
+        value = if arrays {
+            format!("[{value}]")
+        } else {
+            format!(r#"{{"nested":{value}}}"#)
+        };
+    }
+    format!(
+        r#"{{"version":"1.0","table_name":"Deep","columns":[{{"name":"id","data_type":"INTEGER"}}],"primary_key":["id"],"future":{}}}"#,
+        value
+    )
+}
+
+#[test]
+fn tablespec_depth_boundary_round_trips_on_a_small_stack() {
+    thread::Builder::new()
+        .stack_size(1024 * 1024)
+        .spawn(|| {
+            let runtime = TableSpecRuntime::new(&mut Context::ordinary()).unwrap();
+            for (arrays, format) in [(false, TableSpecFormat::Json), (true, TableSpecFormat::Yaml)] {
+                let import = |depth| {
+                    let source = k(&deep_future_source(depth, arrays));
+                    runtime
+                        .import(&source, &k("deep"), format, &mut Context::ordinary())
+                        .map(|document| (source, document))
+                };
+
+                let (source, document) = import(41).unwrap();
+                assert!(runtime.inspect(&document, &mut Context::ordinary()).unwrap().valid);
+                assert_eq!(runtime.export(&document, &mut Context::ordinary()).unwrap(), source);
+
+                // The leaf is three native levels below the added wrappers. Check
+                // the evaluator boundary, the former export and wire gap, the
+                // release-stack regression, and both sides of native depth 128.
+                for depth in [42, 59, 60, 61, 87, 97, 125, 126] {
+                    let error = import(depth).unwrap_err();
+                    assert_eq!(error.code, "LIMIT", "source with {depth} wrappers: {error:?}");
+                }
+            }
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn inspect_applies_the_ordinary_document_admission_limit() {
+    let runtime = TableSpecRuntime::new(&mut Context::ordinary()).unwrap();
+    let mut document = runtime
+        .import(
+            &k(&deep_future_source(0, false)),
+            &k("deep"),
+            TableSpecFormat::Json,
+            &mut Context::ordinary(),
+        )
+        .unwrap();
+
+    let extensions = object_field_mut(&mut document, "extensions").unwrap();
+    let payload = object_field_mut(extensions, "umf.tablespec").unwrap();
+    let mut opaque = Value::Null;
+    // The opaque property starts at document depth three.
+    for _ in 0..125 {
+        opaque = Value::Array(vec![opaque]);
+    }
+    insert_field(payload, "opaque", opaque);
+    assert!(runtime.inspect(&document, &mut Context::ordinary()).unwrap().valid);
+
+    let extensions = object_field_mut(&mut document, "extensions").unwrap();
+    let payload = object_field_mut(extensions, "umf.tablespec").unwrap();
+    let opaque = object_field_mut(payload, "opaque").unwrap();
+    *opaque = Value::Array(vec![std::mem::replace(opaque, Value::Null)]);
+    let error = runtime.inspect(&document, &mut Context::ordinary()).unwrap_err();
+    assert_eq!(error.code, "LIMIT");
+    assert_eq!(error.message, k("JSON nesting depth exceeded"));
 }

@@ -33,6 +33,37 @@ fn member<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
 }
 
 #[test]
+fn import_wire_round_trips_at_the_tablespec_evaluation_boundary() {
+    fn import_fields(wrappers: usize) -> [(&'static str, Value); 3] {
+        let source = format!(
+            "{}{}{}{}{}",
+            r#"{"version":"1.0","table_name":"Deep","columns":[{"name":"id","data_type":"INTEGER"}],"future":"#,
+            r#"{"nested":"#.repeat(wrappers),
+            r#"{"quoted":"q","array":["a","b"]}"#,
+            "}".repeat(wrappers),
+            "}",
+        );
+        [
+            ("source", Value::string_utf8(source)),
+            ("id", Value::string_utf8("deep")),
+            ("format", Value::string_utf8("json")),
+        ]
+    }
+
+    let fields = import_fields(41);
+    let source = fields[0].1.clone();
+    let document = call("importTableSpec", fields);
+    assert_eq!(call("exportTableSpec", [("document", document)]), source);
+
+    for wrappers in [42, 59, 60, 61] {
+        let wire = request("importTableSpec", import_fields(wrappers));
+        let output: Json = serde_json::from_str(&execute_wire(&wire)).unwrap();
+        assert_eq!(output["status"], "error", "{wrappers} wrappers: {output}");
+        assert_eq!(output["code"], "LIMIT", "{wrappers} wrappers: {output}");
+    }
+}
+
+#[test]
 fn monolithic_import_get_edit_inspect_and_export_keep_current_metadata() {
     let source = r#"{"version":"1.0","table_name":"orders","future":{"exact":9007199254740993},"columns":[{"name":"id","data_type":"INTEGER","future":"keep"}]}"#;
     let document = call(

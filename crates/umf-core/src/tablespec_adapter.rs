@@ -16,6 +16,9 @@ const EXTENSION_TOKEN: u64 = 0x5441_424c_4553_0101;
 const CORE_VERSION: &str = "0.10.0";
 const EXTENSION_VERSION: &str = "0.1.0";
 const PROFILE: &str = "tablespec-table-1";
+// The pinned tagged-tree schema takes four evaluator hops per native level.
+// Cap the recursion independently of JSON admission and caller depth limits.
+const MAX_SCHEMA_EVALUATION_DEPTH: usize = 180;
 pub const TABLESPEC_WIRE_PROFILE: &str = "umf.tablespec-wire/1";
 pub const TABLESPEC_WIRE_CAPABILITIES: &[&str] = &[
     "importTableSpec",
@@ -149,11 +152,12 @@ impl TableSpecRuntime {
         )?;
         let resources = engine.schema_resources_with_context(ctx)?;
         let mut registry = Registry::new();
-        registry.register(
+        registry.register_with_evaluation_depth(
             &package,
-            Some(EXTENSION_TOKEN),
+            EXTENSION_TOKEN,
             engine.package_schema(),
             &resources,
+            MAX_SCHEMA_EVALUATION_DEPTH,
             ctx,
         )?;
         Ok(Self { engine, registry })
