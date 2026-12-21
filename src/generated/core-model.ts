@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Generated from spec/metamodel/umf.yaml; model 394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf; compiler 3fe9796d033f466769822eea934bf23a0d35b70e80e8ee4a0040d5fdc165d8b5
+// Generated from spec/metamodel/umf.yaml; model 394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf; compiler b496cf73d015f20cbae9519816c407721fd2d0c89f19b61bd77a51cbdccc3662
 export const CURRENT_CORE_VERSION="0.10.0" as const;
 export {default as coreSchema} from '../../spec/core/schema.json';
 export {default as semanticTypeReferenceSchema} from '../../spec/core/semantic-type-reference.schema.json';

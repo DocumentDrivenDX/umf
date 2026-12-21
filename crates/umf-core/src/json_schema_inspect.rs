@@ -359,11 +359,12 @@ fn inspect_payload_profile(
         std::iter::once((&payload.base_uri, &payload.root))
             .chain(payload.resources.iter().map(|(uri, tree)| (uri, tree)))
             .collect();
-    qualification_findings(&trees, extension_path, ctx, &mut diagnostics)?;
-    if diagnostics
-        .iter()
-        .any(|item| item.severity == Severity::Error)
-    {
+    let mut walk = QualificationWalk::default();
+    for (index, (_, tree)) in trees.iter().enumerate() {
+        ctx.charge_work(1, Utf16::default())?;
+        walk.resource(index, tree, ctx)?;
+    }
+    if resource_collision(&trees, &walk, extension_path, &mut diagnostics) {
         return Ok(diagnostics);
     }
 
@@ -371,7 +372,8 @@ fn inspect_payload_profile(
     // metaschema and local-reference check. It does not inherit Ajv's
     // qualification, so known oracle limitations remain explicit above.
     match compile_payload(payload, ctx) {
-        Ok(()) => {
+        Ok(compiled) => {
+            qualification_findings(&compiled, &walk, extension_path, ctx, &mut diagnostics)?;
             if include_profile_warning
                 && !interpretation_unknown
                 && !validator_profile
@@ -557,26 +559,12 @@ fn profile_uri_segment_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-')
 }
 
-/// Qualification findings the compile cannot supply: every resolvable `$ref`
-/// must target a walked single-schema position (never a keyword container or
-/// data such as `required` entries, where the target would still be applied
-/// as a schema), duplicate resource identities prevent complete interpreted
-/// validation (`CONTRACT-002`; Ajv refuses them), and a reference cycle that
-/// never descends into the instance diverges at evaluation time (native
-/// `LIMIT`, Ajv stack overflow). Unresolvable references are left to the
-/// compiler's `JSON_SCHEMA_COMPILE` diagnostic.
-fn qualification_findings(
+fn resource_collision(
     trees: &[(&Utf16, &NativeJsonTree)],
+    walk: &QualificationWalk,
     extension_path: &Utf16,
-    ctx: &mut Context<'_>,
     diagnostics: &mut Vec<Diagnostic>,
-) -> Result<(), EngineError> {
-    let mut walk = QualificationWalk::default();
-    for (index, (_, tree)) in trees.iter().enumerate() {
-        ctx.charge_work(1, Utf16::default())?;
-        walk.resource(index, tree, ctx)?;
-    }
-
+) -> bool {
     // Resource identities: a resource resolves to its root-level embedded
     // `$id` when present, otherwise to its retrieval URI; nested declarations
     // count as their own identities. Anything the URL parser cannot settle is
@@ -649,47 +637,60 @@ fn qualification_findings(
             &format!("Duplicate resource identity {} makes resolution ambiguous", identity),
             Severity::Error,
         );
+        return true;
+    }
+    false
+}
+
+/// Use the compiler's resolver, then identify its target by physical position
+/// in the compiled trees. Resource-relative display paths can refer to the
+/// same schema through different URIs or pointers.
+fn qualification_findings(
+    compiled: &CompiledSchema,
+    walk: &QualificationWalk,
+    extension_path: &Utf16,
+    ctx: &mut Context<'_>,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Result<(), EngineError> {
+    if walk.refs.is_empty() {
         return Ok(());
     }
-
-    // Resolution map: normalized identity -> resource index. Collision checks
-    // above guarantee these keys are unique across resources.
-    let mut targets: HashMap<String, usize> = HashMap::new();
-    for (index, retrieval) in retrievals.iter().enumerate() {
-        targets.entry(retrieval.clone()).or_insert(index);
-    }
-    for (identity, owner, _) in &declared {
-        targets.entry(identity.clone()).or_insert_with(|| *owner);
-    }
-
-    // Reference edges and off-position references.
-    let mut edges: Vec<((usize, String), (usize, String))> = Vec::new();
-    for (resource, pointer, reference) in &walk.refs {
-        ctx.charge_work(reference.len(), Utf16::default())?;
-        let base_uri = raw_retrievals[*resource].as_str();
-        let Some((target_uri, fragment)) = resolve_reference(reference, base_uri) else {
-            continue; // unresolvable shapes stay with the compiler
-        };
-        let Some(target) = targets.get(&target_uri).copied() else {
-            continue; // unresolvable references keep JSON_SCHEMA_COMPILE honest
-        };
-        if !walk.schema_positions.contains(&(target, fragment.clone()))
-            || walk.container_positions.contains(&(target, fragment.clone()))
-        {
-            push(
-                diagnostics,
-                "JSON_SCHEMA_VALIDATOR_LIMIT",
-                &join(
-                    extension_path,
-                    &child(&utf16_from(pointer), &Utf16::from("$ref"), ctx)?,
-                    ctx,
-                )?,
-                "Reference resolves outside the walked single-schema positions; the target would still apply as a schema but remains unqualified by the profile",
-                Severity::Warning,
-            );
-            continue;
+    let roots: Vec<_> = compiled.inspection_roots().collect();
+    let mut positions = HashMap::new();
+    for (resource, pointer) in &walk.schema_positions {
+        if let Some(root) = roots.get(*resource) {
+            if let Some((node, _)) = compiled.inspection_position(root, pointer, ctx)? {
+                positions.insert(std::ptr::from_ref(node), (*resource, pointer.clone()));
+            }
         }
-        edges.push(((resource.clone(), pointer.clone()), (target, fragment)));
+    }
+
+    let mut edges: Vec<((usize, String), (usize, String))> = Vec::new();
+    for (resource, pointer) in &walk.refs {
+        let path = join(
+            extension_path,
+            &child(&utf16_from(pointer), &Utf16::from("$ref"), ctx)?,
+            ctx,
+        )?;
+        let source = match roots.get(*resource) {
+            Some(root) => compiled.inspection_position(root, pointer, ctx)?,
+            None => None,
+        };
+        let target = match source {
+            Some((node, scope)) => compiled.inspection_reference_target(node, &scope, &path, ctx)?,
+            None => None,
+        };
+        let message = match target {
+            Some(target) => {
+                if let Some(position) = positions.get(&std::ptr::from_ref(target)) {
+                    edges.push(((*resource, pointer.clone()), position.clone()));
+                    continue;
+                }
+                "Reference resolves outside the walked single-schema positions; the target remains unqualified by the profile"
+            }
+            None => "Reference target could not be located for qualification",
+        };
+        push(diagnostics, "JSON_SCHEMA_VALIDATOR_LIMIT", &path, message, Severity::Warning);
     }
 
     // Same-instance containment edges join the graph so cycles that never
@@ -724,7 +725,6 @@ fn qualification_findings(
         if color.contains_key(&start) {
             continue;
         }
-        color.insert(start.clone(), 1);
         let mut stack: Vec<((usize, String), bool)> = vec![(start, false)];
         while let Some((node, expanded)) = stack.pop() {
             ctx.charge_work(1, Utf16::default())?;
@@ -732,30 +732,24 @@ fn qualification_findings(
                 color.insert(node, 2);
                 continue;
             }
+            match color.get(&node) {
+                Some(1) => {
+                    push(
+                        diagnostics,
+                        "JSON_SCHEMA_VALIDATOR_LIMIT",
+                        &join(extension_path, &utf16_from(&node.1), ctx)?,
+                        "Reference cycle never descends into the instance; native evaluation would exceed its depth limit",
+                        Severity::Warning,
+                    );
+                    break 'cycle_search;
+                }
+                Some(2) => continue,
+                _ => {}
+            }
+            color.insert(node.clone(), 1);
             stack.push((node.clone(), true));
             for next in adjacency.get(&node).into_iter().flatten() {
-                let state = color.get(next).copied();
-                match state {
-                    Some(1) => {
-                        push(
-                            diagnostics,
-                            "JSON_SCHEMA_VALIDATOR_LIMIT",
-                            &join(
-                                extension_path,
-                                &child(&utf16_from(&node.1), &Utf16::from("$ref"), ctx)?,
-                                ctx,
-                            )?,
-                            "Reference cycle never descends into the instance; native evaluation would exceed its depth limit",
-                            Severity::Warning,
-                        );
-                        break 'cycle_search;
-                    }
-                    Some(2) => {}
-                    _ => {
-                        color.insert(next.clone(), 1);
-                        stack.push((next.clone(), false));
-                    }
-                }
+                stack.push((next.clone(), false));
             }
         }
     }
@@ -765,11 +759,8 @@ fn qualification_findings(
 #[derive(Default)]
 struct QualificationWalk {
     /// Positions reachable as single-schema values (objects and booleans).
-    schema_positions: HashSet<(usize, String)>,
-    /// Positions that hold maps or arrays of sub-schemas (`properties`,
-    /// `$defs`, `allOf`, ...); valid grammar nodes but never reference targets.
-    container_positions: HashSet<(usize, String)>,
-    refs: Vec<(usize, String, String)>,
+    schema_positions: Vec<(usize, String)>,
+    refs: Vec<(usize, String)>,
     same_instance_edges: Vec<(usize, String, String)>,
     id_candidates: Vec<(usize, String, String)>,
 }
@@ -785,7 +776,7 @@ impl QualificationWalk {
         while let Some((pointer, node)) = stack.pop() {
             ctx.charge_work(1, Utf16::default())?;
             if matches!(node, NativeJsonNode::Object(_) | NativeJsonNode::Boolean(_)) {
-                self.schema_positions.insert((index, pointer.clone()));
+                self.schema_positions.push((index, pointer.clone()));
             }
             let NativeJsonNode::Object(members) = node else {
                 continue;
@@ -804,11 +795,7 @@ impl QualificationWalk {
                         }
                     }
                 } else if keyword == "$ref" {
-                    if let NativeJsonNode::String(text) = value {
-                        if let Ok(text) = text.to_utf8() {
-                            self.refs.push((index, pointer.clone(), text));
-                        }
-                    }
+                    self.refs.push((index, pointer.clone()));
                 }
                 match keyword.as_str() {
                     "$defs" | "definitions" | "properties" | "patternProperties"
@@ -816,7 +803,6 @@ impl QualificationWalk {
                         if let NativeJsonNode::Object(entries) = value {
                             ctx.charge_work(entries.len(), Utf16::default())?;
                             let base = qualification_child_pointer(&pointer, &keyword);
-                            self.container_positions.insert((index, base.clone()));
                             for (child_key, child_node) in entries {
                                 if let Ok(name) = child_key.to_utf8() {
                                     children.push((
@@ -832,7 +818,6 @@ impl QualificationWalk {
                         if let NativeJsonNode::Array(items) = value {
                             ctx.charge_work(items.len(), Utf16::default())?;
                             let base = qualification_child_pointer(&pointer, &keyword);
-                            self.container_positions.insert((index, base.clone()));
                             for (position, item) in items.iter().enumerate() {
                                 children.push((
                                     format!("{}/{}", base, position),
@@ -900,35 +885,6 @@ fn resolved_identity(base_uri: &str, raw_id: &str) -> Option<String> {
     let base = url::Url::parse(base_uri).ok()?;
     Some(normalized_identity(base.join(raw_id).ok()?.as_str()))
 }
-
-/// Resolves a `$ref` into its normalized target URI and JSON pointer fragment.
-/// Anchor fragments and percent-encoded pointers stay with the compiler.
-fn resolve_reference(reference: &str, base_uri: &str) -> Option<(String, String)> {
-    let (uri_part, fragment) = match reference.split_once('#') {
-        Some((uri_part, fragment)) => (uri_part, fragment),
-        None => (reference, ""),
-    };
-    if !fragment.is_empty() && !fragment.starts_with('/') {
-        return None;
-    }
-    if fragment.contains('%') {
-        return None;
-    }
-    let target = if uri_part.is_empty() {
-        base_uri.to_owned()
-    } else if let Ok(url) = url::Url::parse(uri_part) {
-        url.as_str().to_owned()
-    } else {
-        url::Url::parse(base_uri)
-            .ok()?
-            .join(uri_part)
-            .ok()?
-            .as_str()
-            .to_owned()
-    };
-    Some((normalized_identity(&target), fragment.to_owned()))
-}
-
 
 fn handle_compile_error(
     error: EngineError,
@@ -1025,7 +981,7 @@ fn is_unsafe_integer(token: &str, value: f64) -> bool {
     })
 }
 
-fn compile_payload(payload: &JsonSchemaPayload, ctx: &mut Context<'_>) -> Result<(), EngineError> {
+fn compile_payload(payload: &JsonSchemaPayload, ctx: &mut Context<'_>) -> Result<CompiledSchema, EngineError> {
     ctx.charge_work(payload.resources.len().saturating_add(1), Utf16::default())?;
     let mut root = native_to_value(payload.root.root(), ctx)?;
     install_retrieval_id(&mut root, &payload.base_uri, ctx)?;
@@ -1042,6 +998,7 @@ fn compile_payload(payload: &JsonSchemaPayload, ctx: &mut Context<'_>) -> Result
     // Check each resource's own metaschema in isolation first. The compiler
     // preflights references in supplied resources, so an unrelated missing
     // reference must not hide an invalid resource's metaschema diagnostic.
+    let mut compiled_root = None;
     let mut metaschema_error = None;
     let mut compile_error = None;
     for (target_index, (_, schema)) in schemas.iter().enumerate() {
@@ -1076,6 +1033,7 @@ fn compile_payload(payload: &JsonSchemaPayload, ctx: &mut Context<'_>) -> Result
                 .push((uri.clone(), crate::copy_json(resource, ctx)?));
         }
         match CompiledSchema::compile_consumer(schema, &resolution, false, ctx) {
+            Ok(compiled) if target_index == 0 => compiled_root = Some(compiled),
             Ok(_) => {}
             Err(error) if error.is_control_failure() || error.code == "LIMIT" => return Err(error),
             Err(mut error) if error.code == "SCHEMA_INVALID" => {
@@ -1101,7 +1059,7 @@ fn compile_payload(payload: &JsonSchemaPayload, ctx: &mut Context<'_>) -> Result
     if let Some(error) = compile_error {
         return Err(error);
     }
-    Ok(())
+    Ok(compiled_root.expect("the root compiled successfully"))
 }
 
 /// Compose the pinned Ajv 8.20 error sequence for a scalar `type` value rejected

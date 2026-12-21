@@ -1559,6 +1559,10 @@ fn references_into_non_schema_positions_stay_outside_the_qualified_profile() {
         r##"{"$ref":"#/required","required":["a"]}"##,
         r##"{"$ref":"#/title","title":"Order"}"##,
         r##"{"$ref":"#/minimum","minimum":1}"##,
+        r##"{"$ref":"#/%70roperties","properties":{"not":{}}}"##,
+        r##"{"$ref":"#/%24defs","$defs":{"const":{"type":"string"}}}"##,
+        r##"{"$id":"https://e.test/s","$ref":"s#/properties","properties":{"not":{}}}"##,
+        r##"{"$ref":"https://e.test/x#/properties","$defs":{"x":{"$id":"https://e.test/x","properties":{"not":{}}}}}"##,
     ] {
         let diagnostics = json_schema_inspect::inspect_payload(
             &payload(source),
@@ -1666,6 +1670,9 @@ fn non_productive_reference_cycles_stay_outside_the_qualified_profile() {
     for source in [
         r##"{"$ref":"#"}"##,
         r##"{"$defs":{"a":{"$ref":"#/$defs/b"},"b":{"$ref":"#/$defs/a"}},"$ref":"#/$defs/a"}"##,
+        r##"{"$ref":"#/%24defs/a","$defs":{"a":{"$ref":"#/%24defs/a"}}}"##,
+        r##"{"$id":"https://e.test/s","$ref":"s"}"##,
+        r##"{"properties":{"p":{"$ref":"https://e.test/x"}},"$defs":{"x":{"$id":"https://e.test/x","$ref":"#"}}}"##,
     ] {
         let diagnostics = json_schema_inspect::inspect_payload(
             &payload(source),
@@ -1702,6 +1709,18 @@ fn non_productive_reference_cycles_stay_outside_the_qualified_profile() {
     );
     let diagnostics = json_schema_inspect::inspect_payload(
         &mutual,
+        &Utf16::from("/schema"),
+        &mut Context::ordinary(),
+    )
+    .unwrap();
+    assert!(diagnostics.is_empty(), "{diagnostics:#?}");
+}
+
+#[test]
+fn reference_to_an_embedded_resource_is_qualified() {
+    let source = r#"{"$ref":"https://e.test/x","$defs":{"x":{"$id":"https://e.test/x","type":"string"}}}"#;
+    let diagnostics = json_schema_inspect::inspect_payload(
+        &payload(source),
         &Utf16::from("/schema"),
         &mut Context::ordinary(),
     )

@@ -32,5 +32,9 @@ test('key candidate never invokes getters and retains path-qualified unknowns',(
  const row=keyCases().find(r=>r.id==='unknown-qualifier')!;
  expect(validateDocument(row.document).diagnostics.some(d=>d.path.endsWith('/keys/0/a~1b~0c')&&d.severity==='warning')).toBe(true);
  const cycle=keyCandidate();cycle.modules[0].elements[0].unknown=cycle;
- expect(validateDocument(cycle).valid).toBe(false);
+ // CONTRACT-001 public signaling: an unadmittable host graph refuses before validation with a
+ // coded error; the cycle is classified as CYCLE, not as a resource-depth failure.
+ let cycleRefusal:unknown;try{validateDocument(cycle);}catch(error){cycleRefusal=error;}
+ expect(cycleRefusal).toBeInstanceOf(Error);
+ expect(cycleRefusal).toMatchObject({name:'AdmissionError',code:'CYCLE',message:'Cyclic value',path:'/document/modules/0/elements/0/unknown'});
 });

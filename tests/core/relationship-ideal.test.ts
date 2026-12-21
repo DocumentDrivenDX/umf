@@ -40,5 +40,7 @@ test('candidate retains unknown meanings and rejects accessors and cyclic input 
  expect(numericResult.diagnostics).toContainEqual({code:'SEMANTIC_TYPE_STRUCTURE',path:'/modules/0/relationships/0/targetMultiplicity/max',message:'must be <= 9007199254740991',severity:'error'});
  const cyclic=relationshipCandidate();cyclic.unknown=cyclic;
  let cycleRefusal:unknown;try{validateRelationshipCandidate(cyclic);}catch(error){cycleRefusal=error;}
- expect(cycleRefusal).toMatchObject({code:'RESOURCE_LIMIT',message:'JSON nesting exceeds the admission limit'});
+ // CONTRACT-001 public signaling: cycles refuse at validateDocument with the coded CYCLE error,
+ // not with the nesting-depth resource classification.
+ expect(cycleRefusal).toMatchObject({code:'CYCLE',message:'Cyclic value',path:'/document/unknown'});
 });
