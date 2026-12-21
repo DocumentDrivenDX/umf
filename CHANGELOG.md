@@ -6,6 +6,16 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- JSON-LD flatten (CONTRACT-026, US-026 AC8) now accepts a full `{"@context": …}` context document as
+  the target context instead of raising `JSONLD_CONTEXT: Invalid term definition` (corpus case t0044).
+  Blank node labels are issued with the `_:bN` convention used by framing, the pinned W3C expectations
+  and every committed export fixture; the default numbered generator emitted `_:N` and diverged from them.
+  Export fixtures were regenerated and cross-processor W3C equivalence is still certified by the qualified
+  RDF oracle (`officialEqual`). The pinned corpus test in `tests/jsonld/flatten.test.ts` now passes; the
+  file stays quarantined in `scripts/known-failures.txt` because the authored test still meets pre-existing
+  golden divergence (numeric-literal retention versus canonical deduplication and `@graph` wrapping) that is
+  semantically equivalent under the oracle but textually different and needs a separate design decision.
+
 - JSON-LD framing (CONTRACT-026) now implements the JSON-LD 1.1 framing algorithm: wildcards, value
   and node patterns, `@default`, `@embed`, `@explicit`, `@requireAll`, `@omitDefault`, `@reverse`,
   `@included`, `@graph` and container maps, blank label pruning and `omitGraph`. Invalid frames and

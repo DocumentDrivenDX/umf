@@ -1226,17 +1226,22 @@ pub fn propose_jsonld_flatten(
         Some(source) => {
             ctx.charge_text(source.len(), Utf16::default())?;
             let tree = NativeJsonTree::parse_json(source.units(), ctx)?;
-            let text = source
-                .to_utf8()
+            // The API accepts either a context value or a full context document; only
+            // processing selects @context, mirroring compaction. The original tree stays
+            // in the report so no supplied content is lost.
+            let effective = if matches!(tree.root(), NativeJsonNode::Object(fields) if fields.iter().any(|(key,_)| key == &Utf16::from("@context"))) {
+                tree.subtree_clone(&Utf16::from("/@context"), ctx)?
+            } else { tree.clone_tree(ctx)? };
+            let context_text = effective.render_compact(ctx)?.to_utf8()
                 .map_err(|_| error("JSONLD_CONTEXT", "Target context is not well-formed UTF-16"))?;
-            let value = json_ld::syntax::Value::parse_str(&text)
+            let value = json_ld::syntax::Value::parse_str(&context_text)
                 .map_err(|e| error_owned("JSONLD_CONTEXT", e.to_string()))?
                 .0;
             use json_ld::syntax::TryFromJson;
             let context = json_ld::syntax::Context::try_from_json(value)
                 .map_err(|e| error_owned("JSONLD_CONTEXT", e.to_string()))?;
             // A null target context means no compaction, as when none is given.
-            let target = (!matches!(tree.root(), NativeJsonNode::Null)).then(|| {
+            let target = (!matches!(effective.root(), NativeJsonNode::Null)).then(|| {
                 json_ld::RemoteDocumentReference::Loaded(json_ld::RemoteDocument::new(
                     None, None, context,
                 ))
@@ -1249,7 +1254,10 @@ pub fn propose_jsonld_flatten(
     use json_ld::rdf_types::vocabulary::IriVocabularyMut;
     options.base = Some(vocabulary.insert(base.as_iri()));
     input.set_url(options.base.clone());
-    let mut generator = json_ld::rdf_types::generator::Blank::new();
+    // Blank node identifiers must follow the `_:bN` convention used by framing,
+    // the pinned W3C flatten expectations and every committed export fixture;
+    // the default numbered generator would emit `_:N` and diverge from them.
+    let mut generator = json_ld::rdf_types::generator::Blank::new_with_prefix("b".to_owned());
     let mut warnings = ProcessorWarnings::default();
     use json_ld::JsonLdProcessor;
     let flattened = futures::executor::block_on(input.flatten_full(
