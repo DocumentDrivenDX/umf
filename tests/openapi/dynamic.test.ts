@@ -20,7 +20,7 @@ test('US-011-AC20: missing, invalid and mismatched evaluation contexts are rejec
  expect(()=>resolveOpenapiDynamicReference(doc(),{pointer,evaluationScope:[]})).toThrow('1–128');
  expect(()=>resolveOpenapiDynamicReference(doc(),{pointer,evaluationScope:[uri('missing'),uri('tree')]})).toThrow('not indexed');
  expect(()=>resolveOpenapiDynamicReference(doc(),{pointer,evaluationScope:[uri('tree'),uri('strict')]})).toThrow('Innermost');
- expect(()=>resolveOpenapiDynamicReference(doc(),{pointer,evaluationScope:[uri('tree')+'#node']})).toThrow('fragment-free');
+ expect(()=>resolveOpenapiDynamicReference(doc(),{pointer,evaluationScope:[uri('tree')+'#node']})).toThrow('cannot contain a fragment');
  expect(()=>resolveOpenapiDynamicReference(doc(),{pointer:'/components/schemas/Tree',evaluationScope:[uri('tree')]})).toThrow('must contain');
  expect(()=>resolveOpenapiDynamicReference(doc('#absent'),{pointer,evaluationScope:[uri('tree')]})).toThrow('not indexed');
 });

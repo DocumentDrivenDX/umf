@@ -5,7 +5,7 @@
   "operation": "avro.schema.proposeNodeEdit",
   "sourceFixture": {
     "path": "fixtures/avro/candidate-edits.json",
-    "sha256": "1f2c092908ed239890df44d795cb8eb4438ec0c0a0119e85768acad3c4856108",
+    "sha256": "03324c1686fe41dd95765659a77a7f8017fb0bd547ba26dc2c5b7f0541567bc0",
     "sourcePointers": {
       "invoice": "/cases/3/result/source",
       "dependency": "/cases/4/result/source",
