@@ -8,6 +8,7 @@ use crate::{
     serialization::{check_compact_json_text_limit, read_json_value, Format},
     value::{Utf16, Value},
 };
+use std::cell::OnceCell;
 
 const TOKEN: u64 = 0x4249_5431_2803;
 const MANIFEST: &str = include_str!("../../../spec/extensions/binding-128/package.json");
@@ -1060,6 +1061,107 @@ pub fn resources(ctx: &mut Context<'_>) -> Result<(Engine, Registry), EngineErro
     )?;
     Ok((engine, registry))
 }
+
+#[derive(Clone)]
+pub(crate) struct Bit128Resources {
+    pub(crate) engine: Engine,
+    pub(crate) registry: Registry,
+}
+thread_local! {
+    // This entry is keyed by exactly Limits::ordinary(), with no construction
+    // scope or live controls. Replay the work charged by the original build.
+    static SHARED_BIT128_RESOURCES: OnceCell<(Bit128Resources, u64)> =
+        const { OnceCell::new() };
+}
+
+/// Reuse the compiled Bit128 resources on this thread when construction work
+/// can be replayed as a single charge without changing observable behavior.
+pub(crate) fn shared_resources(
+    ctx: &mut Context<'_>,
+) -> Result<Bit128Resources, EngineError> {
+    let reuse = ctx.can_reuse_ordinary_bit128_resources();
+    if reuse {
+        let cached = SHARED_BIT128_RESOURCES.with(|cache| {
+            let (resources, work) = cache.get()?;
+            // Let the original charge report the exact overflow path and prefix.
+            ctx.charged_work().checked_add(*work)?;
+            // CompiledSchema clones start with empty lookup caches. A previous
+            // invocation's validation must not change this invocation's work.
+            Some((resources.clone(), *work))
+        });
+        if let Some((resources, work)) = cached {
+            ctx.charge_work_u64(work, Utf16::default())?;
+            return Ok(resources);
+        }
+    }
+    let before = ctx.charged_work();
+    let steps = ctx.constraint_steps();
+    let (engine, registry) = resources(ctx)?;
+    let resources = Bit128Resources { engine, registry };
+    if reuse && ctx.constraint_steps() == steps {
+        let work = ctx.charged_work() - before;
+        SHARED_BIT128_RESOURCES.with(|cache| {
+            let _ = cache.set((resources.clone(), work));
+        });
+    }
+    Ok(resources)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::context::{Limits, ResourceProfile};
+
+    #[test]
+    fn bit128_resource_cache_preserves_cold_limits_and_work() {
+        let inspect = |ctx: &mut Context<'_>| inspect_bit128_binding(&Value::Null, &Value::Null, ctx);
+        let limited = |limits| {
+            let mut ctx = Context::with_limits(ResourceProfile::Cooperative, limits).unwrap();
+            let error = inspect(&mut ctx).unwrap_err();
+            assert_eq!(error.code, "LIMIT");
+            (error, ctx.charged_work())
+        };
+        let budgeted = || {
+            let mut remaining = 100_000_usize;
+            let mut calls = 0;
+            let mut control = |amount| {
+                calls += 1;
+                remaining = remaining.checked_sub(amount).ok_or_else(|| {
+                    EngineError::new("BUDGET", Utf16::default(), "Work budget exceeded")
+                })?;
+                Ok(())
+            };
+            let mut ctx = Context::ordinary().with_host_control(&mut control);
+            let error = inspect(&mut ctx).unwrap_err();
+            assert_eq!(error.code, "BUDGET");
+            (error, ctx.charged_work(), calls, remaining)
+        };
+
+        let text_limit = Limits {
+            max_text_units: 100_000,
+            ..Limits::ordinary()
+        };
+        let depth_limit = Limits {
+            max_depth: 4,
+            ..Limits::ordinary()
+        };
+        let cold_failures = (limited(text_limit), limited(depth_limit), budgeted());
+
+        let mut cold = Context::ordinary();
+        let expected = inspect(&mut cold).unwrap();
+        assert!(SHARED_BIT128_RESOURCES.with(|cache| cache.get().is_some()));
+        let mut warm = Context::ordinary();
+        assert_eq!(inspect(&mut warm).unwrap(), expected);
+        assert_eq!(warm.charged_work(), cold.charged_work());
+        assert_eq!(warm.constraint_steps(), cold.constraint_steps());
+
+        assert_eq!(
+            cold_failures,
+            (limited(text_limit), limited(depth_limit), budgeted())
+        );
+    }
+}
+
 struct Bit128Capabilities;
 impl Capabilities for Bit128Capabilities {
     fn validate_extension(
@@ -1093,7 +1195,9 @@ pub fn inspect_bit128_binding(
     logical: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Validation, EngineError> {
-    let (engine, registry) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
+    let registry = &shared.registry;
     let mut capabilities = Bit128Capabilities;
     let binding_report = engine.validate_document(binding, &registry, &mut capabilities, ctx)?;
     let mut diagnostics: Vec<_> = binding_report
@@ -1559,7 +1663,8 @@ pub fn encode_carrier_value(
     literal: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    let (engine, _registry) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
     let inspected = inspect_bit128_binding(binding, logical, ctx)?;
     if !inspected.valid || !inspected.complete {
         return Err(EngineError::new(
@@ -1641,7 +1746,8 @@ pub fn decode_carrier_value(
     slots: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    let (engine, _registry) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
     let inspected = inspect_bit128_binding(binding, logical, ctx)?;
     if !inspected.valid || !inspected.complete {
         return Err(EngineError::new(
@@ -2368,7 +2474,8 @@ pub fn encode_record(
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
     let (payload, record, _table) = model_record(binding, logical, identity, ctx)?;
-    let (engine, _) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
     let members = array(get(record, "members")).unwrap_or(&[]);
     let Value::Array(values) = values else {
         return Err(layout_error("Exact complete logical row required"));
@@ -2467,7 +2574,8 @@ pub fn decode_record(
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
     let (payload, record, _table) = model_record(binding, logical, identity, ctx)?;
-    let (engine, _) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
     let members = array(get(record, "members")).unwrap_or(&[]);
     let Value::Object(entries) = slots else {
         return Err(layout_error("Exact complete native row required"));
@@ -2557,7 +2665,8 @@ pub fn encode_file_record(
 ) -> Result<Value, EngineError> {
     let (payload, record, _table) = model_record(binding, logical, identity, ctx)?;
     require_file_record_target(payload)?;
-    let (engine, _) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
     let members = array(get(record, "members")).unwrap_or(&[]);
     let Value::Array(values) = values else {
         return Err(layout_error("Exact complete logical row required"));
@@ -2704,7 +2813,8 @@ pub fn decode_file_record(
 ) -> Result<Value, EngineError> {
     let (payload, record, _table) = model_record(binding, logical, identity, ctx)?;
     require_file_record_target(payload)?;
-    let (engine, _) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
     let members = array(get(record, "members")).unwrap_or(&[]);
     let Value::Object(entries) = datum else {
         return Err(layout_error("Exact complete native datum required"));
@@ -3323,7 +3433,8 @@ pub fn project_carrier_schema(
         }
     }
     let mut source_diags = Vec::new();
-    let (engine, _) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
     let mut no_extensions = NoExtensions;
     let source_validation =
         engine.validate_document(logical, &Registry::new(), &mut no_extensions, ctx)?;
@@ -4196,7 +4307,7 @@ pub fn project_model(
     let mut composite_mappings = Vec::new();
     let mut native_records = Vec::new();
     let mut sql_statements = Vec::new();
-    let sql_engine = if sql { Some(resources(ctx)?.0) } else { None };
+    let sql_engine = if sql { Some(shared_resources(ctx)?) } else { None };
     if system == "sqlserver" {
         for statement in [
             "SET ANSI_NULLS ON;",
@@ -4572,7 +4683,7 @@ pub fn project_model(
                 let default_tokens = if let Some(default) = get(field, "default") {
                     if let Some(value) = get(default, "value") {
                         Some(sql_literal_slots(
-                            sql_engine.as_ref().unwrap(),
+                            &sql_engine.as_ref().unwrap().engine,
                             binding,
                             logical,
                             member,
@@ -4688,7 +4799,7 @@ pub fn project_model(
                         .iter()
                         .map(|literal| {
                             let values = sql_literal_slots(
-                                sql_engine.as_ref().unwrap(),
+                                &sql_engine.as_ref().unwrap().engine,
                                 binding,
                                 logical,
                                 member,

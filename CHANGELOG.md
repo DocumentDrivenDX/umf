@@ -15,6 +15,13 @@ Earlier detail is in git history and on the GitHub Releases page.
   `@list` container is no longer rejected as a list of lists. `tests/jsonld/framing.test.ts` leaves
   `scripts/known-failures.txt`.
 
+- Bit128 codecs and dataset validation reuse their compiled schema engine and registry per thread
+  for ordinary calls without live controls, charging the same construction work on cache hits. Calls with custom
+  limits or live controls construct resources on each call. `tests/uuid-file-model.test.ts` leaves
+  `scripts/known-failures.txt`. `tests/uuid-mixed-model.test.ts` stays quarantined because
+  `decodeBit128Record` treats JSON-text null as an absent `detailObject`.
+  `tests/projections/ddd-postgresql-tables-indexes.test.ts` moves to the nightly slow suite.
+
 - G11 Field replacement now admits new insert/upsert bindings for added Fields (so several fill targets
   compile), relationship ends that name a Key in `via` policies, replaced Keys whose Record moved, and
   generated domain CHECKs, which discovery 0.3 now points at the Field domain in `oldPath`/`newPath`.
@@ -25,7 +32,8 @@ Earlier detail is in git history and on the GitHub Releases page.
 - JSON-LD framing (CONTRACT-026) merges named graphs into one default-graph node per identifier unless
   `frameDefault` is set, as the pinned oracle does, and accepts a frame `@context` given as a supplied
   URL or array. Flattening with a `null` target context now matches flattening without one. The pinned
-  flatten corpus does not yet pass.
+  flatten and framing corpora do not yet pass.
+
 - RDF to JSON-LD conversion (CONTRACT-026) now follows the standard serialization rules: duplicate
   statements collapse, `rdf:nil` and well-formed collections become lists (shared or cross-graph cells
   stay nodes, and JSON-LD 1.0 keeps nested list cells), named graphs merge with their node, shared

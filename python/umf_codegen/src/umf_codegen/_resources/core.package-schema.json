@@ -1917,5 +1917,5 @@
       "additionalProperties": false
     }
   },
-  "$comment": "Generated from spec/metamodel/umf.yaml; model 394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf; compiler f57f99591710d653735b0baa3586c719f5e308e2665bd47151c13b25c418d4a0"
+  "$comment": "Generated from spec/metamodel/umf.yaml; model 394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf; compiler e19e9b72dbbc4a81c5a4700f3e58456585e869f1dd0bc57a5263ed5e9b53665a"
 }

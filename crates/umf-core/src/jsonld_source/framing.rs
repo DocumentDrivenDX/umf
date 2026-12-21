@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use json_ld::{
     compaction::CompactFragment,
     context_processing::{algorithm::{expand_iri_simple, Action}, Process},
-    rdf_types::vocabulary::{BlankIdIndex, IriIndex, IriVocabulary, IriVocabularyMut},
+    rdf_types::vocabulary::{BlankIdIndex, IriIndex, IriVocabularyMut},
     syntax::{Keyword, Object, Value as Json},
     ContainerKind, Nullable, Term, TryFromJson, Type,
 };
@@ -22,7 +22,7 @@ const INVALID: &str = "JSONLD_FRAME_INVALID";
 /// Stands for a `null` default until compaction is done. The result is compacted with each of the
 /// two, and only the places where the outputs differ become `null`, so no input text can be
 /// mistaken for a marker.
-const NULL: [&str; 2] = ["tag:umf.invalid,2026:null-a", "tag:umf.invalid,2026:null-b"];
+const NULL: [&str; 2] = ["_:umf-null-a-", "_:umf-null-b-"];
 /// Member naming an embedded node; node maps never produce this key.
 const SLOT: &str = "\u{0}";
 
@@ -314,6 +314,7 @@ impl Processor<'_, '_> {
         }
         let mut members = vec![("@value".to_owned(), value.clone())];
         if let Some(Type::Iri(iri)) = typ {
+            use json_ld::rdf_types::vocabulary::IriVocabulary;
             let iri = self.vocabulary.iri(&iri).ok_or_else(|| invalid("Unknown datatype"))?;
             members.push(("@type".to_owned(), text(iri.as_str())));
         } else if matches!(value, Json::String(_)) {
@@ -1411,16 +1412,44 @@ fn prune(value: &Json, counts: &BTreeMap<String, usize>) -> Json {
 
 /// Where `defaults` wants a `null`: an object keyed by `SLOT`, which no expanded input can hold
 /// outside a literal. Each compaction writes its own marker there.
-fn mark_nulls(value: &Json, marker: &str, property: &str, literal: &impl Fn(&str) -> bool) -> Json {
+fn mark_nulls(value: &Json, marker: &str, next: &mut usize, literals: &BTreeSet<usize>) -> Json {
     match value {
-        Json::Array(values) => Json::Array(values.iter().map(|v| mark_nulls(v, marker, property, literal)).collect()),
+        Json::Array(values) => Json::Array(values.iter().map(|v| mark_nulls(v, marker, next, literals)).collect()),
         Json::Object(_) if get(value, SLOT) == Some(&Json::Null) => {
-            single(if literal(property) { "@value" } else { "@id" }, text(marker))
+            let index = *next;
+            *next += 1;
+            single(if literals.contains(&index) { "@value" } else { "@id" }, text(&format!("{marker}{index}")))
         }
         Json::Object(_) if get(value, "@value").is_none() => {
-            object(entries(value).map(|(key, child)| (key.to_owned(), mark_nulls(child, marker, key, literal))))
+            object(entries(value).map(|(key, child)| (key.to_owned(), mark_nulls(child, marker, next, literals))))
         }
         _ => value.clone(),
+    }
+}
+
+/// ID containers move a reference's blank label to a map key. Find the affected
+/// defaults in the compacted output, including those under scoped contexts.
+fn map_nulls(first: &Json, second: &Json, literals: &mut BTreeSet<usize>) {
+    match (first, second) {
+        (Json::Array(left), Json::Array(right)) => {
+            for (left, right) in left.iter().zip(right) {
+                map_nulls(left, right, literals);
+            }
+        }
+        (Json::Object(_), Json::Object(_)) => {
+            for ((left_key, left), (right_key, right)) in entries(first).zip(entries(second)) {
+                if left_key == right_key {
+                    map_nulls(left, right, literals);
+                } else if let Some(index) = left_key.strip_prefix(NULL[0]) {
+                    if right_key.strip_prefix(NULL[1]) == Some(index) {
+                        if let Ok(index) = index.parse() {
+                            literals.insert(index);
+                        }
+                    }
+                }
+            }
+        }
+        _ => {}
     }
 }
 
@@ -1560,20 +1589,9 @@ fn run(processor: &mut Processor<'_, '_>, expanded: &Json, request: &Request<'_>
         framed = prune(&framed, &counts);
     }
 
-    // An @id container consumes a reference marker as a map key. A literal
-    // marker bypasses the container, as a preserved null does.
-    let id_maps: BTreeSet<String> = active.definitions().iter().filter_map(|binding| {
-        let definition = binding.definition();
-        match definition.value() {
-            Some(Term::Id(id)) if definition.container().contains(ContainerKind::Id) => {
-                processor.vocabulary.iri(id.as_iri()?).map(|iri| iri.as_str().to_owned())
-            }
-            _ => None,
-        }
-    }).collect();
-    let literal = |property: &str| id_maps.contains(property);
-    let marked = mark_nulls(&framed, NULL[0], "", &literal);
-    let has_nulls = marked != framed;
+    let mut literals = BTreeSet::new();
+    let mut null_count = 0;
+    let marked = mark_nulls(&framed, NULL[0], &mut null_count, &literals);
     let document = expanded_document(processor, marked)?;
     if request.compact_to_relative && active.base_iri().is_none() {
         active.set_base_iri(Some(processor.base));
@@ -1591,21 +1609,23 @@ fn run(processor: &mut Processor<'_, '_>, expanded: &Json, request: &Request<'_>
         .map_err(|e| invalid(e.to_string()))
     };
     let mut compacted = compact(processor, &document)?;
-    if has_nulls {
+    if null_count > 0 {
         let id_alias = keyword_alias(&active, Keyword::Id);
         let value_alias = keyword_alias(&active, Keyword::Value);
         let aliases = [id_alias.as_str(), value_alias.as_str()];
-        let other = expanded_document(processor, mark_nulls(&framed, NULL[1], "", &literal))?;
-        let other = compact(processor, &other)?;
-        compacted = match restore_nulls(compacted, &other, aliases) {
-            Ok(restored) => restored,
-            // A scoped context can also introduce an @id container.
-            Err(_) => {
-                let first = expanded_document(processor, mark_nulls(&framed, NULL[0], "", &|_| true))?;
-                let second = expanded_document(processor, mark_nulls(&framed, NULL[1], "", &|_| true))?;
-                restore_nulls(compact(processor, &first)?, &compact(processor, &second)?, aliases)?
-            }
+        let compact_marked = |processor: &mut Processor<'_, '_>, marker: &str, literals: &BTreeSet<usize>| {
+            let marked = mark_nulls(&framed, marker, &mut 0, literals);
+            let document = expanded_document(processor, marked)?;
+            compact(processor, &document)
         };
+        let mut other = compact_marked(processor, NULL[1], &literals)?;
+        map_nulls(&compacted, &other, &mut literals);
+        if !literals.is_empty() {
+            // Only the defaults consumed as map keys need a literal marker.
+            compacted = compact_marked(processor, NULL[0], &literals)?;
+            other = compact_marked(processor, NULL[1], &literals)?;
+        }
+        compacted = restore_nulls(compacted, &other, aliases)?;
     }
 
     let graph_alias = keyword_alias(&active, Keyword::Graph);

@@ -51,7 +51,7 @@ test('US-026-AC10: node patterns match recursively',async()=>{
  expect(output['@id']).toBe('urn:a');expect(output['@graph']).toBeUndefined();
 });
 test('US-026-AC10: null defaults never rewrite literal data',async()=>{
- const markers=['tag:umf.invalid,2026:null','tag:umf.invalid,2026:null-a','tag:umf.invalid,2026:null-b','@null'];
+ const markers=['tag:umf.invalid,2026:null','tag:umf.invalid,2026:null-a','tag:umf.invalid,2026:null-b','@null','_:umf-null-a-0','_:umf-null-b-0'];
  const json={'@type':'@json','@value':{list:markers,'@id':markers[1]}};
  const {output}=await framed({'@id':'urn:s','urn:p':markers,'urn:j':json,'urn:r':{'@id':markers[1]}},{'@id':'urn:s','urn:q':{}});
  expect(output['urn:p']).toEqual(markers);expect(output['urn:j']).toEqual(json);expect(output['urn:r']).toEqual({'@id':markers[1]});expect(output['urn:q']).toBeNull();
@@ -64,6 +64,18 @@ test('US-026-AC10: absent ID containers use null defaults',async()=>{
  expect(output).toEqual({...source,'urn:missing':null,coerced:null});
  const expandedArrays=await framed(source,frame,{compactArrays:false});
  expect(expandedArrays.output['@graph'][0]['urn:missing']).toEqual([]);
+});
+test('US-026-AC10: scoped ID containers preserve adjacent coerced default aliases',async()=>{
+ const context={top:{'@id':'urn:missing','@type':'@id'},child:{'@id':'urn:child','@context':{
+  top:null,
+  missing:{'@id':'urn:missing','@container':'@id'},
+  coerced:{'@id':'urn:coerced','@type':'@id'},
+ }}};
+ const child={'@id':'urn:c','urn:p':'kept'};
+ const source={'@id':'urn:s','urn:child':child};
+ const frame={'@context':context,'@id':'urn:s',top:{},child:{'@id':'urn:c',missing:{},coerced:{}}};
+ const {output}=await framed(source,frame);
+ expect(output).toEqual({'@context':context,'@id':'urn:s',top:null,child:{...child,'urn:missing':null,coerced:null}});
 });
 test('US-026-AC10: exact exponent normalization for deduplication and matching',async()=>{
  const distinct=['1e999999999999999999999','1e-999999999999999999999','10e9223372036854775807','1e9223372036854775807'];

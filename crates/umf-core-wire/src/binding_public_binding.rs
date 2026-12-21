@@ -460,12 +460,8 @@ fn format(name: &str) -> Result<Format, EngineError> {
         _ => Err(err("FORMAT", "Format must be json or yaml")),
     }
 }
-fn execute(request: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
-    if text(field(request, "profile"), "profile")? != &Utf16::from(PROFILE) {
-        return Err(err("REQUEST", "Wrong Binding public profile"));
-    }
-    let operation = text_field(request, "op").ok_or_else(|| err("REQUEST", "op is required"))?;
-    match operation.as_str() {
+fn execute(operation: &str, request: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
+    match operation {
         "inspectRawTableBinding" => {
             let binding =
                 field(request, "binding").ok_or_else(|| err("REQUEST", "binding is required"))?;
@@ -588,8 +584,6 @@ fn execute(request: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError>
     }
 }
 
-// Fixed schemas are prepared in one admitted cold lifetime. Caller data,
-// counters and limits stay on this Context; no cross-call input cache exists.
 pub fn execute_wire(wire: &str) -> String {
     execute_wire_context(wire, &mut Context::ordinary(), true)
 }
@@ -601,11 +595,55 @@ pub fn execute_wire_with_control(
 }
 
 fn execute_wire_context(wire: &str, ctx: &mut Context<'_>, owned: bool) -> String {
-    let run = |ctx: &mut Context<'_>| -> Result<_, EngineError> {
+    let result = (|| {
         let request = decode(wire, ctx)?;
-        let response = execute(&request, ctx)?;
-        encode(&response, ctx)
+        if text(field(&request, "profile"), "profile")? != &Utf16::from(PROFILE) {
+            return Err(err("REQUEST", "Wrong Binding public profile"));
+        }
+        let operation = text_field(&request, "op").ok_or_else(|| err("REQUEST", "op is required"))?;
+        let run = |ctx: &mut Context<'_>| {
+            let response = execute(&operation, &request, ctx)?;
+            encode(&response, ctx)
         };
-    let result = if owned { ctx.with_codegen_construction(run) } else { run(ctx) };
+        // Use the ordinary Bit128 resource cache for dataset validation. Other
+        // fixed schemas still prepare in a request-owned construction scope.
+        if owned && operation != "validateBit128Dataset" {
+            ctx.with_codegen_construction(run)
+        } else {
+            run(ctx)
+        }
+    })();
     result_envelope(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use umf_core::{Limits, ResourceProfile};
+
+    #[test]
+    fn bit128_dataset_wire_uses_the_ordinary_resource_profile() {
+        let request = Value::Object(vec![
+            ("profile".into(), Value::String(PROFILE.into())),
+            ("op".into(), Value::String("validateBit128Dataset".into())),
+            ("binding".into(), Value::Null),
+            ("source".into(), Value::Null),
+            ("input".into(), Value::Null),
+        ]);
+        let wire = encode(&request, &mut Context::ordinary()).unwrap();
+        let mut cold = Context::ordinary();
+        let expected = execute_wire_context(&wire, &mut cold, false);
+        assert!(expected.contains("BINDING_DOCUMENT"));
+
+        let mut warm = Context::ordinary();
+        assert_eq!(execute_wire_context(&wire, &mut warm, true), expected);
+        assert_eq!(warm.charged_work(), cold.charged_work());
+
+        let limits = Limits {
+            max_text_units: 100_000,
+            ..Limits::ordinary()
+        };
+        let mut tight = Context::with_limits(ResourceProfile::Cooperative, limits).unwrap();
+        assert!(execute_wire_context(&wire, &mut tight, true).contains("\"LIMIT\""));
+    }
 }

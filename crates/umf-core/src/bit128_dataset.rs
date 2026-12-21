@@ -2,7 +2,7 @@
 //! Complete finite Bit128 dataset validation over the Rust-owned carrier layout.
 use crate::{
     bit128_binding::{
-        decode_record, encode_record, inspect_bit128_binding, resources, validate_model_layout,
+        decode_record, encode_record, inspect_bit128_binding, shared_resources, validate_model_layout,
     },
     context::Context,
     engine::{Capabilities, Engine, SemanticContext},
@@ -393,7 +393,9 @@ pub fn validate_bit128_dataset(
     )
     .ok_or_else(|| err("Binding payload missing"))?;
     validate_model_layout(payload, &source, ctx)?;
-    let (engine, registry) = resources(ctx)?;
+    let shared = shared_resources(ctx)?;
+    let engine = &shared.engine;
+    let registry = &shared.registry;
     let Value::Array(input_rows) = input else {
         return Err(err("Exact complete Record populations required"));
     };

@@ -938,16 +938,18 @@ pub fn write_value_wire_with_control(
 /// Execute one `umf-128/1` codec operation. Tagged admission, the codec, and
 /// tagged result encoding share this invocation context and host controls.
 pub fn execute_bit128_wire(wire_json: &str) -> String {
-    let mut no_control = |_amount: usize| Ok(());
-    execute_bit128_wire_with_control(wire_json, &mut no_control)
+    run_bit128_wire(wire_json, Context::ordinary())
 }
 
 pub fn execute_bit128_wire_with_control(
     wire_json: &str,
     control: &mut dyn FnMut(usize) -> Result<(), EngineError>,
 ) -> String {
+    run_bit128_wire(wire_json, Context::ordinary().with_host_control(control))
+}
+
+fn run_bit128_wire(wire_json: &str, mut ctx: Context<'_>) -> String {
     let result = (|| {
-        let mut ctx = Context::ordinary().with_host_control(control);
         let request = decode(wire_json, &mut ctx)?;
         if text_field(&request, "profile").as_deref() != Some("umf-128/1") {
             return Err(fail("REQUEST", "umf-128/1 profile is required"));

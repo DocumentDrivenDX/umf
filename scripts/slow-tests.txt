@@ -215,6 +215,8 @@ tests/core-ideals/relationship-postgresql.test.ts
 tests/core-ideals/relationship-tablespec-projection.test.ts
 # killed after 5-10 min with no assertion failure (DDD PostgreSQL projection; too slow for the PR job addon)
 tests/projections/ddd-postgresql.test.ts
+# Qualified DDL and native parser round-trips pass and run nightly for timing headroom.
+tests/projections/ddd-postgresql-tables-indexes.test.ts
 # needs the browser WASM package bindings/core/wasm/pkg (built by build:reference in the nightly job)
 tests/domain-packs/download.test.ts
 # needs the action test prerequisites (owned PostgreSQL + spawned command process), prepared by test:prepare in the nightly job
