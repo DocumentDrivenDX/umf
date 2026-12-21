@@ -121,9 +121,10 @@ fn retained_default(
 ) -> Result<(), EngineError> {
     let default = v(fresh_mapping, "default");
     let kind = txt(default, "kind");
-    // Widening between two rounding columns keeps its earlier plan bytes.
+    // A literal keeps its rendering unless the storage shape changes, and
+    // earlier plans must recompile to the same bytes.
     if !matches!(kind.as_str(), "literal" | "currentTimestamp")
-        || rounding_column(old) && rounding_column(fresh)
+        || kind == "literal" && rounding_column(old) == rounding_column(fresh)
     {
         return Ok(());
     }
@@ -1059,7 +1060,11 @@ pub(super) fn evolve(
                 )? {
                     return Err(destructive(format!("Safe type widening for {}.{} requires an exact pg-cast-v1 review marker",txt(table,"name"),txt(old,"name")),path));
                 }
-                if policy_names(previous, &txt(old, "name"), ctx)? {
+                // Only a change of storage shape is new here. Earlier plans,
+                // such as an integer widening, must still recompile.
+                if rounding_column(old) != rounding_column(fresh)
+                    && policy_names(previous, &txt(old, "name"), ctx)?
+                {
                     return Err(fail(
                         format!("Cannot change the type of column {}.{}: the installed row policy SQL names \"{}\" and PostgreSQL refuses to alter a column a policy reads; a column sharing that name in any table is refused too",txt(table,"name"),txt(old,"name"),txt(old,"name")),
                         path,

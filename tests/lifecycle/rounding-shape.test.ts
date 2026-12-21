@@ -5,6 +5,8 @@ import {compileTableDeployment,compileTableMigration,discoverTableMigrationChang
 import previous from './rounding-shape-deployment.json';
 // Its notes policy reaches parents through a relationship (`via`), so no rule names parent_id.
 import related from './rounding-shape-policy-deployment.json';
+// Compiled by the earlier compiler: notes.person widens while a policy reads memberships.person.
+import widening from './historical-widening-plan.json';
 
 const compileSame=()=>{
  const result=compileTableDeployment({text:previous.source.utf8,configuration:previous.configuration});
@@ -37,7 +39,10 @@ test('a deployment bundle with the earlier rounding columns still verifies and m
  expect(reverse.status).toBe('blocked');
 });
 
-test('a column named only by resolved policy SQL refuses the type change',()=>{
+test('policy-name refusal covers a new storage cast and leaves earlier plans verifiable',()=>{
+ expect(widening.steps.some(step=>step.sql.includes('ALTER COLUMN "person" TYPE'))).toBe(true);
+ expect(widening.previous.steps.some(step=>step.kind==='policy'&&step.sql.includes('"person"'))).toBe(true);
+ expect(verifyTableMigration(widening)).toEqual(widening as any);
  const before=related as any,result=compileTableDeployment({text:before.source.utf8,configuration:before.configuration});
  if(result.status!=='compiled')throw new Error(JSON.stringify(result));
  const reviewedChanges=(discoverTableMigrationChanges(before,result.bundle) as any[]).map(({oldValue:_old,newValue:_new,...marker})=>marker.kind==='change-column-type'?{...marker,conversion:'pg-cast-v1'}:marker);
