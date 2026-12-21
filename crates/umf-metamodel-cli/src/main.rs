@@ -38,7 +38,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
                     _ => return Err("parse wire input must be a UTF-16 string".into()),
                 }
             } else if let Some(path) = flags.get("input") {
-                String::from_utf8(std::fs::read(path).map_err(|e| e.to_string())?)
+                String::from_utf8(read_limited_path(path)?)
                     .map_err(|_| "source is not valid UTF-8".to_owned())?
                     .encode_utf16()
                     .collect()
@@ -103,7 +103,7 @@ fn outputs(flags: &BTreeMap<String, String>, ctx: &mut Context<'_>) -> Result<()
         .get("compiler-sha256")
         .ok_or("--compiler-sha256 is required")?
         .clone();
-    let source = String::from_utf8(std::fs::read(path).map_err(|e| e.to_string())?)
+    let source = String::from_utf8(read_limited_path(path)?)
         .map_err(|_| "source is not valid UTF-8".to_owned())?;
     let model_sha256 = sha256(source.as_bytes());
     let model = umf_core::serialization::read_json_value(
@@ -204,6 +204,22 @@ fn read_limited(maximum: usize) -> Result<Vec<u8>, String> {
     if bytes.len() > maximum {
         return Err(format!(
             "request exceeds the {maximum}-byte transport limit"
+        ));
+    }
+    Ok(bytes)
+}
+/// Reads a whole `--input` file under the same transport cap as stdin, refusing
+/// oversize input before it can grow the process heap.
+fn read_limited_path(path: &str) -> Result<Vec<u8>, String> {
+    let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut bytes = Vec::new();
+    file.by_ref()
+        .take(MAX_REQUEST_BYTES.saturating_add(1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
+    if bytes.len() > MAX_REQUEST_BYTES {
+        return Err(format!(
+            "input exceeds the {MAX_REQUEST_BYTES}-byte transport limit"
         ));
     }
     Ok(bytes)

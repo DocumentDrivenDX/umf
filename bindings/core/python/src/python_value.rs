@@ -17,7 +17,31 @@ pub fn from_python(
     depth: usize,
     count: &mut usize,
 ) -> Result<PythonConsumerValue, EngineError> {
-    from_python_policy(py, value, ctx, depth, count, false, &Utf16::default())
+    from_python_consumer(py, value, ctx, depth, count, false, &mut std::collections::HashSet::new())
+}
+
+/// CONTRACT-001 validateDocument admission parity: ancestor cycles refuse with
+/// the coded `CYCLE` error before the nesting-depth budget.
+pub fn from_python_detecting_cycles(
+    py: Python<'_>,
+    value: &Bound<'_, PyAny>,
+    ctx: &mut Context<'_>,
+    depth: usize,
+    count: &mut usize,
+) -> Result<PythonConsumerValue, EngineError> {
+    from_python_consumer(py, value, ctx, depth, count, true, &mut std::collections::HashSet::new())
+}
+
+fn from_python_consumer(
+    py: Python<'_>,
+    value: &Bound<'_, PyAny>,
+    ctx: &mut Context<'_>,
+    depth: usize,
+    count: &mut usize,
+    detect_cycles: bool,
+    active: &mut std::collections::HashSet<usize>,
+) -> Result<PythonConsumerValue, EngineError> {
+    from_python_policy(py, value, ctx, depth, count, false, &Utf16::default(), detect_cycles, active)
 }
 
 /// Retained codegen admission uses the strict existing facade numeric/text
@@ -26,7 +50,7 @@ pub fn from_codegen_resource(
     py: Python<'_>, value: &Bound<'_, PyAny>, ctx: &mut Context<'_>,
     count: &mut usize,
 ) -> Result<PythonConsumerValue, EngineError> {
-    from_python_policy(py, value, ctx, 0, count, true, &Utf16::default())
+    from_python_policy(py, value, ctx, 0, count, true, &Utf16::default(), false, &mut std::collections::HashSet::new())
 }
 
 
@@ -237,7 +261,21 @@ fn from_codegen_resource_owned_with<T>(
 fn from_python_policy(
     py: Python<'_>, value: &Bound<'_, PyAny>, ctx: &mut Context<'_>,
     depth: usize, count: &mut usize, codegen: bool, path: &Utf16,
+    detect_cycles: bool, active: &mut std::collections::HashSet<usize>,
 ) -> Result<PythonConsumerValue, EngineError> {
+    // CONTRACT-001 classifies an ancestor cycle with code `CYCLE`, checked
+    // before the nesting-depth budget. Only exact containers can recurse, so
+    // only their identities enter the ancestor set; scalars never do.
+    let mut tracked_identity = None;
+    if detect_cycles && !codegen
+        && (value.is_exact_instance_of::<PyList>() || value.is_exact_instance_of::<PyDict>())
+    {
+        let identity = value.as_ptr() as usize;
+        if !active.insert(identity) {
+            return Err(EngineError::new("CYCLE", Utf16::default(), "Cyclic value"));
+        }
+        tracked_identity = Some(identity);
+    }
     if depth > ctx.limits().max_depth {
         return Err(EngineError::new(
             "LIMIT",
@@ -319,12 +357,15 @@ fn from_python_policy(
                 ctx.charge_work(20, path.clone())?;
                 let key = PyText::from_utf8(&index.to_string());
                 let child_path = resource_child_path(path, &key, ctx)?;
-                items.push(from_python_policy(py, &item, ctx, depth + 1, count, true, &child_path)?);
+                items.push(from_python_policy(py, &item, ctx, depth + 1, count, true, &child_path, false, &mut std::collections::HashSet::new())?);
             }
         } else {
             for item in list.iter() {
-                items.push(from_python(py, &item, ctx, depth + 1, count)?);
+                items.push(from_python_consumer(py, &item, ctx, depth + 1, count, detect_cycles, active)?);
             }
+        }
+        if let Some(identity) = tracked_identity {
+            active.remove(&identity);
         }
         return Ok(PythonConsumerValue::Array(items));
     }
@@ -351,7 +392,7 @@ fn from_python_policy(
                     return Err(EngineError::new("DUPLICATE_KEY", Utf16::default(), "Duplicate object key"));
                 }
                 let child_path = resource_child_path(path, &key, ctx)?;
-                let child = from_python_policy(py, &child, ctx, depth + 1, count, true, &child_path)?;
+                let child = from_python_policy(py, &child, ctx, depth + 1, count, true, &child_path, false, &mut std::collections::HashSet::new())?;
                 members.push((key, child));
             }
         } else {
@@ -367,9 +408,12 @@ fn from_python_policy(
             let PythonConsumerValue::String(key) = key else {
                 unreachable!()
             };
-            let child = from_python(py, &child, ctx, depth + 1, count)?;
+            let child = from_python_consumer(py, &child, ctx, depth + 1, count, detect_cycles, active)?;
             members.push((key, child));
         }
+        }
+        if let Some(identity) = tracked_identity {
+            active.remove(&identity);
         }
         return Ok(PythonConsumerValue::Object(members));
     }

@@ -216,6 +216,20 @@ def test_older_core_documents_are_not_admitted_or_reinterpreted():
     assert result.diagnostics[0].code == "SEMANTIC_TYPE_STRUCTURE"
 
 
+def test_validate_document_refuses_cyclic_host_graphs_with_cycle():
+    cyclic_object = {"umf": current_core_version()}
+    cyclic_object["loop"] = cyclic_object
+    with pytest.raises(ValueError, match="Cyclic value") as object_error:
+        validate_document(cyclic_object)
+    assert object_error.value.code == "CYCLE"
+
+    cyclic_list = []
+    cyclic_list.append(cyclic_list)
+    with pytest.raises(ValueError, match="Cyclic value") as list_error:
+        validate_document({"umf": current_core_version(), "modules": [cyclic_list]})
+    assert list_error.value.code == "CYCLE"
+
+
 def test_explicit_extension_registry_isolated_and_versioned():
     doc = {
         "umf": current_core_version(),

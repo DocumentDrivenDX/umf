@@ -10,14 +10,8 @@
       "path": "share/test/schemas/FooBarSpecificRecord.avsc",
       "sha256": "91a193a616ad610b8f5cf234ead2295a284409f970a2e6c3a55746a2b8e14015",
       "valid": true,
-      "complete": false,
+      "complete": true,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_DEFAULT_UNINSPECTED",
           "path": "/fields/4",
@@ -37,14 +31,8 @@
       "path": "share/test/schemas/RecordWithRequiredFields.avsc",
       "sha256": "e360064ad0157bcf735359bc19a4c5b56d43261c92469d27300fe965913f99a2",
       "valid": true,
-      "complete": false,
+      "complete": true,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_DEFAULT_UNINSPECTED",
           "path": "/fields/1/type/1/fields/1/type/items/fields/1/type/values/fields/0/type",
@@ -64,14 +52,8 @@
       "path": "share/test/schemas/interop.avsc",
       "sha256": "7e894e5e1fe8d78331ce93c103248d152772dc476dda1c3e11ea16931d203619",
       "valid": true,
-      "complete": false,
+      "complete": true,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_PROFILE_LIMIT",
           "path": "",
@@ -85,14 +67,8 @@
       "path": "share/test/schemas/reserved.avsc",
       "sha256": "d9551feb8565e6e21bcfb95cb51605967aa2c1a5f67120b28f3264d3cfdf2488",
       "valid": true,
-      "complete": false,
+      "complete": true,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_PROFILE_LIMIT",
           "path": "",
@@ -106,14 +82,8 @@
       "path": "share/test/schemas/weather.avsc",
       "sha256": "baf2c69442e2aa01d2ddfdd416899fb9af7ff524920c237409b842450a7c291a",
       "valid": true,
-      "complete": false,
+      "complete": true,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_PROFILE_LIMIT",
           "path": "",
@@ -127,14 +97,8 @@
       "path": "lang/java/avro/src/test/resources/SchemaBuilder.avsc",
       "sha256": "c51a254c85d2141c1fa03cb075eafee08c386e31d0555882a9cddb449d18b1ba",
       "valid": true,
-      "complete": false,
+      "complete": true,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_DEFAULT_UNINSPECTED",
           "path": "/fields/1",
@@ -373,12 +337,6 @@
       "complete": false,
       "diagnostics": [
         {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
-        {
           "code": "AVRO_DEFAULT_UNINSPECTED",
           "path": "/fields/5",
           "severity": "warning",
@@ -447,12 +405,6 @@
       "valid": true,
       "complete": false,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_DEFAULT_UNINSPECTED",
           "path": "/fields/0/type",
@@ -541,12 +493,6 @@
       "complete": false,
       "diagnostics": [
         {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
-        {
           "code": "AVRO_DEFAULT_UNINSPECTED",
           "path": "/1/fields/0",
           "severity": "warning",
@@ -580,12 +526,6 @@
       "complete": false,
       "diagnostics": [
         {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
-        {
           "code": "AVRO_DEFAULT_UNINSPECTED",
           "path": "/fields/2",
           "severity": "warning",
@@ -602,6 +542,12 @@
           "path": "",
           "severity": "warning",
           "message": "Inspection covers a bounded schema-structure subset; Avro 1.12 semantic validity is not certified"
+        },
+        {
+          "code": "AVRO_VALIDATOR_LIMIT",
+          "path": "/fields/2/type/1/items",
+          "severity": "warning",
+          "message": "Native schema could not be interpreted by the bounded validation profile; retained exactly"
         }
       ],
       "exported": "{\"namespace\":\"model\",\"type\":\"record\",\"doc\":\"\",\"name\":\"ApplicationEvent\",\"fields\":[{\"name\":\"applicationId\",\"type\":\"string\",\"doc\":\"Application ID\"},{\"name\":\"status\",\"type\":\"string\",\"doc\":\"Application Status\"},{\"name\":\"documents\",\"type\":[\"null\",{\"type\":\"array\",\"items\":\"model.DocumentInfo\"}],\"doc\":\"\",\"default\":null}]}\n"
@@ -610,14 +556,8 @@
       "path": "lang/java/avro/src/test/resources/multipleFile/DocumentInfo.avsc",
       "sha256": "7f4b836194e6f52eaef596efd6a7e73bc47035530a24b4d28fec37f786c0a8b7",
       "valid": true,
-      "complete": false,
+      "complete": true,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_PROFILE_LIMIT",
           "path": "",
@@ -631,14 +571,8 @@
       "path": "lang/java/avro/src/test/resources/multipleFile/MyResponse.avsc",
       "sha256": "727827658af224cb77bc4b41a33447e229d6d2e29f20026e5d239dc171d07832",
       "valid": true,
-      "complete": false,
+      "complete": true,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_PROFILE_LIMIT",
           "path": "",
@@ -654,12 +588,6 @@
       "valid": true,
       "complete": false,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_LOGICAL_TYPE",
           "path": "/fields/1/type/1",
@@ -685,14 +613,8 @@
       "path": "lang/java/compiler/src/test/resources/full_record_v1.avsc",
       "sha256": "af46e090056002d163f215b296745e2105107aaa7a609f40bfe13157676a5293",
       "valid": true,
-      "complete": false,
+      "complete": true,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_DEFAULT_UNINSPECTED",
           "path": "/fields/5",
@@ -712,14 +634,8 @@
       "path": "lang/java/compiler/src/test/resources/full_record_v2.avsc",
       "sha256": "e5e861f4e3a774ac70acd3a04e9ad889b21cb6aa0e29e9bd3300308a1a341eb1",
       "valid": true,
-      "complete": false,
+      "complete": true,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_PROFILE_LIMIT",
           "path": "",
@@ -735,12 +651,6 @@
       "valid": true,
       "complete": false,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_LOGICAL_TYPE",
           "path": "/fields/1/type",
@@ -787,12 +697,6 @@
       "complete": false,
       "diagnostics": [
         {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
-        {
           "code": "AVRO_LOGICAL_TYPE",
           "path": "/fields/2/type",
           "severity": "warning",
@@ -823,14 +727,8 @@
       "path": "lang/java/compiler/src/test/resources/regression_error_field_in_record.avsc",
       "sha256": "e7a7015904ed7b4b04e3e8cb49e62d1019453e4f07ef52b4aceb491bae89951e",
       "valid": true,
-      "complete": false,
+      "complete": true,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_DEFAULT_UNINSPECTED",
           "path": "/fields/0",
@@ -856,14 +754,8 @@
       "path": "lang/java/compiler/src/test/resources/simple_record.avsc",
       "sha256": "bacaf260944b1f6bfea0e3345b29468fbd10dd63a9788222ead244bc899b1006",
       "valid": true,
-      "complete": false,
+      "complete": true,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_PROFILE_LIMIT",
           "path": "",
@@ -879,12 +771,6 @@
       "valid": true,
       "complete": false,
       "diagnostics": [
-        {
-          "code": "SEMANTICS_UNCHECKED",
-          "path": "/modules/0/elements/0/extensions/umf.avro",
-          "severity": "warning",
-          "message": "Structure checked; semantics not validated"
-        },
         {
           "code": "AVRO_LOGICAL_TYPE",
           "path": "/fields/1/type/1",
