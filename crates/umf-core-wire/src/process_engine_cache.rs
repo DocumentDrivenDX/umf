@@ -1,57 +1,35 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Process-wide reuse of engines admitted from identical trusted resources.
+//! Process-wide reuse of the engine admitted from the single trusted resource
+//! set.
 //!
-//! Every native route decodes and admits the same five catalog resources on
-//! every call. Each entry here belongs to one content witness: an engine is
-//! shared only with structurally equal resource sets, warm hits replay the
-//! recorded construction work, and failed or instruction-consuming
-//! constructions are never published. Controlled, observed, or differently
-//! limited contexts stay cold and rebuild per call, mirroring the rules of
+//! The bundled native bindings each ship one trusted resource set, so the
+//! first eligible successful construction wins the slot and every later
+//! structurally equal request shares that engine; any other resource set
+//! builds cold per call. Warm hits replay the recorded construction work so
+//! totals, results, and error behaviour match a cold rebuild, and failed or
+//! instruction-consuming constructions are never published. Controlled,
+//! observed, or differently limited contexts stay cold, mirroring the rules of
 //! [`umf_core::resource_cache`].
 
-use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 
 use umf_core::{Context, Engine, EngineError, ResourceSet, Utf16};
 
-/// Distinct resource sets retained for reuse; the oldest evicts first.
-const CAPACITY: usize = 8;
-
-struct Entry {
-    witness: ResourceSet,
-    engine: Arc<Engine>,
-    work: u64,
+thread_local! {
+    /// Engines actually admitted on this thread; a test hook for reuse
+    /// regressions, initialised fresh for every test thread.
+    static ADMITTED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
-static CACHE: OnceLock<Mutex<VecDeque<Entry>>> = OnceLock::new();
-static HITS: AtomicU64 = AtomicU64::new(0);
-static MISSES: AtomicU64 = AtomicU64::new(0);
-static PUBLISHED: AtomicU64 = AtomicU64::new(0);
-static EVICTED: AtomicU64 = AtomicU64::new(0);
+/// `(witness, engine, work)` of the one shared engine: the resources it was
+/// admitted from, the engine, and the work its admission charged.
+static ENGINE: OnceLock<(ResourceSet, Arc<Engine>, u64)> = OnceLock::new();
 
-fn cache() -> &'static Mutex<VecDeque<Entry>> {
-    CACHE.get_or_init(Default::default)
-}
-
-fn lock() -> Result<std::sync::MutexGuard<'static, VecDeque<Entry>>, EngineError> {
-    cache()
-        .lock()
-        .map_err(|_| EngineError::new("RUNTIME", Utf16::default(), "Engine cache is unavailable"))
-}
-
-fn same_witness(left: &ResourceSet, right: &ResourceSet) -> bool {
-    left.core_schema == right.core_schema
-        && left.reference_schema == right.reference_schema
-        && left.package_schema == right.package_schema
-        && left.constraints == right.constraints
-        && left.domain_policy == right.domain_policy
-}
-
-/// Return the engine previously admitted from exactly these resources when the
-/// caller is an unobserved ordinary cooperative construction (`eligible`);
-/// otherwise build through `build`. Warm hits replay the original construction
-/// work so totals, results, and error behaviour match a cold rebuild.
+/// Return the shared engine when it was admitted from exactly these resources
+/// and the caller is an unobserved ordinary cooperative construction
+/// (`eligible`); otherwise build through `build`. A warm hit replays the
+/// original construction work so totals, results, and error behaviour match a
+/// cold rebuild.
 pub(crate) fn get_or_build(
     resources: ResourceSet,
     eligible: bool,
@@ -59,58 +37,33 @@ pub(crate) fn get_or_build(
     build: impl FnOnce(ResourceSet, &mut Context<'_>) -> Result<Engine, EngineError>,
 ) -> Result<Arc<Engine>, EngineError> {
     if eligible {
-        let hit = lock()?
-            .iter()
-            .find(|entry| same_witness(&entry.witness, &resources))
-            .map(|entry| (Arc::clone(&entry.engine), entry.work));
-        if let Some((engine, work)) = hit {
-            if catalog.charged_work().checked_add(work).is_some() {
-                HITS.fetch_add(1, Ordering::Relaxed);
-                catalog.charge_work_u64(work, Utf16::default())?;
-                return Ok(engine);
+        if let Some((witness, engine, work)) = ENGINE.get() {
+            if *witness == resources && catalog.charged_work().checked_add(*work).is_some() {
+                catalog.charge_work_u64(*work, Utf16::default())?;
+                return Ok(Arc::clone(engine));
             }
             // Overflow keeps the constructor's own error origin.
         }
     }
-    MISSES.fetch_add(1, Ordering::Relaxed);
-    let witness = eligible.then(|| ResourceSet {
-        core_schema: resources.core_schema.clone(),
-        reference_schema: resources.reference_schema.clone(),
-        package_schema: resources.package_schema.clone(),
-        constraints: resources.constraints.clone(),
-        domain_policy: resources.domain_policy.clone(),
-    });
+    // Only the first eligible build may win the slot; concurrent or later
+    // builders simply return their own engine.
+    let witness = (eligible && ENGINE.get().is_none()).then(|| resources.clone());
     let before_work = catalog.charged_work();
     let before_steps = catalog.constraint_steps();
     let engine = build(resources, catalog)?;
-    // Never omit semantic instructions or publish a failing construction.
-    let Some(witness) = witness.filter(|_| catalog.constraint_steps() == before_steps) else {
-        return Ok(Arc::new(engine));
-    };
-    let work = catalog.charged_work() - before_work;
+    ADMITTED.with(|count| count.set(count.get() + 1));
     let engine = Arc::new(engine);
-    PUBLISHED.fetch_add(1, Ordering::Relaxed);
-    let mut cache = lock()?;
-    cache.push_back(Entry {
-        witness,
-        engine: Arc::clone(&engine),
-        work,
-    });
-    while cache.len() > CAPACITY {
-        cache.pop_front();
-        EVICTED.fetch_add(1, Ordering::Relaxed);
+    // Never omit semantic instructions or publish a failing construction.
+    if let Some(witness) = witness.filter(|_| catalog.constraint_steps() == before_steps) {
+        let work = catalog.charged_work() - before_work;
+        let _ = ENGINE.set((witness, Arc::clone(&engine), work));
     }
     Ok(engine)
 }
 
-/// `(hits, misses, published, evicted)` since process start. A test hook for
+/// Engines admitted on this thread since it started. A test hook for
 /// engine-reuse regressions; not part of the stable surface.
 #[doc(hidden)]
-pub fn counts() -> (u64, u64, u64, u64) {
-    (
-        HITS.load(Ordering::Relaxed),
-        MISSES.load(Ordering::Relaxed),
-        PUBLISHED.load(Ordering::Relaxed),
-        EVICTED.load(Ordering::Relaxed),
-    )
+pub fn admitted() -> u64 {
+    ADMITTED.with(|count| count.get())
 }
