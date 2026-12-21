@@ -23,8 +23,6 @@ tests/jsonld/flatten.test.ts
 tests/jsonld/framing.test.ts
 # US-026-AC12: Rust fromRDF public reports and exports differ from the frozen corpus (diagnostic wording, compact text, authored native literals).
 tests/jsonld/from-rdf.test.ts
-# expansion fails with 'Invalid @nest value' where a result containing 'nested value' is expected
-tests/jsonld/nest.test.ts
 # G03 preserves the historical .2 missing-predecessor refusal : expected "Version 0.2 phased plans require a previous insta, got "Phased plans require a previous installed source; @ expect(result.status==='blocked'&&result.diagnosti
 tests/lifecycle/g03-defaults.test.ts
 # G11 binds changed CHECK subjects and orders their removal/ad: {"status":"blocked","diagnostics":[{"code":"TABLE_MIGRATION_OPTIONS","path":"/next/source","message":"G11 replacement changes unselected source meanin
