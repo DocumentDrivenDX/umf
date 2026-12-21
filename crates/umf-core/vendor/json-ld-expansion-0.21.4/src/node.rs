@@ -934,7 +934,11 @@ where
 				// @list-expanded value.
                 if options.processing_mode == json_ld_core::ProcessingMode::JsonLd1_0
                     && container_mapping.contains(ContainerKind::List)
-                    && expanded_value.iter().any(|item| item.is_list()) {
+                    && expanded_value.iter().any(|item| match item.inner() {
+                        // The array algorithm already wrapped this container's items.
+                        Object::List(list) => list.iter().any(|entry| entry.is_list()),
+                        _ => false,
+                    }) {
                     return Err(Error::ListOfLists);
                 }
 				if container_mapping.contains(ContainerKind::List) && !expanded_value.is_list() {

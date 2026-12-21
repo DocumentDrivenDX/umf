@@ -6,10 +6,18 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- JSON-LD framing (CONTRACT-026) now implements the JSON-LD 1.1 framing algorithm: wildcards, value
+  and node patterns, `@default`, `@embed`, `@explicit`, `@requireAll`, `@omitDefault`, `@reverse`,
+  `@included`, `@graph` and container maps, blank label pruning and `omitGraph`. Invalid frames and
+  missing contexts return blocked reports with `JSONLD_FRAMING_BLOCKED`. Dropped frame or source
+  content is reported as `JSONLD_EVENT`, blank node labels are reissued as the algorithm requires, framed candidates keep the original source archive, and deep
+  or exponential embedding stops at a resource limit. In JSON-LD 1.0 mode an ordinary array under an
+  `@list` container is no longer rejected as a list of lists. `tests/jsonld/framing.test.ts` leaves
+  `scripts/known-failures.txt`.
 - JSON-LD framing (CONTRACT-026) merges named graphs into one default-graph node per identifier unless
   `frameDefault` is set, as the pinned oracle does, and accepts a frame `@context` given as a supplied
   URL or array. Flattening with a `null` target context now matches flattening without one. The pinned
-  flatten and framing corpora do not yet pass.
+  flatten corpus does not yet pass.
 - RDF to JSON-LD conversion (CONTRACT-026) now follows the standard serialization rules: duplicate
   statements collapse, `rdf:nil` and well-formed collections become lists (shared or cross-graph cells
   stay nodes, and JSON-LD 1.0 keeps nested list cells), named graphs merge with their node, shared
