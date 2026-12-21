@@ -2,7 +2,7 @@
   "profile": "umf.metamodel.outputs/1",
   "provenance": {
     "modelSha256": "394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf",
-    "compilerSha256": "e37f899d6365897f186e188a32a2271ed04a612c8c11d7268894f47d14080499"
+    "compilerSha256": "8af05d18dabe419972666e509a8ec47698429dc832aff905eeb8db955b86340b"
   },
   "sources": {
     "spec/metamodel/umf.yaml": "394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf",
@@ -67,10 +67,10 @@
     "crates/umf-core/src/binding_sqlserver_planned_indexes.rs": "3a1fe382d7f416e95cc192eab7a6248115e87f3082ff785d4150076f66327d8d",
     "crates/umf-core/src/binding_sqlserver_tables.rs": "a24756a7209a4aef30a95a267251f71185559cb7a7e06213f860fa97261a602e",
     "crates/umf-core/src/bit128.rs": "68e9548b89450d56299358b1f60b0898253b9140a52640df90da157184446ce2",
-    "crates/umf-core/src/bit128_binding.rs": "8316865e9c0ebf0cf4182f13888271befc29176cd1fa0e7517a83fef1e88baa1",
+    "crates/umf-core/src/bit128_binding.rs": "5c3921120270c199a58151ce35634a5e885e95dc1585a5830aeb6c45866ee8a1",
     "crates/umf-core/src/bit128_dataset.rs": "7c6cf2f709315e7fea473145044e43b9e748b05c4e5c69789e4d7d5ba934d15f",
     "crates/umf-core/src/bulk_actions.rs": "0174dfe87b21c8e494f817c91175f167336f420a154c93ebb8fb257e7ed12d82",
-    "crates/umf-core/src/canonical_codegen_literals.rs": "62764cbd822bf0678a2f5a11b30b37fe88ce2a22bb058372d3617df6eebbd219",
+    "crates/umf-core/src/canonical_codegen_literals.rs": "871bc6efb9ad228c2611587fa1c6cbbb65d3b3fbaf2d5430106d11cfee275fcb",
     "crates/umf-core/src/canonical_codegen_literals_independent_tests.rs": "cc1498a8656ee3257bd3af3a2eea2ff2fa603410a608adeacd0978f25c5a2953",
     "crates/umf-core/src/canonical_codegen_resources.rs": "bfacfdd785bfbc249a0dbc47167f0cc76d316b298653fb1f332506bc58b596e6",
     "crates/umf-core/src/canonical_static_text_independent_tests.rs": "71ecd89de90070f9f029ddd6a41da08e1d02a66a2c02063f0dbfafb6117f4abd",
@@ -1699,10 +1699,10 @@
     "crates/umf-core/src/binding_sqlserver_planned_indexes.rs": "3a1fe382d7f416e95cc192eab7a6248115e87f3082ff785d4150076f66327d8d",
     "crates/umf-core/src/binding_sqlserver_tables.rs": "a24756a7209a4aef30a95a267251f71185559cb7a7e06213f860fa97261a602e",
     "crates/umf-core/src/bit128.rs": "68e9548b89450d56299358b1f60b0898253b9140a52640df90da157184446ce2",
-    "crates/umf-core/src/bit128_binding.rs": "8316865e9c0ebf0cf4182f13888271befc29176cd1fa0e7517a83fef1e88baa1",
+    "crates/umf-core/src/bit128_binding.rs": "5c3921120270c199a58151ce35634a5e885e95dc1585a5830aeb6c45866ee8a1",
     "crates/umf-core/src/bit128_dataset.rs": "7c6cf2f709315e7fea473145044e43b9e748b05c4e5c69789e4d7d5ba934d15f",
     "crates/umf-core/src/bulk_actions.rs": "0174dfe87b21c8e494f817c91175f167336f420a154c93ebb8fb257e7ed12d82",
-    "crates/umf-core/src/canonical_codegen_literals.rs": "62764cbd822bf0678a2f5a11b30b37fe88ce2a22bb058372d3617df6eebbd219",
+    "crates/umf-core/src/canonical_codegen_literals.rs": "871bc6efb9ad228c2611587fa1c6cbbb65d3b3fbaf2d5430106d11cfee275fcb",
     "crates/umf-core/src/canonical_codegen_literals_independent_tests.rs": "cc1498a8656ee3257bd3af3a2eea2ff2fa603410a608adeacd0978f25c5a2953",
     "crates/umf-core/src/canonical_codegen_resources.rs": "bfacfdd785bfbc249a0dbc47167f0cc76d316b298653fb1f332506bc58b596e6",
     "crates/umf-core/src/canonical_static_text_independent_tests.rs": "71ecd89de90070f9f029ddd6a41da08e1d02a66a2c02063f0dbfafb6117f4abd",
@@ -3280,15 +3280,15 @@
   },
   "outputs": {
     "spec/core/schema.json": {
-      "sha256": "25ff2749ad1b8a9e7dbdb39534ab6fee3cab99c62e465ef6606dab8452c0bef6",
+      "sha256": "2eeb02bbfbd5580d05a9de06d6f1a1b6efd6b17593f83b3b2288a9b05791f2ab",
       "bytes": 45726
     },
     "spec/core/semantic-type-reference.schema.json": {
-      "sha256": "70789e4d88393054f56e23349b589541477bcbfc0d78f4c38afcf33a0fd5ada8",
+      "sha256": "593d617130bf7659c16561df7b1ed8443cf42ca52e89f1dbedb7b266f79c93b3",
       "bytes": 45847
     },
     "spec/core/extension-package.schema.json": {
-      "sha256": "3c08eb8241de2fc28ba52fb05c004ca084ebfdee41b4d2b64d41f6aa51e850e8",
+      "sha256": "31bf5a537cf600f78fada5f56c6391cd8e0b6dae0320b6c2ea0d8bf39e833ea4",
       "bytes": 45385
     },
     "spec/metamodel/package.json": {
@@ -3296,23 +3296,23 @@
       "bytes": 1376
     },
     "spec/metamodel/generated/core-constraints.json": {
-      "sha256": "114402506063e48860f50a32b6e4872d52aef5ab2b63007a4fa4c08db5cda985",
+      "sha256": "e0e4ff0f4e4a5bb18c86bb704c03bf4c964e7fe2d8500de668a3b454120cc9a0",
       "bytes": 196631
     },
     "spec/metamodel/generated/domain-policy.json": {
-      "sha256": "0ede3a261c3eef0a9806cde575698164c948a4500d938beb2f8a360a3e0fe9d0",
+      "sha256": "d1bfafb965608bcbdf4b14e8fe8a6091ed8bb7e77729283ad4c535d5a2129e19",
       "bytes": 15367
     },
     "spec/metamodel/generated/python-shapes.json": {
-      "sha256": "a8109cda823acbb5c2517732bc49acb9371907d71474096e33f203afe12f086b",
+      "sha256": "cd6548f08d7bd4a5cd2020316aee7a04fed44263fbcb63e7ff7836d82785ffd0",
       "bytes": 99558
     },
     "python/umf_access/src/umf_access/generated_core.py": {
-      "sha256": "c728abad7079515c66976cc37eaaf5ccc0de8d8996ba3db153ab05d80a9a51e5",
+      "sha256": "b353d5a08b0ac04a89276f8fa0ab7b5ae9af53e52b37b914f86a83b81f11ef9f",
       "bytes": 360
     },
     "src/generated/core-model.ts": {
-      "sha256": "20c06da9c4cbfb452917b59f6433248e7aba0104e8e284e19edb932dab0a88ba",
+      "sha256": "ed0355cedef80da5140801b046c8371bcb5182e617fe70cc1c84cdf77f58fe4b",
       "bytes": 6764
     },
     "spec/core/facet-operation-v3.schema.json": {

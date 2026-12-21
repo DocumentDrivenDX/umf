@@ -223,3 +223,5 @@ tests/domain-packs/download.test.ts
 tests/actions-reference/process-recovery.test.ts
 # Passes in the nightly job: its tests take 30-130 s each on the PR job's addon and the last one exceeds the 120 s per-test timeout.
 tests/security/protection/policy-v2.test.ts
+# Bit128 composition round trips over five targets; the whole file runs about four minutes on the PR job's addon.
+tests/uuid-mixed-model.test.ts

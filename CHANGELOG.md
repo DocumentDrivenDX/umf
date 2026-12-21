@@ -17,10 +17,11 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 - Bit128 codecs and dataset validation reuse their compiled schema engine and registry per thread
   for ordinary calls without live controls, charging the same construction work on cache hits. Calls with custom
-  limits or live controls construct resources on each call. `tests/uuid-file-model.test.ts` leaves
-  `scripts/known-failures.txt`. `tests/uuid-mixed-model.test.ts` stays quarantined because
-  `decodeBit128Record` treats JSON-text null as an absent `detailObject`.
-  `tests/projections/ddd-postgresql-tables-indexes.test.ts` moves to the nightly slow suite.
+  limits or live controls construct resources on each call. `decodeBit128Record` now refuses a parsed JSON `null`
+  token for a composite column with `BIT128_LAYOUT`, including whitespace-padded text, while a native slot-level
+  null still decodes as declared absence (CONTRACT-076). `tests/uuid-file-model.test.ts` leaves
+  `scripts/known-failures.txt`; `tests/uuid-mixed-model.test.ts` now passes and joins
+  `tests/projections/ddd-postgresql-tables-indexes.test.ts` in the nightly `scripts/slow-tests.txt` suite.
 
 - G11 Field replacement now admits new insert/upsert bindings for added Fields (so several fill targets
   compile), relationship ends that name a Key in `via` policies, replaced Keys whose Record moved, and

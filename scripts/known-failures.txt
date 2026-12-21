@@ -8,5 +8,3 @@
 # CONTRACT-001 malformed queries and unresolved core sources f: assertion fails @ rn ['Customer'];}};expect(()=>selectCoreElements(mixed,query as any)).toThrow('accessors');expect(in
 # US-026-AC8: full pinned flatten corpus, archives, report sch: assertion fails @ ample.org/'});await expect(proposeJsonLdFlatten(d,{} as any)).rejects.toThrow('Explicit');await expe
 tests/jsonld/flatten.test.ts
-# decodeBit128Record accepts JSON-text null for detailObject and returns logical null, collapsing a JSON value into carrier absence (CONTRACT-076).
-tests/uuid-mixed-model.test.ts
