@@ -179,16 +179,19 @@ fn frame_is_callable_and_applies_supported_options() {
         matches!(without_default, Value::String(ref text) if !text.to_utf8().unwrap().contains("Ada Lovelace"))
     );
 
-    // Structured defaults need JSON-LD value-object expansion and are refused
-    // explicitly until that representation is implemented.
-    assert!(call(
+    // A structured default is expanded as data; its unmapped member is reported, not lost silently.
+    let structured = call(
         "jsonld.frame",
         [
             ("document", imported_jsonld()),
             ("frame", Value::string_utf8(r#"{"@context":{"name":"https://schema.org/name"},"name":{"@default":{"nested":true}}}"#)),
             ("lossPolicy", Value::string_utf8("report")),
         ],
-    ).is_err());
+    )
+    .unwrap();
+    assert_eq!(field(&structured, "status"), Some(&Value::string_utf8("candidate")));
+    assert!(matches!(field(&structured, "diagnostics"), Some(Value::Array(items))
+        if items.iter().any(|item| field(item, "code") == Some(&Value::string_utf8("JSONLD_EVENT")))));
 }
 
 #[test]

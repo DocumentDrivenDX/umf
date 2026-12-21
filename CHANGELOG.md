@@ -14,6 +14,14 @@ Earlier detail is in git history and on the GitHub Releases page.
   or exponential embedding stops at a resource limit. In JSON-LD 1.0 mode an ordinary array under an
   `@list` container is no longer rejected as a list of lists. `tests/jsonld/framing.test.ts` leaves
   `scripts/known-failures.txt`.
+
+- G11 Field replacement now admits new insert/upsert bindings for added Fields (so several fill targets
+  compile), relationship ends that name a Key in `via` policies, replaced Keys whose Record moved, and
+  generated domain CHECKs, which discovery 0.3 now points at the Field domain in `oldPath`/`newPath`.
+  G11 plan steps keep the released numbering from `step-90000`; its test's one step-id assertion now
+  expects that exact sequence. Discovery 0.3 also resolves a replaced Key's `oldPath` in the predecessor.
+  Its test leaves `scripts/known-failures.txt`.
+
 - JSON-LD framing (CONTRACT-026) merges named graphs into one default-graph node per identifier unless
   `frameDefault` is set, as the pinned oracle does, and accepts a frame `@context` given as a supplied
   URL or array. Flattening with a `null` target context now matches flattening without one. The pinned

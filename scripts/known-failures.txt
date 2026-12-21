@@ -8,8 +8,6 @@
 # CONTRACT-001 malformed queries and unresolved core sources f: assertion fails @ rn ['Customer'];}};expect(()=>selectCoreElements(mixed,query as any)).toThrow('accessors');expect(in
 # US-026-AC8: full pinned flatten corpus, archives, report sch: assertion fails @ ample.org/'});await expect(proposeJsonLdFlatten(d,{} as any)).rejects.toThrow('Explicit');await expe
 tests/jsonld/flatten.test.ts
-# G11 binds changed CHECK subjects and orders their removal/ad: {"status":"blocked","diagnostics":[{"code":"TABLE_MIGRATION_OPTIONS","path":"/next/source","message":"G11 replacement changes unselected source meanin
-tests/lifecycle/g11-field-replacement.test.ts
 # US-015-AC6 qualified DDD tables/indexes: every assertion passes and the file fits UMF_TEST_TIMEOUT_MS=120000
 # on four measured runs (97.8s reviewer host; 98.9s, 104.9s, 113.1s author host, the slowest under a concurrent
 # cargo build), but the dominant "qualified DDD tables carry only native-valid bound indexes" test spends ~80-95%
