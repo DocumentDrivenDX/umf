@@ -257,8 +257,9 @@ differs in inputs, source, head or scope.
 
 ## Conversion of an installation
 
-Conversion is a separate migration profile, not yet named. Until it exists, an
-installation cannot change its identity profile. It MUST:
+An installation cannot change its identity profile. The owner chose on 2026-12-21
+to install again instead of converting, so no conversion profile is planned. If one
+is ever needed, it MUST:
 
 - run only after writes have stopped, old sessions have ended and uncertain writes
   have been settled, under the exclusive lifecycle lock;

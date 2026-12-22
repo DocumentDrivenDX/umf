@@ -293,10 +293,12 @@ SQL on its connection can become anyone. With the signature it cannot.
 
 ## 9. Existing installations
 
-New installations come first. Conversion is the last slice, and only if real data
-exists by then. With only test data, install again.
+The owner decided on 2026-12-21 that existing installations are installed again
+and not converted. The per-person profile stays supported and the default, so an
+installation keeps the profile it was installed with. Slice 8 is not planned, and
+the conversion below is kept only as the record of what one would need.
 
-Conversion does four things:
+Conversion would do four things:
 
 1. **Stop writes.** End the old sessions and settle every write with an unknown
    result. A retry that crosses the conversion would look for its saved result under
@@ -340,7 +342,7 @@ release verifies batch rules too, so no release has unverified batch rules.
 | 5. Roles and groups | `memberOfRole` and `memberOf` | Stated groups decide; an unsigned extra group is refused; losing a group ends access in the next transaction; a role name not in the configuration is refused at build time |
 | 6. Current person in rows | Weft release, then the refusal is lifted | Rows written singly, in a batch and by copy name the signed person. An older Weft is refused |
 | 7. Managed service | A run on each managed service to be supported | The functions are allowed, the key has no unexpected reader, and slices 1 to 5 pass there |
-| 8. Conversion, if needed | Section 9 | Old rows keep their owners. An unknown name changes nothing. A retry across the conversion does not write twice. A failure leaves the old model working |
+| 8. Conversion (not planned: the owner chose to install again) | Section 9 | Old rows keep their owners. An unknown name changes nothing. A retry across the conversion does not write twice. A failure leaves the old model working |
 
 ## 12. Open questions
 
@@ -350,9 +352,9 @@ release verifies batch rules too, so no release has unverified batch rules.
 | Should a rule raise an error for a bad identity, or treat it as no access? | **No access.** An error only when a matching row exists would let SQL without an identity search other people's data. UMF calls still get the error, from the session check |
 | Built-in `sha256`, or an extension? | **Built-in.** It needs no extension. An extension that checks public-key signatures would be better in one way: the database would hold no secret. Add it as a second format if a service needs it |
 | May a managed service restrict the functions, or let its own roles read the key? | **Possibly; nobody has checked one.** Run slice 7 before any promise about a service. Refuse an unexpected reader unless the operator names it |
-| Does the per-person model stay? | **Yes, as a supported profile, and it stays the default.** It is the only one where the database itself knows the person, and it suits people who connect directly. Review this after the shared model has been in real use |
+| Does the per-person model stay? | **Answered by the owner on 2026-12-21: yes, as a supported profile, and it stays the default** |
 | Should the host sign in-app roles, or should the database map groups to them? | **The host signs them.** A changed mapping then needs no migration. The host is already trusted to sign the groups |
 | How long is a value valid? | **60 seconds, at most 300.** The transaction binding does the main work. The limit matters for long transactions |
 | Must batch work use a separate login? | **Recommend it, do not require it.** The signature already stops stray SQL from reading through the batch role; a separate login also keeps that role off the people's connection |
 | Should a retry work after the person's groups changed? | **No, keep today's refusal.** It is safe, because nothing runs twice. Look again if it is a nuisance in use |
-| Conversion: rewrite old names, or let the host keep signing them? | **Rewrite.** Keeping them avoids touching rows, but needs a permanent private list of old names. Decide again if a table is too large to rewrite in one transaction |
+| Conversion: rewrite old names, or let the host keep signing them? | **Falls away.** The owner chose on 2026-12-21 to install again instead of converting |
