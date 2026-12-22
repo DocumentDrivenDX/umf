@@ -160,7 +160,7 @@ workers for any query on the table. A test must check the plan and count the cal
 | Question | Answer |
 | --- | --- |
 | Where is it? | In the host's secret store, and in a table in the installation's schema |
-| Who can read the table? | The owner role and its members, superusers, and roles with the built-in `pg_read_all_data` right |
+| Who can read the table? | The owner role and its members, superusers, and roles with the built-in `pg_read_all_data` right. Each of them can sign as the batch identity and as any person |
 | Who cannot? | The runtime role, the batch role and the host's database login |
 | Is it shared? | No. Each installation has its own key, separate from the keys for cursors and saved results |
 | How is it changed? | Add the new key, switch the host, remove the old one. At most two are active |
@@ -168,8 +168,10 @@ workers for any query on the table. A test must check the plan and count the cal
 The stored form is as sensitive as the key. It is also in database backups and
 copies, so a restored copy needs a new key before use. PostgreSQL can write the
 values of statements to its own log, including bound parameters, when statement
-logging is on. Turn it off for the session that adds a key, or treat the log as
-secret.
+logging is on. UMF writes every key, the first one at installation included, only
+from a session whose settings cannot log bound parameters, and refuses otherwise.
+A managed service may not let the installer change those settings, so UMF checks
+them instead of setting them.
 
 A managed PostgreSQL service may grant its own roles rights on every new table. The
 installer removes those grants from the key table and then checks who can still

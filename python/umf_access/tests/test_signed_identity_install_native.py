@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import contextlib
 
+import psycopg
 import pytest
+from psycopg import sql
 from test_tolerated_change_native import Installation
 from test_tolerated_functions_native import (  # noqa: F401 -- `admin`, `world` and `cli_database` are fixtures
     EXTRA,
@@ -20,11 +22,17 @@ from test_tolerated_functions_native import (  # noqa: F401 -- `admin`, `world` 
     cli_database,
     world,
 )
-
-import psycopg
-from psycopg import sql
-from umf_access.lifecycle.identity_functions import FACTS_SQL, SET_SQL, insert_key_sql
-from umf_access.unified.signed_identity import IdentityStatement, TransactionFacts, key_pads, sign_identity
+from umf_access.lifecycle.catalog import CatalogError
+from umf_access.lifecycle.identity_functions import (
+    FACTS_SQL,
+    SET_SQL,
+    write_identity_key,
+)
+from umf_access.unified.signed_identity import (
+    IdentityStatement,
+    TransactionFacts,
+    sign_identity,
+)
 from umf_codegen import compile_table_deployment
 
 PROFILE = "umf.signed-identity/0.1"
@@ -67,7 +75,9 @@ def host_login(admin, world):  # noqa: F811
 def _install(db, world, **extra):
     shared = Shared(db, world, **extra)
     shared.advance(shared.plan(shared.bundle()))
-    shared.as_owner(sql.SQL(insert_key_sql(shared.cfg["schema"])), ("k1", *key_pads(KEY)))
+    with db.transaction():
+        db.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(shared.cfg["ownerRole"])))
+        write_identity_key(db, shared.cfg["schema"], "k1", KEY)
     return shared
 
 
@@ -181,6 +191,36 @@ def test_the_host_login_and_its_roles_cannot_read_the_key(installed, host, role)
         if role is not None:
             host.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(installed.cfg[role])))
         host.execute(sql.SQL("SELECT * FROM {}").format(installed.keys()))
+
+
+@pytest.mark.parametrize("settings,refused", [
+    ({"log_statement": "mod"}, True),
+    ({"log_statement": "all"}, True),
+    ({"log_min_duration_statement": "0"}, True),
+    ({"log_transaction_sample_rate": "0.5"}, True),
+    ({"log_parameter_max_length_on_error": "-1"}, True),
+    ({"log_statement": "all", "log_parameter_max_length": "0"}, False),
+    ({}, False),
+])
+def test_a_key_is_not_written_while_the_session_could_log_it(installed, settings, refused):
+    db, cfg = installed.db, installed.cfg
+
+    def write():
+        with db.transaction():
+            for name, value in settings.items():
+                db.execute("SELECT pg_catalog.set_config(%s, %s, true)", (name, value))
+            db.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(cfg["ownerRole"])))
+            write_identity_key(db, cfg["schema"], "k2", KEY)
+
+    if refused:
+        with pytest.raises(CatalogError, match="identity-key-logged"):
+            write()
+    else:
+        write()
+    with db.transaction():
+        db.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(cfg["ownerRole"])))
+        written = db.execute(sql.SQL("SELECT count(*) FROM {} WHERE key_id = 'k2'").format(installed.keys())).fetchone()
+    assert written == ((0,) if refused else (1,))
 
 
 def test_a_changed_function_is_refused_by_inspection(installed):

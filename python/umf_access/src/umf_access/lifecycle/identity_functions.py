@@ -18,6 +18,8 @@ the functions are `PARALLEL RESTRICTED` so that queries can keep their parallel 
 """
 from __future__ import annotations
 
+from typing import Any
+
 from ..unified.signed_identity import (
     MAX_LIFETIME_SECONDS,
     MAX_VALUE_BYTES,
@@ -25,7 +27,9 @@ from ..unified.signed_identity import (
     PROFILE,
     SETTING,
     TRANSACTION_MEMBERS,
+    key_pads,
 )
+from .catalog import CatalogError
 
 KEYS = "umf_identity_keys"
 
@@ -44,6 +48,16 @@ FACTS_SQL = "SELECT " + _FACTS
 READ_ONLY_FACTS_SQL = "SELECT " + _FACTS + ",\npg_catalog.set_config('transaction_read_only', 'on', true)"
 SET_SQL = "SELECT pg_catalog.set_config('" + SETTING + "', %s, true)"
 INSERT_KEY_SQL = "INSERT INTO {keys} (key_id, inner_pad, outer_pad) VALUES (%s, %s, %s)"
+# CONTRACT-087 Key: whether this session's log could record the bound pads of a key insert.
+KEY_LOGGED_SQL = """SELECT (pg_catalog.current_setting('log_parameter_max_length')::pg_catalog.int4 <> 0
+  AND (pg_catalog.current_setting('log_statement') IN ('all', 'mod')
+   OR s.duration >= 0
+   OR (s.sampled >= 0 AND pg_catalog.current_setting('log_statement_sample_rate')::pg_catalog.float8 > 0)
+   OR pg_catalog.current_setting('log_transaction_sample_rate')::pg_catalog.float8 > 0))
+ OR pg_catalog.current_setting('log_parameter_max_length_on_error')::pg_catalog.int4 <> 0
+FROM (SELECT
+  (SELECT setting::pg_catalog.int4 FROM pg_catalog.pg_settings WHERE name = 'log_min_duration_statement') AS duration,
+  (SELECT setting::pg_catalog.int4 FROM pg_catalog.pg_settings WHERE name = 'log_min_duration_sample') AS sampled) s"""
 
 # SD-034 question 3: HMAC-SHA-256 from the built-in sha256 over the stored padded keys.
 _SIGNATURE_SQL = """pg_catalog.encode(pg_catalog.sha256(k.outer_pad OPERATOR(pg_catalog.||) pg_catalog.sha256(
@@ -243,3 +257,14 @@ def identity_relations(configuration: dict[str, object]) -> list[str]:
 def insert_key_sql(schema: str) -> str:
     """Parameterized key insert; send the pads as bound parameters, with statement logging off."""
     return INSERT_KEY_SQL.format(keys=_q(schema) + "." + KEYS)
+
+
+def write_identity_key(connection: Any, schema: str, key_id: str, key: bytes) -> None:
+    """Store one key, the first at installation included, as a role that may write the key table.
+
+    Refuses with `identity-key-logged`, before the pads leave the process, when this session's
+    settings could log bound parameters (CONTRACT-087 Key).
+    """
+    if connection.execute(KEY_LOGGED_SQL).fetchone()[0]:
+        raise CatalogError("identity-key-logged")
+    connection.execute(insert_key_sql(schema), (key_id, *key_pads(key)))

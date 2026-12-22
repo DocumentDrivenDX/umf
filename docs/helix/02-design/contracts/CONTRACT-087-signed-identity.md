@@ -112,9 +112,15 @@ as secret as the key. One or two keys are active.
 - `personRole`, `batchRole`, the checked host login and their reachable roles MUST
   have no access. They cannot be listed in `identityKeyReaders`.
 - Key material MUST NOT appear in a bundle, plan, witness, history, receipt,
-  diagnostic or log written by UMF. It is sent as a bound parameter. The operator
-  MUST disable PostgreSQL statement logging for the session that adds a key, or
-  treat the server log as secret, because PostgreSQL logs bound parameters.
+  diagnostic or log written by UMF. It is sent as a bound parameter. Because
+  PostgreSQL can log bound parameters, every key write, the first at installation
+  included, MUST first read the session's logging settings and refuse with
+  `identity-key-logged` if a statement, duration, sampled or error log line could
+  carry the parameters.
+- Any role that can read the key can sign as the batch identity and as any person.
+  On a managed service the service's own administrative role may keep that access
+  (on Lakebase, `databricks_superuser`); the operator then names it in
+  `identityKeyReaders` and accepts that its members can sign.
 - A key change inserts the new key, moves the signer, and then removes the old key.
   It changes no bundle or head. Removing a key refuses every value it signed.
 
