@@ -130,9 +130,6 @@ fn inspect_payload_profile(
     let mut numeric_limit_resources = Vec::new();
     let mut validator_profile = true;
 
-    // The resource count is known without constructing a second URI/tree
-    // collection. Charge it before either retaining resource identities or
-    // reserving any per-resource storage.
     ctx.charge_work(
         payload.resources.len().saturating_add(1),
         extension_path.clone(),
@@ -186,9 +183,6 @@ fn inspect_payload_profile(
                 );
             }
         }
-        // walk() covers the root. It must only be called once: rescanning it
-        // for every packaged resource made inspection work quadratic in the
-        // resource count and discarded each duplicate result.
         let positions = if resource_index == 0 {
             root_positions
                 .take()
@@ -349,12 +343,6 @@ fn inspect_payload_profile(
         return Ok(diagnostics);
     }
 
-    // The compiler certifies that references resolve, but resolution alone
-    // does not qualify the profile: an admitted reference must land on a
-    // walked schema position, resource identities must stay unique, and a
-    // reference cycle must descend into the instance so evaluation
-    // terminates. These are concrete limitations, so they also apply to the
-    // separately trusted edit path.
     let trees: Vec<(&Utf16, &NativeJsonTree)> = std::iter::once((&payload.base_uri, &payload.root))
         .chain(payload.resources.iter().map(|(uri, tree)| (uri, tree)))
         .collect();
@@ -372,9 +360,6 @@ fn inspect_payload_profile(
         return Ok(diagnostics);
     }
 
-    // The existing Rust schema compiler supplies a useful Draft 2020-12
-    // metaschema and local-reference check. It does not inherit Ajv's
-    // qualification, so known oracle limitations remain explicit above.
     match compile_payload(payload, ctx) {
         Ok(compiled) => {
             qualification_findings(&compiled, &walk, extension_path, ctx, &mut diagnostics)?;
@@ -406,29 +391,6 @@ fn inspect_payload_profile(
     Ok(diagnostics)
 }
 
-/// A recursively checked Draft 2020-12 grammar for which `CompiledSchema`
-/// validation has independent Ajv/native vector coverage. It admits boolean
-/// schemas and schema objects containing only `$schema` (the exact 2020-12
-/// URI), `$id` values that are either absolute URLs or one-component ASCII
-/// relative names, string `title` annotations, string `$ref` values,
-/// scalar `type` (`boolean`, `integer`, `number`, `object`, `string`,
-/// `array`, or `null`), `required` (unique safe member names), `properties`,
-/// `$defs`, `minimum`, `minLength`, object- or boolean-valued `items` and
-/// `additionalProperties`, and recursively walked `prefixItems`. Property
-/// names are nonempty valid Unicode except `__proto__`, which the pinned
-/// JavaScript oracle does not reliably assert. Numeric limits are
-/// independently checked against the JavaScript-safe token profile before
-/// compilation. Reference resolution is certified by the compile itself: an
-/// unresolvable reference produces a `JSON_SCHEMA_COMPILE` diagnostic instead
-/// of silently qualifying, so admitted references keep completeness honest.
-/// `qualification_findings` adds the shape checks the compile cannot see: a
-/// resolved `$ref` must land on a walked schema position (never on data such
-/// as `required` entries, where the target would still be applied as a schema),
-/// resource identities must stay unique, and reference cycles must descend into
-/// the instance rather than loop on one.
-/// Tuple-form `items` and every other keyword remain outside the complete
-/// profile. Every resource is checked independently; the general metaschema
-/// compiler is not a parity certificate.
 fn validator_profile_positions(positions: &[SchemaPosition]) -> bool {
     for position in positions {
         let NativeJsonNode::Object(members) = position.node.root() else {
@@ -455,12 +417,6 @@ fn validator_profile_positions(positions: &[SchemaPosition]) -> bool {
                     }
                 }
                 "$ref" => {
-                    // Resolution is certified by the compile below: an
-                    // unresolvable reference emits a JSON_SCHEMA_COMPILE
-                    // diagnostic and keeps the document explicitly incomplete
-                    // instead of silently qualified. `qualification_findings`
-                    // additionally requires the resolved target to be a walked
-                    // schema position and the reference graph to descend.
                     if !matches!(value, NativeJsonNode::String(text) if text.to_utf8().is_ok()) {
                         return false;
                     }
@@ -472,8 +428,6 @@ fn validator_profile_positions(positions: &[SchemaPosition]) -> bool {
                     }
                 }
                 "title" => {
-                    // Annotations carry no validation semantics; a non-string
-                    // value fails metaschema compilation anyway.
                     if !matches!(value, NativeJsonNode::String(_)) {
                         return false;
                     }
@@ -518,11 +472,6 @@ fn validator_profile_positions(positions: &[SchemaPosition]) -> bool {
                     ) {
                         return false;
                     }
-                    // Object and boolean values are enumerated by
-                    // `schema_positions` and checked against this same grammar
-                    // as every other schema; tuple-form arrays stay outside
-                    // this profile because the position loop rejects array
-                    // positions.
                 }
                 "additionalProperties" => {
                     if !matches!(
@@ -531,15 +480,11 @@ fn validator_profile_positions(positions: &[SchemaPosition]) -> bool {
                     ) {
                         return false;
                     }
-                    // Object values are enumerated by `schema_positions` and
-                    // checked against this same grammar as every other schema.
                 }
                 "prefixItems" => {
                     if !matches!(value, NativeJsonNode::Array(_)) {
                         return false;
                     }
-                    // `walk` has enumerated each entry as a schema position;
-                    // the profile loop validates every child recursively.
                 }
                 _ => return false,
             }
@@ -552,9 +497,6 @@ fn validator_profile_id(text: &Utf16) -> bool {
     let Ok(text) = text.to_utf8() else {
         return false;
     };
-    // Absolute identifiers are admitted exactly when the URL parser accepts
-    // them, matching `install_retrieval_id`; anything else must be a single
-    // relative component.
     if url::Url::parse(&text).is_ok() {
         return true;
     }
@@ -572,8 +514,6 @@ fn profile_uri_segment_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-')
 }
 
-/// A nested declaration depends on its enclosing schema scope. Only compare
-/// the identities of packaged roots here, where the retrieval base is known.
 fn inspect_root_identities(
     trees: &[(&Utf16, &NativeJsonTree)],
     extension_path: &Utf16,
@@ -629,7 +569,6 @@ fn inspect_root_identities(
 fn canonical_identity(value: &str) -> Option<String> {
     let value = value.strip_suffix('#').unwrap_or(value);
     let url = url::Url::parse(value).ok()?;
-    // Only use spellings for which URL parsing adds no aliasing assumptions.
     (url.fragment().is_none() && url.as_str() == value).then(|| value.to_owned())
 }
 
@@ -649,9 +588,6 @@ fn root_identity(base: &str, id: &str) -> Option<String> {
     None
 }
 
-/// Use the compiler's resolver, then identify its target by physical position
-/// in the compiled trees. Resource-relative display paths can refer to the
-/// same schema through different URIs or pointers.
 fn qualification_findings(
     compiled: &CompiledSchema,
     walk: &QualificationWalk,
@@ -700,16 +636,11 @@ fn qualification_findings(
         push(diagnostics, "JSON_SCHEMA_VALIDATOR_LIMIT", &path, message, Severity::Warning);
     }
 
-    // Same-instance containment edges join the graph so cycles that never
-    // descend into the instance are visible even without explicit references.
     for (resource, parent, child_pointer) in &walk.same_instance_edges {
         ctx.charge_work(1, Utf16::default())?;
         edges.push(((resource.clone(), parent.clone()), (resource.clone(), child_pointer.clone())));
     }
 
-    // Cycle detection: any back edge in the same-instance graph means evaluation
-    // loops on one instance instead of descending, which native validation
-    // reports as LIMIT and Ajv handles by overflowing its stack.
     let adjacency: HashMap<(usize, String), Vec<(usize, String)>> = {
         let mut map: HashMap<(usize, String), Vec<(usize, String)>> = HashMap::new();
         for (source, target) in &edges {
@@ -765,7 +696,6 @@ fn qualification_findings(
 
 #[derive(Default)]
 struct QualificationWalk {
-    /// Positions reachable as single-schema values (objects and booleans).
     schema_positions: Vec<(usize, String)>,
     refs: Vec<(usize, String)>,
     same_instance_edges: Vec<(usize, String, String)>,
@@ -880,8 +810,6 @@ fn handle_compile_error(
     extension_path: &Utf16,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Result<(), EngineError> {
-    // Check provenance before public codes: a trusted host may return an
-    // error whose code happens to resemble a schema diagnostic.
     if error.is_control_failure() || error.code == "LIMIT" {
         return Err(error);
     }
@@ -905,9 +833,6 @@ fn handle_compile_error(
     Ok(())
 }
 
-/// Preserve the predecessor's useful refusal detail for the exact unsafe
-/// integer category. Other unsafe decimal/overflow categories deliberately
-/// remain generalized until their host wording has independent replay proof.
 fn numeric_refusal_message(
     tree: &NativeJsonTree,
     uri: &Utf16,
@@ -984,9 +909,6 @@ fn compile_payload(payload: &JsonSchemaPayload, ctx: &mut Context<'_>) -> Result
         schemas.push((uri.clone(), value));
     }
 
-    // Check each resource's own metaschema in isolation first. The compiler
-    // preflights references in supplied resources, so an unrelated missing
-    // reference must not hide an invalid resource's metaschema diagnostic.
     let mut compiled_root = None;
     let mut metaschema_error = None;
     let mut compile_error = None;
@@ -1051,9 +973,6 @@ fn compile_payload(payload: &JsonSchemaPayload, ctx: &mut Context<'_>) -> Result
     Ok(compiled_root.expect("the root compiled successfully"))
 }
 
-/// Compose the pinned Ajv 8.20 error sequence for a scalar `type` value rejected
-/// by Draft 2020-12's simpleTypes enum. This does not claim general Ajv parity;
-/// all other compiler errors keep their native bounded diagnostic.
 fn invalid_type_ajv_detail(error: &EngineError, schema: &Value, uri: &Utf16) -> Option<String> {
     if error.path != Utf16::from("/type")
         || error.message != Utf16::from("must be equal to one of the allowed values")
@@ -1073,8 +992,6 @@ fn invalid_type_ajv_detail(error: &EngineError, schema: &Value, uri: &Utf16) -> 
     if !invalid_simple_type {
         return None;
     }
-    // Admit only this single semantic field plus the compiler's safe retrieval
-    // metadata. Other keywords may add ordered Ajv errors.
     let Value::Object(members) = schema else {
         return None;
     };
@@ -1091,10 +1008,6 @@ fn invalid_type_ajv_detail(error: &EngineError, schema: &Value, uri: &Utf16) -> 
     Some(format!("Resource {}: {}", display(uri), DETAILS))
 }
 
-/// Preserve Ajv's Draft 2020-12 metaschema envelope for a numeric validation
-/// keyword with a non-numeric value. The Rust compiler reports the exact
-/// instance pointer and type failure; this projects that failure into the
-/// same single-error Ajv diagnostic used by the public adapter.
 fn numeric_type_ajv_detail(error: &EngineError, uri: &Utf16) -> Option<String> {
     let instance_path = error.path.to_utf8().ok()?;
     let keyword = instance_path.rsplit('/').next()?;
@@ -1133,9 +1046,6 @@ fn get_value<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
         .map(|(_, value)| value)
 }
 
-/// Give the compiler the retrieval URI as a base when the native document has
-/// no `$id`, and resolve a relative `$id` against that retrieval URI. This is
-/// a private compiler view; the retained native tree is never rewritten.
 fn install_retrieval_id(
     value: &mut Value,
     retrieval: &Utf16,
@@ -1273,10 +1183,6 @@ fn number_token_is_unsafe(token: &str, value: f64) -> bool {
     if !value.is_finite() || !decimal_tokens_equal(token, &crate::ecma_number_to_string(value)) {
         return true;
     }
-    // Preserve predecessor guards: JavaScript cannot retain negative zero as
-    // a JSON Schema numeric token, and integers beyond MAX_SAFE_INTEGER can
-    // silently alter boundary keywords even when the rounded value prints
-    // identically.
     if value == 0.0 && token.starts_with('-') {
         return true;
     }
@@ -1298,8 +1204,6 @@ fn number_token_is_unsafe(token: &str, value: f64) -> bool {
     })
 }
 
-/// Compare JSON decimal values exactly without converting their coefficients
-/// to floating point. Numeric syntax is already checked by NativeJsonTree.
 fn decimal_tokens_equal(left: &str, right: &str) -> bool {
     canonical_decimal(left)
         .zip(canonical_decimal(right))

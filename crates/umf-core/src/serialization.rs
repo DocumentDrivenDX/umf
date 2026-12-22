@@ -37,7 +37,6 @@ pub fn stringify_compact_metered(
     Ok(Utf16::from(out))
 }
 
-/// Admit the compact JSON text size without serializing the value.
 pub(crate) fn check_compact_json_text_limit(
     value: &Value,
     ctx: &mut Context<'_>,
@@ -53,8 +52,6 @@ fn subtract_json_units(remaining: &mut usize, units: usize) -> Result<(), Engine
     Ok(())
 }
 
-// Plain JSON and the JSON-compatible YAML profile have no lossless
-// representation for non-finite binary64 values. Tagged wire carries those bits.
 pub(crate) fn document_number_token(value: f64) -> Result<String, EngineError> {
     if !value.is_finite() {
         return Err(fail("NUMBER", "Non-finite number requires tagged encoding"));
@@ -62,7 +59,6 @@ pub(crate) fn document_number_token(value: f64) -> Result<String, EngineError> {
     Ok(finite_number_token(value))
 }
 
-/// Preserve binary64 identity in canonical comparisons and digest preimages.
 pub(crate) fn canonical_number_token(value: f64) -> String {
     if value.is_nan() {
         format!("NaN:{:016x}", value.to_bits())
@@ -79,8 +75,6 @@ fn finite_number_token(value: f64) -> String {
     }
     let shortest = crate::ecma_number_to_string(value);
     if value.abs() >= 9_007_199_254_740_992.0 {
-        // Every binary64 in this range is integral. Shortest-roundtrip
-        // formatting can spell a different mathematical integer.
         let exact = format!("{value:.0}");
         if decimal_canonical(&shortest) != decimal_canonical(&exact) {
             return exact;
@@ -125,7 +119,6 @@ fn measure_string(
     ctx: &mut Context<'_>,
 ) -> Result<(), EngineError> {
     let u = value.units();
-    // Every original code unit contributes at least one unit, plus the quotes.
     subtract_json_units(remaining, u.len() + 2)?;
     let mut i = 0;
     while i < u.len() {
@@ -159,7 +152,6 @@ pub fn read_json_value(
     read_json_value_inner(source, format, ctx, false)
 }
 
-/// Private owned CoreJSON handoff. No public format/profile selector exists.
 pub(crate) fn read_construction_json_owned(source:&[u16],ctx:&mut Context<'_>)->Result<Value,EngineError> {
     read_construction_json_owned_inner(source,ctx,#[cfg(test)] None)
 }
@@ -167,7 +159,6 @@ pub(crate) fn read_construction_json_owned(source:&[u16],ctx:&mut Context<'_>)->
 fn read_construction_json_owned_with_events(source:&[u16],ctx:&mut Context<'_>,observer:&mut dyn FnMut(&'static str))->Result<Value,EngineError> {
     read_construction_json_owned_inner(source,ctx,Some(observer))
 }
-/// Constructible only by the completed private parser, never by an Arc/hash.
 #[derive(Debug)]
 pub(crate) struct CompletedOwnedJson {
     value:std::sync::Arc<Value>,
@@ -215,8 +206,6 @@ fn read_construction_json_owned_full(source:&[u16],ctx:&mut Context<'_>,#[cfg(te
     #[cfg(test)]
     { parser.construction_observer=observer.map(|o|{let o:&mut dyn FnMut(&'static str)=o;o}); }
     let value=parser.parse()?;
-    // Full grammar, numeric/duplicates and trailing-input checks must succeed
-    // before completed metadata or a public owning receipt can be returned.
     parser.ctx.charge_work(1,Utf16::default())?;
     parser.construction_event("owned-handoff");
     let final_count=parser.values;
@@ -250,7 +239,6 @@ pub fn read_typescript_json_value(
 /// Continue ordinary JSON reading after the host's live `JSON.parse` preflight
 /// has succeeded. The caller performs that host operation in source order;
 /// Rust then composes through YAML and supplies duplicate-key positioning.
-/// Broader flow-syntax diagnostic parity remains open.
 pub fn read_typescript_json_value_after_json_preflight(
     source: &[u16],
     ctx: &mut Context<'_>,
@@ -294,9 +282,6 @@ fn read_json_value_inner(
     let value = match format {
         Format::Yaml => parse_yaml_utf16(source, ctx, typescript_json_order)?,
         Format::Json => {
-            // The TypeScript predecessor runs JSON.parse before YAML's unique-key
-            // admission. Preflight syntax without acting on the duplicate result,
-            // then let the bounded UMF parser report duplicate keys.
             if typescript_json_order {
                 preflight_native_json(source, ctx).map_err(|error| {
                     if matches!(error.code.as_str(), "SYNTAX" | "DUPLICATE_KEY") {
@@ -329,10 +314,6 @@ fn read_json_value_inner(
     crate::copy_json(&value, ctx)
 }
 
-/// Parse native JSON while retaining exact number tokens and arbitrary UTF-16
-/// code units. A syntax-only pass establishes predecessor JSON.parse precedence;
-/// a second pass rejects duplicate decoded keys; bounded tree admission runs
-/// only after both whole-source checks have completed.
 pub(crate) fn read_native_json_tree(
     source: &[u16],
     ctx: &mut Context<'_>,
@@ -348,9 +329,6 @@ pub(crate) fn read_native_json_tree(
         return Err(fail("LIMIT", "Native JSON exceeds text limit"));
     }
     ctx.charge_text(source.len(), Utf16::default())?;
-    // Precharge the complete syntax scan. The grammar walk below also charges
-    // token and structural work as it proceeds, allowing host controls to stop
-    // long scans before any caller-visible result is produced.
     ctx.charge_work(source.len(), Utf16::default())?;
     let duplicate = preflight_native_json(source, ctx).map_err(native_json_parse_error)?;
     if let Some(offset) = duplicate {
@@ -367,9 +345,6 @@ pub(crate) fn read_native_json_tree(
     crate::native_json::finish_parsed_tree(raw, ctx)
 }
 
-/// Parse the bounded YAML 1.2 core scalar profile into an exact native tree.
-/// This operation intentionally does not inherit `read_json_value`'s
-/// floating-point number admission rules.
 pub(crate) fn read_native_yaml_tree(
     source: &[u16],
     ctx: &mut Context<'_>,
@@ -411,8 +386,6 @@ enum NativeYamlPreflightFrame {
     },
 }
 
-/// Match the predecessor's document-level `uniqueKeys` diagnostics before
-/// value admission can reject an earlier alias, tag, or non-string key.
 fn preflight_native_yaml_duplicates(
     events: &[LocatedEvent],
     source: &[u16],
@@ -641,8 +614,6 @@ fn native_yaml_timestamp(raw: &str) -> bool {
 fn native_yaml_integer_profile(raw: &str, yaml_11: bool) -> Option<String> {
     if yaml_11 && raw.contains('_') {
         let digits = raw.strip_prefix('+').or_else(|| raw.strip_prefix('-')).unwrap_or(raw);
-        // YAML 1.1 decimal separators; quoted scalars and YAML 1.2 stay strings.
-        // Leave other unsupported numeric spellings uninterpreted, never round.
         if digits.as_bytes().first().is_some_and(|b| matches!(b, b'1'..=b'9'))
             && digits.bytes().all(|b| b.is_ascii_digit() || b == b'_') {
             return native_yaml_integer(&raw.replace('_', ""));
@@ -692,8 +663,6 @@ fn native_yaml_float(raw: &str) -> bool {
 fn native_yaml_float_profile(raw: &str, yaml_11: bool) -> bool {
     if yaml_11 && raw.contains('_') {
         let digits = raw.strip_prefix('+').or_else(|| raw.strip_prefix('-')).unwrap_or(raw);
-        // YAML 1.1 decimal separators; quoted scalars and YAML 1.2 stay strings.
-        // Leave other unsupported numeric spellings uninterpreted, never round.
         if digits.as_bytes().first().is_some_and(|b| matches!(b, b'1'..=b'9'))
             && digits.bytes().all(|b| b.is_ascii_digit() || b == b'_' || b == b'.' || b == b'e' || b == b'E') {
             return native_yaml_float(&raw.replace('_', ""));
@@ -793,9 +762,6 @@ enum NativeAction {
     ObjectSeparator,
 }
 
-/// Validate the complete JSON source without using the Rust call stack. A
-/// duplicate is remembered while syntax scanning continues, preserving
-/// syntax-before-duplicate-before-structural-limit precedence.
 fn preflight_native_json(
     source: &[u16],
     ctx: &mut Context<'_>,
@@ -2070,8 +2036,6 @@ pub fn write_json_value(
     if count.units > ctx.limits().max_text_units {
         return Err(fail("LIMIT", "Serialized text limit exceeded"));
     }
-    // Charge the exact public output before allocating its UTF-8 backing
-    // buffer. Capacity is exact in bytes, so the render pass cannot grow it.
     ctx.charge_text(count.units, Utf16::default())?;
     let mut out = String::with_capacity(count.bytes);
     match format {
@@ -2300,10 +2264,6 @@ fn write_json_pretty<S: OutputSink>(
                 out.push_str("{}")
             } else {
                 out.push_str("{\n");
-                // Charge the index buffer before allocation for both formats.
-                // YAML additionally sorts by Python's Unicode-code-point order;
-                // a conservative comparison bound accounts for long shared
-                // prefixes before the comparator can scan them.
                 let mut sort_work = items.len() as u64;
                 if format == Format::Yaml {
                     let mut total_key_units = 0u64;
@@ -2346,7 +2306,6 @@ fn write_yaml_string<S: OutputSink>(
     out: &mut S,
     ctx: &mut Context<'_>,
 ) -> Result<(), EngineError> {
-    // JSON quoted strings are valid YAML 1.2 double-quoted scalars.
     out.push_char('"');
     let units = value.units();
     let mut i = 0;
@@ -2478,9 +2437,6 @@ fn write_typescript_yaml_string<S: OutputSink>(
         && (text.contains('\n') || root_document_marker)
         && text.chars().all(|ch| ch == '\n' || !ch.is_control())
     {
-        // The TypeScript YAML package chooses literal block scalars for safe
-        // multiline strings. Keep the body unallocated and write it directly
-        // to the bounded sink.
         let trailing_breaks = text.chars().rev().take_while(|ch| *ch == '\n').count();
         let body_end = text.len() - trailing_breaks;
         let explicit_indent = text.split('\n').find(|line| !line.is_empty()).is_some_and(|line| line.starts_with(' '));
@@ -2711,8 +2667,6 @@ fn yaml_source_diagnostic(
     headline: &str,
     ctx: &mut Context<'_>,
 ) -> Result<EngineError, EngineError> {
-    // Account for the source-location scan before doing it. Excerpt storage
-    // below is capped at the formatter's 80-unit line limit plus one context line.
     ctx.charge_work(source.len(), Utf16::default())?;
     let mut line = 1usize;
     let mut line_start = 0usize;
@@ -2862,16 +2816,12 @@ fn yaml_events_with_profile(
     if let Err(error) = parse_result {
         if typescript_profile && profile == ScanProfile::Yaml12 {
             if let Some(source) = diagnostic_source {
-                // The vendored scanner's marker index counts Unicode scalar
-                // positions even though its Display text labels them bytes.
                 let char_offset = error.marker().index().min(text.chars().count());
                 let offset = source_offsets
                     .and_then(|offsets| offsets.get(char_offset))
                     .copied()
                     .unwrap_or(char_offset)
                     .min(source.len());
-                // `yaml` reports an unresolved alias as a node-admission
-                // failure, even though the Rust scanner calls it syntax.
                 if native_yaml_diagnostics && error.info().starts_with("while parsing node, found unknown anchor") {
                     return Err(fail("NATIVE_YAML_NODE", "Aliases and non-JSON YAML nodes are unsupported"));
                 }
@@ -2901,9 +2851,6 @@ fn yaml_events_with_profile(
                     }
                     diagnostic.message = Utf16::new(message);
                 }
-                // Keep already observed duplicate keys when a later scanner
-                // error aborts event production; the predecessor aggregates
-                // both diagnostics in source order.
                 if native_yaml_diagnostics {
                     match preflight_native_yaml_duplicates(&events.0, source, ctx) {
                         Err(duplicate) if duplicate.code == "SYNTAX" => {
@@ -2914,8 +2861,6 @@ fn yaml_events_with_profile(
                         }
                         _ => {}
                     }
-                    // Match the native-tree predecessor's more specific
-                    // wording for this scanner paraphrase.
                     diagnostic.message = replace_utf16_text(
                         diagnostic.message,
                         "Flow sequence must end with a ]",
@@ -3008,8 +2953,6 @@ fn typescript_yaml_parser_diagnostic(
             if stack.last().is_some_and(|(opening, _)| *opening == expected) {
                 stack.pop();
             } else {
-                // A mismatched closer ends this lexical walk. Later closers
-                // cannot repair the collection that the parser already rejected.
                 mismatched_closer = Some((at, unit));
                 break;
             }
@@ -3128,14 +3071,9 @@ fn prepare_yaml_events(
     native_yaml_diagnostics: bool,
     allow_yaml_11: bool,
 ) -> Result<(Vec<LocatedEvent>, (char, char)), EngineError> {
-    // YAML permits one stream BOM; keeping it out of both private views
-    // leaves their spans aligned with the corresponding original source slice.
     let original_source = source;
     let source_base = usize::from(source.starts_with(&[0xfeff]));
     let source = source.strip_prefix(&[0xfeff]).unwrap_or(source);
-    // Budget both private source views and the original-source offset map
-    // before allocating them. The final adapter can expand an isolated unit
-    // to a seven-character token.
     let private_work = source
         .len()
         .checked_mul(9)
@@ -3381,7 +3319,6 @@ fn is_double_quoted_index_metered(
     ranges: &[(usize, usize)],
     ctx: &mut Context<'_>,
 ) -> Result<bool, EngineError> {
-    // Charge the maximum partition-point comparisons before the binary search.
     let comparisons = (usize::BITS - ranges.len().max(1).leading_zeros()) as usize + 1;
     ctx.charge_work(comparisons, Utf16::default())?;
     let at = ranges.partition_point(|(_, end)| *end <= index);
@@ -3511,7 +3448,6 @@ fn decode_private_utf16(text: &mut Utf16, prefix: (char, char)) -> Result<(), En
     Ok(())
 }
 fn reject_yaml_11_directive(text: &str, profile: ScanProfile, allow_yaml_11: bool) -> Result<(), EngineError> {
-    // YAML directive separation is space or tab, and an initial BOM is legal.
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut start = 0usize;
     while start <= text.len() {
@@ -3531,7 +3467,6 @@ fn reject_yaml_11_directive(text: &str, profile: ScanProfile, allow_yaml_11: boo
         let line = &text[start..end];
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with('#') {
-            // Continue below to advance across this physical scanner line.
         } else if line.starts_with("---") {
             break;
         } else if let Some(directive) = line.strip_prefix('%') {
@@ -3546,10 +3481,6 @@ fn reject_yaml_11_directive(text: &str, profile: ScanProfile, allow_yaml_11: boo
                     _ => return Err(fail("YAML_DIRECTIVE", "Unsupported YAML version")),
                 },
                 Some("TAG") => {}
-                // The selected scanner profile has already validated and
-                // consumed unknown directives using its reserved-directive
-                // grammar. They are intentionally ignored here, as ruamel
-                // does; this preflight owns only the version policy.
                 _ if profile == ScanProfile::PythonRuamel12 => {}
                 _ => {
                     return Err(fail(
@@ -3963,8 +3894,6 @@ fn parse_python_yaml(
             "Source contains a character forbidden by the Python YAML reader",
         ));
     }
-    // ruamel's Python reader rejects raw surrogate source code points. Escaped
-    // surrogates are handled by the collision-free private-token adapter below.
     if source
         .codepoints()
         .iter()
@@ -4003,8 +3932,6 @@ fn resolve_python_scalar(
         return Ok(PythonConsumerValue::String(PyText::from_utf8(raw)));
     }
     ctx.charge_work(raw.encode_utf16().count(), Utf16::default())?;
-    // ruamel's YAML 1.2 resolver gives these two plain spellings semantic
-    // tags which this value profile deliberately cannot represent.
     if raw == "<<" || raw == "=" {
         return Err(fail("YAML_TAG", "Unsupported implicit YAML scalar tag"));
     }
@@ -4085,10 +4012,6 @@ enum PythonYamlNumber {
     },
 }
 fn yaml_python_number(raw: &str) -> Option<PythonYamlNumber> {
-    // Match ruamel.yaml's YAML 1.2 implicit resolver, including its first
-    // character dispatch. The tag resolver runs before conversion: some
-    // lexically tagged integers (notably binary and 0x_) then fail in the
-    // predecessor's decimal/hex/octal conversion step.
     let first = raw.chars().next()?;
     if !matches!(first, '-' | '+' | '.' | '0'..='9') {
         return None;
@@ -4169,8 +4092,6 @@ fn yaml_python_float_resolves(raw: &str) -> bool {
                     .all(|byte| byte.is_ascii_digit() || byte == b'_'));
         let fraction_ok = digits_underscores(fraction);
         if whole_ok && fraction_ok && (!whole.is_empty() || !fraction.is_empty()) {
-            // The leading-dot alternative in ruamel's resolver requires an
-            // explicit exponent sign; the whole-number alternative does not.
             return exponent.is_none()
                 || !whole.is_empty()
                 || exponent.is_some_and(|value| exponent_signed_digits(value, true));
@@ -4238,7 +4159,6 @@ fn python_yaml_timestamp_resolves(raw: &str) -> bool {
         return false;
     }
     if index == bytes.len() {
-        // The date-only arm in ruamel's resolver requires fixed-width month/day.
         return bytes.get(5).is_some_and(u8::is_ascii_digit)
             && bytes.get(6).is_some_and(u8::is_ascii_digit)
             && bytes.get(8).is_some_and(u8::is_ascii_digit)
@@ -4364,8 +4284,6 @@ fn check_python_duplicate_keys(
             let mut seen: std::collections::BTreeSet<&[u32]> = std::collections::BTreeSet::new();
             for (key, item) in members {
                 let points = key.codepoints();
-                // A balanced B-tree compares against logarithmically many keys.
-                // Each comparison may inspect the full shared key prefix.
                 ctx.charge_work_u64(
                     (points.len() as u64).saturating_mul(btree_search_comparisons(seen.len())),
                     Utf16::default(),
@@ -4386,8 +4304,6 @@ fn decode_private_pytext(
     ctx: &mut Context<'_>,
 ) -> Result<PyText, EngineError> {
     let points = text.codepoints();
-    // The decoded result cannot be longer than the private text. Meter the
-    // full scan and reserve before allocating the replacement buffer.
     ctx.charge_work(points.len(), Utf16::default())?;
     let mut out = Vec::with_capacity(points.len());
     let mut i = 0;
@@ -4528,7 +4444,6 @@ fn resolve_scalar(
         YamlNumber::Decimal => value.parse::<f64>().ok(),
         YamlNumber::Radix { digits, radix } => {
             ctx.charge_work(digits.len(), Utf16::default())?;
-            // More than 1024 significant bits cannot fit in binary64.
             let digits = digits.trim_start_matches('0');
             let magnitude = if digits.is_empty() {
                 BigInt::from(0u8)
@@ -4583,9 +4498,6 @@ enum YamlNumber {
     Radix { digits: String, radix: u32 },
 }
 fn yaml_number_token(raw: &str) -> Option<YamlNumber> {
-    // Match the predecessor yaml package's core-schema profile: radix
-    // integers are unsigned hexadecimal/octal only; signed radix, binary and
-    // underscore forms remain strings.
     for (prefix, radix) in [("0x", 16), ("0o", 8)] {
         if let Some(digits) = raw.strip_prefix(prefix) {
             if !digits.is_empty()
@@ -4718,9 +4630,6 @@ fn write_json(value: &Value, out: &mut String) -> Result<(), EngineError> {
     Ok(())
 }
 fn btree_search_comparisons(prior_entries: usize) -> u64 {
-    // std::collections::BTreeSet linearly scans each node (up to 11 keys for
-    // B=6), then descends logarithmically. This bounds per-insert key
-    // comparisons without assuming one comparison per tree level.
     let entries = prior_entries as u64;
     let log_bound = log2_work_levels(prior_entries as u64).saturating_add(1);
     entries.min(11u64.saturating_mul(log_bound))
@@ -5954,7 +5863,7 @@ mod construction_array_index_admission_tests {
         ctx.with_codegen_construction(|ctx|read_construction_json_owned_with_events(&source,ctx,&mut event)).unwrap();
         drop(ctx);
         let target=format_call.get().expect("actual formatter must be reached");
-        assert_eq!(charges.borrow()[target-1],5); // one digit + two stores
+        assert_eq!(charges.borrow()[target-1],5);
         let calls=Cell::new(0usize);
         let formats=Cell::new(0usize);
         let mut meter=|_| {calls.set(calls.get()+1);if calls.get()==target {
