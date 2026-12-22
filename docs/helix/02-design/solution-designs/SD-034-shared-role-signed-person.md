@@ -364,6 +364,6 @@ Lakebase project, which the owner allowed on 2026-12-21.
 | Does the per-person model stay? | **Answered by the owner on 2026-12-21: yes, as a supported profile, and it stays the default** |
 | Should the host sign in-app roles, or should the database map groups to them? | **Answered by the owner on 2026-12-22: the host signs them.** The database maps no group to a role. A changed mapping then needs no migration. The host is already trusted to sign the groups |
 | How long is a value valid? | **Answered by the owner on 2026-12-22: 60 seconds by default, never above 300.** An operator cannot raise the limit. The transaction binding does the main work. The limit matters for long transactions |
-| Must batch work use a separate login? | **Recommend it, do not require it.** The signature already stops stray SQL from reading through the batch role; a separate login also keeps that role off the people's connection |
+| Must batch work use a separate login? | **Answered by the owner on 2026-12-22: support it, do not require it.** The signature already stops stray SQL from reading through the batch role; a separate login also keeps that role off the people's connection |
 | Should a retry work after the person's groups changed? | **No, keep today's refusal.** It is safe, because nothing runs twice. Look again if it is a nuisance in use |
 | Conversion: rewrite old names, or let the host keep signing them? | **Falls away.** The owner chose on 2026-12-21 to install again instead of converting |
