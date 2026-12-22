@@ -1,13 +1,18 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Saved results on the `umf.signed-identity/0.1` profile belong to a signed kind and subject (CONTRACT-087)."""
+import hashlib
+import hmac
+import json
 from types import SimpleNamespace
 
 import pytest
 from umf_access.lifecycle.catalog import CatalogError
 from umf_access.lifecycle.outcome_schema import _outcome_steps
 from umf_access.unified import SessionError, table_writes
+from umf_access.unified.operation_values import canonical
 from umf_access.unified.outcome_values import (
     outcome_from_record,
+    outcome_invocation,
     outcome_record,
     outcome_slot,
 )
@@ -91,3 +96,16 @@ def test_a_write_on_the_shared_role_keeps_its_result_under_the_signed_subject():
     with pytest.raises(StopIteration):
         steps.send(None)
     assert probe.owners == [_owner(ALICE), _owner(ALICE)]
+
+
+def test_every_digest_of_a_subjects_receipt_is_labelled_with_its_version():
+    value = {"inputs": {"status": "open"}}
+    raw = canonical(value).encode()
+    assert outcome_invocation(SECRET, value, _owner(ALICE)) == hmac.new(
+        SECRET, b"umf.table-outcome/0.2\0invocation\0" + raw, hashlib.sha256).hexdigest()
+    assert outcome_invocation(SECRET, value, 73) == hmac.new(
+        SECRET, b"umf.table-outcome/0.1\0invocation\0" + raw, hashlib.sha256).hexdigest()
+    slot = outcome_slot(ALICE, _owner(ALICE), SCOPE, "create", "client-key")
+    payload = json.loads(outcome_record(SECRET, _owner(ALICE), slot, METADATA, [1], {"rows": []})["payload"])
+    assert payload["responseDigest"] == hmac.new(
+        SECRET, b"umf.table-outcome/0.2\0response\0" + canonical({"rows": []}).encode(), hashlib.sha256).hexdigest()

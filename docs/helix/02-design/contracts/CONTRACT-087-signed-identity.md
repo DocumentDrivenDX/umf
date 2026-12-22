@@ -282,7 +282,8 @@ and INSERT only.
 
 The slot digest binds the outcome version `umf.table-outcome/0.2`, schema, module,
 kind, subject, operation and caller key. The native role is not part of it. The
-receipt signature, its key derivation and the slot lock use `umf.table-outcome/0.2`,
+receipt signature, its key derivation, the invocation and response digests and the
+slot lock use `umf.table-outcome/0.2`,
 kind and subject in place of the role number, so a receipt saved for one subject does
 not authenticate for another.
 All other outcome rules of CONTRACT-079 apply, including refusal when a found receipt

@@ -32,9 +32,9 @@ def _hmac_sha256(secret, message):
     return rust_outcome_values.hmac_sha256(secret, message)
 
 
-def outcome_invocation(secret, value):
+def outcome_invocation(secret, value, owner):
     """Keep historical input fingerprints opaque to native receipt readers."""
-    message=b'umf.table-outcome/0.1\0invocation\0'+canonical(value).encode('utf-8')
+    message=_version(owner).encode()+b'\0invocation\0'+canonical(value).encode('utf-8')
     return _hmac_sha256(secret, message).hex()
 
 
@@ -74,7 +74,7 @@ def _signature(secret, owner, key_digest, row):
 
 def outcome_record(secret, owner, key_digest, metadata, effects, response):
     payload={'version':_version(owner),**metadata,'effects':[{'integerToken':str(n)} for n in effects],
-             'responseDigest':_hmac_sha256(secret,b'umf.table-outcome/0.1\0response\0'+canonical(response).encode('utf-8')).hex()}
+             'responseDigest':_hmac_sha256(secret,_version(owner).encode()+b'\0response\0'+canonical(response).encode('utf-8')).hex()}
     row={'invocationDigest':metadata['invocationDigest'],'scopeDigest':metadata['scopeDigest'],
          'payload':canonical(payload)}
     if len(row['payload'].encode('utf-8'))>131072:
