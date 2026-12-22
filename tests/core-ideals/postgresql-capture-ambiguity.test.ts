@@ -119,7 +119,7 @@ test('Cardinality classification refuses a duplicated relation observation contr
  const doc=importPostgresqlCatalogCapture(nativeSource,{id:'ambiguity-cardinality'});
  for(const element of doc.modules.find((m:any)=>m.id==='postgresql.columns')!.elements)element.kind='field';
  const column=getPostgresqlColumnMetadata(doc)[0]!.path;
- const request={column,nativeSource,supplement:JSON.stringify(cardinalityFixture.supplement),mode:'strict' as const,profile:'stored-value'};
+ const request={column,nativeSource,supplement:JSON.stringify(cardinalityFixture.supplement),mode:'strict' as const,profile:'stored-value' as const};
  let thrown:any;
  try{classifyPostgresqlCardinality(doc,request)}catch(e){thrown=e}
  expect(thrown).toBeDefined();
