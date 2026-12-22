@@ -21,13 +21,13 @@ from test_signed_identity_install_native import (  # noqa: F401 -- `host_login` 
     host_login,
 )
 from test_tolerated_functions_native import admin, cli_database, world  # noqa: F401 -- fixtures
-from umf_access.lifecycle.identity_functions import remove_identity_key, write_identity_key
+from umf_access.lifecycle.identity_functions import FACTS_SQL, SET_SQL, remove_identity_key, write_identity_key
 from umf_access.unified import SessionPolicy
 from umf_access.unified.session_async import AsyncSession
 from umf_access.unified.session_policy import SessionError
 from umf_access.unified.session_sync import SyncSession
 from umf_access.unified.shared_session import SharedRolePolicy
-from umf_access.unified.signed_identity import IdentitySigner, IdentityStatement
+from umf_access.unified.signed_identity import IdentitySigner, IdentityStatement, TransactionFacts
 
 ALICE = IdentityStatement("person", "u:1001", roles=("reviewer",), groups=("g:team",))
 BOB = IdentityStatement("person", "u:1002")
@@ -108,6 +108,47 @@ def test_a_lease_runs_only_on_the_named_login(admin, shared):  # noqa: F811
         sql.Identifier(shared.cfg["batchRole"])))
     with pytest.raises(SessionError), _session(shared, batch_login="sid_jobs").open(JOB):
         pytest.fail("a batch lease opened on the host login while a batch login is named")
+
+
+class _CountingSigner(IdentitySigner):
+    signed: list[str]
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        object.__setattr__(self, "signed", [])
+
+    def sign(self, statement, *, schema, facts):
+        self.signed.append(statement.subject)
+        return super().sign(statement, schema=schema, facts=facts)
+
+
+def test_nothing_is_signed_for_a_connection_on_another_login(shared):
+    signer = _CountingSigner("k1", KEY)
+    with pytest.raises(SessionError), _session(shared, host_login="sid_elsewhere", signer=signer).open(ALICE):
+        pytest.fail("a lease opened on a login the policy does not name")
+    assert signer.signed == []
+
+
+def test_a_policy_naming_a_login_the_installation_does_not_name_gets_no_access(admin, shared):  # noqa: F811
+    admin.execute("CREATE ROLE sid_other LOGIN")
+    admin.execute(sql.SQL("GRANT {} TO sid_other WITH SET TRUE, INHERIT FALSE").format(
+        sql.Identifier(shared.cfg["personRole"])))
+    _seed(_session(shared), shared)
+
+    @contextlib.contextmanager
+    def other(_identity):
+        with psycopg.connect(_dsn(shared, "sid_other"), autocommit=True) as db:
+            yield db
+
+    session = SyncSession(other, _policy(shared, host_login="sid_other"))
+    with pytest.raises(SessionError, match="signed identity refused"), session.open(ALICE):
+        pytest.fail("a lease opened on a login the installation does not name")
+    with psycopg.connect(_dsn(shared, "sid_other"), autocommit=True) as db, db.transaction():
+        db.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(shared.cfg["personRole"])))
+        facts = db.execute(FACTS_SQL).fetchone()
+        value = IdentitySigner("k1", KEY).sign(ALICE, schema=shared.cfg["schema"], facts=TransactionFacts(*facts))
+        db.execute(SET_SQL, (value,))
+        assert _ids(db, shared) == []
 
 
 def _left_over(db):

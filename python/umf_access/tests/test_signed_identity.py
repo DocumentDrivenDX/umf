@@ -120,7 +120,7 @@ def test_value_size_is_bounded():
 
 
 def test_functions_are_parallel_restricted_definer_with_a_fixed_search_path():
-    statements = identity_statements("app schema", person_role="app_person", batch_role="app_batch")
+    statements = identity_statements("app schema", person_role="app_person", batch_role="app_batch", host_login="app_host")
     functions = [s for s in statements if s.startswith("CREATE FUNCTION")]
     assert len(functions) == 8
     assert all("STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp" in f
@@ -137,7 +137,7 @@ def test_no_transaction_members_renders_no_transaction_check(monkeypatch):
 
     monkeypatch.setattr(identity_functions, "TRANSACTION_MEMBERS", ())
     monkeypatch.setattr(identity_functions, "MEMBERS", ("kind", "subject", "roles", "groups", "schema", "expires"))
-    check = next(s for s in identity_functions.identity_statements("app", person_role="p", batch_role="b")
+    check = next(s for s in identity_functions.identity_statements("app", person_role="p", batch_role="b", host_login="h")
                  if "umf_identity_check(" in s and s.startswith("CREATE FUNCTION"))
     assert "IF false THEN\n  cause := 'wrong-transaction'" in check
     assert "pg_backend_pid" not in check and "'started'" not in check
@@ -146,4 +146,4 @@ def test_no_transaction_members_renders_no_transaction_check(monkeypatch):
 
 def test_identifier_that_would_end_a_function_body_is_refused():
     with pytest.raises(ValueError, match=r"\$umf\$"):
-        identity_statements("app$umf$x", person_role="p", batch_role="b")
+        identity_statements("app$umf$x", person_role="p", batch_role="b", host_login="h")

@@ -48,7 +48,9 @@ class SharedRolePolicy:
     """One person role and one batch role for everybody, the host's logins and signer; no list of people.
 
     `host_login` and `batch_login` are the installation's `identityHostLogin` and
-    `identityBatchLogin`; a lease refuses on a connection whose session user is any other login.
+    `identityBatchLogin`. A lease compares the session user with them before it signs; the
+    installed functions refuse a value used on any login other than the installed ones, so a
+    policy naming other logins gets no access.
     """
 
     person_role: str
@@ -123,7 +125,7 @@ def _start_sql(read_only: bool) -> str:
     from ..lifecycle.identity_functions import FACTS_COLUMNS
 
     only = ",pg_catalog.set_config('transaction_read_only','on',true)" if read_only else ""
-    return "SELECT " + _SET + only + "," + FACTS_COLUMNS
+    return "SELECT " + _SET + only + ",SESSION_USER::pg_catalog.text," + FACTS_COLUMNS
 
 
 def _check_sql(schema: str) -> str:
@@ -176,6 +178,8 @@ def start(policy: SharedRolePolicy, identity: IdentityStatement, *, owned: bool,
             raise SessionError("caller transaction must already be read-only")
         previous = (*row[:len(SETTING_NAMES)], row[len(SETTING_NAMES)] or "")
     row = yield _start_sql(set_read_only), _setting_values(settings)
+    if row[-4] != policy.login(identity):
+        raise SessionError("effective role differs or bypasses native row security")
     facts = TransactionFacts(*row[-3:])
     if not owned:
         identities.claim(connection_key, facts, members)

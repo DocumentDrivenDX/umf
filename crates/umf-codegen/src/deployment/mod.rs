@@ -1191,7 +1191,19 @@ fn build_deployment_bundle(
     let mut steps = Vec::<Value>::new();
     if shared_identity(configuration) {
         refuse_current_principal(payload, &path, ctx)?;
-        for statement in identity::statements(&schema, &person, &batch) {
+        let login = |key: &str| {
+            string_member(configuration, key)
+                .map(|value| value.to_utf8())
+                .transpose()
+                .map_err(|_| {
+                    Refusal::unsupported(format!("/configuration/{key}"), "Invalid identifier Unicode")
+                })
+        };
+        let host = login("identityHostLogin")?.unwrap_or_default();
+        let batch_login = login("identityBatchLogin")?;
+        for statement in
+            identity::statements(&schema, &person, &batch, &host, batch_login.as_deref())
+        {
             add_step(&mut steps, "identity", &path, &statement, ctx)?;
         }
     }

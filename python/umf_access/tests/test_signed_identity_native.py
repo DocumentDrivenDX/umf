@@ -80,7 +80,7 @@ def cluster():
                 sql.Identifier(SCHEMA), sql.Identifier(PERSON), sql.Identifier(BATCH)))
             with admin.transaction():
                 admin.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(OWNER)))
-                for statement in identity_statements(SCHEMA, person_role=PERSON, batch_role=BATCH):
+                for statement in identity_statements(SCHEMA, person_role=PERSON, batch_role=BATCH, host_login=LOGIN):
                     admin.execute(statement)
                 keys = {"k1": KEY, "k2": OTHER_KEY}
                 keys.update({c["keyId"]: bytes.fromhex(c["keyHex"]) for c in VECTORS["cases"]})
@@ -307,6 +307,14 @@ def test_expired_value_is_refused(login):
         time.sleep(max(0.0, started + 2.1 - time.time()))
         rules, session = _answers(login, PERSON, value)
     assert rules == NO_ACCESS and session[1] == "umf identity refused: expired"
+
+
+def test_value_used_on_a_login_the_installation_does_not_name_is_refused(cluster):
+    admin = cluster["admin"]
+    with admin.transaction():
+        value = _sign(admin)
+        rules, session = _answers(admin, PERSON, value)
+    assert rules == NO_ACCESS and session[1] == "umf identity refused: wrong-login"
 
 
 def test_value_from_another_connection_is_refused(cluster, login):

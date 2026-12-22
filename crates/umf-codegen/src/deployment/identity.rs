@@ -74,8 +74,28 @@ pub(super) fn usable_schema(schema: &str) -> bool {
 }
 
 /// The key table and the verifying functions, run as the owner role before any table.
-pub(super) fn statements(schema: &str, person_role: &str, batch_role: &str) -> Vec<String> {
+/// The login each kind of value must be used on: the batch login for batch values when the
+/// installation names one, otherwise the host's login.
+fn login_check(host_login: &str, batch_login: Option<&str>) -> String {
+    match batch_login {
+        Some(batch) => format!(
+            "SESSION_USER::pg_catalog.text IS DISTINCT FROM (CASE j->>'kind' WHEN 'batch' THEN {} ELSE {} END)",
+            literal(batch),
+            literal(host_login)
+        ),
+        None => format!("SESSION_USER::pg_catalog.text IS DISTINCT FROM {}", literal(host_login)),
+    }
+}
+
+pub(super) fn statements(
+    schema: &str,
+    person_role: &str,
+    batch_role: &str,
+    host_login: &str,
+    batch_login: Option<&str>,
+) -> Vec<String> {
     let s = quote(schema);
+    let login = login_check(host_login, batch_login);
     let mut sorted = MEMBERS.to_vec();
     sorted.sort_unstable();
     let members = format!(
@@ -186,6 +206,7 @@ BEGIN
   cause := 'expired'; RETURN;
  END IF;
  IF j->>'kind' IS DISTINCT FROM expected THEN cause := 'wrong-kind'; RETURN; END IF;
+ IF {login} THEN cause := 'wrong-login'; RETURN; END IF;
  body := j;
 END
 $umf$"
