@@ -15,9 +15,10 @@ Earlier detail is in git history and on the GitHub Releases page.
   missing or bad value, and the session check raises SQLSTATE 28000. A value is accepted only on the installed
   `identityHostLogin`, or on `identityBatchLogin` for batch work when one is named.
   - Installation refuses a host or batch login that holds more than its SET-only role or reaches a role with
-    superuser, bypassrls, createrole or replication (`identity-login-invalid`). It also refuses a key readable by
-    any role not named in `identityKeyReaders` (with or without INHERIT), and a key write while statement logging
-    could record it (`identity-key-logged`). Generation ingress (G11) and `memberOf`, `memberOfRole` and
+    superuser, bypassrls, createrole or replication (`identity-login-invalid`). It also refuses a key that another role
+    can read, with or without INHERIT. The owner role and its members, superusers, predefined `pg_` roles and the
+    roles named in `identityKeyReaders` with their members are accepted; each of them can sign as anyone. A key
+    write is refused while statement logging could record it (`identity-key-logged`). Generation ingress (G11) and `memberOf`, `memberOfRole` and
     `currentPrincipal` rules are refused with the profile.
   - `SharedRolePolicy` leases sign per transaction in both session adapters. They check the login before signing,
     keep one identity per caller transaction and restore a caller's settings.
