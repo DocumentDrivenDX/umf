@@ -29,21 +29,26 @@ ORDER BY 1"""
 _CONSTRAINTS = """SELECT co.contype, pg_catalog.pg_get_constraintdef(co.oid)
 FROM pg_catalog.pg_constraint co WHERE co.conrelid=%s::pg_catalog.regclass ORDER BY 1, 2"""
 
-# Every role that may read or change the key and is not allowed to (CONTRACT-087, Key).
+# Every role that may read or change the key and is not allowed to (CONTRACT-087, Key): a role
+# that is not a superuser, a predefined role, a member of the owner role or a member of a named
+# reader, and that reaches by membership, with or without INHERIT, a role with access. SET ROLE
+# needs membership only, so inherited privileges alone would miss a NOINHERIT member.
 _EXPOSED = """SELECT r.rolname::pg_catalog.text FROM pg_catalog.pg_roles r
 WHERE NOT r.rolsuper AND r.rolname !~ '^pg_'
  AND NOT pg_catalog.pg_has_role(r.oid, (SELECT o.oid FROM pg_catalog.pg_roles o WHERE o.rolname=%s), 'MEMBER')
- AND r.rolname::pg_catalog.text <> ALL(%s::pg_catalog.text[])
- AND (pg_catalog.has_table_privilege(r.oid, %s::pg_catalog.regclass,
-       'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
-  OR pg_catalog.has_any_column_privilege(r.oid, %s::pg_catalog.regclass, 'SELECT,INSERT,UPDATE,REFERENCES'))
+ AND NOT EXISTS(SELECT FROM pg_catalog.pg_roles n WHERE n.rolname::pg_catalog.text = ANY(%s::pg_catalog.text[])
+  AND pg_catalog.pg_has_role(r.oid, n.oid, 'MEMBER'))
+ AND EXISTS(SELECT FROM pg_catalog.pg_roles x WHERE pg_catalog.pg_has_role(r.oid, x.oid, 'MEMBER')
+  AND (pg_catalog.has_table_privilege(x.oid, %s::pg_catalog.regclass,
+        'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+   OR pg_catalog.has_any_column_privilege(x.oid, %s::pg_catalog.regclass, 'SELECT,INSERT,UPDATE,REFERENCES')))
 ORDER BY 1"""
 
-# One named login (CONTRACT-087, Native roles): whether it may log in without platform-wide
-# attributes, the configured roles it holds with exactly SET (no INHERIT, no ADMIN), whether it
+# One named login (CONTRACT-087, Native roles): whether it may log in and neither it nor any role it
+# reaches has platform-wide attributes, the configured roles it holds with exactly SET (no INHERIT, no ADMIN), whether it
 # reaches a configured role any other way, whether it reaches a key reader, and whether any
 # role it reaches can read or change the key.
-_LOGIN = """WITH l AS (SELECT oid, rolcanlogin AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolreplication) AS plain
+_LOGIN = """WITH l AS (SELECT oid, rolcanlogin AS plain
   FROM pg_catalog.pg_roles WHERE rolname=%s),
  reach AS (SELECT r.oid, r.rolname::pg_catalog.text AS name FROM pg_catalog.pg_roles r, l
   WHERE pg_catalog.pg_has_role(l.oid, r.oid, 'MEMBER')),
@@ -51,7 +56,8 @@ _LOGIN = """WITH l AS (SELECT oid, rolcanlogin AND NOT (rolsuper OR rolbypassrls
   m.set_option AND NOT m.inherit_option AND NOT m.admin_option AS set_only
   FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles g ON g.oid=m.roleid
   WHERE m.member IN (SELECT oid FROM reach) AND g.rolname::pg_catalog.text = ANY(%s::pg_catalog.text[]))
-SELECT l.plain,
+SELECT l.plain AND NOT EXISTS(SELECT FROM reach x JOIN pg_catalog.pg_roles g ON g.oid=x.oid
+  WHERE g.rolsuper OR g.rolbypassrls OR g.rolcreaterole OR g.rolreplication),
  ARRAY(SELECT DISTINCT h.name FROM held h WHERE h.member=l.oid AND h.set_only ORDER BY 1),
  EXISTS(SELECT FROM held h WHERE h.member<>l.oid OR NOT h.set_only OR h.name <> ALL(%s::pg_catalog.text[])),
  EXISTS(SELECT FROM reach x WHERE x.name = ANY(%s::pg_catalog.text[])),

@@ -256,6 +256,9 @@ _CHANGES = {
         _grant(admin, cfg["personRole"], login + "_via"),
         _grant(admin, login + "_via", login)),
     "reaches a key reader": lambda admin, cfg, login: _grant(admin, EXTRA, login),
+    "can switch to a role that bypasses row security": lambda admin, cfg, login: (
+        admin.execute(sql.SQL("CREATE ROLE {} NOLOGIN BYPASSRLS").format(sql.Identifier(login + "_bypass"))),
+        _grant(admin, login + "_bypass", login)),
 }
 
 
@@ -270,7 +273,37 @@ def test_a_host_login_with_more_or_other_rights_is_refused(admin, world, cli_dat
         assert shared.inspect() == "identity-login-invalid"
 
 
-def test_a_host_login_that_can_read_the_key_is_refused(admin, world, cli_database):  # noqa: F811
+@pytest.mark.parametrize("path", ["a NOINHERIT role holding pg_read_all_data",
+                                  "a grant of pg_write_all_data without INHERIT"])
+def test_a_role_that_can_switch_to_a_reader_of_the_key_is_exposed(admin, world, cli_database, host_login, path):  # noqa: F811
+    name = "sid_switch_" + uuid.uuid4().hex[:8]
+    with psycopg.connect(cli_database, autocommit=True) as db:
+        shared = _install(db, world)
+        try:
+            if path.startswith("a NOINHERIT"):
+                admin.execute(sql.SQL("CREATE ROLE {} NOINHERIT").format(sql.Identifier(name)))
+                _grant(admin, "pg_read_all_data", name, "SET TRUE")
+            else:
+                admin.execute(sql.SQL("CREATE ROLE {}").format(sql.Identifier(name)))
+                _grant(admin, "pg_write_all_data", name)
+            assert db.execute("SELECT has_table_privilege(%s, %s::regclass, 'SELECT,UPDATE')",
+                              (name, f'"{shared.cfg["schema"]}".umf_identity_keys')).fetchone() == (False,)
+            assert shared.inspect() == "identity-key-exposed"
+        finally:
+            admin.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(name)))
+
+
+def test_members_of_a_named_reader_are_accepted_with_it(admin, world, cli_database, host_login):  # noqa: F811
+    name = "sid_member_" + uuid.uuid4().hex[:8]
+    with psycopg.connect(cli_database, autocommit=True) as db:
+        shared = _install(db, world, identityKeyReaders=[EXTRA])
+        shared.as_owner(sql.SQL("GRANT SELECT ON {} TO {}").format(shared.keys(), sql.Identifier(EXTRA)))
+        admin.execute(sql.SQL("CREATE ROLE {}").format(sql.Identifier(name)))
+        _grant(admin, EXTRA, name, "INHERIT TRUE")
+        assert shared.inspect()["generation"] == 1
+
+
+def test_a_host_login_that_can_read_the_key_is_refused(admin, world, cli_database, host_login):  # noqa: F811
     login = _login(admin, world["configuration"], ("personRole", "batchRole"))
     with psycopg.connect(cli_database, autocommit=True) as db:
         shared = _install(db, world, identityHostLogin=login)

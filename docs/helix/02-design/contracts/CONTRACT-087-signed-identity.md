@@ -66,8 +66,8 @@ Batch work MAY use a separate login that holds only `batchRole` on the same term
 is supported and not required (SD-034 question 8, answered by the owner). With
 `identityBatchLogin` named, the host's login holds only `personRole`.
 
-Each named login MUST be able to log in without superuser, row-security bypass,
-role creation or replication; MUST hold exactly its roles, each directly with SET
+Each named login MUST be able to log in, and neither it nor any role it reaches by
+membership may have superuser, row-security bypass, role creation or replication; MUST hold exactly its roles, each directly with SET
 only; MUST reach no configured role any other way; MUST reach no key reader; and no
 role it reaches may read or change the key. Otherwise installation and inspection
 refuse with `identity-login-invalid`.
@@ -117,8 +117,10 @@ as secret as the key. One or two keys are active.
 - The owner role owns the table. After creating it, the installer MUST revoke every
   grant to any other role, and then prove who can read or change it.
 - The proof covers direct, inherited, column and predefined-role access for every
-  native role that is not a superuser. Access by any role other than the owner role,
-  its members, the predefined roles themselves and `identityKeyReaders` MUST refuse
+  native role that is not a superuser, and counts every role it can reach by
+  membership, with or without INHERIT, because SET ROLE needs membership only.
+  Access by any role other than the owner role, its members, the predefined roles
+  themselves, and the roles in `identityKeyReaders` and their members MUST refuse
   with `identity-key-exposed`. `toleratedGrantees` does not apply to this table.
 - `personRole`, `batchRole`, the checked host login and their reachable roles MUST
   have no access. They cannot be listed in `identityKeyReaders`.
