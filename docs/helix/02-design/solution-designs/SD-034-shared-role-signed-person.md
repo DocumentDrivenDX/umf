@@ -155,6 +155,29 @@ a big table takes hundreds of times longer. The functions must also be marked
 `PARALLEL RESTRICTED`; the default marking stops PostgreSQL from using several
 workers for any query on the table. A test must check the plan and count the calls.
 
+Measured on 2026-12-22 with slice 2, on local PostgreSQL 18 over a Unix socket (an
+18-core laptop), with the model of the native tests: 200,000 rows, 200 for each of
+1,000 people, no index on the owner column, eight clients running for 15 seconds
+each. The shared profile was compared with a per-person installation of the same
+model; its clients logged in as the person, so they sent no role switch, which a
+host sharing one login would add.
+
+| Work in one transaction | Shared profile | Per-person |
+| --- | --- | --- |
+| Count the person's rows (a full scan) | 968 a second; median 8.3 ms, 95th percentile 8.9 ms | 774 a second; median 9.9 ms, 95th percentile 14.7 ms |
+| Read one row by key | 4,083 a second; median 1.9 ms, 95th percentile 2.7 ms | 8,527 a second; median 0.9 ms, 95th percentile 1.4 ms |
+| Only switch role, read the transaction's facts and state the value | 4,949 a second; median 1.6 ms | Not needed |
+
+Verifying adds nothing measurable to a scan: each rule runs its two functions once
+per query, as `InitPlan`s, and with parallel costs lowered the plan runs in parallel
+workers. The shared count was even faster here because, with default settings, the
+per-person planner chose a parallel plan, which loses under eight busy clients, and
+the shared planner did not. The cost is in the three statements the host sends
+before the first query of each transaction: about 1 ms a transaction here, or half
+the throughput of a one-row read. Slice 3 should send the role switch and the facts in
+one statement, as `READ_ONLY_FACTS_SQL` already folds read-only mode into the facts,
+so that one extra round trip is left besides stating the value.
+
 ## 4. The key
 
 | Question | Answer |
