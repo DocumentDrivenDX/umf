@@ -474,7 +474,7 @@ jobs:
   python-tolerated-native:
     needs: python-native
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -508,6 +508,39 @@ jobs:
         run: |
           initdb --version | grep -F ' 18.'
           python -m pytest -q -p no:cacheprovider --noconftest -n 4 python/umf_access/tests/test_tolerated_*_native.py
+
+  python-signed-identity-native:
+    needs: python-native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-native
+          path: ${{ runner.temp }}/python-native
+      - name: PostgreSQL 18 server binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          echo 'create_main_cluster = false' | sudo tee -a /etc/postgresql-common/createcluster.conf
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-18 postgresql-plperl-18
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+      - name: Install the Python packages from source
+        env:
+          UMF_NATIVE_PREBUILT_DIR: ${{ runner.temp }}/python-native
+        run: |
+          chmod +x "$UMF_NATIVE_PREBUILT_DIR/umf"
+          python -m pip install --upgrade pip
+          python -m pip install pytest pytest-xdist 'psycopg[binary]'
+          python -m pip install ./python ./python/umf_codegen ./python/umf_access
+      # --noconftest: conftest.py leaves these files out of the python job, which has no server binaries.
       - name: Signed identity functions on PostgreSQL 18 (proposed CONTRACT-087)
         run: |
           initdb --version | grep -F ' 18.'

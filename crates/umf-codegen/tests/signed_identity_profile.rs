@@ -131,7 +131,7 @@ fn the_profile_installs_the_functions_first_and_every_rule_verifies() {
         panic!("steps")
     };
     let identity = steps(bundle, "identity");
-    assert_eq!(identity.len(), 21);
+    assert_eq!(identity.len(), 23);
     assert!(identity[0].starts_with("CREATE TABLE \"note_inventory\".umf_identity_keys"));
     for step in &all[..identity.len()] {
         assert_eq!(member(step, "kind"), Some(&Value::string_utf8("identity")));
