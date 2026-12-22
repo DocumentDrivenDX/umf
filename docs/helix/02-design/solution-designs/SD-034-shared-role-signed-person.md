@@ -282,7 +282,9 @@ Until then the profile is described as proposed, with no support claim.
   person, the database believes it.
 - Code in the host process that can read the key can sign as anyone. A signing
   service outside the process hides the key, but such code could still ask it to
-  sign.
+  sign. The owner decided on 2026-12-21 that the host process holds the key, loaded
+  from its secret store at start; a separate signing service can come later without
+  changing rows.
 - PostgreSQL's own logs show the shared role, not the person. The person is in row
   columns and saved results.
 - A person's access no longer ends by disabling a database account. It ends when the
@@ -334,7 +336,11 @@ The Cloudflare D1 target has no database roles and does not change.
 ## 11. Slices
 
 The first four make one release. Before that, the profile cannot be selected. That
-release verifies batch rules too, so no release has unverified batch rules.
+release verifies batch rules too, so no release has unverified batch rules. The owner
+decided on 2026-12-21 that it is one pre-release, made only after slice 4 is merged and
+reviewed and the owner has seen the review's result. Slice 6 (Weft) waits until an
+application needs group rules. Slice 7 starts with an early check by hand on a scratch
+Lakebase project, which the owner allowed on 2026-12-21.
 
 | Slice | Delivers | Tests that prove it |
 | --- | --- | --- |
@@ -351,7 +357,7 @@ release verifies batch rules too, so no release has unverified batch rules.
 
 | Question | Recommendation |
 | --- | --- |
-| Tie the value to its transaction, or accept reuse until a short expiry? | **Tie it**, by connection, start time and virtual transaction id. It stops reuse and a value left on a connection. It costs nothing on ordinary reads, and one small statement on writes and snapshot reads |
+| Tie the value to its transaction, or accept reuse until a short expiry? | **Answered by the owner on 2026-12-21: tie it.** A value works only in the one transaction it was made for, by connection, start time and virtual transaction id |
 | Should a rule raise an error for a bad identity, or treat it as no access? | **No access.** An error only when a matching row exists would let SQL without an identity search other people's data. UMF calls still get the error, from the session check |
 | Built-in `sha256`, or an extension? | **Built-in.** It needs no extension. An extension that checks public-key signatures would be better in one way: the database would hold no secret. Add it as a second format if a service needs it |
 | May a managed service restrict the functions, or let its own roles read the key? | **Possibly; nobody has checked one.** Run slice 7 before any promise about a service. Refuse an unexpected reader unless the operator names it |
