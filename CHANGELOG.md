@@ -6,6 +6,27 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+## [0.10.23] - 2026-12-22
+
+- Proposed `umf.signed-identity/0.1` profile (ADR-008, SD-034, CONTRACT-087): many people through one native
+  person role. The host signs each transaction's identity (kind, subject, in-app roles, groups) with HMAC-SHA-256
+  under a key the installation holds, bound to that backend, transaction start and virtual transaction id, for at
+  most 300 seconds (60 by default). Functions in the install schema verify the value. Row rules show no rows for a
+  missing or bad value, and the session check raises SQLSTATE 28000. A value is accepted only on the installed
+  `identityHostLogin`, or on `identityBatchLogin` for batch work when one is named.
+  - Installation refuses a host or batch login that holds more than its SET-only role or reaches a role with
+    superuser, bypassrls, createrole or replication (`identity-login-invalid`). It also refuses a key that another role
+    can read, with or without INHERIT. The owner role and its members, superusers, predefined `pg_` roles and the
+    roles named in `identityKeyReaders` with their members are accepted; each of them can sign as anyone. A key
+    write is refused while statement logging could record it (`identity-key-logged`). Generation ingress (G11) and `memberOf`, `memberOfRole` and
+    `currentPrincipal` rules are refused with the profile.
+  - `SharedRolePolicy` leases sign per transaction in both session adapters. They check the login before signing,
+    keep one identity per caller transaction and restore a caller's settings.
+  - Saved write results belong to the signed kind and subject (`umf.table-outcome/0.2`), and UMF operations are
+    admitted on the shared roles.
+  - Not yet covered: the generated bindings accept only the per-person identity, and no UMF operation runs end to
+    end on the shared roles in UMF CI, which has no Weft. Installations without `identityProfile` are unchanged.
+
 - Generated PostgreSQL `numeric` columns use unconstrained `numeric`, with a CHECK that the stored
   value equals its `numeric(p,s)` cast. Inserts that would round at the declared scale are refused
   (CONTRACT-081). Catalog `typeMod` for those columns is `-1`. `information_schema` reports null
