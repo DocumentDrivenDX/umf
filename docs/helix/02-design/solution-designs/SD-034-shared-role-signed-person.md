@@ -358,7 +358,7 @@ Lakebase project, which the owner allowed on 2026-12-21.
 | Question | Recommendation |
 | --- | --- |
 | Tie the value to its transaction, or accept reuse until a short expiry? | **Answered by the owner on 2026-12-21: tie it.** A value works only in the one transaction it was made for, by connection, start time and virtual transaction id |
-| Should a rule raise an error for a bad identity, or treat it as no access? | **No access.** An error only when a matching row exists would let SQL without an identity search other people's data. UMF calls still get the error, from the session check |
+| Should a rule raise an error for a bad identity, or treat it as no access? | **Answered by the owner on 2026-12-22: no access.** A rule shows nothing for a missing or bad value and raises no error. An error only when a matching row exists would let SQL without an identity search other people's data. UMF calls still get the error, from the session check |
 | Built-in `sha256`, or an extension? | **Built-in.** It needs no extension. An extension that checks public-key signatures would be better in one way: the database would hold no secret. Add it as a second format if a service needs it |
 | May a managed service restrict the functions, or let its own roles read the key? | **Possibly; nobody has checked one.** Run slice 7 before any promise about a service. Refuse an unexpected reader unless the operator names it |
 | Does the per-person model stay? | **Answered by the owner on 2026-12-21: yes, as a supported profile, and it stays the default** |
