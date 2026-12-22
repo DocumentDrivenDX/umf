@@ -115,7 +115,7 @@ class _TableWriter(_TableReader):
         yield from probe.outcome_steps('lock',principal,slot)
         stored=yield from probe.outcome_steps('read',principal,slot)
         scope_digest=digest({k:v for k,v in scope.items() if k!='inputsDigest'})
-        invocation=outcome_invocation(self._secret,[scope,program['declarationDigest'],program['callKind']])
+        invocation=outcome_invocation(self._secret,[scope,program['declarationDigest'],program['callKind']],principal)
         metadata={k:scope[k] for k in ('module','operation','sourceDigest','configurationDigest','bundleDigest','headDigest')}
         metadata.update(invocationDigest=invocation,scopeDigest=scope_digest)
         if stored is not None:

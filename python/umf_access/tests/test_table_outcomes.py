@@ -22,15 +22,15 @@ from umf_access.unified.table_writes import SyncTableWriter
 class TableOutcomes(unittest.TestCase):
     def test_historical_input_fingerprint_requires_the_host_secret(self):
         value={'inputs':{'status':{'string':'private-low-entropy-value'}}}
-        self.assertEqual(outcome_invocation(b'x'*32,value),outcome_invocation(b'x'*32,value))
-        self.assertNotEqual(outcome_invocation(b'x'*32,value),outcome_invocation(b'z'*32,value))
+        self.assertEqual(outcome_invocation(b'x'*32,value,73),outcome_invocation(b'x'*32,value,73))
+        self.assertNotEqual(outcome_invocation(b'x'*32,value,73),outcome_invocation(b'z'*32,value,73))
 
     def test_default_rust_path_matches_domain_separated_hmac_vectors(self):
         value={'inputs':{'雪':'non-BMP 🐈'}}
         raw=json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
         expected=hmac.new(self.secret,b'umf.table-outcome/0.1\0invocation\0'+raw,hashlib.sha256).hexdigest()
-        self.assertEqual(outcome_invocation(self.secret,value),expected)
-        self.assertEqual(outcome_invocation(bytearray(self.secret),value),expected)
+        self.assertEqual(outcome_invocation(self.secret,value,73),expected)
+        self.assertEqual(outcome_invocation(bytearray(self.secret),value,73),expected)
 
         row=outcome_record(self.secret,self.principal,self.slot,self.metadata,[1],{'ok':True})
         payload=json.loads(row['payload'])
@@ -63,7 +63,7 @@ class TableOutcomes(unittest.TestCase):
         with patch.object(crypto,'hmac_sha256',hmac_call), \
              patch.object(crypto,'slot_sha256',slot_call), \
              patch.object(crypto,'signature_matches',compare_call):
-            outcome_invocation(self.secret,{'v':1})
+            outcome_invocation(self.secret,{'v':1},73)
             outcome_slot(actor,42,{'schema':'plugin','module':'demo'},'create','key')
             stored=self.record()
             self.verify(stored)
@@ -73,17 +73,17 @@ class TableOutcomes(unittest.TestCase):
 
     def test_invalid_hmac_key_and_bad_value_keep_predecessor_order(self):
         with self.assertRaisesRegex(TypeError,"key: expected bytes or bytearray"):
-            outcome_invocation(memoryview(b'x'*32),{'v':1})
+            outcome_invocation(memoryview(b'x'*32),{'v':1},73)
         with self.assertRaisesRegex(SessionError,'invalid operation JSON'):
-            outcome_invocation(object(),"\ud800")
+            outcome_invocation(object(),"\ud800",73)
 
     def test_secret_carriers_and_signature_length_gate_keep_predecessor_rules(self):
         class BytesSubclass(bytes):
             pass
 
         value={'v':'🐈'}
-        expected=outcome_invocation(self.secret,value)
-        self.assertEqual(outcome_invocation(BytesSubclass(self.secret),value),expected)
+        expected=outcome_invocation(self.secret,value,73)
+        self.assertEqual(outcome_invocation(BytesSubclass(self.secret),value,73),expected)
         for length in (0,31):
             with self.subTest(length=length),self.assertRaisesRegex(ValueError,'at least256 bits'):
                 outcome_values._signature(b'x'*length,self.principal,self.slot,{
@@ -114,7 +114,7 @@ class TableOutcomes(unittest.TestCase):
         for secret in (BytesSubclass(self.secret), BytearraySubclass(self.secret)):
             with self.subTest(carrier=type(secret).__name__):
                 expected=hmac.new(secret,message,hashlib.sha256).hexdigest()
-                self.assertEqual(outcome_invocation(secret,value),expected)
+                self.assertEqual(outcome_invocation(secret,value,73),expected)
     secret=b'x'*32
     principal=42
     slot='a'*64
@@ -189,7 +189,7 @@ class TableOutcomes(unittest.TestCase):
             stored_metadata={k:stored_scope[k] for k in
                              ('module','operation','sourceDigest','configurationDigest','bundleDigest','headDigest')}
             stored_metadata.update(
-                invocationDigest=outcome_invocation(secret,[stored_scope,program['declarationDigest'],program['callKind']]),
+                invocationDigest=outcome_invocation(secret,[stored_scope,program['declarationDigest'],program['callKind']],principal),
                 scopeDigest=digest({k:v for k,v in stored_scope.items() if k!='inputsDigest'}),
             )
             record=outcome_record(secret,principal,slot,stored_metadata,[1],{'items':[{'id':'row'}]})
