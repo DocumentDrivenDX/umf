@@ -69,7 +69,7 @@ async function facetsRefusal(mutate:(capture:any)=>void,message:string){
  mutate(capture);
  const nativeSource=JSON.stringify(capture);
  const doc=importPostgresqlCatalogCapture(nativeSource,{id:'ambiguity-facets'});
- for(const element of doc.modules.find((m:any)=>m.id==='postgresql.columns').elements)element.kind='field';
+ for(const element of doc.modules.find((m:any)=>m.id==='postgresql.columns')!.elements)element.kind='field';
  const free=capture.snapshot.relations.find((r:any)=>!(r.constraints??[]).some((c:any)=>c.kind==='c')&&r.columns?.length);
  const column=`/snapshot/relations/${capture.snapshot.relations.indexOf(free)}/columns/0`;
  let thrown:any;
@@ -117,9 +117,9 @@ test('Cardinality classification refuses a duplicated relation observation contr
  capture.snapshot.relations.push(ghost);
  const nativeSource=JSON.stringify(capture);
  const doc=importPostgresqlCatalogCapture(nativeSource,{id:'ambiguity-cardinality'});
- for(const element of doc.modules.find((m:any)=>m.id==='postgresql.columns').elements)element.kind='field';
- const column=getPostgresqlColumnMetadata(doc)[0].path;
- const request={column,nativeSource,supplement:JSON.stringify(cardinalityFixture.supplement),mode:'strict',profile:'stored-value'};
+ for(const element of doc.modules.find((m:any)=>m.id==='postgresql.columns')!.elements)element.kind='field';
+ const column=getPostgresqlColumnMetadata(doc)[0]!.path;
+ const request={column,nativeSource,supplement:JSON.stringify(cardinalityFixture.supplement),mode:'strict' as const,profile:'stored-value'};
  let thrown:any;
  try{classifyPostgresqlCardinality(doc,request)}catch(e){thrown=e}
  expect(thrown).toBeDefined();
