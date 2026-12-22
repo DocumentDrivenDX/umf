@@ -59,7 +59,9 @@ the combination is qualified.
 
 The host's login has SET-only membership, without INHERIT or ADMIN, in the native
 roles it uses. It MUST NOT reach the owner role. Installation checks take that login
-by name and verify this; they take no list of people.
+by name and verify this; they take no list of people. Batch work MAY use a separate
+login that holds only `batchRole` on the same terms; it is supported and not required
+(SD-034 question 8, answered by the owner). The checks then take both logins by name.
 
 The effective role of a person is `personRole` itself. CONTRACT-081 refuses that with
 `person-identity-required`; this profile admits it, for `personRole` only, because the
