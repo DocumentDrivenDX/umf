@@ -697,7 +697,7 @@ fn validate_stored_literal(
             }
         }
     }
-    if kind == "timestamptz" {
+    if kind == "timestamptz" || kind == "timestamp" {
         if let (Some(value), Some(precision)) = (string_member(literal, "timestamp"), number_member(native, "precision")) {
             if let Some(value) = value.to_utf8().ok().and_then(|v| crate::deployment::native_instant(&v).ok()) {
                 let fractional = value.split_once('.').map(|(_, f)| f.trim_end_matches('Z')).unwrap_or("");
@@ -5500,7 +5500,7 @@ fn object(values: Vec<(&str, Value)>) -> Value {
 mod inspection_guard_tests {
     use super::{
         core_diag, inspect_expression, inspect_query_operation, inspect_unknown, object,
-        DiagnosticBuffer,
+        validate_stored_literal, DiagnosticBuffer,
     };
     use umf_core::{Context, Diagnostic, EngineError, Severity, Utf16, Value};
 
@@ -5713,6 +5713,47 @@ mod inspection_guard_tests {
         assert!(diagnostics
             .iter()
             .any(|diagnostic| diagnostic.code == Utf16::from("TABLES_COMPLEXITY")));
+    }
+
+    #[test]
+    fn stored_native_timestamp_literals_refuse_rounding_at_declared_precision() {
+        let mut ctx = Context::ordinary();
+        let policy = generated_policy(&mut ctx);
+        let document = object(vec![]);
+        let field = object(vec![
+            ("id", string("instant")),
+            ("kind", string("field")),
+            ("scalarType", string("timestamp")),
+            ("cardinality", string("one")),
+            ("nullability", string("required")),
+            ("extensions", object(vec![])),
+        ]);
+        let native = object(vec![
+            ("kind", string("timestamp")),
+            ("precision", Value::Number(3.0)),
+        ]);
+        for (text, refused) in [
+            ("2026-01-01T00:00:00.123Z", false),
+            ("2026-01-01T00:00:00.1234Z", true),
+        ] {
+            let literal = object(vec![("timestamp", string(text))]);
+            let mut out = Vec::new();
+            validate_stored_literal(
+                &document,
+                &field,
+                &literal,
+                &native,
+                &Utf16::from("/columns/2/default/value"),
+                &policy,
+                &mut ctx,
+                &mut out,
+            )
+            .unwrap();
+            let capacity = out
+                .iter()
+                .any(|diagnostic| diagnostic.code == Utf16::from("TABLES_NATIVE_CAPACITY"));
+            assert_eq!(capacity, refused, "{text}");
+        }
     }
 
     #[test]
