@@ -32,7 +32,7 @@ SETTING = "umf.identity"
 # base other than `started` (the host's clock), and the verifier's lifetime ceiling relies
 # on `started`, so it would be dropped.
 TRANSACTION_MEMBERS = ("pid", "started", "vxid")
-# SD-034 question 7 (recommended: 60 seconds, at most 300).
+# SD-034 question 7 (answered by the owner: 60 seconds by default, never above 300).
 DEFAULT_LIFETIME_SECONDS = 60
 MAX_LIFETIME_SECONDS = 300
 

@@ -15,7 +15,8 @@ const SETTING: &str = "umf.identity";
 /// is bound to. The verifier renders one check per member; empty renders none.
 const TRANSACTION_MEMBERS: &[&str] = &["pid", "started", "vxid"];
 
-/// SD-034 question 7: the longest lifetime a signer may give, in seconds.
+/// SD-034 question 7 (answered by the owner: 60 seconds by default, never above 300, which an
+/// operator cannot raise): the longest lifetime the verifier accepts, in seconds.
 const MAX_LIFETIME_SECONDS: u32 = 300;
 
 const MAX_VALUE_BYTES: u32 = 65536;
