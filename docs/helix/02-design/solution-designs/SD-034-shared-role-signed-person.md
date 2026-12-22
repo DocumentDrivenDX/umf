@@ -174,9 +174,9 @@ workers. The shared count was even faster here because, with default settings, t
 per-person planner chose a parallel plan, which loses under eight busy clients, and
 the shared planner did not. The cost is in the three statements the host sends
 before the first query of each transaction: about 1 ms a transaction here, or half
-the throughput of a one-row read. Slice 3 should send the role switch and the facts in
-one statement, as `READ_ONLY_FACTS_SQL` already folds read-only mode into the facts,
-so that one extra round trip is left besides stating the value.
+the throughput of a one-row read. Slice 3 sends the role switch, the session settings
+and the facts in one statement, so that one extra round trip is left besides stating
+the value and the check.
 
 ## 4. The key
 

@@ -50,6 +50,7 @@ NEEDS_LOCAL_POSTGRES_OR_BUN = [
     "test_tolerated_change_native.py",
     "test_signed_identity_native.py",
     "test_signed_identity_install_native.py",
+    "test_signed_identity_session_native.py",
 ]
 
 collect_ignore = NEEDS_GENERATED_CLIENT_OR_WEFT + NEEDS_LOCAL_POSTGRES_OR_BUN

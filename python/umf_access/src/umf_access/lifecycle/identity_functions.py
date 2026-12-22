@@ -269,3 +269,8 @@ def write_identity_key(connection: Any, schema: str, key_id: str, key: bytes) ->
     if connection.execute(KEY_LOGGED_SQL).fetchone()[0]:
         raise CatalogError("identity-key-logged")
     connection.execute(insert_key_sql(schema), (key_id, *key_pads(key)))
+
+
+def remove_identity_key(connection: Any, schema: str, key_id: str) -> None:
+    """Remove one key, the last step of a key change; every value it signed is refused from then on."""
+    connection.execute("DELETE FROM " + _q(schema) + "." + KEYS + " WHERE key_id = %s", (key_id,))
