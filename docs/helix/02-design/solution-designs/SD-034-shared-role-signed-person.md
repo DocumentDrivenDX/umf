@@ -69,8 +69,11 @@ byte. The `currentPrincipal` value, which a command can write into a row, become
 the signed person too. So a row still shows which individual made it.
 
 The host chooses the text that names a person. It must never be reused for
-someone else, so it should be the identity store's permanent id and not an email
-address. When a person leaves, their rows keep their name and stay unreachable to
+someone else, so it is the identity store's permanent id and not an email address.
+The owner confirmed this on 2026-12-21: the host uses the identity store's user id
+for people from the store, and an id it mints itself, under a different prefix, for
+people it admits by invitation. UMF treats the subject as opaque text and compares
+it byte for byte. When a person leaves, their rows keep their name and stay unreachable to
 others under the owner rule.
 
 **Rows owned by an individual today** hold the name of that person's database
