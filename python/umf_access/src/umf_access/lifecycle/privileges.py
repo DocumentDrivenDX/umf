@@ -47,10 +47,10 @@ EXISTS(SELECT FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid
 EXISTS(SELECT FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
  WHERE n.nspname!~'^pg_' AND n.nspname<>'information_schema'
  AND pg_catalog.has_function_privilege(%s::pg_catalog.oid,p.oid,'EXECUTE')
+ AND ({tolerable}) IS NOT TRUE AND ({member}) IS NOT TRUE
  AND (n.nspname=%s AND p.prokind='f'
   AND (p.proname::pg_catalog.text OPERATOR(pg_catalog.||) '(' OPERATOR(pg_catalog.||)
-   pg_catalog.oidvectortypes(p.proargtypes) OPERATOR(pg_catalog.||) ')') = ANY(%s::pg_catalog.text[])) IS NOT TRUE
- AND ({tolerable}) IS NOT TRUE AND ({member}) IS NOT TRUE) OR
+   pg_catalog.oidvectortypes(p.proargtypes) OPERATOR(pg_catalog.||) ')') = ANY(%s::pg_catalog.text[])) IS NOT TRUE) OR
 EXISTS(SELECT FROM pg_catalog.pg_foreign_server s WHERE pg_catalog.has_server_privilege(%s::pg_catalog.oid,s.oid,'USAGE')) OR
 EXISTS(SELECT FROM pg_catalog.pg_foreign_data_wrapper f WHERE pg_catalog.has_foreign_data_wrapper_privilege(%s::pg_catalog.oid,f.oid,'USAGE')) OR
 EXISTS(SELECT FROM pg_catalog.pg_largeobject_metadata l WHERE pg_catalog.has_largeobject_privilege(%s::pg_catalog.oid,l.oid,'SELECT,UPDATE'))"""
@@ -139,9 +139,10 @@ def _external_parameters(role_id: Any, configuration: dict[str, Any], principals
     roles = _configured_roles(configuration)
     owners = [*roles, *principals]
     return (role_id,configuration['schema'],role_id,configuration['schema'],role_id,role_id,
-            configuration['schema'],role_id,role_id,configuration['schema'],identity_functions(configuration),
+            configuration['schema'],role_id,role_id,
             *_tolerable_parameters(configuration, _tolerated_functions(configuration), principals),
             configuration['schema'],_tolerated_extensions(configuration),owners,owners,roles,
+            configuration['schema'],identity_functions(configuration),
             role_id,role_id,role_id)
 
 
