@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Owner-operated PostgreSQL 18.6 supervisor for the local G11 profile.
-
-This module is intentionally host-only.  It is not imported by the browser
-surface or selected by migration plans.  The implementation creates a fresh,
-private PostgreSQL cluster and keeps its own creation/launch journal outside
-PGDATA.  The compiled Darwin observer is a separately pinned input; until its
-actual binary/SDK and the whole profile pass native qualification, production
-bootstrap must not call this module.
-"""
 from __future__ import annotations
 
 import fcntl
@@ -124,7 +115,6 @@ def _store_descriptor(profile: object, provider_id: object) -> dict[str, str]:
 
 
 def _registration_intent_bytes(request: object) -> bytes:
-    """Return the exact signed registration intent after checking its binding."""
     from .owner_approval_core import OwnerApprovalRequest
 
     if (type(request) is not OwnerApprovalRequest
@@ -167,7 +157,6 @@ def _regular_owned(path: Path, *, executable: bool = False) -> Path:
 
 
 def _read_owned_regular_nofollow(path: Path, *, limit: int = 4096) -> bytes:
-    """Read a small owner-controlled PostgreSQL identity file without symlinks."""
     try:
         fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
     except OSError:
@@ -215,8 +204,6 @@ def _creation_request_fields(creation: dict[str, Any]) -> dict[str, Any]:
 
 
 class _SupervisorJournal:
-    """Private owner journal with lock, append order and atomic durability."""
-
     __slots__ = ('birth', 'context', 'context_digest', 'issuer', 'lock_path',
                  'path', 'profile', 'root_context', 'root_policy_digest',
                  'supervisor', 'supervisor_id')
@@ -238,7 +225,6 @@ class _SupervisorJournal:
     @classmethod
     def open_original(cls, birth_handle: object, *, issuer: object, context: object,
                       supervisor: object, control_lease: object) -> _SupervisorJournal:
-        """Open only the journal selected by the verified original .3 birth."""
         from .owner_bootstrap import (
             _parse_owner_setup,
             _resolve_original_supervisor_journal_birth,
@@ -774,7 +760,6 @@ class _SupervisorJournal:
 
 def _issue_local_owner_bootstrap_issuer(
         profile: LocalPostgresProfile) -> _LocalOwnerBootstrapIssuer:
-    """Load an originally installed enrollment; never enroll or rewrite production."""
     record_path = profile.control_home / 'owner-bootstrap-enrollment.json'
     record, raw = _read_bootstrap_enrollment(record_path)
     from .owner_approval_core import _canonical_bytes, _digest_bytes, _validate_config
@@ -811,8 +796,6 @@ def _issue_local_owner_bootstrap_issuer(
 
 
 class _NativeEffectReservation:
-    """Opaque reservation for one durably journaled native stage intent."""
-
     __slots__ = (
         '_approval',
         '_approval_digest',
@@ -905,8 +888,6 @@ class _NativeEffectReservation:
 
 
 class _VerifiedNativeEffectOutcome:
-    """Opaque terminal observation; unknown native outcomes have no handle."""
-
     __slots__ = (
         '_issuer',
         '_journal_record_digest',
@@ -958,8 +939,6 @@ class _VerifiedNativeEffectOutcome:
 
 
 class _PendingTargetCreation:
-    """Opaque reversible setup; not permission to create a native target."""
-
     __slots__ = ('_issuer', '_request', '_request_bytes')
 
     def __init__(self, seal: object, issuer: object, request: object,
@@ -980,8 +959,6 @@ class _PendingTargetCreation:
 
 
 class _PreparedOriginalPrincipals:
-    """Signed, pre-effect request for the exact principal/database stage."""
-
     __slots__ = ('_issuer', '_request', '_request_bytes', '_target', '_values')
 
     def __init__(self, seal: object, issuer: object, target: object, request: object,
@@ -1004,8 +981,6 @@ class _PreparedOriginalPrincipals:
 
 
 class _PreparedTargetRegistration:
-    """Opaque exact registration request prepared from completed native stages."""
-
     __slots__ = ('_issuer', '_registration', '_request', '_request_bytes', '_target')
 
     def __init__(self, seal: object, issuer: object, target: object, request: object,
@@ -1028,8 +1003,6 @@ class _PreparedTargetRegistration:
 
 
 class _OriginalNativeTarget:
-    """Opaque handle to this supervisor's original maintenance-only cluster."""
-
     __slots__ = ('_creation', '_issuer', '_reservation', '_target_id')
 
     def __init__(self, seal: object, issuer: object, creation: _PendingTargetCreation,
@@ -1067,14 +1040,12 @@ def _render_config(port: int, hba_path: Path, ident_path: Path) -> bytes:
     if not hba_path.is_absolute() or not ident_path.is_absolute():
         raise LocalPostgresError('local-postgresql-config-path-invalid')
     lines = [
-        "data_directory = ''",  # -D is the only selected PGDATA value.
+        "data_directory = ''",
         f"hba_file = '{_quote_pg_path(str(hba_path))}'",
         f"ident_file = '{_quote_pg_path(str(ident_path))}'",
         f'port = {port}',
         *_POSTGRES_SETTINGS,
     ]
-    # `data_directory` is omitted from the effective config: PostgreSQL's -D
-    # argument selects it.  Keeping an empty assignment would be invalid.
     lines = [line for line in lines if line != "data_directory = ''"]
     return ('\n'.join(lines) + '\n').encode('utf-8')
 
@@ -1092,7 +1063,6 @@ def _quote_identifier(value: str) -> str:
 
 
 def _membership_grant_statements(member: str, role: str) -> tuple[str, str, str]:
-    """Render PostgreSQL 18's separately specified grant options for one edge."""
     member_q = _quote_identifier(member)
     role_q = _quote_identifier(role)
     return (
@@ -1105,7 +1075,6 @@ def _membership_grant_statements(member: str, role: str) -> tuple[str, str, str]
 def _ordered_required_memberships(rows: list[tuple[Any, ...]], maintenance: str,
                                   controller: str, business_owner: str
                                   ) -> list[tuple[Any, ...]]:
-    """Validate exact edges and return contract order, independent of OIDs."""
     if type(rows) is not list:
         raise LocalPostgresError('local-postgresql-membership-closure-mismatch')
     by_role = {}
@@ -1125,7 +1094,6 @@ def _ordered_required_memberships(rows: list[tuple[Any, ...]], maintenance: str,
 def _ordered_membership_payload(rows: list[tuple[Any, ...]], maintenance_oid: int,
                                 controller_oid: int, business_owner_oid: int
                                 ) -> list[dict[str, Any]]:
-    """Return the exact grant edges in contract order, independent of OID order."""
     if type(rows) is not list or len(rows) != 2:
         raise LocalPostgresError('local-postgresql-membership-closure-mismatch')
     by_role: dict[int, dict[str, Any]] = {}
@@ -1149,7 +1117,6 @@ def _ordered_membership_payload(rows: list[tuple[Any, ...]], maintenance_oid: in
 
 
 def _approval(scope: str, payload_digest: str) -> dict[str, str]:
-    """Reject the removed UID/TTY authorization path."""
     del scope, payload_digest
     raise LocalPostgresError('local-postgresql-signed-owner-approval-required')
 
@@ -1227,8 +1194,6 @@ class _DarwinProcessObserver:
 
 
 class _AttachedPostmaster:
-    """Waitable local handle backed only by the pinned OS process observer."""
-
     __slots__ = ('expected', 'observer', 'pid')
 
     def __init__(self, observer: _DarwinProcessObserver, process: dict[str, Any]):
@@ -1262,8 +1227,6 @@ class _AttachedPostmaster:
 
 
 class _VerifiedNativeStorePreparation:
-    """Identity capability retained by the native supervisor, never a record."""
-
     __slots__ = (
         '_issuer',
         '_payload_bytes',
@@ -1315,8 +1278,6 @@ class _VerifiedNativeStorePreparation:
 
 
 class _VerifiedOriginalStoreRecoveryObservation:
-    """Private checked comparison of immutable creation evidence and live RO facts."""
-
     __slots__ = (
         '_actual_observation_bytes',
         '_actual_payload_bytes',
@@ -1351,8 +1312,6 @@ class _VerifiedOriginalStoreRecoveryObservation:
 
 
 class _VerifiedOriginalStoreAbsence:
-    """In-process proof that this invocation observed the exact schema absent."""
-
     __slots__ = ('_budget', '_issuer', '_proof_bytes', '_reservation_digest', '_schema_name')
 
     def __init__(self, seal: object, issuer: object,
@@ -1375,8 +1334,6 @@ class _VerifiedOriginalStoreAbsence:
 
 
 class _OriginalStoreCreationReservation:
-    """Opaque source-bound reservation retained across the native DDL attempt."""
-
     __slots__ = (
         '_approval',
         '_budget',
@@ -1424,8 +1381,6 @@ class _OriginalStoreCreationReservation:
 
 
 class _OriginalStoreCreationAttempt:
-    """Volatile issuer handle for one actual native transaction attempt."""
-
     __slots__ = (
         '_backend_pid',
         '_backend_start',
@@ -1466,8 +1421,6 @@ class _OriginalStoreCreationAttempt:
 
 
 class _OriginalStoreCreationBudget:
-    """Private, process-bound allowance for one exact original creation effect."""
-
     __slots__ = (
         '_approval',
         '_approval_digest',
@@ -1544,14 +1497,6 @@ def _execute_original_store_sql(issuer: Any, budget: Any, connection: Any,
                                 prepare: bool | None = None,
                                 binary: bool | None = None,
                                 cursor: Any = None):
-    """Drive one fixed original-store psycopg query with finite socket waits.
-
-    Psycopg 3.2.13's synchronous Cursor.execute() uses the same private
-    ``_execute_gen`` but delegates waiting to an unbounded connection wait.
-    This narrow adapter drives that generator using the pinned Wait/Ready
-    protocol and the invocation's existing absolute deadline. It never owns,
-    commits, rolls back, or closes the caller's connection.
-    """
     try:
         from psycopg import Connection, Cursor
         from psycopg._enums import Ready, Wait
@@ -1679,8 +1624,6 @@ def _execute_original_store_sql(issuer: Any, budget: Any, connection: Any,
 
 
 class _BudgetedOriginalStoreConnection:
-    """Bound each fixed creation SQL call to the same live host allowance."""
-
     __slots__ = ('_budget', '_connection', '_issuer', '_lower_ms', '_reservation')
 
     def __init__(self, issuer: object,
@@ -1694,22 +1637,15 @@ class _BudgetedOriginalStoreConnection:
             self._lower_ms = dict(self._budget._caller_timeout_lower_ms or ())
         else:
             issuer._require_original_store_budget(reservation)
-            # This connection was created by the supervisor with those exact
-            # startup options; do not perform an unbounded discovery query.
             self._lower_ms = dict(self._budget._caller_timeout_lower_ms or ())
 
     def _install_timeout(self, name: str, proposal_ms: int) -> None:
-        # The value is a supervisor-derived positive integer, never caller SQL.
         remaining_ms = self._issuer._require_original_store_budget(self._budget)
         caps = [remaining_ms, proposal_ms]
         existing = self._lower_ms[name]
         if existing > 0:
             caps.append(existing)
         timeout_ms = min(caps)
-        # SET LOCAL is required whenever this connection is already inside a
-        # transaction, including explicit transactions on autocommit=True
-        # connections.  Otherwise the supervisor's temporary cap would become
-        # session state owned by the caller.
         transaction_status = self._connection.info.transaction_status
         scope = 'SET LOCAL' if int(transaction_status) == 2 else 'SET'
         _execute_original_store_sql(
@@ -1720,8 +1656,6 @@ class _BudgetedOriginalStoreConnection:
 
     def execute(self, query: Any, *args: Any, **kwargs: Any):
         self._install_timeout('lock_timeout', 5_000)
-        # Install the statement cap last so it reflects the closest pre-query
-        # sample of the same absolute deadline.
         self._install_timeout('statement_timeout', 30_000)
         self._issuer._require_original_store_budget(self._budget)
         if len(args) > 1 or (args and 'params' in kwargs):
@@ -1740,7 +1674,6 @@ class _BudgetedOriginalStoreConnection:
             budget=self._budget)
 
     def restore_caller_timeouts(self) -> None:
-        """Restore the exact observed caller settings without owning its txn."""
         budget = self._budget
         if (self._reservation is None
                 or self._connection is not self._reservation._connection
@@ -1748,8 +1681,6 @@ class _BudgetedOriginalStoreConnection:
             return
         try:
             status = int(self._connection.info.transaction_status)
-            # An aborted transaction will roll back SET LOCAL itself.  Never
-            # issue recovery SQL into that transaction, and never end it.
             if status != 2:
                 return
             self._issuer._require_original_store_budget(self._budget)
@@ -1760,9 +1691,6 @@ class _BudgetedOriginalStoreConnection:
                     f"SET LOCAL {name} = '{value}ms'")
             self._issuer._require_original_store_budget(self._budget)
         except BaseException:  # noqa: BLE001 -- interrupts quarantine uncertain timeout restoration
-            # Settings restoration is part of preserving caller ownership.
-            # If it cannot be proven, quarantine this connection and make the
-            # original creation budget unavailable for any further DDL.
             object.__setattr__(budget, '_fenced', True)
             self._issuer._original_store_connection_fences[id(self._connection)] = (
                 self._connection)
@@ -1771,7 +1699,6 @@ class _BudgetedOriginalStoreConnection:
 
     @contextmanager
     def transaction(self):
-        """Borrow the caller's active transaction without owning its lifecycle."""
         self._issuer._require_original_store_budget(self._budget)
         try:
             if int(self._connection.info.transaction_status) != 2:
@@ -1813,8 +1740,6 @@ class _BudgetedOriginalStoreConnection:
 
 
 class _BudgetedOriginalStoreCursor:
-    """Check the same absolute limit around fetches on an original-store query."""
-
     __slots__ = ('_budget', '_connection', '_cursor', '_issuer', '_reservation')
 
     def __init__(self, issuer: Any,
@@ -1881,8 +1806,6 @@ class _BudgetedOriginalStoreCursor:
 
 
 class _OriginalStoreReadonlyBudget:
-    """One supervisor-issued read-only invocation; independent of DDL allowance."""
-
     __slots__ = (
         '_connection',
         '_deadline_ns',
@@ -1922,8 +1845,6 @@ class _OriginalStoreReadonlyBudget:
         self._started_ns = started_ns
         self._deadline_ns = started_ns + _ORIGINAL_STORE_READONLY_WINDOW_NS
         self._fenced = False
-        # Mutable only inside this private invocation to bind timeout evidence
-        # to the values actually installed on its supervisor-owned connection.
         self._timeout_state = {}
 
     def __setattr__(self, name: str, value: Any) -> None:
@@ -1936,8 +1857,6 @@ class _OriginalStoreReadonlyBudget:
 
 
 class _BudgetedOriginalStoreReadonlyConnection:
-    """Clamp SQL and fetch work to one separately owned read-only window."""
-
     __slots__ = ('_budget', '_connection', '_issuer', '_lower_ms')
 
     def __init__(self, issuer: object, budget: _OriginalStoreReadonlyBudget,
@@ -1999,7 +1918,6 @@ class _BudgetedOriginalStoreReadonlyConnection:
 
     @contextmanager
     def transaction(self):
-        """Borrow the supervisor's active read-only transaction, never end it."""
         self._issuer._require_original_store_readonly_budget(self._budget)
         try:
             if int(self._connection.info.transaction_status) != 2:
@@ -2101,8 +2019,6 @@ class _BudgetedOriginalStoreReadonlyCursor:
 
 
 class _OriginalStoreCreationCapability:
-    """Opaque capability issued after all original journals and the core finish."""
-
     __slots__ = ('_issuer', '_kind', '_receipt_digest', '_reservation')
 
     def __init__(self, seal: object, issuer: object, reservation: object,
@@ -2129,8 +2045,6 @@ _TARGET_LEASE_SEAL = object()
 
 
 class _OriginalNativeTargetLease:
-    """Supervisor-owned registered-target view over the same control lease."""
-
     __slots__ = ('_control_lease', '_custodian', '_issuer', '_reference',
                  '_supervisor', '_target_handle', '_verified_target')
 
@@ -2158,12 +2072,6 @@ class _OriginalNativeTargetLease:
 
 
 class LocalPostgresSupervisor:
-    """Create and supervise one fresh PostgreSQL 18.6 local installation.
-
-    The supplied profile is trusted installation configuration.  Source/model
-    requests cannot select binaries, paths, listeners, role flags or HBA rules.
-    """
-
     __slots__ = (
         '__resolver',
         '_active_child',
@@ -2311,8 +2219,6 @@ class LocalPostgresSupervisor:
                        _VerifiedNativeEffectOutcome | None, dict[str, Any],
                        dict[str, Any], dict[str, Any] | None]
         ] = {}
-        # This exact concrete constructor binds itself once after all context
-        # and core checks; no issuer-side generic registrar accepts objects.
         if issuer._supervisor is not None:
             raise LocalPostgresError('local-postgresql-original-supervisor-binding-invalid')
         object.__setattr__(issuer, '_supervisor', self)
@@ -2325,7 +2231,6 @@ class LocalPostgresSupervisor:
     @contextmanager
     def _original_control_lease(self, *, operation_kind: str,
                                 timeout_ms: int = 5000):
-        """Hold the existing enrolled setup exclusion for one native operation."""
         if self._active_control_lease is not None:
             raise LocalPostgresError('local-postgresql-control-lease-already-active')
         with _acquire_original_control_lease(
@@ -2343,7 +2248,6 @@ class LocalPostgresSupervisor:
 
     @contextmanager
     def _reuse_original_control_lease(self, lease: object, *, operation_kind: str):
-        """Internal same-operation reentry; never opens another descriptor/flock."""
         self._require_original_control_lease(lease, operation_kind=operation_kind)
         yield lease
 
@@ -2367,7 +2271,6 @@ class LocalPostgresSupervisor:
             raise LocalPostgresError('local-postgresql-native-supervisor-origin-unverified')
 
     def _require_native_effect_operation(self, *allowed: str) -> object:
-        """Bind native origin and the fixed active operation at every effect edge."""
         self._require_native_supervisor_origin()
         return self._require_control_operation(*allowed)
 
@@ -2379,7 +2282,6 @@ class LocalPostgresSupervisor:
 
     def _append_supervisor_journal(self, kind: str,
                                    payload: dict[str, Any]) -> dict[str, Any]:
-        """Revalidate the exact outer lease at each durable native-journal write."""
         lease = self._require_original_control_lease()
         if self._journal is None:
             raise LocalPostgresError('local-postgresql-native-effect-journal-unavailable')
@@ -2388,7 +2290,6 @@ class LocalPostgresSupervisor:
         return result
 
     def _select_supervisor_journal(self, *, retain: bool = True) -> _SupervisorJournal:
-        """Select the journal fixed by original bootstrap metadata; never downgrade."""
         lease = self._require_original_control_lease()
         if self._journal is not None:
             return self._journal
@@ -2432,7 +2333,6 @@ class LocalPostgresSupervisor:
     def acquire_original_target_lease(self, custodian: object,
                                       target_custody: object, *,
                                       timeout_ms: int = 5000):
-        """Acquire a registered-target lease over the same original setup lock."""
         self._require_native_supervisor_origin()
         with self._original_control_lease(
                 operation_kind='target-registered', timeout_ms=timeout_ms) as control:
@@ -2564,7 +2464,6 @@ class LocalPostgresSupervisor:
     def _require_bound_pending_effect(
             self, reservation: object, effect_handle: object, *,
             mode: str = 'execute') -> None:
-        """Require the exact core-issued ledger binding before native effects."""
         if type(reservation) is _NativeEffectReservation:
             self._require_effect_control_operation(reservation._scope)
         from .owner_approval_core import OwnerAuthorityError
@@ -2624,14 +2523,6 @@ class LocalPostgresSupervisor:
         return value
 
     def observe_original_owner_request(self, scope: str) -> object:
-        """Read the owner authority's existing request/outcome for this target.
-
-        This is a no-create recovery entrypoint.  It opens only the journal at
-        the originally enrolled supervisor path, derives the original exact
-        request bytes from its authenticated event chain, and asks the owner
-        authority to resolve that exact approval ID from its existing ledger.
-        It never prepares a replacement request or infers native completion.
-        """
         self._require_effect_control_operation(scope, recovery=True)
         if scope not in ('local-target-creation', 'native-principal-preparation',
                          'local-target-registration'):
@@ -2698,13 +2589,6 @@ class LocalPostgresSupervisor:
         return outcome
 
     def reattach_original_target(self) -> _OriginalNativeTarget:
-        """Reattach only the enrolled original live cluster after full proof.
-
-        No target path, cluster identifier, process, credential, or approval is
-        adopted from a caller.  Every identity is recovered from the original
-        signed journal and checked against the enrolled profile, live process
-        group, configuration, endpoint, and PostgreSQL native observation.
-        """
         self._require_original_control_lease(operation_kind='target-recover')
         if (os.geteuid() == 0 or self._pg_process is not None
                 or self._launch is not None or self._journal is not None):
@@ -2868,19 +2752,12 @@ class LocalPostgresSupervisor:
         finalized_event = next((event['payload'] for event in events
                                 if event['kind'] == 'creation-finalized'), None)
         if finalized_event is not None:
-            # Reattach the exact creation receipt already committed to the
-            # validated supervisor journal; later authority checks consume it.
             self._owner_payloads['creationReceipt'] = finalized_event['receipt']
             self._owner_payloads['creationReceiptDigest'] = finalized_event['receiptDigest']
         return target
 
     def confirm_reattached_target_creation(
             self, target: object, effect_handle: object) -> None:
-        """Bind a fresh native observation to the original pending ledger row.
-
-        A previously confirmed effect is only compared with the newly observed
-        receipt; this method never repeats target creation.
-        """
         self._require_original_control_lease(operation_kind='target-recover')
         if (type(target) is not _OriginalNativeTarget or target._issuer is not self
                 or self._native_targets.get(id(target)) is not target
@@ -2909,13 +2786,6 @@ class LocalPostgresSupervisor:
             ) -> tuple[_NativeEffectReservation,
                                                    _VerifiedNativeEffectOutcome | None,
                                                    object]:
-        """Rehydrate the exact journaled reservation; never allocate a new ID.
-
-        This restores process-local opaque capabilities from the enrolled
-        journal and owner ledger.  It does not itself assert that an effect
-        committed; callers must perform the scope-specific native observation
-        before settling an unknown outcome.
-        """
         operation_kind = {
             'local-target-creation': 'target-recover',
             'native-principal-preparation': 'principals-recover',
@@ -2983,9 +2853,6 @@ class LocalPostgresSupervisor:
                                    == prepared['requestDigest'] for event in events)):
                 raise LocalPostgresError('local-postgresql-original-effect-mismatch')
         elif scope == 'native-store-creation':
-            # Rehydration is allowed for the issuer-held pending target only
-            # under the store lease. Normal effect/DDL dispatch still requires
-            # the fully promoted custody handle.
             self._require_original_store_recovery_target(target)
             try:
                 from .ingress_custody import JOURNAL_PROFILE_02, _replay
@@ -3101,7 +2968,6 @@ class LocalPostgresSupervisor:
         return reservation, outcome, request
 
     def _validate_original_store_custody_history(self, target: object) -> bool:
-        """Validate original store chains; return true for a strict pending prefix."""
         self._require_original_control_lease()
         if target is not self._custody_handle or self._custodian is None or self._journal is None:
             raise LocalPostgresError('local-postgresql-store-history-unavailable')
@@ -3160,10 +3026,6 @@ class LocalPostgresSupervisor:
                                == record['creationRequestDigest']
                            and event['payload'].get('effectKey') == effect_key]
                 if store_state.get('status') != 'confirmed':
-                    # Registration classifies prefixes without Core rehydration
-                    # or journal writes. Those actions belong to the bounded
-                    # store-lease continuation after native absence/authority
-                    # has been observed.
                     matching_typed = [event for event in typed
                                       if event['payload'].get(
                                           'custodianReservedEventDigest')
@@ -3333,7 +3195,6 @@ class LocalPostgresSupervisor:
             absence_authorization: _VerifiedOriginalStoreAbsence | None = None
             ) -> tuple[_NativeEffectReservation | None,
                        _VerifiedNativeEffectOutcome | None, object]:
-        """Reconstruct original authority; create missing intents only after proof."""
         if (self._journal is None or not self._is_original_store_recovery_target(target)
                 or type(external_doc) is not dict
                 or not any(event is reserved_event
@@ -3360,8 +3221,6 @@ class LocalPostgresSupervisor:
                     == store_state['reservationDigest']]
         if len(effects) > 1 or len(typed) > 1 or (same_store_effects and not effects):
             raise LocalPostgresError('local-postgresql-store-recovery-intent-conflict')
-        # Another store's typed intent is legal. A duplicate/conflicting intent
-        # for this exact six-part external key is not.
         selected_key = tuple(reservation_record['targetCustody'][field]
                              for field in ('registrationId',)) + (
             reservation_record['providerId'], reservation_record['installationId'],
@@ -3452,9 +3311,6 @@ class LocalPostgresSupervisor:
             raise LocalPostgresError(
                 'local-postgresql-store-recovery-absence-unverified')
         if not typed and absence_authorization is None:
-            # The external reservation is durable, but no supervisor intent is
-            # inferred from it.  The caller must first finish its bounded live
-            # authority and complete-absence observation before any append.
             if effects:
                 raise LocalPostgresError('local-postgresql-store-recovery-intent-mismatch')
             return None, None, request
@@ -3536,12 +3392,6 @@ class LocalPostgresSupervisor:
 
     def prepare_original_registration_reattachment(
             self, target: object) -> _NativeEffectReservation:
-        """Prepare reconciliation of the exact signed registration, without effects.
-
-        The custody journal and opaque handle are reconstructed through the
-        enrolled owner resolver.  Journal payloads are inputs to verification,
-        never authority to mint a custody capability.
-        """
         self._require_control_operation('registration-recover')
         if (type(target) is not _OriginalNativeTarget or target._issuer is not self
                 or self._native_targets.get(id(target)) is not target
@@ -3604,7 +3454,6 @@ class LocalPostgresSupervisor:
 
     def execute_original_registration_reattachment(
             self, reservation: object, effect_handle: object) -> object:
-        """Run the exact recovered registration after facade ledger binding."""
         self._require_control_operation('registration-recover')
         recovery = self._registration_recovery_dispatches.get(id(reservation))
         if (type(reservation) is not _NativeEffectReservation
@@ -3630,9 +3479,6 @@ class LocalPostgresSupervisor:
         control = self._target_paths['control']
         resolver = _bind_owner_registration_resolver(
             self, self, self._authority_context)
-        # Resolver callbacks issue evidence through the supervisor's active
-        # resolver binding, so establish it before reattachment observes the
-        # original registration.
         previous_resolver = getattr(self, '_resolver', None)
         self._resolver = resolver
         registration_id = registration['registrationId']
@@ -3727,12 +3573,9 @@ class LocalPostgresSupervisor:
                       and owner_state.effect_receipt_digest != outcome.receipt_digest)):
                 raise LocalPostgresError('local-postgresql-registration-outcome-mismatch')
         self._registration_recovery_dispatches.pop(id(reservation), None)
-        # A valid incomplete original-store prefix grants only the private
-        # recovery route; do not return its TargetCustody capability.
         return reference if pending_store_recovery else handle
 
     def prepare_target_creation(self) -> tuple[_PendingTargetCreation, object]:
-        """Reserve the original target identity and signed request without native effects."""
         self._require_original_control_lease(operation_kind='target-prepare')
         if os.geteuid() == 0:
             raise LocalPostgresError('local-postgresql-nonroot-owner-required')
@@ -3745,9 +3588,6 @@ class LocalPostgresSupervisor:
         controller = f'umf_c_{self._supervisor_id.replace("-", "")}'
         business_owner = _role(self._profile.business_owner)
         suffix = self._supervisor_id.replace('-', '')
-        # Preparation is inert: target directories and credentials do not exist
-        # until the original owner signature has been verified and durably
-        # consumed by create_target().
         control_dir = self._profile.control_home / suffix
         data_dir = self._profile.data_home / suffix
         for candidate in (control_dir, data_dir):
@@ -3759,8 +3599,6 @@ class LocalPostgresSupervisor:
                 raise LocalPostgresError('local-postgresql-target-path-unavailable') from None
             raise LocalPostgresError('local-postgresql-target-path-already-exists')
         self._target_paths = {'control': control_dir, 'data': data_dir}
-        # The monotonic operation journal is outside the not-yet-created target
-        # directories, under the originally enrolled private control root.
         self._journal = self._select_supervisor_journal()
         if self._journal.read()['events']:
             self._journal = None
@@ -3807,8 +3645,6 @@ class LocalPostgresSupervisor:
         except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
             self._maintenance_password = None
             raise LocalPostgresError('local-postgresql-owner-request-unavailable') from None
-        # No config installation, initdb or postmaster launch occurs until the
-        # original signed request is verified and durably effect-bound.
         pending = _PendingTargetCreation(_BOOTSTRAP_ISSUER_SEAL, self, request,
                                          request_bytes)
         values = {
@@ -3836,7 +3672,6 @@ class LocalPostgresSupervisor:
 
     def reserve_target_creation(
             self, pending: object, approval: object) -> _NativeEffectReservation:
-        """Durably reserve an already verified creation approval; perform no DDL."""
         self._require_original_control_lease(operation_kind='target-apply')
         if type(pending) is not _PendingTargetCreation or pending._issuer is not self:
             raise LocalPostgresError('local-postgresql-original-creation-required')
@@ -3855,8 +3690,6 @@ class LocalPostgresSupervisor:
         values = pending_values[1]
         value = values['request']
         assert self._journal is not None
-        # Record the exact original operation before consuming its one-shot native
-        # dispatch reservation or invoking initdb.
         intent = dict(value)
         intent.update({'purpose': self._profile.purpose,
                        'requestDigest': request._intent_digest,
@@ -3878,7 +3711,6 @@ class LocalPostgresSupervisor:
 
     def execute_target_creation(self, pending: object, reservation: object,
                                 effect_handle: object) -> object:
-        """Execute only the exact reservation returned for this pending creation."""
         self._require_original_control_lease(operation_kind='target-apply')
         if (type(pending) is not _PendingTargetCreation or pending._issuer is not self
                 or type(reservation) is not _NativeEffectReservation
@@ -3889,8 +3721,6 @@ class LocalPostgresSupervisor:
                 or self._active_creation is not None):
             raise LocalPostgresError('local-postgresql-original-creation-not-reserved')
         self._require_bound_pending_effect(reservation, effect_handle)
-        # The reservation is already durable.  The public owner session must
-        # bind it to its independent ledger before this native stage is called.
         pending_values = self._creation_values_for_reservation(reservation)
         values = pending_values
         try:
@@ -3907,15 +3737,11 @@ class LocalPostgresSupervisor:
             target = self._run_target_creation(pending, reservation, values, effect_handle)
             self._require_original_control_lease(operation_kind='target-apply')
         except BaseException:  # noqa: TRY203 - preserve the original effect failure and unresolved journal.
-            # The effect is not called aborted from an exception. The original
-            # journal remains authoritative until explicit observation resolves it.
             raise
         return target
 
     def _creation_values_for_reservation(
             self, reservation: _NativeEffectReservation) -> dict[str, Any]:
-        # The value set is moved out of the preparation registry at reservation
-        # time; retain it under the exact reservation identity until execution.
         values = self._reserved_creation_values.get(id(reservation))
         if values is None or values[0] is not reservation:
             raise LocalPostgresError('local-postgresql-original-creation-not-reserved')
@@ -3924,7 +3750,6 @@ class LocalPostgresSupervisor:
     def _verify_original_creation_values(self, pending: _PendingTargetCreation,
                                          reservation: _NativeEffectReservation,
                                          values: dict[str, Any]) -> None:
-        """Tie native paths and bytes to the exact originally signed request."""
         reserved = self._reserved_creation_values.get(id(reservation))
         if (type(pending) is not _PendingTargetCreation or pending._issuer is not self
                 or pending._request is not reservation._request
@@ -4019,7 +3844,6 @@ class LocalPostgresSupervisor:
 
     def prepare_original_principals(self, target: object
                                     ) -> tuple[_PreparedOriginalPrincipals, object]:
-        """Observe the fresh bootstrap and reserve the exact principal-stage request."""
         self._require_original_control_lease(operation_kind='principals-prepare')
         if (type(target) is not _OriginalNativeTarget or target._issuer is not self
                 or self._native_targets.get(id(target)) is not target
@@ -4155,7 +3979,6 @@ class LocalPostgresSupervisor:
 
     def reserve_original_principals(self, prepared: object,
                                     approval: object) -> _NativeEffectReservation:
-        """Reserve the verified principal operation without running native DDL."""
         self._require_original_control_lease(operation_kind='principals-apply')
         if (type(prepared) is not _PreparedOriginalPrincipals
                 or prepared._issuer is not self
@@ -4179,14 +4002,12 @@ class LocalPostgresSupervisor:
         reservation = self._make_native_effect_reservation(
             request, approval, 'native-principal-preparation', effect_key,
             self._profile.purpose, prepared._target, event, prepared._request._intent_bytes)
-        # Persist the in-process dispatch fence before returning the reservation.
         self._principal_dispatches[id(prepared)] = reservation
         self._native_effect_reservations[id(reservation)] = reservation
         return reservation
 
     def execute_original_principals(self, prepared: object, reservation: object,
                                     effect_handle: object) -> dict[str, Any]:
-        """Run native principal DDL only after the session facade ledger-binds it."""
         self._require_original_control_lease(operation_kind='principals-apply')
         if (type(prepared) is not _PreparedOriginalPrincipals
                 or prepared._issuer is not self
@@ -4274,7 +4095,6 @@ class LocalPostgresSupervisor:
         return receipt
 
     def prepare_original_principal_recovery(self, target: object) -> _NativeEffectReservation:
-        """Reconstruct the exact original principal dispatch without native DDL."""
         self._require_control_operation('principals-recover')
         if (type(target) is not _OriginalNativeTarget or target._issuer is not self
                 or self._native_targets.get(id(target)) is not target
@@ -4336,8 +4156,6 @@ class LocalPostgresSupervisor:
                         != database['systemIdentifier']):
                 raise LocalPostgresError('local-postgresql-database-state-mismatch')
         elif database is not None:
-            # A lost CREATE DATABASE acknowledgement is settled by the actual
-            # catalog row, owner, locale, and system identifier, without DDL.
             if database_intent is None:
                 raise LocalPostgresError('local-postgresql-database-intent-unavailable')
             self._append_supervisor_journal('principal-database-confirmed', {
@@ -4359,7 +4177,6 @@ class LocalPostgresSupervisor:
 
     def execute_original_principal_recovery(
             self, reservation: object, effect_handle: object) -> dict[str, Any]:
-        """Continue only the original database substage after facade binding."""
         self._require_control_operation('principals-recover')
         recovery = self._principal_recovery_dispatches.get(id(reservation))
         if (type(reservation) is not _NativeEffectReservation
@@ -4383,8 +4200,6 @@ class LocalPostgresSupervisor:
                         and owner_state.effect_receipt_digest != outcome.receipt_digest)):
                 raise LocalPostgresError('local-postgresql-principal-outcome-mismatch')
         if database is None:
-            # A terminal native outcome is reconciliation-only. It can settle
-            # the matching owner ledger row, but can never authorize a retry.
             if outcome is not None:
                 raise LocalPostgresError('local-postgresql-principal-outcome-mismatch')
             database = self._observe_original_application_database(prepared)
@@ -4564,7 +4379,6 @@ class LocalPostgresSupervisor:
 
     def prepare_target_registration(
             self, target: object) -> tuple[_PreparedTargetRegistration, object]:
-        """Prepare registration only after the exact original principal stage."""
         self._require_original_control_lease(operation_kind='registration-prepare')
         if (type(target) is not _OriginalNativeTarget or target._issuer is not self
                 or self._native_targets.get(id(target)) is not target
@@ -4636,7 +4450,6 @@ class LocalPostgresSupervisor:
 
     def reserve_target_registration(self, prepared: object,
                                     approval: object) -> _NativeEffectReservation:
-        """Verify signed registration, then let the original custodian journal it."""
         self._require_original_control_lease(operation_kind='registration-apply')
         if (type(prepared) is not _PreparedTargetRegistration
                 or prepared._issuer is not self
@@ -4654,9 +4467,6 @@ class LocalPostgresSupervisor:
         except Exception:  # noqa: BLE001 - redact private authority failure details.
             raise LocalPostgresError('local-postgresql-registration-approval-invalid') from None
         creation = prepared._registration
-        # Preserve the approved operation before any further observations. If
-        # verification succeeded but later source/target checks are uncertain,
-        # the same prepared identity must not be replaced by a new request.
         self._append_supervisor_journal('registration-signature-verified', {
             'registrationId': creation['registrationId'],
             'requestDigest': request._intent_digest,
@@ -4669,9 +4479,6 @@ class LocalPostgresSupervisor:
                 or not self._native_origin_matches(
                     creation['origin'], self._launch.get('nativeAttestation'))):
             raise LocalPostgresError('local-postgresql-registration-origin-stale')
-        # The reservation payload is the exact signed intent, not the outer
-        # public registration envelope. Recovery reconstructs this same byte
-        # sequence from the journaled request before resolving the approval.
         payload_bytes = _registration_intent_bytes(request)
         effect_key = ('local-target-registration', self._custodian_id,
                       creation['registrationId'])
@@ -4735,9 +4542,6 @@ class LocalPostgresSupervisor:
                 owner_request, control_lease=self._require_original_control_lease())
             reference = self._custodian._public_reference(handle)
         except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
-            # Registration may have committed in the external journal. Keep its
-            # signed original intent and effect reservation for observation; do
-            # not issue another registration identity or effect.
             raise LocalPostgresError('local-postgresql-registration-outcome-unresolved') from None
         self._append_supervisor_journal('owner-registration-approved', {
             'registrationId': creation['registrationId'],
@@ -4929,13 +4733,11 @@ class LocalPostgresSupervisor:
         return postgres, initdb
 
     def _legacy_create_target(self, *, installation_id: str) -> OwnerEnrollmentRequest:
-        """Legacy one-shot API is disabled; use the signed staged interface."""
         del installation_id
         raise LocalPostgresError('local-postgresql-staged-owner-approval-required')
 
     def _prepare_original_principals(self, maintenance: str, controller: str,
                                      business_owner: str) -> None:
-        """Legacy combined principal/database mutation is disabled."""
         del maintenance, controller, business_owner
         raise LocalPostgresError('local-postgresql-staged-owner-approval-required')
 
@@ -5100,8 +4902,6 @@ class LocalPostgresSupervisor:
                 raise LocalPostgresError('local-postgresql-postmaster-exited-during-start')
             try:
                 process = self._verify_live_process()
-                # Initdb creates only the maintenance database.  The application
-                # database is created later after process/configuration proof.
                 native = self._observe_native('postgres')
                 break
             except LocalPostgresError as exc:
@@ -5304,10 +5104,6 @@ class LocalPostgresSupervisor:
                 connect_timeout = min(connect_timeout, remaining_ms // 1000)
                 if connect_timeout <= 0:
                     raise LocalPostgresError('local-postgresql-store-readonly-exhausted')
-                # The private connection starts with finite server-side waits
-                # before the first query that discovers the installed values.
-                # The discovery query is therefore bounded from connection
-                # startup rather than relying on a Python deadline check alone.
                 statement_startup_ms = min(remaining_ms, 30_000)
                 lock_startup_ms = min(remaining_ms, 5_000)
                 if statement_startup_ms <= 0 or lock_startup_ms <= 0:
@@ -5567,16 +5363,11 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
                   and setting == str(readonly_budget._timeout_state.get(key))
                   and int(setting) > 0
                   and int(setting) <= (30_000 if key == 'statement_timeout' else 5_000)):
-                # This is the exact actual value installed for the query by the
-                # same invocation wrapper; the raw settings rows/digest remain
-                # unmodified in the observation.
                 seen_readonly_waits.add(key)
             elif source == 'default':
                 if sourcefile is not None:
                     raise LocalPostgresError('local-postgresql-effective-settings-mismatch')
             else:
-                # Environment, session, auto.conf, override and unknown sources
-                # are outside this closed initialization profile.
                 raise LocalPostgresError('local-postgresql-effective-settings-mismatch')
         if (seen_file != set(expected_file) or seen_command != set(expected_command)
                 or seen_client != set(expected_client)):
@@ -5795,12 +5586,10 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
         self._pg_process = None
 
     def restart_same_target(self) -> dict[str, Any]:
-        """Controlled restart retaining the original PGDATA and custody chain."""
         with self._original_control_lease(operation_kind='process-recover'):
             return self._restart_same_target_under_lease()
 
     def _restart_same_target_under_lease(self) -> dict[str, Any]:
-        """Perform restart while the original control lease is retained."""
         self._require_control_operation('process-recover')
         if self._journal is None or self._launch is None or self._pg_process is None:
             raise LocalPostgresError('local-postgresql-process-not-owned')
@@ -5838,7 +5627,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
                                         store_profile: str =
                                         'umf.pg-generation-ingress-store/0.1'
                                         ) -> _VerifiedNativeStorePreparation:
-        """Observe the original target for one exact, admitted scope-4 store profile."""
         self._require_control_operation('store')
         if target_custody is not self._custody_handle:
             raise LocalPostgresError('local-postgresql-original-target-unverified')
@@ -5924,7 +5712,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
 
     def _resolve_original_target_custody_journal_birth(
             self, *, operation_kind: str | None = None) -> dict[str, Any]:
-        """Resolve the opaque fresh-enrollment selector under the original lease."""
         if self._target_custody_journal_birth is None:
             raise LocalPostgresError('target-custody-journal-birth-unavailable')
         from .owner_bootstrap import _resolve_original_target_custody_journal_birth
@@ -5948,7 +5735,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
     def prepare_original_store_authority(
             self, request: object, signed_envelope: object
             ) -> tuple[_VerifiedNativeStorePreparation, object]:
-        """Verify a signed final approval against the retained original evidence."""
         from .owner_approval_core import OwnerApprovalRequest, OwnerAuthorityError
         if type(request) is not OwnerApprovalRequest:
             raise LocalPostgresError('local-postgresql-owner-request-required')
@@ -5973,7 +5759,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
                                           budget_reservation: _OriginalStoreCreationReservation | _OriginalStoreCreationBudget | None = None,
                                           readonly_budget: _OriginalStoreReadonlyBudget | None = None
                                           ) -> tuple[dict[str, Any], dict[str, Any]]:
-        """Capture the closed, actually observed principal authority profile."""
         if self._journal is None:
             raise LocalPostgresError('local-postgresql-original-authority-incomplete')
         intent = next((event['payload'] for event in self._journal.read()['events']
@@ -6131,7 +5916,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
             actual_observation: object, *, authority: dict[str, Any],
             readonly_budget: _OriginalStoreReadonlyBudget
             ) -> _VerifiedOriginalStoreRecoveryObservation:
-        """Compare immutable signed facts with the truthful current RO session."""
         self._require_original_store_readonly_budget(readonly_budget)
         try:
             original_request = json.loads(readonly_budget._request._intent_bytes,
@@ -6232,7 +6016,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
             operation: str, target: object, connection: object,
             store: dict[str, Any], started_ns: int
             ) -> _OriginalStoreReadonlyBudget:
-        """Mint an observational window without touching creation attempts or expiry."""
         if (operation not in {'confirm', 'recover'}
                 or os.getpid() != self._original_store_issuer_pid
                 or not self._is_original_store_recovery_target(target)
@@ -6335,7 +6118,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
     @contextmanager
     def _original_store_readonly_transaction(self, connection: object,
                                              budget: _OriginalStoreReadonlyBudget):
-        """Own one read-only transaction; never adopt or settle a caller transaction."""
         self._require_original_store_readonly_budget(budget)
         try:
             if int(connection.info.transaction_status) != 0:
@@ -6380,15 +6162,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
     def _capture_original_store_timeout_lower_bounds(
             self, connection: object, budget: _OriginalStoreCreationBudget
             ) -> tuple[tuple[str, int], ...]:
-        """Read the caller's two lower waits through bounded same-PGconn I/O.
-
-        Psycopg 3.2.13's public PGconn protocol exposes the nonblocking libpq
-        send/flush/consume/result calls. The caller's Connection.lock is held
-        for the whole operation so normal Psycopg calls cannot interleave.
-        Any uncertain/incomplete operation leaves that lock held and fences
-        this exact caller connection; it is never returned to the caller as
-        quiescent and no legacy blocking execute/fetch path is attempted.
-        """
         try:
             from psycopg import Connection
         except Exception:  # noqa: BLE001 -- exact driver is unavailable
@@ -6543,7 +6316,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
             target: object, connection: object, store: dict[str, Any],
             caller_timeout_lower_ms: tuple[tuple[str, int], ...] | None = None
             ) -> _OriginalStoreCreationBudget:
-        """Mint once, after final approval and before the first reservation write."""
         request = evidence.owner_request
         key = id(request)
         if os.getpid() != self._original_store_issuer_pid:
@@ -6561,7 +6333,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
 
     def _require_original_store_budget(
             self, reservation: _OriginalStoreCreationReservation | _OriginalStoreCreationBudget) -> int:
-        """Return remaining whole milliseconds for the exact live original effect."""
         if type(reservation) is _OriginalStoreCreationBudget:
             budget = reservation
             if (budget._issuer is not self
@@ -6644,7 +6415,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
             target: object, store: dict[str, Any],
             connection: object, creation_budget: object | None = None
             ) -> _OriginalStoreCreationReservation:
-        """Write the original custodian reservation and adjacent owner effects."""
         self._require_original_control_lease(operation_kind='store')
         if (type(store) is not dict
                 or set(store) != {'profile', 'storeId', 'schemaName'}
@@ -6766,7 +6536,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
 
     def begin_originals_store_creation_attempt(
             self, reservation: object) -> _OriginalStoreCreationAttempt:
-        """Charge once, then bind the exact active transaction to its original budget."""
         self._require_original_control_lease(operation_kind='store')
         entry = self._original_store_reservations.get(id(reservation))
         if (type(reservation) is not _OriginalStoreCreationReservation
@@ -6825,7 +6594,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
 
     def resume_originals_store_creation_attempt(
             self, reservation: object, attempt: object) -> _OriginalStoreCreationAttempt:
-        """Consume actual original-abort evidence, then bind the current retry txn."""
         self._require_original_control_lease(operation_kind='store')
         entry = self._original_store_attempts.get(id(attempt))
         if (type(attempt) is not _OriginalStoreCreationAttempt
@@ -6923,8 +6691,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
                 'absenceProofDigest': _digest(absence),
                 'nativeObservationDigest': native_observation_digest,
             })
-            # Consume before the durable observation append. If the append
-            # outcome is lost, its presence cannot reconstruct this live token.
             self._original_store_attempts[id(attempt)] = (
                 attempt, reservation, 'consumed')
             self._require_original_store_budget(reservation)
@@ -6942,14 +6708,11 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
             raise
         except Exception:  # noqa: BLE001 -- uncertainty never becomes retry authority
             raise LocalPostgresError('local-postgresql-store-retry-settlement-unresolved') from None
-        # Consume before dispatch. Lost process memory cannot reconstruct this
-        # authorization from the durable attempt observation.
         return self._bind_original_store_creation_attempt(reservation, budget)
 
     @staticmethod
     def _require_original_store_attempt_aborted(
             attempt: _OriginalStoreCreationAttempt, row: object) -> None:
-        """Accept only PostgreSQL's exact aborted result for the captured database/XID."""
         if (type(row) is not tuple or len(row) != 6
                 or row[0] != attempt._database_name
                 or type(row[1]) is not int or row[1] != attempt._database_oid
@@ -6963,7 +6726,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
             store: dict[str, Any]) -> tuple[_OriginalStoreCreationReservation,
                                              _OriginalStoreCreationCapability,
                                              dict[str, Any]]:
-        """Recover a committed receipt within a fresh, owned read-only window."""
         readonly_started_ns = time.monotonic_ns()
         self._require_original_control_lease(operation_kind='store')
         try:
@@ -6977,10 +6739,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
                 'local-postgresql-store-readonly-transaction-unavailable') from None
         if not self._is_original_store_recovery_target(target) or self._journal is None:
             raise LocalPostgresError('local-postgresql-store-recovery-unverified')
-        # Reuse the exact original reservation when one exists.  After a
-        # process-local reservation has been lost, reconstruct only signed
-        # request and journal identities here; intent creation is deferred
-        # until the bounded observer has proved current authority and absence.
         reservation = next((entry[0] for entry in self._original_store_reservations.values()
                             if entry[0]._connection is connection), None)
         if reservation is None:
@@ -7069,11 +6827,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
             readonly_budget: _OriginalStoreReadonlyBudget
             ) -> tuple[_OriginalStoreCreationReservation,
                        _OriginalStoreCreationCapability, dict[str, Any]]:
-        """Reattach only a committed original store from its durable receipt chain.
-
-        This path performs no DDL.  A pending or ambiguous native outcome stays
-        fenced for a separate scope-specific recovery decision.
-        """
         self._require_original_control_lease(operation_kind='store')
         if (not self._is_original_store_recovery_target(target) or self._journal is None
                 or self._custodian is None or self._target_custody_journal_birth is None
@@ -7189,11 +6942,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
                         intent_payload['evidence']['controller']['oid'])
                     self._require_original_store_readonly_budget(readonly_budget)
                 elif native_effect is None:
-                    # A reserved-only or typed-intent-only cut cannot acquire
-                    # an owner effect merely from absence.  Recheck all live
-                    # authority/absence facts above, then append only the
-                    # matching original intent chain; this path still performs
-                    # no DDL and cannot restore a lost creation budget.
                     native_effect, native_outcome, request = \
                         self._recover_original_store_effect(
                             target, external_doc, store_state, reserved_event,
@@ -7204,10 +6952,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
                         raise LocalPostgresError(
                             'local-postgresql-store-recovery-intent-unresolved')
             if native_effect is not None:
-                # The outer recovery pass may already have rehydrated this same
-                # journal effect.  The readonly pass rehydrates it again into a
-                # distinct issuer-held handle, so keep the budget bound to the
-                # exact handle that its reservation will retain.
                 object.__setattr__(readonly_budget, '_effect', native_effect)
             if (absence_proof is None
                     and (type(receipt) is not dict or receipt['schemaOid'] <= 0
@@ -7269,9 +7013,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
             raise LocalPostgresError('local-postgresql-store-recovery-unverified') from None
 
         if absence_proof is not None:
-            # Catalog absence alone cannot establish transaction noncommit.
-            # Recovery has no original live attempt handle, so it must remain
-            # fenced and cannot terminalize either native or owner state.
             raise LocalPostgresError(
                 'local-postgresql-store-recovery-noncommit-unproven')
 
@@ -7448,7 +7189,7 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
             external_state = _replay(doc['events'], profile=JOURNAL_PROFILE_02)
             if budget_reservation is not None:
                 self._require_original_store_budget(value)
-        except Exception:  # noqa: BLE001
+        except Exception:
             raise LocalPostgresError('local-postgresql-store-reservation-stale') from None
         store_state = next((item for item in external_state['stores'].values()
                             if item['id'] == reservation['reservationId']), None)
@@ -7487,7 +7228,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
 
     def confirm_originals_store_creation(
             self, reservation: object, *, receipt: dict[str, Any]) -> _OriginalStoreCreationCapability:
-        """Confirm only the exact committed receipt on the reserved original store."""
         readonly_started_ns = time.monotonic_ns()
         self._require_original_control_lease(operation_kind='store')
         entry = self._original_store_reservations.get(id(reservation))
@@ -7665,8 +7405,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
                     == _canonical(original_request_payload.get('evidence'))
                 and recovery_authority._actual_observation_bytes
                     == original_reservation._evidence.native_observation_bytes):
-            # The full readonly observation already validated the exact original
-            # evidence against live authority. Do not reinterpret it as creation/off.
             if readonly_budget is not None:
                 self._require_original_store_readonly_budget(readonly_budget)
         else:
@@ -7826,13 +7564,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
             self, reservation: _OriginalStoreCreationReservation,
             capability: _OriginalStoreCreationCapability,
             connection: object) -> dict[str, Any]:
-        """Refresh current authority for a fully settled recovered store.
-
-        This is deliberately separate from the original creation/OFF resolver:
-        the signed request and approval remain the immutable authority, while
-        every current native fact is observed truthfully through a distinct
-        bounded read-only invocation.
-        """
         if (type(reservation) is not _OriginalStoreCreationReservation
                 or type(capability) is not _OriginalStoreCreationCapability
                 or reservation._issuer is not self
@@ -7939,9 +7670,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
                 'profile': payload['profile'], 'payload': payload,
                 'store': dict(store), 'verifiedTarget': verified_target,
                 'approval': approval,
-                # Keep the truthful live readonly observation. The payload
-                # remains the immutable signed authority used for caller-session
-                # checks; no readonly facts are normalized to OFF.
                 'nativeObservation': actual_observation,
                 'targetCustody': reference,
                 'creationReservationDigest': budget._reservation_digest,
@@ -7954,7 +7682,6 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
                 'local-postgresql-store-recovery-authority-unverified') from None
 
     def stop(self) -> None:
-        """Stop only this adapter's verified server process group."""
         with self._original_control_lease(operation_kind='process-recover'):
             if self._pg_process is not None:
                 self._stop_postmaster()
