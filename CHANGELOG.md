@@ -288,6 +288,10 @@ Earlier detail is in git history and on the GitHub Releases page.
   throwing. Regenerated metamodel manifest and action plan identity digests reflect the changed Rust resource
   bytes.
 
+- The release qualification checker now requires its referenced run to be a completed push run on the
+  release tag that concluded successfully, so a run whose test jobs failed or were skipped no longer
+  qualifies for publication. Regression coverage lives in `python/tests/test_qualified_release.py`.
+
 ## [0.10.22] - 2026-12-20
 
 - Build artifacts for Cloudflare D1 from a UMF source (`CONTRACT-081`). `umf-prepare-d1`, `umf-prepare-d1-writes`

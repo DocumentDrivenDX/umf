@@ -2,7 +2,7 @@
 //! Plain resource bundles shared by the full engine and the source-bound
 //! metamodel-compiler closure (which has no `engine` module).
 use crate::value::Value;
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ResourceSet {
     pub core_schema: Value,
     pub reference_schema: Value,
