@@ -22,7 +22,8 @@ const MAX_VALUE_BYTES: u32 = 65536;
 
 const KEYS: &str = "umf_identity_keys";
 
-/// Members of the signed body, in the signer's order.
+/// Members of the signed body, in the signer's order. SD-034 question 6 (answered by the owner:
+/// the host signs the in-app roles): `roles` carries them, and the database maps no group to a role.
 const MEMBERS: &[&str] = &[
     "kind", "subject", "roles", "groups", "schema", "pid", "started", "vxid", "expires",
 ];
