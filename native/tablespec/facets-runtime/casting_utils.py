@@ -38,17 +38,10 @@ SPARK_AVAILABLE = _spark_available
 logger = logging.getLogger(__name__)
 
 
-# Common date formats derived from the canonical SUPPORTED_DATE_FORMATS registry.
-# These are tried in order after the primary format fails.
-# NOTE: European formats (DD/MM/YYYY, DD-MM-YYYY) are intentionally excluded
-# to avoid ambiguity with US formats. For US healthcare data, MM/DD/YYYY
-# is the standard convention.
 COMMON_DATE_FORMATS: tuple[str, ...] = tuple(
     f.umf_format for f in SUPPORTED_DATE_FORMATS if f.format_type.value == "date"
 )
 
-# Common timestamp formats derived from the canonical SUPPORTED_DATE_FORMATS registry.
-# Order matters: more specific formats first.
 COMMON_TIMESTAMP_FORMATS: tuple[str, ...] = tuple(
     f.umf_format for f in SUPPORTED_DATE_FORMATS if f.format_type.value == "datetime"
 )
@@ -127,7 +120,7 @@ def safe_to_timestamp(
         raise ImportError(msg)
 
     if spark_format is None:
-        return F.try_to_timestamp(column)  # type: ignore[attr-defined]
+        return F.try_to_timestamp(column)
 
     can_use_try_with_format = not _is_spark_connect_column(column)
     if spark is not None:
@@ -138,13 +131,11 @@ def safe_to_timestamp(
         ]
 
     if can_use_try_with_format:
-        return F.try_to_timestamp(column, F.lit(spark_format))  # type: ignore[attr-defined]
+        return F.try_to_timestamp(column, F.lit(spark_format))
 
     regex = _format_to_prefilter_regex(spark_format)
-    parsed = F.to_timestamp(column, spark_format)  # type: ignore[attr-defined]
-    return F.when(column.rlike(regex), parsed).otherwise(  # type: ignore[attr-defined]
-        F.lit(None).cast("timestamp")  # type: ignore[attr-defined]
-    )
+    parsed = F.to_timestamp(column, spark_format)
+    return F.when(column.rlike(regex), parsed).otherwise(F.lit(None).cast("timestamp"))
 
 
 def safe_to_date(
@@ -182,7 +173,6 @@ def build_flexible_formats(
     else:
         return []
 
-    # Get formats from SUPPORTED_DATE_FORMATS (explicit UMF formats)
     supported = [
         fmt.umf_format for fmt in SUPPORTED_DATE_FORMATS if fmt.format_type in allowed
     ]
@@ -195,13 +185,11 @@ def build_flexible_formats(
             ordered.append(fmt)
             seen.add(fmt)
 
-    # Priority order: primary -> fallback -> supported -> common fallback
     add_format(primary_format)
     for fmt in fallback_formats or []:
         add_format(fmt)
     for fmt in supported:
         add_format(fmt)
-    # Add common fallback formats (includes two-digit year patterns, etc.)
     for fmt in common_formats:
         add_format(fmt)
 
@@ -248,75 +236,41 @@ def convert_umf_format_to_spark(umf_format: str) -> str:
     """
     import re
 
-    # Java SimpleDateFormat is case-sensitive
-    # Special handling for fractional seconds:
-    # - Fractional seconds (.SSSSSS, .SSS) use UPPERCASE S in Java SimpleDateFormat
-    # - Whole seconds (SS without dot prefix) use lowercase ss
-    # Strategy: Temporarily replace fractional seconds with placeholder,
-    # then convert whole seconds, then restore fractional seconds
-
     result = umf_format
 
-    # Step 1: Protect fractional seconds by replacing with placeholder
-    # Match dot followed by 1-9 S characters (fractional seconds)
-    # Use a placeholder that won't be affected by subsequent replacements
-    # Using only underscores and digits to avoid conflicts with ALL pattern replacements
-    # (A->a, D->d, H->h, M->M, Y->y, S->s, etc.)
     fractional_seconds_pattern = r"\.S+"
     fractional_matches = re.findall(fractional_seconds_pattern, result)
     for i, match in enumerate(fractional_matches):
         result = result.replace(match, f"__{i}__", 1)
 
-    # Step 2: Apply standard replacements
-    # Order matters! Replace longer patterns first to avoid partial matches
     replacements = [
-        ("YYYY", "yyyy"),  # 4-digit year
-        ("YY", "yy"),  # 2-digit year
-        ("DD", "dd"),  # Day of month (zero-padded)
-        ("HH", "HH"),  # Hour 24-hour zero-padded (no change, already correct)
-        ("hh", "hh"),  # Hour 12-hour zero-padded (no change, already correct)
-        ("SS", "ss"),  # Seconds (2-digit) - safe now, fractional seconds are protected
-        ("A", "a"),  # AM/PM marker (Java uses lowercase 'a' for both AM and PM)
-        # Single-character patterns for non-zero-padded values
-        # Must come after two-character patterns to avoid partial replacement
-        ("D", "d"),  # Day of month (no leading zero)
-        ("M", "M"),  # Month (no change - Java uses M for both)
-        ("H", "H"),  # Hour 24-hour no leading zero (no change - Java uses H)
-        ("h", "h"),  # Hour 12-hour no leading zero (no change - Java uses h)
-        # MM is tricky - it means both month and minutes in different contexts
-        # We need to handle this carefully based on position
+        ("YYYY", "yyyy"),
+        ("YY", "yy"),
+        ("DD", "dd"),
+        ("HH", "HH"),
+        ("hh", "hh"),
+        ("SS", "ss"),
+        ("A", "a"),
+        ("D", "d"),
+        ("M", "M"),
+        ("H", "H"),
+        ("h", "h"),
     ]
 
-    # Apply replacements
     for umf_token, spark_token in replacements:
         result = result.replace(umf_token, spark_token)
 
-    # Handle MM (month vs minutes) based on context
-    # MM in date portion (before T or space) stays as MM (month)
-    # MM after : in time portion becomes mm (minutes)
-    #
-    # Strategy: Split on T or space to separate date from time parts
-    # Then only convert MM->mm in the time portion (which contains :)
-    # Split into date and time parts (separated by T or space)
-    # Keep the separator for reassembly
     match = re.match(r"^([^T\s]+)([T\s]?)(.*)$", result)
     if match:
         date_part, separator, time_part = match.groups()
-        # Only convert MM to mm in the time part (which has colons)
         if time_part and ":" in time_part:
             time_part = time_part.replace("MM", "mm")
         result = date_part + separator + time_part
 
-    # Escape literal 'T' separator in ISO 8601 formats (e.g., YYYY-MM-DDTHH:MM:SS)
-    # Java SimpleDateFormat requires literal characters to be quoted with single quotes
-    # Replace 'T' between date and time components with quoted literal
     if "dTH" in result or "dTh" in result:
         result = result.replace("dTH", "d'T'H").replace("dTh", "d'T'h")
 
-    # Step 3: Restore fractional seconds (Java uses uppercase S for fractional seconds)
-    # IMPORTANT: This must happen LAST to avoid placeholder being affected by other replacements
     for i, match in enumerate(fractional_matches):
-        # Keep fractional seconds uppercase (.SSSSSS stays .SSSSSS in Java)
         result = result.replace(f"__{i}__", match)
 
     return result
@@ -362,9 +316,6 @@ def convert_umf_format_to_duckdb(umf_format: str) -> str:
     return fmt
 
 
-# Registry-driven lookup for the DuckDB converter. Built from the SAME
-# SUPPORTED_DATE_FORMATS source as the Spark path so the two dialects can never
-# drift in which UMF formats they accept (enforced by a parity unit test).
 _DUCKDB_FORMAT_BY_UMF: dict[str, str] = {
     f.umf_format: f.strftime_format for f in SUPPORTED_DATE_FORMATS
 }
@@ -375,33 +326,12 @@ def _is_registry_format(umf_format: str) -> bool:
     return umf_format in _DUCKDB_FORMAT_BY_UMF
 
 
-# Explicit non-strftime UMF format SENTINELS for the two numeric date/time
-# encodings the runtime caster supports but a plain strptime/to_timestamp cannot:
-#
-#   EPOCH_MS     -- Unix epoch milliseconds (the runtime
-#                   cast_timestamp_with_epoch_fallback path).
-#   EXCEL_SERIAL -- Excel serial day number (the runtime
-#                   convert_excel_serial_to_date path).
-#
-# These are OPT-IN flags, not heuristics: a 4-6 digit integer is indistinguishable
-# from a legitimate numeric ID, so Excel-serial handling is emitted ONLY when the
-# UMF column explicitly declares EXCEL_SERIAL -- never inferred from the value.
-# EPOCH_MS likewise must be declared; the detection regex below only governs which
-# *rows* take the epoch branch once the column has opted in (mirroring the runtime
-# caster, which converts detected epoch rows and format-parses the rest).
 EPOCH_MS_FORMAT = "EPOCH_MS"
 EXCEL_SERIAL_FORMAT = "EXCEL_SERIAL"
 
-# Row-level epoch-ms detection, identical to the runtime is_epoch_milliseconds /
-# cast_timestamp_with_epoch_fallback patterns: scientific notation (1.75E+12) OR a
-# bare 12+-digit integer. Kept here as the single source both the Spark and DuckDB
-# SQL branches render, so the two engines gate on byte-identical predicates.
 _EPOCH_MS_SCIENTIFIC_PATTERN = r"^[0-9]+\.?[0-9]*[Ee][+\-]?[0-9]+$"
 _EPOCH_MS_LARGE_INT_PATTERN = r"^[0-9]{12,}$"
 
-# Excel epoch (serial 0). Excel serial N == this date + N days. The runtime
-# convert_excel_serial_to_date uses date_add(date'1899-12-30', cast(int)); the SQL
-# emitters reproduce that exactly so all three paths agree.
 _EXCEL_EPOCH_DATE = "1899-12-30"
 
 
@@ -434,10 +364,6 @@ def _epoch_ms_cast_sql(column: str, target: str, *, is_duck: bool) -> str:
             f"(regexp_full_match({column}, '{_EPOCH_MS_SCIENTIFIC_PATTERN}') "
             f"OR regexp_full_match({column}, '{_EPOCH_MS_LARGE_INT_PATTERN}'))"
         )
-        # make_timestamp(us) avoids DuckDB's TIMESTAMPTZ path (to_timestamp returns
-        # WITH TIME ZONE, which localizes on cast); building from whole-second
-        # microseconds yields the same naive UTC wall clock Spark's from_unixtime
-        # produces under a UTC session.
         epoch = (
             f"make_timestamp(cast(floor(try_cast({column} as double)/1000) "
             f"as bigint)*1000000)"
@@ -462,33 +388,12 @@ def _excel_serial_cast_sql(column: str, *, is_duck: bool) -> str:
     ANSI-disabled ``cast`` of a bad int -> NULL), so the date_add yields NULL too.
     """
     if is_duck:
-        # date + integer adds days in DuckDB; try_cast NULLs non-integers.
         return (
             f"cast(date '{_EXCEL_EPOCH_DATE}' + try_cast({column} as integer) as date)"
         )
-    # date_add mirrors the runtime F.date_add(excel_epoch, col.cast('int')), but uses
-    # try_cast (not plain cast) for the serial->int step: the runtime relies on
-    # ANSI-disabled cast to NULL non-integers, which holds on classic Spark but NOT
-    # on strict backends (Spark Connect / DataFusion / Sail abort on a bad cast).
-    # try_cast NULLs on failure on EVERY Spark backend, so the committed artifact is
-    # portable without depending on a session ANSI toggle -- matching the DuckDB
-    # try_cast above and keeping the dirty-row NULL contract symmetric cross-engine.
     return f"date_add(cast('{_EXCEL_EPOCH_DATE}' as date), try_cast({column} as int))"
 
 
-# strftime directive -> structural regex fragment for the DuckDB padding pre-filter.
-# DuckDB's try_strptime is uniformly lenient: %m/%d/%H/%M/%S accept BOTH "6" and
-# "06", and %Y accepts a short year. Spark's to_timestamp is strict about
-# zero-padded fields: with format "MM/dd/yyyy", Spark NULLs "6/3/2026" but DuckDB
-# would silently parse it. To keep the byte-identical canonical-form contract for
-# malformed input, we gate the DuckDB parse behind a regex that demands the SAME
-# field widths Spark requires, so a value Spark would NULL also NULLs in DuckDB.
-#
-# Zero-padded directives require EXACTLY two digits (Spark MM/dd/HH/mm/ss/hh);
-# their non-padding %-X variants accept one or two (Spark M/d/H/h, which also
-# tolerate a leading zero). %Y is four digits, %y is two, %f defaults to 1-6
-# fractional digits (the cap is narrowed per-format via fractional_cap; see
-# _duckdb_padding_prefilter_regex), and %p is the case-insensitive AM/PM marker.
 _DUCKDB_DIRECTIVE_REGEX: dict[str, str] = {
     "%Y": r"\d{4}",
     "%y": r"\d{2}",
@@ -503,9 +408,6 @@ _DUCKDB_DIRECTIVE_REGEX: dict[str, str] = {
     "%-H": r"\d{1,2}",
     "%-I": r"\d{1,2}",
     "%f": r"\d{1,6}",
-    # AM/PM marker, case-INSENSITIVE: both Spark's DateTimeFormatter
-    # (parseCaseInsensitive) and DuckDB's %p accept mixed case ("Pm", "pM"), so the
-    # pre-filter must too or it would over-strictly NULL values both engines parse.
     "%p": r"[AaPp][Mm]",
 }
 
@@ -545,7 +447,6 @@ def _duckdb_padding_prefilter_regex(
     (so "6/3/2026" is rejected against ``%m/%d/%Y``) but leaves value-range checks
     (month 13, day 30) to ``try_strptime`` itself, which NULLs them in both engines.
     """
-    # Longer directives first so "%-m" is matched before "%m"/"%-"/"%".
     directives = sorted(_DUCKDB_DIRECTIVE_REGEX, key=len, reverse=True)
     parts: list[str] = []
     idx = 0
@@ -630,16 +531,10 @@ def cast_column_sql(
 
     """
     render_dialect = normalize_cast_dialect(dialect)
-    # Databricks SQL == Spark SQL for our casts: try_to_timestamp + Java date
-    # tokens. We keep 'databricks' as a distinct, explicitly-selectable named
-    # dialect but render it through the identical Spark code path below, so the two
-    # never drift. Everything past this point only distinguishes duckdb vs not.
     is_duck = render_dialect == "duckdb"
     t = target_type.upper()
     typed_raw = (source_kind or "").lower() in {"jdbc", "json", "parquet"}
 
-    # String types: raw landing data is already a string -- passthrough.
-    # Identical across both dialects.
     if t in ("STRING", "VARCHAR", "TEXT", "CHAR"):
         return column
 
@@ -664,34 +559,19 @@ def cast_column_sql(
         cast_kw = "try_cast" if is_duck else "cast"
         return f"{cast_kw}({column} as {sql_type})"
 
-    # Numerics: strip a leading "$", trim, and treat empty/whitespace strings as
-    # NULL (cast fails on "") before casting -- mirrors cast_column_with_format.
-    # The cleaning + nullif logic is identical; only the regex backslash escaping
-    # and the cast keyword differ between dialects.
     if t in ("INTEGER", "DECIMAL", "DOUBLE", "FLOAT"):
-        # Spark SQL needs a doubled backslash ('^\\$'); DuckDB regexp_replace
-        # treats '\\' as a literal backslash, so it needs a single one ('^\$').
         dollar_re = "'^\\$'" if is_duck else "'^\\\\$'"
         cleaned = f"nullif(trim(regexp_replace({column}, {dollar_re}, '')), '')"
         if t == "INTEGER":
             sql_type = "INT"
         elif t == "DECIMAL":
             sql_type = f"DECIMAL({precision or 10},{scale if scale is not None else 2})"
-        else:  # DOUBLE, FLOAT -> double (runtime maps FLOAT to DoubleType)
+        else:
             sql_type = "DOUBLE"
         cast_kw = "try_cast" if is_duck else "cast"
         return f"{cast_kw}({cleaned} as {sql_type})"
 
-    # Date/time: graceful NULL-on-failure parsing.
-    #   spark  -> try_to_timestamp(col[, javaFmt])  (Spark 4.0+)
-    #   duckdb -> try_strptime(col, strftimeFmt)     (NULL when unparseable)
     if t in ("DATE", "DATETIME", "TIMESTAMP"):
-        # Numeric date/time encodings the runtime caster supports but strptime/
-        # to_timestamp cannot. These are EXPLICIT opt-in formats (never inferred
-        # from the value, so legitimate numeric strings are never corrupted) and
-        # bypass the strftime registry guard below: both dialects render the same
-        # detection + conversion, reaching parity with the runtime epoch/Excel
-        # casters. See _epoch_ms_cast_sql / _excel_serial_cast_sql.
         if format == EPOCH_MS_FORMAT:
             return _epoch_ms_cast_sql(
                 column, t if t == "DATE" else "TIMESTAMP", is_duck=is_duck
@@ -704,15 +584,6 @@ def cast_column_sql(
                 )
                 raise ValueError(msg)
             return _excel_serial_cast_sql(column, is_duck=is_duck)
-        # Single-registry guard for the ingest seam. convert_umf_format_to_spark is
-        # a permissive string transformer (it happily rewrites e.g. 2-digit-year
-        # "MM/DD/YY" -> "MM/dd/yy"), but DuckDB and Spark do NOT agree on every such
-        # format: Spark's "yy" always resolves to 20xx while DuckDB's %y pivots at
-        # 1969, so the SAME 2-digit-year input would yield DIFFERENT centuries and
-        # silently break the byte-identical canonical-form contract. To keep the two
-        # ingest emitters symmetric, BOTH dialects accept only formats proven in the
-        # shared SUPPORTED_DATE_FORMATS registry and otherwise raise the same error
-        # (rather than one crashing while the other emits a divergent cast).
         if format and not _is_registry_format(format):
             supported = ", ".join(sorted(_DUCKDB_FORMAT_BY_UMF))
             msg = (
@@ -724,12 +595,6 @@ def cast_column_sql(
         if is_duck:
             if format:
                 duck_format = convert_umf_format_to_duckdb(format)
-                # Gate try_strptime behind a Spark-equivalent padding regex so a
-                # malformed-padding value Spark would NULL (e.g. "6/3/2026" under
-                # MM/DD/YYYY) also NULLs in DuckDB, preserving byte-identical
-                # canonical output. The fractional cap is taken from the UMF S-run
-                # so ".SSS" rejects 4+ fractional digits exactly as Spark does.
-                # See _duckdb_padding_prefilter_regex.
                 prefilter = _duckdb_padding_prefilter_regex(
                     duck_format, fractional_cap=_fractional_digit_cap(format)
                 )
@@ -739,8 +604,6 @@ def cast_column_sql(
                     f"then {strptime} end"
                 )
             else:
-                # No declared format: cast through DuckDB's permissive TIMESTAMP
-                # parser, which returns NULL on failure under try_cast.
                 expr = f"try_cast({column} as timestamp)"
             return f"cast({expr} as date)" if t == "DATE" else expr
 
@@ -752,8 +615,6 @@ def cast_column_sql(
         return f"cast({expr} as date)" if t == "DATE" else expr
 
     if t == "BOOLEAN":
-        # DuckDB cast aborts on malformed booleans; try_cast keeps NULL-on-failure
-        # parity with the ANSI-disabled Spark baseline.
         return (
             f"try_cast({column} as boolean)"
             if is_duck
@@ -817,67 +678,49 @@ def cast_column_with_format(
 
     target_type_upper = target_type.upper()
 
-    # Preprocess for numeric types: strip currency symbols and handle empty strings
     if target_type_upper in ("INTEGER", "DECIMAL", "DOUBLE", "FLOAT"):
         from pyspark.sql.types import StringType
 
-        # Strip leading currency symbol ($) and trim whitespace
         column = F.regexp_replace(F.trim(column), r"^\$", "")
-        # Convert empty/whitespace-only strings to NULL (Spark cast fails on empty strings)
         column = F.when(F.trim(column) == "", F.lit(None).cast(StringType())).otherwise(
             column
         )
 
-    # STRING type - no casting needed, already string
     if target_type_upper == "STRING":
         logger.debug("Column already STRING type, no casting needed")
         return column
 
-    # Map type names to Spark types for simple cast()
     if not SPARK_AVAILABLE:
         msg = "PySpark types required but not available"
         raise ImportError(msg)
 
     type_mapping = {
-        "INTEGER": IntegerType(),  # type: ignore[misc]
-        "DOUBLE": DoubleType(),  # type: ignore[misc]
-        "FLOAT": DoubleType(),  # type: ignore[misc]
-        "BOOLEAN": BooleanType(),  # type: ignore[misc]
-        "DECIMAL": DecimalType(10, 2),  # type: ignore[misc]
+        "INTEGER": IntegerType(),
+        "DOUBLE": DoubleType(),
+        "FLOAT": DoubleType(),
+        "BOOLEAN": BooleanType(),
+        "DECIMAL": DecimalType(10, 2),
     }
 
-    # For DATE and TIMESTAMP with format, use try_to_timestamp for graceful handling
     if target_type_upper == "DATE" and format:
         spark_format = convert_umf_format_to_spark(format)
         logger.debug(f"Casting to DATE with format: {format} -> {spark_format}")
-        return F.try_to_timestamp(column, F.lit(spark_format)).cast("date")  # type: ignore[attr-defined]
+        return F.try_to_timestamp(column, F.lit(spark_format)).cast("date")
 
     if target_type_upper == "TIMESTAMP" and format:
         spark_format = convert_umf_format_to_spark(format)
         logger.debug(f"Casting to TIMESTAMP with format: {format} -> {spark_format}")
-        return F.try_to_timestamp(column, F.lit(spark_format))  # type: ignore[attr-defined]
+        return F.try_to_timestamp(column, F.lit(spark_format))
 
-    # For DATE/TIMESTAMP without format, use try_to_timestamp with default format
     if target_type_upper == "DATE":
-        return F.try_to_timestamp(column).cast("date")  # type: ignore[attr-defined]
+        return F.try_to_timestamp(column).cast("date")
 
     if target_type_upper == "TIMESTAMP":
-        return F.try_to_timestamp(column)  # type: ignore[attr-defined]
+        return F.try_to_timestamp(column)
 
-    # For other types, use a NULL-on-failure cast. ``Column.cast`` is ANSI-strict on
-    # Spark 4.0 (and on Spark Connect / DataFusion), so a non-numeric string like
-    # ``"abc"`` -> INT raises ``NumberFormatException`` [CAST_INVALID_INPUT] INSTEAD of
-    # producing NULL. Inside GX single-batch metric resolution that raised exception
-    # makes GX silently DROP the expectation, so uncastable numeric dirt can vanish
-    # from the results and a cast-only suite can falsely report success. ``try_cast``
-    # returns NULL on un-castable input (mirroring the already-null-safe
-    # ``try_to_timestamp`` used for DATE/TIMESTAMP above), so the failure is COUNTED by
-    # ``validate_cast_to_type`` rather than thrown. ``try_cast`` is available on
-    # ``Column`` for both classic Spark and Connect (PySpark 3.5+).
     if target_type_upper in type_mapping:
         return column.try_cast(type_mapping[target_type_upper])
 
-    # Unknown type
     msg = f"Unsupported target_type: {target_type}. Supported types: {[*list(type_mapping.keys()), 'DATE', 'TIMESTAMP', 'STRING']}"
     raise ValueError(msg)
 
@@ -906,8 +749,6 @@ def is_excel_serial_date(column: Column) -> Column:
         msg = "PySpark is required for Excel serial date detection"
         raise ImportError(msg)
 
-    # Pattern: 4-6 digit integer (covers dates from ~1927 to ~2737)
-    # This avoids false positives with epoch ms (12+ digits) and small IDs
     excel_serial_pattern = r"^[0-9]{4,6}$"
 
     return column.rlike(excel_serial_pattern)
@@ -943,11 +784,8 @@ def convert_excel_serial_to_date(column: Column) -> Column:
         msg = "PySpark is required for Excel serial date conversion"
         raise ImportError(msg)
 
-    # Excel epoch is Dec 30, 1899 (serial 0)
-    # Use date_add to add the serial number of days to the epoch
-    # This avoids timezone issues that occur with Unix timestamp conversion
-    excel_epoch = F.lit("1899-12-30").cast("date")  # type: ignore[attr-defined]
-    return F.date_add(excel_epoch, column.cast("int"))  # type: ignore[attr-defined]
+    excel_epoch = F.lit("1899-12-30").cast("date")
+    return F.date_add(excel_epoch, column.cast("int"))
 
 
 def convert_excel_serial_to_timestamp(column: Column) -> Column:
@@ -975,25 +813,19 @@ def convert_excel_serial_to_timestamp(column: Column) -> Column:
         msg = "PySpark is required for Excel serial timestamp conversion"
         raise ImportError(msg)
 
-    # Convert to double to handle fractional values
     serial_double = column.cast("double")
 
-    # Extract the integer (date) and fractional (time) parts
-    date_part = F.floor(serial_double).cast("int")  # type: ignore[attr-defined]
-    time_fraction = serial_double - F.floor(serial_double)  # type: ignore[attr-defined]
+    date_part = F.floor(serial_double).cast("int")
+    time_fraction = serial_double - F.floor(serial_double)
 
-    # Convert date part using date_add from Excel epoch
-    excel_epoch = F.lit("1899-12-30").cast("date")  # type: ignore[attr-defined]
-    date_value = F.date_add(excel_epoch, date_part)  # type: ignore[attr-defined]
+    excel_epoch = F.lit("1899-12-30").cast("date")
+    date_value = F.date_add(excel_epoch, date_part)
 
-    # Convert date to timestamp at midnight, then add time as seconds
-    # Time fraction: 0.5 = 12 hours = 43200 seconds
     seconds_in_day = 86400
     time_seconds = (time_fraction * seconds_in_day).cast("long")
 
-    # Combine: timestamp at midnight + time offset in seconds
     midnight_ts = date_value.cast("timestamp")
-    return midnight_ts + F.expr("INTERVAL 1 SECOND") * time_seconds  # type: ignore[attr-defined]
+    return midnight_ts + F.expr("INTERVAL 1 SECOND") * time_seconds
 
 
 def is_epoch_milliseconds(column: Column) -> Column:
@@ -1016,13 +848,10 @@ def is_epoch_milliseconds(column: Column) -> Column:
         msg = "PySpark is required for epoch detection"
         raise ImportError(msg)
 
-    # Pattern for scientific notation: digits, optional decimal, E/e, optional +/-, digits
     scientific_pattern = r"^[0-9]+\.?[0-9]*[Ee][+\-]?[0-9]+$"
 
-    # Pattern for large numeric values (epoch ms are typically 13+ digits for dates after 2001)
     large_number_pattern = r"^[0-9]{12,}$"
 
-    # Use rlike directly on the column expression
     return column.rlike(scientific_pattern) | column.rlike(large_number_pattern)
 
 
@@ -1046,9 +875,8 @@ def convert_epoch_ms_to_timestamp(column: Column) -> Column:
         msg = "PySpark is required for epoch conversion"
         raise ImportError(msg)
 
-    # Cast to double first to handle scientific notation, then divide by 1000 for seconds
     epoch_seconds = column.cast("double") / 1000
-    return F.from_unixtime(epoch_seconds).cast("timestamp")  # type: ignore[attr-defined]
+    return F.from_unixtime(epoch_seconds).cast("timestamp")
 
 
 def try_parse_flexible_timestamp(
@@ -1083,22 +911,16 @@ def try_parse_flexible_timestamp(
         formats_to_try.extend(fallback_formats)
     formats_to_try = [fmt for fmt in formats_to_try if fmt]
 
-    # Start with NULL as default
-    result = F.lit(None).cast("timestamp")  # type: ignore[attr-defined]
+    result = F.lit(None).cast("timestamp")
 
-    # Try formats in reverse order so first format has highest priority
     for fmt in reversed(formats_to_try):
         spark_format = convert_umf_format_to_spark(fmt)
-        parsed = F.try_to_timestamp(column, F.lit(spark_format))  # type: ignore[attr-defined]
+        parsed = F.try_to_timestamp(column, F.lit(spark_format))
 
-        # Use coalesce to keep first successful parse
-        result = F.coalesce(parsed, result)  # type: ignore[attr-defined]
+        result = F.coalesce(parsed, result)
 
-    # Preserve epoch parsing even when flexible formats are provided
     epoch_timestamp = convert_epoch_ms_to_timestamp(column)
-    return F.when(is_epoch_milliseconds(column), epoch_timestamp).otherwise(  # type: ignore[attr-defined]
-        result
-    )
+    return F.when(is_epoch_milliseconds(column), epoch_timestamp).otherwise(result)
 
 
 def cast_timestamp_with_epoch_fallback(
@@ -1126,26 +948,21 @@ def cast_timestamp_with_epoch_fallback(
         msg = "PySpark is required for timestamp casting"
         raise ImportError(msg)
 
-    # Detect if value looks like epoch milliseconds
     scientific_pattern = r"^[0-9]+\.?[0-9]*[Ee][+\-]?[0-9]+$"
     large_number_pattern = r"^[0-9]{12,}$"
 
-    # Use rlike directly on the column expression
     is_epoch = column.rlike(scientific_pattern) | column.rlike(large_number_pattern)
 
-    # Convert epoch ms to timestamp
     epoch_seconds = column.cast("double") / 1000
-    epoch_timestamp = F.from_unixtime(epoch_seconds).cast("timestamp")  # type: ignore[attr-defined]
+    epoch_timestamp = F.from_unixtime(epoch_seconds).cast("timestamp")
 
-    # Parse with format
     if format:
         spark_format = convert_umf_format_to_spark(format)
-        format_timestamp = F.try_to_timestamp(column, F.lit(spark_format))  # type: ignore[attr-defined]
+        format_timestamp = F.try_to_timestamp(column, F.lit(spark_format))
     else:
-        format_timestamp = F.try_to_timestamp(column)  # type: ignore[attr-defined]
+        format_timestamp = F.try_to_timestamp(column)
 
-    # Use epoch conversion if detected, otherwise use format parsing
-    return F.when(is_epoch, epoch_timestamp).otherwise(format_timestamp)  # type: ignore[attr-defined]
+    return F.when(is_epoch, epoch_timestamp).otherwise(format_timestamp)
 
 
 def cast_date_with_flexible_fallback(
@@ -1198,43 +1015,30 @@ def cast_date_with_flexible_fallback(
         msg = "PySpark is required for date casting"
         raise ImportError(msg)
 
-    # Normalize whitespace: trim leading/trailing and collapse multiple internal spaces
-    # This handles inputs like "  2025-01-15  " or "01/01/2024  10:00 AM"
-    normalized_col = F.regexp_replace(F.trim(column), r"\s+", " ")  # type: ignore[attr-defined]
+    normalized_col = F.regexp_replace(F.trim(column), r"\s+", " ")
 
-    # Detect Excel serial dates (4-6 digit integers like 45141)
-    is_excel = is_excel_serial_date(F.trim(column))  # type: ignore[attr-defined]
-    excel_date = convert_excel_serial_to_date(F.trim(column))  # type: ignore[attr-defined]
+    is_excel = is_excel_serial_date(F.trim(column))
+    excel_date = convert_excel_serial_to_date(F.trim(column))
 
-    # Build list of formats to try
-    # Primary format first (if specified), then common date formats, then timestamp formats
     formats_to_try: list[str] = []
     if format:
         formats_to_try.append(format)
-    # Add common date formats that aren't already the primary
     for common_fmt in COMMON_DATE_FORMATS:
         if common_fmt not in formats_to_try:
             formats_to_try.append(common_fmt)
-    # Also try timestamp formats (we'll extract the date portion)
     for ts_fmt in COMMON_TIMESTAMP_FORMATS:
         if ts_fmt not in formats_to_try:
             formats_to_try.append(ts_fmt)
 
-    # Start with NULL as default
-    result = F.lit(None).cast("date")  # type: ignore[attr-defined]
+    result = F.lit(None).cast("date")
 
-    # Try formats in reverse order so first format has highest priority (via coalesce)
     for fmt in reversed(formats_to_try):
         spark_format = convert_umf_format_to_spark(fmt)
-        # try_to_timestamp with cast to date for graceful NULL handling
-        # This works for both date-only and timestamp formats
-        parsed = F.try_to_timestamp(normalized_col, F.lit(spark_format)).cast("date")  # type: ignore[attr-defined]
+        parsed = F.try_to_timestamp(normalized_col, F.lit(spark_format)).cast("date")
 
-        # Use coalesce to keep first successful parse
-        result = F.coalesce(parsed, result)  # type: ignore[attr-defined]
+        result = F.coalesce(parsed, result)
 
-    # Use Excel serial conversion if detected, otherwise use format-based parsing
-    return F.when(is_excel, excel_date).otherwise(result)  # type: ignore[attr-defined]
+    return F.when(is_excel, excel_date).otherwise(result)
 
 
 def cast_timestamp_with_flexible_fallback(
@@ -1275,50 +1079,37 @@ def cast_timestamp_with_flexible_fallback(
         msg = "PySpark is required for timestamp casting"
         raise ImportError(msg)
 
-    # Normalize whitespace: trim leading/trailing and collapse multiple internal spaces
-    # This handles inputs like "  2025-01-15 10:30  " or "01/01/2024  10:00  AM"
-    normalized_col = F.regexp_replace(F.trim(column), r"\s+", " ")  # type: ignore[attr-defined]
-    trimmed_col = F.trim(column)  # type: ignore[attr-defined]
+    normalized_col = F.regexp_replace(F.trim(column), r"\s+", " ")
+    trimmed_col = F.trim(column)
 
-    # Detect if value looks like epoch milliseconds (check before normalization affects it)
     scientific_pattern = r"^[0-9]+\.?[0-9]*[Ee][+\-]?[0-9]+$"
     large_number_pattern = r"^[0-9]{12,}$"
     is_epoch = trimmed_col.rlike(scientific_pattern) | trimmed_col.rlike(
         large_number_pattern
     )
 
-    # Convert epoch ms to timestamp
     epoch_seconds = trimmed_col.cast("double") / 1000
-    epoch_timestamp = F.from_unixtime(epoch_seconds).cast("timestamp")  # type: ignore[attr-defined]
+    epoch_timestamp = F.from_unixtime(epoch_seconds).cast("timestamp")
 
-    # Detect Excel serial dates (4-6 digits, optionally with decimal for time)
-    # Pattern allows for fractional part (e.g., 45141.5 = noon on that date)
     excel_serial_pattern = r"^[0-9]{4,6}(\.[0-9]+)?$"
     is_excel = trimmed_col.rlike(excel_serial_pattern)
     excel_timestamp = convert_excel_serial_to_timestamp(trimmed_col)
 
-    # Build list of formats to try for non-epoch values
     formats_to_try: list[str] = []
     if format:
         formats_to_try.append(format)
-    # Add common formats that aren't already the primary
     for common_fmt in COMMON_TIMESTAMP_FORMATS:
         if common_fmt not in formats_to_try:
             formats_to_try.append(common_fmt)
 
-    # Start with NULL as default
-    format_timestamp = F.lit(None).cast("timestamp")  # type: ignore[attr-defined]
+    format_timestamp = F.lit(None).cast("timestamp")
 
-    # Try formats in reverse order so first format has highest priority (via coalesce)
     for fmt in reversed(formats_to_try):
         spark_format = convert_umf_format_to_spark(fmt)
-        parsed = F.try_to_timestamp(normalized_col, F.lit(spark_format))  # type: ignore[attr-defined]
+        parsed = F.try_to_timestamp(normalized_col, F.lit(spark_format))
 
-        # Use coalesce to keep first successful parse
-        format_timestamp = F.coalesce(parsed, format_timestamp)  # type: ignore[attr-defined]
+        format_timestamp = F.coalesce(parsed, format_timestamp)
 
-    # Priority: epoch ms > Excel serial > format-based parsing
-    # Epoch ms checked first (12+ digits), then Excel serial (4-6 digits)
-    return F.when(is_epoch, epoch_timestamp).otherwise(  # type: ignore[attr-defined]
-        F.when(is_excel, excel_timestamp).otherwise(format_timestamp)  # type: ignore[attr-defined]
+    return F.when(is_epoch, epoch_timestamp).otherwise(
+        F.when(is_excel, excel_timestamp).otherwise(format_timestamp)
     )
