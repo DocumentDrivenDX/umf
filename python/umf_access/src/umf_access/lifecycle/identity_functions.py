@@ -104,6 +104,18 @@ def identity_statements(schema: str, *, person_role: str, batch_role: str) -> li
  inner_pad pg_catalog.bytea NOT NULL CHECK (pg_catalog.octet_length(inner_pad) = 64),
  outer_pad pg_catalog.bytea NOT NULL CHECK (pg_catalog.octet_length(outer_pad) = 64))""",
         f"REVOKE ALL PRIVILEGES ON TABLE {s}.{KEYS} FROM PUBLIC",
+        # A managed service may grant on every new table (CONTRACT-087, Key): take back every
+        # grant the owner role holds the right to revoke, before anything else can read it.
+        f"""DO $umf$
+DECLARE g pg_catalog.oid;
+BEGIN
+ FOR g IN SELECT DISTINCT x.grantee FROM pg_catalog.pg_class c, pg_catalog.aclexplode(c.relacl) x
+  WHERE c.oid = {_literal(_q(schema) + "." + KEYS)}::pg_catalog.regclass AND x.grantee <> c.relowner AND x.grantee <> 0 LOOP
+  EXECUTE pg_catalog.format('REVOKE ALL PRIVILEGES ON TABLE %s FROM %s',
+   {_literal(_q(schema) + "." + KEYS)}, g::pg_catalog.regrole::pg_catalog.text);
+ END LOOP;
+END
+$umf$""",
         f"""CREATE FUNCTION {s}.umf_identity_signature(key_id pg_catalog.text, body pg_catalog.text)
 RETURNS pg_catalog.text LANGUAGE sql {_COMMON} AS $umf$
 SELECT {_SIGNATURE_SQL} FROM {s}.{KEYS} k WHERE k.key_id = $1
@@ -203,6 +215,29 @@ $umf$""",
          f"{s}.umf_identity_session(pg_catalog.text) TO {batch}"),
     ]
     return statements
+
+
+# `name(argument types)` of every function `identity_statements` creates, as
+# `pg_catalog.oidvectortypes` prints them.
+FUNCTIONS = ("umf_identity_batch_verified()", "umf_identity_check(text)", "umf_identity_groups()",
+             "umf_identity_person()", "umf_identity_person_verified()", "umf_identity_roles()",
+             "umf_identity_session(text)", "umf_identity_signature(text, text)")
+
+
+def shared_profile(configuration: dict[str, object]) -> bool:
+    """Whether the configuration selects this profile; absence keeps the per-person profile."""
+    return configuration.get("identityProfile") == PROFILE
+
+
+def identity_functions(configuration: dict[str, object]) -> list[str]:
+    """The install-schema functions the external-authority check exempts (CONTRACT-087): the
+    profile's own, and only when the configuration selects it."""
+    return list(FUNCTIONS) if shared_profile(configuration) else []
+
+
+def identity_relations(configuration: dict[str, object]) -> list[str]:
+    """The relations the profile adds to the install schema's inventory."""
+    return [KEYS] if shared_profile(configuration) else []
 
 
 def insert_key_sql(schema: str) -> str:

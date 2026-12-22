@@ -131,7 +131,10 @@ FROM pg_catalog.aclexplode(pg_catalog.acldefault('n',%s::pg_catalog.oid))""",(ow
         raise CatalogError('privilege-mismatch')
     inventory = yield _Query('all',"""SELECT c.relname FROM pg_catalog.pg_class c
 WHERE c.relnamespace=%s AND c.relkind NOT IN ('i','I') ORDER BY c.relname""",(schema_id,))
-    names = sorted([(t['name'],) for t in source['expectedCatalog']['tables']]+[(HEAD,),(HISTORY,)])
+    from .identity_functions import identity_relations
+
+    names = sorted([(t['name'],) for t in source['expectedCatalog']['tables']]+[(HEAD,),(HISTORY,)]
+                   +[(name,) for name in identity_relations(cfg)])
     if 'outcomeShape' in expected:
         names=sorted([*names,(OUTCOMES,)])
     if expected.get('version') == 'umf.table-installation/0.3':

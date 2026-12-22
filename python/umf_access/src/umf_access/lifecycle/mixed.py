@@ -126,7 +126,9 @@ def _verify_source_metadata_inventory(connection, bundle, approval_profile, *,
                                       progress_required=True):
     schema = bundle['configuration']['schema']
     rows = _all(connection, "SELECT c.relname,c.relkind FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=%s AND c.relkind IN ('r','p','v','m','S','f') ORDER BY c.relname", (schema,))
-    fixed = {HISTORY:'r', OUTCOMES:'r', HEAD:'v'}
+    from .identity_functions import identity_relations
+
+    fixed = {HISTORY:'r', OUTCOMES:'r', HEAD:'v', **dict.fromkeys(identity_relations(bundle['configuration']), 'r')}
     if progress_required:
         fixed[PROGRESS] = 'r'
     if approval_profile == APPROVAL_PROFILE:
