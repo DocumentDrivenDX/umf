@@ -2880,6 +2880,17 @@ impl CodegenEngine<'_> {
                 Err(error) => Ok(portable_blocked(&error, ctx)?),
             };
         }
+        if plan_version_is_g11(get(input, "options"))
+            && get(&bundle, "configuration")
+                .and_then(|configuration| get(configuration, "identityProfile"))
+                .is_some()
+        {
+            return Ok(blocked(
+                "TABLE_MIGRATION_OPTIONS",
+                "/next/configuration/identityProfile",
+                "Generation ingress (G11) is not qualified with the signed-identity profile",
+            ));
+        }
         let options =
             match migration_options(get(input, "options"), previous.as_ref(), &bundle, ctx) {
                 Ok(value) => value,

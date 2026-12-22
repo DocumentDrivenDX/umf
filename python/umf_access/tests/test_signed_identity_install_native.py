@@ -9,6 +9,7 @@ changed function or an exposed key. Fabricated people and keys, on the Unix-sock
 from __future__ import annotations
 
 import contextlib
+import json
 import uuid
 
 import psycopg
@@ -296,6 +297,13 @@ def test_a_separate_batch_login_holds_only_the_batch_role(admin, world, cli_data
         assert shared.inspect()["generation"] == 1
         _grant(admin, cfg["personRole"], jobs)
         assert shared.inspect() == "identity-login-invalid"
+
+
+def test_generation_ingress_is_refused_on_the_signed_identity_profile(installed):
+    result = installed.compile(installed.bundle(revised=True), {"version": "umf.table-migration-options/0.6", "backfills": [], "concurrentIndexes": [],
+                                                                  "reviewedChanges": [], "validations": []})
+    assert result["status"] != "compiled"
+    assert "Generation ingress (G11) is not qualified with the signed-identity profile" in json.dumps(result)
 
 
 def test_a_changed_function_is_refused_by_inspection(installed):
