@@ -44,7 +44,6 @@ def expand_column_name(name: str) -> list[str]:
     Generates all combinations when multiple parts have abbreviations.
     """
     parts = name.lower().split("_")
-    # Build list of options per part: original + expansions
     options_per_part: list[list[str]] = []
     for part in parts:
         if part in COMMON_ABBREVIATIONS:
@@ -52,7 +51,6 @@ def expand_column_name(name: str) -> list[str]:
         else:
             options_per_part.append([part])
 
-    # Generate cartesian product of all part options
     candidates = [name.lower()]
     combos: list[list[str]] = [[]]
     for options in options_per_part:
@@ -60,7 +58,7 @@ def expand_column_name(name: str) -> list[str]:
     for combo in combos:
         candidates.append("_".join(combo))
 
-    return list(dict.fromkeys(candidates))  # dedupe, preserve order
+    return list(dict.fromkeys(candidates))
 
 
 @dataclass
@@ -183,11 +181,9 @@ class DomainTypeRegistry:
         if not dt:
             return []
 
-        # Support both old 'validation' (singular) and new 'validations' (plural) for backward compatibility
         if "validations" in dt:
             return dt["validations"]
         if "validation" in dt:
-            # Backward compatibility: wrap single validation in a list
             return [dt["validation"]]
         return []
 
@@ -233,10 +229,8 @@ class DomainTypeRegistry:
             if validation.get("type") == "expect_column_values_to_be_of_type":
                 type_value = validation.get("kwargs", {}).get("type_")
                 if type_value:
-                    # Skip placeholders like __COLUMN_TYPE__ (used in unmapped domain type)
                     if type_value.startswith("__") and type_value.endswith("__"):
                         return None
-                    # Normalize: "DateType" -> "DATE", "IntegerType" -> "INTEGER"
                     return type_value.upper().replace("TYPE", "")
         return None
 
@@ -259,15 +253,11 @@ class DomainTypeRegistry:
         """
         expected = self.get_expected_base_type(domain_type)
         if expected is None:
-            # No explicit type constraint - domain type is type-agnostic
-            # (e.g., email is validated by regex, works with any string-like type)
             return True
 
         data_type_upper = data_type.upper().replace("TYPE", "")
 
-        # Define compatibility groups
         if expected == "DATE":
-            # DATE domain types are compatible with DATE and TIMESTAMP
             return data_type_upper in ("DATE", "TIMESTAMP")
         if expected == "TIMESTAMP":
             return data_type_upper in ("TIMESTAMP",)
@@ -278,7 +268,6 @@ class DomainTypeRegistry:
         if expected == "BOOLEAN":
             return data_type_upper in ("BOOLEAN",)
 
-        # Exact match for unknown expected types
         return data_type_upper == expected
 
 
@@ -326,7 +315,6 @@ class DomainTypeInference:
         if not candidates:
             return None, 0.0
 
-        # Return best match
         best_match = max(candidates.items(), key=lambda x: x[1])
         return best_match[0], best_match[1]
 
@@ -361,17 +349,14 @@ class DomainTypeInference:
                 "description keywords, or sample values.",
             )
 
-        # Sort by score descending
         sorted_candidates = sorted(candidates.items(), key=lambda x: x[1], reverse=True)
         best_name, best_score = sorted_candidates[0]
 
-        # Build explanation
         explanation_parts = self._build_explanation(
             best_name, column_name, description, sample_values
         )
         explanation = "; ".join(explanation_parts)
 
-        # Runner-up
         runner_up = None
         runner_up_confidence = 0.0
         if len(sorted_candidates) > 1:
@@ -421,7 +406,6 @@ class DomainTypeInference:
         detection = dt["detection"]
         parts: list[str] = []
 
-        # Check column name match
         if "column_name_patterns" in detection:
             expanded_names = expand_column_name(column_name)
             for expanded in expanded_names:
@@ -443,7 +427,6 @@ class DomainTypeInference:
                 if parts:
                     break
 
-        # Check description match
         if description and "description_keywords" in detection:
             desc_lower = description.lower()
             for keyword in detection["description_keywords"]:
@@ -451,7 +434,6 @@ class DomainTypeInference:
                     parts.append(f"Description matched keyword '{keyword}'")
                     break
 
-        # Check sample values
         if sample_values and "sample_value_pattern" in detection:
             pattern = detection["sample_value_pattern"]
             if pattern:
@@ -500,8 +482,6 @@ class DomainTypeInference:
         score = 0.0
         max_score = 0.0
 
-        # Check column name patterns (highest weight)
-        # Use expanded column names to handle abbreviations
         if "column_name_patterns" in detection:
             max_score += 0.6
             expanded_names = expand_column_name(column_name)
@@ -518,7 +498,6 @@ class DomainTypeInference:
                 if matched:
                     break
 
-        # Check description keywords
         if description and "description_keywords" in detection:
             max_score += 0.2
             desc_lower = description.lower()
@@ -527,22 +506,18 @@ class DomainTypeInference:
                     score += 0.2
                     break
 
-        # Check sample values against pattern
         if sample_values and "sample_value_pattern" in detection:
             pattern = detection["sample_value_pattern"]
             if pattern:
                 max_score += 0.2
                 try:
                     regex = re.compile(pattern)
-                    # Check if most sample values match pattern
                     matches = sum(1 for v in sample_values if regex.match(str(v)))
-                    if matches >= len(sample_values) * 0.7:  # 70% threshold
+                    if matches >= len(sample_values) * 0.7:
                         score += 0.2
                 except re.error:
-                    # Skip invalid regex patterns
                     pass
 
-        # Normalize to 0-1 range
         if max_score > 0:
             score = score / max_score
         return score
@@ -562,9 +537,6 @@ class DomainTypeInference:
             True if pattern matches a word segment in text
 
         """
-        # Exact substring match already handled by caller, skip here
-        # Check for word boundaries using underscores as delimiters
-        # e.g., "state" matches "member_state" but NOT "mbr_first_name"
         segments = text.split("_")
         return pattern in segments
 
