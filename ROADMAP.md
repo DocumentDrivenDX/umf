@@ -23,8 +23,9 @@ exercises it.
 - Rust parity and retirement of the remaining TypeScript compatibility paths (`docs/helix/04-build/rust-migration-plan.md`).
 - Schema migrations: field additions, requiredness, defaults, backfill, removals and type changes
   (`docs/helix/02-design/solution-designs/SD-007-schema-migrations.md`).
-- One shared database role with a signed person: paused by the owner on 2026-12-18. Slice 1 (signer, fixed
-  examples, verifying functions) is merged and used by nothing; slices 2 onward wait for the owner
+- One shared database role with a signed person: resumed by the owner on 2026-12-21, after a pause from
+  2026-12-18. Slice 1 (signer, fixed examples, verifying functions) is merged and used by nothing; slices 2
+  onward are not built, and the open questions in section 12 wait for the owner
   (`docs/helix/02-design/solution-designs/SD-034-shared-role-signed-person.md`).
 - Saga and Actions: native execution conformance stays with the consumers; the vocabularies and assessment are here
   (`docs/helix/05-deploy/sagas.md`).

@@ -21,12 +21,12 @@ ddx:
 
 # SD-034: Shared database role with a signed person
 
-**Status:** paused by the owner on 2026-12-18. Slice 1 (section 11) is merged: the
-signer, the fixed examples and the verifying functions, used by nothing. Slices 2
-onward are not built, the profile cannot be selected, and nothing in UMF's
-behaviour for installations changes. For now an operator adds each person with one
-small command on the host side, and the owner is not convinced the signed-value
-design is worth its complexity. Work starts again only when the owner says so. The
+**Status:** proposed. The owner paused it on 2026-12-18 and resumed it on
+2026-12-21, accepting the weaker isolation that section 8 ("What is lost") states.
+Slice 1 (section 11) is merged: the signer, the fixed examples and the verifying
+functions, used by nothing. Slices 2 onward are not built, the profile cannot be
+selected, and nothing in UMF's behaviour for installations changes until they are.
+The open questions in section 12 wait for the owner. The
 decision is [ADR-008](../adr/ADR-008-shared-role-signed-person.md) and the exact
 rules are in [CONTRACT-087](../contracts/CONTRACT-087-signed-identity.md).
 
