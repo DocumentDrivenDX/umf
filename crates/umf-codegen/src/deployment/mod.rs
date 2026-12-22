@@ -556,7 +556,9 @@ fn parse_configuration(value: &Value, ctx: &mut Context<'_>) -> Result<Value, Re
         + usize::from(member(&value, "toleratedGrantees").is_some())
         + usize::from(member(&value, "toleratedExtensions").is_some())
         + usize::from(member(&value, "identityProfile").is_some())
-        + usize::from(member(&value, "identityKeyReaders").is_some());
+        + usize::from(member(&value, "identityKeyReaders").is_some())
+        + usize::from(member(&value, "identityHostLogin").is_some())
+        + usize::from(member(&value, "identityBatchLogin").is_some());
     if members.len() != keys.len() + optional || keys.iter().any(|key| member(&value, key).is_none())
     {
         return Err(Refusal::unsupported(
@@ -686,7 +688,7 @@ fn shared_identity(configuration: &Value) -> bool {
     member(configuration, "identityProfile").is_some()
 }
 
-/// `identityProfile` and `identityKeyReaders` (CONTRACT-087, Configuration).
+/// `identityProfile`, `identityKeyReaders` and the logins (CONTRACT-087, Configuration).
 fn identity_configuration(
     configuration: &Value,
     principals: &BTreeSet<Vec<u16>>,
@@ -694,11 +696,13 @@ fn identity_configuration(
     ctx: &mut Context<'_>,
 ) -> Result<(), Refusal> {
     let Some(profile) = member(configuration, "identityProfile") else {
-        if member(configuration, "identityKeyReaders").is_some() {
-            return Err(Refusal::unsupported(
-                "/configuration/identityKeyReaders",
-                "Identity key readers require identityProfile",
-            ));
+        for key in ["identityKeyReaders", "identityHostLogin", "identityBatchLogin"] {
+            if member(configuration, key).is_some() {
+                return Err(Refusal::unsupported(
+                    format!("/configuration/{key}"),
+                    "Identity key readers and logins require identityProfile",
+                ));
+            }
         }
         return Ok(());
     };
@@ -733,7 +737,68 @@ fn identity_configuration(
                 && role.to_utf8().is_ok_and(|text| !text.eq_ignore_ascii_case("public"))
         },
         ctx,
-    )
+    )?;
+    let readers: Vec<&Utf16> =
+        array_items(member(configuration, "identityKeyReaders").unwrap_or(&Value::Null))
+            .unwrap_or(&[])
+            .iter()
+            .filter_map(|entry| match entry {
+                Value::String(name) => Some(name),
+                _ => None,
+            })
+            .collect();
+    let host = identity_login(configuration, "identityHostLogin", principals, &readers, ctx)?
+        .ok_or_else(|| {
+            Refusal::unsupported(
+                "/configuration/identityHostLogin",
+                "The signed-identity profile requires the host's login by name",
+            )
+        })?;
+    if let Some(batch) =
+        identity_login(configuration, "identityBatchLogin", principals, &readers, ctx)?
+    {
+        if batch == host {
+            return Err(Refusal::unsupported(
+                "/configuration/identityBatchLogin",
+                "A separate batch login must differ from the host's login",
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// One login named by the signed-identity profile: an exact role name outside this
+/// installation and outside the key readers (CONTRACT-087, Native roles).
+fn identity_login<'a>(
+    configuration: &'a Value,
+    key: &str,
+    principals: &BTreeSet<Vec<u16>>,
+    readers: &[&Utf16],
+    ctx: &mut Context<'_>,
+) -> Result<Option<&'a Utf16>, Refusal> {
+    let Some(entry) = member(configuration, key) else {
+        return Ok(None);
+    };
+    let refused = || {
+        Refusal::unsupported(
+            format!("/configuration/{key}"),
+            "Expected an exact login name, without wildcards, PUBLIC, pg_ roles, configured roles or key readers",
+        )
+    };
+    let Value::String(name) = entry else {
+        return Err(refused());
+    };
+    let text = name.to_utf8().map_err(|_| refused())?;
+    if !valid_native_identifier(name, ctx)?
+        || text.chars().any(|c| matches!(c, '*' | '%') || c.is_control())
+        || text.eq_ignore_ascii_case("public")
+        || is_system_role(name)
+        || principals.contains(name.units())
+        || readers.contains(&name)
+    {
+        return Err(refused());
+    }
+    Ok(Some(name))
 }
 
 /// Refuses the rule kinds the signed-identity profile does not support yet: group rules

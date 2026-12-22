@@ -9,6 +9,7 @@ changed function or an exposed key. Fabricated people and keys, on the Unix-sock
 from __future__ import annotations
 
 import contextlib
+import uuid
 
 import psycopg
 import pytest
@@ -46,7 +47,8 @@ JOB = IdentityStatement("batch", "batch:application")
 class Shared(Installation):
     def __init__(self, db, world, **extra):
         super().__init__(db, world)
-        self.cfg = {**self.cfg, "groupRoles": {}, "identityProfile": PROFILE, "toleratedFunctions": LAKEBASE, **extra}
+        self.cfg = {**self.cfg, "groupRoles": {}, "identityProfile": PROFILE, "identityHostLogin": "sid_host",
+                    "toleratedFunctions": LAKEBASE, **extra}
 
     def bundle(self, names=None, *, revised=False):
         result = compile_table_deployment(self._revised() if revised else self.text, configuration=self.cfg)
@@ -221,6 +223,79 @@ def test_a_key_is_not_written_while_the_session_could_log_it(installed, settings
         db.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(cfg["ownerRole"])))
         written = db.execute(sql.SQL("SELECT count(*) FROM {} WHERE key_id = 'k2'").format(installed.keys())).fetchone()
     assert written == ((0,) if refused else (1,))
+
+
+def _login(admin, cfg, roles, name=None):  # noqa: F811
+    """A fresh login with SET-only membership in `roles` (configuration keys)."""
+    name = name or "sid_login_" + uuid.uuid4().hex[:8]
+    admin.execute(sql.SQL("CREATE ROLE {} LOGIN").format(sql.Identifier(name)))
+    for role in roles:
+        admin.execute(sql.SQL("GRANT {} TO {} WITH SET TRUE, INHERIT FALSE").format(
+            sql.Identifier(cfg[role]), sql.Identifier(name)))
+    return name
+
+
+def _grant(admin, role, login, options="SET TRUE, INHERIT FALSE"):  # noqa: F811
+    admin.execute(sql.SQL("GRANT {} TO {} WITH " + options).format(sql.Identifier(role), sql.Identifier(login)))
+
+
+_CHANGES = {
+    "inherits the person role": lambda admin, cfg, login: (
+        admin.execute(sql.SQL("REVOKE {} FROM {}").format(sql.Identifier(cfg["personRole"]), sql.Identifier(login))),
+        _grant(admin, cfg["personRole"], login, "SET TRUE, INHERIT TRUE")),
+    "administers the person role": lambda admin, cfg, login: _grant(admin, cfg["personRole"], login, "ADMIN TRUE"),
+    "lacks the batch role": lambda admin, cfg, login: admin.execute(
+        sql.SQL("REVOKE {} FROM {}").format(sql.Identifier(cfg["batchRole"]), sql.Identifier(login))),
+    "cannot log in": lambda admin, cfg, login: admin.execute(sql.SQL("ALTER ROLE {} NOLOGIN").format(sql.Identifier(login))),
+    "can create roles": lambda admin, cfg, login: admin.execute(
+        sql.SQL("ALTER ROLE {} CREATEROLE").format(sql.Identifier(login))),
+    "can switch to the owner": lambda admin, cfg, login: _grant(admin, cfg["ownerRole"], login),
+    "reaches the person role through another role": lambda admin, cfg, login: (
+        admin.execute(sql.SQL("CREATE ROLE {}").format(sql.Identifier(login + "_via"))),
+        _grant(admin, cfg["personRole"], login + "_via"),
+        _grant(admin, login + "_via", login)),
+    "reaches a key reader": lambda admin, cfg, login: _grant(admin, EXTRA, login),
+}
+
+
+@pytest.mark.parametrize("change", sorted(_CHANGES))
+def test_a_host_login_with_more_or_other_rights_is_refused(admin, world, cli_database, change):  # noqa: F811
+    cfg = world["configuration"]
+    login = _login(admin, cfg, ("personRole", "batchRole"))
+    with psycopg.connect(cli_database, autocommit=True) as db:
+        shared = _install(db, world, identityHostLogin=login, identityKeyReaders=[EXTRA])
+        assert shared.inspect()["generation"] == 1
+        _CHANGES[change](admin, cfg, login)
+        assert shared.inspect() == "identity-login-invalid"
+
+
+def test_a_host_login_that_can_read_the_key_is_refused(admin, world, cli_database):  # noqa: F811
+    login = _login(admin, world["configuration"], ("personRole", "batchRole"))
+    with psycopg.connect(cli_database, autocommit=True) as db:
+        shared = _install(db, world, identityHostLogin=login)
+        shared.as_owner(sql.SQL("GRANT SELECT ON {} TO {}").format(shared.keys(), sql.Identifier(login)))
+        assert shared.inspect() == "identity-login-invalid"
+
+
+def test_a_missing_host_login_is_refused(world, cli_database):  # noqa: F811
+    with psycopg.connect(cli_database, autocommit=True) as db:
+        shared = Shared(db, world, identityHostLogin="sid_nobody")
+        assert shared.apply(shared.plan(shared.bundle())) == "identity-login-invalid"
+
+
+def test_a_separate_batch_login_holds_only_the_batch_role(admin, world, cli_database):  # noqa: F811
+    cfg = world["configuration"]
+    host = _login(admin, cfg, ("personRole",))
+    jobs = _login(admin, cfg, ("batchRole",))
+    with psycopg.connect(cli_database, autocommit=True) as db:
+        shared = _install(db, world, identityHostLogin=host, identityBatchLogin=jobs)
+        assert shared.inspect()["generation"] == 1
+        _grant(admin, cfg["batchRole"], host)
+        assert shared.inspect() == "identity-login-invalid"
+        admin.execute(sql.SQL("REVOKE {} FROM {}").format(sql.Identifier(cfg["batchRole"]), sql.Identifier(host)))
+        assert shared.inspect()["generation"] == 1
+        _grant(admin, cfg["personRole"], jobs)
+        assert shared.inspect() == "identity-login-invalid"
 
 
 def test_a_changed_function_is_refused_by_inspection(installed):

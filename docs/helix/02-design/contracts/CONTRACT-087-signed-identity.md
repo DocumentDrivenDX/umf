@@ -50,6 +50,8 @@ value that verifies under this contract identifies a person or a batch subject.
 | `groupRoles` | MUST be `{}` |
 | `applicationRoles` | Optional. Names that `memberOfRole` may use: 1 to 64, strictly ascending, each 1 to 63 UTF-8 bytes without control characters |
 | `identityKeyReaders` | Optional. Exact names of native roles, outside this installation, that may read the key. Grammar, order and size follow `toleratedGrantees` |
+| `identityHostLogin` | Required with the profile. The exact name of the host's login: not a configured role, a key reader, `PUBLIC` or a `pg_` role |
+| `identityBatchLogin` | Optional. The exact name of a separate login for batch work, on the same terms, different from `identityHostLogin` |
 
 The members are part of the retained configuration and its digests. A migration
 whose configuration differs in them MUST refuse, except the conversion below. A
@@ -59,9 +61,16 @@ the combination is qualified.
 
 The host's login has SET-only membership, without INHERIT or ADMIN, in the native
 roles it uses. It MUST NOT reach the owner role. Installation checks take that login
-by name and verify this; they take no list of people. Batch work MAY use a separate
-login that holds only `batchRole` on the same terms; it is supported and not required
-(SD-034 question 8, answered by the owner). The checks then take both logins by name.
+by name, from `identityHostLogin`, and verify this; they take no list of people.
+Batch work MAY use a separate login that holds only `batchRole` on the same terms; it
+is supported and not required (SD-034 question 8, answered by the owner). With
+`identityBatchLogin` named, the host's login holds only `personRole`.
+
+Each named login MUST be able to log in without superuser, row-security bypass,
+role creation or replication; MUST hold exactly its roles, each directly with SET
+only; MUST reach no configured role any other way; MUST reach no key reader; and no
+role it reaches may read or change the key. Otherwise installation and inspection
+refuse with `identity-login-invalid`.
 
 The effective role of a person is `personRole` itself. CONTRACT-081 refuses that with
 `person-identity-required`; this profile admits it, for `personRole` only, because the

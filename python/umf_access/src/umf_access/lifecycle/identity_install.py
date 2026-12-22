@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Lifecycle checks of an installation on the proposed `umf.signed-identity/0.1` profile.
 
-CONTRACT-087 (Key, Verification): the installed key table and functions must match the
-compiled source, and nobody outside the owner role, its members, the predefined roles
-themselves and `identityKeyReaders` may read or change the key.
+CONTRACT-087 (Native roles, Key, Verification): the installed key table and functions must
+match the compiled source; the host's login, and a separate batch login if one is named, hold
+only SET on the roles they use; and nobody outside the owner role, its members, the predefined
+roles themselves and `identityKeyReaders` may read or change the key.
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ import re
 from typing import Any
 from uuid import uuid4
 
-from .catalog import CatalogError, _all, _execute, _q
+from .catalog import CatalogError, _all, _execute, _one, _q
 from .identity_functions import FUNCTIONS, KEYS, identity_statements, shared_profile
 
 _FUNCTION = """SELECT p.proname::pg_catalog.text, pg_catalog.oidvectortypes(p.proargtypes),
@@ -37,6 +38,42 @@ WHERE NOT r.rolsuper AND r.rolname !~ '^pg_'
        'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
   OR pg_catalog.has_any_column_privilege(r.oid, %s::pg_catalog.regclass, 'SELECT,INSERT,UPDATE,REFERENCES'))
 ORDER BY 1"""
+
+# One named login (CONTRACT-087, Native roles): whether it may log in without platform-wide
+# attributes, the configured roles it holds with exactly SET (no INHERIT, no ADMIN), whether it
+# reaches a configured role any other way, whether it reaches a key reader, and whether any
+# role it reaches can read or change the key.
+_LOGIN = """WITH l AS (SELECT oid, rolcanlogin AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolreplication) AS plain
+  FROM pg_catalog.pg_roles WHERE rolname=%s),
+ reach AS (SELECT r.oid, r.rolname::pg_catalog.text AS name FROM pg_catalog.pg_roles r, l
+  WHERE pg_catalog.pg_has_role(l.oid, r.oid, 'MEMBER')),
+ held AS (SELECT m.member, g.rolname::pg_catalog.text AS name,
+  m.set_option AND NOT m.inherit_option AND NOT m.admin_option AS set_only
+  FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles g ON g.oid=m.roleid
+  WHERE m.member IN (SELECT oid FROM reach) AND g.rolname::pg_catalog.text = ANY(%s::pg_catalog.text[]))
+SELECT l.plain,
+ ARRAY(SELECT DISTINCT h.name FROM held h WHERE h.member=l.oid AND h.set_only ORDER BY 1),
+ EXISTS(SELECT FROM held h WHERE h.member<>l.oid OR NOT h.set_only OR h.name <> ALL(%s::pg_catalog.text[])),
+ EXISTS(SELECT FROM reach x WHERE x.name = ANY(%s::pg_catalog.text[])),
+ EXISTS(SELECT FROM reach x WHERE pg_catalog.has_table_privilege(x.oid, %s::pg_catalog.regclass,
+       'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+  OR pg_catalog.has_any_column_privilege(x.oid, %s::pg_catalog.regclass, 'SELECT,INSERT,UPDATE,REFERENCES'))
+FROM l"""
+
+
+def _verify_identity_logins(connection: Any, cfg: dict[str, Any], keys: str) -> None:
+    """Refuse unless each named login holds exactly SET on its roles and reaches nothing more."""
+    person, batch = cfg["personRole"], cfg["batchRole"]
+    separate = cfg.get("identityBatchLogin")
+    logins = [(cfg["identityHostLogin"], [person] if separate else sorted([person, batch]))]
+    if separate:
+        logins.append((separate, [batch]))
+    configured = [cfg["ownerRole"], person, batch, *cfg["groupRoles"].values()]
+    readers = cfg.get("identityKeyReaders", [])
+    for login, allowed in logins:
+        row = _one(connection, _LOGIN, (login, configured, allowed, readers, keys, keys))
+        if row is None or row != (True, allowed, False, False, False):
+            raise CatalogError("identity-login-invalid")
 
 
 def _verify_identity_objects(connection: Any, source: dict[str, Any]) -> None:
@@ -70,6 +107,7 @@ def _verify_identity_objects(connection: Any, source: dict[str, Any]) -> None:
         _execute(connection, "DROP FUNCTION " + ", ".join(
             _q(schema) + "." + name + suffix + "(" + args + ")" for name, args in map(_split, FUNCTIONS)))
         _execute(connection, "DROP TABLE " + keys + suffix)
+    _verify_identity_logins(connection, cfg, keys)
     readers = cfg.get("identityKeyReaders", [])
     if _all(connection, _EXPOSED, (cfg["ownerRole"], readers, keys, keys)):
         raise CatalogError("identity-key-exposed")

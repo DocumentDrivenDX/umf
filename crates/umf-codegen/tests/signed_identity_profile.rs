@@ -80,6 +80,7 @@ fn shared(base: &Value) -> Value {
                 "identityProfile",
                 Value::string_utf8("umf.signed-identity/0.1"),
             ),
+            ("identityHostLogin", Value::string_utf8("note_host")),
         ],
     )
 }
@@ -211,7 +212,61 @@ fn identity_key_readers_are_exact_and_need_the_profile() {
     );
     assert!(refused_with(
         &compile(&engine, &text, &without),
-        "Identity key readers require identityProfile"
+        "Identity key readers and logins require identityProfile"
+    ));
+}
+
+#[test]
+fn the_profile_names_the_host_login_and_an_optional_batch_login() {
+    let resources = resources();
+    let engine = CodegenEngine::new(&resources);
+    let (text, base) = fixture();
+    let batch = with(
+        shared(&base),
+        &[("identityBatchLogin", Value::string_utf8("note_jobs"))],
+    );
+    assert!(compiled(&compile(&engine, &text, &batch)));
+    let mut missing = shared(&base);
+    if let Value::Object(members) = &mut missing {
+        members.retain(|(key, _)| key != &Utf16::from("identityHostLogin"));
+    }
+    assert!(refused_with(
+        &compile(&engine, &text, &missing),
+        "requires the host's login by name"
+    ));
+    let same = with(
+        shared(&base),
+        &[("identityBatchLogin", Value::string_utf8("note_host"))],
+    );
+    assert!(refused_with(
+        &compile(&engine, &text, &same),
+        "must differ from the host's login"
+    ));
+    for bad in ["note_person", "note_owner", "PUBLIC", "pg_read_all_data", "note_*", "platform_a"] {
+        for key in ["identityHostLogin", "identityBatchLogin"] {
+            let configuration = with(
+                shared(&base),
+                &[
+                    (
+                        "identityKeyReaders",
+                        Value::Array(vec![Value::string_utf8("platform_a")]),
+                    ),
+                    (key, Value::string_utf8(bad)),
+                ],
+            );
+            assert!(
+                refused_with(&compile(&engine, &text, &configuration), "Expected an exact login name"),
+                "{key} {bad} must be refused"
+            );
+        }
+    }
+    let without = with(
+        base.clone(),
+        &[("identityHostLogin", Value::string_utf8("note_host"))],
+    );
+    assert!(refused_with(
+        &compile(&engine, &text, &without),
+        "Identity key readers and logins require identityProfile"
     ));
 }
 
