@@ -9,7 +9,7 @@ Two kinds of function, as CONTRACT-087 requires:
 
 * rule functions (`umf_identity_person` and the rest) answer "no access" (NULL, false or an
   empty list) for every bad value and never raise, so that a row rule cannot reveal whether
-  rows match to a caller without a valid identity (SD-034 question 2);
+  rows match to a caller without a valid identity (SD-034 question 2, answered by the owner);
 * `umf_identity_session` raises SQLSTATE 28000 naming the cause, for the session check that
   runs before every UMF operation.
 
@@ -18,6 +18,8 @@ the functions are `PARALLEL RESTRICTED` so that queries can keep their parallel 
 """
 from __future__ import annotations
 
+from typing import Any
+
 from ..unified.signed_identity import (
     MAX_LIFETIME_SECONDS,
     MAX_VALUE_BYTES,
@@ -25,7 +27,9 @@ from ..unified.signed_identity import (
     PROFILE,
     SETTING,
     TRANSACTION_MEMBERS,
+    key_pads,
 )
+from .catalog import CatalogError
 
 KEYS = "umf_identity_keys"
 
@@ -44,8 +48,18 @@ FACTS_SQL = "SELECT " + _FACTS
 READ_ONLY_FACTS_SQL = "SELECT " + _FACTS + ",\npg_catalog.set_config('transaction_read_only', 'on', true)"
 SET_SQL = "SELECT pg_catalog.set_config('" + SETTING + "', %s, true)"
 INSERT_KEY_SQL = "INSERT INTO {keys} (key_id, inner_pad, outer_pad) VALUES (%s, %s, %s)"
+# CONTRACT-087 Key: whether this session's log could record the bound pads of a key insert.
+KEY_LOGGED_SQL = """SELECT (pg_catalog.current_setting('log_parameter_max_length')::pg_catalog.int4 <> 0
+  AND (pg_catalog.current_setting('log_statement') IN ('all', 'mod')
+   OR s.duration >= 0
+   OR (s.sampled >= 0 AND pg_catalog.current_setting('log_statement_sample_rate')::pg_catalog.float8 > 0)
+   OR pg_catalog.current_setting('log_transaction_sample_rate')::pg_catalog.float8 > 0))
+ OR pg_catalog.current_setting('log_parameter_max_length_on_error')::pg_catalog.int4 <> 0
+FROM (SELECT
+  (SELECT setting::pg_catalog.int4 FROM pg_catalog.pg_settings WHERE name = 'log_min_duration_statement') AS duration,
+  (SELECT setting::pg_catalog.int4 FROM pg_catalog.pg_settings WHERE name = 'log_min_duration_sample') AS sampled) s"""
 
-# SD-034 question 3: HMAC-SHA-256 from the built-in sha256 over the stored padded keys.
+# SD-034 question 3, answered by the owner: HMAC-SHA-256 from the built-in sha256 over the stored padded keys.
 _SIGNATURE_SQL = """pg_catalog.encode(pg_catalog.sha256(k.outer_pad OPERATOR(pg_catalog.||) pg_catalog.sha256(
   k.inner_pad OPERATOR(pg_catalog.||) pg_catalog.convert_to(
    '""" + PROFILE + """' OPERATOR(pg_catalog.||) pg_catalog.chr(10) OPERATOR(pg_catalog.||) key_id
@@ -104,6 +118,18 @@ def identity_statements(schema: str, *, person_role: str, batch_role: str) -> li
  inner_pad pg_catalog.bytea NOT NULL CHECK (pg_catalog.octet_length(inner_pad) = 64),
  outer_pad pg_catalog.bytea NOT NULL CHECK (pg_catalog.octet_length(outer_pad) = 64))""",
         f"REVOKE ALL PRIVILEGES ON TABLE {s}.{KEYS} FROM PUBLIC",
+        # A managed service may grant on every new table (CONTRACT-087, Key): take back every
+        # grant the owner role holds the right to revoke, before anything else can read it.
+        f"""DO $umf$
+DECLARE g pg_catalog.oid;
+BEGIN
+ FOR g IN SELECT DISTINCT x.grantee FROM pg_catalog.pg_class c, pg_catalog.aclexplode(c.relacl) x
+  WHERE c.oid = {_literal(_q(schema) + "." + KEYS)}::pg_catalog.regclass AND x.grantee <> c.relowner AND x.grantee <> 0 LOOP
+  EXECUTE pg_catalog.format('REVOKE ALL PRIVILEGES ON TABLE %s FROM %s',
+   {_literal(_q(schema) + "." + KEYS)}, g::pg_catalog.regrole::pg_catalog.text);
+ END LOOP;
+END
+$umf$""",
         f"""CREATE FUNCTION {s}.umf_identity_signature(key_id pg_catalog.text, body pg_catalog.text)
 RETURNS pg_catalog.text LANGUAGE sql {_COMMON} AS $umf$
 SELECT {_SIGNATURE_SQL} FROM {s}.{KEYS} k WHERE k.key_id = $1
@@ -205,6 +231,40 @@ $umf$""",
     return statements
 
 
+# `name(argument types)` of every function `identity_statements` creates, as
+# `pg_catalog.oidvectortypes` prints them.
+FUNCTIONS = ("umf_identity_batch_verified()", "umf_identity_check(text)", "umf_identity_groups()",
+             "umf_identity_person()", "umf_identity_person_verified()", "umf_identity_roles()",
+             "umf_identity_session(text)", "umf_identity_signature(text, text)")
+
+
+def shared_profile(configuration: dict[str, object]) -> bool:
+    """Whether the configuration selects this profile; absence keeps the per-person profile."""
+    return configuration.get("identityProfile") == PROFILE
+
+
+def identity_functions(configuration: dict[str, object]) -> list[str]:
+    """The install-schema functions the external-authority check exempts (CONTRACT-087): the
+    profile's own, and only when the configuration selects it."""
+    return list(FUNCTIONS) if shared_profile(configuration) else []
+
+
+def identity_relations(configuration: dict[str, object]) -> list[str]:
+    """The relations the profile adds to the install schema's inventory."""
+    return [KEYS] if shared_profile(configuration) else []
+
+
 def insert_key_sql(schema: str) -> str:
     """Parameterized key insert; send the pads as bound parameters, with statement logging off."""
     return INSERT_KEY_SQL.format(keys=_q(schema) + "." + KEYS)
+
+
+def write_identity_key(connection: Any, schema: str, key_id: str, key: bytes) -> None:
+    """Store one key, the first at installation included, as a role that may write the key table.
+
+    Refuses with `identity-key-logged`, before the pads leave the process, when this session's
+    settings could log bound parameters (CONTRACT-087 Key).
+    """
+    if connection.execute(KEY_LOGGED_SQL).fetchone()[0]:
+        raise CatalogError("identity-key-logged")
+    connection.execute(insert_key_sql(schema), (key_id, *key_pads(key)))

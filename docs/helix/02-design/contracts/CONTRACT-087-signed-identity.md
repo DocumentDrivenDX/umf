@@ -50,6 +50,8 @@ value that verifies under this contract identifies a person or a batch subject.
 | `groupRoles` | MUST be `{}` |
 | `applicationRoles` | Optional. Names that `memberOfRole` may use: 1 to 64, strictly ascending, each 1 to 63 UTF-8 bytes without control characters |
 | `identityKeyReaders` | Optional. Exact names of native roles, outside this installation, that may read the key. Grammar, order and size follow `toleratedGrantees` |
+| `identityHostLogin` | Required with the profile. The exact name of the host's login: not a configured role, a key reader, `PUBLIC` or a `pg_` role |
+| `identityBatchLogin` | Optional. The exact name of a separate login for batch work, on the same terms, different from `identityHostLogin` |
 
 The members are part of the retained configuration and its digests. A migration
 whose configuration differs in them MUST refuse, except the conversion below. A
@@ -59,7 +61,16 @@ the combination is qualified.
 
 The host's login has SET-only membership, without INHERIT or ADMIN, in the native
 roles it uses. It MUST NOT reach the owner role. Installation checks take that login
-by name and verify this; they take no list of people.
+by name, from `identityHostLogin`, and verify this; they take no list of people.
+Batch work MAY use a separate login that holds only `batchRole` on the same terms; it
+is supported and not required (SD-034 question 8, answered by the owner). With
+`identityBatchLogin` named, the host's login holds only `personRole`.
+
+Each named login MUST be able to log in, and neither it nor any role it reaches by
+membership may have superuser, row-security bypass, role creation or replication; MUST hold exactly its roles, each directly with SET
+only; MUST reach no configured role any other way; MUST reach no key reader; and no
+role it reaches may read or change the key. Otherwise installation and inspection
+refuse with `identity-login-invalid`.
 
 The effective role of a person is `personRole` itself. CONTRACT-081 refuses that with
 `person-identity-required`; this profile admits it, for `personRole` only, because the
@@ -106,15 +117,23 @@ as secret as the key. One or two keys are active.
 - The owner role owns the table. After creating it, the installer MUST revoke every
   grant to any other role, and then prove who can read or change it.
 - The proof covers direct, inherited, column and predefined-role access for every
-  native role that is not a superuser. Access by any role other than the owner role,
-  its members, the predefined roles themselves and `identityKeyReaders` MUST refuse
+  native role that is not a superuser, and counts every role it can reach by
+  membership, with or without INHERIT, because SET ROLE needs membership only.
+  Access by any role other than the owner role, its members, the predefined roles
+  themselves, and the roles in `identityKeyReaders` and their members MUST refuse
   with `identity-key-exposed`. `toleratedGrantees` does not apply to this table.
 - `personRole`, `batchRole`, the checked host login and their reachable roles MUST
   have no access. They cannot be listed in `identityKeyReaders`.
 - Key material MUST NOT appear in a bundle, plan, witness, history, receipt,
-  diagnostic or log written by UMF. It is sent as a bound parameter. The operator
-  MUST disable PostgreSQL statement logging for the session that adds a key, or
-  treat the server log as secret, because PostgreSQL logs bound parameters.
+  diagnostic or log written by UMF. It is sent as a bound parameter. Because
+  PostgreSQL can log bound parameters, every key write, the first at installation
+  included, MUST first read the session's logging settings and refuse with
+  `identity-key-logged` if a statement, duration, sampled or error log line could
+  carry the parameters.
+- Any role that can read the key can sign as the batch identity and as any person.
+  On a managed service the service's own administrative role may keep that access
+  (on Lakebase, `databricks_superuser`); the operator then names it in
+  `identityKeyReaders` and accepts that its members can sign.
 - A key change inserts the new key, moves the signer, and then removes the old key.
   It changes no bundle or head. Removing a key refuses every value it signed.
 

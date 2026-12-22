@@ -47,7 +47,10 @@ EXISTS(SELECT FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid
 EXISTS(SELECT FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
  WHERE n.nspname!~'^pg_' AND n.nspname<>'information_schema'
  AND pg_catalog.has_function_privilege(%s::pg_catalog.oid,p.oid,'EXECUTE')
- AND ({tolerable}) IS NOT TRUE AND ({member}) IS NOT TRUE) OR
+ AND ({tolerable}) IS NOT TRUE AND ({member}) IS NOT TRUE
+ AND (n.nspname=%s AND p.prokind='f'
+  AND (p.proname::pg_catalog.text OPERATOR(pg_catalog.||) '(' OPERATOR(pg_catalog.||)
+   pg_catalog.oidvectortypes(p.proargtypes) OPERATOR(pg_catalog.||) ')') = ANY(%s::pg_catalog.text[])) IS NOT TRUE) OR
 EXISTS(SELECT FROM pg_catalog.pg_foreign_server s WHERE pg_catalog.has_server_privilege(%s::pg_catalog.oid,s.oid,'USAGE')) OR
 EXISTS(SELECT FROM pg_catalog.pg_foreign_data_wrapper f WHERE pg_catalog.has_foreign_data_wrapper_privilege(%s::pg_catalog.oid,f.oid,'USAGE')) OR
 EXISTS(SELECT FROM pg_catalog.pg_largeobject_metadata l WHERE pg_catalog.has_largeobject_privilege(%s::pg_catalog.oid,l.oid,'SELECT,UPDATE'))"""
@@ -131,12 +134,15 @@ def _verify_tolerated_extensions(connection: Any, configuration: dict[str, Any],
 
 
 def _external_parameters(role_id: Any, configuration: dict[str, Any], principals: tuple[str, ...]) -> tuple[Any, ...]:
+    from .identity_functions import identity_functions  # imports `unified`, which imports this package
+
     roles = _configured_roles(configuration)
     owners = [*roles, *principals]
     return (role_id,configuration['schema'],role_id,configuration['schema'],role_id,role_id,
             configuration['schema'],role_id,role_id,
             *_tolerable_parameters(configuration, _tolerated_functions(configuration), principals),
             configuration['schema'],_tolerated_extensions(configuration),owners,owners,roles,
+            configuration['schema'],identity_functions(configuration),
             role_id,role_id,role_id)
 
 
@@ -242,7 +248,10 @@ FROM pg_catalog.aclexplode(pg_catalog.acldefault('n',%s::pg_catalog.oid))""",(ow
             raise CatalogError('privilege-mismatch')
         inventory=_all(connection,"""SELECT c.relname FROM pg_catalog.pg_class c WHERE c.relnamespace=%s
 AND c.relkind NOT IN ('i','I') ORDER BY c.relname""",(schema_id,))
+        from .identity_functions import identity_relations
+
         expected_inventory = [(t['name'],) for t in source['expectedCatalog']['tables']]
+        expected_inventory += [(name,) for name in identity_relations(cfg)]
         if _verify_outcomes(connection,source):
             expected_inventory.append((OUTCOMES,))
         if _verify_history_schema(connection,source):
@@ -259,6 +268,9 @@ AND c.relkind NOT IN ('i','I') ORDER BY c.relname""",(schema_id,))
                 expected_inventory.append((APPROVAL_PROFILE['relation'],))
         if inventory != sorted(expected_inventory):
             raise CatalogError('catalog-mismatch')
+        from .identity_install import _verify_identity_objects
+
+        _verify_identity_objects(connection,source)
         for table in source['expectedCatalog']['tables']:
             _execute(connection,'LOCK TABLE '+_q(schema)+'.'+_q(table['name'])+' IN ACCESS EXCLUSIVE MODE')
         for table in source['expectedCatalog']['tables']:

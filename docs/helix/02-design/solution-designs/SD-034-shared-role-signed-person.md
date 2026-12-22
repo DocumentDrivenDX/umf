@@ -155,12 +155,35 @@ a big table takes hundreds of times longer. The functions must also be marked
 `PARALLEL RESTRICTED`; the default marking stops PostgreSQL from using several
 workers for any query on the table. A test must check the plan and count the calls.
 
+Measured on 2026-12-22 with slice 2, on local PostgreSQL 18 over a Unix socket (an
+18-core laptop), with the model of the native tests: 200,000 rows, 200 for each of
+1,000 people, no index on the owner column, eight clients running for 15 seconds
+each. The shared profile was compared with a per-person installation of the same
+model; its clients logged in as the person, so they sent no role switch, which a
+host sharing one login would add.
+
+| Work in one transaction | Shared profile | Per-person |
+| --- | --- | --- |
+| Count the person's rows (a full scan) | 968 a second; median 8.3 ms, 95th percentile 8.9 ms | 774 a second; median 9.9 ms, 95th percentile 14.7 ms |
+| Read one row by key | 4,083 a second; median 1.9 ms, 95th percentile 2.7 ms | 8,527 a second; median 0.9 ms, 95th percentile 1.4 ms |
+| Only switch role, read the transaction's facts and state the value | 4,949 a second; median 1.6 ms | Not needed |
+
+Verifying adds nothing measurable to a scan: each rule runs its two functions once
+per query, as `InitPlan`s, and with parallel costs lowered the plan runs in parallel
+workers. The shared count was even faster here because, with default settings, the
+per-person planner chose a parallel plan, which loses under eight busy clients, and
+the shared planner did not. The cost is in the three statements the host sends
+before the first query of each transaction: about 1 ms a transaction here, or half
+the throughput of a one-row read. Slice 3 should send the role switch and the facts in
+one statement, as `READ_ONLY_FACTS_SQL` already folds read-only mode into the facts,
+so that one extra round trip is left besides stating the value.
+
 ## 4. The key
 
 | Question | Answer |
 | --- | --- |
 | Where is it? | In the host's secret store, and in a table in the installation's schema |
-| Who can read the table? | The owner role and its members, superusers, and roles with the built-in `pg_read_all_data` right |
+| Who can read the table? | The owner role and its members, superusers, and roles with the built-in `pg_read_all_data` right. Each of them can sign as the batch identity and as any person |
 | Who cannot? | The runtime role, the batch role and the host's database login |
 | Is it shared? | No. Each installation has its own key, separate from the keys for cursors and saved results |
 | How is it changed? | Add the new key, switch the host, remove the old one. At most two are active |
@@ -168,8 +191,10 @@ workers for any query on the table. A test must check the plan and count the cal
 The stored form is as sensitive as the key. It is also in database backups and
 copies, so a restored copy needs a new key before use. PostgreSQL can write the
 values of statements to its own log, including bound parameters, when statement
-logging is on. Turn it off for the session that adds a key, or treat the log as
-secret.
+logging is on. UMF writes every key, the first one at installation included, only
+from a session whose settings cannot log bound parameters, and refuses otherwise.
+A managed service may not let the installer change those settings, so UMF checks
+them instead of setting them.
 
 A managed PostgreSQL service may grant its own roles rights on every new table. The
 installer removes those grants from the key table and then checks who can still
@@ -360,7 +385,7 @@ Lakebase project, which the owner allowed on 2026-12-21.
 | Tie the value to its transaction, or accept reuse until a short expiry? | **Answered by the owner on 2026-12-21: tie it.** A value works only in the one transaction it was made for, by connection, start time and virtual transaction id |
 | Should a rule raise an error for a bad identity, or treat it as no access? | **Answered by the owner on 2026-12-22: no access.** A rule shows nothing for a missing or bad value and raises no error. An error only when a matching row exists would let SQL without an identity search other people's data. UMF calls still get the error, from the session check |
 | Built-in `sha256`, or an extension? | **Answered by the owner on 2026-12-22: built-in.** The keyed hash is HMAC-SHA-256 built on PostgreSQL's own `sha256`, and it needs no extension. An extension that checks public-key signatures would be better in one way: the database would hold no secret. Add it as a second format if a service needs it |
-| May a managed service restrict the functions, or let its own roles read the key? | **Settled for Lakebase by the hand check of 2026-12-22; no further owner decision.** The functions install and work there, and the installer's revoke takes back the platform's grants on the key table, but the platform role `databricks_superuser`, which is not a PostgreSQL superuser, can still read the key. The operator names it in `identityKeyReaders`, and its members can then sign as anyone. Statement logging is off there and the installing identity cannot change it. Other services are not checked: slice 7 runs on each before any promise. Refuse an unexpected reader unless the operator names it |
+| May a managed service restrict the functions, or let its own roles read the key? | **Settled for Lakebase by the hand check of 2026-12-22, whose result the owner accepted.** The functions install and work there, and the installer's revoke takes back the platform's grants on the key table, but the platform role `databricks_superuser`, which is not a PostgreSQL superuser, can still read the key. The operator names it in `identityKeyReaders`, and its members can then sign as anyone; the owner accepted this. Statement logging is off there and the installing identity cannot change it. Other services are not checked: slice 7 runs on each before any promise. Refuse an unexpected reader unless the operator names it |
 | Does the per-person model stay? | **Answered by the owner on 2026-12-21: yes, as a supported profile, and it stays the default** |
 | Should the host sign in-app roles, or should the database map groups to them? | **Answered by the owner on 2026-12-22: the host signs them.** The database maps no group to a role. A changed mapping then needs no migration. The host is already trusted to sign the groups |
 | How long is a value valid? | **Answered by the owner on 2026-12-22: 60 seconds by default, never above 300.** An operator cannot raise the limit. The transaction binding does the main work. The limit matters for long transactions |

@@ -13,6 +13,8 @@ use crate::{
 use std::collections::BTreeSet;
 use umf_core::{Capabilities, Context, EngineError, Utf16, Value};
 
+mod identity;
+
 #[derive(Debug)]
 enum Refusal {
     Semantic {
@@ -552,7 +554,11 @@ fn parse_configuration(value: &Value, ctx: &mut Context<'_>) -> Result<Value, Re
     let optional = usize::from(member(&value, "independentExtensions").is_some())
         + usize::from(member(&value, "toleratedFunctions").is_some())
         + usize::from(member(&value, "toleratedGrantees").is_some())
-        + usize::from(member(&value, "toleratedExtensions").is_some());
+        + usize::from(member(&value, "toleratedExtensions").is_some())
+        + usize::from(member(&value, "identityProfile").is_some())
+        + usize::from(member(&value, "identityKeyReaders").is_some())
+        + usize::from(member(&value, "identityHostLogin").is_some())
+        + usize::from(member(&value, "identityBatchLogin").is_some());
     if members.len() != keys.len() + optional || keys.iter().any(|key| member(&value, key).is_none())
     {
         return Err(Refusal::unsupported(
@@ -673,7 +679,209 @@ fn parse_configuration(value: &Value, ctx: &mut Context<'_>) -> Result<Value, Re
     }
     tolerated_grantees(&value, &principals, ctx)?;
     tolerated_extensions(&value, ctx)?;
+    identity_configuration(&value, &principals, role_members.is_empty(), ctx)?;
     Ok(value)
+}
+
+/// Whether the configuration selects the signed-identity profile (CONTRACT-087).
+fn shared_identity(configuration: &Value) -> bool {
+    member(configuration, "identityProfile").is_some()
+}
+
+/// `identityProfile`, `identityKeyReaders` and the logins (CONTRACT-087, Configuration).
+fn identity_configuration(
+    configuration: &Value,
+    principals: &BTreeSet<Vec<u16>>,
+    no_group_roles: bool,
+    ctx: &mut Context<'_>,
+) -> Result<(), Refusal> {
+    let Some(profile) = member(configuration, "identityProfile") else {
+        for key in ["identityKeyReaders", "identityHostLogin", "identityBatchLogin"] {
+            if member(configuration, key).is_some() {
+                return Err(Refusal::unsupported(
+                    format!("/configuration/{key}"),
+                    "Identity key readers and logins require identityProfile",
+                ));
+            }
+        }
+        return Ok(());
+    };
+    if !matches!(profile, Value::String(text) if text == &Utf16::from(identity::PROFILE)) {
+        return Err(Refusal::unsupported(
+            "/configuration/identityProfile",
+            "Expected exactly umf.signed-identity/0.1",
+        ));
+    }
+    if !no_group_roles {
+        return Err(Refusal::unsupported(
+            "/configuration/groupRoles",
+            "The signed-identity profile requires an empty group-role map",
+        ));
+    }
+    let schema = string_member(configuration, "schema")
+        .and_then(|text| text.to_utf8().ok())
+        .unwrap_or_default();
+    if !identity::usable_schema(&schema) {
+        return Err(Refusal::unsupported(
+            "/configuration/schema",
+            "The signed-identity profile refuses a schema name containing $umf$",
+        ));
+    }
+    exact_names(
+        configuration,
+        "identityKeyReaders",
+        "Expected a nonempty, strictly ascending array of at most 32 exact role names, without wildcards, PUBLIC, pg_ roles or configured roles",
+        |role| {
+            !is_system_role(role)
+                && !principals.contains(role.units())
+                && role.to_utf8().is_ok_and(|text| !text.eq_ignore_ascii_case("public"))
+        },
+        ctx,
+    )?;
+    let readers: Vec<&Utf16> =
+        array_items(member(configuration, "identityKeyReaders").unwrap_or(&Value::Null))
+            .unwrap_or(&[])
+            .iter()
+            .filter_map(|entry| match entry {
+                Value::String(name) => Some(name),
+                _ => None,
+            })
+            .collect();
+    let host = identity_login(configuration, "identityHostLogin", principals, &readers, ctx)?
+        .ok_or_else(|| {
+            Refusal::unsupported(
+                "/configuration/identityHostLogin",
+                "The signed-identity profile requires the host's login by name",
+            )
+        })?;
+    if let Some(batch) =
+        identity_login(configuration, "identityBatchLogin", principals, &readers, ctx)?
+    {
+        if batch == host {
+            return Err(Refusal::unsupported(
+                "/configuration/identityBatchLogin",
+                "A separate batch login must differ from the host's login",
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// One login named by the signed-identity profile: an exact role name outside this
+/// installation and outside the key readers (CONTRACT-087, Native roles).
+fn identity_login<'a>(
+    configuration: &'a Value,
+    key: &str,
+    principals: &BTreeSet<Vec<u16>>,
+    readers: &[&Utf16],
+    ctx: &mut Context<'_>,
+) -> Result<Option<&'a Utf16>, Refusal> {
+    let Some(entry) = member(configuration, key) else {
+        return Ok(None);
+    };
+    let refused = || {
+        Refusal::unsupported(
+            format!("/configuration/{key}"),
+            "Expected an exact login name, without wildcards, PUBLIC, pg_ roles, configured roles or key readers",
+        )
+    };
+    let Value::String(name) = entry else {
+        return Err(refused());
+    };
+    let text = name.to_utf8().map_err(|_| refused())?;
+    if !valid_native_identifier(name, ctx)?
+        || text.chars().any(|c| matches!(c, '*' | '%') || c.is_control())
+        || text.eq_ignore_ascii_case("public")
+        || is_system_role(name)
+        || principals.contains(name.units())
+        || readers.contains(&name)
+    {
+        return Err(refused());
+    }
+    Ok(Some(name))
+}
+
+/// Refuses the rule kinds the signed-identity profile does not support yet: group rules
+/// (SD-034 slice 5) and `owner` for the batch audience, which has no person.
+fn identity_rule_support(
+    rule: &Value,
+    audience: &str,
+    path: &Utf16,
+    depth: usize,
+    ctx: &mut Context<'_>,
+) -> Result<(), Refusal> {
+    reserve_policy(1, path, ctx)?;
+    if depth > 16 {
+        return Err(Refusal::unsupported(
+            path,
+            "Expression/rule depth or module node budget exceeded",
+        ));
+    }
+    let kind = u8ext(rule, "kind").unwrap_or_default();
+    match kind.as_str() {
+        "memberOf" | "memberOfRole" => Err(Refusal::unsupported(
+            path,
+            "Group rules are not supported with the signed-identity profile yet",
+        )),
+        "owner" if audience == "batch" => Err(Refusal::unsupported(
+            path,
+            "An owner rule needs a person; the batch audience has none under the signed-identity profile",
+        )),
+        "any" | "all" => {
+            for (i, child) in array_items(member(rule, "rules").unwrap_or(&Value::Null))
+                .unwrap_or(&[])
+                .iter()
+                .enumerate()
+            {
+                identity_rule_support(
+                    child,
+                    audience,
+                    &append_path(&append_path(path, "rules"), &i.to_string()),
+                    depth + 1,
+                    ctx,
+                )?;
+            }
+            Ok(())
+        }
+        "related" => identity_rule_support(
+            member(rule, "rule").unwrap_or(&Value::Null),
+            audience,
+            &append_path(path, "rule"),
+            depth + 1,
+            ctx,
+        ),
+        _ => Ok(()),
+    }
+}
+
+/// Refuses a `currentPrincipal` value anywhere in the tables: it compiles to the native role's
+/// name, which under the signed-identity profile is the shared role (CONTRACT-087, Row rules).
+fn refuse_current_principal(value: &Value, path: &Utf16, ctx: &mut Context<'_>) -> Result<(), Refusal> {
+    reserve_policy(1, path, ctx)?;
+    match value {
+        Value::Object(members) => {
+            if members.iter().any(|(key, item)| {
+                key == &Utf16::from("kind")
+                    && matches!(item, Value::String(text) if text == &Utf16::from("currentPrincipal"))
+            }) {
+                return Err(Refusal::unsupported(
+                    path,
+                    "currentPrincipal is not supported with the signed-identity profile yet",
+                ));
+            }
+            for (key, item) in members {
+                refuse_current_principal(item, &append_path(path, &key.to_utf8().unwrap_or_default()), ctx)?;
+            }
+            Ok(())
+        }
+        Value::Array(items) => {
+            for (i, item) in items.iter().enumerate() {
+                refuse_current_principal(item, &append_path(path, &i.to_string()), ctx)?;
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
 }
 
 /// The decoded schema of a `schema.function(argument types)` name, or `None`
@@ -981,6 +1189,12 @@ fn build_deployment_bundle(
     let tables = array_items(member(payload, "tables").unwrap_or(&Value::Null)).unwrap_or(&[]);
     let path = Utf16::from(format!("/modules/{module_index}/extensions/umf.tables"));
     let mut steps = Vec::<Value>::new();
+    if shared_identity(configuration) {
+        refuse_current_principal(payload, &path, ctx)?;
+        for statement in identity::statements(&schema, &person, &batch) {
+            add_step(&mut steps, "identity", &path, &statement, ctx)?;
+        }
+    }
     let mut expected_columns = Vec::<Value>::new();
     let mut expected_keys = Vec::<Value>::new();
     let mut expected_checks = Vec::<Value>::new();
@@ -2696,6 +2910,7 @@ fn emit_table_policies(
     let batch = u8ext(configuration, "batchRole").unwrap_or_default();
     let schema = u8ext(configuration, "schema").unwrap_or_default();
     let group_roles = member(configuration, "groupRoles").unwrap_or(&Value::Null);
+    let shared = shared_identity(configuration);
     add_step(
         steps,
         "grant",
@@ -2713,7 +2928,10 @@ fn emit_table_policies(
                 command,
             );
             precharge_tree(rule, ctx, &p).map_err(Refusal::from_error)?;
-            let expr = policy_sql(
+            if shared {
+                identity_rule_support(rule, audience, &p, 0, ctx)?;
+            }
+            let mut expr = policy_sql(
                 rule,
                 table,
                 document,
@@ -2726,6 +2944,25 @@ fn emit_table_policies(
                 0,
                 ctx,
             )?;
+            if shared && string_member(rule, "kind") != Some(&Utf16::from("deny")) {
+                let verified = if audience == "batch" {
+                    identity::BATCH_VERIFIED
+                } else {
+                    identity::PERSON_VERIFIED
+                };
+                let subject = identity::call(&schema, identity::PERSON_SUBJECT);
+                expr = format!(
+                    "({} AND {})",
+                    identity::call(&schema, verified),
+                    expr.replace(OWNER_PRINCIPAL, &subject)
+                );
+                if expr.contains("CURRENT_USER") {
+                    return Err(Refusal::unsupported(
+                        &p,
+                        "A rule that reads the native role is not supported with the signed-identity profile",
+                    ));
+                }
+            }
             reserve_policy(expr.len().saturating_mul(4).saturating_add(2048), &p, ctx)?;
             let clauses = match command {
                 "insert" => format!(" WITH CHECK ({expr})"),
@@ -2793,6 +3030,10 @@ fn emit_table_policies(
     }
     Ok(())
 }
+/// The person an `owner` rule compares with. The signed-identity profile replaces it with the
+/// verified subject.
+const OWNER_PRINCIPAL: &str = "CURRENT_USER::pg_catalog.text";
+
 fn reserve_policy(amount: usize, path: &Utf16, ctx: &mut Context<'_>) -> Result<(), Refusal> {
     ctx.charge_work(amount.max(1), path.clone())
         .map_err(Refusal::from_error)
@@ -2875,7 +3116,7 @@ fn policy_sql(
             let prefix = alias
                 .map(|a| format!("{}.", quote_ident(a)))
                 .unwrap_or_default();
-            Ok(format!("({prefix}{} COLLATE pg_catalog.\"C\" = CURRENT_USER::pg_catalog.text COLLATE pg_catalog.\"C\")",quote_ident(&column)))
+            Ok(format!("({prefix}{} COLLATE pg_catalog.\"C\" = {OWNER_PRINCIPAL} COLLATE pg_catalog.\"C\")",quote_ident(&column)))
         }
         "memberOfRole" => {
             let alias = string_member(rule, "role")
