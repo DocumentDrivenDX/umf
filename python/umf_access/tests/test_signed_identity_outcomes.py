@@ -6,7 +6,11 @@ import pytest
 from umf_access.lifecycle.catalog import CatalogError
 from umf_access.lifecycle.outcome_schema import _outcome_steps
 from umf_access.unified import SessionError, table_writes
-from umf_access.unified.outcome_values import outcome_from_record, outcome_record, outcome_slot
+from umf_access.unified.outcome_values import (
+    outcome_from_record,
+    outcome_record,
+    outcome_slot,
+)
 from umf_access.unified.shared_session import SharedRolePolicy
 from umf_access.unified.signed_identity import IdentitySigner, IdentityStatement
 
