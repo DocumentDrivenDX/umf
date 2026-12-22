@@ -25,6 +25,7 @@ from .operation_values import (
 from .session_async import AsyncSession
 from .session_policy import SessionError, SessionIdentity
 from .session_sync import SyncSession
+from .shared_session import SharedRolePolicy
 
 
 def _supported_obligations(value):
@@ -223,7 +224,12 @@ class _TableReader:
     def _before(self, identity, prepared, observed):
         _check_principal(self._session, identity, observed)
         scope = prepared[2]
-        scope.update(principalOid=observed['principalOid'], roleScopeDigest=observed['roleScopeDigest'])
+        role_scope = observed['roleScopeDigest']
+        if isinstance(self._session.policy, SharedRolePolicy):
+            # CONTRACT-087 Session: one role for everybody, so the scope binds the signed members.
+            role_scope = digest({'version': 'umf.operation-identity-scope/0.1', 'roleScopeDigest': role_scope,
+                                 'identity': self._session.policy.members(identity)})
+        scope.update(principalOid=observed['principalOid'], roleScopeDigest=role_scope)
         token = prepared[4]
         if token is not None and token['scope'] != scope:
             raise SessionError('cursor authority changed')

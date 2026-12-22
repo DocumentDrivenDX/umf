@@ -22,6 +22,12 @@ from .table_boundary import TABLE_BOUNDARY
 from .witness import _json_bytes, _witness_steps
 
 
+def shared_profile(configuration):
+    from .identity_functions import shared_profile as selected
+
+    return selected(configuration)
+
+
 def _principal(principal_role: str, audience: str) -> None:
     if (audience not in ('person','batch') or type(principal_role) is not str or not principal_role
             or '\0' in principal_role or len(principal_role.encode('utf-8'))>63):
@@ -166,8 +172,14 @@ def _correspondence_steps(source, expected, principal, audience, statement_timeo
     observed = yield from _head_steps(source,expected,statement_timeout_ms,lock_timeout_ms)
     if observed['observedPrincipal'] != principal:
         raise CatalogError('principal-mismatch')
-    roles = yield from _role_scope_steps(source,(principal,) if audience=='person' else (),
-                                         (principal,) if audience=='batch' else ())
+    if shared_profile(source['configuration']):
+        # CONTRACT-087 Session: everybody acts through the configured role of their kind.
+        if principal != source['configuration'][audience+'Role']:
+            raise CatalogError('role-scope-mismatch')
+        roles = yield from _role_scope_steps(source,())
+    else:
+        roles = yield from _role_scope_steps(source,(principal,) if audience=='person' else (),
+                                             (principal,) if audience=='batch' else ())
     yield from _table_boundaries(source,expected)
     if (yield from _witness_steps(source)) != expected['nativeWitness']:
         raise CatalogError('installed-generation-mismatch')
@@ -191,11 +203,14 @@ def _operation_steps(source, expected, principal, audience, isolation="read comm
     owner, person, batch = (cfg[key] for key in ('ownerRole','personRole','batchRole'))
     groups = sorted(cfg['groupRoles'].items())
     configured = {owner,person,batch,*cfg['groupRoles'].values()}
-    if audience == 'person' and principal in configured:
-        raise CatalogError('person-identity-required')
-    if audience == 'batch' and principal in configured-{batch}:
-        raise CatalogError('batch-identity-required')
     audience_role = person if audience == 'person' else batch
+    if shared_profile(cfg):
+        if principal != audience_role:
+            raise CatalogError('role-scope-mismatch')
+    elif audience == 'person' and principal in configured:
+        raise CatalogError('person-identity-required')
+    elif audience == 'batch' and principal in configured-{batch}:
+        raise CatalogError('batch-identity-required')
     if groups:
         group_values = 'VALUES ' + ','.join('(%s::pg_catalog.text,%s::pg_catalog.text)' for _ in groups)
     else:

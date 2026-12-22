@@ -407,5 +407,5 @@ def test_catalog_marks_every_function_restricted_definer_and_owned_by_the_owner(
     rows = cluster["admin"].execute("""SELECT p.proname, p.proparallel, p.prosecdef, p.provolatile, r.rolname, p.proconfig
 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
 JOIN pg_catalog.pg_roles r ON r.oid = p.proowner WHERE n.nspname = %s ORDER BY 1""", (SCHEMA,)).fetchall()
-    assert len(rows) == 8
+    assert len(rows) == 9
     assert all(row[1:] == ("r", True, "s", OWNER, ["search_path=pg_catalog, pg_temp"]) for row in rows)

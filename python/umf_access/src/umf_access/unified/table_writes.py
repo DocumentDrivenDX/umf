@@ -23,6 +23,7 @@ from .outcome_values import (
     outcome_slot,
 )
 from .session_policy import SessionError, SessionIdentity
+from .shared_session import SharedRolePolicy
 from .table_reads import _TableReader
 
 
@@ -106,7 +107,10 @@ class _TableWriter(_TableReader):
         before=yield from probe.operation_steps()
         self._before(identity,prepared,before)
         key=program['idempotencyKey']
-        principal=before['principalOid']
+        if isinstance(self._session.policy, SharedRolePolicy):
+            principal=(identity.kind,identity.subject)
+        else:
+            principal=before['principalOid']
         slot=outcome_slot(identity,principal,scope,program['operation'],key)
         yield from probe.outcome_steps('lock',principal,slot)
         stored=yield from probe.outcome_steps('read',principal,slot)

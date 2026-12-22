@@ -239,6 +239,11 @@ SELECT c.cause IS NULL FROM {s}.umf_identity_check('batch') c
 $umf$"
         ),
         format!(
+            "CREATE FUNCTION {s}.umf_identity_batch() RETURNS pg_catalog.text LANGUAGE sql {COMMON} AS $umf$
+SELECT c.body->>'subject' FROM {s}.umf_identity_check('batch') c
+$umf$"
+        ),
+        format!(
             "CREATE FUNCTION {s}.umf_identity_session(expected pg_catalog.text) RETURNS pg_catalog.jsonb
 LANGUAGE plpgsql {COMMON} AS $umf$
 DECLARE c record;
@@ -261,6 +266,7 @@ $umf$"
         "umf_identity_roles()",
         "umf_identity_groups()",
         "umf_identity_batch_verified()",
+        "umf_identity_batch()",
         "umf_identity_session(pg_catalog.text)",
     ] {
         out.push(format!("REVOKE ALL ON FUNCTION {s}.{function} FROM PUBLIC"));
@@ -271,7 +277,7 @@ $umf$"
 {s}.umf_identity_roles(), {s}.umf_identity_groups(), {s}.umf_identity_session(pg_catalog.text) TO {person}"
     ));
     out.push(format!(
-        "GRANT EXECUTE ON FUNCTION {s}.umf_identity_batch_verified(), \
+        "GRANT EXECUTE ON FUNCTION {s}.umf_identity_batch_verified(), {s}.umf_identity_batch(), \
 {s}.umf_identity_session(pg_catalog.text) TO {batch}"
     ));
     out
