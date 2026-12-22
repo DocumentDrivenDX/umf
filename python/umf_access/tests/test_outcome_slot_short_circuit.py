@@ -46,7 +46,7 @@ class OccupiedSlotShortCircuit(unittest.TestCase):
         }
         writer = object.__new__(table_writes.SyncTableWriter)
         writer._secret = self.secret
-        writer._session = SimpleNamespace(transaction_owner="caller")
+        writer._session = SimpleNamespace(transaction_owner="caller", policy=None)
         writer._before = lambda *args: None
         steps = writer._steps(self.identity, (probe, program, scope, None, None), False)
         first = next(steps)

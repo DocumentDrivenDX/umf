@@ -13,6 +13,7 @@ from .operation_values import canonical, loads
 from .session_policy import SessionError
 
 _VERSION='umf.table-outcome/0.1'
+_SUBJECT_VERSION='umf.table-outcome/0.2'
 _EFFECT_FRAME_PROFILE='umf-r6-outcome-effect-frame/0.1.0'
 _HEX=re.compile('[a-f0-9]{64}')
 
@@ -37,38 +38,52 @@ def outcome_invocation(secret, value):
     return _hmac_sha256(secret, message).hex()
 
 
-def outcome_slot(identity, principal_oid, context, operation, key):
+def _version(owner):
+    """`owner` is the native principal's number, or `(kind, subject)` on the signed-identity
+    profile, whose rows belong to the signed subject (CONTRACT-087 Saved results)."""
+    return _VERSION if type(owner) is int else _SUBJECT_VERSION
+
+
+def outcome_slot(identity, owner, context, operation, key):
     if type(key) is not str or not 1<=len(key.encode('utf-8'))<=256 or '\0' in key:
         raise SessionError('outcome key must contain1..256 UTF8 bytes')
     # The slot is independent of secret rotation, inputs and deployment. A
     # changed verifier or invocation must refuse the occupied slot, never miss
     # it and execute a second write. Native current-role RLS protects its scope.
-    slot_value=[_VERSION,context['schema'],context['module'],identity.kind,
-                identity.subject,principal_oid,operation,key]
+    if type(owner) is int:
+        slot_value=[_VERSION,context['schema'],context['module'],identity.kind,
+                    identity.subject,owner,operation,key]
+    elif owner==(identity.kind,identity.subject):
+        slot_value=[_SUBJECT_VERSION,context['schema'],context['module'],identity.kind,
+                    identity.subject,operation,key]
+    else:
+        raise SessionError('outcome owner differs from the identity')
     return rust_outcome_values.slot_sha256(canonical(slot_value).encode('utf-8')).hex()
 
 
-def _signature(secret, principal_oid, key_digest, row):
+def _signature(secret, owner, key_digest, row):
     if type(secret) is not bytes or len(secret)<32:
         raise ValueError('outcome root secret requires at least256 bits')
-    key=_hmac_sha256(secret,b'umf.table-outcome/0.1\0receipt-authentication')
-    body={'version':_VERSION,'principalOid':principal_oid,'keyDigest':key_digest,
+    version=_version(owner)
+    key=_hmac_sha256(secret,version.encode()+b'\0receipt-authentication')
+    holder={'principalOid':owner} if type(owner) is int else {'subjectKind':owner[0],'subject':owner[1]}
+    body={'version':version,**holder,'keyDigest':key_digest,
           **{k:row[k] for k in ('invocationDigest','scopeDigest','payload')}}
     return _hmac_sha256(key,canonical(body).encode('utf-8')).hex()
 
 
-def outcome_record(secret, principal_oid, key_digest, metadata, effects, response):
-    payload={'version':_VERSION,**metadata,'effects':[{'integerToken':str(n)} for n in effects],
+def outcome_record(secret, owner, key_digest, metadata, effects, response):
+    payload={'version':_version(owner),**metadata,'effects':[{'integerToken':str(n)} for n in effects],
              'responseDigest':_hmac_sha256(secret,b'umf.table-outcome/0.1\0response\0'+canonical(response).encode('utf-8')).hex()}
     row={'invocationDigest':metadata['invocationDigest'],'scopeDigest':metadata['scopeDigest'],
          'payload':canonical(payload)}
     if len(row['payload'].encode('utf-8'))>131072:
         raise SessionError('outcome receipt capacity exceeded')
-    row['signature']=_signature(secret,principal_oid,key_digest,row)
+    row['signature']=_signature(secret,owner,key_digest,row)
     return row
 
 
-def outcome_from_record(secret, principal_oid, key_digest, stored, metadata, *, items, max_rows):
+def outcome_from_record(secret, owner, key_digest, stored, metadata, *, items, max_rows):
     if type(stored) not in (tuple,list) or len(stored)!=4 or any(type(v) is not str for v in stored):
         raise SessionError('stored outcome is invalid')
     invocation,scope,payload,signature=stored
@@ -76,11 +91,11 @@ def outcome_from_record(secret, principal_oid, key_digest, stored, metadata, *, 
             or len(payload.encode('utf-8'))>131072):
         raise SessionError('stored outcome is invalid')
     row={'invocationDigest':invocation,'scopeDigest':scope,'payload':payload}
-    expected_signature=_signature(secret,principal_oid,key_digest,row)
+    expected_signature=_signature(secret,owner,key_digest,row)
     if not rust_outcome_values.signature_matches(bytes.fromhex(signature),bytes.fromhex(expected_signature)):
         raise SessionError('stored outcome cannot be authenticated')
     value=loads(payload)
-    expected={'version':_VERSION,**metadata}
+    expected={'version':_version(owner),**metadata}
     if (type(value) is not dict or set(value)!={*expected,'effects','responseDigest'}
             or any(value.get(k)!=v for k,v in expected.items())
             or invocation!=metadata['invocationDigest'] or scope!=metadata['scopeDigest']):

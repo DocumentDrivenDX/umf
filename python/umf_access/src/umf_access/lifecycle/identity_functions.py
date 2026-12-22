@@ -215,6 +215,9 @@ $umf$""",
         f"""CREATE FUNCTION {s}.umf_identity_batch_verified() RETURNS pg_catalog.bool LANGUAGE sql {_COMMON} AS $umf$
 SELECT c.cause IS NULL FROM {s}.umf_identity_check('batch') c
 $umf$""",
+        f"""CREATE FUNCTION {s}.umf_identity_batch() RETURNS pg_catalog.text LANGUAGE sql {_COMMON} AS $umf$
+SELECT c.body->>'subject' FROM {s}.umf_identity_check('batch') c
+$umf$""",
         # The session function: raises for every bad value, before any UMF operation.
         f"""CREATE FUNCTION {s}.umf_identity_session(expected pg_catalog.text) RETURNS pg_catalog.jsonb
 LANGUAGE plpgsql {_COMMON} AS $umf$
@@ -232,13 +235,13 @@ $umf$""",
     functions = ["umf_identity_signature(pg_catalog.text, pg_catalog.text)",
                  "umf_identity_check(pg_catalog.text)", "umf_identity_person()",
                  "umf_identity_person_verified()", "umf_identity_roles()", "umf_identity_groups()",
-                 "umf_identity_batch_verified()", "umf_identity_session(pg_catalog.text)"]
+                 "umf_identity_batch_verified()", "umf_identity_batch()", "umf_identity_session(pg_catalog.text)"]
     statements += [f"REVOKE ALL ON FUNCTION {s}.{f} FROM PUBLIC" for f in functions]
     person, batch = _q(person_role), _q(batch_role)
     statements += [
         (f"GRANT EXECUTE ON FUNCTION {s}.umf_identity_person(), {s}.umf_identity_person_verified(), "
          f"{s}.umf_identity_roles(), {s}.umf_identity_groups(), {s}.umf_identity_session(pg_catalog.text) TO {person}"),
-        (f"GRANT EXECUTE ON FUNCTION {s}.umf_identity_batch_verified(), "
+        (f"GRANT EXECUTE ON FUNCTION {s}.umf_identity_batch_verified(), {s}.umf_identity_batch(), "
          f"{s}.umf_identity_session(pg_catalog.text) TO {batch}"),
     ]
     return statements
@@ -246,7 +249,7 @@ $umf$""",
 
 # `name(argument types)` of every function `identity_statements` creates, as
 # `pg_catalog.oidvectortypes` prints them.
-FUNCTIONS = ("umf_identity_batch_verified()", "umf_identity_check(text)", "umf_identity_groups()",
+FUNCTIONS = ("umf_identity_batch()", "umf_identity_batch_verified()", "umf_identity_check(text)", "umf_identity_groups()",
              "umf_identity_person()", "umf_identity_person_verified()", "umf_identity_roles()",
              "umf_identity_session(text)", "umf_identity_signature(text, text)")
 

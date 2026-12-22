@@ -21,13 +21,23 @@ from test_signed_identity_install_native import (  # noqa: F401 -- `host_login` 
     host_login,
 )
 from test_tolerated_functions_native import admin, cli_database, world  # noqa: F401 -- fixtures
-from umf_access.lifecycle.identity_functions import FACTS_SQL, SET_SQL, remove_identity_key, write_identity_key
+from umf_access.lifecycle.identity_functions import (
+    FACTS_SQL,
+    SET_SQL,
+    remove_identity_key,
+    write_identity_key,
+)
+from umf_access.lifecycle.outcome_schema import _outcome_steps
 from umf_access.unified import SessionPolicy
 from umf_access.unified.session_async import AsyncSession
 from umf_access.unified.session_policy import SessionError
 from umf_access.unified.session_sync import SyncSession
 from umf_access.unified.shared_session import SharedRolePolicy
-from umf_access.unified.signed_identity import IdentitySigner, IdentityStatement, TransactionFacts
+from umf_access.unified.signed_identity import (
+    IdentitySigner,
+    IdentityStatement,
+    TransactionFacts,
+)
 
 ALICE = IdentityStatement("person", "u:1001", roles=("reviewer",), groups=("g:team",))
 BOB = IdentityStatement("person", "u:1002")
@@ -267,3 +277,67 @@ def test_the_per_person_policy_still_refuses_two_people_with_one_role(shared):
     with pytest.raises(ValueError, match="distinct native role"):
         SessionPolicy(people={"u:1001": shared.cfg["personRole"], "u:1002": shared.cfg["personRole"]},
                       batches={}, schema=shared.cfg["schema"])
+
+
+def _outcomes(shared, native, owner, action, key_digest="a" * 64, row=None):
+    steps = _outcome_steps(shared.cfg["schema"], owner, key_digest, action, row)
+    value = None
+    try:
+        query = next(steps)
+        while True:
+            cursor = native.execute(query.statement, query.parameters)
+            value = cursor.fetchone() if query.kind == "one" else None
+            query = steps.send(value)
+    except StopIteration as done:
+        return done.value
+
+
+_RECEIPT = {"invocationDigest": "1" * 64, "scopeDigest": "2" * 64, "payload": "{}", "signature": "3" * 64}
+_ALICE, _BOB, _JOB = ("person", ALICE.subject), ("person", BOB.subject), ("batch", JOB.subject)
+
+
+def test_a_saved_result_is_found_by_its_subject_and_written_once(shared):
+    with _session(shared).open(ALICE, read_only=False) as native:
+        _outcomes(shared, native, _ALICE, "lock")
+        assert _outcomes(shared, native, _ALICE, "read") is None
+        _outcomes(shared, native, _ALICE, "insert", row=_RECEIPT)
+    with _session(shared).open(ALICE, read_only=False) as native:
+        assert _outcomes(shared, native, _ALICE, "read") == ("1" * 64, "2" * 64, "{}", "3" * 64)
+        native.execute("SAVEPOINT retry")
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            _outcomes(shared, native, _ALICE, "insert", row=_RECEIPT)
+        native.execute("ROLLBACK TO SAVEPOINT retry")
+
+
+def test_another_subject_with_the_same_key_cannot_see_or_replay_a_saved_result(shared):
+    with _session(shared).open(ALICE, read_only=False) as native:
+        _outcomes(shared, native, _ALICE, "insert", row=_RECEIPT)
+    for statement, owner in ((BOB, _BOB), (JOB, _JOB)):
+        with _session(shared).open(statement, read_only=False) as native:
+            assert _outcomes(shared, native, owner, "read") is None
+            assert _outcomes(shared, native, _ALICE, "read") is None
+            native.execute("SAVEPOINT replay")
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                _outcomes(shared, native, _ALICE, "insert", row=_RECEIPT)
+            native.execute("ROLLBACK TO SAVEPOINT replay")
+            _outcomes(shared, native, owner, "insert", row=_RECEIPT)
+
+
+def test_direct_sql_sees_only_the_signed_subjects_saved_results(shared):
+    for statement, owner in ((ALICE, _ALICE), (JOB, _JOB)):
+        with _session(shared).open(statement, read_only=False) as native:
+            _outcomes(shared, native, owner, "insert", row=_RECEIPT)
+    outcomes = sql.SQL("SELECT subject_kind, subject FROM {}.umf_lifecycle_outcomes").format(
+        sql.Identifier(shared.cfg["schema"]))
+    with psycopg.connect(_dsn(shared), autocommit=True) as db:
+        for role, value, expected in ((shared.cfg["personRole"], None, []),
+                                      (shared.cfg["batchRole"], None, []),
+                                      (shared.cfg["personRole"], BOB, []),
+                                      (shared.cfg["personRole"], ALICE, [_ALICE]),
+                                      (shared.cfg["batchRole"], JOB, [_JOB])):
+            with db.transaction():
+                db.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role)))
+                if value is not None:
+                    facts = TransactionFacts(*db.execute(FACTS_SQL).fetchone())
+                    db.execute(SET_SQL, (IdentitySigner("k1", KEY).sign(value, schema=shared.cfg["schema"], facts=facts),))
+                assert [tuple(r) for r in db.execute(outcomes)] == expected

@@ -188,7 +188,7 @@ check exempts exactly these functions, by native id, and nothing else.
 | `umf_identity_signature(key_id, body)` | The signature, from the built-in `sha256` | Owner role |
 | `umf_identity_check(expected)` | Verification; returns a cause, or the body | Owner role |
 | `umf_identity_person()`, `umf_identity_person_verified()`, `umf_identity_roles()`, `umf_identity_groups()` | Rule functions for people | `personRole` |
-| `umf_identity_batch_verified()` | Rule function for batch rules | `batchRole` |
+| `umf_identity_batch_verified()`, `umf_identity_batch()` | Rule functions for batch rules and saved results | `batchRole` |
 | `umf_identity_session(expected)` | Session function; returns kind, subject, roles and groups | `personRole`, `batchRole` |
 
 The session function raises `umf identity refused: <cause>`. The causes, in checking
@@ -266,19 +266,25 @@ expiry. One session object enforces this; a host that uses several in one
 transaction MUST ensure it.
 
 Nothing is written, so read-only transactions are supported. A cursor's scope binds
-kind, subject, roles and groups, as the same sorted JSON arrays that were signed. Operation admission replaces the native role and
-group membership facts in the policy-scope digest with the same four members.
+kind, subject, roles and groups, as the same sorted JSON arrays that were signed. Operation admission accepts the configured role of
+the identity's kind as the principal, and the policy-scope digest binds that role's
+scope together with the same four members.
 
 ## Saved results
 
-The outcome table replaces `principal_oid` with `subject_kind` and `subject`. Its
-primary Key is `(subject_kind, subject, key_digest)`. Its rules require the verified
-kind and subject to equal the row's, for reads and writes. The audiences have SELECT
+The outcome table replaces `principal_oid` with `subject_kind` (`person` or `batch`)
+and `subject` (1 to 256 UTF-8 bytes). Its primary key is
+`(subject_kind, subject, key_digest)`. Its rules require the verified kind and subject
+to equal the row's, for reads and writes: the person rule compares `subject` with
+`umf_identity_person()`, the batch rule with `umf_identity_batch()`. Without a valid
+value, both are NULL and no row is visible or writable. The audiences have SELECT
 and INSERT only.
 
 The slot digest binds the outcome version `umf.table-outcome/0.2`, schema, module,
 kind, subject, operation and caller key. The native role is not part of it. The
-receipt signature and the slot lock use kind and subject in place of the role number.
+receipt signature, its key derivation and the slot lock use `umf.table-outcome/0.2`,
+kind and subject in place of the role number, so a receipt saved for one subject does
+not authenticate for another.
 All other outcome rules of CONTRACT-079 apply, including refusal when a found receipt
 differs in inputs, source, head or scope.
 

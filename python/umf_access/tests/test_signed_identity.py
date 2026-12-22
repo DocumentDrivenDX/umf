@@ -122,7 +122,7 @@ def test_value_size_is_bounded():
 def test_functions_are_parallel_restricted_definer_with_a_fixed_search_path():
     statements = identity_statements("app schema", person_role="app_person", batch_role="app_batch", host_login="app_host")
     functions = [s for s in statements if s.startswith("CREATE FUNCTION")]
-    assert len(functions) == 8
+    assert len(functions) == 9
     assert all("STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp" in f
                for f in functions)
     assert not any(re.search(r"\bEXCEPTION\s+WHEN", f) for f in functions)  # no subtransactions
