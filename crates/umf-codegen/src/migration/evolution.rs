@@ -1558,7 +1558,7 @@ pub(super) fn evolve(
             }
         }
     }
-    emit(previous, next, options, mi, &changes, ctx)
+    emit(previous, next, options, mi, &changes, earlier, ctx)
 }
 
 fn assert_no_dependents(
@@ -1801,6 +1801,7 @@ fn emit(
     options: Option<&Value>,
     mi: usize,
     changes: &[TableChanges],
+    earlier: bool,
     ctx: &mut Context<'_>,
 ) -> Result<Evolution, EngineError> {
     let next_document = source_document(next, ctx)?;
@@ -2102,7 +2103,9 @@ fn emit(
                     .and_then(|value| get(value, "version"))
                     .and_then(text)
                     .unwrap_or_default();
-                let existing_target = items(get(v(previous, "expectedCatalog"), "columns"))
+                // 0.10.22 installed the default and tightened a second time.
+                let existing_target = !earlier
+                    && items(get(v(previous, "expectedCatalog"), "columns"))
                     .iter()
                     .any(|old| {
                         txt(old, "table") == txt(table, "id") && field_refs_equal(old, col)

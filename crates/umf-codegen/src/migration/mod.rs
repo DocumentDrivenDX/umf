@@ -1829,6 +1829,7 @@ fn g02_steps(
     previous: &Value,
     next: &Value,
     options: &Value,
+    earlier: bool,
     ctx: &mut Context<'_>,
 ) -> Result<(), EngineError> {
     let backfill = items(get(options, "backfills")).first().ok_or_else(|| {
@@ -1974,6 +1975,34 @@ fn g02_steps(
             let value = steps.remove(fill_index);
             steps.insert(tighten_index, value);
         }
+    } else if earlier {
+        // 0.10.22 grouped an appended column's effects before assigning ids:
+        // in order, ahead of the table's update grant.
+        let (mut group, mut rest): (Vec<Value>, Vec<Value>) = steps
+            .drain(..)
+            .partition(|step| get(step, "phaseTarget") == Some(&target));
+        group.sort_by_key(|step| {
+            ["add-column", "target-check", "backfill", "install-default", "tighten-not-null"]
+                .iter()
+                .position(|role| get(step, "phaseOperation").and_then(text).as_deref() == Some(role))
+                .unwrap_or(5)
+        });
+        let grant_path = source_path
+            .split_once("/columns/")
+            .map(|(table_path, _)| format!("{table_path}/policy/person/update"));
+        let first = rest
+            .iter()
+            .position(|step| get(step, "sourcePath").and_then(text).as_deref() == Some(source_path.as_str()))
+            .or_else(|| {
+                rest.iter().position(|step| {
+                    get(step, "kind").and_then(text).as_deref() == Some("grant")
+                        && get(step, "sourcePath").and_then(text) == grant_path
+                        && get(step, "sql").and_then(text).is_some_and(|sql| sql.starts_with("GRANT UPDATE "))
+                })
+            })
+            .unwrap_or(rest.len());
+        rest.splice(first..first, group);
+        *steps = rest;
     }
     Ok(())
 }
@@ -3006,6 +3035,7 @@ impl CodegenEngine<'_> {
                 previous.as_ref().unwrap(),
                 &bundle,
                 options.as_ref().unwrap(),
+                earlier,
                 ctx,
             )?;
         }
@@ -3196,11 +3226,13 @@ impl CodegenEngine<'_> {
         }
         // The retired compiler assigned synthetic ids in emission order and only
         // then reordered the G02 field-effect group, so the frozen plan bytes key
-        // off pre-group ids; regrouping here preserves that contract.
-        if get(options.as_ref().unwrap_or(&Value::Null), "version")
-            .and_then(text)
-            .as_deref()
-            == Some("umf.table-migration-options/0.4")
+        // off pre-group ids; regrouping here preserves that contract. 0.10.22
+        // kept the emission order, so its plans are not regrouped.
+        if !earlier
+            && get(options.as_ref().unwrap_or(&Value::Null), "version")
+                .and_then(text)
+                .as_deref()
+                == Some("umf.table-migration-options/0.4")
         {
             g02_regroup(
                 &mut steps,

@@ -8,7 +8,10 @@ use umf_core::{Context, ResourceSet, Utf16, Value};
 
 fn load(path: &str) -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(path);
-    let text = fs::read_to_string(path).unwrap();
+    load_text(&fs::read_to_string(path).unwrap())
+}
+
+fn load_text(text: &str) -> Value {
     read_json_value(
         &text.encode_utf16().collect::<Vec<_>>(),
         Format::Json,
@@ -74,6 +77,57 @@ fn a_plan_no_compiler_emitted_is_refused() {
         })
         .collect();
     assert_eq!(results, ["TABLE_MIGRATION_UNSUPPORTED"; 3]);
+}
+
+/// Plans umf-codegen 0.10.22 emitted and verified itself, from an invented
+/// schema: required appends with a derived fill (with and without a declared
+/// default, under options 0.3 and 0.4), optional appends, and a tightened
+/// existing column. Each `extended` bundle appends one optional column to the
+/// plan's target. A numeric target is stored in the earlier rounding shape, so its history asks to be re-planned.
+#[test]
+fn every_column_shape_0_10_22_emitted_still_verifies_and_extends() {
+    let resources = resources();
+    let engine = CodegenEngine::new(&resources);
+    let Value::Array(shapes) = load("tests/lifecycle/release-0.10.22-column-appends.json") else {
+        panic!("shapes")
+    };
+    assert_eq!(shapes.len(), 10);
+    for shape in &shapes {
+        let name = member(shape, "name").unwrap();
+        let name = format!("{name:?}");
+        let plan = member(shape, "plan").unwrap();
+        let rounding = name.contains("numeric");
+        let verified = engine.verify_table_migration(plan, &mut Context::ordinary());
+        if rounding {
+            assert_eq!(verified.unwrap_err().code.as_str(), "TABLE_MIGRATION_REPLAN_REQUIRED", "{name}");
+        } else {
+            assert_eq!(verified.unwrap_or_else(|e| panic!("{name}: {}", e.code.as_str())), *plan, "{name}");
+        }
+        let predecessor = Value::Object(
+            [("id", "id"), ("digest", "digest")]
+                .into_iter()
+                .map(|(key, from)| (Utf16::from(key), member(plan, from).unwrap().clone()))
+                .collect(),
+        );
+        let options = load_text(
+            r#"{"version":"umf.table-migration-options/0.2","backfills":[],"concurrentIndexes":[],"validations":[],"reviewedChanges":[]}"#,
+        );
+        let request = Value::Object(
+            [
+                ("id", Value::string_utf8("extend-003")),
+                ("predecessor", predecessor),
+                ("previous", member(plan, "next").unwrap().clone()),
+                ("next", member(shape, "extended").unwrap().clone()),
+                ("options", options),
+            ]
+            .into_iter()
+            .map(|(key, value)| (Utf16::from(key), value))
+            .collect(),
+        );
+        let result = engine.compile_table_migration(&request, &mut Context::ordinary()).unwrap();
+        let status = if rounding { "blocked" } else { "compiled" };
+        assert_eq!(member(&result, "status"), Some(&Value::string_utf8(status)), "{name}");
+    }
 }
 
 fn replays(engine: &CodegenEngine<'_>, path: &str) {
