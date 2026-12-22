@@ -37,7 +37,7 @@ pub(super) const PERSON_VERIFIED: &str = "umf_identity_person_verified";
 pub(super) const PERSON_SUBJECT: &str = "umf_identity_person";
 pub(super) const BATCH_VERIFIED: &str = "umf_identity_batch_verified";
 
-/// SD-034 question 3: HMAC-SHA-256 from the built-in `sha256` over the stored padded keys.
+/// SD-034 question 3 (answered by the owner: the built-in hash): HMAC-SHA-256 from the built-in `sha256` over the stored padded keys.
 const SIGNATURE_SQL: &str = "pg_catalog.encode(pg_catalog.sha256(k.outer_pad OPERATOR(pg_catalog.||) pg_catalog.sha256(
   k.inner_pad OPERATOR(pg_catalog.||) pg_catalog.convert_to(
    'umf.signed-identity/0.1' OPERATOR(pg_catalog.||) pg_catalog.chr(10) OPERATOR(pg_catalog.||) key_id

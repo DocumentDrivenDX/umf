@@ -145,7 +145,7 @@ def message(key_id: str, text: str) -> bytes:
 
 
 def _signature(key: bytes, data: bytes) -> str:
-    # SD-034 question 3 (recommended: HMAC-SHA-256, verifiable with PostgreSQL's built-in sha256).
+    # SD-034 question 3 (answered by the owner: HMAC-SHA-256, verifiable with PostgreSQL's built-in sha256).
     return hmac.new(key, data, hashlib.sha256).hexdigest()
 
 

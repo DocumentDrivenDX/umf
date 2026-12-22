@@ -59,7 +59,7 @@ FROM (SELECT
   (SELECT setting::pg_catalog.int4 FROM pg_catalog.pg_settings WHERE name = 'log_min_duration_statement') AS duration,
   (SELECT setting::pg_catalog.int4 FROM pg_catalog.pg_settings WHERE name = 'log_min_duration_sample') AS sampled) s"""
 
-# SD-034 question 3: HMAC-SHA-256 from the built-in sha256 over the stored padded keys.
+# SD-034 question 3, answered by the owner: HMAC-SHA-256 from the built-in sha256 over the stored padded keys.
 _SIGNATURE_SQL = """pg_catalog.encode(pg_catalog.sha256(k.outer_pad OPERATOR(pg_catalog.||) pg_catalog.sha256(
   k.inner_pad OPERATOR(pg_catalog.||) pg_catalog.convert_to(
    '""" + PROFILE + """' OPERATOR(pg_catalog.||) pg_catalog.chr(10) OPERATOR(pg_catalog.||) key_id
