@@ -21,72 +21,46 @@ from pydantic import (
 
 logger = logging.getLogger(__name__)
 
-# =============================================================================
-# Validation Stage Classification
-# =============================================================================
-# Validations run on Bronze.Raw (string data, schema/structure checks)
-# Quality Checks run on Bronze.Ingested (typed data, value/business rule checks)
-#
-# "Shift-left" principle: Run as many validations as possible on RAW data
-# to fail fast and catch issues before type conversion.
 
 RAW_VALIDATION_TYPES: frozenset[str] = frozenset(
     {
-        # Table-level schema checks
         "expect_table_columns_to_match_set",
         "expect_table_row_count_to_be_between",
-        # String length checks
         "expect_column_value_lengths_to_be_between",
         "expect_column_value_lengths_to_equal",
-        # Pattern matching
         "expect_column_values_to_match_regex",
         "expect_column_values_to_not_match_regex",
         "expect_column_values_to_match_regex_list",
-        # Type castability - validates strings can be parsed BEFORE type conversion
         "expect_column_values_to_cast_to_type",
-        # Null/empty checks - catch missing data early (empty string, "NULL", etc.)
         "expect_column_values_to_not_be_null",
         "expect_column_values_to_be_null",
-        # Date/time format - string format validation
         "expect_column_values_to_match_strftime_format",
-        # Set membership - string comparison works fine
         "expect_column_values_to_be_in_set",
         "expect_column_values_to_not_be_in_set",
         "expect_column_distinct_values_to_be_in_set",
         "expect_column_distinct_values_to_contain_set",
         "expect_column_most_common_value_to_be_in_set",
-        # Uniqueness - string equality works fine
         "expect_column_values_to_be_unique",
         "expect_compound_columns_to_be_unique",
         "expect_select_column_values_to_be_unique_within_record",
     }
 )
 
-# Redundant validations that shouldn't be generated (covered by schema/metadata)
 REDUNDANT_VALIDATION_TYPES: frozenset[str] = frozenset(
     {
-        # expect_column_to_exist is redundant - schema already defines columns
         "expect_column_to_exist",
-        # expect_column_values_to_be_of_type is redundant - covered by data_type field
         "expect_column_values_to_be_of_type",
     }
 )
 
-# Only validations that truly require typed data (numeric/date comparisons)
 INGESTED_QUALITY_CHECK_TYPES: frozenset[str] = frozenset(
     {
-        # Numeric/date range checks - require type conversion for comparison
         "expect_column_values_to_be_between",
-        # Advisory-only embedding checks run on typed arrays.
         "expect_embedding_dimension_multiple_of_16_advisory",
-        # Cross-column comparisons - require typed comparison operators
         "expect_column_pair_values_a_to_be_greater_than_b",
         "expect_column_pair_values_to_be_equal",
-        # Pending implementation - complex business rules
         "expect_validation_rule_pending_implementation",
-        # Temporal completeness - detect missing time periods in date columns
         "expect_date_column_to_have_complete_periods",
-        # Run-over-run comparison - detect changes between pipeline runs
         "expect_row_count_change_within_percent",
         "expect_column_distribution_stable",
         "expect_record_changes_within_limits",
@@ -115,12 +89,8 @@ def classify_validation_type(
     return "unknown"
 
 
-# Default merge key for upsert operations when no explicit primary_key is set.
-# meta_checksum is the row-level content hash added during ingestion, so it
-# provides row-level deduplication semantics.
 DEFAULT_PRIMARY_KEY: list[str] = ["meta_checksum"]
 
-# Cached domain type registry for validation (lazy loaded)
 _domain_type_registry_cache: "DomainTypeRegistry | None" = None
 
 
@@ -131,7 +101,7 @@ def _get_domain_type_registry() -> "DomainTypeRegistry":
     pay the registry construction cost, and repeated column validation does
     not re-parse domain_types.yaml.
     """
-    global _domain_type_registry_cache  # noqa: PLW0603
+    global _domain_type_registry_cache
     if _domain_type_registry_cache is None:
         from tablespec.inference.domain_types import DomainTypeRegistry
 
@@ -224,34 +194,20 @@ class FileFormatSpec(BaseModel):
         if not isinstance(data, dict):
             return data
 
-        # Check if we have the flat structure (filename_pattern is a string)
         pattern = data.get("filename_pattern")
         captures = data.get("captures")
 
         if isinstance(pattern, str) and captures is not None:
-            # Convert to nested structure
             data["filename_pattern"] = {
                 "regex": pattern,
                 "captures": {int(k): v for k, v in captures.items()},
             }
-            # Remove flat captures field
             data.pop("captures", None)
 
         return data
 
 
-# Backward compatibility alias
 FileFormat = FileFormatSpec
-
-
-# =============================================================================
-# Source shape contract (FEAT-031 / ADR-015)
-# =============================================================================
-# A UMF may declare WHERE its rows come from via a discriminated ``source:``
-# block. ``file_format`` remains the backward-compatible spelling for
-# delimited flat files; ``UMF.effective_source()`` resolves the two without
-# ever mutating the loaded document (legacy UMFs must round-trip byte-
-# identically).
 
 
 class DelimitedSource(FileFormatSpec):
@@ -395,11 +351,6 @@ SourceSpec = Annotated[
     Field(discriminator="kind"),
 ]
 
-#: Source kinds whose RAW stage lands NATIVE-TYPED data (FEAT-031 SRC-04 /
-#: ADR-015): ``parquet``, ``json`` and ``jdbc``. ``delimited`` keeps the proven
-#: all-STRING raw landing (ADR-007). Suite composition consults this to keep
-#: string-shape raw checks (length/regex/strftime/castability) off typed raw
-#: (SUITE-01/SUITE-02) -- see ``tablespec.gx_baseline``.
 TYPED_RAW_SOURCE_KINDS: frozenset[str] = frozenset({"jdbc", "json", "parquet"})
 
 
@@ -849,7 +800,6 @@ class UMFColumn(BaseModel):
     def length_required_for_varchar(cls, v, info) -> int | None:
         """Validate that VARCHAR columns have length specified."""
         if info.data.get("data_type") == "VARCHAR" and v is None:
-            # Warning only - not a hard error for backward compatibility
             pass
         return v
 
@@ -858,7 +808,6 @@ class UMFColumn(BaseModel):
     def precision_recommended_for_decimal(cls, v, info) -> int | None:
         """Validate that DECIMAL columns should have precision specified."""
         if info.data.get("data_type") == "DECIMAL" and v is None:
-            # Warning only - not a hard error for backward compatibility
             pass
         return v
 
@@ -888,15 +837,14 @@ class UMFColumn(BaseModel):
         Returns False if required (non-nullable) for any context.
         """
         if self.nullable is None:
-            return True  # Default to nullable if not specified
+            return True
         if isinstance(self.nullable, bool):
             return self.nullable
         if isinstance(self.nullable, dict):
             return all(self.nullable.values())
-        # Nullable model instance — iterate all set fields (extra fields included)
         fields = self.nullable.model_dump(exclude_none=True)
         if not fields:
-            return True  # No contexts defined = nullable by default
+            return True
         return all(fields.values())
 
     def is_required_for_any_context(self) -> bool:
@@ -925,24 +873,18 @@ class UMFColumn(BaseModel):
         try:
             registry = _get_domain_type_registry()
         except (ImportError, FileNotFoundError):
-            # Registry not available - skip validation
             return self
 
         expected = registry.get_expected_base_type(self.domain_type)
         if expected is None:
-            # No type constraint for this domain type (e.g., email, unknown types)
             return self
 
-        # Map UMF data_type to compatibility groups
         umf_type = self.data_type.upper()
         string_types = {"VARCHAR", "TEXT", "CHAR"}
 
-        # If data_type is a string type and format is specified, allow it
-        # (Bronze layer pattern: string columns with format can be cast to target type)
         if umf_type in string_types and self.format is not None:
             return self
 
-        # Check compatibility between expected base type and UMF data_type
         compatible = False
         if expected == "DATE":
             compatible = umf_type in ("DATE", "DATETIME")
@@ -955,7 +897,6 @@ class UMFColumn(BaseModel):
         elif expected == "BOOLEAN":
             compatible = umf_type in ("BOOLEAN",)
         else:
-            # Exact match for unknown expected types
             compatible = umf_type == expected
 
         if not compatible:
@@ -1115,7 +1056,6 @@ class ForeignKey(BaseModel):
         description="Healthcare/business domain context (e.g., 'member-provider relationship')",
     )
 
-    # Legacy field support
     references: str | None = Field(
         default=None, description="Legacy format: table.column"
     )
@@ -1123,7 +1063,6 @@ class ForeignKey(BaseModel):
         default=None, description="Method used to detect relationship"
     )
 
-    # Cross-pipeline support
     cross_pipeline: bool = Field(
         default=False,
         description="Whether this FK references a table in a different pipeline",
@@ -1133,7 +1072,6 @@ class ForeignKey(BaseModel):
         description="Pipeline name for cross-pipeline references",
     )
 
-    # Join behavior
     join_type: str | None = Field(
         default=None,
         description="SQL join type: 'left' (default) or 'inner'",
@@ -1651,11 +1589,6 @@ class IngestionConfig(BaseModel):
     )
 
 
-# =============================================================================
-# Unified Expectation Suite (ADR-005)
-# =============================================================================
-
-
 class ExpectationMeta(BaseModel):
     """Structured metadata for a single expectation."""
 
@@ -1664,7 +1597,7 @@ class ExpectationMeta(BaseModel):
     blocking: bool = False
     description: str | None = None
     tags: list[str] = Field(default_factory=list)
-    generated_from: str | None = None  # "baseline", "profiling", "llm", "user"
+    generated_from: str | None = None
 
     def to_gx_meta(self) -> dict[str, Any]:
         """Serialize to GX-compatible meta dict."""
@@ -1919,23 +1852,19 @@ class UMF(BaseModel):
         if v is None:
             return v
 
-        # Get column names from columns field
         columns_data = info.data.get("columns", [])
         if not columns_data:
             return v
 
-        # Build column lookup by name
         columns_by_name: dict[str, Any] = {}
         for col in columns_data:
             name = col["name"] if isinstance(col, dict) else col.name
             columns_by_name[name] = col
 
-        # Check each primary key column
         for pk_col in v:
             if pk_col.startswith("meta_"):
-                continue  # Skip provenance columns added during ingestion
+                continue
 
-            # Error: PK column doesn't exist
             if pk_col not in columns_by_name:
                 msg = f"Primary key column '{pk_col}' not found in table columns"
                 raise ValueError(msg)
@@ -2069,7 +1998,6 @@ def save_umf_to_yaml(umf: UMF, yaml_path: str | Path) -> None:
     yaml_file = Path(yaml_path)
     yaml_file.parent.mkdir(parents=True, exist_ok=True)
 
-    # Convert to dict and remove None values for cleaner output
     data = umf.model_dump(exclude_none=True)
 
     import yaml as yaml_lib
@@ -2080,7 +2008,6 @@ def save_umf_to_yaml(umf: UMF, yaml_path: str | Path) -> None:
         )
 
 
-# Re-export for convenience (valid names only)
 __all__ = [
     "INGESTED_QUALITY_CHECK_TYPES",
     "RAW_VALIDATION_TYPES",

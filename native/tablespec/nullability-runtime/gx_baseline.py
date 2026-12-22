@@ -16,41 +16,17 @@ from tablespec.format_utils import convert_umf_format_to_strftime
 
 logger = logging.getLogger(__name__)
 
-# Required baseline expectation types that must exist for every column
-# Note: expect_column_to_exist was removed because it is redundant with schema metadata
 REQUIRED_BASELINE_EXPECTATION_TYPES: frozenset[str] = frozenset()
 
-# ---------------------------------------------------------------------------
-# Raw-suite typing (FEAT-031 SUITE-01..03)
-# ---------------------------------------------------------------------------
-# String-shape checks assert facts about STRING-rendered values (character
-# length, regex shape, strftime format, string->type castability). They are
-# meaningful only against the all-STRING raw landing of text-landed sources
-# (ADR-007); against NATIVE-TYPED raw (parquet/jdbc, ADR-015) they are at best
-# meaningless and at worst force a typed column back through string parsing.
-#
-# Design choice (SUITE-01/02 seam): the raw-typing branch lives HERE, at suite
-# COMPOSITION time, keyed on the UMF's declared ``source.kind`` -- not in the
-# executor. Stage ROUTING stays data-driven via the existing classification
-# (``classify_validation_type`` / ``ExpectationMeta.stage``, SUITE-03):
-# composition decides WHAT belongs in a typed-raw suite, the executor keeps
-# deciding WHERE each expectation runs. Typed raw keeps its schema-type and
-# nullability conformance checks (structural column count/order + not-null)
-# and every ingested-stage check; only raw-stage string-shape checks are
-# withheld. Delimited / legacy UMFs (no ``source:`` block) are untouched.
 STRING_SHAPE_EXPECTATION_TYPES: frozenset[str] = frozenset(
     {
-        # Character-length checks
         "expect_column_value_lengths_to_be_between",
         "expect_column_value_lengths_to_equal",
-        # Regex shape checks
         "expect_column_values_to_match_regex",
         "expect_column_values_to_match_regex_list",
         "expect_column_values_to_not_match_regex",
         "expect_column_values_to_not_match_regex_list",
-        # String date/time format checks
         "expect_column_values_to_match_strftime_format",
-        # String->type castability (typed raw never string-parses, PARQ-02/JDBC-03)
         "expect_column_values_to_cast_to_type",
     }
 )
@@ -66,7 +42,7 @@ def raw_stage_is_typed(umf_data: dict[str, Any]) -> bool:
     from tablespec.models.umf import TYPED_RAW_SOURCE_KINDS
 
     source = umf_data.get("source") or {}
-    if not isinstance(source, dict):  # tolerate a model instance
+    if not isinstance(source, dict):
         source = {"kind": getattr(source, "kind", None)}
     return source.get("kind") in TYPED_RAW_SOURCE_KINDS
 
@@ -106,7 +82,6 @@ class DomainTypeExpectationGenerator:
     def __init__(self) -> None:
         """Initialize domain type expectation generator."""
         self.logger = logging.getLogger(self.__class__.__name__)
-        # Lazy import to avoid circular dependencies
         self._registry = None
 
     @property
@@ -138,16 +113,13 @@ class DomainTypeExpectationGenerator:
         """
         expectations = []
 
-        # Check if column has a domain type
         domain_type = column.get("domain_type")
         if not domain_type:
             return expectations
 
-        # Check if registry is available
         if self.registry is None:
             return expectations
 
-        # Get validation specs from registry (can be multiple validations per domain)
         validation_specs = self.registry.get_validation_specs(domain_type)
         if not validation_specs:
             self.logger.debug(
@@ -155,7 +127,6 @@ class DomainTypeExpectationGenerator:
             )
             return expectations
 
-        # Create expectation for each validation spec
         for validation_spec in validation_specs:
             expectation = {
                 "type": validation_spec["type"],
@@ -180,7 +151,6 @@ class DomainTypeExpectationGenerator:
         return expectations
 
 
-# Backward compatibility alias
 def _convert_umf_date_format_to_strftime(umf_format: str) -> str:
     """Deprecated: Use convert_umf_format_to_strftime() from format_utils instead."""
     return convert_umf_format_to_strftime(umf_format)
@@ -222,11 +192,9 @@ class BaselineExpectationGenerator:
         """
         expectations = []
 
-        # Structural checks (table-level)
         if include_structural:
             expectations.extend(self._generate_structural_expectations(umf_data))
 
-        # Column-level baseline expectations (skip internal helper columns - not in output)
         context_column = umf_data.get("context_column")
         for column in umf_data.get("columns", []):
             if column.get("internal", False):
@@ -237,13 +205,8 @@ class BaselineExpectationGenerator:
                 )
             )
 
-        # Cross-column expectations (date ordering, etc.)
         expectations.extend(self._generate_cross_column_expectations(umf_data))
 
-        # Raw-suite typing (FEAT-031 SUITE-01/02): sources that land
-        # NATIVE-TYPED raw (jdbc/parquet) never receive raw-stage string-shape
-        # checks; their schema-type/nullability and ingested-stage checks
-        # remain. Delimited / legacy UMFs are returned unchanged.
         if raw_stage_is_typed(umf_data):
             expectations = drop_string_shape_raw_expectations(expectations)
 
@@ -264,14 +227,11 @@ class BaselineExpectationGenerator:
 
         """
         expectations = []
-        # Internal helper columns are excluded from the output table, so
-        # structural checks must count only the externally visible columns.
         columns = [
             col for col in umf_data.get("columns", []) if not col.get("internal", False)
         ]
         column_names = [col["name"] for col in columns]
 
-        # Expect specific column count
         if columns:
             expectations.append(
                 {
@@ -285,7 +245,6 @@ class BaselineExpectationGenerator:
                 }
             )
 
-            # Expect columns to match ordered list
             expectations.append(
                 {
                     "type": "expect_table_columns_to_match_ordered_list",
@@ -322,14 +281,12 @@ class BaselineExpectationGenerator:
             col for col in umf_data.get("columns", []) if not col.get("internal", False)
         ]
 
-        # Build lookup of date/datetime columns
         date_columns: dict[str, dict[str, Any]] = {}
         for col in columns:
             dt = col.get("data_type", "").upper()
             if dt in ("DATE", "DATETIME", "TIMESTAMP"):
                 date_columns[col["name"]] = col
 
-        # Detect start/end pairs by naming convention
         start_patterns = ("start_", "begin_", "effective_", "from_")
         end_patterns = ("end_", "stop_", "expiry_", "to_", "termination_")
 
@@ -340,7 +297,6 @@ class BaselineExpectationGenerator:
         ]
 
         for start_col in start_cols:
-            # Try to find matching end column
             base = start_col.lower()
             for prefix in start_patterns:
                 if base.startswith(prefix):
@@ -349,15 +305,14 @@ class BaselineExpectationGenerator:
 
             for end_prefix in end_patterns:
                 candidate = end_prefix + base
-                # Case-insensitive match
                 for name in date_columns:
                     if name.lower() == candidate:
                         expectations.append(
                             {
                                 "type": "expect_column_pair_values_a_to_be_greater_than_b",
                                 "kwargs": {
-                                    "column_A": name,  # end date
-                                    "column_B": start_col,  # start date
+                                    "column_A": name,
+                                    "column_B": start_col,
                                     "or_equal": True,
                                 },
                                 "meta": {
@@ -395,12 +350,8 @@ class BaselineExpectationGenerator:
         column_name = column["name"]
         data_type = column.get("data_type", "STRING")
 
-        # 1. Nullability (from UMF nullable field, not profiling)
-        # Note: expect_column_to_exist and expect_column_values_to_be_of_type
-        # are no longer generated here as they are in REDUNDANT_VALIDATION_TYPES
         nullable = column.get("nullable", {})
         if nullable is False:
-            # Simple boolean form: required in all contexts
             expectations.append(
                 {
                     "type": "expect_column_values_to_not_be_null",
@@ -414,13 +365,11 @@ class BaselineExpectationGenerator:
             )
         elif nullable:
             if isinstance(nullable, dict):
-                # Dict format: {context: is_nullable} e.g. {"MD": False, "MP": True}
                 required_contexts = [
                     ctx for ctx, is_null in nullable.items() if not is_null
                 ]
                 if required_contexts:
                     if context_column:
-                        # Per-context expectations using row_condition
                         for ctx in required_contexts:
                             expectations.append(
                                 {
@@ -428,8 +377,6 @@ class BaselineExpectationGenerator:
                                     "kwargs": {
                                         "column": column_name,
                                         "row_condition": f"{context_column}='{ctx}'",
-                                        # row_condition uses Spark SQL syntax — requires
-                                        # a Spark or Sail session.
                                         "condition_parser": "spark",
                                     },
                                     "meta": {
@@ -441,7 +388,6 @@ class BaselineExpectationGenerator:
                                 }
                             )
                     else:
-                        # No context_column — most-restrictive-wins (global not-null)
                         expectations.append(
                             {
                                 "type": "expect_column_values_to_not_be_null",
@@ -454,9 +400,7 @@ class BaselineExpectationGenerator:
                                 },
                             }
                         )
-            # If nullable is True (bool), column IS nullable — no not-null expectation needed
 
-        # 2. Length constraints
         max_length = column.get("max_length") or column.get("length")
         if max_length:
             expectations.append(
@@ -471,7 +415,6 @@ class BaselineExpectationGenerator:
                 }
             )
 
-        # 2.5 Embedding dimensionality
         if data_type.upper() == "EMBEDDING":
             dimension = column.get("dimension")
             if dimension is not None:
@@ -509,7 +452,6 @@ class BaselineExpectationGenerator:
                         }
                     )
 
-        # 3. Date format and casting validation (if DATE type)
         if data_type == "DateType" or data_type.upper() == "DATE":
             umf_format = column.get("format", "YYYY-MM-DD")
             expectations.append(
@@ -547,7 +489,6 @@ class BaselineExpectationGenerator:
                     }
                 )
             else:
-                # Legacy fallback: default date format check when no explicit format specified
                 expectations.append(
                     {
                         "type": "expect_column_values_to_match_strftime_format",
@@ -560,12 +501,10 @@ class BaselineExpectationGenerator:
                     }
                 )
 
-        # 4. Timestamp casting validation (if DATETIME/TIMESTAMP type)
         if data_type in ("TimestampType", "DateTimeType") or data_type.upper() in (
             "DATETIME",
             "TIMESTAMP",
         ):
-            # Read format from UMF column, default to YYYY-MM-DD HH:MM:SS if not specified
             timestamp_format = column.get("format", "YYYY-MM-DD HH:MM:SS")
             expectations.append(
                 {
@@ -602,7 +541,6 @@ class BaselineExpectationGenerator:
                     }
                 )
 
-        # 5. Integer casting validation (if INTEGER type)
         if data_type == "IntegerType" or data_type.upper() == "INTEGER":
             expectations.append(
                 {
@@ -620,7 +558,6 @@ class BaselineExpectationGenerator:
                 }
             )
 
-        # 6. Numeric casting validation (if FLOAT/DOUBLE/DECIMAL type)
         if data_type in (
             "FloatType",
             "DoubleType",
@@ -646,13 +583,11 @@ class BaselineExpectationGenerator:
                 }
             )
 
-        # 7. Domain type expectations (if applicable)
         domain_expectations = (
             self.domain_type_generator.generate_domain_type_expectations(column)
         )
         expectations.extend(domain_expectations)
 
-        # 8. Profiling-based expectations (if profiling data attached to column)
         profiling_expectations = self._generate_profiling_expectations(column)
         expectations.extend(profiling_expectations)
 
@@ -680,14 +615,12 @@ class BaselineExpectationGenerator:
 
         col_name = column["name"]
 
-        # Check what baseline already covers to avoid duplicates
         nullable = column.get("nullable", {})
         has_baseline_not_null = isinstance(nullable, dict) and any(
             not v for v in nullable.values()
         )
         has_baseline_length = bool(column.get("max_length") or column.get("length"))
 
-        # Uniqueness from high cardinality (use threshold for approximate counts)
         num_distinct = profiling.get("approximate_num_distinct")
         num_records = profiling.get("num_records")
         if num_distinct and num_records and num_distinct >= 0.99 * num_records:
@@ -703,7 +636,6 @@ class BaselineExpectationGenerator:
                 }
             )
 
-        # Range from min/max (canonical location: profiling.statistics.min/max)
         statistics = profiling.get("statistics", {})
         minimum = statistics.get("min")
         maximum = statistics.get("max")
@@ -724,7 +656,6 @@ class BaselineExpectationGenerator:
                 }
             )
 
-        # Not-null from high completeness (skip if baseline already generates not-null)
         completeness = profiling.get("completeness")
         if not has_baseline_not_null:
             if completeness is not None and completeness > 0.99:
@@ -740,7 +671,6 @@ class BaselineExpectationGenerator:
                     }
                 )
             elif completeness is not None and completeness >= 0.95:
-                # Soft null check for moderate completeness
                 expectations.append(
                     {
                         "type": "expect_column_values_to_not_be_null",
@@ -753,7 +683,6 @@ class BaselineExpectationGenerator:
                     }
                 )
 
-        # Value set from low-cardinality columns
         distinct_values = profiling.get("distinct_values")
         if distinct_values:
             from tablespec.type_mappings import is_numeric_data_type
@@ -763,8 +692,6 @@ class BaselineExpectationGenerator:
                 "severity": "warning",
                 "generated_from": "profiling",
             }
-            # Numeric value-sets hold numeric literals; validate on the typed (ingested)
-            # stage, not the raw all-string stage where 1.5 != "1.50".
             if is_numeric_data_type(column.get("data_type")):
                 in_set_meta["validation_stage"] = "ingested"
             expectations.append(
@@ -775,7 +702,6 @@ class BaselineExpectationGenerator:
                 }
             )
 
-        # String length from profiling (skip if baseline already generates length from max_length)
         string_lengths = profiling.get("string_lengths", {})
         sl_min = string_lengths.get("min_length")
         sl_max = string_lengths.get("max_length")
@@ -797,12 +723,10 @@ class BaselineExpectationGenerator:
                 }
             )
 
-        # Regex patterns from profiling (detected format patterns)
         patterns = profiling.get("patterns", [])
         if not patterns:
             patterns = profiling.get("format_patterns", [])
         if patterns:
-            # Use the most common pattern (first in list)
             primary_pattern = patterns[0] if isinstance(patterns, list) else patterns
             if isinstance(primary_pattern, str):
                 expectations.append(
@@ -854,7 +778,6 @@ class UmfToGxMapper:
             Dictionary representing GX expectation suite
 
         """
-        # Load UMF
         umf_path = Path(umf_file)
         with umf_path.open(encoding="utf-8") as f:
             umf = yaml.safe_load(f)
@@ -864,7 +787,6 @@ class UmfToGxMapper:
             f"Generating expectations for {table_name} with strictness={strictness}"
         )
 
-        # Build expectation suite
         suite = {
             "name": f"{table_name}_suite",
             "meta": {
@@ -876,8 +798,6 @@ class UmfToGxMapper:
             "expectations": [],
         }
 
-        # Generate all expectations (baseline + profiling) from UMF metadata
-        # BaselineExpectationGenerator handles both baseline and profiling expectations
         suite["expectations"].extend(
             self.baseline_generator.generate_baseline_expectations(umf)
         )

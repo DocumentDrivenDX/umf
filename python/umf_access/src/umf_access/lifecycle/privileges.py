@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Source-reparsed native table ACLs and dedicated-schema preconditions.
-
-No grant is repaired in place and no external/PUBLIC privilege is revoked.
-Hosts must arrange those preconditions; successful observations do not grant
-runtime or migration admission.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -58,30 +52,7 @@ EXISTS(SELECT FROM pg_catalog.pg_foreign_server s WHERE pg_catalog.has_server_pr
 EXISTS(SELECT FROM pg_catalog.pg_foreign_data_wrapper f WHERE pg_catalog.has_foreign_data_wrapper_privilege(%s::pg_catalog.oid,f.oid,'USAGE')) OR
 EXISTS(SELECT FROM pg_catalog.pg_largeobject_metadata l WHERE pg_catalog.has_largeobject_privilege(%s::pg_catalog.oid,l.oid,'SELECT,UPDATE'))"""
 
-# Operator-named tolerated functions (CONTRACT-081 "Tolerated platform
-# functions"). One predicate, used both to exempt a function inside `_EXTERNAL`
-# and to prove every listed name still qualifies, so the exemption and the
-# exclusion are decided on the same catalog rows in one statement. It states
-# what is allowed; anything else is refused:
-#   * the canonical `regprocedure` text is in the list (`p`, `n` are the
-#     pg_proc and pg_namespace rows) and the function is outside the install
-#     schema;
-#   * it is a function returning event_trigger, written in plpgsql, whose
-#     handler refuses to run such a function except as an event trigger;
-#   * its only function settings, if any, are search_path;
-#   * PUBLIC holds EXECUTE, and no ACL entry other than PUBLIC reaches a
-#     configured role, directly or through any role membership;
-#   * no configured role or checked person owns it or is a member of its owner.
-# `_EXTERNAL` exempts only `IS TRUE`, so an unknown answer (no plpgsql language row)
-# still counts as external authority.
-# What it does not pin: the body, and which role outside the configured roles
-# owns it. CONTRACT-081 states that the operator trusts those.
-# Names are compared with `regprocedure::text`, which omits the schema of a
-# function visible on the search_path. That is safe only because every entry
-# point first requires `current_schemas(false) == ['pg_catalog']` (see
-# `_installation_verified` and `head.py`); a native test pins it.
-# The last two conditions are shared with the extension rule below.
-# Parameters: owners refused (configured roles and checked principals), configured roles.
+# CONTRACT-081
 _PUBLIC_ONLY = """NOT EXISTS(SELECT FROM pg_catalog.pg_roles r WHERE r.rolname=ANY(%s::pg_catalog.text[])
   AND pg_catalog.pg_has_role(r.oid,p.proowner,'MEMBER'))
  AND EXISTS(SELECT FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) x
@@ -89,7 +60,6 @@ _PUBLIC_ONLY = """NOT EXISTS(SELECT FROM pg_catalog.pg_roles r WHERE r.rolname=A
  AND NOT EXISTS(SELECT FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) x,
   pg_catalog.pg_roles r WHERE x.grantee<>0 AND r.rolname=ANY(%s::pg_catalog.text[])
   AND pg_catalog.pg_has_role(r.oid,x.grantee,'MEMBER'))"""
-# Parameters: names, install schema, then those of `_PUBLIC_ONLY`.
 _TOLERABLE = """(p.oid::pg_catalog.regprocedure::pg_catalog.text = ANY(%s::pg_catalog.text[])
  AND n.nspname<>%s AND p.prokind='f'
  AND p.prorettype='pg_catalog.event_trigger'::pg_catalog.regtype::pg_catalog.oid
@@ -97,11 +67,7 @@ _TOLERABLE = """(p.oid::pg_catalog.regprocedure::pg_catalog.text = ANY(%s::pg_ca
  AND NOT EXISTS(SELECT FROM pg_catalog.unnest(p.proconfig) AS s(setting)
   WHERE pg_catalog.split_part(s.setting,'=',1)<>'search_path')
  AND """ + _PUBLIC_ONLY + ')'
-# Operator-named extensions (CONTRACT-081 "Tolerated extensions"). A function `p` is exempt when
-# it is a member (pg_depend type 'e') of a listed extension that no configured role owns or
-# belongs to the owner of, runs with its caller's rights, lies outside the install schema, and
-# meets `_PUBLIC_ONLY`. Membership is read on every check, so an extension update needs no change
-# of the list. Parameters: install schema, names, refused owners, then those of `_PUBLIC_ONLY`.
+# CONTRACT-081
 _EXTENSION_OWNER = """NOT EXISTS(SELECT FROM pg_catalog.pg_roles r WHERE r.rolname=ANY(%s::pg_catalog.text[])
   AND pg_catalog.pg_has_role(r.oid,e.extowner,'MEMBER'))"""
 _MEMBER = """(NOT p.prosecdef AND n.nspname<>%s AND EXISTS(SELECT FROM pg_catalog.pg_depend d
@@ -118,11 +84,6 @@ WHERE n.nspname!~'^pg_' AND n.nspname<>'information_schema' AND """ + _TOLERABLE
 
 
 def _tolerated_functions(configuration: dict[str, Any]) -> list[str]:
-    """The operator's allow-list, bound by the configuration digest; empty when absent.
-
-    When present it must satisfy `valid_tolerated_names`, the compiler's rules (an
-    explicit empty list is refused, not read as absent).
-    """
     if 'toleratedFunctions' not in configuration:
         return []
     names = configuration['toleratedFunctions']
@@ -150,7 +111,6 @@ def _tolerable_parameters(configuration: dict[str, Any], names: list[str], princ
 
 
 def _tolerated_extensions(configuration: dict[str, Any]) -> list[str]:
-    """The operator's extension list, bound by the configuration digest; empty when absent."""
     if 'toleratedExtensions' not in configuration:
         return []
     names = configuration['toleratedExtensions']
@@ -171,7 +131,6 @@ def _verify_tolerated_extensions(connection: Any, configuration: dict[str, Any],
 
 
 def _external_parameters(role_id: Any, configuration: dict[str, Any], principals: tuple[str, ...]) -> tuple[Any, ...]:
-    """`principals` are the checked people; like the configured roles, they may own nothing the lists accept."""
     roles = _configured_roles(configuration)
     owners = [*roles, *principals]
     return (role_id,configuration['schema'],role_id,configuration['schema'],role_id,role_id,
@@ -187,9 +146,6 @@ def _verify_tolerated_functions(connection: Any, configuration: dict[str, Any], 
         raise CatalogError(code)
 
 
-# Counts the operator-named tolerated grantees that exist and that no application role is or belongs
-# to: the grants of such a role would reach the application (`MEMBER` is true for the role itself).
-# Parameters: names, application roles.
 _GRANTEES = """SELECT pg_catalog.count(*) FROM pg_catalog.pg_roles t
 WHERE t.rolname=ANY(%s::pg_catalog.text[]) AND NOT EXISTS(SELECT FROM pg_catalog.pg_roles r
  WHERE r.rolname=ANY(%s::pg_catalog.text[]) AND pg_catalog.pg_has_role(r.oid,t.oid,'MEMBER'))"""
@@ -240,14 +196,7 @@ def verify_native_privileges(connection: Any, bundle: dict[str, object], *,
                              statement_timeout_ms: int = 30_000,
                              lock_timeout_ms: int = 5_000,
                              _approval_profile: dict[str, object] | None = None) -> dict[str, object]:
-    """Verify source ACLs/selected roles; never admit operations or repair privileges.
-
-    Root plugin roles have no data/routine authority outside the private schema.
-    Actual people may access other plugins; their target-schema privileges must
-    come through the exact source ACL and the qualified role boundary. Identity
-    sequences remain unqualified. This is an administrative observation, not a
-    lock against privileged role/ACL changes made outside the host protocol.
-    """
+    """Verify source ACLs and selected roles without admitting operations or repairing privileges."""
     return _verify_native_privileges(
         connection, bundle, person_roles=person_roles,
         statement_timeout_ms=statement_timeout_ms, lock_timeout_ms=lock_timeout_ms,
@@ -276,7 +225,6 @@ def _verify_native_privileges(connection, bundle, *, person_roles, statement_tim
             oid=_one(connection,'SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s',(name,))[0]
             if _one(connection,_EXTERNAL,_external_parameters(oid,cfg,person_roles)) != (False,):
                 raise CatalogError('external-authority-present')
-        # Fresh scratch relations may not inherit grants absent from source.
         defaults=_all(connection,"""SELECT x.grantee,x.is_grantable FROM pg_catalog.pg_default_acl d,
 LATERAL pg_catalog.aclexplode(d.defaclacl) x WHERE d.defaclrole=%s AND d.defaclnamespace IN (0,%s)
 AND d.defaclobjtype IN ('r','S')""",(owner_id,schema_id))

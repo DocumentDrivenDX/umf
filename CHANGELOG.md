@@ -32,6 +32,11 @@ Earlier detail is in git history and on the GitHub Releases page.
   signal with their plan and chain digests, so the history can be extended. An earlier plan whose
   next bundle has no such column verifies as before, even where a new compilation would now refuse
   the request or reset a column default.
+- pack-tools now interprets the `length` member on TableSpec `VARCHAR` columns, emitting
+  `VARCHAR(n)` in PostgreSQL DDL and `String(n)` in SQLAlchemy models. `length: null` means
+  unbounded `VARCHAR`, lengths above PostgreSQL's 10485760 limit are refused, non-VARCHAR lengths
+  keep their not-generated warning, and foreign keys between VARCHAR columns of different lengths
+  are still emitted.
 
 - The Python `validate_document` binding classifies host graphs that revisit an ancestor list or
   mapping as `CYCLE`, checked before the nesting-depth budget as CONTRACT-001 requires.
@@ -314,6 +319,10 @@ Earlier detail is in git history and on the GitHub Releases page.
   `compileTableMigration` root returns `blocked` results for these non-control admission refusals instead of
   throwing. Regenerated metamodel manifest and action plan identity digests reflect the changed Rust resource
   bytes.
+
+- The release qualification checker now requires its referenced run to be a completed push run on the
+  release tag that concluded successfully, so a run whose test jobs failed or were skipped no longer
+  qualifies for publication. Regression coverage lives in `python/tests/test_qualified_release.py`.
 
 ## [0.10.22] - 2026-12-20
 
