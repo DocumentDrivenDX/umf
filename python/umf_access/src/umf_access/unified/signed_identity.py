@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Proposed `umf.signed-identity/0.1` signer (CONTRACT-087, SD-034 slice 1).
+"""`umf.signed-identity/0.1` signer (CONTRACT-087, SD-034 slices 1 and 3).
 
 The host states who a transaction is for and signs it. A PostgreSQL setting carries the
 value; only the installation's verifying functions (`lifecycle.identity_functions`) decide
 whether it identifies anyone. Nothing in the per-person session model uses this module.
 
-The choices that wait for the owner's answers (SD-034 section 12) each live in one place:
+The owner's answers that shape it (SD-034 section 12) each live in one place:
 
 * question 1, tie the value to its transaction: `TRANSACTION_MEMBERS`, shared with the
   verifying functions;
@@ -19,9 +19,9 @@ import hmac
 import json
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import ROUND_CEILING, Decimal, InvalidOperation
-from typing import Literal
+from typing import Any, Literal
 
 PROFILE = "umf.signed-identity/0.1"
 SETTING = "umf.identity"
@@ -99,24 +99,28 @@ def _names(values: Iterable[str], name: str, count: int, limit: int) -> list[str
     return ordered
 
 
-def body(statement: IdentityStatement, schema: str, facts: TransactionFacts, expires: str) -> str:
-    """RFC 8785 JSON of the signed members: an object of strings and arrays of strings only."""
+def statement_members(statement: IdentityStatement) -> dict[str, Any]:
+    """The kind, subject, roles and groups of a statement, checked as the signer checks them."""
     if not isinstance(statement, IdentityStatement) or statement.kind not in ("person", "batch"):
         raise SignedIdentityError("an explicit person or batch statement is required")
-    if not isinstance(facts, TransactionFacts):
-        raise SignedIdentityError("transaction facts from the database are required")
     roles = _names(statement.roles, "roles", MAX_ROLES, MAX_ROLE_BYTES)
     groups = _names(statement.groups, "groups", MAX_GROUPS, MAX_GROUP_BYTES)
     if statement.kind == "batch" and (roles or groups):
         raise SignedIdentityError("a batch statement has no roles or groups")
+    return {"kind": statement.kind, "subject": _text(statement.subject, "subject", MAX_SUBJECT_BYTES),
+            "roles": roles, "groups": groups}
+
+
+def body(statement: IdentityStatement, schema: str, facts: TransactionFacts, expires: str) -> str:
+    """RFC 8785 JSON of the signed members: an object of strings and arrays of strings only."""
+    stated = statement_members(statement)
+    if not isinstance(facts, TransactionFacts):
+        raise SignedIdentityError("transaction facts from the database are required")
     for name, pattern in (("pid", _PID), ("started", _STARTED), ("vxid", _VXID)):
         if type(getattr(facts, name)) is not str or not pattern.fullmatch(getattr(facts, name)):
             raise SignedIdentityError(f"{name} is not a value the database returns")
     members = {
-        "kind": statement.kind,
-        "subject": _text(statement.subject, "subject", MAX_SUBJECT_BYTES),
-        "roles": roles,
-        "groups": groups,
+        **stated,
         "schema": _text(schema, "schema", 63),
         "pid": facts.pid,
         "started": facts.started,
@@ -172,3 +176,31 @@ def key_pads(key: bytes) -> tuple[bytes, bytes]:
         raise SignedIdentityError(f"the key must be at least {MIN_KEY_BYTES} bytes")
     block = (hashlib.sha256(key).digest() if len(key) > 64 else key).ljust(64, b"\0")
     return bytes(b ^ 0x36 for b in block), bytes(b ^ 0x5C for b in block)
+
+
+@dataclass(frozen=True)
+class IdentitySigner:
+    """The host's signing key under its name, and the lifetime it gives each value.
+
+    A key change adds the new key to the key table, gives the host a signer with it, and
+    then removes the old key (CONTRACT-087 Key).
+    """
+
+    key_id: str
+    key: bytes = field(repr=False)
+    lifetime_seconds: int = DEFAULT_LIFETIME_SECONDS
+
+    def __post_init__(self) -> None:
+        if type(self.key_id) is not str or not _KEY_ID.fullmatch(self.key_id):
+            raise SignedIdentityError("the key name must match [a-z0-9_-]{1,32}")
+        if type(self.key) is not bytes or len(self.key) < MIN_KEY_BYTES:
+            raise SignedIdentityError(f"the key must be at least {MIN_KEY_BYTES} bytes")
+        if type(self.lifetime_seconds) is not int or not 1 <= self.lifetime_seconds <= MAX_LIFETIME_SECONDS:
+            raise SignedIdentityError(f"the lifetime must be 1 to {MAX_LIFETIME_SECONDS} seconds")
+
+    def __reduce__(self):
+        raise TypeError("an identity signer holds a key and is not serialized")
+
+    def sign(self, statement: IdentityStatement, *, schema: str, facts: TransactionFacts) -> str:
+        return sign_identity(self.key_id, self.key, statement, schema=schema, facts=facts,
+                             lifetime_seconds=self.lifetime_seconds)

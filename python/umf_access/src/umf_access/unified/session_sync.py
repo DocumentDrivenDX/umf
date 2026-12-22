@@ -16,12 +16,28 @@ from .session_policy import (
     SET_SETTINGS,
     SETTING_NAMES,
     SessionError,
-    SessionIdentity,
     SessionPolicy,
     _effective_settings,
     _setting_values,
     _tuple_row,
 )
+from .shared_session import SharedRolePolicy, TransactionIdentities, finish, refused, start
+
+
+def _drive(cursor, steps):
+    """Run a shared lease's steps; the session function's refusal becomes a session error."""
+    try:
+        step = next(steps)
+        while True:
+            try:
+                cursor.execute(*step)
+            except Exception as error:
+                if refused(error):
+                    raise SessionError("signed identity refused") from error
+                raise
+            step = steps.send(cursor.fetchone())
+    except StopIteration as done:
+        return done.value
 
 
 @contextmanager
@@ -53,7 +69,8 @@ class SyncSession:
     creates a pool, changes autocommit, or closes a healthy caller connection.
     Create this object and its host pool after spawning a child process.
     """
-    def __init__(self, factory: Callable[[SessionIdentity], AbstractContextManager[Any]], policy: SessionPolicy,
+    def __init__(self, factory: Callable[[Any], AbstractContextManager[Any]],
+                 policy: SessionPolicy | SharedRolePolicy,
                  *, transaction_owner: Literal["adapter", "caller"] = "adapter"):
         if transaction_owner not in ("adapter", "caller"):
             raise ValueError("transaction_owner must be adapter or caller")
@@ -63,6 +80,7 @@ class SyncSession:
         self._pid = os.getpid()
         self._active: set[int] = set()
         self._lock = threading.Lock()
+        self._identities = TransactionIdentities()
 
     def _prepare_connection(self, connection):
         return connection
@@ -75,7 +93,7 @@ class SyncSession:
         return self._control_cursor(self._prepare_connection(native))
 
     @contextmanager
-    def open(self, identity: SessionIdentity, *, read_only: bool = True) -> Iterator[Any]:
+    def open(self, identity: Any, *, read_only: bool = True) -> Iterator[Any]:
         if os.getpid() != self._pid:
             raise SessionError("create session factories and pools after process creation")
         if type(read_only) is not bool:
@@ -104,31 +122,40 @@ class SyncSession:
                 except BaseException:
                     connection.close()
                     raise
+                shared = isinstance(self.policy, SharedRolePolicy)
                 with self._control_cursor(connection) as cursor:
-                    if owned:
+                    if shared:
+                        lease = _drive(cursor, start(self.policy, identity, owned=owned, read_only=read_only,
+                                                     set_read_only=owned and read_only,
+                                                     identities=self._identities, connection_key=key))
+                    elif owned:
                         if read_only:
                             cursor.execute("SET TRANSACTION READ ONLY")
                     elif read_only:
                         cursor.execute(GET_SETTING, ("transaction_read_only",))
                         if cursor.fetchone() != ("on",):
                             raise SessionError("caller transaction must already be read-only")
-                    previous = {}
-                    if not owned:
-                        cursor.execute(GET_SETTINGS)
-                        previous = dict(zip(SETTING_NAMES,cursor.fetchone(),strict=True))
-                    cursor.execute(SET_SETTINGS, _setting_values(settings))
-                    cursor.execute(ROLE_SETTINGS_CHECK)
-                    session_user,effective = _effective_settings(cursor.fetchone(),settings["role"])
+                    if not shared:
+                        previous = {}
+                        if not owned:
+                            cursor.execute(GET_SETTINGS)
+                            previous = dict(zip(SETTING_NAMES,cursor.fetchone(),strict=True))
+                        cursor.execute(SET_SETTINGS, _setting_values(settings))
+                        cursor.execute(ROLE_SETTINGS_CHECK)
+                        session_user,effective = _effective_settings(cursor.fetchone(),settings["role"])
                 yield native
                 with self._control_cursor(connection) as cursor:
-                    cursor.execute(ROLE_SETTINGS_CHECK)
-                    _,observed = _effective_settings(cursor.fetchone(),settings["role"],session_user)
-                    if observed != effective:
-                        raise SessionError("session settings changed during execution")
-                    # RELEASE SAVEPOINT preserves SET LOCAL. Restore the caller's
-                    # values explicitly before releasing a successful nested lease.
-                    if not owned:
-                        cursor.execute(SET_SETTINGS, _setting_values(previous))
+                    if shared:
+                        _drive(cursor, finish(self.policy, identity, lease))
+                    else:
+                        cursor.execute(ROLE_SETTINGS_CHECK)
+                        _,observed = _effective_settings(cursor.fetchone(),settings["role"],session_user)
+                        if observed != effective:
+                            raise SessionError("session settings changed during execution")
+                        # RELEASE SAVEPOINT preserves SET LOCAL. Restore the caller's
+                        # values explicitly before releasing a successful nested lease.
+                        if not owned:
+                            cursor.execute(SET_SETTINGS, _setting_values(previous))
                 entered = False
                 try:
                     transaction.__exit__(None, None, None)

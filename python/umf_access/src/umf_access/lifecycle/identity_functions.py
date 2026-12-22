@@ -44,6 +44,7 @@ _FACTS = """pg_catalog.pg_backend_pid()::pg_catalog.text,
 EXTRACT(EPOCH FROM pg_catalog.transaction_timestamp())::pg_catalog.text,
 (SELECT l.virtualtransaction FROM pg_catalog.pg_locks l
  WHERE l.pid = pg_catalog.pg_backend_pid() AND l.locktype = 'virtualxid' AND l.granted)"""
+FACTS_COLUMNS = _FACTS
 FACTS_SQL = "SELECT " + _FACTS
 READ_ONLY_FACTS_SQL = "SELECT " + _FACTS + ",\npg_catalog.set_config('transaction_read_only', 'on', true)"
 SET_SQL = "SELECT pg_catalog.set_config('" + SETTING + "', %s, true)"
