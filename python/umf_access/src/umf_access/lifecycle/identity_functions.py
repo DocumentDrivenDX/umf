@@ -9,7 +9,7 @@ Two kinds of function, as CONTRACT-087 requires:
 
 * rule functions (`umf_identity_person` and the rest) answer "no access" (NULL, false or an
   empty list) for every bad value and never raise, so that a row rule cannot reveal whether
-  rows match to a caller without a valid identity (SD-034 question 2);
+  rows match to a caller without a valid identity (SD-034 question 2, answered by the owner);
 * `umf_identity_session` raises SQLSTATE 28000 naming the cause, for the session check that
   runs before every UMF operation.
 

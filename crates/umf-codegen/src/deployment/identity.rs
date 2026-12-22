@@ -31,6 +31,8 @@ const COMMON: &str =
     "STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp";
 
 /// The function a person's rules call first, and the one batch rules call first.
+/// SD-034 question 2 (answered by the owner: no access, never an error): they answer false
+/// for a missing or bad value, so a rule shows nothing; only the session function raises.
 pub(super) const PERSON_VERIFIED: &str = "umf_identity_person_verified";
 pub(super) const PERSON_SUBJECT: &str = "umf_identity_person";
 pub(super) const BATCH_VERIFIED: &str = "umf_identity_batch_verified";
