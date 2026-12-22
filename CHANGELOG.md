@@ -6,6 +6,12 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- pack-tools now interprets the `length` member on TableSpec `VARCHAR` columns, emitting
+  `VARCHAR(n)` in PostgreSQL DDL and `String(n)` in SQLAlchemy models. `length: null` means
+  unbounded `VARCHAR`, lengths above PostgreSQL's 10485760 limit are refused, non-VARCHAR lengths
+  keep their not-generated warning, and foreign keys between VARCHAR columns of different lengths
+  are still emitted.
+
 - The Python `validate_document` binding classifies host graphs that revisit an ancestor list or
   mapping as `CYCLE`, checked before the nesting-depth budget as CONTRACT-001 requires.
   Such inputs previously surfaced as the generic `LIMIT` code.

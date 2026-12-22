@@ -22,6 +22,7 @@ const MAX_INPUT_UNITS: usize = 4 * 1024 * 1024;
 const MAX_SOURCES: usize = 256;
 const MAX_OUTPUT_UNITS: usize = 16 * 1024 * 1024;
 const MAX_FILES: usize = 32;
+const MAX_VARCHAR_LENGTH: u32 = 10_485_760;
 
 #[derive(Clone)]
 struct Column {
@@ -30,6 +31,7 @@ struct Column {
     nullable: bool,
     precision: Option<u32>,
     scale: Option<u32>,
+    length: Option<u32>,
     description: Option<String>,
     domain_type: Option<String>,
 }
@@ -376,6 +378,7 @@ fn table_spec_omissions(source: &Source, diagnostics: &mut Vec<Value>) {
                     "nullable",
                     "precision",
                     "scale",
+                    "length",
                     "description",
                     "domain_type",
                 ],
@@ -383,6 +386,20 @@ fn table_spec_omissions(source: &Source, diagnostics: &mut Vec<Value>) {
                 &format!("/columns/{index}"),
                 diagnostics,
             );
+            if string_member(column, "data_type")
+                .and_then(|value| value.to_utf8().ok())
+                .as_deref()
+                != Some("VARCHAR")
+                && member(column, "length").is_some()
+            {
+                diagnostics.push(diagnostic(
+                    "warning",
+                    "PACK_TOOLS_ATTRIBUTE_NOT_GENERATED",
+                    &source.id,
+                    &format!("/columns/{index}/length"),
+                    "This declared property is preserved in source-companion.json but is not interpreted by the pack-tools v1 relational subset.",
+                ));
+            }
         }
     }
     if let Some(relationships) = member(&source.value, "relationships") {
@@ -566,6 +583,31 @@ fn parse_table(source: &Source, ctx: &mut Context<'_>) -> Result<Table, EngineEr
         let scale = member(raw, "scale")
             .map(|v| number_u32(v, &format!("{path}/scale")))
             .transpose()?;
+        let length = if data_type == "VARCHAR" {
+            match member(raw, "length") {
+                None | Some(Value::Null) => None,
+                Some(v) => {
+                    let length = number_u32(v, &format!("{path}/length"))?;
+                    if length == 0 {
+                        return Err(err(
+                            "PACK_TOOLS_TABLESPEC",
+                            &format!("{path}/length"),
+                            "Expected a positive integer length",
+                        ));
+                    }
+                    if length > MAX_VARCHAR_LENGTH {
+                        return Err(err(
+                            "PACK_TOOLS_TABLESPEC",
+                            &format!("{path}/length"),
+                            "Expected a length no greater than 10485760",
+                        ));
+                    }
+                    Some(length)
+                }
+            }
+        } else {
+            None
+        };
         if precision.is_some() != scale.is_some() {
             return Err(err(
                 "PACK_TOOLS_TABLESPEC",
@@ -594,6 +636,7 @@ fn parse_table(source: &Source, ctx: &mut Context<'_>) -> Result<Table, EngineEr
             nullable,
             precision,
             scale,
+            length,
             description,
             domain_type,
         });
@@ -705,7 +748,10 @@ fn parse_table(source: &Source, ctx: &mut Context<'_>) -> Result<Table, EngineEr
 
 fn postgres_type(column: &Column) -> Option<String> {
     match column.data_type.as_str() {
-        "VARCHAR" => Some("VARCHAR".into()),
+        "VARCHAR" => Some(match column.length {
+            Some(length) => format!("VARCHAR({length})"),
+            None => "VARCHAR".into(),
+        }),
         "TEXT" => Some("TEXT".into()),
         "CHAR" => None,
         "INTEGER" => Some("INTEGER".into()),
@@ -724,7 +770,13 @@ fn postgres_type(column: &Column) -> Option<String> {
 
 fn sqlalchemy_type(column: &Column) -> Option<(&'static str, String)> {
     match column.data_type.as_str() {
-        "VARCHAR" => Some(("str", "String()".into())),
+        "VARCHAR" => Some((
+            "str",
+            match column.length {
+                Some(length) => format!("String({length})"),
+                None => "String()".into(),
+            },
+        )),
         "TEXT" => Some(("str", "Text()".into())),
         "INTEGER" => Some(("int", "Integer()".into())),
         "DECIMAL" => Some((
@@ -2030,6 +2082,252 @@ mod tests {
         assert!(all.contains("CREATE TABLE"));
         assert!(!all.contains("class Things(Base)"));
         assert!(all.contains("PACK_TOOLS_CRUD_KEY_REQUIRED"));
+    }
+
+    #[test]
+    fn varchar_length_is_interpreted_as_varchar_and_string_lengths() {
+        let pack = r#"{"id":"mini","version":"1.0.0","schemas":[{"id":"things","reference":"things.json","format":"tablespec"}]}"#;
+        let source = r#"{"version":"1.0","table_name":"things","columns":[{"name":"id","data_type":"INTEGER","nullable":false},{"name":"label","data_type":"VARCHAR","nullable":false,"length":40}],"primary_key":["id"]}"#;
+        let output = generate_pack_tools(
+            &request(
+                pack,
+                vec![("things", "things.json", "json", source)],
+                &["ddl", "orm"],
+            ),
+            &mut Context::ordinary(),
+        )
+        .unwrap();
+        assert_eq!(
+            super::string_member(&output, "status")
+                .unwrap()
+                .to_utf8()
+                .unwrap(),
+            "generated"
+        );
+        let diagnostics =
+            super::array_items(super::member(&output, "diagnostics").unwrap()).unwrap();
+        for diagnostic in diagnostics {
+            let path = super::string_member(diagnostic, "path");
+            if let Some(path) = path {
+                assert!(
+                    !path.to_utf8().unwrap_or_default().ends_with("/length"),
+                    "VARCHAR length must not be reported as not generated"
+                );
+            }
+        }
+        let files = super::array_items(super::member(&output, "files").unwrap()).unwrap();
+        let texts = files
+            .iter()
+            .filter_map(|file| {
+                super::string_member(file, "text").and_then(|value| value.to_utf8().ok())
+            })
+            .collect::<Vec<_>>();
+        let ddl = texts
+            .iter()
+            .find(|text| text.contains("CREATE TABLE"))
+            .unwrap();
+        assert!(ddl.contains("\"label\" VARCHAR(40) NOT NULL"));
+        let orm = texts
+            .iter()
+            .find(|text| text.contains("class Things(Base)"))
+            .unwrap();
+        assert!(orm.contains("String(40)"));
+    }
+
+    fn output_texts(output: &Value) -> Vec<String> {
+        super::array_items(super::member(output, "files").unwrap())
+            .unwrap()
+            .iter()
+            .filter_map(|file| {
+                super::string_member(file, "text").and_then(|value| value.to_utf8().ok())
+            })
+            .collect()
+    }
+
+    fn output_diagnostics(output: &Value) -> Vec<(String, String, String)> {
+        super::array_items(super::member(output, "diagnostics").unwrap())
+            .unwrap()
+            .iter()
+            .map(|diagnostic| {
+                (
+                    super::string_member(diagnostic, "severity")
+                        .unwrap()
+                        .to_utf8()
+                        .unwrap(),
+                    super::string_member(diagnostic, "code")
+                        .unwrap()
+                        .to_utf8()
+                        .unwrap(),
+                    super::string_member(diagnostic, "path")
+                        .unwrap()
+                        .to_utf8()
+                        .unwrap(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn foreign_key_with_differing_varchar_lengths_is_emitted() {
+        let pack = r#"{"id":"mini","version":"1.0.0","schemas":[{"id":"accounts","reference":"accounts.json","format":"tablespec"},{"id":"orders","reference":"orders.json","format":"tablespec"}]}"#;
+        let accounts = r#"{"version":"1.0","table_name":"accounts","columns":[{"name":"id","data_type":"INTEGER","nullable":false},{"name":"code","data_type":"VARCHAR","nullable":false,"length":40}],"primary_key":["id"],"unique_constraints":[["code"]]}"#;
+        let orders = r#"{"version":"1.0","table_name":"orders","columns":[{"name":"id","data_type":"INTEGER","nullable":false},{"name":"account_code","data_type":"VARCHAR","nullable":false,"length":20}],"primary_key":["id"],"relationships":{"foreign_keys":[{"column":"account_code","references_table":"accounts","references_column":"code"}]}}"#;
+        let output = generate_pack_tools(
+            &request(
+                pack,
+                vec![
+                    ("accounts", "accounts.json", "json", accounts),
+                    ("orders", "orders.json", "json", orders),
+                ],
+                &["ddl", "orm"],
+            ),
+            &mut Context::ordinary(),
+        )
+        .unwrap();
+        assert_eq!(
+            super::string_member(&output, "status")
+                .unwrap()
+                .to_utf8()
+                .unwrap(),
+            "generated"
+        );
+        let diagnostics = output_diagnostics(&output);
+        assert!(!diagnostics.iter().any(|(_, code, _)| {
+            code == "PACK_TOOLS_FK_TYPE_MISMATCH" || code == "PACK_TOOLS_ORM_FK_OMITTED"
+        }));
+        let texts = output_texts(&output);
+        let ddl = texts
+            .iter()
+            .find(|text| text.contains("CREATE TABLE"))
+            .unwrap();
+        assert!(ddl.contains(
+            "ALTER TABLE \"example\".\"orders\" ADD FOREIGN KEY (\"account_code\") REFERENCES \"example\".\"accounts\" (\"code\");"
+        ));
+        let orm = texts
+            .iter()
+            .find(|text| text.contains("class Orders(Base)"))
+            .unwrap();
+        assert!(orm.contains("ForeignKeyConstraint(['account_code'], ['example.accounts.code'])"));
+    }
+
+    #[test]
+    fn non_varchar_stray_length_is_ignored_and_warned() {
+        let pack = r#"{"id":"mini","version":"1.0.0","schemas":[{"id":"things","reference":"things.json","format":"tablespec"}]}"#;
+        let source = r#"{"version":"1.0","table_name":"things","columns":[{"name":"id","data_type":"INTEGER","nullable":false},{"name":"quantity","data_type":"INTEGER","nullable":false,"length":40},{"name":"note","data_type":"TEXT","nullable":false,"length":"stray"}],"primary_key":["id"]}"#;
+        let output = generate_pack_tools(
+            &request(
+                pack,
+                vec![("things", "things.json", "json", source)],
+                &["ddl"],
+            ),
+            &mut Context::ordinary(),
+        )
+        .unwrap();
+        let diagnostics = output_diagnostics(&output);
+        assert!(!diagnostics
+            .iter()
+            .any(|(_, code, _)| code == "PACK_TOOLS_TABLESPEC_INVALID"));
+        for path in ["/columns/1/length", "/columns/2/length"] {
+            assert!(diagnostics.iter().any(|(severity, code, diagnostic_path)| {
+                severity == "warning"
+                    && code == "PACK_TOOLS_ATTRIBUTE_NOT_GENERATED"
+                    && diagnostic_path == path
+            }));
+        }
+        let texts = output_texts(&output);
+        let ddl = texts
+            .iter()
+            .find(|text| text.contains("CREATE TABLE"))
+            .unwrap();
+        assert!(ddl.contains("\"quantity\" INTEGER NOT NULL"));
+        assert!(ddl.contains("\"note\" TEXT NOT NULL"));
+        assert!(!ddl.contains("INTEGER(40)"));
+        assert!(!ddl.contains("TEXT("));
+    }
+
+    #[test]
+    fn varchar_null_length_means_unbounded_varchar() {
+        let pack = r#"{"id":"mini","version":"1.0.0","schemas":[{"id":"things","reference":"things.json","format":"tablespec"}]}"#;
+        let source = r#"{"version":"1.0","table_name":"things","columns":[{"name":"id","data_type":"INTEGER","nullable":false},{"name":"label","data_type":"VARCHAR","nullable":false,"length":null}],"primary_key":["id"]}"#;
+        let output = generate_pack_tools(
+            &request(
+                pack,
+                vec![("things", "things.json", "json", source)],
+                &["ddl", "orm"],
+            ),
+            &mut Context::ordinary(),
+        )
+        .unwrap();
+        assert_eq!(
+            super::string_member(&output, "status")
+                .unwrap()
+                .to_utf8()
+                .unwrap(),
+            "generated"
+        );
+        let diagnostics = output_diagnostics(&output);
+        assert!(!diagnostics
+            .iter()
+            .any(|(_, _, path)| path.ends_with("/length")));
+        let texts = output_texts(&output);
+        let ddl = texts
+            .iter()
+            .find(|text| text.contains("CREATE TABLE"))
+            .unwrap();
+        assert!(ddl.contains("\"label\" VARCHAR NOT NULL"));
+        assert!(!ddl.contains("VARCHAR("));
+        let orm = texts
+            .iter()
+            .find(|text| text.contains("class Things(Base)"))
+            .unwrap();
+        assert!(orm.contains("String()"));
+    }
+
+    #[test]
+    fn varchar_length_above_postgresql_limit_is_refused() {
+        let pack = r#"{"id":"mini","version":"1.0.0","schemas":[{"id":"things","reference":"things.json","format":"tablespec"}]}"#;
+        let accepted = r#"{"version":"1.0","table_name":"things","columns":[{"name":"id","data_type":"INTEGER","nullable":false},{"name":"label","data_type":"VARCHAR","nullable":false,"length":10485760}],"primary_key":["id"]}"#;
+        let output = generate_pack_tools(
+            &request(
+                pack,
+                vec![("things", "things.json", "json", accepted)],
+                &["ddl"],
+            ),
+            &mut Context::ordinary(),
+        )
+        .unwrap();
+        let texts = output_texts(&output);
+        let ddl = texts
+            .iter()
+            .find(|text| text.contains("CREATE TABLE"))
+            .unwrap();
+        assert!(ddl.contains("\"label\" VARCHAR(10485760) NOT NULL"));
+
+        let refused = r#"{"version":"1.0","table_name":"things","columns":[{"name":"id","data_type":"INTEGER","nullable":false},{"name":"label","data_type":"VARCHAR","nullable":false,"length":10485761}],"primary_key":["id"]}"#;
+        let output = generate_pack_tools(
+            &request(
+                pack,
+                vec![("things", "things.json", "json", refused)],
+                &["ddl"],
+            ),
+            &mut Context::ordinary(),
+        )
+        .unwrap();
+        assert_eq!(
+            super::string_member(&output, "status")
+                .unwrap()
+                .to_utf8()
+                .unwrap(),
+            "blocked"
+        );
+        let diagnostics = output_diagnostics(&output);
+        assert!(diagnostics.iter().any(|(severity, code, path)| {
+            severity == "error"
+                && code == "PACK_TOOLS_TABLESPEC_INVALID"
+                && path == "/sources/things/columns/1/length"
+        }));
+        let texts = output_texts(&output);
+        assert!(!texts.iter().any(|text| text.contains("VARCHAR(10485761)")));
     }
 
     #[test]
