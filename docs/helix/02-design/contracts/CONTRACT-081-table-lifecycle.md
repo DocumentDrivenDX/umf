@@ -321,10 +321,9 @@ and SET ROLE reachability MUST be inspected transitively. Person/batch grant
 sets cannot overlap through inheritance. Installation MUST NOT alter unrelated
 schemas, roles or default privileges. No module can name arbitrary grant targets.
 
-**Shared role (proposed, paused).** [CONTRACT-087](CONTRACT-087-signed-identity.md)
+**Shared role (proposed).** [CONTRACT-087](CONTRACT-087-signed-identity.md)
 proposes an alternative in which many people share `personRole` and the host signs
-who each transaction is for. The owner paused it on 2026-12-18; it cannot be
-selected. The rules in this contract stay in force,
+who each transaction is for. It is not built and cannot be selected. The rules in this contract stay in force,
 including one native role per person and the refusal of a setting as authority.
 
 **Host extensions.** A host may register its own extension package beside

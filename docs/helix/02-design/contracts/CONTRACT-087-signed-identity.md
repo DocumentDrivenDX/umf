@@ -21,13 +21,12 @@ ddx:
 
 **Profile:** `umf.signed-identity/0.1`. **Requires:** `postgresql18/0.1` native
 profile of [CONTRACT-081](CONTRACT-081-table-lifecycle.md).
-**Status:** proposed, and paused by the owner on 2026-12-18. Only slice 1 of
+**Status:** proposed. The owner paused it on 2026-12-18 and resumed it on
+2026-12-21. Only slice 1 of
 [SD-034](../solution-designs/SD-034-shared-role-signed-person.md) is merged: the
 signer, the fixed examples and the verifying functions, used by nothing. The rest
 is not built, the profile is not selectable, and nothing in UMF's behaviour for
-installations changes. For now an operator adds each person with one small command
-on the host side, and the owner is not convinced the signed-value design is worth
-its complexity. Work starts again only when the owner says so. This text
+installations changes. This text
 establishes no native support.
 
 ## Scope
@@ -258,8 +257,9 @@ differs in inputs, source, head or scope.
 
 ## Conversion of an installation
 
-Conversion is a separate migration profile, not yet named. Until it exists, an
-installation cannot change its identity profile. It MUST:
+An installation cannot change its identity profile. The owner chose on 2026-12-21
+to install again instead of converting, so no conversion profile is planned. If one
+is ever needed, it MUST:
 
 - run only after writes have stopped, old sessions have ended and uncertain writes
   have been settled, under the exclusive lifecycle lock;

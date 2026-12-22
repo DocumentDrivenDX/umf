@@ -21,12 +21,12 @@ ddx:
 
 # SD-034: Shared database role with a signed person
 
-**Status:** paused by the owner on 2026-12-18. Slice 1 (section 11) is merged: the
-signer, the fixed examples and the verifying functions, used by nothing. Slices 2
-onward are not built, the profile cannot be selected, and nothing in UMF's
-behaviour for installations changes. For now an operator adds each person with one
-small command on the host side, and the owner is not convinced the signed-value
-design is worth its complexity. Work starts again only when the owner says so. The
+**Status:** proposed. The owner paused it on 2026-12-18 and resumed it on
+2026-12-21, accepting the weaker isolation that section 8 ("What is lost") states.
+Slice 1 (section 11) is merged: the signer, the fixed examples and the verifying
+functions, used by nothing. Slices 2 onward are not built, the profile cannot be
+selected, and nothing in UMF's behaviour for installations changes until they are.
+The open questions in section 12 wait for the owner. The
 decision is [ADR-008](../adr/ADR-008-shared-role-signed-person.md) and the exact
 rules are in [CONTRACT-087](../contracts/CONTRACT-087-signed-identity.md).
 
@@ -69,8 +69,11 @@ byte. The `currentPrincipal` value, which a command can write into a row, become
 the signed person too. So a row still shows which individual made it.
 
 The host chooses the text that names a person. It must never be reused for
-someone else, so it should be the identity store's permanent id and not an email
-address. When a person leaves, their rows keep their name and stay unreachable to
+someone else, so it is the identity store's permanent id and not an email address.
+The owner confirmed this on 2026-12-21: the host uses the identity store's user id
+for people from the store, and an id it mints itself, under a different prefix, for
+people it admits by invitation. UMF treats the subject as opaque text and compares
+it byte for byte. When a person leaves, their rows keep their name and stay unreachable to
 others under the owner rule.
 
 **Rows owned by an individual today** hold the name of that person's database
@@ -279,21 +282,28 @@ Until then the profile is described as proposed, with no support claim.
   person, the database believes it.
 - Code in the host process that can read the key can sign as anyone. A signing
   service outside the process hides the key, but such code could still ask it to
-  sign.
+  sign. The owner decided on 2026-12-21 that the host process holds the key, loaded
+  from its secret store at start; a separate signing service can come later without
+  changing rows.
 - PostgreSQL's own logs show the shared role, not the person. The person is in row
   columns and saved results.
 - A person's access no longer ends by disabling a database account. It ends when the
-  host stops signing for them.
+  host stops signing for them. How soon that is, is the host's decision. For batten the
+  owner decided on 2026-12-21: at the very next call for people the host records itself,
+  and within 60 seconds for people admitted by a group the host reads from the identity
+  store.
 
 **What is gained.** Today the host's login can switch to every person's role, so any
 SQL on its connection can become anyone. With the signature it cannot.
 
 ## 9. Existing installations
 
-New installations come first. Conversion is the last slice, and only if real data
-exists by then. With only test data, install again.
+The owner decided on 2026-12-21 that existing installations are installed again
+and not converted. The per-person profile stays supported and the default, so an
+installation keeps the profile it was installed with. Slice 8 is not planned, and
+the conversion below is kept only as the record of what one would need.
 
-Conversion does four things:
+Conversion would do four things:
 
 1. **Stop writes.** End the old sessions and settle every write with an unknown
    result. A retry that crosses the conversion would look for its saved result under
@@ -326,7 +336,11 @@ The Cloudflare D1 target has no database roles and does not change.
 ## 11. Slices
 
 The first four make one release. Before that, the profile cannot be selected. That
-release verifies batch rules too, so no release has unverified batch rules.
+release verifies batch rules too, so no release has unverified batch rules. The owner
+decided on 2026-12-21 that it is one pre-release, made only after slice 4 is merged and
+reviewed and the owner has seen the review's result. Slice 6 (Weft) waits until an
+application needs group rules. Slice 7 starts with an early check by hand on a scratch
+Lakebase project, which the owner allowed on 2026-12-21.
 
 | Slice | Delivers | Tests that prove it |
 | --- | --- | --- |
@@ -337,19 +351,19 @@ release verifies batch rules too, so no release has unverified batch rules.
 | 5. Roles and groups | `memberOfRole` and `memberOf` | Stated groups decide; an unsigned extra group is refused; losing a group ends access in the next transaction; a role name not in the configuration is refused at build time |
 | 6. Current person in rows | Weft release, then the refusal is lifted | Rows written singly, in a batch and by copy name the signed person. An older Weft is refused |
 | 7. Managed service | A run on each managed service to be supported | The functions are allowed, the key has no unexpected reader, and slices 1 to 5 pass there |
-| 8. Conversion, if needed | Section 9 | Old rows keep their owners. An unknown name changes nothing. A retry across the conversion does not write twice. A failure leaves the old model working |
+| 8. Conversion (not planned: the owner chose to install again) | Section 9 | Old rows keep their owners. An unknown name changes nothing. A retry across the conversion does not write twice. A failure leaves the old model working |
 
 ## 12. Open questions
 
 | Question | Recommendation |
 | --- | --- |
-| Tie the value to its transaction, or accept reuse until a short expiry? | **Tie it**, by connection, start time and virtual transaction id. It stops reuse and a value left on a connection. It costs nothing on ordinary reads, and one small statement on writes and snapshot reads |
+| Tie the value to its transaction, or accept reuse until a short expiry? | **Answered by the owner on 2026-12-21: tie it.** A value works only in the one transaction it was made for, by connection, start time and virtual transaction id |
 | Should a rule raise an error for a bad identity, or treat it as no access? | **No access.** An error only when a matching row exists would let SQL without an identity search other people's data. UMF calls still get the error, from the session check |
 | Built-in `sha256`, or an extension? | **Built-in.** It needs no extension. An extension that checks public-key signatures would be better in one way: the database would hold no secret. Add it as a second format if a service needs it |
 | May a managed service restrict the functions, or let its own roles read the key? | **Possibly; nobody has checked one.** Run slice 7 before any promise about a service. Refuse an unexpected reader unless the operator names it |
-| Does the per-person model stay? | **Yes, as a supported profile, and it stays the default.** It is the only one where the database itself knows the person, and it suits people who connect directly. Review this after the shared model has been in real use |
+| Does the per-person model stay? | **Answered by the owner on 2026-12-21: yes, as a supported profile, and it stays the default** |
 | Should the host sign in-app roles, or should the database map groups to them? | **The host signs them.** A changed mapping then needs no migration. The host is already trusted to sign the groups |
 | How long is a value valid? | **60 seconds, at most 300.** The transaction binding does the main work. The limit matters for long transactions |
 | Must batch work use a separate login? | **Recommend it, do not require it.** The signature already stops stray SQL from reading through the batch role; a separate login also keeps that role off the people's connection |
 | Should a retry work after the person's groups changed? | **No, keep today's refusal.** It is safe, because nothing runs twice. Look again if it is a nuisance in use |
-| Conversion: rewrite old names, or let the host keep signing them? | **Rewrite.** Keeping them avoids touching rows, but needs a permanent private list of old names. Decide again if a table is too large to rewrite in one transaction |
+| Conversion: rewrite old names, or let the host keep signing them? | **Falls away.** The owner chose on 2026-12-21 to install again instead of converting |
