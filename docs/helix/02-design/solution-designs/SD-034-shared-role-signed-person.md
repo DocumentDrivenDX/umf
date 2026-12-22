@@ -286,7 +286,10 @@ Until then the profile is described as proposed, with no support claim.
 - PostgreSQL's own logs show the shared role, not the person. The person is in row
   columns and saved results.
 - A person's access no longer ends by disabling a database account. It ends when the
-  host stops signing for them.
+  host stops signing for them. How soon that is, is the host's decision. For batten the
+  owner decided on 2026-12-21: at the very next call for people the host records itself,
+  and within 60 seconds for people admitted by a group the host reads from the identity
+  store.
 
 **What is gained.** Today the host's login can switch to every person's role, so any
 SQL on its connection can become anyone. With the signature it cannot.
