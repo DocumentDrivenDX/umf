@@ -159,7 +159,12 @@ Verification MUST, in this order:
    and this virtual transaction id;
 5. refuse when `expires` is 301 seconds or more after `started` (the longest lifetime
    a signer may give, rounded up), and when `clock_timestamp()` has reached `expires`;
-6. require the expected `kind`.
+6. require the expected `kind`;
+7. require the session user to be the installation's login for that kind: the
+   `identityBatchLogin` for a batch value when the installation names one, otherwise
+   the `identityHostLogin`. The installation writes these names into the function, so
+   a value used on any other login gives no access, whatever logins a host's policy
+   names.
 
 There are two kinds of function:
 
@@ -188,7 +193,7 @@ check exempts exactly these functions, by native id, and nothing else.
 
 The session function raises `umf identity refused: <cause>`. The causes, in checking
 order, are `not-stated`, `malformed`, `not-signed`, `wrong-schema`,
-`wrong-transaction`, `expired` and `wrong-kind`. A signed body that is not a JSON
+`wrong-transaction`, `expired`, `wrong-kind` and `wrong-login`. A signed body that is not a JSON
 object with unique members of the exact types, or not in the shape step 3 names, is
 `malformed`. An expiry beyond the longest lifetime is `expired`.
 
@@ -230,19 +235,22 @@ No release may admit an unverified batch rule other than `deny`.
 
 ## Session
 
-`SharedRolePolicy` names the person role, the batch role, the schema, the timeouts
-and a signer. It has no list of people. `SessionPolicy` is unchanged, including its
+`SharedRolePolicy` names the person role, the batch role, the schema, the timeouts,
+the host login, an optional batch login and a signer. It has no list of people. The
+logins are the installation's `identityHostLogin` and `identityBatchLogin`. `SessionPolicy` is unchanged, including its
 refusal of two people with one role. A shared session takes a kind, a subject, in-app
 roles and groups, all supplied by the host.
 
 For every lease the session MUST:
 
-1. obtain the backend number, transaction start and virtual transaction id inside
-   the transaction. An adapter-owned read at the default isolation level does this
-   in the statement that makes the transaction read-only, written as a `SELECT` of
-   `set_config`. An adapter-owned write, and a read that sets a repeatable-read
-   snapshot, use one added statement;
-2. set the role, the existing settings and `umf.identity`, all transaction-local;
+1. in one statement, written as a `SELECT` of `set_config`, set the role and the
+   existing settings, all transaction-local, and obtain the session user, the backend
+   number, the transaction start and the virtual transaction id. An adapter-owned read
+   also makes the transaction read-only there; a read that sets a repeatable-read
+   snapshot sets it in one statement before;
+2. require the session user to be the named login, the batch login for a batch
+   identity when one is named and otherwise the host login, before signing anything;
+   then sign and set `umf.identity`, transaction-local;
 3. call the session function before any other operation, and compare the returned
    kind, subject, roles and groups with those it stated. A bad identity is therefore
    an error for every UMF call, whatever the tables contain;

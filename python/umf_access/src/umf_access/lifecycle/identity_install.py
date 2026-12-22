@@ -88,7 +88,8 @@ def _verify_identity_objects(connection: Any, source: dict[str, Any]) -> None:
     if not shared_profile(cfg):
         return
     schema = cfg["schema"]
-    statements = identity_statements(schema, person_role=cfg["personRole"], batch_role=cfg["batchRole"])
+    statements = identity_statements(schema, person_role=cfg["personRole"], batch_role=cfg["batchRole"],
+                                     host_login=cfg["identityHostLogin"], batch_login=cfg.get("identityBatchLogin"))
     if [step["sql"] for step in source["steps"] if step["kind"] == "identity"] != statements:
         raise CatalogError("identity-source-mismatch")
     keys = _q(schema) + "." + KEYS

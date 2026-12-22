@@ -35,7 +35,7 @@ KEYS = "umf_identity_keys"
 
 # Refusal causes, in the order CONTRACT-087 checks them.
 REFUSALS = ("not-stated", "malformed", "not-signed", "wrong-schema", "wrong-transaction",
-            "expired", "wrong-kind")
+            "expired", "wrong-kind", "wrong-login")
 
 # The database's facts for the signer, in one statement. FACTS_SQL fits any transaction;
 # READ_ONLY_FACTS_SQL also makes an adapter-owned read read-only, so an ordinary read needs no
@@ -44,6 +44,7 @@ _FACTS = """pg_catalog.pg_backend_pid()::pg_catalog.text,
 EXTRACT(EPOCH FROM pg_catalog.transaction_timestamp())::pg_catalog.text,
 (SELECT l.virtualtransaction FROM pg_catalog.pg_locks l
  WHERE l.pid = pg_catalog.pg_backend_pid() AND l.locktype = 'virtualxid' AND l.granted)"""
+FACTS_COLUMNS = _FACTS
 FACTS_SQL = "SELECT " + _FACTS
 READ_ONLY_FACTS_SQL = "SELECT " + _FACTS + ",\npg_catalog.set_config('transaction_read_only', 'on', true)"
 SET_SQL = "SELECT pg_catalog.set_config('" + SETTING + "', %s, true)"
@@ -99,9 +100,20 @@ def _literal(text: str) -> str:
     return "'" + text.replace("'", "''") + "'"
 
 
-def identity_statements(schema: str, *, person_role: str, batch_role: str) -> list[str]:
+def _login_check(host_login: str, batch_login: str | None) -> str:
+    """The login each kind of value must be used on: the batch login for batch values when the
+    installation names one, otherwise the host's login."""
+    if batch_login is None:
+        return f"SESSION_USER::pg_catalog.text IS DISTINCT FROM {_literal(host_login)}"
+    return (f"SESSION_USER::pg_catalog.text IS DISTINCT FROM (CASE j->>'kind' WHEN 'batch' THEN "
+            f"{_literal(batch_login)} ELSE {_literal(host_login)} END)")
+
+
+def identity_statements(schema: str, *, person_role: str, batch_role: str, host_login: str,
+                        batch_login: str | None = None) -> list[str]:
     """DDL for the key table and functions, to run as the owner role in the install schema."""
     s = _q(schema)
+    login = _login_check(host_login, batch_login)
     members = "ARRAY[" + ",".join(_literal(m) for m in sorted(MEMBERS)) + "]::pg_catalog.text[]"
     # SD-034 question 1: an empty TRANSACTION_MEMBERS renders no transaction check at all.
     transaction = "\n   OR ".join(_TRANSACTION_CHECKS[m] for m in TRANSACTION_MEMBERS) or "false"
@@ -181,6 +193,7 @@ BEGIN
   cause := 'expired'; RETURN;
  END IF;
  IF j->>'kind' IS DISTINCT FROM expected THEN cause := 'wrong-kind'; RETURN; END IF;
+ IF {login} THEN cause := 'wrong-login'; RETURN; END IF;
  body := j;
 END
 $umf$""",
@@ -268,3 +281,8 @@ def write_identity_key(connection: Any, schema: str, key_id: str, key: bytes) ->
     if connection.execute(KEY_LOGGED_SQL).fetchone()[0]:
         raise CatalogError("identity-key-logged")
     connection.execute(insert_key_sql(schema), (key_id, *key_pads(key)))
+
+
+def remove_identity_key(connection: Any, schema: str, key_id: str) -> None:
+    """Remove one key, the last step of a key change; every value it signed is refused from then on."""
+    connection.execute("DELETE FROM " + _q(schema) + "." + KEYS + " WHERE key_id = %s", (key_id,))

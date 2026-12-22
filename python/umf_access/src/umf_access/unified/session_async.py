@@ -23,6 +23,23 @@ from .session_policy import (
     _setting_values,
     _tuple_row,
 )
+from .shared_session import SharedRolePolicy, TransactionIdentities, finish, refused, start
+
+
+async def _drive(cursor, steps):
+    """Run a shared lease's steps; the session function's refusal becomes a session error."""
+    try:
+        step = next(steps)
+        while True:
+            try:
+                await cursor.execute(*step)
+            except Exception as error:
+                if refused(error):
+                    raise SessionError("signed identity refused") from error
+                raise
+            step = steps.send(await cursor.fetchone())
+    except StopIteration as done:
+        return done.value
 
 
 async def _finish(operation: Awaitable[None]) -> None:
@@ -49,8 +66,8 @@ class AsyncSession:
 
     def __init__(
         self,
-        factory: Callable[[SessionIdentity], AbstractAsyncContextManager[Any]],
-        policy: SessionPolicy,
+        factory: Callable[[Any], AbstractAsyncContextManager[Any]],
+        policy: SessionPolicy | SharedRolePolicy,
         *,
         transaction_owner: Literal["adapter", "caller"] = "adapter",
     ):
@@ -61,6 +78,7 @@ class AsyncSession:
         self.policy = policy
         self._pid = os.getpid()
         self._active: set[int] = set()
+        self._identities = TransactionIdentities()
 
     def _prepare_connection(self, connection):
         return connection
@@ -75,7 +93,7 @@ class AsyncSession:
     @asynccontextmanager
     async def open(
         self,
-        identity: SessionIdentity,
+        identity: Any,
         *,
         read_only: bool = True,
         _isolation: Literal["read committed", "repeatable read"] = "read committed",
@@ -102,6 +120,8 @@ class AsyncSession:
         entered = False
         owned = False
         previous = {}
+        shared = isinstance(self.policy, SharedRolePolicy)
+        shared_lease = None
         failure = (None, None, None)
         registered = False
         try:
@@ -129,7 +149,16 @@ class AsyncSession:
                 await _finish(connection.close())
                 raise
             async with self._control_cursor(connection) as cursor:
-                if owned:
+                if shared:
+                    if _isolation == "repeatable read":
+                        await cursor.execute(
+                            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+                        )
+                    shared_lease = await _drive(cursor, start(
+                        self.policy, identity, owned=owned, read_only=read_only,
+                        set_read_only=owned and read_only and _isolation != "repeatable read",
+                        identities=self._identities, connection_key=key))
+                elif owned:
                     if read_only:
                         if _isolation == "repeatable read":
                             await cursor.execute(
@@ -143,16 +172,17 @@ class AsyncSession:
                         raise SessionError(
                             "caller transaction must already be read-only"
                         )
-                if not owned:
-                    await cursor.execute(GET_SETTINGS)
-                    previous = dict(
-                        zip(SETTING_NAMES, await cursor.fetchone(), strict=True)
+                if not shared:
+                    if not owned:
+                        await cursor.execute(GET_SETTINGS)
+                        previous = dict(
+                            zip(SETTING_NAMES, await cursor.fetchone(), strict=True)
+                        )
+                    await cursor.execute(SET_SETTINGS, _setting_values(settings))
+                    await cursor.execute(ROLE_SETTINGS_CHECK)
+                    session_user, effective = _effective_settings(
+                        await cursor.fetchone(), settings["role"]
                     )
-                await cursor.execute(SET_SETTINGS, _setting_values(settings))
-                await cursor.execute(ROLE_SETTINGS_CHECK)
-                session_user, effective = _effective_settings(
-                    await cursor.fetchone(), settings["role"]
-                )
             yield native
         except BaseException:
             failure = sys.exc_info()
@@ -167,20 +197,23 @@ class AsyncSession:
                         if failure[0] is None:
                             try:
                                 async with self._control_cursor(connection) as cursor:
-                                    await cursor.execute(ROLE_SETTINGS_CHECK)
-                                    _, observed = _effective_settings(
-                                        await cursor.fetchone(),
-                                        settings["role"],
-                                        session_user,
-                                    )
-                                    if observed != effective:
-                                        raise SessionError(
-                                            "session settings changed during execution"
+                                    if shared:
+                                        await _drive(cursor, finish(self.policy, identity, shared_lease))
+                                    else:
+                                        await cursor.execute(ROLE_SETTINGS_CHECK)
+                                        _, observed = _effective_settings(
+                                            await cursor.fetchone(),
+                                            settings["role"],
+                                            session_user,
                                         )
-                                    if not owned:
-                                        await cursor.execute(
-                                            SET_SETTINGS, _setting_values(previous)
-                                        )
+                                        if observed != effective:
+                                            raise SessionError(
+                                                "session settings changed during execution"
+                                            )
+                                        if not owned:
+                                            await cursor.execute(
+                                                SET_SETTINGS, _setting_values(previous)
+                                            )
                             except BaseException:  # noqa: BLE001 -- cleanup must roll back even cancellation
                                 failure = sys.exc_info()
                         try:
