@@ -91,7 +91,7 @@ const cases:any[]=[];
  timekeepers.columns.find((x:any)=>x.field.element==='timekeepers__internal_sequence')!.nativeType={kind:'int8'};
  const beforeBundle=deploy(before,config('widen_types')),afterBundle=deploy(after,config('widen_types'));
  const conversions={'/modules/0/extensions/umf.tables/tables/1/columns/3':'pg-cast-v1','/modules/0/extensions/umf.tables/tables/1/columns/4':'pg-cast-v1'};
- cases.push(createCase('widen-types',before,[{id:'widen_types-002',source:after,options:selectedMarkerOptions(beforeBundle,afterBundle,['change-column-type'],conversions),checks:['numeric-and-integer-widening-preserves-values']}],['numeric-and-int-widen-preserve-values','narrowing-and-facet-change-refuse']));
+ cases.push(createCase('widen-types',before,[{id:'widen_types-002',source:after,options:selectedMarkerOptions(beforeBundle,afterBundle,['change-column-type','replace-check'],conversions),checks:['numeric-and-integer-widening-preserves-values']}],['numeric-and-int-widen-preserve-values','narrowing-and-facet-change-refuse']));
 }
 {
  const before=base();for(const set of before.modules[0]!.extensions['umf.tables'].seedSets)for(const row of set.rows)if(row.table==='matters')for(const value of row.values)if(value.field.element==='matters__close_date')value.value={date:'2026-12-31'};
@@ -189,7 +189,11 @@ const narrowBase=addRank(base()),narrowNext=structuredClone(narrowBase),narrowTa
 narrowNext.modules[0]!.elements.find((x:any)=>x.id==='timekeepers__billing_rate')!.facets={precision:5,scale:2};
 narrowTable.columns.find((x:any)=>x.field.element==='timekeepers__billing_rate')!.nativeType={kind:'numeric',precision:5,scale:2};
 const narrowBefore=deploy(narrowBase,config('narrow_numeric')),narrowAfter=deploy(narrowNext,config('narrow_numeric'));
-const narrowOptions=selectedMarkerOptions(narrowBefore,narrowAfter,['change-column-type'],{'/modules/0/extensions/umf.tables/tables/1/columns/3':'pg-cast-v1'});
+const narrowChanges=discoverTableMigrationChanges(narrowBefore,narrowAfter);
+const narrowOptions=options();narrowOptions.reviewedChanges=narrowChanges.map(candidate=>{
+ const {oldValue:_old,newValue:_new,...value}=candidate;
+ return candidate.kind==='change-column-type'?{...value,conversion:'pg-cast-v1'}:value;
+});
 
 const sourceOutput={version:'umf.praxis.reviewed-native-fixture/1',principals:{alice,bob},cases,negativeCases:[
  {id:'inbound-pk',configuration:config('inbound_pk'),previousSource:inboundBase,nextSource:inboundNext,options:{...options(),reviewedChanges:inboundCandidate},expectation:'compiler-refuses-inbound-foreign-key-dependency'},

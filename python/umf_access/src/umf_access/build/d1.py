@@ -117,6 +117,9 @@ def _codec(field: dict[str, Any], column: dict[str, Any]) -> tuple[str, str]:
             f"{name} TEXT COLLATE BINARY NOT NULL CHECK (instr({name}, char(0)) = 0)",
         )
     if scalar == "boolean" and not facets and native == {"kind": "boolean"}:
+        # SQLite STRICT INTEGER converts 1.0 and text '1'/'0' to 1/0 before CHECK.
+        # An ANY column with a typeof() CHECK would refuse them, but changes the
+        # installed DDL and so needs a table rebuild on every existing database.
         return "boolean", f"{name} INTEGER NOT NULL CHECK ({name} IN (0, 1))"
     if (
         scalar == "decimal"

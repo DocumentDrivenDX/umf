@@ -66,7 +66,7 @@ test('array timestamp capacity widens only with an exact reviewed cast',()=>{
 test('millisecond defaults refuse rounding and mismatched collection defaults',()=>{
  const d=source(),f=d.modules[0].elements.find((e:any)=>e.id==='due_at'),c=table(d).columns.find((c:any)=>c.name==='due_at');
  c.nativeType.precision=3;c.default={kind:'literal',value:{timestamp:'2026-11-17T01:02:03.123Z'}};
- expect(bundle(d).steps.map(s=>s.sql).join('\n')).toContain('pg_catalog."timestamptz"(3)');
+ expect(bundle(d).steps.map(s=>s.sql).join('\n')).toContain('"due_at" = "due_at"::pg_catalog.timestamptz(3)');
  c.default.value={timestamp:'2026-11-17T01:02:03.1234Z'};
  expect(u.inspectTableLifecycle(d).diagnostics.some(d=>d.code==='TABLES_NATIVE_CAPACITY')).toBe(true);
  const arrays=source(),af=arrays.modules[0].elements.find((e:any)=>e.id==='await_keys'),ac=table(arrays).columns.find((c:any)=>c.name==='await_keys');

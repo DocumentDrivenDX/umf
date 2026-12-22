@@ -1414,6 +1414,8 @@ def _source_type_sql(connection: Any, domain: dict[str, Any]) -> str:
     if (name == 'text' and typmod == -1 and observed[5] == collation_oid
             and observed[6:8] == ('C', 'pg_catalog')):
         return 'pg_catalog.text COLLATE pg_catalog."C"'
+    if name == 'numeric' and typmod == -1 and collation_oid == 0:
+        return 'pg_catalog.numeric'
     if name == 'numeric' and typmod >= 4 and collation_oid == 0:
         packed = typmod - 4
         precision = (packed >> 16) & 0xFFFF

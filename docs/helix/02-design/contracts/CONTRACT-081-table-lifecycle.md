@@ -208,6 +208,40 @@ Native numeric/date/instant arrays also exclude nonfinite or out-of-profile valu
 the native default of six digits. Stored literals that would round at the declared
 precision are refused. Unix milliseconds require an explicit conversion to the
 instant domain; no bigint timestamp variant is inferred.
+PostgreSQL assignment to `numeric(p,s)` or `timestamptz(p)` rounds before CHECK.
+Generated `numeric` columns, and `timestamptz` columns with `p` below 6, therefore
+use the unconstrained type, a CHECK that the stored value equals the declared cast,
+and catalog `typeMod` `-1`; arrays of these follow the same rule. A
+`currentTimestamp` default on such a column is `CURRENT_TIMESTAMP(p)`. A writer
+that supplies its own finer instant, including an unqualified `now()`, is refused.
+This applies to `timestamptz` only; timezone-free `timestamp` mappings stay
+unqualified. Carrier limits: precision 6 or omitted still rounds input finer than
+a microsecond before CHECK, and PostgreSQL `bool` accepts text tokens such as
+`'1'` and `'yes'` before constraints run.
+
+Migration plans written by an earlier compiler are not supported and must be
+re-planned: a plan whose next bundle keeps the earlier column shape is never
+admitted for new effects. Verification recompiles a stored plan as this compiler
+and, only when the previous and next bundles both reproduce in the earlier column
+rendering, as 0.10.22 did. It never mixes the two. It fails with
+`TABLE_MIGRATION_REPLAN_REQUIRED` only when the 0.10.22 result is identical and
+the next bundle keeps the earlier shape; a plan matching neither is refused as
+differing from recompilation. A plan already stored in an installed history is the exception:
+the `umf-access` ledger accepts it on that signal when its plan digest and the
+history chain agree, so the history can be extended. Applying such a plan again
+is still refused.
+An earlier plan whose next bundle has no such column verifies as before, such as
+a widening from `timestamptz(3)` to `timestamptz`: the 0.10.22 evolution
+decisions have neither the row policy refusal below nor the default reset. A new compilation keeps both. The conversion
+plan is options 0.2, which prepared artifacts do not carry; a host that uses them
+applies it with the source-bound runner. Deployment bundles compiled with the earlier `numeric(p,s)` and
+`timestamptz(p)` columns still verify, as the `previous` side of a new plan. Discovery between such a bundle and a recompilation of the same source
+yields `change-column-type` (`pg-cast-v1`) and `replace-check` markers for an
+options 0.2 plan. Apply that plan before other changes to those columns.
+PostgreSQL refuses `ALTER COLUMN TYPE` on a column that a row policy reads, so
+compilation refuses to move a column between rounding and unconstrained storage
+when any installed policy statement names the column. The match is by name: a column sharing its name with a policy-read column
+in any table is refused too. Such a column keeps its earlier type.
 A `jsonb` default is a core `{json:...}` literal rendered as `'...'::jsonb`.
 Typed expressions cannot compare `json` values; `isNull` remains available.
 
@@ -1422,7 +1456,7 @@ the binding only to trusted code. The target has no batch identity and no delega
 
 | Part | Supported |
 | --- | --- |
-| Fields | Required string (`TEXT`), Boolean (`INTEGER` 0/1), Decimal(8,2) (`INTEGER` cents, range checked) |
+| Fields | Required string (`TEXT`), Boolean (`INTEGER` 0/1), Decimal(8,2) (`INTEGER` cents, range checked). SQLite STRICT converts boolean `1.0` and text `'1'`/`'0'` to integers before CHECK, so those carriers are stored as `0`/`1`. An `ANY` column with a `typeof` CHECK would refuse them, but is not emitted: it changes the guarded DDL and needs a table rebuild in every installed database. |
 | Keys | One primary Key of one string Field |
 | Policy | `native-rls` with one owner Field for every person operation, batch select only |
 | Relationships | Required forward foreign key, `restrict` on delete; a join needs the same owner on both sides |
@@ -3893,6 +3927,9 @@ Source inputs resolve against the original before source/column, never a target
 Field that happens to have the same name. Bind the original source format, full
 byte digest and field pointer plus exact native source domain in the derived
 plan. Complete original bytes remain available for replay and unknown content.
+
+A numeric precision or scale change also replaces the converted Field's generated
+domain CHECK; discovery lists it as `replace-check`.
 
 First mode changes logical/native type only. Nullability changes, old-only copies,
 arbitrary edits and fills require separately selected composition; they do not

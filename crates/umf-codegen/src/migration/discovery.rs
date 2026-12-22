@@ -157,6 +157,7 @@ pub(super) fn discover(
             if ["typeSchema", "typeName", "typeMod"]
                 .iter()
                 .any(|k| get(old, k) != get(fresh, k))
+                || get(old_map, "nativeType") != get(new_map, "nativeType")
             {
                 add(
                     &mut out,
@@ -1106,6 +1107,7 @@ pub(super) fn discover_g04_conversions(
             && get(old_column, "typeSchema") == get(new_column, "typeSchema")
             && get(old_column, "typeName") == get(new_column, "typeName")
             && get(old_column, "typeMod") == get(new_column, "typeMod")
+            && get(old_mapping, "nativeType") == get(new_mapping, "nativeType")
             && get(old_logical, "scalarType") == get(new_logical, "scalarType")
         {
             return Err(error(

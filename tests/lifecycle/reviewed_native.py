@@ -189,7 +189,7 @@ with psycopg.connect(args.dsn,autocommit=True) as admin:
                         check('reviewed-rename-preserves-existing-values',renamed_values==[('demonstration',),('demonstration',)])
                     elif case['id']=='widen-types':
                         rows=admin.execute("SELECT table_name,column_name,data_type,numeric_precision,numeric_scale FROM information_schema.columns WHERE table_schema=%s AND ((table_name='timekeepers' AND column_name IN ('billing_rate','internal_sequence'))) ORDER BY column_name",(schema,)).fetchall()
-                        check('safe-numeric-and-integer-widenings-installed',rows==[('timekeepers','billing_rate','numeric',12,2),('timekeepers','internal_sequence','bigint',64,0)])
+                        check('safe-numeric-and-integer-widenings-installed',rows==[('timekeepers','billing_rate','numeric',None,None),('timekeepers','internal_sequence','bigint',64,0)])
                         admin.execute('RESET ROLE')
                         widened_values=admin.execute(sql.SQL('SELECT billing_rate,internal_sequence FROM {} ORDER BY timekeeper_id').format(sql.Identifier(schema,'timekeepers'))).fetchall()
                         admin.execute(sql.SQL('SET ROLE {}').format(sql.Identifier(owner)))

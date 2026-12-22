@@ -6,6 +6,32 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Generated PostgreSQL `numeric` columns use unconstrained `numeric`, with a CHECK that the stored
+  value equals its `numeric(p,s)` cast. Inserts that would round at the declared scale are refused
+  (CONTRACT-081). Catalog `typeMod` for those columns is `-1`. `information_schema` reports null
+  `numeric_precision` and `numeric_scale`; declared precision remains in the CHECK. Numeric precision
+  widening keeps the unconstrained column type and replaces the domain CHECK. Generated
+  `timestamptz` columns with declared precision below 6 use the unconstrained type, a CHECK against
+  `timestamptz(p)` and, for transaction-timestamp defaults, `CURRENT_TIMESTAMP(p)`. Precision 6 and
+  omitted precision keep microsecond storage; PostgreSQL rounds a finer fraction before CHECK.
+  PostgreSQL `bool` still accepts text tokens such as `'1'` and `'yes'` because the input cast runs
+  before constraints. D1 STRICT INTEGER boolean columns still convert `1.0` and text `'1'`/`'0'` to
+  `0`/`1` before CHECK. SQL Server `bit` projection reports a residual because bit assignment stores
+  any nonzero value as `1`, and a CHECK cannot see the original value. CONTRACT-068 remains the
+  Python carrier rule that only a boolean is a boolean.
+  Deployment bundles compiled with the earlier column types still verify. Migrate them from the same
+  source with reviewed `change-column-type` (`pg-cast-v1`) and `replace-check` markers before other
+  changes to those columns. Compilation refuses a column's move between rounding and unconstrained
+  storage when the installed row policy SQL names that column, including when the policy reads a
+  different table's column of the same name.
+  **Re-plan required:** migration plans written by an earlier compiler are no longer guaranteed to
+  verify. A plan whose next bundle keeps the earlier column shape fails with
+  `TABLE_MIGRATION_REPLAN_REQUIRED` (`migration-replan-required` from `umf-access`) when it still
+  recompiles exactly from its sources, and is otherwise refused as differing from recompilation.
+  Plans already stored in an installed ledger are the exception: `umf-access` accepts them on that
+  signal with their plan and chain digests, so the history can be extended. An earlier plan whose
+  next bundle has no such column verifies as before, even where a new compilation would now refuse
+  the request or reset a column default.
 - pack-tools now interprets the `length` member on TableSpec `VARCHAR` columns, emitting
   `VARCHAR(n)` in PostgreSQL DDL and `String(n)` in SQLAlchemy models. `length: null` means
   unbounded `VARCHAR`, lengths above PostgreSQL's 10485760 limit are refused, non-VARCHAR lengths

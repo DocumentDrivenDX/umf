@@ -1744,8 +1744,33 @@ fn migration_options(
 fn quote_ident(value: &str) -> String {
     format!("\"{}\"", value.replace('"', "\"\""))
 }
-fn native_type(value: &Value) -> String {
-    crate::deployment::native_type_sql(value).expect("source-verified deployment native type")
+/// Only a bundle compiled with the earlier column shape records a type modifier
+/// for numeric or sub-microsecond timestamp columns.
+fn rounding_column(column: &Value) -> bool {
+    !matches!(get(column, "typeMod"), Some(Value::Number(n)) if *n == -1.0)
+}
+
+/// Whether the bundle stores any column in that earlier shape.
+fn rounding_bundle(bundle: &Value) -> bool {
+    let columns = get(bundle, "expectedCatalog").and_then(|catalog| get(catalog, "columns"));
+    items(columns).iter().any(|column| {
+        let name = get(column, "typeName").and_then(text).unwrap_or_default();
+        let Some(Value::Number(modifier)) = get(column, "typeMod") else {
+            return false;
+        };
+        match name.trim_start_matches('_') {
+            "numeric" => *modifier >= 0.0,
+            "timestamp" | "timestamptz" => (0.0..6.0).contains(modifier),
+            _ => false,
+        }
+    })
+}
+
+const REPLAN: &str = "The next bundle stores numeric or timestamp columns in the earlier rounding shape. Plans written by an earlier compiler are not supported: recompile the deployment bundle from its source and re-plan";
+
+fn native_type(value: &Value, rounding_columns: bool) -> String {
+    crate::deployment::native_type_sql(value, rounding_columns)
+        .expect("source-verified deployment native type")
 }
 fn raw_step(kind: &str, path: &str, sql: &str, extra: Vec<(&str, Value)>) -> Value {
     let mut fields = vec![
@@ -1804,6 +1829,7 @@ fn g02_steps(
     previous: &Value,
     next: &Value,
     options: &Value,
+    earlier: bool,
     ctx: &mut Context<'_>,
 ) -> Result<(), EngineError> {
     let backfill = items(get(options, "backfills")).first().ok_or_else(|| {
@@ -1949,6 +1975,34 @@ fn g02_steps(
             let value = steps.remove(fill_index);
             steps.insert(tighten_index, value);
         }
+    } else if earlier {
+        // 0.10.22 grouped an appended column's effects before assigning ids:
+        // in order, ahead of the table's update grant.
+        let (mut group, mut rest): (Vec<Value>, Vec<Value>) = steps
+            .drain(..)
+            .partition(|step| get(step, "phaseTarget") == Some(&target));
+        group.sort_by_key(|step| {
+            ["add-column", "target-check", "backfill", "install-default", "tighten-not-null"]
+                .iter()
+                .position(|role| get(step, "phaseOperation").and_then(text).as_deref() == Some(role))
+                .unwrap_or(5)
+        });
+        let grant_path = source_path
+            .split_once("/columns/")
+            .map(|(table_path, _)| format!("{table_path}/policy/person/update"));
+        let first = rest
+            .iter()
+            .position(|step| get(step, "sourcePath").and_then(text).as_deref() == Some(source_path.as_str()))
+            .or_else(|| {
+                rest.iter().position(|step| {
+                    get(step, "kind").and_then(text).as_deref() == Some("grant")
+                        && get(step, "sourcePath").and_then(text) == grant_path
+                        && get(step, "sql").and_then(text).is_some_and(|sql| sql.starts_with("GRANT UPDATE "))
+                })
+            })
+            .unwrap_or(rest.len());
+        rest.splice(first..first, group);
+        *steps = rest;
     }
     Ok(())
 }
@@ -2604,13 +2658,16 @@ impl CodegenEngine<'_> {
         input: &Value,
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
-        self.compile_migration_inner(input, ctx, false)
+        self.compile_migration_inner(input, ctx, false, false)
     }
     fn compile_migration_inner(
         &self,
         input: &Value,
         ctx: &mut Context<'_>,
         legacy: bool,
+        // Recompile as the released 0.10.22 compiler did: its column shape and
+        // its evolution decisions. Only verification of a stored plan asks.
+        earlier: bool,
     ) -> Result<Value, EngineError> {
         let admitted = match crate::value::admit_json(input, ctx) {
             Ok(value) => value,
@@ -2740,7 +2797,7 @@ impl CodegenEngine<'_> {
             None
         } else {
             Some(
-                match self.verify_table_deployment(get(input, "previous").unwrap(), ctx) {
+                match self.verify_table_deployment_shapes(get(input, "previous").unwrap(), earlier, ctx) {
                     Ok(v) => v,
                     Err(e) => {
                         if e.is_control_failure() {
@@ -2752,7 +2809,7 @@ impl CodegenEngine<'_> {
             )
         };
         let next_request = get(input, "next").unwrap();
-        let next = match self.verify_table_deployment(next_request, ctx) {
+        let next = match self.verify_table_deployment_shapes(next_request, earlier, ctx) {
             Ok(value) => value,
             Err(error)
                 if !error.is_control_failure()
@@ -2763,6 +2820,9 @@ impl CodegenEngine<'_> {
             }
             Err(error) => return Err(error),
         };
+        if !earlier && rounding_bundle(&next) {
+            return Ok(blocked("TABLE_MIGRATION_REPLAN_REQUIRED", "/next", REPLAN));
+        }
         if previous.is_some() != !matches!(predecessor, Value::Null) {
             return Ok(blocked(
                 "TABLE_MIGRATION_UNSUPPORTED",
@@ -2892,8 +2952,14 @@ impl CodegenEngine<'_> {
         let mut evolved_drops = Vec::new();
         let mut evolved_policies = Vec::new();
         let mut steps: Vec<Value> = if let Some(previous) = &previous {
-            let evolved = match evolution::evolve(previous, &bundle, options.as_ref(), legacy, ctx)
-            {
+            let evolved = match evolution::evolve(
+                previous,
+                &bundle,
+                options.as_ref(),
+                legacy,
+                earlier,
+                ctx,
+            ) {
                 Ok(value) => value,
                 Err(error) if error.is_control_failure() => return Err(error),
                 Err(error) => return Ok(portable_blocked(&error, ctx)?),
@@ -2969,6 +3035,7 @@ impl CodegenEngine<'_> {
                 previous.as_ref().unwrap(),
                 &bundle,
                 options.as_ref().unwrap(),
+                earlier,
                 ctx,
             )?;
         }
@@ -3159,11 +3226,13 @@ impl CodegenEngine<'_> {
         }
         // The retired compiler assigned synthetic ids in emission order and only
         // then reordered the G02 field-effect group, so the frozen plan bytes key
-        // off pre-group ids; regrouping here preserves that contract.
-        if get(options.as_ref().unwrap_or(&Value::Null), "version")
-            .and_then(text)
-            .as_deref()
-            == Some("umf.table-migration-options/0.4")
+        // off pre-group ids; regrouping here preserves that contract. 0.10.22
+        // kept the emission order, so its plans are not regrouped.
+        if !earlier
+            && get(options.as_ref().unwrap_or(&Value::Null), "version")
+                .and_then(text)
+                .as_deref()
+                == Some("umf.table-migration-options/0.4")
         {
             g02_regroup(
                 &mut steps,
@@ -3827,24 +3896,31 @@ impl CodegenEngine<'_> {
             request_members.push(("options", options.clone()));
         }
         let request = object(request_members);
-        let result = self.compile_migration_inner(
-            &request,
-            ctx,
-            get(&plan, "version").and_then(text).as_deref() == Some("umf.table-migration/0.1"),
-        )?;
-        let Some(expected) = get(&result, "plan") else {
+        let legacy = get(&plan, "version").and_then(text).as_deref() == Some("umf.table-migration/0.1");
+        // An installed plan must replay under one compiler generation: this one,
+        // or 0.10.22 for bundles it could have written. Accepting a plan
+        // authorizes no new effect: that takes a public compile.
+        let mut exact = false;
+        for earlier in [false, true] {
+            let result = self.compile_migration_inner(&request, ctx, legacy, earlier)?;
+            if let Some(expected) = get(&result, "plan") {
+                exact = eq(&plan, expected, ctx)?;
+            }
+            if exact {
+                break;
+            }
+        }
+        if !exact {
             return Err(error(
                 "TABLE_MIGRATION_UNSUPPORTED",
                 "",
-                "Migration differs from exact source recompilation",
+                "Migration differs from exact source recompilation; a plan written by an earlier compiler must be re-planned with this one",
             ));
-        };
-        if !eq(&plan, expected, ctx)? {
-            return Err(error(
-                "TABLE_MIGRATION_UNSUPPORTED",
-                "",
-                "Migration differs from exact source recompilation",
-            ));
+        }
+        // The ledger accepts a stored plan on this signal, so it is only raised
+        // for a plan that recompiles exactly.
+        if get(&plan, "next").is_some_and(rounding_bundle) {
+            return Err(error("TABLE_MIGRATION_REPLAN_REQUIRED", "/next", REPLAN));
         }
         Ok(plan)
     }

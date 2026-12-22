@@ -493,8 +493,8 @@ def _scenario_predicate(case_id: str, scenario: str, raw: Mapping[str, Any],
         if domain == "text" and native.get("omitted") != "G03 🧭 text":
             missing.append("native-exact-text-witness")
         if domain == "decimal":
-            expected_decimal = {"$type": "decimal", "value": "1.00"}
-            native_type = {"oid": 1700, "typeName": "numeric", "formatted": "numeric(8,2)"}
+            expected_decimal = {"$type": "decimal", "value": "1"}
+            native_type = {"oid": 1700, "typeName": "numeric", "formatted": "numeric"}
             if (native.get("omitted") != expected_decimal
                     or _dict(_dict(step.get("before")).get("columnNativeType")) != native_type
                     or _dict(_dict(step.get("after")).get("columnNativeType")) != native_type):

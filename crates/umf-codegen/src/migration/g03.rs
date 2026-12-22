@@ -488,6 +488,16 @@ pub(super) fn compile(
             "Logical and native defaults must preserve the same missing-only literal",
         ));
     }
+    let rounding_columns = items(get(
+        get(next, "expectedCatalog").unwrap_or(&Value::Null),
+        "columns",
+    ))
+    .iter()
+    .find(|column| {
+        get(column, "table") == get(new_target, "table")
+            && get(column, "field") == get(new_target, "field")
+    })
+    .is_some_and(super::rounding_column);
     let expression = if let Some(default) = new_default {
         let default_kind = text(get(default, "kind").unwrap_or(&Value::Null));
         let exact = match default_kind.as_deref() {
@@ -504,9 +514,11 @@ pub(super) fn compile(
         }
         match default_kind.as_deref() {
             Some("literal") => crate::deployment::stored_literal_sql_for_migration(
-                get(default, "value").unwrap_or(&Value::Null), &default_native, &default_field, ctx,
+                get(default, "value").unwrap_or(&Value::Null), &default_native, &default_field, rounding_columns, ctx,
             )?,
-            Some("currentTimestamp") => "CURRENT_TIMESTAMP".to_owned(),
+            Some("currentTimestamp") => {
+                crate::deployment::current_timestamp_sql(&default_native, rounding_columns)
+            }
             Some("randomUuid") => "pg_catalog.gen_random_uuid()".to_owned(),
             _ => {
                 return Ok(blocked(

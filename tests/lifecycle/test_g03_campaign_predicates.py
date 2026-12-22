@@ -385,10 +385,10 @@ class CampaignPredicateTests(unittest.TestCase):
         step = report["steps"][0]
         step["variant"] = "decimal"
         rows = [["decimal-1", expected["roleNames"][3], {"$type":"decimal","value":"2.25"}, "42", "901", "(0,1)"]]
-        native_type = {"oid":1700,"typeName":"numeric","formatted":"numeric(8,2)"}
+        native_type = {"oid":1700,"typeName":"numeric","formatted":"numeric"}
         step["before"].update(rows=copy.deepcopy(rows),columnNativeType=native_type)
         step["after"].update(rows=copy.deepcopy(rows),columnNativeType=native_type)
-        step["nativeDomainFutureWritesAsPerson"] = {"omitted":{"$type":"decimal","value":"1.00"}}
+        step["nativeDomainFutureWritesAsPerson"] = {"omitted":{"$type":"decimal","value":"1"}}
         report["defaultStatementDispatches"] = 1
         report["progressReads"] = report["progressReads"][:1]
         report["compileOnlyRefusals"] = [
@@ -396,9 +396,9 @@ class CampaignPredicateTests(unittest.TestCase):
             for name in ("invalid-gregorian-date", "wrong-date-carrier", "wrong-date-native-domain",
                          "temporal-logical-default", "numeric-capacity-overflow")]
         self.assertEqual(_scenario_predicate("G03-N10", "domain-decimal", report, expected), [])
-        for bad in ("1.00", 1.0, {"$type":"decimal","value":"1.0"},
-                    {"$type":"decimal","value":"1.000"}, {"$type":"decimal","value":"1e0"},
-                    {"$type":"date","value":"1.00"}):
+        for bad in ("1", 1.0, {"$type":"decimal","value":"1.0"},
+                    {"$type":"decimal","value":"1.00"}, {"$type":"decimal","value":"1e0"},
+                    {"$type":"date","value":"1"}):
             changed = copy.deepcopy(report)
             changed["steps"][0]["nativeDomainFutureWritesAsPerson"]["omitted"] = bad
             self.assertTrue(_scenario_predicate("G03-N10", "domain-decimal", changed, expected))

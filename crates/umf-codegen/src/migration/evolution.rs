@@ -108,12 +108,70 @@ where
 }
 impl<I: Iterator> MigrationScan for I where I::Item: ScanItem {}
 
+/// ALTER COLUMN TYPE keeps a default's explicit casts, so reset one whose
+/// rendering differs between the two column shapes.
+fn retained_default(
+    changes: &mut TableChanges,
+    old: &Value,
+    fresh: &Value,
+    mapping: &Value,
+    fresh_mapping: &Value,
+    field: &Value,
+    ctx: &mut Context<'_>,
+) -> Result<(), EngineError> {
+    let default = v(fresh_mapping, "default");
+    let kind = txt(default, "kind");
+    // A literal keeps its rendering unless the storage shape changes, and
+    // earlier plans must recompile to the same bytes.
+    if !matches!(kind.as_str(), "literal" | "currentTimestamp")
+        || kind == "literal" && rounding_column(old) == rounding_column(fresh)
+    {
+        return Ok(());
+    }
+    let mut render = |column: &Value, mapping: &Value| {
+        let native = v(mapping, "nativeType");
+        let rounding = rounding_column(column);
+        if kind == "literal" {
+            crate::deployment::stored_literal_sql_for_migration(
+                v(default, "value"),
+                native,
+                field,
+                rounding,
+                ctx,
+            )
+        } else {
+            Ok(crate::deployment::current_timestamp_sql(native, rounding))
+        }
+    };
+    let sql = render(fresh, fresh_mapping)?;
+    if sql != render(old, mapping)? {
+        changes.retained_defaults.push((cp(fresh, ctx)?, sql));
+    }
+    Ok(())
+}
+
+/// PostgreSQL refuses ALTER COLUMN TYPE on a column any row policy reads. The
+/// emitted policy SQL names every such column, however the rule reached it, so
+/// match the name alone; a column sharing it elsewhere is refused too.
+fn policy_names(bundle: &Value, column: &str, ctx: &mut Context<'_>) -> Result<bool, EngineError> {
+    let quoted = quote_ident(column);
+    for step in items(get(bundle, "steps")) {
+        precharge(step, ctx)?;
+        if txt(step, "kind") == "policy" && txt(step, "sql").contains(&quoted) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 #[derive(Default)]
 struct TableChanges {
     renames: Vec<(Value, Value)>,
     tighten: Vec<Value>,
     relax: Vec<Value>,
     types: Vec<(Value, Value)>,
+    /// Retained defaults whose rendering changes with the column shape.
+    retained_defaults: Vec<(Value, String)>,
     append: Vec<Value>,
     drops: Vec<Value>,
     index_drops: Vec<Value>,
@@ -285,6 +343,11 @@ fn has_review(
         })?)
 }
 fn native_widen(a: &Value, b: &Value) -> bool {
+    // An unchanged declaration reaches here only when its catalog column moves
+    // from the earlier rounding shape to the unconstrained one.
+    if a == b {
+        return true;
+    }
     match (txt(a, "kind").as_str(), txt(b, "kind").as_str()) {
         ("int2", "int4") | ("int4", "int8") | ("int2", "int8") => true,
         ("array", "array") => native_widen(v(a, "element"), v(b, "element")),
@@ -461,6 +524,9 @@ pub(super) fn evolve(
     next: &Value,
     options: Option<&Value>,
     legacy: bool,
+    // Recompile a 0.10.22 plan: it has neither the row policy refusal nor the
+    // retained default reset.
+    earlier: bool,
     ctx: &mut Context<'_>,
 ) -> Result<Evolution, EngineError> {
     if !eq(v(previous, "configuration"), v(next, "configuration"), ctx)? {
@@ -1000,7 +1066,53 @@ pub(super) fn evolve(
                 )? {
                     return Err(destructive(format!("Safe type widening for {}.{} requires an exact pg-cast-v1 review marker",txt(table,"name"),txt(old,"name")),path));
                 }
+                // An integer widening keeps its shape, so a shared name alone does
+                // not refuse it.
+                if !earlier
+                    && rounding_column(old) != rounding_column(fresh)
+                    && policy_names(previous, &txt(old, "name"), ctx)?
+                {
+                    return Err(fail(
+                        format!("Cannot change the type of column {}.{}: the installed row policy SQL names \"{}\" and PostgreSQL refuses to alter a column a policy reads; a column sharing that name in any table is refused too",txt(table,"name"),txt(old,"name"),txt(old,"name")),
+                        path,
+                    ));
+                }
                 c.types.push((cp(old, ctx)?, cp(fresh, ctx)?));
+                if !earlier {
+                    retained_default(&mut c, old, fresh, mapping, fresh_mapping, nl, ctx)?;
+                }
+                evolved.insert(field_key(old));
+                continue;
+            }
+            // Unconstrained numeric/timestamp columns keep typeMod -1 when only
+            // declared precision changes. Capacity then lives in the domain CHECK.
+            if !typ
+                && get(mapping, "nativeType") != get(fresh_mapping, "nativeType")
+                && !name
+                && !null
+                && eq(
+                    &omit(mapping, &["nativeType", "sourcePath"], ctx)?,
+                    &omit(fresh_mapping, &["nativeType", "sourcePath"], ctx)?,
+                    ctx,
+                )?
+                && native_widen(v(mapping, "nativeType"), v(fresh_mapping, "nativeType"))
+                && logical_type
+                && eq(
+                    &omit(ol, &["facets"], ctx)?,
+                    &omit(nl, &["facets"], ctx)?,
+                    ctx,
+                )?
+            {
+                if !has_review(
+                    options,
+                    "change-column-type",
+                    &path,
+                    Some("pg-cast-v1"),
+                    ctx,
+                )? {
+                    return Err(destructive(format!("Safe type widening for {}.{} requires an exact pg-cast-v1 review marker",txt(table,"name"),txt(old,"name")),path));
+                }
+                retained_default(&mut c, old, fresh, mapping, fresh_mapping, nl, ctx)?;
                 evolved.insert(field_key(old));
                 continue;
             }
@@ -1446,7 +1558,7 @@ pub(super) fn evolve(
             }
         }
     }
-    emit(previous, next, options, mi, &changes, ctx)
+    emit(previous, next, options, mi, &changes, earlier, ctx)
 }
 
 fn assert_no_dependents(
@@ -1689,6 +1801,7 @@ fn emit(
     options: Option<&Value>,
     mi: usize,
     changes: &[TableChanges],
+    earlier: bool,
     ctx: &mut Context<'_>,
 ) -> Result<Evolution, EngineError> {
     let next_document = source_document(next, ctx)?;
@@ -1796,7 +1909,7 @@ fn emit(
                     .metered_find(ctx, |x, _ctx| Ok(field_refs_equal(x, fresh)))?
                     .unwrap();
                 precharge(v(mapping, "nativeType"), ctx)?;
-                let ty = native_type(v(mapping, "nativeType"));
+                let ty = native_type(v(mapping, "nativeType"), rounding_column(fresh));
                 steps.push(sql_step(
                     "table",
                     &txt(fresh, "sourcePath"),
@@ -1804,6 +1917,18 @@ fn emit(
                         "ALTER TABLE {relation} ALTER COLUMN {} TYPE {ty} USING {}::{ty}",
                         quote_ident(&txt(fresh, "name")),
                         quote_ident(&txt(old, "name"))
+                    ),
+                    ctx,
+                )?)
+            }
+            for (column, sql) in &c.retained_defaults {
+                precharge(column, ctx)?;
+                steps.push(sql_step(
+                    "table",
+                    &txt(column, "sourcePath"),
+                    format_args!(
+                        "ALTER TABLE {relation} ALTER COLUMN {} SET DEFAULT {sql}",
+                        quote_ident(&txt(column, "name"))
                     ),
                     ctx,
                 )?)
@@ -1930,7 +2055,7 @@ fn emit(
                     .metered_find(ctx, |x, _ctx| Ok(field_refs_equal(x, col)))?
                     .unwrap();
                 precharge(v(mapping, "nativeType"), ctx)?;
-                let ty = native_type(v(mapping, "nativeType"));
+                let ty = native_type(v(mapping, "nativeType"), rounding_column(col));
                 let mut step = sql_step(
                     "table",
                     &txt(col, "sourcePath"),
@@ -1978,7 +2103,9 @@ fn emit(
                     .and_then(|value| get(value, "version"))
                     .and_then(text)
                     .unwrap_or_default();
-                let existing_target = items(get(v(previous, "expectedCatalog"), "columns"))
+                // 0.10.22 installed the default and tightened a second time.
+                let existing_target = !earlier
+                    && items(get(v(previous, "expectedCatalog"), "columns"))
                     .iter()
                     .any(|old| {
                         txt(old, "table") == txt(table, "id") && field_refs_equal(old, col)
@@ -2005,10 +2132,10 @@ fn emit(
                 if let Some(default) = get(mapping, "default").filter(|_| !retain_existing_default) {
                     let sql = match txt(default, "kind").as_str() {
                         "literal" => {
-                            crate::deployment::stored_literal_sql_for_migration(v(default, "value"), v(mapping, "nativeType"), source_field(&next_document, v(mapping, "field"), ctx)?.unwrap_or(&Value::Null), ctx)?
+                            crate::deployment::stored_literal_sql_for_migration(v(default, "value"), v(mapping, "nativeType"), source_field(&next_document, v(mapping, "field"), ctx)?.unwrap_or(&Value::Null), rounding_column(col), ctx)?
                         }
                         "randomUuid" => "pg_catalog.gen_random_uuid()".into(),
-                        _ => "CURRENT_TIMESTAMP".into(),
+                        _ => crate::deployment::current_timestamp_sql(v(mapping, "nativeType"), rounding_column(col)),
                     };
                     let mut default_step = sql_step(
                         "table",
@@ -2066,10 +2193,10 @@ fn emit(
                     };
                     let sql = match txt(default, "kind").as_str() {
                         "literal" => {
-                            crate::deployment::stored_literal_sql_for_migration(v(default, "value"), v(mapping, "nativeType"), source_field(&next_document, v(mapping, "field"), ctx)?.unwrap_or(&Value::Null), ctx)?
+                            crate::deployment::stored_literal_sql_for_migration(v(default, "value"), v(mapping, "nativeType"), source_field(&next_document, v(mapping, "field"), ctx)?.unwrap_or(&Value::Null), rounding_column(col), ctx)?
                         }
                         "randomUuid" => "pg_catalog.gen_random_uuid()".into(),
-                        _ => "CURRENT_TIMESTAMP".into(),
+                        _ => crate::deployment::current_timestamp_sql(v(mapping, "nativeType"), rounding_column(col)),
                     };
                     let mut step = sql_step(
                         "table",
