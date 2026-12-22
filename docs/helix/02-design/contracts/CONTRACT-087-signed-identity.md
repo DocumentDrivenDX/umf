@@ -230,8 +230,9 @@ No release may admit an unverified batch rule other than `deny`.
 
 ## Session
 
-`SharedRolePolicy` names the person role, the batch role, the schema, the timeouts
-and a signer. It has no list of people. `SessionPolicy` is unchanged, including its
+`SharedRolePolicy` names the person role, the batch role, the schema, the timeouts,
+the host login, an optional batch login and a signer. It has no list of people. The
+logins are the installation's `identityHostLogin` and `identityBatchLogin`. `SessionPolicy` is unchanged, including its
 refusal of two people with one role. A shared session takes a kind, a subject, in-app
 roles and groups, all supplied by the host.
 
@@ -242,7 +243,9 @@ For every lease the session MUST:
    in the statement that makes the transaction read-only, written as a `SELECT` of
    `set_config`. An adapter-owned write, and a read that sets a repeatable-read
    snapshot, use one added statement;
-2. set the role, the existing settings and `umf.identity`, all transaction-local;
+2. set the role, the existing settings and `umf.identity`, all transaction-local,
+   and require the session user to be the named login: the batch login for a batch
+   identity when one is named, otherwise the host login;
 3. call the session function before any other operation, and compare the returned
    kind, subject, roles and groups with those it stated. A bad identity is therefore
    an error for every UMF call, whatever the tables contain;

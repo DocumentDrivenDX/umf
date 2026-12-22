@@ -45,12 +45,18 @@ Step = tuple[str, tuple[Any, ...]]
 
 @dataclass(frozen=True)
 class SharedRolePolicy:
-    """One person role and one batch role for everybody, and the host's signer; no list of people."""
+    """One person role and one batch role for everybody, the host's logins and signer; no list of people.
+
+    `host_login` and `batch_login` are the installation's `identityHostLogin` and
+    `identityBatchLogin`; a lease refuses on a connection whose session user is any other login.
+    """
 
     person_role: str
     batch_role: str
     schema: str
     signer: IdentitySigner
+    host_login: str
+    batch_login: str | None = None
     statement_timeout_ms: int = 30_000
     lock_timeout_ms: int = 5_000
     catalog_only: bool = False
@@ -66,6 +72,9 @@ class SharedRolePolicy:
             raise ValueError("a non-system plugin schema is required")
         if not isinstance(self.signer, IdentitySigner):
             raise ValueError("an identity signer is required")
+        if not _identifier(self.host_login) or (self.batch_login is not None and (
+                not _identifier(self.batch_login) or self.batch_login == self.host_login)):
+            raise ValueError("the host login, and a distinct batch login if any, are required")
         if type(self.catalog_only) is not bool:
             raise ValueError("catalog_only must be bool")
         if self.table_operation_module_profile not in ("weft.table-operation-module/0.1",
@@ -80,6 +89,12 @@ class SharedRolePolicy:
             return statement_members(identity)
         except SignedIdentityError as error:
             raise SessionError("trusted signed identity required") from error
+
+    def login(self, identity: IdentityStatement) -> str:
+        """The login a lease for this identity must run on."""
+        if self.members(identity)["kind"] == "batch" and self.batch_login is not None:
+            return self.batch_login
+        return self.host_login
 
     def role(self, identity: IdentityStatement) -> str:
         return self.person_role if self.members(identity)["kind"] == "person" else self.batch_role
@@ -172,7 +187,7 @@ def start(policy: SharedRolePolicy, identity: IdentityStatement, *, owned: bool,
     row = yield _check_sql(policy.schema), (members["kind"],)
     if json.loads(row[0]) != members or row[-1] != value:
         raise SessionError("the verified identity differs from the stated one")
-    session_user, effective = _effective_settings(row[1:-1], settings["role"])
+    session_user, effective = _effective_settings(row[1:-1], settings["role"], policy.login(identity))
     return SharedLease(session_user, effective, value, previous)
 
 
