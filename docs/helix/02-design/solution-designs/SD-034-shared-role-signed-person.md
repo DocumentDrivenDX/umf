@@ -26,7 +26,7 @@ ddx:
 Slice 1 (section 11) is merged: the signer, the fixed examples and the verifying
 functions, used by nothing. Slices 2 onward are not built, the profile cannot be
 selected, and nothing in UMF's behaviour for installations changes until they are.
-The open questions in section 12 wait for the owner. The
+The owner has answered the questions in section 12, the last on 2026-12-22. The
 decision is [ADR-008](../adr/ADR-008-shared-role-signed-person.md) and the exact
 rules are in [CONTRACT-087](../contracts/CONTRACT-087-signed-identity.md).
 
@@ -353,17 +353,17 @@ Lakebase project, which the owner allowed on 2026-12-21.
 | 7. Managed service | A run on each managed service to be supported | The functions are allowed, the key has no unexpected reader, and slices 1 to 5 pass there |
 | 8. Conversion (not planned: the owner chose to install again) | Section 9 | Old rows keep their owners. An unknown name changes nothing. A retry across the conversion does not write twice. A failure leaves the old model working |
 
-## 12. Open questions
+## 12. Questions and the owner's answers
 
-| Question | Recommendation |
+| Question | Answer |
 | --- | --- |
 | Tie the value to its transaction, or accept reuse until a short expiry? | **Answered by the owner on 2026-12-21: tie it.** A value works only in the one transaction it was made for, by connection, start time and virtual transaction id |
-| Should a rule raise an error for a bad identity, or treat it as no access? | **No access.** An error only when a matching row exists would let SQL without an identity search other people's data. UMF calls still get the error, from the session check |
-| Built-in `sha256`, or an extension? | **Built-in.** It needs no extension. An extension that checks public-key signatures would be better in one way: the database would hold no secret. Add it as a second format if a service needs it |
-| May a managed service restrict the functions, or let its own roles read the key? | **Possibly; nobody has checked one.** Run slice 7 before any promise about a service. Refuse an unexpected reader unless the operator names it |
+| Should a rule raise an error for a bad identity, or treat it as no access? | **Answered by the owner on 2026-12-22: no access.** A rule shows nothing for a missing or bad value and raises no error. An error only when a matching row exists would let SQL without an identity search other people's data. UMF calls still get the error, from the session check |
+| Built-in `sha256`, or an extension? | **Answered by the owner on 2026-12-22: built-in.** The keyed hash is HMAC-SHA-256 built on PostgreSQL's own `sha256`, and it needs no extension. An extension that checks public-key signatures would be better in one way: the database would hold no secret. Add it as a second format if a service needs it |
+| May a managed service restrict the functions, or let its own roles read the key? | **Settled for Lakebase by the hand check of 2026-12-22; no further owner decision.** The functions install and work there, and the installer's revoke takes back the platform's grants on the key table, but the platform role `databricks_superuser`, which is not a PostgreSQL superuser, can still read the key. The operator names it in `identityKeyReaders`, and its members can then sign as anyone. Statement logging is off there and the installing identity cannot change it. Other services are not checked: slice 7 runs on each before any promise. Refuse an unexpected reader unless the operator names it |
 | Does the per-person model stay? | **Answered by the owner on 2026-12-21: yes, as a supported profile, and it stays the default** |
-| Should the host sign in-app roles, or should the database map groups to them? | **The host signs them.** A changed mapping then needs no migration. The host is already trusted to sign the groups |
-| How long is a value valid? | **60 seconds, at most 300.** The transaction binding does the main work. The limit matters for long transactions |
-| Must batch work use a separate login? | **Recommend it, do not require it.** The signature already stops stray SQL from reading through the batch role; a separate login also keeps that role off the people's connection |
-| Should a retry work after the person's groups changed? | **No, keep today's refusal.** It is safe, because nothing runs twice. Look again if it is a nuisance in use |
+| Should the host sign in-app roles, or should the database map groups to them? | **Answered by the owner on 2026-12-22: the host signs them.** The database maps no group to a role. A changed mapping then needs no migration. The host is already trusted to sign the groups |
+| How long is a value valid? | **Answered by the owner on 2026-12-22: 60 seconds by default, never above 300.** An operator cannot raise the limit. The transaction binding does the main work. The limit matters for long transactions |
+| Must batch work use a separate login? | **Answered by the owner on 2026-12-22: support it, do not require it.** The signature already stops stray SQL from reading through the batch role; a separate login also keeps that role off the people's connection |
+| Should a retry work after the person's groups changed? | **Answered by the owner on 2026-12-22: no, keep today's refusal.** It is safe, because nothing runs twice. Look again if it is a nuisance in use |
 | Conversion: rewrite old names, or let the host keep signing them? | **Falls away.** The owner chose on 2026-12-21 to install again instead of converting |
