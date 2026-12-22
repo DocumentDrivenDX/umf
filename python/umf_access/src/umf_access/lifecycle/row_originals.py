@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fixed PostgreSQL row-originals store and issued-instance guard.
-
-This is a deliberately finite G04 provider.  It is not an archive API and does
-not accept author SQL, caller-selected native types, or caller-created custody
-objects.  The native supervisor/owner-approval adapter is loaded lazily so an
-unintegrated adapter fails closed instead of falling back to structural trust.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -104,8 +97,6 @@ def _safe_int(value: Any, low: int, high: int) -> int:
 
 
 def _canonical_bytes(value: Any) -> bytes:
-    # Bound depth/node count before JSON encoding; reject Python-only values,
-    # non-finite floats, non-ASCII keys and non-UTF8 strings.
     stack: list[tuple[Any, int]] = [(value, 0)]
     nodes = 0
     while stack:
@@ -240,7 +231,6 @@ def validate_archive_record(value: Any) -> dict[str, Any]:
 def _authority_context(supervisor: object, evidence: object, approval: object,
                        custodian: object, target: object, *,
                        budget_reservation: object | None = None) -> dict[str, Any]:
-    """Resolve only the exact supervisor capability; missing G04 adapter refuses."""
     try:
         from .ingress_local_postgres import (
             LocalPostgresSupervisor,
@@ -272,7 +262,6 @@ def _authority_context(supervisor: object, evidence: object, approval: object,
             evidence, approval, custodian=custodian, target=target,
             budget_reservation=budget_reservation)
     except TypeError:
-        # An earlier adapter signature cannot silently authorize the G04 store.
         _fail('row-originals-authority-unavailable')
     except Exception:  # noqa: BLE001 -- resolver diagnostics never leave the trust boundary
         _fail('row-originals-authority-invalid')
@@ -345,7 +334,6 @@ def _create_store_schema(connection: Any, schema: str, controller: str) -> int:
 def identity_function_sql(schema: str, function_name: str, *, token: str,
                           table_oid: int, table_schema: str, table_name: str,
                           id_column: str, revision_column: str) -> str:
-    """Render the one fixed guard; all identifiers are validated then quoted."""
     token = _uuid(token)
     _safe_int(table_oid, 1, 2**32 - 1)
     for value in (schema, function_name, table_schema, table_name, id_column, revision_column):
@@ -400,8 +388,6 @@ _HANDLE_SEAL = object()
 
 
 class EnrolledTable:
-    """Opaque provider handle for one object-bound enrolled table."""
-
     __slots__ = (
         '_id_column', '_issuer', '_max_issued_instances', '_relation_oid',
         '_revision_column', '_schema_name', '_table_name', '_table_token',
@@ -434,8 +420,6 @@ class EnrolledTable:
 
 
 class OriginalArchive:
-    """Opaque provider handle; original values and archive records stay private."""
-
     __slots__ = ('_archive_id', '_issuer', '_table_token')
 
     def __init__(self, seal: object, issuer: object, archive_id: str, table_token: str):
@@ -459,7 +443,6 @@ class OriginalArchive:
 
 def _reservation_receipt_fields(record_bytes: bytes, record: dict[str, Any],
                                 target_reference: dict[str, Any]) -> dict[str, Any]:
-    """Derive the public receipt links from the exact original reservation."""
     from .row_originals_receipt import canonical_bytes
 
     return {
@@ -479,7 +462,6 @@ def reserve_originals_store_creation(supervisor: object, evidence: object,
                                      connection: Any,
                                      *, creation_budget: object | None = None,
                                      ) -> tuple[object, dict[str, Any]]:
-    """Resolve the exact supervisor-issued original reservation before DDL."""
     from .row_originals_receipt import (
         _RESERVATION_KEYS,
         _RESERVATION_PROFILE,
@@ -573,12 +555,6 @@ def reserve_originals_store_creation(supervisor: object, evidence: object,
     return reservation, receipt_fields
 
 class PgRowOriginalsStore:
-    """Private same-database store for typed original values and row identity.
-
-    All public methods require an active transaction and a freshly resolved
-    supervisor-issued G04 store authority.  No purge method exists in .1.
-    """
-
     __slots__ = (
         '_approval', '_archives', '_authority', '_connection', '_controller_oid',
         '_controller_role', '_creation_attempt', '_creation_capability',
@@ -648,7 +624,6 @@ class PgRowOriginalsStore:
     def _from_recovery(cls, seal: object, *, supervisor: object,
                        connection: Any, provider_id: str, installation_id: str,
                        controller_role: str, custodian: object, target: object):
-        """Construct the supervisor's restricted recovery-only provider."""
         if seal is not _RECOVERY_PROVIDER_SEAL:
             _fail('row-originals-store-recovery-invalid')
         instance = object.__new__(cls)
@@ -677,10 +652,6 @@ class PgRowOriginalsStore:
         return instance
 
     def _require_tx(self) -> None:
-        # A transaction may be active before PostgreSQL assigns an XID (e.g.
-        # during catalog-only preparation).  Asking for an assigned XID would
-        # both reject that valid state and conflate transaction state with XID
-        # allocation.
         if int(self._connection.info.transaction_status) != 2:
             _fail('row-originals-transaction-required')
 
@@ -723,7 +694,6 @@ class PgRowOriginalsStore:
             bounded.restore_caller_timeouts()
 
     def resume_creation(self) -> int:
-        """Resume the same pending creation only after its live abort witness settles."""
         if self._recovery_only:
             _fail('row-originals-store-recovery-only')
         self._require_tx()
@@ -751,9 +721,6 @@ class PgRowOriginalsStore:
             except Exception:  # noqa: BLE001 -- retain the original authority fence
                 _fail('row-originals-creation-resume-invalid')
             self._creation_attempt = attempt
-            # A positive native aborted status proves the prior transaction's
-            # partial catalogue/receipt values were rolled back. Discard only the
-            # in-memory values produced by that transaction before fixed replay.
             self._schema_oid = None
             self._creation_receipt = None
             self._schema_oid = _create_store_schema(
@@ -770,7 +737,6 @@ class PgRowOriginalsStore:
             bounded.restore_caller_timeouts()
 
     def confirm_creation(self) -> object:
-        """Confirm only the original reservation after its DDL transaction committed."""
         if self._recovery_only:
             _fail('row-originals-store-recovery-only')
         self._refresh_authority()
@@ -795,7 +761,6 @@ class PgRowOriginalsStore:
         return capability
 
     def recover_creation(self) -> int:
-        """Reattach only a previously committed original store; never issue DDL."""
         if not self._recovery_only:
             self._refresh_authority()
         if self._creation_reservation is not None or self._creation_capability is not None:
@@ -1016,8 +981,6 @@ class PgRowOriginalsStore:
     def _verify_store_acl(self, values_names: tuple[str, ...] = (), *,
                           connection: Any | None = None) -> None:
         connection = self._connection if connection is None else connection
-        # Default ACL NULL means only the owner controls the private relation;
-        # explicit PUBLIC grants or extra grantees are rejected.
         grants = _all(connection, '''SELECT c.relname,acl.grantee,acl.grantor,
  acl.privilege_type,acl.is_grantable
  FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
@@ -1030,8 +993,6 @@ class PgRowOriginalsStore:
         for relation in ('row_tables', 'archives', 'issued_instances', *values_names):
             for privilege in ('INSERT', 'SELECT', 'UPDATE', 'DELETE', 'TRUNCATE',
                               'REFERENCES', 'TRIGGER', 'MAINTAIN'):
-                # PG18's acldefault records ordinary owner privileges only;
-                # implicit grant authority is not a stored grant option.
                 expected.add((relation, self._controller_oid, self._controller_oid,
                               privilege, False))
         if set(grants) != expected:
@@ -1048,17 +1009,9 @@ class PgRowOriginalsStore:
     def enroll_table(self, *, relation_schema: str, relation_name: str,
                      table_binding: str, installation_id: str,
                      max_issued_instances: int = _MAX_ISSUED) -> EnrolledTable:
-        """Enroll existing rows, reserve every identity and install fixed guard."""
         self.verify()
-        # Enrollment mutates the business relation and must be bound to the
-        # exact source-derived plan/approval and external object inventory.
-        # That supervisor capability is not part of the currently integrated
-        # adapter, so do not treat caller-supplied relation names as authority.
         _fail('row-originals-table-enrollment-unavailable')
 
-        # The implementation below is retained as the reviewed finite
-        # construction recipe, but is unreachable until the host supplies the
-        # typed per-table enrollment capability above.
         if installation_id != self._installation_id:
             _fail('row-originals-authority-invalid')
         _safe_int(max_issued_instances, 1, _MAX_ISSUED)
@@ -1105,8 +1058,6 @@ class PgRowOriginalsStore:
         _execute(self._connection, 'ALTER TABLE ' + _q(relation_schema) + '.' + _q(relation_name)
                  + ' ADD CONSTRAINT ' + _q(unique_name) + ' UNIQUE (' + _q(id_name) + '), '
                  + 'ADD CONSTRAINT ' + _q(positive_name) + ' CHECK (' + _q(rev_name) + ' > 0)')
-        # Exact existing-row census runs as the trusted maintenance authority;
-        # this provider never substitutes owner-visible RLS rows for full data.
         count = _one(self._connection, 'SELECT count(*) FROM ' + _q(relation_schema)
                      + '.' + _q(relation_name))
         if count is None or type(count[0]) is not int or count[0] > max_issued_instances:
@@ -1139,7 +1090,6 @@ class PgRowOriginalsStore:
         return value
 
     def _verify_enrolled_table(self, table: EnrolledTable) -> dict[str, Any]:
-        """Reconcile immutable table record, native guard and monotonic ledger."""
         table = self._resolve_table(table)
         row = _one(self._connection, 'SELECT installation_id,business_table_oid,'
                    'business_schema_oid,table_binding,issued_count,record,record_digest '
@@ -1227,15 +1177,10 @@ class PgRowOriginalsStore:
             business_table: str, id_name: str, rev_name: str, unique_name: str,
             positive_name: str, trigger_name: str, function_name: str,
             row_count: int) -> dict[str, Any]:
-        """Install identity and ledger atomically; bind all native OIDs afterward."""
         self._refresh_authority()
         creation_digest = self._authority.get('creationReservationDigest')
         _digest(creation_digest)
         business = _q(business_schema) + '.' + _q(business_table)
-        # No caller-chosen object names are ever used here; all names are the
-        # token-derived fixed profile names checked above.
-        # Build the one exact fixed guard and install it while ACCESS EXCLUSIVE
-        # remains held. No DML can enter before ledger enrollment commits.
         self._connection.execute(identity_function_sql(
             self._schema, function_name, token=table_token, table_oid=relation_oid,
             table_schema=business_schema, table_name=business_table,
@@ -1336,16 +1281,9 @@ class PgRowOriginalsStore:
                           source_digest: str, target_digest: str, plan_digest: str,
                           approval_digest: str, policy: dict[str, Any],
                           source_native_domain: dict[str, Any]) -> str:
-        """Capture exact native old values; returns only the opaque archive ID."""
         self.verify()
-        # G04 capture requires an exact same-connection native session receipt
-        # and plan enrollment.  The current supervisor API has not yet
-        # finalized that capability; fail before creating archive relations or
-        # reading business rows.
         _fail('row-originals-session-capability-unavailable')
 
-        # The following typed capture construction is unreachable until that
-        # capability has been integrated and independently reviewed.
         table = self._resolve_table(table)
         table_record = self._verify_enrolled_table(table)
         table_token = _uuid(table._table_token)
@@ -1362,8 +1300,6 @@ class PgRowOriginalsStore:
                 type(policy[key]) is not str or not policy[key] or '\x00' in policy[key]
                 for key in ('id', 'revision')):
             _fail('row-originals-record-invalid')
-        # The source native domain must be re-observed and mapped through the
-        # finite pg_catalog scalar renderer. Author type strings are rejected.
         archive_id = str(uuid.uuid4())
         relation_name = 'values_' + archive_id.replace('-', '')
         relation = _one(self._connection, f'''SELECT t.business_schema_oid,t.business_table_oid,
@@ -1410,8 +1346,6 @@ class PgRowOriginalsStore:
             'state': 'capturing', 'rowCount': 0, 'logicalBytes': 0,
         }
         validate_archive_record(archive)
-        # Native, full-row capture is performed by the enrolled host session;
-        # no row value is returned through this provider API.
         self._capture_rows_as_native(table, column_name, relation_name, archive)
         handle = OriginalArchive(_HANDLE_SEAL, self._issuer, archive_id, table_token)
         self._archives[id(handle)] = (handle, archive)
@@ -1419,19 +1353,15 @@ class PgRowOriginalsStore:
 
     def _capture_rows_as_native(self, table: EnrolledTable, column_name: str,
                                 values_name: str, archive: dict[str, Any]) -> None:
-        # This exact private maintenance hook will be enabled by the concrete
-        # same-connection supervisor adapter; no caller callback is accepted.
         self._refresh_authority()
         self._capture_rows(table, column_name, values_name, archive)
 
     def _capture_rows(self, table: EnrolledTable, column_name: str,
                       values_name: str, archive: dict[str, Any]) -> None:
-        """Unavailable until a reviewed same-connection session capability exists."""
         _fail('row-originals-session-capability-unavailable')
 
     def record_post_conversion_baseline(self, archive_id: OriginalArchive, *,
                                         table: EnrolledTable) -> None:
-        """Bind the post-conversion revision baseline before phase commit."""
         self.verify()
         _fail('row-originals-session-capability-unavailable')
         archive = self._resolve_archive(archive_id)
@@ -1443,11 +1373,6 @@ class PgRowOriginalsStore:
         _complete_archive_baseline(self._connection, self._schema, archive._archive_id, table)
 
     def inspect_restore(self, archive_id: OriginalArchive, *, table: EnrolledTable) -> None:
-        """Strictly preflight full row identity/revision correspondence.
-
-        G04 restores never expose original values to callers. The eventual
-        restore executor consumes them inside the source-bound native phase.
-        """
         self.verify()
         _fail('row-originals-session-capability-unavailable')
         archive = self._resolve_archive(archive_id)
@@ -1458,7 +1383,6 @@ class PgRowOriginalsStore:
         _strict_restore_preflight(self._connection, self._schema, archive._archive_id, table)
 
     def purge(self, _archive_id: str) -> None:
-        """Value purge is G05 and is intentionally not an operation in .1."""
         _fail('row-originals-purge-unavailable')
 
 
@@ -1541,7 +1465,6 @@ def _strict_restore_preflight(connection: Any, schema: str, archive_id: str,
 
 def _complete_archive_baseline(connection: Any, schema: str, archive_id: str,
                                table: EnrolledTable) -> None:
-    """Record complete actual post-conversion revisions and bounded accounting."""
     row = _one(connection, 'SELECT a.table_token,a.state,a.values_relation_oid,a.row_count,'
                'a.record,a.record_digest FROM ' + _q(schema)
                + '."archives" a WHERE a.archive_id=%s FOR UPDATE', (archive_id,))
@@ -1564,7 +1487,6 @@ def _complete_archive_baseline(connection: Any, schema: str, archive_id: str,
     business = _q(table._schema_name) + '.' + _q(table._table_name)
     instance = _q(table._id_column)
     revision = _q(table._revision_column)
-    # Full identity equality is required before setting the post-cutover marker.
     difference = _one(connection, 'SELECT count(*) FROM (('
                      'SELECT ' + instance + ' AS id FROM ' + business
                      + ' EXCEPT SELECT "instance_id" FROM ' + values_ident
@@ -1588,8 +1510,6 @@ def _complete_archive_baseline(connection: Any, schema: str, archive_id: str,
         _fail('row-originals-post-revision-mismatch')
     connection.execute('ALTER TABLE ' + values_ident
                        + ' ALTER COLUMN "post_revision" SET NOT NULL')
-    # Fix output formatting independently of session defaults before measuring
-    # canonical native text bytes for the logical-retention projection.
     connection.execute("SET LOCAL TimeZone TO 'UTC'")
     connection.execute("SET LOCAL DateStyle TO 'ISO, YMD'")
     byte_rows = _all(connection, 'SELECT CASE WHEN "old_value" IS NULL THEN 0 '
@@ -1626,7 +1546,6 @@ def _strict_ident(value: str) -> str:
 
 def open_originals_store_recovery(supervisor: object, connection: object, *,
                                   provider_id: str) -> object:
-    """Issue a restricted provider for one exact original store journal key."""
     try:
         from .ingress_local_postgres import (
             LocalPostgresError,

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Closed generation ROOT registry and original setup records.
-
-This module contains native-free codecs and the configured ROOT verifier.
-Native observations and process/session authority are supplied only by the
-fixed supervisor facade above this module.
-"""
 from __future__ import annotations
 
 import base64
@@ -75,8 +69,6 @@ class _ImmutableOpaque:
 
 
 class GenerationAuthorityBootstrapError(RuntimeError):
-    """Sanitized failure from the original generation ROOT registry."""
-
     def __init__(self, code: str):
         super().__init__(code)
         self.code = code
@@ -150,7 +142,6 @@ def initial_registry(registry_id: str, anchor_digest: str) -> dict[str, Any]:
 
 
 def initial_registry_bytes(registry_id: str, anchor_digest: str) -> bytes:
-    """Return the canonical zero-state registry (no terminal LF)."""
     return _canonical(initial_registry(registry_id, anchor_digest))
 
 
@@ -178,7 +169,6 @@ def _root_canonical(value: object, *, maximum: int = _MAX_REGISTRY) -> bytes:
 
 
 def _root_same_json(left: object, right: object) -> bool:
-    """Compare JSON values without Python's bool/int/float equality aliases."""
     try:
         return _root_canonical(left) == _root_canonical(right)
     except GenerationAuthorityBootstrapError:
@@ -237,8 +227,6 @@ def _root_policy(value: object) -> tuple[dict[str, Any], dict[str, Any]]:
                 or len(set(profiles)) != len(profiles)
                 or any(item != _config_profile() for item in profiles)):
             _fail('generation-root-policy-invalid')
-    # The policy is separately bound by the original owner-bootstrap record;
-    # payload validation selects the matching configured key below.
     try:
         policy_bytes = _root_canonical(policy, maximum=_MAX_CONFIG)
     except GenerationEnrollmentAuthorityError:
@@ -371,12 +359,6 @@ def _validate_root_envelope(envelope_value: object, *, payload: dict[str, Any]) 
 def validate_registry(raw: bytes, *, registry_id: str,
                       anchor_digest: str, root_policy: object, purpose: str,
                       bootstrap_enrollment_id: str) -> dict[str, Any]:
-    """Validate the closed registry against its original configured root.
-
-    This checks structural/cross-record integrity and verifies every confirmed
-    root signature. It does not establish native deployment custody or nonrewind
-    provenance; those remain obligations of the fixed original host resolver.
-    """
     value = _parse(raw)
     _closed(value, {'profile', 'registryId', 'anchorDigest', 'sequence',
                     'requests', 'enrollments'}, 'generation-root-registry-invalid')
@@ -627,8 +609,6 @@ def _verify_durable_context(journal: _ContextJournal,
 
 
 class OriginalGenerationTrustEnrollment(_ImmutableOpaque):
-    """Opaque original host-registry entry; never construct from a projection."""
-
     __slots__ = (
         '_configuration_bytes',
         '_custodian',
@@ -659,8 +639,6 @@ class OriginalGenerationTrustEnrollment(_ImmutableOpaque):
 
 
 class GenerationEnrollmentAuthorityContext(_ImmutableOpaque):
-    """Opaque logical-authority context bound to original physical handles."""
-
     __slots__ = (
         '_configuration_bytes',
         '_custodian',
@@ -699,8 +677,6 @@ class GenerationEnrollmentAuthorityContext(_ImmutableOpaque):
 
 
 class _GenerationTrustIssuer:
-    """Native-free issuer state; the fixed session layer performs native checks."""
-
     __slots__ = (
         '_contexts',
         '_custodian',
@@ -730,17 +706,11 @@ class _GenerationTrustIssuer:
 
     def _issue_original_trust_entry(self, *_args: object, **_kwargs: object
                                     ) -> OriginalGenerationTrustEnrollment:
-        """Production trust entries must be resolved from the real host registry."""
         _logical_fail('generation-authority-native-bootstrap-unavailable')
 
     def _enroll_registered_context(
             self, entry: OriginalGenerationTrustEnrollment
             ) -> GenerationEnrollmentAuthorityContext:
-        """Persist logical birth for the exact native-registered original entry.
-
-        The caller is the fixed session layer.  This method accepts the original
-        opaque entry, never an observation mapping or caller-supplied resolver.
-        """
         _require_registered_issuer(self, 'production')
         if (type(entry) is not OriginalGenerationTrustEnrollment
                 or entry._issuer is not self or self._entries.get(entry._entry_id) is not entry
@@ -803,7 +773,6 @@ class _GenerationTrustIssuer:
         context_id = _uuid(context_id)
         existing = self._contexts.get(context_id)
         if existing is None:
-            # Read-only: do not create context journal/lock and do not enroll anew.
             projection = _ContextJournal(self._registry_path, self._registry_id).find(context_id)
             if projection is None:
                 _logical_fail('generation-authority-original-context-missing')
@@ -845,7 +814,6 @@ class _GenerationTrustIssuer:
 
 
 def _register_trust_issuer(issuer: object, origin: str) -> None:
-    """Record an issuer only at a fixed bootstrap factory boundary."""
     if origin == 'production':
         issuer_type = _GenerationTrustIssuer
     elif origin == 'source-test':
@@ -887,8 +855,6 @@ def _check_issuer_purpose(origin: str, projection: dict[str, Any], purpose: str)
 
 
 class _ContextJournal:
-    """Small durable immutable context registry under original control custody."""
-
     __slots__ = ('_path', '_registry_id')
 
     def __init__(self, path: Path, registry_id: str):
@@ -902,13 +868,6 @@ class _ContextJournal:
 
     @contextmanager
     def _reservation_lock(self, ledger: _Ledger):
-        """Hold the registry folder for one whole reservation.
-
-        The birth marker is read before the registry lock can exist, and it
-        has two links or none while another reservation publishes or replaces
-        it. Locking the folder adds no file that could look like an earlier
-        birth. Lock order: folder, registry, ledger.
-        """
         parent = self._path.parent
         try:
             fd = os.open(parent, os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0)
@@ -948,9 +907,6 @@ class _ContextJournal:
     def _reserve_context_locked(self, projection: dict[str, Any],
                                 entry: OriginalGenerationTrustEnrollment,
                                 ledger: _Ledger) -> tuple[str, str]:
-        # An absent registry and lock is the only fresh-birth state. A partial
-        # or previously existing pair is evidence of interruption or loss and
-        # is never silently replaced.
         context_id = projection['contextId']
         marker_path = self._birth_marker_path(context_id)
         fresh = not self._path.exists() and not self._path.with_name(self._path.name + '.lock').exists()
@@ -958,8 +914,6 @@ class _ContextJournal:
         if fresh and marker is None:
             ledger_lock = ledger.path.with_name(ledger.path.name + '.lock')
             if ledger.path.exists() or ledger_lock.exists():
-                # A contender can finish birth between the marker read and
-                # this check. Use its marker if one has appeared.
                 marker = self._read_birth_marker(context_id)
             else:
                 marker = self._write_birth_marker(
@@ -1009,15 +963,12 @@ class _ContextJournal:
                           'initialEpoch': epoch, 'ledgerPath': str(ledger.path)}
                 intent_record = self._append_event(events, 'context-birth-intent', intent)
                 events.append(intent_record)
-                # A pending intent authorizes settling only these exact IDs.
                 prior = {**intent, 'contextId': context_id,
                          'intentDigest': intent_record['digest'], 'confirmed': False,
                          'ledgerBirthDigest': None}
 
             if prior['ledgerPath'] != str(ledger.path):
                 _logical_fail('generation-authority-context-rebound')
-            # A pending intent may complete the same ledger birth after a
-            # crash. No replacement identity or context can be allocated.
             ledger._initialize_identity(logical_id, epoch)
             records = ledger.events(create=False)
             identity_event = next((record for record in records
@@ -1305,16 +1256,10 @@ class _ContextJournal:
         return self.find(context_id)
 
 
-# The following source-test issuer is deliberately incapable of issuing any
-# native/provider capability.  Production enrollment must come from the
-# original LocalPostgresSupervisor deployment registry, which is not yet
-# integrated with this module.
 _SOURCE_TEST_ISSUER_SEAL = object()
 
 
 class _SourceTestGenerationTrustIssuer(_GenerationTrustIssuer):
-    """Test-only context issuer; never accepted for native effect binding."""
-
     __slots__ = ('_source_test_only',)
 
     def __init__(self, seal: object, *, registry_id: str, registry: object,
@@ -1330,7 +1275,6 @@ class _SourceTestGenerationTrustIssuer(_GenerationTrustIssuer):
     def _issue_original_trust_entry(self, statement: object, configuration: object,
                                     *, ledger_path: str | os.PathLike[str]
                                     ) -> OriginalGenerationTrustEnrollment:
-        """Create a marked fixture enrollment only for source-level tests."""
         record = _json_copy(statement)
         config, _keys = _config(configuration)
         expected = {'profile', 'enrollmentId', 'ownerBootstrapContextDigest',
@@ -1455,8 +1399,6 @@ class _SourceTestGenerationTrustIssuer(_GenerationTrustIssuer):
 
     def _reserve_context(self, entry: OriginalGenerationTrustEnrollment,
                          projection: dict[str, Any]) -> tuple[str, str]:
-        # Test-only enrollment is still durable and exact; its provenance is
-        # explicit in the projection and can never satisfy production checks.
         config = _parse_canonical(entry._configuration_bytes, maximum=_MAX_CONFIG)
         ledger = _Ledger(entry._ledger_path, config['authorityId'],
                          _sha(entry._configuration_bytes), _sha(_canonical(projection)),
@@ -1470,7 +1412,6 @@ def _source_test_generation_trust_issuer(*, registry_id: str, registry: object,
                                          ingress_store: object,
                                          registry_path: str | os.PathLike[str]
                                          ) -> _SourceTestGenerationTrustIssuer:
-    """Private test fixture constructor; has no production/native authority."""
     path = Path(os.fspath(registry_path))
     if not path.is_absolute() or os.path.normpath(str(path)) != str(path):
         _logical_fail('generation-authority-registry-path-invalid')
@@ -1485,8 +1426,6 @@ def _source_test_generation_trust_issuer(*, registry_id: str, registry: object,
 
 
 class ConfiguredGenerationAuthorityRootVerifier:
-    """Exact Ed25519 verifier for the new ROOT trust signing domain."""
-
     __slots__ = ('_policy', '_purpose')
 
     def __init__(self, policy: dict[str, Any], *, purpose: str):
@@ -1494,7 +1433,6 @@ class ConfiguredGenerationAuthorityRootVerifier:
         self._purpose = purpose
 
     def verify_approval(self, payload: object, signature: object) -> str:
-        """Verify one policy-selected original root key; no key is caller supplied."""
         try:
             from cryptography import __version__ as crypto_version
             from cryptography.exceptions import InvalidSignature
