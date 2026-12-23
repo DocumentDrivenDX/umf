@@ -23,8 +23,11 @@ artifacts={
  'model':('smithy-model','','816e2cbbf8a62895d484e481e1d7beb1e4e929dec0cfbdda8c160d69402f750b')}
 for name,(artifact,suffix,expected) in artifacts.items():
  path=Path('.cache/smithy')/(name+'.jar');path.parent.mkdir(parents=True,exist_ok=True)
- if not path.exists():path.write_bytes(fetch(f'software/amazon/smithy/{artifact}/1.73.0/{artifact}-1.73.0{suffix}.jar'))
- if hashlib.sha256(path.read_bytes()).hexdigest()!=expected:raise RuntimeError('Checksum mismatch: '+name)
+ data=path.read_bytes() if path.exists() else b''
+ if hashlib.sha256(data).hexdigest()!=expected:
+  data=fetch(f'software/amazon/smithy/{artifact}/1.73.0/{artifact}-1.73.0{suffix}.jar')
+  if hashlib.sha256(data).hexdigest()!=expected:raise RuntimeError('Checksum mismatch: '+name)
+  path.write_bytes(data)
 import zipfile,json,hashlib
 from pathlib import Path
 z=zipfile.ZipFile('.cache/smithy/model-sources.jar');out=Path('native/smithy/browser/src/main/java');rows=[]

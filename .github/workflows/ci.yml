@@ -670,16 +670,18 @@ jobs:
           path: |
             .cache/smithy
             ~/.m2/repository
-          key: smithy-maven-${{ hashFiles('scripts/prepare-smithy-js.py', 'native/smithy/browser/pom.xml') }}
+          key: smithy-maven-${{ hashFiles('scripts/prepare-smithy-js.py', 'native/smithy/browser/pom.xml') }}-${{ github.run_id }}
+          restore-keys: |
+            smithy-maven-${{ hashFiles('scripts/prepare-smithy-js.py', 'native/smithy/browser/pom.xml') }}-
       - name: Build everything the slow tests need (WASM, SDK, PostgreSQL WASM, smithy, action prerequisites)
         run: bun run test:prepare
       - uses: actions/cache/save@v4
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           path: |
             .cache/smithy
             ~/.m2/repository
-          key: smithy-maven-${{ hashFiles('scripts/prepare-smithy-js.py', 'native/smithy/browser/pom.xml') }}
+          key: smithy-maven-${{ hashFiles('scripts/prepare-smithy-js.py', 'native/smithy/browser/pom.xml') }}-${{ github.run_id }}
       - run: bun run typecheck
       - name: Reference site (the reference tests read the built site)
         run: |
