@@ -3,7 +3,6 @@ export interface ScalarTypesForVersionRustEngine {
  scalarTypesForVersion(version:string):readonly string[];
 }
 
-/** Preserve the predecessor's shared current value and fresh empty results around the Rust wire result. */
 export function bindScalarTypesForVersionRust(engine:ScalarTypesForVersionRustEngine,currentVersion:string,scalarTypes:readonly string[]){
  return function scalarTypesForVersion(version:string):readonly string[]{
   if(typeof version!=='string')return [];
