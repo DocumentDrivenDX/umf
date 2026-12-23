@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {readJsonValue} from '../model/serialization';
 import {type NativeJson} from '../model/native-json';
 import {UmfError,pointer} from '../model/types';
@@ -12,7 +11,6 @@ const number=(node:NativeJson|undefined):number|undefined=>{
 };
 const string=(n:NativeJson|undefined)=>n?.kind==='string'?n.value:undefined;
 const boolean=(n:NativeJson|undefined)=>n?.kind==='boolean'?n.value:undefined;
-/** Closed, unconditional suite subset. Unknown native content is reported, never evaluated. */
 export function inspectTableSpecFacetSuite(table:NativeJson,column:number):{facets:CoreFacetPatch;claims:TableSpecSuiteClaim[];issues:TableSpecSuiteIssue[]}{
  const facets:CoreFacetPatch={},claims:TableSpecSuiteClaim[]=[],issues:TableSpecSuiteIssue[]=[];
  const base='/extensions/umf.tablespec/root',suitePath=base+'/members/expectations';

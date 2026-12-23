@@ -1,8 +1,6 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {Type} from 'avsc/etc/browser/avsc-types';
 import {type NativeJson} from '../model/native-json';
 import {readJsonValue} from '../model/serialization';
-/** Project only structural type syntax for avsc name/union validation. Never coerce native metadata. */
 function structural(node:NativeJson):unknown {
  if(node.kind==='string')return node.value;
  if(node.kind==='array')return node.items.map(structural);
@@ -24,7 +22,6 @@ function structural(node:NativeJson):unknown {
  }
  return r;
 }
-/** Underlying carrier only; full native semantics/default/logical validation is deliberately separate. */
 export function avroFieldAllowsNull(roots:NativeJson[],recordName:string,fieldName:string):boolean {
  const registry:Record<string,Type>=Object.create(null);
  for(const root of roots)Type.forSchema(structural(root) as never,{registry,wrapUnions:true});

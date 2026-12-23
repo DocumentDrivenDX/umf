@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {Type} from 'avsc/etc/browser/avsc-types';
 import {copyJson} from '../model/json';
 import {type NativeJson} from '../model/native-json';
@@ -11,7 +10,6 @@ export interface AvroShapeBranch {
 }
 interface AvroShape {
  branches:AvroShapeBranch[];
- /** Shape of a present, non-null value only; never member omission or reader defaults. */
  shape:'one'|'array'|'map'|'unspecified';allowsNull:boolean;
 }
 export interface AvroFieldShape extends AvroShape {field:AvroTypeLocation;}
@@ -23,20 +21,13 @@ const namedKinds=new Set(['record','error','enum','fixed']);
 const string=(node:NativeJson|undefined):string=>{if(node?.kind!=='string')throw Error('Expected native string');return node.value;};
 const child=(location:AvroTypeLocation,suffix:string):AvroTypeLocation=>({...location,path:location.path+suffix});
 
-/** Structural carrier analysis. Defaults, logical types and unknown metadata stay in native nodes.
- * avsc validates declaration order, names, duplicate union branches and structural references.
- * It never receives numeric metadata or logical annotations that it could normalize.
- */
 export function inspectAvroFieldShape(input:Roots,recordName:string,fieldName:string):AvroFieldShape {
  const {location,field,...shape}=resolve(input,{recordName,fieldName});
  return {...shape,field:field!};
 }
-/** Resolve only paths registered as type syntax, never paths into defaults or opaque metadata. */
 export function inspectAvroTypeShape(input:Roots,location:AvroTypeLocation):AvroTypeShape {
  const {field,...shape}=resolve(input,{location});return shape;
 }
-/** Facet-specific structural profile. Earlier shape bindings retain their own
- * positive-size profile; this adds exact integer tokens and fixed size zero. */
 export function inspectAvroFacetTypeShape(input:Roots,location:AvroTypeLocation):AvroTypeShape {
  const {field,...shape}=resolve(input,{location},true);return shape;
 }
