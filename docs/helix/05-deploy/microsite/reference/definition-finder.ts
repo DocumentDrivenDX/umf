@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 type Definition = {id:string;name?:string;description?:string;kind:string};
 
-/** Local definition navigation. The input retains focus while an option is active. */
 export function definitionFinder(items:Definition[],href:(id:string)=>string,onKeyboardNavigate:()=>void){
  const root=document.createElement('div');root.className='definition-finder';
  const label=document.createElement('label');label.textContent='Find a definition';

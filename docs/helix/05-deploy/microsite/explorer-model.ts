@@ -41,7 +41,5 @@ export function parseEntry(entry:Entry,engine:ExplorerRuntime):Parsed {
 }
 export function matches(entry:Entry,query:string):boolean {return `${entry.title}\n${displayLabel(entry.title)}\n${entry.path}\n${entry.pack??''}\n${displayLabel(entry.pack??'')}\n${entry.text}`.toLowerCase().includes(query.toLowerCase());}
 
-/** Numeric lexemes remain explicit tokens in the metadata view; source text stays exact. */
 function nativeView(tree:NativeJson):any {switch(tree.kind){case 'number':return {numberToken:tree.value};case 'string':case 'boolean':return tree.value;case 'null':return null;case 'array':return tree.items.map(nativeView);case 'object':return Object.fromEntries(Object.entries(tree.members).map(([k,v])=>[k,nativeView(v)]));}}
-/** Exact source values for structural comparison, independent of core admission. */
 export function sourceValue(entry:Entry,engine:ExplorerRuntime){if(typeof entry.text!=='string')throw Error('Source not loaded');return nativeView(entry.format==='json'?engine.parseNativeJson(entry.text):engine.parseNativeYaml(entry.text));}

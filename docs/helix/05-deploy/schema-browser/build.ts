@@ -37,7 +37,6 @@ if(!renderer.success)throw Error(renderer.logs.map(log=>String(log).slice(0,500)
 const {thirdPartyNotices}=await import('./notices');
 const bundleInputs=[...new Set([renderer,visualWorker].flatMap(result=>Object.keys((typeof result.metafile==='string'?JSON.parse(result.metafile):result.metafile as any).inputs)))];
 await Bun.write(join(output,'THIRD_PARTY_NOTICES.md'),await thirdPartyNotices(repo,bundleInputs)+'\n## Lini native runtime and bundled font/icon notices\n\n'+(await Promise.all((['LICENSE','licenses/google-sans.txt','licenses/google-sans-code.txt','licenses/phosphor.txt'] as const).map(async name=>'\n### '+name+'\n\n'+await Bun.file(visualRuntimeAsset(name)).text()))).join('\n'));
-// Offline consumers do not need Google Fonts, a site logo, or public datasets.
 const style=await Bun.file(join(source,'style.css')).text();
 await Bun.write(join(output,'assets/style.css'),style);
 const build=await Bun.build({entrypoints:[join(source,'index.ts')],target:'browser',format:'esm',outdir:output,minify:{whitespace:true,syntax:true,identifiers:false},plugins:[plugin]});

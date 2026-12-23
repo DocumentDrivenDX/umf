@@ -12,7 +12,6 @@
 .umf-record-map-view svg .umf-annotation{font-size:12px}.umf-record-map-view .umf-annotation,.umf-property-table .umf-annotation{border-radius:3px;padding:.1rem .35rem;margin-left:.3rem}
 .umf-record-map-view .umf-annotation[data-tone="neutral"]{color:inherit}.umf-record-map-view [role="link"]:focus-visible{outline:3px solid var(--umf-focus,#467ac2)}
 
-/* Component hosts own --umf-* tokens; iframe views may supply their --paper/ink. */
 .umf-record-map-view .map-count,.umf-record-map-view svg .umf-annotation{fill:var(--umf-ink,var(--ink,#203c35))}
 .umf-record-map-view svg .umf-map-number{fill:var(--umf-map-number,light-dark(#ffffff,#151a20));font-size:11px}
 .umf-record-map-view [data-status="created"],.umf-document-diff [data-status="created"]{color:var(--umf-created,light-dark(#185e35,#83d9a7))}
@@ -20,7 +19,6 @@
 .umf-record-map-view [data-status="removed"],.umf-document-diff [data-status="removed"]{color:var(--umf-removed,light-dark(#8e2424,#f4a0a8))}
 .umf-record-map-view select:focus-visible{outline:3px solid var(--umf-focus,#467ac2);outline-offset:3px}
 
-/* Lini owns geometry; the host contains scrolling and marks interaction. */
 .umf-record-map-view .lini-drawing{min-width:0;overflow:auto}.umf-record-map-view svg [role="link"]{cursor:pointer}.umf-record-map-view svg [role="link"]:focus-visible{outline:3px solid var(--umf-focus,#467ac2);outline-offset:3px}.umf-record-map-view svg [data-status="created"]{filter:drop-shadow(0 0 2px #185e35)}.umf-record-map-view svg [data-status="removed"]{opacity:.65}
 
 .umf-record-map-view .map-controls label{display:flex;align-items:center;gap:.5rem;min-width:0;max-width:100%}.umf-record-map-view .map-controls select{min-width:0;max-width:100%}

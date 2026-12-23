@@ -5,7 +5,6 @@ import json,hashlib
 from collections import deque
 from pathlib import Path
 BASE=Path(__file__).parent
-# (deployment,authorized,original_committed,retry_done,commit_count,stock)
 initial=(1,True,False,False,0,2)
 def explore(mutant):
  queue=deque([(initial,[])])
@@ -25,7 +24,6 @@ def explore(mutant):
    moves.append((result,(rev,auth,first,True,n+delta,stock-delta)))
   for label,t in moves:
    transitions+=1;history=trace+[label]
-   # Oracle requirements: at most one commit per stable token; current authorization before protected output.
    if t[4]>1 or label=='disclose protected replay':
     if counterexample is None:counterexample=history
    if t not in seen:seen.add(t);queue.append((t,history))

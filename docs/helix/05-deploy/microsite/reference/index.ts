@@ -91,8 +91,6 @@ async function start(){
  let catalogBrowser:SchemaBrowserHandle|undefined;
  let catalogRouteKey='';
  let syncingCatalogHistory=false;
- // A fragment navigation emits both popstate and hashchange. Render its URL
- // once so the second event cannot destroy a newly focused definition finder.
  const changed=async()=>{const route=location.href;if(route===navigationRoute)return;navigationRoute=route;const current=++navigation;
  if(view==='core'){
   const params=new URLSearchParams(location.hash.slice(1)),mode=params.get('view')??(!params.has('entry')?'ontology':'reference'),ontology=mode==='ontology',catalog=mode==='catalog';

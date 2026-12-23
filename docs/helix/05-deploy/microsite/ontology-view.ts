@@ -40,7 +40,7 @@ export function renderOntology(root:HTMLElement,parsed:Parsed,entry:Entry,entrie
   if(target){
    const profile=entries.find(e=>e.id===`pack:${entry.pack}@${entry.packVersion}`);
    const targets=profile?.text?JSON.parse(profile.text).execution_profile?.targets:undefined;
-   // CONTRACT-053 maps each graph Record to its exact table schema ID.
+   // CONTRACT-053
    const table=targets?.graph?.includes('ontology')&&entries.find(e=>e.id===`schema:${entry.pack}@${entry.packVersion}:${target.id}`&&targets.tabular?.includes(target.id));
    if(table){const a=el('a','View corresponding table','ref-link') as HTMLAnchorElement;a.href='#'+new URLSearchParams({schema:table.id});b.append(a);}
    const wrap=el('div',undefined,'table-wrap'),tableEl=el('table',undefined,'details-table');const head=el('tr');for(const text of ['Property','Type / shape','Availability','Identity'])head.append(el('th',text));tableEl.append(head);
