@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed Python host-bridge checks for the Rust-backed current core."""
 
 import struct
 
@@ -200,7 +199,6 @@ def test_schema_validator_admits_schema_at_construction():
         schema_validator({"type": "definitely-not-a-json-schema-type"})
     with pytest.raises(UmfCoreError):
         schema_validator({"$schema": "urn:unknown:dialect"})
-    # Consumer mode retains jsonschema's inert unknown annotation behavior.
     assert schema_validator({"type": "string", "x-consumer-note": "inert"}).is_valid("ok")
 
 

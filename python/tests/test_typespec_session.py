@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Baseline for the explicit compiler transport; no JavaScript runtime needed."""
 import json
 import os
 import subprocess
@@ -21,7 +20,6 @@ class TypeSpecSessionBaseline(unittest.TestCase):
         report = call("typespec.completeCompile", token=prepared["token"],
                       response={"valid": True, "diagnostics": []})
         self.assertTrue(report["valid"])
-        # A compiler response is not a completeness claim.
         self.assertFalse(report["complete"])
         with self.assertRaises(UmfCoreError):
             call("typespec.prepareImport", input={

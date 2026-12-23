@@ -12,8 +12,6 @@ def test_opt_in_host_round_trips_native_schema_and_resources():
         "https://example.test/defs.json": {"type": "string"},
         "https://example.test/other.json": {"type": "number"},
     }
-    # Public resources take JSON Schema objects and are serialized as text in
-    # insertion order for the closed native wire dispatcher.
     resources = {uri: __import__("json").dumps(value, separators=(",", ":"))
                  for uri, value in resources.items()}
     document = schema.import_json_schema(
