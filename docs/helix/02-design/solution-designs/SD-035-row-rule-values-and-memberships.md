@@ -386,7 +386,8 @@ No existing rule changes meaning, and the cycle refusal is unchanged.
 through its own interface, and only through that one: Python through the Python
 interface, a package with native Rust binaries; TypeScript, in Bun, Node and
 browsers, through the TypeScript interface, a package with WebAssembly binaries;
-and Go, a required future interface, through a Go package over the same core. No
+and Go, a required future interface, through a Go package that uses cgo over a C
+ABI to the native core, linked as a static library. No
 language calls another language's interface. No interface
 reimplements the core's logic. The spec is the authority over the core and the
 interfaces: this design's normative text, once moved into CONTRACT-081, and its
@@ -401,7 +402,7 @@ else. The design needs no language to call into another.
 | Python (`umf-core` wheel; `umf_codegen` over it) | PyO3 native binaries | Yes |
 | TypeScript in browsers | WebAssembly (`src/index-browser-v4.ts:206`, `:214`) | Yes |
 | TypeScript in Bun and Node | The native addon `umf-core-node` (`src/index-node-v4.ts:214`; AGENTS.md: "Bun tests need the native addon") | No; see the deviations |
-| Go | Nothing; there is no Go interface | Required, not yet built (Q14) |
+| Go | Nothing; there is no Go interface yet | Decided: cgo over a C ABI to the native core, static library, JSON in and JSON out. Not yet built |
 
 **Deviations in this design's area, with a plan:**
 
@@ -423,13 +424,26 @@ text, with no callbacks, host objects, clocks or I/O:
 | Compile a deployment (existing, extended) | source, deployment configuration | bundle: DDL steps, functions, policies, triggers, refusal table |
 | Classify a native failure (new) | SQLSTATE, constraint name, bundle | reason, `constraint`, `code`, `message` |
 
-That shape crosses a C ABI (UTF-8 buffers in and out, a free function) or a
-WebAssembly module with linear-memory buffers without any per-language logic. At
+That shape crosses the C ABI the Go interface uses (UTF-8 JSON buffers in and out,
+and a function that frees what the core returned) without any per-language logic. At
 run time PostgreSQL enforces the rules itself, so a Go host needs from the core
 only the classifier at run time, besides compiling and installing the bundle. Until a
 Go interface exists, a Go host gets the rules' enforcement from the installed
 database but no refusal codes; it must not decode the refusal table itself, which
 would be a Go reimplementation. The design adds no entry point that would need more.
+
+**The Go interface, decided.** Go reaches the core through cgo over a C ABI to the
+native Rust core, linked as a static library, with JSON in and JSON out. A
+WebAssembly module run by a Go runtime was considered and rejected; WebAssembly is
+for the TypeScript interface only. This design specifies the entry points above,
+not the Go package itself.
+
+| Risk of cgo and a static library | Plan |
+| --- | --- |
+| One static library per platform (Linux x86_64 and aarch64, macOS arm64, as the wheels are today) to build, sign and ship | Build them in the same release workflow as the wheels, from the same tagged core, and publish them with checksums beside the Go module |
+| Cross compilation: cgo needs a C toolchain for each target, so a plain `GOOS`/`GOARCH` build no longer works | Build each library on its native runner or with a pinned cross linker, and document the supported targets; refuse other targets at build time rather than falling back |
+| CI matrix grows by the Go interface on each platform | Run the shared fixtures (`inspection-cases.json`, `vectors-0.1.json`, and `native-cases.json` on Linux with PostgreSQL 18) through the Go interface on every supported platform, as the Python interface is run |
+| The C ABI becomes a second public surface whose memory ownership can be misused | Keep it to JSON-in, JSON-out functions plus one free function, versioned with the core, and test it under a sanitizer in CI |
 
 A disagreement between an interface and the core, or between either and the spec,
 is a bug in the interface or in the spec. Where the spec text admits two readings,
@@ -441,7 +455,7 @@ All under `fixtures/table-lifecycle/row-rules/`, fabricated data only. The files
 are plain JSON with expected results, independent of any interface, and every
 interface runs them, to show each one is faithful to the core and the spec (section 6.1).
 
-| File | Content | Rust core | Python interface | TypeScript interface, WebAssembly (browser, and Bun) | TypeScript, Bun/Node addon while it exists | Go interface, when it exists |
+| File | Content | Rust core | Python interface | TypeScript interface, WebAssembly (browser, and Bun) | TypeScript, Bun/Node addon while it exists | Go interface (cgo), when it exists |
 | --- | --- | --- | --- | --- | --- |
 | `teams.json` | One source: `Team`, `TeamMember` (role `admin`, `builder`, `viewer`), `App`, `Share` (level `viewer`, `editor`), the memberships and rules of section 4, the constraints and invariant of section 5 | input | input | input | input | input |
 | `inspection-cases.json` | Edits of `teams.json` (JSON Pointer and value) with the exact expected diagnostics | `crates/umf-codegen/tests` | `python/tests` through `umf_codegen` | `scripts/table-lifecycle-browser.ts`, plus a Bun run over the WebAssembly package | `tests/binding/tables.test.ts` | a Go test over the same file |
@@ -552,7 +566,6 @@ weeks for all five.
 | Q11 | Keep the hand-written TypeScript source types, or generate them from the schema? | Keep them for this design and add the branches; generate them in a separate change |
 | Q12 | `umf_access` is a pure Python runtime with its own logic. Is it a thin interface to be moved into the core over time, or an accepted host runtime? | Out of this design's scope. This design adds no logic to it beyond calling the core's classifier |
 | Q13 | This design reads the rule as: no hand-written implementation of table rules in any language, kept in parallel with the core. Is that the intent? | Yes, as ADR-006 decides |
-| Q14 | Go is a required future interface. How should it reach the core: cgo over a C ABI and a static library, or a WebAssembly module run by a Go runtime such as wazero? | Not designed here; it is a separate decision for UMF and weft together. For this design either works, because every entry point is JSON text in and out (section 6.1). A C ABI keeps native speed and needs a C toolchain per platform; WebAssembly keeps one artifact, the one the TypeScript interface already builds, and needs no cgo. Recommendation for that decision: WebAssembly, the artifact the TypeScript interface already builds, unless measurements show the cost matters |
 
 ## 10. Alternatives rejected
 
