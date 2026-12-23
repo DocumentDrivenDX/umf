@@ -3130,6 +3130,18 @@ fn policy_sql(
                 .unwrap_or_default();
             Ok(format!("({prefix}{} COLLATE pg_catalog.\"C\" = {OWNER_PRINCIPAL} COLLATE pg_catalog.\"C\")",quote_ident(&column)))
         }
+        "where" => {
+            let sql = expression_sql(member(rule, "expr").unwrap_or(&Value::Null), table, ctx)
+                .map_err(|refusal| match refusal {
+                    Refusal::Semantic { code, message, .. } => Refusal::Semantic {
+                        code,
+                        path: append_path(path, "expr"),
+                        message,
+                    },
+                    other => other,
+                })?;
+            Ok(format!("({sql})"))
+        }
         "memberOfRole" => {
             let alias = string_member(rule, "role")
                 .and_then(|s| s.to_utf8().ok())

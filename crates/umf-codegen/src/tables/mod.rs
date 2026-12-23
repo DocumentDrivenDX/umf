@@ -362,7 +362,15 @@ fn inspect_module_semantics(
         &mut nodes,
         ctx,
     )?);
-    inspect_policies(payload, &context.document, path, &mut out, &mut nodes, ctx)?;
+    inspect_policies(
+        payload,
+        &context.document,
+        path,
+        resources.engine().policy(),
+        &mut out,
+        &mut nodes,
+        ctx,
+    )?;
     inspect_seed_sets(
         payload,
         &context.document,
@@ -3647,6 +3655,7 @@ fn inspect_policies(
     payload: &Value,
     document: &Value,
     path: &Utf16,
+    literal_policy: &umf_core::literal_policy::PreparedPolicy,
     out: &mut Vec<Diagnostic>,
     nodes: &mut usize,
     ctx: &mut Context<'_>,
@@ -3674,6 +3683,7 @@ fn inspect_policies(
                     table,
                     payload,
                     document,
+                    literal_policy,
                     &rule_path,
                     0,
                     &mut destinations,
@@ -3711,6 +3721,7 @@ fn inspect_policy_rule(
     current_table: &Value,
     payload: &Value,
     document: &Value,
+    literal_policy: &umf_core::literal_policy::PreparedPolicy,
     path: &Utf16,
     depth: usize,
     edges: &mut Vec<Vec<u16>>,
@@ -3780,6 +3791,38 @@ fn inspect_policy_rule(
                 Severity::Error,
             ));
         }
+    } else if kind == "where" {
+        let expression_path = append_path(path, "expr");
+        let columns =
+            array_items(member(current_table, "columns").unwrap_or(&Value::Null)).unwrap_or(&[]);
+        if let Err(error) = ctx.charge_work(columns.len(), path.clone()) {
+            *terminal = Some(error);
+            return;
+        }
+        let fields = columns
+            .iter()
+            .filter_map(|column| member(column, "field"))
+            .collect::<Vec<_>>();
+        match inspect_expression(
+            member(rule, "expr").unwrap_or(&Value::Null),
+            &fields,
+            document,
+            literal_policy,
+            &expression_path,
+            depth + 1,
+            nodes,
+            ctx,
+            out,
+        ) {
+            Ok(result) if result.kind != "boolean" => out.push_capped(core_diag(
+                "TABLES_EXPRESSION_TYPE",
+                &expression_path,
+                "A where rule requires a Boolean expression",
+                Severity::Error,
+            )),
+            Ok(_) => {}
+            Err(error) => *terminal = Some(error),
+        }
     } else if kind == "any" || kind == "all" {
         for (i, child) in array_items(member(rule, "rules").unwrap_or(&Value::Null))
             .unwrap_or(&[])
@@ -3792,6 +3835,7 @@ fn inspect_policy_rule(
                 current_table,
                 payload,
                 document,
+                literal_policy,
                 &append_path(&append_path(path, "rules"), &i.to_string()),
                 depth + 1,
                 edges,
@@ -3911,6 +3955,7 @@ fn inspect_policy_rule(
             target_table,
             payload,
             document,
+            literal_policy,
             &append_path(path, "rule"),
             depth + 1,
             edges,
@@ -4036,6 +4081,7 @@ fn inspect_policy_rule(
                 destination,
                 payload,
                 document,
+                literal_policy,
                 &append_path(path, "rule"),
                 depth + 1,
                 edges,
