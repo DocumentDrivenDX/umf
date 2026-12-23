@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError} from '../../model/types';
 
 type Mode='read'|'change';
@@ -36,7 +35,6 @@ export class SecurityAuthorityGuard {
       const token=this.#native.beginChange(generation);
       try{await operation();if(this.#closed)throw refused();}
       catch{
-        // A thrown producer may have committed. Never reuse a possibly stale generation.
         this.close();
         this.#native.completeChange(token,false);
         throw new UmfError('SECURITY_TRANSITION_UNKNOWN','Authority transition outcome unavailable');

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Private conditional source plan. No branch activation, designation, permission or native admission. */
 import wire from '../../../spec/extensions/security-protection/schema.json';
 import {copyJson} from '../../model/json';
 import {canonicalSchemaJson} from '../../model/schema-literals';
@@ -21,11 +19,7 @@ export interface CandidateQueryValueRouteInspection {
  status:'inspected'|'refused';complete:false;authority:false;use:Json;
  sources:Json;domains:readonly Json[];transforms:readonly Json[];branches:readonly Json[];composition:Json;diagnostics:readonly string[];
 }
-// A single completed source plan per privately issued immutable program. The
-// key is detached, admitted owner/use data, never a caller object identity.
-// Actual fact cuts and rule truth are always evaluated again.
 const completedPlans=new WeakMap<object,{key:string;plan:CandidateQueryValueRouteInspection}>();
-/** Original source program only; caller scan/path labels and completeness remain unverified. */
 export function inspectCandidateQueryValueRoutes(handle:unknown,ownerInput:unknown,useInput:unknown):CandidateQueryValueRouteInspection {
  let programIdentity:object|undefined,cacheKey:string|undefined;
  let use:Json=null,sources:Json=null,composition:Json=null;const domains:Json[]=[],transforms:Json[]=[],branches:Json[]=[],diagnostics:string[]=[];
@@ -68,7 +62,6 @@ export function inspectCandidateQueryValueRoutes(handle:unknown,ownerInput:unkno
    if(disclosureIndex<0){if(member.protection==='unprotected')add('original',{kind:'original'},ruleIndex,null);else add('missing',{kind:'missing'},ruleIndex,null);continue;}
    const d=rule.disclosure[disclosureIndex].disposition;add(d.kind,d,ruleIndex,disclosureIndex);
   }
-  // Branch guards reference original source rules. No rule truth or effective disposition is asserted here.
   for(const [index,group]of groups.entries()){
    budget.step();const d=group.disposition,readTransform=d.kind==='transformed'&&d.vocabulary==='umf.security.protection'?selectedTransform(d.transform,d.version):null;
    const constraints:any[]=[ontologyConstraint,...(storageConstraint?[storageConstraint]:[]),...(readTransform?[{source:'read-catalog',catalogIndex:transformIndices.get(readTransform),transform:{id:readTransform.id,version:readTransform.version},mode:mode(readTransform.queryUse[u.operator]??'prohibited'),properties:properties(readTransform)}]:[])];

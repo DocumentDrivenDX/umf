@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Private lexical witness custody for policy normalization, not runtime facts. */
 import {copyJson} from '../../model/json';
 import {requireIssuedCandidateAssociationChecks,type CandidateAssociationChecks} from './association-checks';
 import {resolveCandidateRelationshipTerm,type CandidateRelationshipTerm} from './relationship-candidate';
@@ -16,8 +14,6 @@ export function bindCandidateAssociationWitness(parent:CandidateAssociationScope
  const witness=Object.freeze({name,checks});witnesses.add(witness);const next=new Map(names);next.set(name,witness);
  return Object.freeze({scope:scope(next),witness});
 }
-/** The witness reference is retained on every selected term. Sibling bindings
- * remain distinct even when their display names and checked plans are equal. */
 export function resolveCandidateAssociationWitnessTerm(witness:CandidateAssociationWitness,input:CandidateRelationshipTerm):{readonly witness:CandidateAssociationWitness;readonly term:unknown}{
  if(!witnesses.has(witness))return fail();
  const checks=witness.checks;
@@ -35,8 +31,6 @@ function freeze<T>(value:T):T{
  return value;
 }
 
-/** Resolve through the active lexical scope, rather than accepting an arbitrary
- * issued witness handle from another branch. This is the policy-typer surface. */
 export function resolveCandidateAssociationScopeTerm(active:CandidateAssociationScope,name:string,input:CandidateRelationshipTerm):{readonly witness:CandidateAssociationWitness;readonly term:unknown}{
  const names=scopes.get(active);if(!names||typeof name!=='string')return fail();const witness=names.get(name);if(!witness)return fail();
  return resolveCandidateAssociationWitnessTerm(witness,input);

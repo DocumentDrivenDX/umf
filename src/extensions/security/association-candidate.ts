@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Private selected-source correspondence; no policy/domain/runtime admission. */
 import {copyJson} from '../../model/json';
 import {readCandidateCoreSource,isIssuedCandidateCoreSource} from './core-source-candidate';
 import {resolveCandidateRecordAssociation as resolveNativeAssociation} from '#security-candidate-condition';
@@ -22,20 +20,15 @@ export function resolveCandidateRecordAssociation(input:unknown,document:unknown
  sources.set(plan,d);nativeDomainChecks.add(plan);if(isIssuedCandidateCoreSource(document))sourceHandles.set(plan,document);return plan;
 }
 
-/** Exact selected-field equality-domain correspondence within the issuance
- * snapshot. Not full core validity, classification or authority admission. */
 export function requireCandidateEndpointDomainCorrespondence(plan:CandidateRecordAssociationPlan):void {
  if(!sources.has(plan)||!nativeDomainChecks.has(plan))return fail();
 }
 
-/** Explicit classification coverage for every member of selected Records.
- * Retained query-use declarations are not compiler or runtime authorization. */
 export function requireCandidateAssociationClassifications(plan:CandidateRecordAssociationPlan,input:unknown):unknown {
  const native=sourceClassifications.get(plan);if(native!==undefined)return native;
  const document=sources.get(plan);if(!document)return fail();
  return checkCandidateRecordClassifications(sourceHandles.get(plan)??document,[plan.type,...plan.endpoints.map(e=>e.target)],input);
 }
-/** Coverage utility over captured source content; caller must establish core validity. */
 export function checkCandidateRecordClassifications(source:unknown,scope:unknown,input:unknown):unknown {
  const shared=isIssuedCandidateCoreSource(source),packet:any=copyJson({...(!shared?{source}:{}),scope,input}),document=shared?readCandidateCoreSource(source):packet.source,declarations=packet.input;
  if(!Array.isArray(packet.scope)||packet.scope.length>257)fail();packet.scope.forEach((r:any)=>{ref(r);if(r.documentId!==document.id)fail();});
