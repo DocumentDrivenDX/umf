@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Operator-named tolerated platform grantees on native PostgreSQL 18 (CONTRACT-081, #234).
-
-A managed platform's event trigger grants on every new object to platform roles. Fabricated
-names; the same Unix-socket-only cluster as `test_tolerated_functions_native.py`.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -87,13 +82,12 @@ class Platform(Installation):
 
 @pytest.fixture()
 def platform(world, cli_database, platform_roles):  # noqa: F811
-    """A database whose platform grants on every new schema, table and view, the install schema included."""
     with psycopg.connect(cli_database, autocommit=True) as db:
         target = Platform(db, world)
         for name in HELPERS:
             db.execute(f"DROP FUNCTION IF EXISTS public.{name}() CASCADE")
         target.named("DROP SCHEMA {schema}")
-        db.execute(TRIGGER)  # owned by the test superuser: it grants on objects it does not own
+        db.execute(TRIGGER)
         db.execute(f"CREATE EVENT TRIGGER platform_grant ON ddl_command_end EXECUTE FUNCTION {FUNCTION}")
         target.named("CREATE SCHEMA {schema} AUTHORIZATION {ownerRole}")
         yield target
@@ -122,7 +116,7 @@ def test_the_reported_install_is_refused_without_the_list_on_both_paths(platform
 
 
 def test_the_listed_roles_pass_install_replay_upgrade_and_inspection(installed):
-    assert {(role,) for role in ROLES} <= set(_grants(installed, "notes"))  # the platform's grants are left alone
+    assert {(role,) for role in ROLES} <= set(_grants(installed, "notes"))
     assert {(role,) for role in ROLES} <= set(_grants(installed, HISTORY))
     replay = installed.apply_prepared(installed.plans, expected_replay_head=installed.head)
     assert not isinstance(replay, str) and replay["status"] == "already-applied", replay
@@ -145,7 +139,6 @@ def test_the_prepared_path_installs_and_inspects(platform):
 
 
 def test_platform_roles_and_an_extension_are_listed_together(platform):
-    """The configuration in the lifecycle guide: three roles and one extension (here with the trigger function)."""
     platform.db.execute("CREATE EXTENSION pg_trgm")
     assert platform.apply(platform.plan(platform.bundle(ROLES))) == "external-authority-present"
     platform.advance(platform.plan(platform.bundle(ROLES, toleratedExtensions=["pg_trgm"])))
@@ -154,14 +147,12 @@ def test_platform_roles_and_an_extension_are_listed_together(platform):
 
 
 def test_the_installing_login_may_own_the_listed_extension(platform, cli_database, tmp_path):  # noqa: F811
-    """The measured platform state: the login creates a trusted extension, so it owns the extension
-    while a platform administrator owns the functions. The login is a member of the owner role."""
     login, trigger_owner, people = "plat_provisioner", "plat_trigger_owner", {"person": PERSON, "batch": "plat_test_batch"}
     db = platform.db
     for role, options in ((login, "LOGIN CREATEROLE CREATEDB"), (trigger_owner, "NOLOGIN SUPERUSER"), (people["batch"], "LOGIN")):
         db.execute(f"CREATE ROLE {role} {options}")
     platform.named(f"GRANT {{ownerRole}}, {{personRole}}, {{batchRole}} TO {login} WITH INHERIT TRUE, SET TRUE")
-    platform.named(f"GRANT {SUPER} TO {login}")  # the login may also belong to a listed role
+    platform.named(f"GRANT {SUPER} TO {login}")
     platform.named(f"GRANT {{personRole}} TO {PERSON}")
     platform.named(f"GRANT {{batchRole}} TO {people['batch']}")
     db.execute(f"ALTER FUNCTION {FUNCTION} OWNER TO {trigger_owner}")
@@ -184,7 +175,7 @@ def test_the_installing_login_may_own_the_listed_extension(platform, cli_databas
                                "initial", "--person-role", PERSON, "--dsn", dsn])
         assert code == 0 and json.loads(out)["status"] == "committed", (out, err)
 
-        platform.db = session  # from here on every call runs in the login's own session
+        platform.db = session
         platform.plans, platform.head = [install], json.loads(out)["headDigest"]
         session.execute("ALTER EXTENSION pg_trgm UPDATE")
         platform.advance(platform.plan(platform.bundle(ROLES, toleratedExtensions=["pg_trgm"], revised=True)))
@@ -195,7 +186,6 @@ def test_the_installing_login_may_own_the_listed_extension(platform, cli_databas
 
         assert inspect(PERSON)["generation"] == 2
         assert platform.run(lambda: read_table_head(session, bundle, platform.reference))["generation"] == 2
-        # The login is not a person: it reaches the owner role, which was refused before the lists existed.
         assert inspect(login) == "role-scope-mismatch"
 
     for audience, principal in people.items():
@@ -228,7 +218,6 @@ def test_a_platform_role_that_is_not_listed_is_refused(platform, missing):
 def test_a_role_that_does_not_exist_is_refused_not_ignored(platform):
     plan = platform.plan(platform.bundle(sorted([*ROLES, "plat_absent"])))
     assert platform.apply(plan) == "tolerated-grantee-invalid"
-    # The per-database suffix is part of the name: the stem alone names nothing.
     plan = platform.plan(platform.bundle(sorted([READER_A, "plat_reader_b", SUPER])))
     assert platform.apply(plan) in {"privilege-mismatch", "tolerated-grantee-invalid"}
 
@@ -244,12 +233,11 @@ def test_an_application_role_cannot_be_listed_or_belong_to_a_listed_role(platfor
     plan = platform.plan(platform.bundle(sorted([*ROLES, EXTRA])))
     with platform.db.transaction(force_rollback=True):
         platform.named(f"GRANT {EXTRA} TO {{{key}}}")
-        assert isinstance(platform.apply(plan), str)  # the role scope or the list proof refuses, whichever is first
+        assert isinstance(platform.apply(plan), str)
 
 
 @pytest.mark.parametrize("key", ["ownerRole", "personRole", "batchRole", "groupRole"])
 def test_a_head_read_proves_the_listed_roles_too(installed, key):
-    """A listed role's grants reach an application role through a membership given after the install."""
     bundle = installed.plans[-1]["next"]
 
     def read():
@@ -259,7 +247,7 @@ def test_a_head_read_proves_the_listed_roles_too(installed, key):
     with installed.db.transaction(force_rollback=True):
         installed.named(f"GRANT {SUPER} TO {{{key}}}")
         assert read() == "tolerated-grantee-invalid"
-    with installed.db.transaction(force_rollback=True):  # through another role
+    with installed.db.transaction(force_rollback=True):
         installed.named(f"GRANT {SUPER} TO {EXTRA}")
         installed.named(f"GRANT {EXTRA} TO {{{key}}}")
         assert read() == "tolerated-grantee-invalid"
@@ -286,7 +274,6 @@ DRIFT = {
     "outcomes": (f"GRANT SELECT ON {{schema}}.{OUTCOMES} TO {OTHER}", "outcome-privilege-mismatch"),
     "head": (f"GRANT SELECT ON {{schema}}.{HEAD} TO {OTHER}", "head-view-privilege-mismatch"),
     "PUBLIC": ("GRANT SELECT ON {schema}.notes TO PUBLIC", "privilege-mismatch"),
-    # A listed role may hold the grant option; what it grants to another role is that role's grant.
     "granted onwards": (f"SET ROLE {SUPER}; GRANT SELECT ON {{schema}}.notes TO {OTHER}; RESET ROLE", "privilege-mismatch"),
 }
 
@@ -303,7 +290,6 @@ def test_any_other_grant_is_still_refused_as_drift(installed):
 
 
 def test_a_later_platform_grant_or_revoke_for_a_listed_role_is_not_drift(installed):
-    """Not protected, and documented as such: the platform decides what a listed role holds."""
     installed.named(f"GRANT INSERT, UPDATE, DELETE ON {{schema}}.notes TO {READER_A}")
     installed.named(f"GRANT UPDATE (id) ON {{schema}}.notes TO {READER_B}")
     installed.named(f"REVOKE ALL ON {{schema}}.{HEAD} FROM {SUPER}")
@@ -340,7 +326,6 @@ def _change(**lists):
 
 
 def test_the_list_of_an_installation_changes_only_explicitly(installed):
-    """The platform starts granting to one more role after the install, then stops."""
     new = sorted([*ROLES, OTHER])
     result = installed.compile(installed.bundle(new))
     assert result["status"] == "blocked" and result["diagnostics"][0]["path"] == "/next/configuration"
@@ -352,7 +337,7 @@ def test_the_list_of_an_installation_changes_only_explicitly(installed):
     assert installed.inspect()["generation"] == 2
 
     removal = installed.plan(installed.bundle(ROLES), _change(toleratedGrantees=([], [OTHER])))
-    assert isinstance(installed.apply(removal), str)  # refused while the role still holds the grants
+    assert isinstance(installed.apply(removal), str)
     installed.named(f"REVOKE ALL ON ALL TABLES IN SCHEMA {{schema}} FROM {OTHER}")
     installed.advance(removal)
     assert installed.inspect()["generation"] == 3

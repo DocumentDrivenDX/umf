@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Isolated replay of the frozen PostgreSQL RRF Python predecessor packet."""
-
 from __future__ import annotations
 
 import json
@@ -21,8 +19,6 @@ PACKET = (
     "r8-postgres-search-rrf-20261027/predecessor.json"
 )
 
-# This adapter intentionally excludes Python-only row/key hooks and all native
-# single-leg score handling. The latter cases remain on their predecessor path.
 RUST_ADMITTED_CASES = {
     "rrf-overlap-rank-accumulation-and-topk",
     "rrf-complete-key-tie-order",
@@ -194,7 +190,6 @@ def test_frozen_predecessor_outcomes(case: dict[str, Any]) -> None:
         return
 
     result = finish_rrf_rust(variant, legs)
-    # Scores are compared as float.hex as well as the frozen numeric values.
     expected = case["result"]
     actual = _simplify(result)
     assert actual == expected

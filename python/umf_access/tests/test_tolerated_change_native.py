@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Changing the tolerated-function list of an existing installation on native PostgreSQL 18 (CONTRACT-081, #231).
-
-Fabricated names; the same Unix-socket-only cluster as `test_tolerated_functions_native.py`.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -49,8 +45,6 @@ def _change(add=(), remove=()):
 
 
 class Installation:
-    """One installation with its lineage, as a deployment host would keep it."""
-
     def __init__(self, db, world):
         self.db, self.cfg, self.text = db, world["configuration"], world["source"]["utf8"]
         self.plans, self.head, self.reference = [], None, None
@@ -62,7 +56,6 @@ class Installation:
         return result["bundle"]
 
     def _revised(self):
-        """The next source revision: one more optional column."""
         document = json.loads(self.text)
         module = document["modules"][0]
         ref = {"module": module["id"], "element": "note"}
@@ -85,7 +78,6 @@ class Installation:
         return result["plan"]
 
     def run(self, call):
-        """One caller-owned transaction as the install owner; a refusal is returned as its code."""
         try:
             with self.db.transaction():
                 self.db.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(self.cfg["ownerRole"])))
@@ -125,14 +117,12 @@ def installed(world, cli_database):  # noqa: F811
 
 @pytest.fixture()
 def blocked(installed):
-    """The platform adds one more function of the tolerated kind after the install."""
     installed.db.execute(CREATE_HELPER)
     installed.db.execute(OWN_HELPER)
     return installed
 
 
 def test_a_new_platform_function_blocks_every_ordinary_path(blocked):
-    """The reported state. An ordinary upgrade still cannot change the list, whatever it carries."""
     upgrade = blocked.plan(blocked.bundle(LAKEBASE, revised=True))
     assert blocked.apply(upgrade) == "external-authority-present"
     assert blocked.inspect() == "external-authority-present"
@@ -160,12 +150,10 @@ def test_an_approved_addition_unblocks_the_installation_and_is_recorded(blocked)
                                                   "WHERE position=2").format(sql.Identifier(blocked.cfg["schema"]))).fetchone()[0]
     assert recorded == _change(add=[HELPER])
 
-    # The old list and the old installation reference no longer match; the new ones do.
     assert blocked.inspect(before) == "installed-generation-mismatch"
     assert blocked.run(lambda: read_table_head(blocked.db, before, old_reference)) == "installed-generation-mismatch"
     assert blocked.run(lambda: read_table_head(blocked.db, after, blocked.reference))["generation"] == 2
 
-    # The upgrade that was refused now applies, and the change replays without effects.
     blocked.advance(blocked.plan(blocked.bundle(LONGER, revised=True)))
     assert blocked.apply(change, head=_entry(blocked, 1))["status"] == "already-applied"
 
@@ -174,11 +162,11 @@ def test_the_change_needs_its_exact_approval_and_head(blocked):
     change = blocked.plan(blocked.bundle(LONGER), _change(add=[HELPER]))
     assert blocked.apply(change, approved=blocked.plans[0]["digest"]) == "approval-required"
     assert blocked.apply(change, head="0" * 64) == "ledger-head-mismatch"
-    assert blocked.inspect() == "external-authority-present"  # nothing was recorded
+    assert blocked.inspect() == "external-authority-present"
 
 
 @pytest.mark.parametrize("statements", [
-    [],  # does not exist
+    [],
     ["CREATE FUNCTION public.lb_new_platform_helper() RETURNS integer LANGUAGE sql SECURITY DEFINER AS $$SELECT 1$$", OWN_HELPER],
     [CREATE_HELPER, "ALTER FUNCTION public.lb_new_platform_helper() OWNER TO {ownerRole}"],
     [CREATE_HELPER, OWN_HELPER, "GRANT EXECUTE ON FUNCTION public.lb_new_platform_helper() TO {personRole}"],
@@ -203,7 +191,6 @@ def test_only_the_named_function_is_accepted(blocked):
 
 
 def test_the_change_does_not_excuse_other_drift(blocked):
-    """The installed generation is still verified completely before the list changes."""
     change = blocked.plan(blocked.bundle(LONGER), _change(add=[HELPER]))
     blocked.db.execute(sql.SQL("ALTER TABLE {}.notes ADD COLUMN drifted text").format(
         sql.Identifier(blocked.cfg["schema"])))
@@ -213,12 +200,11 @@ def test_the_change_does_not_excuse_other_drift(blocked):
 def test_a_removed_name_is_enforced_from_the_change_onwards(blocked):
     blocked.advance(blocked.plan(blocked.bundle(LONGER), _change(add=[HELPER])))
     removal = blocked.plan(blocked.bundle(LAKEBASE), _change(remove=[HELPER]))
-    assert blocked.apply(removal) == "external-authority-present"  # still executable by every role
+    assert blocked.apply(removal) == "external-authority-present"
     blocked.db.execute(DROP_HELPER)
     blocked.advance(removal)
     assert blocked.inspect()["generation"] == 3
 
-    # The function returns: the next check refuses it, and replaying the old addition does not bring it back.
     blocked.db.execute(CREATE_HELPER)
     blocked.db.execute(OWN_HELPER)
     assert blocked.inspect() == "external-authority-present"
@@ -259,7 +245,6 @@ def test_the_prepared_runtime_applies_the_same_change(blocked):
 
 
 def test_the_change_is_refused_after_a_durable_approval(installed):
-    """An installation whose head records a durable host approval needs a successor that does too (CONTRACT-081)."""
     db = installed.db
     plan = installed.plan(installed.bundle(LAKEBASE, revised=True), {
         "version": "umf.table-migration-options/0.3", "backfills": [], "concurrentIndexes": [],
@@ -284,7 +269,7 @@ def test_the_change_is_refused_after_a_durable_approval(installed):
     change = installed.plan(installed.bundle(LONGER, revised=True), _change(add=[HELPER]))
     assert installed.apply(change) == "catalog-mismatch"
     db.execute(DROP_HELPER)
-    assert installed.inspect()["generation"] == 2  # nothing was recorded
+    assert installed.inspect()["generation"] == 2
 
 
 def test_the_public_cli_changes_the_list(world, blocked, cli_database, tmp_path):  # noqa: F811

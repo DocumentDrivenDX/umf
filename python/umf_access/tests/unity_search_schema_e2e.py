@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Load real generated full-shape models and exercise installed SDK codecs.
-
-Run after the public schema generator, with its output directory as argument.
-This is schema/instance/codec evidence, not managed cloud acceptance.
-"""
 from __future__ import annotations
 
 import hashlib

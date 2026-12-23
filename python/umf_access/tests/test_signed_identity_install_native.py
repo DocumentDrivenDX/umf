@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installing the proposed `umf.signed-identity/0.1` profile on PostgreSQL 18 (CONTRACT-087, SD-034 slice 2).
-
-A new installation on the profile: people nobody prepared reach only their own rows, every rule
-verifies the signed identity, batch rules need a batch identity, and the lifecycle checks refuse a
-changed function or an exposed key. Fabricated people and keys, on the Unix-socket-only cluster of
-`test_tolerated_functions_native.py`.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -67,7 +60,6 @@ class Shared(Installation):
 
 @pytest.fixture(scope="module")
 def host_login(admin, world):  # noqa: F811
-    """The host's login: SET-only membership in the person and batch roles, as CONTRACT-087 requires."""
     cfg = world["configuration"]
     admin.execute("CREATE ROLE sid_host LOGIN")
     admin.execute(sql.SQL("GRANT {}, {} TO sid_host WITH SET TRUE, INHERIT FALSE").format(
@@ -99,7 +91,6 @@ def host(installed, cli_database):  # noqa: F811
 
 @contextlib.contextmanager
 def acting(db, cfg, role, statement=None, *, key=KEY, value=None):
-    """One transaction as `role`, with `statement` signed for it (or `value` stated as given)."""
     with db.transaction():
         db.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(cfg[role])))
         if statement is not None:
@@ -227,7 +218,6 @@ def test_a_key_is_not_written_while_the_session_could_log_it(installed, settings
 
 
 def _login(admin, cfg, roles, name=None):  # noqa: F811
-    """A fresh login with SET-only membership in `roles` (configuration keys)."""
     name = name or "sid_login_" + uuid.uuid4().hex[:8]
     admin.execute(sql.SQL("CREATE ROLE {} LOGIN").format(sql.Identifier(name)))
     for role in roles:
