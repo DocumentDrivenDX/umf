@@ -393,7 +393,7 @@ jobs:
     needs: [verify, github-release]
     if: github.repository == 'DocumentDrivenDX/umf' && needs.github-release.result == 'success'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     permissions:
       actions: write
     env:
