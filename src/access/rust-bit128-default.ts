@@ -11,7 +11,6 @@ import type {CoreLiteral} from '../model/schema-literals';
 
 export {BIT128_PROFILE};
 
-/** Structural surface implemented by both Node createBit128Engine and WASM initializeBit128Wasm. */
 export interface Bit128RustEngine {
  inspectBit128Binding(binding:Document,logical:Document):unknown;
  encodeBit128CarrierValue(binding:Document,logical:Document,identity:{module:string;element:string},literal:CoreLiteral):unknown;
@@ -53,10 +52,6 @@ function rustCall<T>(operation: () => T,isBit128EngineError:Bit128EngineErrorGua
  }
 }
 
-/**
- * Bind the Rust codec to the public TypeScript value signatures. The Rust engine owns validation, identity, ordering, carrier and projection semantics;
- * this boundary preserves the existing public TypeScript result types and UMF errors.
- */
 export function bindBit128Rust(engine: Bit128RustEngine,isBit128EngineError:Bit128EngineErrorGuard=()=>false) {
  const call = <T>(operation: () => T) => rustCall(operation,isBit128EngineError);
  return Object.freeze({
