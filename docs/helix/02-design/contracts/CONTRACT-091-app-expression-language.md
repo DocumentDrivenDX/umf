@@ -1,13 +1,13 @@
 ---
 ddx:
-  id: CONTRACT-088
+  id: CONTRACT-091
   type: contract
   activity: design
   status: draft
   authoring:
     home: repo
   links:
-    - id: SD-035
+    - id: SD-038
       kind: informed_by
     - id: ADR-009
       kind: informed_by
@@ -15,25 +15,25 @@ ddx:
       kind: references
     - id: CONTRACT-081
       kind: references
-    - id: CONTRACT-089
+    - id: CONTRACT-092
       kind: references
-    - id: CONTRACT-090
+    - id: CONTRACT-093
       kind: references
 ---
 
-# CONTRACT-088: App expression language `umf.app.expr`
+# CONTRACT-091: App expression language `umf.app.expr`
 
 **Profile:** `umf.app.expr/1`. **Status:** proposed. Nothing in UMF implements it.
 Today its only definition is the studio's JavaScript evaluator (`expr.mjs`). This
 contract writes that behaviour down so that UMF's one Rust core can be built from it,
 used through each language's interface (Python, TypeScript over WebAssembly, and Go
 once it exists), and checked through every interface with the shared corpus in
-[CONTRACT-090](CONTRACT-090-app-conformance-corpus.md). This contract is the authority,
+[CONTRACT-093](CONTRACT-093-app-conformance-corpus.md). This contract is the authority,
 not the Rust code and not the studio's JavaScript: where two of them disagree on a case
 the contract does not settle, the contract has a bug, and it is fixed here first.
 Where the JavaScript is nondeterministic or looks wrong, this contract does not choose.
 It marks the case **[open]** and lists it in section "Open behaviour" with a
-recommendation, for the owner to decide. [SD-035](../solution-designs/SD-035-app-vocabulary-specification.md)
+recommendation, for the owner to decide. [SD-038](../solution-designs/SD-038-app-vocabulary-specification.md)
 explains why.
 
 ## Scope
@@ -41,12 +41,12 @@ explains why.
 This contract covers what an expression means: its encoding, its values, every
 operator, the evaluation order, its errors and its limits. Where expressions are
 evaluated, with which scope and with which data (derived values, access rules,
-preconditions, steps, checks), is in [CONTRACT-089](CONTRACT-089-app-runtime-semantics.md).
+preconditions, steps, checks), is in [CONTRACT-092](CONTRACT-092-app-runtime-semantics.md).
 
 It is not UMF's typed table `Expr` ([CONTRACT-081](CONTRACT-081-table-lifecycle.md),
 "Typed expressions and row rules"). That language has no coercion and keeps SQL null
 logic. This one coerces, and has its own null rules. A lowering from this language to
-that one is allowed only where both give the same answer for every input. CONTRACT-089
+that one is allowed only where both give the same answer for every input. CONTRACT-092
 section "Lowering" says where that holds.
 
 ## Encoding
@@ -125,7 +125,7 @@ validation gets the behaviour in the "Too few arguments" column.
 
 | Operator | Arity | Meaning |
 | --- | --- | --- |
-| `var` | 1–2 | Evaluates argument 0 to a path. Splits `text(path)` on `.` and walks the scope: each step reads a member of a row or scope object, or an index of a list. A missing member, or a step from null, gives missing. With argument 1, a missing result gives argument 1's value. Roots are listed in CONTRACT-089 section "Scopes" **[open: O-6]** |
+| `var` | 1–2 | Evaluates argument 0 to a path. Splits `text(path)` on `.` and walks the scope: each step reads a member of a row or scope object, or an index of a list. A missing member, or a step from null, gives missing. With argument 1, a missing result gives argument 1's value. Roots are listed in CONTRACT-092 section "Scopes" **[open: O-6]** |
 | `rows` | 1–2 | The rows of the record named by argument 0 (record id or name), from the scope's data. With argument 1, keeps the rows for which argument 1 is truthy, evaluated with that row as the item scope. No data scope: `EXPR_SCOPE` |
 | `related` | 1–2 | The rows related to the scope's `row` through the relationship named by argument 0 (relationship id, or name from either end). The many-to-one direction gives the zero or one target rows whose key equals the row's foreign key; the one-to-many direction gives the source rows whose foreign key equals the row's key. Keys compare as text. No `row`, or no such relationship: an empty list. Filter as `rows`. No data scope: `EXPR_SCOPE` |
 
@@ -216,7 +216,7 @@ dates. No host time zone or locale takes part, except where marked.
 - **Determinism.** Given the same tree, scope, data, clock and data order, two
   conforming evaluators MUST give the same value, except for cases marked
   **[open: O-13]** and **[open: O-15]**, which read the host. The data order of
-  `rows` and `related` is set in CONTRACT-089 **[open: O-16]**.
+  `rows` and `related` is set in CONTRACT-092 **[open: O-16]**.
 
 ## Errors
 
@@ -232,7 +232,7 @@ dates. No host time zone or locale takes part, except where marked.
 
 Validation reports a diagnostic with a JSON pointer into the tree. Evaluation stops at
 the first error. What a caller does with an error (null, false, a refusal) depends on
-where the expression is, and is in CONTRACT-089.
+where the expression is, and is in CONTRACT-092.
 
 ## Limits
 
@@ -254,7 +254,7 @@ raise them silently.
 
 Each item is a place where the JavaScript is nondeterministic, surprising, or
 inconsistent with the rest of the language. Each recommendation is a proposal for the
-owner; SD-035 section 7 says how decisions apply to versions. Nothing is decided.
+owner; SD-038 section 7 says how decisions apply to versions. Nothing is decided.
 
 | Id | Behaviour today | Recommendation |
 | --- | --- | --- |
@@ -263,7 +263,7 @@ owner; SD-035 section 7 says how decisions apply to versions. Nothing is decided
 | O-3 | `num` accepts `0x10`, `1e3`, `Infinity` and padded text | Keep `num` as is in `/1`; `norm` and `num` disagree on `"1e3"`, so write the case down |
 | O-4 | `text` of a row is `[object Object]` | Refuse with `EXPR_INVALID` at evaluation in `/2`; keep in `/1` |
 | O-5 | Lists and rows are never `==` | Keep in `/1` |
-| O-6 | `var` reads any member of the scope, including `$now`, `$rows`, `$related` and JavaScript object members such as `constructor`. The studio's own test reads `$now` | Allow exactly the named roots of CONTRACT-089, and `$now` as a read-only alias of `now`. Refuse every other `$` root and every path step naming a member that is not data |
+| O-6 | `var` reads any member of the scope, including `$now`, `$rows`, `$related` and JavaScript object members such as `constructor`. The studio's own test reads `$now` | Allow exactly the named roots of CONTRACT-092, and `$now` as a read-only alias of `now`. Refuse every other `$` root and every path step naming a member that is not data |
 | O-7 | Number text compares as text when both sides are text: `"10" > "9"` is false; null compares as 0 | Keep in `/1`; add a validation warning when a comparison mixes a numeric field with text |
 | O-8 | `in` on text converts null to `"null"` | Make `null in text` false |
 | O-9 | `round` rounds halves up, so negative halves move toward zero; the `EPSILON` nudge changes some results | Keep exactly, since stored values depend on it |
@@ -273,5 +273,5 @@ owner; SD-035 section 7 says how decisions apply to versions. Nothing is decided
 | O-13 | `now` and `today` read the host clock when the scope has none | Every caller supplies a clock; no clock is `EXPR_SCOPE` |
 | O-14 | `add-days` and `start-of-week` on an invalid date give `NaN-NaN-NaN` | Give null |
 | O-15 | `parse-date` falls back to the host's date parser and time zone | Remove the fallback (null), or fix it to a named grammar; the corpus records what the JavaScript gives today |
-| O-16 | Row order differs between the studio's two stores: insertion order in memory, primary key order under the database's collation in PostgreSQL | Define order as ascending primary key by exact typed comparison (text by code point), in CONTRACT-089 |
+| O-16 | Row order differs between the studio's two stores: insertion order in memory, primary key order under the database's collation in PostgreSQL | Define order as ascending primary key by exact typed comparison (text by code point), in CONTRACT-092 |
 | O-17 | No limits | Adopt the table above |

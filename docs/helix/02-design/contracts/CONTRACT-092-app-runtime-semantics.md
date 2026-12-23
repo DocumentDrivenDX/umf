@@ -1,13 +1,13 @@
 ---
 ddx:
-  id: CONTRACT-089
+  id: CONTRACT-092
   type: contract
   activity: design
   status: draft
   authoring:
     home: repo
   links:
-    - id: SD-035
+    - id: SD-038
       kind: informed_by
     - id: ADR-009
       kind: informed_by
@@ -15,9 +15,9 @@ ddx:
       kind: references
     - id: CONTRACT-087
       kind: references
-    - id: CONTRACT-088
+    - id: CONTRACT-091
       kind: references
-    - id: CONTRACT-090
+    - id: CONTRACT-093
       kind: references
     - id: CONTRACT-900
       kind: references
@@ -31,7 +31,7 @@ ddx:
       kind: references
 ---
 
-# CONTRACT-089: App runtime semantics for `umf.app`
+# CONTRACT-092: App runtime semantics for `umf.app`
 
 **Package:** `umf.app` 0.1.0, as the studio registers it today, with the action
 handler profile `{id: "umf.app", version: "0.1.0"}` (handler `steps:<action id>`).
@@ -42,8 +42,8 @@ what each derived value is, what an action does, what a check proves. It is writ
 from the studio's JavaScript (`model.mjs`, `engine.mjs`, `steps.mjs`, `checks.mjs`,
 `notify.mjs`, the semantic validator `semantics.mjs`) and its package text. Where that
 code is ambiguous or looks wrong, the item is marked **[open: R-n]** and listed in
-section "Open behaviour". Expressions are [CONTRACT-088](CONTRACT-088-app-expression-language.md).
-The corpus that proves an implementation is [CONTRACT-090](CONTRACT-090-app-conformance-corpus.md).
+section "Open behaviour". Expressions are [CONTRACT-091](CONTRACT-091-app-expression-language.md).
+The corpus that proves an implementation is [CONTRACT-093](CONTRACT-093-app-conformance-corpus.md).
 This contract, not the studio's JavaScript and not UMF's Rust core or its language
 interfaces, is the authority. A disagreement among them that it does not settle is a bug
 in this contract.
@@ -66,7 +66,7 @@ undo, and the studio's authoring operations.
 
 ## The model
 
-- **Rows.** A row is a mapping from each field's `name` to a value, as CONTRACT-088
+- **Rows.** A row is a mapping from each field's `name` to a value, as CONTRACT-091
   values. Field names are unique within a record.
 - **Key.** A record's key field is the first field of its primary key, or of its first
   key when none is primary, or its first member when it has no key. Only that one field
@@ -98,8 +98,8 @@ data. An interpreted action is one call. The host reads the rows in its transact
 passes them in, and gets back the outcome, the keyed writes in order, and the messages;
 it then applies the writes in the same transaction. The core applies its own writes to
 its copy of the rows, so later steps see earlier ones without calling back. This shape
-is what lets one Rust core be exposed unchanged to every language interface, including
-through a C ABI or WebAssembly.
+is what lets one Rust core be exposed unchanged to every language interface: the
+Python package, the WebAssembly that TypeScript uses, and the C ABI that Go uses.
 
 **Row order.** Rows of a record are in ascending key order, comparing typed values
 exactly and text by code point. The JavaScript uses insertion order in memory and the
@@ -113,7 +113,7 @@ An expression reads named roots. Each context gives some of them.
 | --- | --- |
 | `user` | `{id, name, email, roles, key, row}` merged with the identity's `attributes`, which may replace any member except `row` **[open: R-4]**. `row` is the identity record's row whose key is `key`, or null. Null when there is no identity |
 | `app` | `{name}` |
-| `row`, `item`, `outer` | The current row; see CONTRACT-088 "Item scope" |
+| `row`, `item`, `outer` | The current row; see CONTRACT-091 "Item scope" |
 | `params`, `param` | The action's parameters: an entity parameter as its row, a value parameter as given |
 | `created` | In action steps: `created.<step id>` is the first row that step created |
 | `record`, `selection`, `input` | Accepted by validation for screens. Not given by any runtime context here **[open: R-5]** |
@@ -284,13 +284,13 @@ on samples, `umf.connect` handlers answer with their declared samples.
 ## Validation
 
 The semantic validator runs after the package's JSON Schema, with the whole document.
-Its diagnostic codes are part of the profile, and CONTRACT-090 has cases for each:
+Its diagnostic codes are part of the profile, and CONTRACT-093 has cases for each:
 `APP_ROLE_DUPLICATE`, `APP_ROLE_UNKNOWN`, `APP_ROLE_GROUP`, `APP_ROLE_NO_GROUPS`
 (warning), `APP_REF`, `APP_DERIVED_DUPLICATE`, `APP_DERIVED_SHADOWS`, `APP_FK_OWNER`,
 `APP_FK_MISSING`, `APP_SAMPLE_FIELD`, `APP_SAMPLE_REQUIRED`, `APP_SAMPLE_KEY`,
 `APP_SAMPLE_VALUE`, `APP_SAMPLE_RANGE`, `APP_SOURCE_*`, `APP_STEPS_*`, `APP_STEP_*`,
 `APP_DATA_STEP_ID`, `APP_CHECK_*`, `APP_CHANNEL_*`, `APP_NOTIFY_*`, `APP_SCHEDULE_*`,
-`APP_BACKLOG_*`, and the expression codes of CONTRACT-088. A step's write must be
+`APP_BACKLOG_*`, and the expression codes of CONTRACT-091. A step's write must be
 covered by a write frame of its action whose `maxEntities` is at least 256 for a step
 that may touch many rows (`APP_STEPS_FRAME`).
 
@@ -299,7 +299,7 @@ among derived values, or derived values read before they are computed **[open: R
 
 ## Other vocabularies
 
-These parts of `umf.ux` and `umf.connect` evaluate CONTRACT-088 expressions with this
+These parts of `umf.ux` and `umf.connect` evaluate CONTRACT-091 expressions with this
 contract's scopes. They confer no authority: a host MUST authorize every action run as
 in "Acting", whatever a screen showed.
 
@@ -332,7 +332,7 @@ for every input; otherwise the construct is interpreted or refused, never approx
 | Access `when` through a relationship, such as `some(related(r), row.g == user.key)` | `via` or `related` with `owner` | Path of 1 to 4 relationship steps with native foreign keys, no cycle | Interpreted |
 | Access `when` comparing a field with a literal or a role-dependent value | A row rule kind UMF does not have today | — | Interpreted, or refused under the strict mode below |
 | Derived values | None; never stored | — | Interpreted on read |
-| Precondition | A `tx/2` `assert` with a `where` (CONTRACT-912), or a guarded single-row command (the studio's own lowering already does `==`, `!=`, `in`, `+`, `not`, `present` and `count(related)`) | Operators and types whose SQL meaning equals CONTRACT-088's for every input | Interpreted in the transaction, before any write |
+| Precondition | A `tx/2` `assert` with a `where` (CONTRACT-912), or a guarded single-row command (the studio's own lowering already does `==`, `!=`, `in`, `+`, `not`, `present` and `count(related)`) | Operators and types whose SQL meaning equals CONTRACT-091's for every input | Interpreted in the transaction, before any write |
 | `graph-write` recipe effects | `tx/2` exact-key effects; `create` as `insert/1` | Always, given tx/2 | — |
 | Step `update`/`delete` with `where` | `sets/1` `set`/`delete` with `limit: 256` and `on_limit: reject`; `TOO_MANY_ROWS` maps from `limit_exceeded` | `where` lowers, has an index-usable term, and every value is a constant or an input | Interpreted: the evaluator selects the rows and computes values; the host applies keyed writes in the same transaction |
 | Step `create` with `from` | `insert/1` rows computed by the evaluator | Always interpreted for the values | — |

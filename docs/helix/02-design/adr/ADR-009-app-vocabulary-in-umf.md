@@ -9,20 +9,20 @@ ddx:
   links:
     - id: ADR-006
       kind: informed_by
-    - id: SD-035
+    - id: SD-038
       kind: informed_by
-    - id: CONTRACT-088
+    - id: CONTRACT-091
       kind: informed_by
-    - id: CONTRACT-089
+    - id: CONTRACT-092
       kind: informed_by
-    - id: CONTRACT-090
+    - id: CONTRACT-093
       kind: informed_by
 ---
 
 # ADR-009: UMF specifies and implements the app vocabulary
 
 **Status:** proposed, for the owner's review. Nothing is implemented. The design is
-[SD-035](../solution-designs/SD-035-app-vocabulary-specification.md); its section 9
+[SD-038](../solution-designs/SD-038-app-vocabulary-specification.md); its section 9
 holds the open questions.
 
 ## Problem
@@ -36,19 +36,20 @@ implementations agree, because there is nothing written to agree with.
 ## Decision
 
 1. UMF takes ownership of the `umf.app` package and writes its meaning as contracts:
-   [CONTRACT-088](../contracts/CONTRACT-088-app-expression-language.md) for
-   expressions, [CONTRACT-089](../contracts/CONTRACT-089-app-runtime-semantics.md) for
+   [CONTRACT-091](../contracts/CONTRACT-091-app-expression-language.md) for
+   expressions, [CONTRACT-092](../contracts/CONTRACT-092-app-runtime-semantics.md) for
    what an app means when it runs, including which parts lower to UMF tables and
-   actions, and [CONTRACT-090](../contracts/CONTRACT-090-app-conformance-corpus.md) for
+   actions, and [CONTRACT-093](../contracts/CONTRACT-093-app-conformance-corpus.md) for
    the corpus that proves an implementation. Where the JavaScript is unclear or looks
    wrong, the contracts list the item as open instead of choosing.
 2. The contracts are the authority. Neither the studio's JavaScript nor UMF's code is.
 3. UMF implements the vocabulary once, in its Rust core, following ADR-006. Each
    language uses it through its own thin interface: Python (native binaries),
-   TypeScript (WebAssembly, for Bun, Node and browsers), and Go, which is required and
-   not yet built. No language layer reimplements it, and no interface calls another.
+   TypeScript (WebAssembly, for Bun, Node and browsers), and Go (cgo over a C ABI to
+   the native core, linked as a static library, JSON in and out; decided by the owner,
+   not yet built). No language layer reimplements it, and no interface calls another.
 4. Every core operation takes data and returns data, with no callbacks into the host,
-   so that any interface, through a C ABI or WebAssembly, can carry it unchanged.
+   so that the C ABI (for Go) and WebAssembly (for TypeScript) carry it unchanged.
 5. One corpus runs on the core and through every interface.
 
 ## Why
@@ -66,7 +67,7 @@ implementations agree, because there is nothing written to agree with.
 **Good.** A Python host can compute an app's meaning with a wheel it already locks. The
 browser preview and the server run the same code. Differences become fixtures.
 
-**Costs.** About 11.5 to 12.5 weeks of UMF work after the owner's answers (SD-035
+**Costs.** About 11.5 to 12.5 weeks of UMF work after the owner's answers (SD-038
 section 10). Serving apps to many people also needs a `tx/2` executor whose decisions
 are in the core, and, for most of the studio's access rules, a row rule kind that UMF
 does not have. Until the Go interface exists, Go consumers cannot use the evaluator.

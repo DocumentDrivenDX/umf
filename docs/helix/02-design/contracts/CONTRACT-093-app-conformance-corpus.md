@@ -1,32 +1,33 @@
 ---
 ddx:
-  id: CONTRACT-090
+  id: CONTRACT-093
   type: contract
   activity: design
   status: draft
   authoring:
     home: repo
   links:
-    - id: SD-035
+    - id: SD-038
       kind: informed_by
-    - id: CONTRACT-088
+    - id: CONTRACT-091
       kind: references
-    - id: CONTRACT-089
+    - id: CONTRACT-092
       kind: references
     - id: CONTRACT-911
       kind: references
 ---
 
-# CONTRACT-090: App vocabulary conformance corpus
+# CONTRACT-093: App vocabulary conformance corpus
 
 **Profile:** `umf.app.conformance/1`. **Status:** proposed. No fixture, schema or
 runner exists yet; this contract says what they will be.
 
-The corpus is how an implementation of [CONTRACT-088](CONTRACT-088-app-expression-language.md)
-and [CONTRACT-089](CONTRACT-089-app-runtime-semantics.md) shows it conforms. UMF has
+The corpus is how an implementation of [CONTRACT-091](CONTRACT-091-app-expression-language.md)
+and [CONTRACT-092](CONTRACT-092-app-runtime-semantics.md) shows it conforms. UMF has
 one implementation, the Rust core, and one thin interface per language: Python (a
 package with native Rust binaries), TypeScript (a package with WebAssembly binaries,
-for Bun, Node and browsers), and Go, which is required but does not exist yet. The
+for Bun, Node and browsers), and Go (cgo over a C ABI to the native core), which is
+decided but not built yet. The
 same files run against the core and through every interface, to show that each
 interface is faithful to the core and the core to the contracts. Each language's
 adapter uses only that language's interface: no adapter calls another language. While
@@ -50,7 +51,7 @@ waits on a contract change.
 ```json
 {
   "id": "round-negative-half",
-  "contract": "CONTRACT-088#arithmetic",
+  "contract": "CONTRACT-091#arithmetic",
   "expression": {"round": [-2.5]},
   "scope": {"row": {}},
   "clock": "2026-11-12T10:00:00Z",
@@ -77,7 +78,7 @@ waits on a contract change.
 ```json
 {
   "id": "step-update-where-bound",
-  "contract": "CONTRACT-089#action-steps",
+  "contract": "CONTRACT-092#action-steps",
   "document": {"$ref": "../apps/steps-small.umf.json"},
   "rows": {"entry": [{"id": "e1", "hours": 2}]},
   "keys": "counter",
@@ -123,7 +124,7 @@ An adapter turns a file into calls on one implementation and compares the result
    code point, lists in order, rows by member set.
 4. For a store, it uses the implementation's in-memory store. A native adapter (Python
    on PostgreSQL) runs the same scenarios on the database through the lowering of
-   CONTRACT-089 and must give the same outcomes and rows. A scenario MAY set
+   CONTRACT-092 and must give the same outcomes and rows. A scenario MAY set
    `"native": false` when it exercises something that is always interpreted.
 5. It reports per case: passed, failed (with both values), or skipped with the open
    item's id. Nothing else may skip a case.
@@ -136,7 +137,7 @@ An adapter turns a file into calls on one implementation and compares the result
 | The Python interface | A `python/tests` adapter over the installed `umf-core` wheel | CI, Linux |
 | The TypeScript interface, in Bun and Node | A TypeScript adapter in `tests/app/` loading the package's WebAssembly entry, not the Node native addon | CI |
 | The TypeScript interface, in a browser | The same cases in Chromium, as the existing browser scripts do | CI |
-| The Go interface, once it exists | A Go adapter reading the same files through the Go interface only | CI, when the interface ships |
+| The Go interface, once it exists | A Go adapter reading the same files through the Go interface only, over cgo | CI on Linux x86_64 when the interface ships; other targets nightly |
 | Python on PostgreSQL | The native adapter of rule 4 | Nightly, with the slow suites |
 | The studio's JavaScript | An adapter in the studio's repository, reporting `reference` values | The studio's CI; informative only, until it is retired |
 
@@ -146,7 +147,7 @@ passes fewer cases than the core has a conversion bug. The value tokens (`$nan`,
 the adapter rules name no language feature, so a Go adapter needs nothing new.
 
 **Differential runs.** Beyond the fixed cases, a generator produces random expression
-trees within the CONTRACT-088 limits and random scopes, and runs them through every
+trees within the CONTRACT-091 limits and random scopes, and runs them through every
 interface and, while it exists, the studio's JavaScript. A difference between
 interfaces is an interface bug. A difference between UMF and the studio's JavaScript is triaged as a
 bug in one of them, or as a case the contracts do not settle, which becomes a new open

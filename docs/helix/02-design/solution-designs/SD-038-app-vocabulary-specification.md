@@ -1,6 +1,6 @@
 ---
 ddx:
-  id: SD-035
+  id: SD-038
   type: solution-design
   activity: design
   status: draft
@@ -13,11 +13,11 @@ ddx:
       kind: informed_by
     - id: CONTRACT-081
       kind: informed_by
-    - id: CONTRACT-088
+    - id: CONTRACT-091
       kind: informed_by
-    - id: CONTRACT-089
+    - id: CONTRACT-092
       kind: informed_by
-    - id: CONTRACT-090
+    - id: CONTRACT-093
       kind: informed_by
     - id: CONTRACT-911
       kind: informed_by
@@ -27,14 +27,14 @@ ddx:
       kind: informed_by
 ---
 
-# SD-035: A specification and corpus for the app vocabulary
+# SD-038: A specification and corpus for the app vocabulary
 
 **Status:** proposed, for the owner's review. Design only: no code, schema or fixture
 is added. The decision is [ADR-009](../adr/ADR-009-app-vocabulary-in-umf.md). The
-exact rules are [CONTRACT-088](../contracts/CONTRACT-088-app-expression-language.md)
-(expressions), [CONTRACT-089](../contracts/CONTRACT-089-app-runtime-semantics.md)
+exact rules are [CONTRACT-091](../contracts/CONTRACT-091-app-expression-language.md)
+(expressions), [CONTRACT-092](../contracts/CONTRACT-092-app-runtime-semantics.md)
 (what an app means when it runs) and
-[CONTRACT-090](../contracts/CONTRACT-090-app-conformance-corpus.md) (the corpus).
+[CONTRACT-093](../contracts/CONTRACT-093-app-conformance-corpus.md) (the corpus).
 Section 9 holds the questions for the owner.
 
 ## The rule this design follows
@@ -42,9 +42,11 @@ Section 9 holds the questions for the owner.
 UMF has one implementation core, in Rust. Each language uses UMF through that
 language's own interface, a thin package over the core: Python through a package with
 native Rust binaries, TypeScript (Bun, Node, browsers) through a package with
-WebAssembly binaries, and Go through an interface that is required but does not exist
-yet. Consumers do not mix interfaces: Python never calls TypeScript, TypeScript never
-calls Python. No language layer reimplements logic. The specification is the authority
+WebAssembly binaries, and Go through cgo over a C ABI to the native core, linked as a
+static library, with JSON in and JSON out. The Go interface is decided by the owner and
+not yet built. WebAssembly is for the TypeScript interface only. Consumers do not mix
+interfaces: no language calls through another language's interface. No language layer
+reimplements logic. The specification is the authority
 over the core, and the conformance corpus runs through every interface to show each is
 faithful to the core and the core to the specification. Section 4a lists where this
 design, or what it builds on, does not yet meet the rule, with a plan for each.
@@ -118,7 +120,7 @@ at `460c8dbf`.
 
 1. **UMF owns `umf.app`.** Its package moves to `spec/extensions/app/` with its schema,
    and its meaning is the three contracts. `umf.ux` and `umf.connect` stay with the
-   studio; CONTRACT-089 specifies only the parts of them that evaluate expressions or
+   studio; CONTRACT-092 specifies only the parts of them that evaluate expressions or
    change rows (question Q-1).
 2. **The specification is the authority.** Not the studio's JavaScript and not UMF's
    Rust. Where the JavaScript is ambiguous, nondeterministic or looks wrong, the
@@ -130,16 +132,18 @@ at `460c8dbf`.
    data steps, checks, an in-memory store, the `umf.app` semantic validator, and the
    lowering classifier. It is exposed through the Python interface (the `umf-core`
    wheel, which hosts already lock) and the TypeScript interface (WebAssembly, which the
-   studio's browser code uses for previews and authoring), and later the Go interface.
+   studio's browser code uses for previews and authoring), and later the Go interface
+   (cgo over the C ABI).
    No language layer has its own evaluator (question Q-3).
 4. **An interface any language can wrap.** Every operation is a pure function from data
-   to data (CONTRACT-089, "Interface shape"): document, rows, identity, clock and fresh
+   to data (CONTRACT-092, "Interface shape"): document, rows, identity, clock and fresh
    keys in; values, outcome, keyed writes and messages out. No callbacks into the host,
    no host clock, no randomness, no handles that are not data. Values cross as canonical
-   JSON with tokens for NaN and missing values; errors cross as codes. That is what a C
-   ABI and WebAssembly can both carry without a per-language reimplementation, so the Go
-   interface needs nothing from this design beyond what Python and TypeScript need.
-5. **One corpus, run through every interface.** CONTRACT-090: expression cases, runtime
+   JSON with tokens for NaN and missing values; errors cross as codes. That is what the
+   C ABI that Go uses and the WebAssembly that TypeScript uses can both carry without a
+   per-language reimplementation, so the Go interface needs nothing from this design
+   beyond what Python and TypeScript need.
+5. **One corpus, run through every interface.** CONTRACT-093: expression cases, runtime
    scenarios and validation cases, built first from the studio's tests and example app.
    It runs on the core, through the Python interface, through the TypeScript interface
    in Bun, Node and Chromium, through the Go interface once it exists, and nightly on
@@ -156,14 +160,30 @@ at `460c8dbf`.
 | Deviation | Where | Plan |
 | --- | --- | --- |
 | The studio's JavaScript evaluator is a separate implementation of this vocabulary | The studio | It becomes a reference adapter during stage 1, outside UMF, and is deleted in stage 7 when the studio uses UMF's TypeScript interface |
-| UMF's TypeScript tests run against a Node native addon, not the WebAssembly package | `bindings/core/node`, AGENTS.md test instructions | The app corpus's TypeScript adapter loads the WebAssembly entry. Whether the native addon stays an interface is question Q-11 |
+| UMF's TypeScript tests run against a Node native addon, not the WebAssembly package | `bindings/core/node`, AGENTS.md test instructions | The app corpus's TypeScript adapter loads the WebAssembly entry. Whether the native addon stays an interface is question Q-10 |
 | A hand-written TypeScript action executor serves as the oracle for `fixtures/actions` | `scripts/actions-reference` | Outside this design. Keep it until a Rust `tx` executor passes those fixtures through every interface, then retire it (question Q-3) |
-| The `tx/1` action executor that a Python host would use for lowered effects is written in Python | `python/umf_access/src/umf_access/native_actions.py` | Outside this design. The decisions of a `tx/2` executor (receipts, horizon, set selection, emit ids) belong in the core, with the Python interface doing only the database calls (question Q-12) |
-| The Go interface does not exist | — | Required. This design needs nothing language-specific from it (proposal item 4); the corpus runs through it once it exists (question Q-10) |
+| The `tx/1` action executor that a Python host would use for lowered effects is written in Python | `python/umf_access/src/umf_access/native_actions.py` | Outside this design. The decisions of a `tx/2` executor (receipts, horizon, set selection, emit ids) belong in the core, with the Python interface doing only the database calls (question Q-11) |
+| The Go interface does not exist | — | Decided and required: cgo over a C ABI to the native core. This design needs nothing language-specific from it (proposal item 4); the corpus runs through it once it exists. Section 4b |
+
+## 4b. The Go interface
+
+The owner decided that Go uses cgo over a C ABI to the native Rust core, linked as a
+static library, with JSON in and JSON out. This design adds no Go-specific requirement:
+each operation of section 4 becomes one C function taking a JSON byte buffer and
+returning one, plus a function that frees what the core returned. The Go interface is
+not designed here beyond that.
+
+| Risk | Plan |
+| --- | --- |
+| A static library is needed per platform (Linux x86_64 and aarch64, macOS arm64 at least), built for the C toolchain each Go consumer links with | Build the libraries in the release workflow on the same matrix as the Python wheels, and publish them with checksums |
+| cgo needs a C toolchain at build time, and cross compilation needs one per target | Ship prebuilt libraries per target, so a Go consumer does not need Rust; document the toolchain each target expects |
+| Two Rust static libraries in one Go binary (UMF and weft) can each carry Rust's standard library and clash at link time | Build one combined static library exposing both C ABIs, or prove in CI that two link together |
+| Memory and panics across the C boundary | The core owns every buffer it returns and frees it on request; a panic is caught at the boundary and returned as an error code, never unwound into Go |
+| The CI matrix grows by one language and several targets | Run the Go adapter of CONTRACT-093 on Linux x86_64 on every pull request, and on the other targets nightly |
 
 ## 5. The boundary with UMF actions
 
-The full table is CONTRACT-089 section "Lowering to UMF tables and actions". In short:
+The full table is CONTRACT-092 section "Lowering to UMF tables and actions". In short:
 
 | Lowered (the database enforces it) | Interpreted (the evaluator computes it) |
 | --- | --- |
@@ -176,7 +196,7 @@ The full table is CONTRACT-089 section "Lowering to UMF tables and actions". In 
 Two rules hold the boundary safe:
 
 - **Same answer or no lowering.** A lowering is admitted only when its result equals
-  the contract's for every input. CONTRACT-088's coercions (`"1.0" == 1`, null as 0 in
+  the contract's for every input. CONTRACT-091's coercions (`"1.0" == 1`, null as 0 in
   comparisons) do not hold in SQL, so many comparisons lower only for typed fields of
   one domain, and the classifier must prove that from the document.
 - **Interpreted visibility only narrows.** When an access rule does not lower, the
@@ -185,9 +205,13 @@ Two rules hold the boundary safe:
   with strict mode (question Q-5).
 
 This also says what UMF needs before a host can serve the studio's apps with no
-JavaScript: a `tx/2` executor in `umf_access` that runs inside the host's transaction
-(today absent), and either a row rule kind that compares a field with a value or the
-acceptance that such apps run only in non-strict mode.
+JavaScript: a `tx/2` executor that runs inside the host's transaction (today absent;
+proposed in SD-911, not yet merged), and either a row rule kind that compares a field
+with a value (proposed in SD-035, not yet merged) or the acceptance that such apps run
+only in non-strict mode. A per-person snapshot served by the host, which the studio's
+page reads today, is proposed separately in SD-037 with CONTRACT-090; this design's
+snapshot (CONTRACT-092 "Reading") is what such a snapshot would compute for an app
+document.
 
 ## 6. Alternatives rejected
 
@@ -196,6 +220,7 @@ acceptance that such apps run only in non-strict mode.
 | Port the JavaScript to Python by hand | Two implementations of an unwritten vocabulary that must agree forever, and the browser keeps the JavaScript. Quick to start, and it does not end |
 | Keep the JavaScript and run it in an embedded JavaScript engine on the host | The owner ruled out a JavaScript engine on the backend |
 | A hand-written TypeScript (or Go) implementation beside the Rust core | Against the rule: two implementations again, where the WebAssembly interface already gives TypeScript the core. Kept as question Q-3 in case this reading of the owner's intent is wrong |
+| Go through the WebAssembly build in a Go WebAssembly runtime | Considered and rejected by the owner: WebAssembly is for the TypeScript interface only; Go links the native core |
 | A host-side callback store, as the JavaScript engine has (`all`, `insert`, `update`, `remove`) | A callback from the core into the host is hard to carry through a C ABI and WebAssembly, and would tempt each language to implement store logic. The core takes rows as data and returns writes as data instead |
 | Compile every app to SQL and drop the evaluator | Derived values over related rows, computed step values and checks on samples have no faithful SQL form today, and the browser preview has no database |
 | Specify only what the example app uses | The studio's authoring agent writes new apps with any operator; an unspecified operator is the same problem again |
@@ -208,7 +233,7 @@ acceptance that such apps run only in non-strict mode.
   `umf.app`.
 - **The package id stays `umf.app`.** UMF takes over version 0.1.0 as published by the
   studio, so existing app documents keep validating.
-- **Two behaviours, one implementation.** CONTRACT-088 and CONTRACT-089 describe
+- **Two behaviours, one implementation.** CONTRACT-091 and CONTRACT-092 describe
   `umf.app` 0.1.0 and `umf.app.expr/1`. Decisions on the open items fall into two
   kinds (question Q-2):
   - *No deterministic answer exists today* (host clock, host date parser, object
@@ -237,11 +262,11 @@ acceptance that such apps run only in non-strict mode.
 
 ## 8. The conformance fixtures that would prove it
 
-CONTRACT-090 has the format, the adapter rules and the named cases. The corpus proves
+CONTRACT-093 has the format, the adapter rules and the named cases. The corpus proves
 three different things, and each needs its own cases:
 
 1. **The specification is complete.** Every operator, every coercion rule and every
-   context in CONTRACT-089's scope table has a case. Every open item has a case with
+   context in CONTRACT-092's scope table has a case. Every open item has a case with
    the JavaScript's answer as `reference`, scored once the owner decides it.
 2. **The interfaces are faithful.** The same files pass through the Python interface,
    the TypeScript interface, and the Go interface once it exists, including the value
@@ -266,14 +291,13 @@ contracts each carry their own.
 | Q-2 | How are the open items applied: fix host-dependent ones in 0.1.0 and the rest only in 0.2.0, as section 7 proposes? | Yes. The alternative, making every 0.1.0 quirk permanent, keeps defects; fixing all in place changes stored apps silently |
 | Q-3 | Is the TypeScript interface only the Rust core over WebAssembly, with no hand-written TypeScript evaluator kept in parallel, even as a test oracle? This design assumes so | Yes. UMF's existing hand-written TypeScript action executor (`scripts/actions-reference`) is outside this design: keep it as an oracle until a Rust `tx` executor passes `fixtures/actions` through every interface, then retire it |
 | Q-4 | Numbers: keep binary64 (O-1), or move to exact decimals? | Binary64 in 0.1.0, for parity with stored apps. Decide decimals for 0.2.0, since apps sum money |
-| Q-5 | Strict mode: must a multi-person host refuse an app whose access rules do not all lower (R-16)? And should UMF add a row rule kind comparing a field with a value? | Strict on multi-person hosts, narrowing allowed for previews and single-person hosts. Yes to the rule kind; it is what the studio's apps need most |
+| Q-5 | Strict mode: must a multi-person host refuse an app whose access rules do not all lower (R-16)? And should UMF add a row rule kind comparing a field with a value? | Strict on multi-person hosts, narrowing allowed for previews and single-person hosts. Yes to the rule kind, as SD-035 proposes; it is what the studio's apps need most |
 | Q-6 | Derived values: keep three passes (R-8), or order by dependency and refuse cycles? | Dependency order with cycle refusal, in 0.2.0. Record today's answers for depths 1 to 4 |
 | Q-7 | Row order (R-3, O-16)? | Ascending key, typed, text by code point, in 0.1.0, since there is no single answer today |
-| Q-8 | Limits (O-17, R-18)? | Adopt CONTRACT-088's table, and a per-record row bound in the host profile |
+| Q-8 | Limits (O-17, R-18)? | Adopt CONTRACT-091's table, and a per-record row bound in the host profile |
 | Q-9 | Does the studio's reference adapter live in the studio's repository, so UMF's CI never runs the studio's JavaScript? | Yes |
-| Q-10 | Go is a required interface. How is it built: a C ABI over a static library used through cgo, the WebAssembly build run by a Go WebAssembly runtime, or a service? | Not designed here. This design asks only that every core operation be data in, data out, which all three carry. Decide with the Go host's own analysis; until then the corpus format already suits a Go adapter |
-| Q-11 | Is the Node native addon (`bindings/core/node`) a TypeScript interface alongside the WebAssembly package, or retired in favour of it? | The app corpus uses the WebAssembly entry either way. Retire the addon only after its users are moved; that is outside this design |
-| Q-12 | Do the decisions of the `tx/2` action executor that the lowering needs live in the core, with `umf_access` reduced to database calls? | Yes. Otherwise the Python and TypeScript sides each need their own executor logic, against the rule |
+| Q-10 | Is the Node native addon (`bindings/core/node`) a TypeScript interface alongside the WebAssembly package, or retired in favour of it? | The app corpus uses the WebAssembly entry either way. Retire the addon only after its users are moved; that is outside this design |
+| Q-11 | Do the decisions of the `tx/2` action executor that the lowering needs live in the core, with `umf_access` reduced to database calls? | Yes. Otherwise the Python and TypeScript sides each need their own executor logic, against the rule |
 
 ## 10. The plan
 
@@ -284,7 +308,7 @@ contracts each carry their own.
 | 2 | `umf-app` expressions: parser, validator, evaluator, limits | UMF | The expression corpus on the crate | 2 weeks |
 | 3 | `umf-app` runtime: index, snapshot, access, actions, steps, notify, data steps, checks, memory store | UMF | The runtime corpus on the crate, including the example app's seven checks | 3 weeks |
 | 4 | Interfaces: the `umf-core` wheel and the TypeScript package over WebAssembly, with the same operations and JSON shapes; adapters in `python/tests` and `tests/app`, the browser run | UMF | The same corpus through both interfaces | 1.5 weeks |
-| 4g | The Go interface, when it exists: expose the same operations; a Go adapter for the corpus | UMF | The same corpus through Go | Depends on Q-10; the adapter is about 3 days |
+| 4g | The Go interface: the same operations over the C ABI, through cgo; a Go adapter for the corpus | UMF | The same corpus through Go | The adapter is about 3 days; the C ABI and the static library builds are shared with every other UMF operation and not sized here |
 | 5 | The `umf.app` package in `spec/extensions/app/`, its semantic validator in Rust, registered by UMF | UMF | The validation corpus | 1 week |
 | 6 | The lowering classifier and strict mode; lowering of access, preconditions, set steps and notify | UMF | Runtime scenarios on PostgreSQL match memory | 2 to 3 weeks, after a `tx/2` executor exists in `umf_access` |
 | 7 | The studio uses the TypeScript package; its JavaScript evaluator and reference adapter are deleted | The studio | The studio's tests pass on UMF's evaluator | 2 weeks |
@@ -300,7 +324,8 @@ stage 6 lowers their access rules.
 
 ## 11. Not verified
 
-- How Go will reach the core was not examined; question Q-10 waits on that analysis.
+- The Go interface's C ABI and its builds were not designed or tried; section 4b lists
+  the risks from reading only.
 - No line of UMF code was written or run for this design. The studio's `expr.mjs` was
   evaluated on its own to confirm the behaviours in section 2; the engine, steps and
   checks were read, not run.
