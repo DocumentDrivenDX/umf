@@ -134,7 +134,7 @@ def _verify_tolerated_extensions(connection: Any, configuration: dict[str, Any],
 
 
 def _external_parameters(role_id: Any, configuration: dict[str, Any], principals: tuple[str, ...]) -> tuple[Any, ...]:
-    from .identity_functions import identity_functions  # imports `unified`, which imports this package
+    from .identity_functions import identity_functions
 
     roles = _configured_roles(configuration)
     owners = [*roles, *principals]

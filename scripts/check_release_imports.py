@@ -19,11 +19,12 @@ from pathlib import PurePosixPath
 
 FIRST_PARTY = {"umf": "umf-core", "umf_access": "umf-access", "umf_codegen": "umf-codegen",
                "umf_access_generated_executor": "umf-access-generated-executor",
-               "umf_migration_runtime": "umf-migration-runtime"}
-# Authoring-only paths that import the compiler on purpose. The prepared migration path passes
-# its own installation and plan hooks and never reaches them; `prepared-runtime-native.py`
-# applies a prepared install with the runtime wheel alone to hold that.
-OPTIONAL = {("umf-access", "umf_codegen"), ("umf-migration-runtime", "umf_codegen")}
+               "umf_migration_runtime": "umf-migration-runtime", "weft": "weft", "umf_weft": "umf-weft"}
+# Authoring-only paths that import the compiler or Weft on purpose. The prepared migration path
+# refuses seeds and backfills and passes its own installation and plan hooks, so it reaches
+# neither; `prepared-runtime-native.py` applies a prepared install with the runtime wheel alone
+# to hold that.
+OPTIONAL = {(dist, top) for dist in ("umf-access", "umf-migration-runtime") for top in ("umf_codegen", "weft")}
 
 
 def _module(path: str) -> str | None:

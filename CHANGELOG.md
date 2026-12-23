@@ -6,15 +6,21 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
-- Fixed: the `umf-migration-runtime` wheel of 0.10.23 could not apply any prepared migration, on either
-  profile. Its catalog checks import the signed-identity modules, which the wheel did not contain
-  (`ModuleNotFoundError: umf_migration_runtime.identity_functions`). The wheel now ships them. What the signer and
-  the verifying functions share moved to `umf_access.lifecycle.identity_profile` (standard library only);
-  `umf_access.unified.signed_identity` still exports the same names. The runtime also exports `write_identity_key` and
-  `remove_identity_key`, so an operator with the runtime alone can store and change the signing key.
-  - CI applies a prepared per-person and a prepared shared install on PostgreSQL 18 with the runtime wheel alone,
-    and checks that every built wheel contains each of its own modules it imports. The release checks every wheel
-    the same way and loads every Node export of each SDK tarball.
+## [0.10.24] - 2026-12-22
+
+- Fixed: the `umf-migration-runtime` wheel attached to the 0.10.23 GitHub release could not apply any prepared
+  migration, on either profile. Its catalog checks import `identity_functions` and `identity_install`, which the
+  wheel did not contain (`ModuleNotFoundError: No module named 'umf_migration_runtime.identity_functions'`). Only
+  that release asset was affected; the PyPI packages (`umf-core`, `umf-access`, `umf-codegen`), the npm SDK and
+  the crates were not. The wheel now ships the two modules. What the signer and the verifying
+  functions share moved to `umf_access.lifecycle.identity_profile` (standard library only);
+  `umf_access.unified.signed_identity` still exports the same names. The runtime also exports
+  `write_identity_key` and `remove_identity_key`, so an installer that has only the runtime can store and change
+  the signing key.
+- New checks. CI applies a prepared per-person and a prepared shared install on PostgreSQL 18 with the runtime wheel
+  alone, including key writes, and checks every built wheel for imports of its own modules that it does not contain
+  and of UMF or Weft packages it does not require. The release runs the same wheel check on every wheel, the same
+  native install with the built runtime wheel on Linux x86_64, and loads every Node export of each SDK tarball.
 
 ## [0.10.23] - 2026-12-22
 

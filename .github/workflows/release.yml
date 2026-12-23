@@ -262,6 +262,22 @@ jobs:
           mkdir "$RUNNER_TEMP/empty"
           cd "$RUNNER_TEMP/empty"
           "$RUNNER_TEMP/venv/bin/python" "$GITHUB_WORKSPACE/scripts/smoke_quickstart.py"
+      - name: The runtime wheel alone installs prepared tables on PostgreSQL 18 (Linux x86_64 only)
+        if: matrix.platform == 'linux-x86_64'
+        run: |
+          docker run -d --name umf-postgres -p 127.0.0.1:5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18
+          "$RUNNER_TEMP/venv/bin/python" -m pip install 'psycopg[binary]==3.3.7'
+          python -m venv "$RUNNER_TEMP/runtime"
+          "$RUNNER_TEMP/runtime/bin/python" -m pip install --only-binary=:all: \
+            "assets/umf_migration_runtime-$VERSION-py3-none-any.whl" 'psycopg[binary]==3.3.7'
+          "$RUNNER_TEMP/venv/bin/python" tests/lifecycle/prepared-runtime-native.py prepare "$RUNNER_TEMP/runtime-prepared"
+          for attempt in $(seq 60); do
+            docker exec umf-postgres pg_isready -h 127.0.0.1 -U postgres && break
+            sleep 2
+          done
+          cd "$RUNNER_TEMP" && "$RUNNER_TEMP/runtime/bin/python" -I \
+            "$GITHUB_WORKSPACE/tests/lifecycle/prepared-runtime-native.py" apply "$RUNNER_TEMP/runtime-prepared" \
+            --dsn "host=127.0.0.1 port=5432 user=postgres dbname=postgres"
       - name: The sdist builds a working wheel (Linux x86_64 only)
         if: matrix.platform == 'linux-x86_64'
         run: |
