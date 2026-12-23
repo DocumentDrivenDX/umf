@@ -27,7 +27,7 @@ exercises it.
   2026-12-18. Slice 1 (signer, fixed examples, verifying functions) is merged and used by nothing; slices 2
   onward are not built, and the open questions in section 12 wait for the owner
   (`docs/helix/02-design/solution-designs/SD-034-shared-role-signed-person.md`).
-- Row rules on field values, membership lookups without policy cycles, and declared preconditions: proposed
+- Row rules on field values, membership lookups without policy cycles, and refusal codes: proposed
   design, nothing implemented (`docs/helix/02-design/solution-designs/SD-035-row-rule-values-and-memberships.md`).
 - Saga and Actions: native execution conformance stays with the consumers; the vocabularies and assessment are here
   (`docs/helix/05-deploy/sagas.md`).
