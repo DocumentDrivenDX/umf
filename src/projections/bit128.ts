@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Json,Diagnostic} from '../model/types';
 import type {Bit128BindingPayload} from '../extensions/binding/bit128';
 export type Bit128Obligation='bits'|'availability'|'equality'|'ordering'|'enforcement';

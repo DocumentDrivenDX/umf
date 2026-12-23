@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document} from '../model/types';
 import type {ParquetBindingReport} from './binding-parquet-types';
 type Engine={['binding-parquet-projection']:Record<'projectBindingToParquet',(fields?:Record<string,unknown>)=>unknown>};

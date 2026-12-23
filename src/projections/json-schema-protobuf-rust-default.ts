@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError,type Document,type Diagnostic} from '../model/types';
 import type {ProtobufProjection,ProtobufProjectionOptions} from './json-schema-protobuf-types';
 import type {ProtobufSourceCompiler} from '../adapters/protobuf/source-types';
@@ -16,7 +15,6 @@ function nativeFailure(error:unknown,guard:Guard):never{
  throw new UmfError(native.code,String(native.message??''),typeof native.path==='string'?native.path:'');
 }
 
-/** Rust owns projection decisions; the caller's protobuf compiler remains an explicit host capability. */
 export function createJsonSchemaProtobufRustDefault(engine:NativeEngine,importSources:ImportSources,inspectProtobuf:InspectProtobuf,isNativeError:Guard=()=>false){
  const call=<T>(operation:()=>unknown):T=>{try{return operation() as T;}catch(error){return nativeFailure(error,isNativeError);}};
  return Object.freeze({

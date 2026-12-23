@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document} from '../model/types';
 import type {AvroTableSpecPolicy,AvroTableSpecProjection} from './avro-tablespec-types';
 import type {ParquetAvroPolicy,ParquetAvroProjection} from './parquet-avro-types';

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {BindingFieldRef,BindingPayload} from '../extensions/binding';
 import type {CoreKeyFieldReference} from '../validation/keys';
 import type {Document,Diagnostic,Json} from '../model/types';

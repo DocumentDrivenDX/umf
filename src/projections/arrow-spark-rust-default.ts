@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError, type Document} from '../model/types';
 import type {ArrowSparkPolicy, ArrowSparkProjection} from './arrow-spark-types';
 import type {SparkArrowPolicy, SparkArrowProjection} from './spark-arrow-types';
@@ -22,7 +21,6 @@ const CONTROL_CODES = new Set([
   'DEADLINE_EXCEEDED',
 ]);
 
-/** Synchronous public projection facade over the closed Rust wire family. */
 export function createArrowSparkRustDefault(
   engine: ArrowSparkNativeFamily,
   isNativeError: NativeErrorGuard = () => false,

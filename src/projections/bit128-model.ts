@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {CompositeMapping} from './model-shape-mappings';
 import type {Document} from '../model/types';
 import type {Bit128ModelResidual} from './bit128-sql-model';

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document} from '../model/types';
 import type {ProjectionIssue} from './projection-types';
 export interface SqlServerAvroPolicy {id:string;recordName:string;namespace:string;table:{schema:string;name:string};fields:Record<string,{name:string;representation:'value'|'sql-text'}>;lossPolicy:'strict'|'allow-reported-loss';}

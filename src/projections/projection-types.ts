@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 export interface ProjectionIssue {
   path: string;
   code: string;

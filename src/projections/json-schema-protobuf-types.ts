@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Diagnostic} from '../model/types';
 import type {ProjectionIssue} from './projection-types';
 

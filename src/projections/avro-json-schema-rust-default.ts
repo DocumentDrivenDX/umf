@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError, type Document} from "../model/types";
 import type {AvroDocumentBindings, AvroDocumentProjection} from "./avro-json-schema-types";
 
@@ -23,7 +22,6 @@ const CONTROL_CODES = new Set([
   "DEADLINE_EXCEEDED",
 ]);
 
-/** Synchronous public projection facade over its closed Rust wire family. */
 export function createAvroJsonSchemaRustDefault(
   engine: AvroJsonSchemaProjectionEngine,
   isNativeUmfCoreError: NativeErrorGuard = () => false,

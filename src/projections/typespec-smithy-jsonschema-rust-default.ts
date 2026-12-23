@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError,type Document} from '../model/types';
 import type {TypeSpecJsonSchemaEmission} from '../adapters/typespec/report-types';
 import type {TypeSpecJsonSchemaPolicy} from './typespec-json-schema-types';
@@ -16,7 +15,6 @@ function rethrow(error:unknown,isNative:Guard):never{if(!isNative(error))throw e
 function call<T>(run:()=>unknown,isNative:Guard):T{try{return run() as T}catch(error){return rethrow(error,isNative)}}
 function callAsync<T>(run:()=>Promise<T>,isNative:Guard):Promise<T>{try{return run().catch(error=>rethrow(error,isNative))}catch(error){return Promise.reject(error).catch(failure=>rethrow(failure,isNative))}}
 
-/** Host callbacks perform only the pinned TypeSpec emitter and Smithy JSON Schema converter work. */
 export function createTypeSpecSmithyJsonSchemaRustDefault(engine:Engine,emitTypeSpecJsonSchema:Emit,assembleSmithyDocument:Assemble,isNative:Guard=()=>false){
  return Object.freeze({
   async projectTypeSpecToJsonSchema(source:Document,policy:TypeSpecJsonSchemaPolicy):Promise<JsonSchemaProjection>{

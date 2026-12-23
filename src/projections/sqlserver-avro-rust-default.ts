@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError,type Document} from '../model/types';
 import type {SqlServerAvroPolicy,SqlServerAvroProjection} from './sqlserver-avro-types';
 type Guard=(error:unknown)=>boolean;
