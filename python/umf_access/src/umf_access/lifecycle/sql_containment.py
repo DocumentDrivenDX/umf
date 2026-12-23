@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Inert, closed PostgreSQL syntax containment. This never authorizes execution.
-
-The parser is trusted host code, not a caller-supplied AST. Native catalog,
-privilege, operator/type resolution and approval remain host obligations.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -198,9 +193,6 @@ class _Check:
             if names == [{'A_Star': {}}]:
                 return
             names = _strings(names, p + '/fields')
-            # Resolving a qualified name needs FROM/alias scope or a column
-            # inventory, and PostgreSQL reads relation.attribute as a function call
-            # when attribute is not a column; refuse every qualified form.
             if len(names) != 1:
                 _fail('SQL_COLUMN_REFERENCE', p, value)
         elif tag == 'A_Const':
@@ -227,7 +219,6 @@ class _Check:
         elif tag == 'A_Expr':
             fields('kind', 'name', 'lexpr', 'rexpr', 'location')
             names = _strings(value.get('name'), p + '/name')
-            # No search-path-dependent operator lookup in this first profile.
             if (value.get('kind') != 'AEXPR_OP' or len(names) != 2 or names[0] != 'pg_catalog'
                     or names[1] not in {'=', '<>', '<', '<=', '>', '>='}):
                 _fail('SQL_OPERATOR_OUTSIDE_INVENTORY', p, value)
@@ -236,7 +227,6 @@ class _Check:
             fields('arg', 'typeName', 'location')
             child('arg'); self.type_name(value.get('typeName'), p + '/typeName')
         elif tag == 'FuncCall':
-            # Raw syntax cannot establish argument type, overload or volatility.
             _fail('SQL_CALLABLE_UNRESOLVED', p, value)
         elif tag == 'SortBy':
             fields('node', 'sortby_dir', 'sortby_nulls', 'location')
@@ -316,12 +306,6 @@ class _Check:
 
 
 def check_sql_containment(source: str, policy: dict, parser: SqlParser) -> dict:
-    """Check every statement; retain exact SQL, return no executable plan.
-
-    Only trusted host-supplied parser implementations are admitted. This syntax
-    profile requires explicit schema/type/operator resolution, refuses all
-    function calls and unknown syntax, and cannot prove native catalog safety.
-    """
     result = {'profile': PROFILE, 'status': 'blocked', 'source': source, 'executionAuthorized': False}
     try:
         if not isinstance(source, str):

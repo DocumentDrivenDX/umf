@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Original local-host bootstrap authority and immutable owner context."""
 from __future__ import annotations
 
 import base64
@@ -57,8 +56,6 @@ _NATIVE_PROFILE_KEYS = {
 }
 
 class LocalPostgresError(RuntimeError):
-    """Sanitized failure from the concrete local owner profile."""
-
     def __init__(self, code: str):
         super().__init__(code)
         self.code = code
@@ -222,8 +219,6 @@ def _no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 @dataclass(frozen=True, slots=True)
 class LocalPostgresProfile:
-    """Trusted installed host profile, never constructed from migration input."""
-
     control_home: Path
     data_home: Path
     postgres_binary: Path
@@ -273,13 +268,6 @@ class LocalPostgresProfile:
 
 
 class _LocalOwnerBootstrapIssuer:
-    """Original private host enrollment used to bind the immutable authority context.
-
-    This is created by the trusted installation factory, before a target exists.
-    It is deliberately not derived from a UID, public registration, or journal
-    dictionary and is never serialized as an authority.
-    """
-
     __slots__ = (
         '_configuration_bytes',
         '_configuration_digest',
@@ -309,9 +297,6 @@ class _LocalOwnerBootstrapIssuer:
         self._purpose = profile.purpose
         self._installation_id = profile.installation_id
         self._configuration_digest = configuration_digest
-        # The public identifier is stable across a process restart for the
-        # exact enrolled bytes. The issuer object itself remains process-local
-        # and registry-bound, so this identifier is not a capability.
         self._issuer_id = str(uuid.uuid5(
             uuid.NAMESPACE_URL,
             'umf.local-owner-bootstrap-issuer/0.1:' + enrollment_digest))
@@ -352,8 +337,6 @@ class _LocalOwnerBootstrapIssuer:
 
 
 class _OriginalSupervisorJournalBirth:
-    """Opaque original 0.2 journal selector issued only after setup confirms."""
-
     __slots__ = ('_descriptor_bytes', '_issuer', '_kind')
 
     def __init__(self, seal: object, issuer: _LocalOwnerBootstrapIssuer,
@@ -375,8 +358,6 @@ class _OriginalSupervisorJournalBirth:
 
 
 class _OriginalTargetCustodyJournalBirth:
-    """Opaque 0.2 external-journal selector issued by fresh enrollment only."""
-
     __slots__ = ('_descriptor_bytes', '_issuer', '_kind')
 
     def __init__(self, seal: object, issuer: _LocalOwnerBootstrapIssuer,
@@ -671,8 +652,6 @@ def _canonical_private_path(value: object) -> Path:
 
 @dataclass(frozen=True, slots=True)
 class _OwnerSetupLockHandle:
-    """Live descriptor identity for one held original setup lock."""
-
     path: Path
     fd: int
     device: int
@@ -682,8 +661,6 @@ class _OwnerSetupLockHandle:
 
 
 class _OriginalControlLease:
-    """Opaque authority for the existing physical setup-file exclusion only."""
-
     __slots__ = (
         '_context',
         '_control_home',
@@ -752,11 +729,6 @@ def _verify_owner_setup_lock_handle(handle: object) -> _OwnerSetupLockHandle:
 
 @contextmanager
 def _owner_setup_lease(control_home: Path, *, timeout_ms: int | None = None):
-    """Hold the original setup lock; bounded callers share the setup mutex.
-
-    Legacy setup settlement keeps its blocking behavior. Native lease callers
-    pass one exact bounded timeout, shared by local-mutex and flock acquisition.
-    """
     if timeout_ms is not None and (type(timeout_ms) is not int
                                    or not 1 <= timeout_ms <= 30_000):
         raise LocalPostgresError('owner-bootstrap-setup-lock-timeout-invalid')
@@ -1005,8 +977,6 @@ def _ensure_pending_owner_resources(setup: dict[str, Any], enrollment: dict[str,
     if ledger in forbidden or lock in forbidden or ledger == lock:
         raise LocalPostgresError('owner-approval-ledger-path-invalid')
     expected = _owner_header_bytes(enrollment, configuration_digest)
-    # The setup lease excludes all ordinary sessions. A pending initial header
-    # is the only prefix that may be completed; it cannot contain a request.
     _create_empty_private(lock)
     with _owner_resource_lease(lock, 'owner-approval-ledger-lock-invalid'):
         try:
@@ -1070,7 +1040,6 @@ def _ensure_pending_owner_resources(setup: dict[str, Any], enrollment: dict[str,
 
 
 def _ensure_pending_supervisor_journal(enrollment: dict[str, Any]) -> None:
-    """Complete only the original fixed zero-journal birth while setup is pending."""
     from .supervisor_journal_codec import (
         SupervisorJournalCodecError,
         initial_record,
@@ -1161,7 +1130,6 @@ def _target_custody_journal_initial(enrollment: dict[str, Any]) -> tuple[dict[st
 
 
 def _ensure_pending_target_custody_journal(enrollment: dict[str, Any]) -> None:
-    """Create only the exact enrolled 0.2 genesis and empty lock while pending."""
     birth, expected = _target_custody_journal_initial(enrollment)
     path, lock = Path(birth['path']), Path(birth['lockPath'])
     _check_private_parent(path)
@@ -1185,7 +1153,6 @@ def _ensure_pending_target_custody_journal(enrollment: dict[str, Any]) -> None:
 
 
 def _verify_target_custody_journal_resource(enrollment: dict[str, Any]) -> None:
-    """Verify the original 0.2 chain against its immutable enrollment birth."""
     birth, _expected = _target_custody_journal_initial(enrollment)
     path, lock = Path(birth['path']), Path(birth['lockPath'])
     _check_private_parent(path)
@@ -1207,7 +1174,6 @@ def _verify_target_custody_journal_resource(enrollment: dict[str, Any]) -> None:
 
 def _settle_original_owner_setup(profile: LocalPostgresProfile,
                                  requested_ledger_path: object) -> bytes:
-    """Settle only the preinstalled original0.3 owner setup before issuing objects."""
     if type(profile) is not LocalPostgresProfile:
         raise LocalPostgresError('local-postgresql-profile-invalid')
     record_path = profile.control_home / 'owner-bootstrap-enrollment.json'
@@ -1236,7 +1202,6 @@ def _settle_original_owner_setup(profile: LocalPostgresProfile,
             or Path(requested_ledger_path) != path):
         raise LocalPostgresError('owner-approval-ledger-path-mismatch')
     with _owner_setup_lease(profile.control_home):
-        # Re-read the immutable primary after acquiring the setup lease.
         current_raw = _read_private(context_path)
         current = _parse_owner_setup(current_raw, enrollment, enrollment_raw,
                                      config_digest, profile.control_home)
@@ -1346,7 +1311,6 @@ def _verify_supervisor_journal_resource(setup: dict[str, Any], enrollment: dict[
 def _verify_generation_registry_physical_binding(
         registry: dict[str, Any], setup: dict[str, Any], enrollment: dict[str, Any],
         configuration_digest: str, physical_path: Path) -> None:
-    """Bind every signed root request to the exact original .3 context bytes."""
     try:
         physical_raw = _read_private(physical_path)
         if physical_raw != _canonical(setup):
@@ -1388,8 +1352,6 @@ def sys_platform_darwin() -> bool:
 
 
 class OwnerAuthorityContext:
-    """Opaque immutable identity/purpose binding issued by original bootstrap."""
-
     __slots__ = ('_configuration_digest', '_custodian_id', '_installation_id',
                  '_issuer', '_issuer_registry', '_kind', '_provider_id', '_purpose',
                  '_supervisor_id')
@@ -1453,7 +1415,6 @@ def _context_digest(value: object) -> str:
 
 
 def _issue_owner_authority_context(issuer: object, configuration_digest: str) -> OwnerAuthorityContext:
-    """Issue only from the exact registered original-bootstrap issuer."""
     if (type(issuer) is not _LocalOwnerBootstrapIssuer
             or _BOOTSTRAP_ISSUERS.get(id(issuer)) is not issuer):
         _context_reject('owner-authority-context-issuer-required')
@@ -1476,7 +1437,6 @@ def _issue_owner_authority_context(issuer: object, configuration_digest: str) ->
 
 def _original_owner_context_journal_metadata(
         issuer: object) -> dict[str, Any]:
-    """Capture fixed metadata from the verified original enrollment/context."""
     if (type(issuer) is not _LocalOwnerBootstrapIssuer
             or _BOOTSTRAP_ISSUERS.get(id(issuer)) is not issuer):
         _context_reject('owner-authority-context-issuer-required')
@@ -1535,7 +1495,6 @@ def _original_owner_context_journal_metadata(
 
 
 def _owner_context_journal_metadata(context: object) -> dict[str, Any]:
-    """Return only the immutable bootstrap-populated metadata for this context."""
     if type(context) is not OwnerAuthorityContext or _CONTEXTS.get(id(context)) is not context:
         _context_reject('owner-authority-context-unverified')
     entry = _CONTEXT_JOURNAL_METADATA.get(id(context))
@@ -1765,12 +1724,6 @@ def _parse_original_context_for_lease(
 def _acquire_original_control_lease(issuer: object, context: object,
                                     supervisor: object, *, operation_kind: str,
                                     timeout_ms: int = 5000):
-    """Acquire the one original setup mutex for a fixed native operation.
-
-    This lease is physical exclusion only. The native supervisor retains its
-    own target wrapper and every effect still requires its original approval,
-    reservation and phase binding.
-    """
     if type(operation_kind) is not str or operation_kind not in _CONTROL_LEASE_KINDS:
         raise LocalPostgresError('owner-bootstrap-control-lease-kind-invalid')
     profile, setup_id = _verify_control_lease_owner_binding(
@@ -1904,7 +1857,6 @@ def _read_ledger_birth(issuer: _LocalOwnerBootstrapIssuer) -> dict[str, Any]:
 
 def _begin_owner_ledger_birth(issuer: object, ledger_path: object,
                               configuration_digest: str) -> Path:
-    """Durably bind one original ledger path before the approval core opens it."""
     if (type(issuer) is not _LocalOwnerBootstrapIssuer
             or _BOOTSTRAP_ISSUERS.get(id(issuer)) is not issuer
             or issuer._configuration_digest != configuration_digest):
@@ -1918,8 +1870,6 @@ def _begin_owner_ledger_birth(issuer: object, ledger_path: object,
     except LocalPostgresError as exc:
         if exc.code != 'supervisor-private-file-unavailable':
             raise
-        # Upgrade an intact original birth record in place. If both binding
-        # records are absent, an existing ledger is never adopted.
         try:
             existing_birth = _read_ledger_birth(issuer)
         except LocalPostgresError as birth_exc:
@@ -1935,8 +1885,6 @@ def _begin_owner_ledger_birth(issuer: object, ledger_path: object,
             current_anchor = _ledger_anchor_record(issuer, ledger_path, existing_status)
             _write_private(anchor_path, _canonical(current_anchor))
         else:
-            # The anchor precedes the ledger and birth marker. An existing
-            # ledger without its original anchor cannot be adopted at a path.
             target = Path(pending['ledgerPath'])
             if target.exists() or target.with_name(target.name + '.lock').exists():
                 raise LocalPostgresError('owner-approval-ledger-anchor-required') from None
@@ -2050,8 +1998,6 @@ def _confirm_owner_ledger_birth(issuer: object, ledger_path: object,
             or first.get('authorityId') != confirmed['authorityId']
             or type(lock) is not bytes):
         raise LocalPostgresError('owner-approval-ledger-birth-incomplete')
-    # Mark the independent anchor first. If the following write is interrupted,
-    # the remaining pending marker is rejected rather than rebinding history.
     _write_private(anchor_path,
                    _canonical(_ledger_anchor_record(issuer, ledger_path, 'confirmed')),
                    exclusive=False)
@@ -2062,7 +2008,6 @@ def _confirm_owner_ledger_birth(issuer: object, ledger_path: object,
 
 def _verify_unconfirmed_owner_ledger(path: Path, configuration_digest: str,
                                      authority_id: str) -> None:
-    """Allow only the initialized header when resuming an anchored pending birth."""
     try:
         raw = _read_private(path)
         _read_private(path.with_name(path.name + '.lock'))

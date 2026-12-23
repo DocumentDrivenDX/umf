@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Immutable declaration builders. Terminal values describe results, never execute."""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
@@ -64,7 +62,6 @@ OutputT = TypeVar("OutputT")
 J = TypeVar("J")
 ProjectionModel = TypeVar("ProjectionModel", bound=BaseModel)
 R = TypeVar("R")
-# Preserve the published generic parameter spelling and variance.
 G_co = TypeVar("G_co")  # noqa: PLC0105
 K = TypeVar("K")
 SourceKey = TypeVar("SourceKey")
@@ -140,7 +137,6 @@ class Grouped(Generic[OutputT, G_co, K]):
     query: Query[OutputT, Any, K]
 
     def limit(self, n: int) -> Grouped[OutputT, G_co, K]:
-        """Bound the number of result groups, never the input population."""
         Query._bound(n)
         return replace(self, query=self.query._add("group_limit", n))
 
@@ -319,8 +315,6 @@ class Query(Generic[OutputT, R, K]):
             model, BaseModel
         ):
             raise TypeError("projection requires a generated model")
-        # Generator supplies explicit FieldRef inventory, never infers schema IDs
-        # from Python names. Catalog build checks the selected projection too.
         raw_fields: object = getattr(model, "UMF_PROJECTION_FIELDS", None)
         if (
             not isinstance(raw_fields, tuple)
@@ -376,7 +370,6 @@ class Query(Generic[OutputT, R, K]):
 
     def _update(self, values: Mapping[str, object]) -> Terminal[object]:
         require_capture()
-        # Explicit generated mapping includes mutable authored fields only.
         raw_fields: object = getattr(type(self), "UMF_UPDATE_FIELDS", None)
         if not isinstance(raw_fields, Mapping) or not values:
             raise CaptureError(
@@ -3162,7 +3155,6 @@ class GroupedContext(_Context[Root, Required, Optional, G, K], Generic[Root, Req
         return Terminal(Node("group_count", (self.ref, self.steps)))
 
 
-# Bounded graph provenance is a static phantom; original AST remains authority.
 StateT = TypeVar("StateT")
 PhaseT = TypeVar("PhaseT")
 A1 = TypeVar("A1")
@@ -3178,11 +3170,6 @@ class _TwoOptionalSiblings(Generic[A1, A2]): pass
 class _TwoOptionalChain(Generic[A1, A2]): pass
 
 class _TrackedSelection(Generic[Root, Required, Optional, R, K, StateT, PhaseT]):
-    """Refine join owners for later selections, preserving earlier widened R.
-
-    A projection selected before a later inner join keeps its conservative
-    nullable result annotation. A subsequent selection uses exact refined owners.
-    """
     ref: RecordRef
     steps: tuple[Node, ...]
     def _as_query(self) -> Query[Root, R, K]:
@@ -5541,11 +5528,6 @@ class _TrackedSelection(Generic[Root, Required, Optional, R, K, StateT, PhaseT])
         result = _TrackedGrouped if isinstance(self, _TrackedGrouped) else _TrackedJoined
         return self._as_query()._join(relationship, how, result)
 
-# Closed factories correlate graph state with Required/Optional owner unions.
-# Mypy cannot reconcile the narrowed mixin overloads with both nominal context
-# bases: exactly three incompatible-base misc diagnostics occur on each class.
-# The finite reachable-state corpus checks every edge/phase on all three pinned
-# checkers; runtime metadata independently enforces the original join graph.
 @dataclass(frozen=True)
 class _TrackedJoined(_TrackedSelection[Root, Required, Optional, R, K, StateT, _ReadPhase], JoinedContext[Root, Required, Optional, R, K], Generic[Root, Required, Optional, R, K, StateT]):  # type: ignore[misc]
     def include_keys(self, rel: Related[Root, T], *, limit: int) -> _TrackedJoined[Root, Required, Optional, WithKeys[R, T], K, StateT]:

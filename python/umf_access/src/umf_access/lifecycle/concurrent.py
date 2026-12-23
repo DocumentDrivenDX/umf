@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Recoverable index-only phases on an explicitly supplied administrative session.
-
-Native index shape is the progress witness. The same session-level lifecycle
-lock spans autocommit builds and final transactional history publication.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -57,7 +52,6 @@ def _index_state(connection, schema, table, name):
 
 
 def _check_invalid_shape(connection, bundle, table, index, actual):
-    """Reparse original column/index SQL; only validity/readiness may differ."""
     schema = bundle['configuration']['schema']
     temporary = 'umf_verify_' + uuid4().hex
     relation = _q(schema)+'.'+_q(temporary)
@@ -75,13 +69,6 @@ def _check_invalid_shape(connection, bundle, table, index, actual):
 def apply_concurrent_indexes(connection, plan, *, approved_digest, expected_head,
                               person_roles, repair_invalid=False, stop_after=None,
                               statement_timeout_ms=30_000, lock_timeout_ms=5_000, file_digest=None):
-    """Build/resume source-selected indexes; commit final ledger on this session.
-
-    Requires autocommit, explicit NOLOGIN install owner via trusted SET ROLE,
-    pg_catalog search path and PostgreSQL18. No connection is opened or pooled.
-    repair_invalid approves dropping only a shape-verified failed selected index.
-    A failure never advances history; completed native indexes remain for resume.
-    """
     from psycopg import Error as NativeError
 
     source_plan = _verified_plan(plan)
@@ -99,7 +86,6 @@ def apply_concurrent_indexes(connection, plan, *, approved_digest, expected_head
         raise CatalogError('idle-autocommit-required')
     bundle = source_plan['next']
     schema = bundle['configuration']['schema']
-    # Check authority before acquiring a session lock or changing session settings.
     with connection.transaction(), _installation(connection,bundle,statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms):
         pass
     lock = int.from_bytes(hashlib.sha256(('umf.table-lifecycle/0.1\0'+schema).encode()).digest()[:8],'big',signed=True)
@@ -141,15 +127,12 @@ def apply_concurrent_indexes(connection, plan, *, approved_digest, expected_head
             _verify_phase_head(connection,bundle)
             _head_grants(connection,bundle,False)
         completed = []
-        # Follow compiler step order, independently of caller selection order.
         ordered = []
         for step in steps:
             parts = step['sourcePath'].split('/')
             table = bundle['expectedCatalog']['tables'][int(parts[6])]
             index = table['indexes'][int(parts[8])]
             ordered.append((step,table,index,{'table':table['id'],'index':index['id']}))
-        # Discover only a contiguous valid prefix. Later/foreign objects cause
-        # full source correspondence to refuse rather than being adopted.
         for _,table,index,selection in ordered:
             actual = _index_state(connection,schema,table['name'],index['name'])
             if actual is None or actual[6] is not True:

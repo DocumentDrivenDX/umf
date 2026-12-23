@@ -1,13 +1,9 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Shared generated-model ABI. Imports perform no host operations."""
-
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Generic, TypeAlias, TypeVar, final
 
-# Explicit public re-export is required by static consumers.
 if TYPE_CHECKING:
-    # Both supported releases expose this static alias to the same sentinel.
     from pydantic.experimental.missing_sentinel import MISSING as MISSING  # noqa: PLC0414 -- explicit public re-export for static consumers
 else:
     try:
@@ -26,24 +22,18 @@ Vector: TypeAlias = tuple[float, ...]
 
 
 class ValueRuleError(ValueError):
-    """A carrier or authored constraint refused; messages contain no values."""
+    pass
 
 
 class CodecError(ValueError):
-    """A codec boundary refused its value graph or column inventory."""
+    pass
 
 
 class RelatedKeyParserUnavailable(RuntimeError):
-    """The selected Rust related-Key parser capability is absent or mismatched."""
+    pass
 
 
 class StrictModel(BaseModel):
-    """Generated classes inherit directly, then seal their own subclass hook.
-
-    Literal defaults belong to the engine, never to this base. Codecs must
-    revalidate raw attributes even though assignment is frozen.
-    """
-
     UMF_FINAL: ClassVar[bool] = False
     UMF_KEY: ClassVar[bool] = False
 
@@ -67,9 +57,7 @@ class StrictModel(BaseModel):
     )
 
 
-# Preserve the published generic parameter spelling and variance.
 InputT = TypeVar("InputT", bound=StrictModel, covariant=True)  # noqa: PLC0105
-# Preserve the published generic parameter spelling and variance.
 OutputT = TypeVar("OutputT", covariant=True)  # noqa: PLC0105
 
 
@@ -89,8 +77,6 @@ class ActionProfile:
 @final
 @dataclass(frozen=True)
 class ActionSource:
-    """Exact original document/declaration identity, never an authority token."""
-
     document_id: str
     core_version: CoreVersion
     module: str
@@ -122,8 +108,6 @@ class ActionSource:
             raise ValueRuleError("original action pointer required")
 
 
-    # Read-only aliases retain the earlier source view while canonical dataclass
-    # fields follow the executor ABI and support dataclasses.replace.
     @property
     def documentId(self) -> str:
         return self.document_id
@@ -165,8 +149,6 @@ class RecordTypeRef:
 @final
 @dataclass(frozen=True)
 class ActionRef(Generic[InputT, OutputT]):
-    """Immutable generated action identity and value types; never an executor."""
-
     module: str
     action: str
     input_type: type[InputT]
@@ -206,7 +188,6 @@ SnapshotVersions = tuple[tuple[str, str, int], ...]
 
 
 def validate_snapshot_versions(value: SnapshotVersions) -> None:
-    """Validate inert, canonical native snapshot metadata; never authority."""
     if type(value) is not tuple:
         raise TypeError("immutable original snapshot version vector required")
     names = set()
