@@ -15,10 +15,6 @@
 # limitations under the License.
 #
 
-"""
-Type-specific codes between pandas and PyArrow. Also contains some utils to correct
-pandas instances during the type conversion.
-"""
 import datetime
 import itertools
 from typing import Any, Callable, Iterable, List, Optional, Union, TYPE_CHECKING
@@ -69,27 +65,6 @@ def to_arrow_type(
     timestamp_utc: bool = True,
     prefers_large_types: bool = False,
 ) -> "pa.DataType":
-    """
-    Convert Spark data type to PyArrow type
-
-    Parameters
-    ----------
-    dt : :class:`DataType`
-        The Spark data type.
-    error_on_duplicated_field_names_in_struct: bool, default False
-        Whether to raise an exception when there are duplicated field names in a
-        :class:`pyspark.sql.types.StructType`. (default ``False``)
-    timestamp_utc : bool, default True
-        If ``True`` (the default), :class:`TimestampType` is converted to a timezone-aware
-        :class:`pyarrow.TimestampType` with UTC as the timezone. If ``False``,
-        :class:`TimestampType` is converted to a timezone-naive :class:`pyarrow.TimestampType`.
-        The JVM expects timezone-aware timestamps to be in UTC. Always keep this set to ``True``
-        except in special cases, such as when this function is used in a test.
-
-    Returns
-    -------
-    :class:`pyarrow.DataType`
-    """
     import pyarrow as pa
 
     if type(dt) == BooleanType:
@@ -194,8 +169,6 @@ def to_arrow_type(
     elif type(dt) == VariantType:
         fields = [
             pa.field("value", pa.binary(), nullable=False),
-            # The metadata field is tagged so we can identify that the arrow struct actually
-            # represents a variant.
             pa.field("metadata", pa.binary(), nullable=False, metadata={b"variant": b"true"}),
         ]
         arrow_type = pa.struct(fields)
@@ -213,27 +186,6 @@ def to_arrow_schema(
     timestamp_utc: bool = True,
     prefers_large_types: bool = False,
 ) -> "pa.Schema":
-    """
-    Convert a schema from Spark to Arrow
-
-    Parameters
-    ----------
-    schema : :class:`StructType`
-        The Spark schema.
-    error_on_duplicated_field_names_in_struct: bool, default False
-        Whether to raise an exception when there are duplicated field names in an inner
-        :class:`pyspark.sql.types.StructType`. (default ``False``)
-    timestamp_utc : bool, default True
-        If ``True`` (the default), :class:`TimestampType` is converted to a timezone-aware
-        :class:`pyarrow.TimestampType` with UTC as the timezone. If ``False``,
-        :class:`TimestampType` is converted to a timezone-naive :class:`pyarrow.TimestampType`.
-        The JVM expects timezone-aware timestamps to be in UTC. Always keep this set to ``True``
-        except in special cases, such as when this function is used in a test
-
-    Returns
-    -------
-    :class:`pyarrow.Schema`
-    """
     import pyarrow as pa
 
     fields = [
@@ -253,7 +205,6 @@ def to_arrow_schema(
 
 
 def is_variant(at: "pa.DataType") -> bool:
-    """Check if a PyArrow struct data type represents a variant"""
     import pyarrow.types as types
 
     assert types.is_struct(at)
@@ -270,7 +221,6 @@ def is_variant(at: "pa.DataType") -> bool:
 
 
 def from_arrow_type(at: "pa.DataType", prefer_timestamp_ntz: bool = False) -> DataType:
-    """Convert pyarrow type to Spark data type."""
     import pyarrow.types as types
 
     spark_type: DataType
@@ -353,7 +303,6 @@ def from_arrow_type(at: "pa.DataType", prefer_timestamp_ntz: bool = False) -> Da
 
 
 def from_arrow_schema(arrow_schema: "pa.Schema", prefer_timestamp_ntz: bool = False) -> StructType:
-    """Convert schema from Arrow to Spark."""
     return StructType(
         [
             StructField(
@@ -367,16 +316,6 @@ def from_arrow_schema(arrow_schema: "pa.Schema", prefer_timestamp_ntz: bool = Fa
 
 
 def _get_local_timezone() -> str:
-    """Get local timezone using pytz with environment variable, or dateutil.
-
-    If there is a 'TZ' environment variable, pass it to pandas to use pytz and use it as timezone
-    string, otherwise use the special word 'dateutil/:' which means that pandas uses dateutil and
-    it reads system configuration to know the system local timezone.
-
-    See also:
-    - https://github.com/pandas-dev/pandas/blob/0.19.x/pandas/tslib.pyx#L1753
-    - https://github.com/dateutil/dateutil/blob/2.6.1/dateutil/tz/tz.py#L1338
-    """
     import os
 
     return os.environ.get("TZ", "dateutil/:")
@@ -388,27 +327,6 @@ def _check_arrow_array_timestamps_localize(
     truncate: bool = True,
     timezone: Optional[str] = None,
 ) -> Union["pa.Array", "pa.ChunkedArray"]:
-    """
-    Convert Arrow timestamps to timezone-naive in the specified timezone if the specified Spark
-    data type is TimestampType, and optionally truncate nanosecond timestamps to microseconds.
-
-    This function works on Arrow Arrays and ChunkedArrays, and it recurses to convert nested
-    timestamps.
-
-    Parameters
-    ----------
-    a : :class:`pyarrow.Array` or :class:`pyarrow.ChunkedArray`
-    dt : :class:`DataType`
-        The Spark data type corresponding to the Arrow Array to be converted.
-    truncate : bool, default True
-        Whether to truncate nanosecond timestamps to microseconds. (default ``True``)
-    timezone : str, optional
-        The timezone to convert from. If there is a timestamp type, it's required.
-
-    Returns
-    -------
-    :class:`pyarrow.Array` or :class:`pyarrow.ChunkedArray`
-    """
     import pyarrow.types as types
     import pyarrow as pa
     import pyarrow.compute as pc
@@ -427,11 +345,8 @@ def _check_arrow_array_timestamps_localize(
     if types.is_timestamp(a.type) and a.type.tz is None and type(dt) == TimestampType:
         assert timezone is not None
 
-        # Only localize timestamps that will become Spark TimestampType columns.
-        # Do not localize timestamps that will become Spark TimestampNTZType columns.
         return pc.assume_timezone(a, timezone)
     if types.is_list(a.type):
-        # Return the ListArray as-is if it contains no nested fields or timestamps
         if not types.is_nested(a.type.value_type) and not types.is_timestamp(a.type.value_type):
             return a
 
@@ -442,7 +357,6 @@ def _check_arrow_array_timestamps_localize(
             mask=a.is_null() if a.null_count else None,
         )
     if types.is_map(a.type):
-        # Return the MapArray as-is if it contains no nested fields or timestamps
         if (
             not types.is_nested(a.type.key_type)
             and not types.is_nested(a.type.item_type)
@@ -467,7 +381,6 @@ def _check_arrow_array_timestamps_localize(
 
         return pa.MapArray.from_arrays(**params)
     if types.is_struct(a.type):
-        # Return the StructArray as-is if it contains no nested fields or timestamps
         if all(
             [
                 not types.is_nested(a.type.field(i).type)
@@ -501,29 +414,9 @@ def _check_arrow_array_timestamps_localize(
 def _check_arrow_table_timestamps_localize(
     table: "pa.Table", schema: StructType, truncate: bool = True, timezone: Optional[str] = None
 ) -> "pa.Table":
-    """
-    Convert timestamps in a PyArrow Table to timezone-naive in the specified timezone if the
-    corresponding Spark data type is TimestampType in the specified Spark schema is TimestampType,
-    and optionally truncate nanosecond timestamps to microseconds.
-
-    Parameters
-    ----------
-    table : :class:`pyarrow.Table`
-    schema : :class:`StructType`
-        The Spark schema corresponding to the schema of the Arrow Table.
-    truncate : bool, default True
-        Whether to truncate nanosecond timestamps to microseconds. (default ``True``)
-    timezone : str, optional
-        The timezone to convert from. If there is a timestamp type, it's required.
-
-    Returns
-    -------
-    :class:`pyarrow.Table`
-    """
     import pyarrow.types as types
     import pyarrow as pa
 
-    # Return the table as-is if it contains no nested fields or timestamps
     if all([not types.is_nested(at) and not types.is_timestamp(at) for at in table.schema.types]):
         return table
 
@@ -539,23 +432,6 @@ def _check_arrow_table_timestamps_localize(
 
 
 def _check_series_localize_timestamps(s: "PandasSeriesLike", timezone: str) -> "PandasSeriesLike":
-    """
-    Convert timezone aware timestamps to timezone-naive in the specified timezone or local timezone.
-
-    If the input series is not a timestamp series, then the same series is returned. If the input
-    series is a timestamp series, then a converted series is returned.
-
-    Parameters
-    ----------
-    s : pandas.Series
-    timezone : str
-        the timezone to convert. if None then use local timezone
-
-    Returns
-    -------
-    pandas.Series
-        `pandas.Series` that have been converted to tz-naive
-    """
     from pyspark.sql.pandas.utils import require_minimum_pandas_version
 
     require_minimum_pandas_version()
@@ -563,7 +439,6 @@ def _check_series_localize_timestamps(s: "PandasSeriesLike", timezone: str) -> "
     import pandas as pd
 
     tz = timezone or _get_local_timezone()
-    # TODO: handle nested timestamps, such as ArrayType(TimestampType())?
     if isinstance(s.dtype, pd.DatetimeTZDtype):
         return s.dt.tz_convert(tz).dt.tz_localize(None)
     else:
@@ -573,21 +448,6 @@ def _check_series_localize_timestamps(s: "PandasSeriesLike", timezone: str) -> "
 def _check_series_convert_timestamps_internal(
     s: "PandasSeriesLike", timezone: str
 ) -> "PandasSeriesLike":
-    """
-    Convert a tz-naive timestamp in the specified timezone or local timezone to UTC normalized for
-    Spark internal storage
-
-    Parameters
-    ----------
-    s : pandas.Series
-    timezone : str
-        the timezone to convert. if None then use local timezone
-
-    Returns
-    -------
-    pandas.Series
-        `pandas.Series` where if it is a timestamp, has been UTC normalized without a time zone
-    """
     from pyspark.sql.pandas.utils import require_minimum_pandas_version
 
     require_minimum_pandas_version()
@@ -597,38 +457,8 @@ def _check_series_convert_timestamps_internal(
         is_datetime64_dtype,
     )
 
-    # TODO: handle nested timestamps, such as ArrayType(TimestampType())?
     if is_datetime64_dtype(s.dtype):
-        # When tz_localize a tz-naive timestamp, the result is ambiguous if the tz-naive
-        # timestamp is during the hour when the clock is adjusted backward during due to
-        # daylight saving time (dst).
-        # E.g., for America/New_York, the clock is adjusted backward on 2015-11-01 2:00 to
-        # 2015-11-01 1:00 from dst-time to standard time, and therefore, when tz_localize
-        # a tz-naive timestamp 2015-11-01 1:30 with America/New_York timezone, it can be either
-        # dst time (2015-01-01 1:30-0400) or standard time (2015-11-01 1:30-0500).
-        #
-        # Here we explicit choose to use standard time. This matches the default behavior of
-        # pytz.
-        #
-        # Here are some code to help understand this behavior:
-        # >>> import datetime
-        # >>> import pandas as pd
-        # >>> import pytz
-        # >>>
-        # >>> t = datetime.datetime(2015, 11, 1, 1, 30)
-        # >>> ts = pd.Series([t])
-        # >>> tz = pytz.timezone('America/New_York')
-        # >>>
-        # >>> ts.dt.tz_localize(tz, ambiguous=True)
-        # 0   2015-11-01 01:30:00-04:00
-        # dtype: datetime64[ns, America/New_York]
-        # >>>
-        # >>> ts.dt.tz_localize(tz, ambiguous=False)
-        # 0   2015-11-01 01:30:00-05:00
-        # dtype: datetime64[ns, America/New_York]
-        # >>>
-        # >>> str(tz.localize(t))
-        # '2015-11-01 01:30:00-05:00'
+        # Ambiguous fall-back-hour localizations resolve to standard time, matching pytz. https://pandas.pydata.org/docs/reference/api/pandas.Series.tz_localize.html
         tz = timezone or _get_local_timezone()
         return s.dt.tz_localize(tz, ambiguous=False).dt.tz_convert("UTC")
     elif isinstance(s.dtype, pd.DatetimeTZDtype):
@@ -640,22 +470,6 @@ def _check_series_convert_timestamps_internal(
 def _check_series_convert_timestamps_localize(
     s: "PandasSeriesLike", from_timezone: Optional[str], to_timezone: Optional[str]
 ) -> "PandasSeriesLike":
-    """
-    Convert timestamp to timezone-naive in the specified timezone or local timezone
-
-    Parameters
-    ----------
-    s : pandas.Series
-    from_timezone : str
-        the timezone to convert from. if None then use local timezone
-    to_timezone : str
-        the timezone to convert to. if None then use local timezone
-
-    Returns
-    -------
-    pandas.Series
-        `pandas.Series` where if it is a timestamp, has been converted to tz-naive
-    """
     from pyspark.sql.pandas.utils import require_minimum_pandas_version
 
     require_minimum_pandas_version()
@@ -667,7 +481,6 @@ def _check_series_convert_timestamps_localize(
 
     from_tz = from_timezone or _get_local_timezone()
     to_tz = to_timezone or _get_local_timezone()
-    # TODO: handle nested timestamps, such as ArrayType(TimestampType())?
     if isinstance(s.dtype, pd.DatetimeTZDtype):
         return s.dt.tz_convert(to_tz).dt.tz_localize(None)
     elif is_datetime64_dtype(s.dtype) and from_tz != to_tz:
@@ -689,69 +502,24 @@ def _check_series_convert_timestamps_localize(
 def _check_series_convert_timestamps_local_tz(
     s: "PandasSeriesLike", timezone: str
 ) -> "PandasSeriesLike":
-    """
-    Convert timestamp to timezone-naive in the specified timezone or local timezone
-
-    Parameters
-    ----------
-    s : pandas.Series
-    timezone : str
-        the timezone to convert to. if None then use local timezone
-
-    Returns
-    -------
-    pandas.Series
-        `pandas.Series` where if it is a timestamp, has been converted to tz-naive
-    """
     return _check_series_convert_timestamps_localize(s, None, timezone)
 
 
 def _check_series_convert_timestamps_tz_local(
     s: "PandasSeriesLike", timezone: str
 ) -> "PandasSeriesLike":
-    """
-    Convert timestamp to timezone-naive in the specified timezone or local timezone
-
-    Parameters
-    ----------
-    s : pandas.Series
-    timezone : str
-        the timezone to convert from. if None then use local timezone
-
-    Returns
-    -------
-    pandas.Series
-        `pandas.Series` where if it is a timestamp, has been converted to tz-naive
-    """
     return _check_series_convert_timestamps_localize(s, timezone, None)
 
 
 def _convert_map_items_to_dict(s: "PandasSeriesLike") -> "PandasSeriesLike":
-    """
-    Convert a series with items as list of (key, value), as made from an Arrow column of map type,
-    to dict for compatibility with non-arrow MapType columns.
-    :param s: pandas.Series of lists of (key, value) pairs
-    :return: pandas.Series of dictionaries
-    """
     return cast("PandasSeriesLike", s.apply(lambda m: None if m is None else {k: v for k, v in m}))
 
 
 def _convert_dict_to_map_items(s: "PandasSeriesLike") -> "PandasSeriesLike":
-    """
-    Convert a series of dictionaries to list of (key, value) pairs to match expected data
-    for Arrow column of map type.
-    :param s: pandas.Series of dictionaries
-    :return: pandas.Series of lists of (key, value) pairs
-    """
     return cast("PandasSeriesLike", s.apply(lambda d: list(d.items()) if d is not None else None))
 
 
 def _to_corrected_pandas_type(dt: DataType) -> Optional[Any]:
-    """
-    When converting Spark SQL records to Pandas `pandas.DataFrame`, the inferred data type
-    may be wrong. This method gets the corrected data type for Pandas if that type may be
-    inferred incorrectly.
-    """
     import numpy as np
 
     if type(dt) == ByteType:
@@ -788,49 +556,13 @@ def _create_converter_to_pandas(
     timestamp_utc_localized: bool = True,
     ndarray_as_list: bool = False,
 ) -> Callable[["pd.Series"], "pd.Series"]:
-    """
-    Create a converter of pandas Series that is created from Spark's Python objects,
-    or `pyarrow.Table.to_pandas` method.
-
-    Parameters
-    ----------
-    data_type : :class:`DataType`
-        The data type corresponding to the pandas Series to be converted.
-    nullable : bool, optional
-        Whether the column is nullable or not. (default ``True``)
-    timezone : str, optional
-        The timezone to convert from. If there is a timestamp type, it's required.
-    struct_in_pandas : str, optional
-        How to handle struct type. If there is a struct type, it's required.
-        When ``row``, :class:`Row` object will be used.
-        When ``dict``, :class:`dict` will be used. If there are duplicated field names,
-        The fields will be suffixed, like `a_0`, `a_1`.
-        Must be one of: ``row``, ``dict``.
-    error_on_duplicated_field_names : bool, optional
-        Whether raise an exception when there are duplicated field names.
-        (default ``True``)
-    timestamp_utc_localized : bool, optional
-        Whether the timestamp values are localized to UTC or not.
-        The timestamp values from Arrow are localized to UTC,
-        whereas the ones from `df.collect()` are localized to the local timezone.
-    ndarray_as_list : bool, optional
-        Whether `np.ndarray` is converted to a list or not (default ``False``).
-
-    Returns
-    -------
-    The converter of `pandas.Series`
-    """
     import numpy as np
     import pandas as pd
 
     pandas_type = _to_corrected_pandas_type(data_type)
 
     if pandas_type is not None:
-        # SPARK-21766: if an integer field is nullable and has null values, it can be
-        # inferred by pandas as a float column. If we convert the column with NaN back
-        # to integer type e.g., np.int16, we will hit an exception. So we use the
-        # pandas-inferred float type, rather than the corrected type from the schema
-        # in this case.
+        # SPARK-21766: nullable integer columns with nulls stay pandas-inferred float. https://issues.apache.org/jira/browse/SPARK-21766
         if isinstance(data_type, IntegralType) and nullable:
 
             def correct_dtype(pser: pd.Series) -> pd.Series:
@@ -872,16 +604,12 @@ def _create_converter_to_pandas(
                 if _element_conv is None:
 
                     def convert_array_ndarray_as_list(value: Any) -> Any:
-                        # In Arrow Python UDF, ArrayType is converted to `np.ndarray`
-                        # whereas a list is expected.
                         return list(value)
 
                 else:
                     assert _element_conv is not None
 
                     def convert_array_ndarray_as_list(value: Any) -> Any:
-                        # In Arrow Python UDF, ArrayType is converted to `np.ndarray`
-                        # whereas a list is expected.
                         return [_element_conv(v) if v is not None else None for v in value]
 
                 return convert_array_ndarray_as_list
@@ -893,12 +621,10 @@ def _create_converter_to_pandas(
 
                 def convert_array_ndarray_as_ndarray(value: Any) -> Any:
                     if isinstance(value, np.ndarray):
-                        # `pyarrow.Table.to_pandas` uses `np.ndarray`.
                         return np.array(
                             [_element_conv(v) if v is not None else None for v in value]
                         )
                     else:
-                        # otherwise, `list` should be used.
                         return [_element_conv(v) if v is not None else None for v in value]
 
                 return convert_array_ndarray_as_ndarray
@@ -910,15 +636,12 @@ def _create_converter_to_pandas(
             if _key_conv is None and _value_conv is None:
 
                 def convert_map(value: Any) -> Any:
-                    # `pyarrow.Table.to_pandas` uses `list` of key-value tuple.
-                    # otherwise, `dict` should be used.
                     return dict(value)
 
             else:
 
                 def convert_map(value: Any) -> Any:
                     if isinstance(value, list):
-                        # `pyarrow.Table.to_pandas` uses `list` of key-value tuple.
                         return {
                             (_key_conv(k) if _key_conv is not None and k is not None else k): (
                                 _value_conv(v) if _value_conv is not None and v is not None else v
@@ -926,7 +649,6 @@ def _create_converter_to_pandas(
                             for k, v in value
                         }
                     else:
-                        # otherwise, `dict` should be used.
                         return {
                             (_key_conv(k) if _key_conv is not None and k is not None else k): (
                                 _value_conv(v) if _value_conv is not None and v is not None else v
@@ -958,20 +680,17 @@ def _create_converter_to_pandas(
 
                     def convert_struct_as_row(value: Any) -> Any:
                         if isinstance(value, dict):
-                            # `pyarrow.Table.to_pandas` uses `dict`.
                             _values = [
                                 value.get(name, None) for i, name in enumerate(dedup_field_names)
                             ]
                             return _create_row(field_names, _values)
                         else:
-                            # otherwise, `Row` should be used.
                             return _create_row(field_names, value)
 
                 else:
 
                     def convert_struct_as_row(value: Any) -> Any:
                         if isinstance(value, dict):
-                            # `pyarrow.Table.to_pandas` uses `dict`.
                             _values = [
                                 conv(v) if conv is not None and v is not None else v
                                 for conv, v in zip(
@@ -981,7 +700,6 @@ def _create_converter_to_pandas(
                             ]
                             return _create_row(field_names, _values)
                         else:
-                            # otherwise, `Row` should be used.
                             _values = [
                                 conv(v) if conv is not None and v is not None else v
                                 for conv, v in zip(field_convs, value)
@@ -995,17 +713,14 @@ def _create_converter_to_pandas(
 
                     def convert_struct_as_dict(value: Any) -> Any:
                         if isinstance(value, dict):
-                            # `pyarrow.Table.to_pandas` uses `dict`.
                             return {name: value.get(name, None) for name in dedup_field_names}
                         else:
-                            # otherwise, `Row` should be used.
                             return dict(zip(dedup_field_names, value))
 
                 else:
 
                     def convert_struct_as_dict(value: Any) -> Any:
                         if isinstance(value, dict):
-                            # `pyarrow.Table.to_pandas` uses `dict`.
                             return {
                                 name: conv(v) if conv is not None and v is not None else v
                                 for name, conv, v in zip(
@@ -1015,7 +730,6 @@ def _create_converter_to_pandas(
                                 )
                             }
                         else:
-                            # otherwise, `Row` should be used.
                             return {
                                 name: conv(v) if conv is not None and v is not None else v
                                 for name, conv, v in zip(dedup_field_names, field_convs, value)
@@ -1110,34 +824,6 @@ def _create_converter_from_pandas(
     error_on_duplicated_field_names: bool = True,
     ignore_unexpected_complex_type_values: bool = False,
 ) -> Callable[["pd.Series"], "pd.Series"]:
-    """
-    Create a converter of pandas Series to create Spark DataFrame with Arrow optimization.
-
-    Parameters
-    ----------
-    data_type : :class:`DataType`
-        The data type corresponding to the pandas Series to be converted.
-    timezone : str, optional
-        The timezone to convert from. If there is a timestamp type, it's required.
-    error_on_duplicated_field_names : bool, optional
-        Whether raise an exception when there are duplicated field names.
-        (default ``True``)
-    ignore_unexpected_complex_type_values : bool, optional
-        Whether ignore the case where unexpected values are given for complex types.
-        If ``False``, each complex type expects:
-
-        * array type: :class:`Iterable`
-        * map type: :class:`dict`
-        * struct type: :class:`dict` or :class:`tuple`
-
-        and raise an AssertionError when the given value is not the expected type.
-        If ``True``, just ignore and return the give value.
-        (default ``False``)
-
-    Returns
-    -------
-    The converter of `pandas.Series`
-    """
     import pandas as pd
 
     if isinstance(data_type, TimestampType):
@@ -1180,7 +866,6 @@ def _create_converter_from_pandas(
                     assert _element_conv is not None
 
                     def convert_array(value: Any) -> Any:
-                        # Iterable
                         return [_element_conv(v) if v is not None else None for v in value]
 
             return convert_array
@@ -1218,13 +903,11 @@ def _create_converter_from_pandas(
                 if _key_conv is None and _value_conv is None:
 
                     def convert_map(value: Any) -> Any:
-                        # dict
                         return list(value.items())
 
                 else:
 
                     def convert_map(value: Any) -> Any:
-                        # dict
                         return [
                             (
                                 _key_conv(k) if _key_conv is not None and k is not None else k,
@@ -1292,7 +975,6 @@ def _create_converter_from_pandas(
                                 for name, key in zip(dedup_field_names, field_names)
                             }
                         else:
-                            # tuple
                             return dict(zip(dedup_field_names, value))
 
                 else:
@@ -1308,7 +990,6 @@ def _create_converter_from_pandas(
                                 )
                             }
                         else:
-                            # tuple
                             return {
                                 name: conv(v) if conv is not None and v is not None else v
                                 for name, conv, v in zip(dedup_field_names, field_convs, value)
@@ -1410,7 +1091,6 @@ def _deduplicate_field_names(dt: DataType) -> DataType:
 
 
 def _to_numpy_type(type: DataType) -> Optional["np.dtype"]:
-    """Convert Spark data type to NumPy type."""
     import numpy as np
 
     if type == ByteType():
