@@ -1,4 +1,3 @@
-// Trusted optional runtime; all compiler state is confined to a disposable worker.
 import {assemble,select} from './smithy.js';
 const protocol='umf.smithy.worker.v1';
 self.onmessage=({data})=>{

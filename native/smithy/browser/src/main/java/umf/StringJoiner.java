@@ -1,6 +1,5 @@
 package umf;
 import java.util.Objects;
-/** Compatibility implementation for TeaVM; mirrors the JDK StringJoiner contract. */
 public final class StringJoiner {
  private final String delimiter,prefix,suffix;private String emptyValue;private StringBuilder value;
  public StringJoiner(CharSequence delimiter){this(delimiter,"","");}
