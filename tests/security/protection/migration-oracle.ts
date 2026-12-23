@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../../src/generated/core-model';
-/** Independent S15 component oracle. Expected values are authored here, not copied from engine output. */
 import * as api from '../../../src/index';
 const ref=(elementId:string)=>({documentId:'review-domain',moduleId:'model',elementId});
 const clone=<T>(v:T):T=>JSON.parse(JSON.stringify(v));
@@ -41,7 +40,6 @@ export function runOracle(){
  }
  const f=fixture(),up=api.upgradeSecurityPolicySource(f.policy,'forward-revision').target as any;
  const badCuts:any[]=[['untrusted',{trusted:false}],['generation',{expectedGeneration:'different'}],['policy-id',{policyId:'foreign'}],['policy-revision',{policyRevision:'foreign'}],['ontology-id',{ontologyDocumentId:'foreign'}],['ontology-revision',{ontologyRevision:'foreign'}],['no-subject',{subjects:[]}],['two-subjects',{subjects:[f.cut.subjects[0],f.cut.subjects[0]]}],['no-coverage',{coverage:[]}],['steps',{maxSteps:1}],['malformed-max',{maxSteps:true}]];
- // Constant disclosure needs no input-field coverage; use a field-dependent condition for coverage controls.
  const dependent=clone(up);dependent.rules.push({id:'requires-active',effect:'require',actions:['read'],target:[ref('Asset')],condition:{op:'eq',left:{kind:'resource',field:ref('active')},right:{kind:'constant',field:ref('active'),value:{boolean:true}}}});
  for(const [name,patch] of badCuts)assert('cut-refusal:'+name,same(eval2(dependent,f,{...f.cut,policyRevision:'forward-revision',...patch}).result,no()));
  for(const [name,change] of [
