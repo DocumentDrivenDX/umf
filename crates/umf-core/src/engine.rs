@@ -16,8 +16,6 @@ use std::{
 #[derive(Clone, Debug)]
 pub struct SemanticContext {
     pub document: Value,
-    /// Source-preserving Python view when validation entered through the
-    /// Python compatibility API. Core callbacks continue to use `document`.
     pub source_document: Option<Arc<crate::python_value::PythonConsumerValue>>,
     pub source_payload: Option<Arc<crate::python_value::PythonConsumerValue>>,
     pub path: Utf16,
@@ -40,9 +38,6 @@ pub trait Capabilities {
         context: &SemanticContext,
     ) -> Result<Vec<Diagnostic>, Utf16>;
 
-    /// Context-aware callback path for bindings that must meter serialization
-    /// or host-value materialization. Resource failures remain operation
-    /// errors instead of becoming ordinary model diagnostics.
     fn validate_extension_with_context(
         &mut self,
         token: u64,
@@ -54,8 +49,6 @@ pub trait Capabilities {
             .map_err(CapabilityError::Host)
     }
 
-    /// Borrow the source-preserving Python document when the engine is using
-    /// its compatibility carrier. Ordinary implementations return `None`.
     fn python_source_document(&self) -> Option<&crate::python_value::PythonConsumerValue> {
         None
     }
@@ -86,8 +79,6 @@ struct WireRegistryEntry {
     estimated_bytes: usize,
 }
 
-/// Result of binding-owned registry admission. Native token identities come
-/// from the request bytes. Host callbacks are provided afresh on every call.
 #[doc(hidden)]
 #[derive(Debug)]
 pub struct WireRegistry {
@@ -97,15 +88,10 @@ pub struct WireRegistry {
 }
 
 impl Engine {
-    // The engine reserves this full allowance for each retained schema.
     const WIRE_SCHEMA_LOOKUP_BUDGET: usize = 1024 * 1024;
 
-    // Leave headroom under the retained-memory target for estimating compiled schemas.
     const WIRE_REGISTRY_BUDGET: usize = 24 * 1024 * 1024;
 
-    // Retained wire requests share the same immutable engine resources. The
-    // cache lock covers only byte comparisons and publication, never admission
-    // or invocation of a host callback.
     #[doc(hidden)]
     pub fn cached_wire_registry(&self, bytes: &str) -> Option<Arc<WireRegistry>> {
         let cache = self
@@ -343,8 +329,6 @@ impl Capabilities for FieldValueNoCapabilities {
     }
 }
 impl Engine {
-    /// Compare a caller-supplied retained-dispatch resource witness while
-    /// charging every visited value and object key to the current operation.
     pub fn matches_resource_values_with_context(
         &self,
         core_schema: &Value,
@@ -360,9 +344,8 @@ impl Engine {
             && resource_values_equal(&self.resources.constraints, constraints, ctx)?
             && resource_values_equal(&self.resources.domain_policy, domain_policy, ctx)?)
     }
-    /// Resolve a declared core Field default without mutating its source.
-    /// This is the Rust-owned CONTRACT-049 operation used by the opt-in
-    /// model binding; missing and present-null remain distinct states.
+    /// Resolve a declared core Field default (CONTRACT-049).
+    
     pub fn resolve_core_default_public(
         &self,
         source: &Value,
@@ -377,9 +360,6 @@ impl Engine {
         self.resolve_core_default_after_preflight(source, identity, state, ctx)
     }
 
-    /// Run default semantics on admitted operands after the staged state and
-    /// relevant identity checks have passed. This avoids a second source copy
-    /// in the raw host-object route.
     pub(crate) fn resolve_core_default_after_preflight(
         &self,
         source: Value,
@@ -414,8 +394,6 @@ impl Engine {
         let module_id = get(&identity, "module").and_then(as_utf16);
         let element_id = get(&identity, "element").and_then(as_utf16);
 
-        // Source is already admitted. The predecessor validates it before
-        // identity cardinality and nonempty checks.
         if get(&source, "umf") != Some(&Value::string_utf8("0.10.0")) {
             return Err(properties_error(
                 "Expected valid current 0.10.0 envelope",
@@ -523,9 +501,6 @@ impl Engine {
                         .saturating_add(diagnostic.message.len())
                         .saturating_add(64);
                 }
-                // Compact JSON escaping can expand a UTF-16 unit to six
-                // ASCII units. Admit that upper bound before allocating the
-                // diagnostic envelope and serialized refusal string.
                 ctx.charge_text(diagnostic_units.saturating_mul(6), Utf16::default())?;
                 let diagnostics = Value::Array(
                     validation
@@ -566,10 +541,8 @@ impl Engine {
         ]))
     }
 
-    /// Evaluate the public CONTRACT-049 field-value operation. The caller does
-    /// not provide a registry: like the TypeScript API, this operation uses an
-    /// empty default registry while still validating the complete source.
-    /// Identity members remain UTF-16 values until exact lookup is complete.
+    /// Evaluate the public CONTRACT-049 field-value operation.
+    
     pub fn validate_core_field_value_public(
         &self,
         source: &Value,
@@ -595,8 +568,6 @@ impl Engine {
         self.validate_core_field_value_after_admission(source, identity, value, ctx)
     }
 
-    /// Apply the shared semantic body after host operands have been admitted
-    /// in predecessor order. It does not copy source, identity, or value.
     pub(crate) fn validate_core_field_value_after_admission(
         &self,
         source: Value,
@@ -726,9 +697,6 @@ impl Engine {
         core_field_identity_refusal(identity)
     }
 
-    /// Shared Field-value body for callers that already own an admitted
-    /// immutable source and have selected the exact Field. This intentionally
-    /// performs no source copy or document revalidation.
     pub(crate) fn validate_core_field_value_admitted(
         &self,
         source: &Value,
@@ -793,10 +761,6 @@ impl Engine {
         })
     }
 
-    /// Evaluate a Field literal against an already selected, possibly edited
-    /// source. This matches the predecessor schema-literal check used while
-    /// declaring allowed values/defaults: it does not require the whole
-    /// intermediate document to validate before the literal is checked.
     pub fn validate_schema_literal_public(
         &self,
         source: &Value,
@@ -823,10 +787,6 @@ impl Engine {
         })
     }
 
-    /// Evaluate a Field literal with the caller-selected refinement mode.
-    /// Model scalar adapters use the unrefined form for declared opaque token
-    /// families such as float/date/time/timestamp while retaining wrapper and
-    /// exact text admission.
     pub fn validate_schema_literal_with_refinements_public(
         &self,
         source: &Value,
@@ -854,9 +814,6 @@ impl Engine {
         })
     }
 
-    /// Apply the direct `checkSchemaLiteral` contract to an already admitted
-    /// source, selected Field and literal. Unlike the validation projection,
-    /// this returns the first literal diagnostic as an operation error.
     pub fn check_schema_literal_public(
         &self,
         source: &Value,
@@ -966,8 +923,6 @@ impl Engine {
         self.validate_document_observed(value, registry, capabilities, ctx, None)
     }
 
-    /// Validate a document while reporting the predecessor's observational
-    /// work categories. The observer never charges or alters `Context`.
     pub(crate) fn validate_document_observed(
         &self,
         value: &Value,
@@ -1043,9 +998,6 @@ impl Engine {
         self.validate_admitted_document(document, None, provider, capabilities, ctx, observer)
     }
 
-    /// Selection-only admission that retains host-owned structure messages
-    /// until its private host refusal materializer. The established public
-    /// Validation API continues to require static diagnostics.
     pub(crate) fn selection_diagnostic_packet_with_provider(
         &self,
         document: &Value,
@@ -1053,8 +1005,6 @@ impl Engine {
         capabilities: &mut dyn Capabilities,
         ctx: &mut Context<'_>,
     ) -> Result<crate::selection_diagnostics::SelectionDiagnosticMaterialization, EngineError> {
-        // Match the public observed provider path's second admission copy and
-        // its model-error conversion before structural validation.
         let document = match copy_json(document, ctx) {
             Ok(document) => document,
             Err(error) => {
@@ -1149,10 +1099,8 @@ impl Engine {
         })
     }
 
-    /// Validate one value against an explicitly selected Field in the current
-    /// core 0.10.0 document. This is the Rust counterpart used by the opt-in
-    /// CONTRACT-049 JavaScript numeric context; it does not infer identity or
-    /// treat an unqualified context as declared-domain validation.
+    /// Validate one value against a selected Field (CONTRACT-049 numeric context).
+    
     pub fn validate_core_field_value(
         &self,
         source: &Value,
@@ -1225,9 +1173,6 @@ impl Engine {
         })
     }
 
-    /// Validate a Python-compatible source tree. Core semantics operate on a
-    /// checked interoperable projection; extension callbacks also receive the
-    /// original source tree through `SemanticContext::source_document`.
     pub fn validate_python_document(
         &self,
         source: &crate::python_value::PythonConsumerValue,
@@ -1316,9 +1261,6 @@ impl Engine {
         })
     }
 
-    /// Run only the core structural schema and normalize its diagnostics using
-    /// the generated structuralDiagnostic policy. This intentionally skips
-    /// the generic semantic constraint program.
     pub fn core_structure_diagnostics(
         &self,
         value: &Value,
@@ -1327,8 +1269,6 @@ impl Engine {
         let snapshot = crate::copy_json(value, ctx)?;
         self.core_structure_admitted_snapshot(&snapshot, ctx)
     }
-    // Both callers own the fully checked snapshot; no capability or observer
-    // receives mutable access between admission and this borrowed evaluation.
     fn core_structure_admitted_snapshot(&self,value:&Value,ctx:&mut Context<'_>) -> Result<Vec<Diagnostic>,EngineError> {
         let structural=self.core.validate_owned_core_snapshot(value,ctx)?;
         self.present_core_structure(structural,ctx)
@@ -1364,9 +1304,6 @@ impl Engine {
             _ => Severity::Error,
         };
 
-        // Reserve enough metered work for the worst case (one normalized
-        // diagnostic plus one `then` diagnostic per structural error) before
-        // cloning model strings, normalizing messages, or allocating records.
         let record_slots = structural.len().checked_mul(2).ok_or_else(|| {
             EngineError::new("LIMIT", Utf16::default(), "Diagnostic count overflow")
         })?;
@@ -1419,8 +1356,6 @@ impl Engine {
         Ok(diagnostics)
     }
 
-    /// Execute the core semantic program without performing structural
-    /// validation. This preserves the predecessor constraint-only API.
     pub fn run_core_constraints(
         &self,
         document: &Value,
@@ -1443,8 +1378,6 @@ impl Engine {
         )
     }
 
-    /// Execute only the core semantic program while preserving a Python
-    /// source document for capability callbacks.
     pub fn run_python_core_constraints(
         &self,
         source: &crate::python_value::PythonConsumerValue,
@@ -1499,8 +1432,6 @@ impl Engine {
             .and_then(|v| get(v, "umf"))
             .and_then(|v| get(v, "const"))
     }
-    /// Opaque construction-owned catalogue; no new admission proof is minted
-    /// for raw Engine backing or an expired/foreign construction Context.
     #[doc(hidden)]
     pub fn codegen_catalogue_with_context(&self,ctx:&mut Context<'_>)->Result<Option<crate::schema::CodegenCatalogue>,EngineError>{
         ctx.charge_work(2,Utf16::default())?;
@@ -1676,9 +1607,6 @@ mod registration_provider_tests {
     }
 }
 
-/// Charge the size and traversal work of diagnostic parameters before the
-/// normalizer turns them into message text. This does not apply the source
-/// text ceiling; these values are already admitted semantic data.
 fn charge_value_output(value: &Value, ctx: &mut Context<'_>) -> Result<(), EngineError> {
     match value {
         Value::Null | Value::Bool(_) | Value::Number(_) => ctx.charge_work(1, Utf16::default()),
