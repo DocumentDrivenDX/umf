@@ -24,10 +24,6 @@ import software.amazon.smithy.model.shapes.Shape;
 import software.amazon.smithy.model.shapes.ShapeId;
 import software.amazon.smithy.model.shapes.ToShapeId;
 
-/**
- * Provides top-down access to all resources and operations contained within a
- * service or resource closure.
- */
 public final class TopDownIndex implements KnowledgeIndex {
     private final Map<ShapeId, Set<ResourceShape>> resources = new HashMap<>();
     private final Map<ShapeId, Set<OperationShape>> operations = new HashMap<>();
@@ -38,7 +34,6 @@ public final class TopDownIndex implements KnowledgeIndex {
         NeighborProvider provider = NeighborProviderIndex.of(model).getProvider();
         Walker walker = new Walker(provider);
 
-        // Only traverse resource and operation bindings.
         Predicate<Relationship> filter = rel -> {
             RelationshipType type = rel.getRelationshipType();
             return type == RelationshipType.RESOURCE || type.isOperationBinding();
@@ -74,32 +69,14 @@ public final class TopDownIndex implements KnowledgeIndex {
         operations.put(container, Collections.unmodifiableSet(containedOperations));
         resources.put(container, Collections.unmodifiableSet(containedResources));
 
-        // Store sorted copies of the sets separately. These *could* just be produced on the fly
-        // by wrapping the un-sorted set when getContainedX is called, but that defeats the
-        // spirit of knowledge indexes - all the work should be done up front and not repeated.
         sortedOperations.put(container, umf.RuntimeCompat.unmodifiableSortedSet(new TreeSet<>(containedOperations)));
         sortedResources.put(container, umf.RuntimeCompat.unmodifiableSortedSet(new TreeSet<>(containedResources)));
     }
 
-    /**
-     * Get all operations in service or resource closure.
-     *
-     * <p>Operations returned are be sorted by id.
-     *
-     * @param entity Service or resource shape ID.
-     * @return Returns all operations in the service closure.
-     */
     public Set<OperationShape> getContainedOperations(ToShapeId entity) {
         return getContainedOperations(entity, true);
     }
 
-    /**
-     * Get all operations in service or resource closure.
-     *
-     * @param entity Service or resource shape ID.
-     * @param sorted Whether to return the operations sorted by id.
-     * @return Returns all operations in the service closure.
-     */
     public Set<OperationShape> getContainedOperations(ToShapeId entity, boolean sorted) {
         if (sorted) {
             return sortedOperations.getOrDefault(entity.toShapeId(), Collections.emptySet());
@@ -108,25 +85,10 @@ public final class TopDownIndex implements KnowledgeIndex {
         }
     }
 
-    /**
-     * Get all resources in a service or resource closure.
-     *
-     * <p>Resources returned are be sorted by id.
-     *
-     * @param entity Service or resource shape ID.
-     * @return Returns all resources in the service closure.
-     */
     public Set<ResourceShape> getContainedResources(ToShapeId entity) {
         return getContainedResources(entity, true);
     }
 
-    /**
-     * Get all resources in a service or resource closure.
-     *
-     * @param entity Service or resource shape ID.
-     * @param sorted Whether to return the resources sorted by id.
-     * @return Returns all resources in the service closure.
-     */
     public Set<ResourceShape> getContainedResources(ToShapeId entity, boolean sorted) {
         if (sorted) {
             return sortedResources.getOrDefault(entity.toShapeId(), Collections.emptySet());

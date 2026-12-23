@@ -30,35 +30,13 @@ import software.amazon.smithy.utils.ListUtils;
 import software.amazon.smithy.utils.MapUtils;
 import software.amazon.smithy.utils.SmithyBuilder;
 
-/**
- * Validates a model, including validators and suppressions loaded from traits and metadata.
- *
- * <p>Validators found in metadata and suppressions found in traits are automatically created and applied to the
- * model. Explicitly provided validators are merged with the validators and suppressions loaded from metadata.
- *
- * <p>The internal implementation of this class is broken into three parts: a builder, a validator, and a loaded
- * validator.
- *
- * <pre>
- * ModelValidator.builder().build().validate(model);
- * //            ^ creates Builder
- * //                      ^ creates ModelValidator
- * //                              ^ creates a LoadedModelValidator
- * </pre>
- *
- * <p>The builder is used to build up the customized context of the validator. ModelValidator is the created
- * {@link Validator} implementation isolated from the builder. LoadedModelValidator loads metadata from a Model and
- * performs the actual validation in an isolated context from the ModelValidator.
- */
 final class ModelValidator implements Validator {
 
-    // Lazy initialization holder class idiom to hold a default validator factory.
     private static final class LazyValidatorFactoryHolder {
         static final ValidatorFactory INSTANCE = ValidatorFactory.createServiceFactory(
                 ModelAssembler.class.getClassLoader());
     }
 
-    /** If these validators fail, then many others will too. Validate these first. */
     private static final Map<Class<?>, Validator> CORRECTNESS_VALIDATORS = MapUtils.of(
             TargetValidator.class,
             new TargetValidator(),
@@ -108,12 +86,6 @@ final class ModelValidator implements Validator {
 
         private Builder() {}
 
-        /**
-         * Adds an array of {@link Validator}s to use when running the ModelValidator.
-         *
-         * @param validators Validators to add.
-         * @return Returns the builder.
-         */
         public Builder addValidators(Collection<? extends Validator> validators) {
             for (Validator validator : validators) {
                 addValidator(validator);
@@ -121,12 +93,6 @@ final class ModelValidator implements Validator {
             return this;
         }
 
-        /**
-         * Adds a {@link Validator}.
-         *
-         * @param validator Validator to add.
-         * @return Returns the builder.
-         */
         public Builder addValidator(Validator validator) {
             if (!CORRECTNESS_VALIDATORS.containsKey(validator.getClass())) {
                 if (ValidationUtils.isCriticalValidator(validator.getClass())) {
@@ -138,13 +104,6 @@ final class ModelValidator implements Validator {
             return this;
         }
 
-        /**
-         * Sets the factory used to find built-in {@link Validator}s and to load validators found in model metadata.
-         *
-         * @param validatorFactory Factory to use to load {@code Validator}s.
-         * @param validationEventDecorator Provide a previously loaded and composed decorator.
-         * @return Returns the builder.
-         */
         public Builder validatorFactory(
                 ValidatorFactory validatorFactory,
                 ValidationEventDecorator validationEventDecorator
@@ -154,37 +113,16 @@ final class ModelValidator implements Validator {
             return this;
         }
 
-        /**
-         * Sets a custom event listener that receives each {@link ValidationEvent} as it is emitted.
-         *
-         * @param eventListener Event listener that consumes each event.
-         * @return Returns the builder.
-         */
         public Builder eventListener(Consumer<ValidationEvent> eventListener) {
             this.eventListener = Objects.requireNonNull(eventListener);
             return this;
         }
 
-        /**
-         * Includes a set of events that were already encountered in the result.
-         *
-         * <p>Suppressions and severity overrides will be applied to the given {@code events}. However, the validator
-         * assumes that the event has already been decorated and the event listener has already seen the event.
-         *
-         * @param events Events to include.
-         * @return Returns the builder.
-         */
         public Builder includeEvents(List<ValidationEvent> events) {
             this.includeEvents.get().addAll(events);
             return this;
         }
 
-        /**
-         * Enables legacy validation mode that does not fail if critical Validators emit an ERROR.
-         *
-         * @param legacyValidationMode Set to true to enable legacy validation mode.
-         * @return Returns the builder.
-         */
         public Builder legacyValidationMode(boolean legacyValidationMode) {
             this.legacyValidationMode = legacyValidationMode;
             return this;
@@ -192,7 +130,6 @@ final class ModelValidator implements Validator {
 
         @Override
         public ModelValidator build() {
-            // Adding built-in validators is deferred to allow for a custom factory to be set on the builder.
             addValidators(validatorFactory.loadBuiltinValidators());
             return new ModelValidator(this);
         }
@@ -215,8 +152,6 @@ final class ModelValidator implements Validator {
             this.criticalValidators = Collections.unmodifiableList(validator.criticalValidators);
             this.legacyValidationMode = validator.legacyValidationMode;
 
-            // Suppressing and elevating events is handled by composing a given decorator with a
-            // ModelBasedEventDecorator.
             ModelBasedEventDecorator modelBasedEventDecorator = new ModelBasedEventDecorator();
             ValidatedResult<ValidationEventDecorator> result = modelBasedEventDecorator.createDecorator(model);
             this.validationEventDecorator = result.getResult()
@@ -224,8 +159,6 @@ final class ModelValidator implements Validator {
                             ListUtils.of(decorator, validator.validationEventDecorator)))
                     .orElse(validator.validationEventDecorator);
 
-            // Events encountered while loading suppressions and overrides have been modified by everything the
-            // modelBasedEventDecorator knows about, but has not been modified by any custom decorator (if any).
             for (ValidationEvent event : result.getValidationEvents()) {
                 if (validationEventDecorator.canDecorate(event)) {
                     event = validationEventDecorator.decorate(event);
@@ -233,24 +166,20 @@ final class ModelValidator implements Validator {
                 events.add(event);
             }
 
-            // Now that the decorator is available, emit/decorate/suppress/collect explicitly provided events.
             for (ValidationEvent event : validator.events) {
                 pushEvent(event);
             }
 
-            // The decorator itself doesn't handle loading and applying validators, just modifying events.
             loadModelValidators(validator.validatorFactory);
         }
 
         private void loadModelValidators(ValidatorFactory validatorFactory) {
-            // Load validators defined in metadata.
             ValidatedResult<List<ValidatorDefinition>> loaded = ValidationLoader
                     .loadValidators(model.getMetadata());
             pushEvents(loaded.getValidationEvents());
             List<ValidatorDefinition> definitions = loaded.getResult().orElseGet(Collections::emptyList);
             ValidatorFromDefinitionFactory factory = new ValidatorFromDefinitionFactory(validatorFactory);
 
-            // Attempt to create the Validator instances and collect errors along the way.
             for (ValidatorDefinition val : definitions) {
                 ValidatedResult<Validator> result = factory.loadValidator(val);
                 result.getResult().ifPresent(validators::add);
@@ -262,10 +191,8 @@ final class ModelValidator implements Validator {
             }
         }
 
-        // Unknown validators don't fail the build!
         private static ValidationEvent unknownValidatorError(String name, SourceLocation location) {
             return ValidationEvent.builder()
-                    // Per the spec, the eventID is "UnknownValidator_<validatorName>".
                     .id("UnknownValidator_" + name)
                     .severity(Severity.WARNING)
                     .sourceLocation(location)
@@ -292,16 +219,13 @@ final class ModelValidator implements Validator {
         }
 
         private List<ValidationEvent> validate() {
-            // Perform critical correctness validation before other critical validators.
             events.addAll(streamEvents(CORRECTNESS_VALIDATORS.values().stream()));
             if (LoaderUtils.containsErrorEvents(events)) {
                 return events;
             }
 
-            // Same thing, but for other critical validators.
             events.addAll(streamEvents(criticalValidators.stream()));
 
-            // Only fail early here if legacy validation mode is enabled.
             if (!legacyValidationMode && LoaderUtils.containsErrorEvents(events)) {
                 return events;
             }
@@ -319,9 +243,6 @@ final class ModelValidator implements Validator {
         }
 
         private boolean filterPrelude(ValidationEvent event) {
-            // Don't emit any non-error events for prelude shapes and traits.
-            // This prevents custom validators from unnecessarily needing to worry about prelude shapes and trait
-            // definitions, but still allows for validation events when the prelude is broken.
             return event.getSeverity() == Severity.ERROR || !event.getShapeId()
                     .filter(Prelude::isPreludeShape)
                     .isPresent();
