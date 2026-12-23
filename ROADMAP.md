@@ -27,6 +27,9 @@ exercises it.
   2026-12-18. Slice 1 (signer, fixed examples, verifying functions) is merged and used by nothing; slices 2
   onward are not built, and the open questions in section 12 wait for the owner
   (`docs/helix/02-design/solution-designs/SD-034-shared-role-signed-person.md`).
+- The app vocabulary (`umf.app`): proposed specification, corpus and one Rust implementation behind the Python,
+  TypeScript and Go interfaces; nothing implemented, and the questions in section 9 wait for the owner
+  (`docs/helix/02-design/solution-designs/SD-035-app-vocabulary-specification.md`).
 - Saga and Actions: native execution conformance stays with the consumers; the vocabularies and assessment are here
   (`docs/helix/05-deploy/sagas.md`).
 - Domain packs and the Pack Tools generator: more pack inputs and targets (`docs/helix/01-frame/domain-pack-roadmap.md`).
