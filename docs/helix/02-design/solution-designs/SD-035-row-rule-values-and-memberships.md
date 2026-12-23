@@ -154,15 +154,16 @@ module declares at most 32 memberships.
 `app_editors` is over `Share` with level `editor`, keyed by `share_app`.
 
 **The first admin, and team creation.** A new team has no admin, so no person rule
-can admit its first member row. The rule, agreed with SD-911: team creation is a
-host operation in one transaction the host owns, with two audiences. The team row
-is inserted as the person and the creator's admin row under the batch audience; the
-batch rule admits only admin rows. It is not a `tx/2` action, because a `tx/2`
-action runs as one principal; SD-911 does not use team creation as a `tx/2`
-example. No person rule admits a self-insert, so a creator who is later removed
-cannot add themselves back (case `removed-creator-readds-self`). An earlier draft
-admitted the creator through `related(team, owner(team_by))`; that let a removed
-creator return, and it is withdrawn.
+can admit its first member row. The rule, shared with SD-911 and SD-038: the team
+row is written as the person (by the person's `tx/2` statements, or a plain host
+insert), and the creator's admin row is a host operation under the batch audience,
+marked `bootstrap` (SD-038's `app.lower` marks it), in the same transaction, which
+the host owns. The admin-row insert is never part of a single-principal `tx/2`
+action, and a `tx/2` effect carries no audience of its own. The batch rule admits
+only admin rows. No person rule admits a self-insert, so a creator who is later
+removed cannot add themselves back (case `removed-creator-readds-self`). An earlier
+draft admitted the creator through `related(team, owner(team_by))`; that let a
+removed creator return, and it is withdrawn.
 
 **Insert without `RETURNING`.** The `team` select rule is `memberIn` only, and at
 the team insert no member row exists yet. PostgreSQL applies SELECT policies to the
@@ -507,7 +508,7 @@ Questions about interfaces, bindings and parallel code are in ADR-010.
 | D4 | Each membership needs a declared index; UMF emits no index the source did not declare |
 | D5 | Memberships match the person only, not group rows, until SD-034's group model exists |
 | D6 | Messages are in one language per source, with a stable `code`; clients localize by code |
-| D7 | Team creation is a host operation with two audiences, as in section 4, agreed with SD-911 |
+| D7 | The creator's admin row is a host operation under the batch audience, marked `bootstrap`, outside any single-principal `tx/2` action, as in section 4; shared with SD-911 and SD-038 |
 
 **For the owner:**
 
