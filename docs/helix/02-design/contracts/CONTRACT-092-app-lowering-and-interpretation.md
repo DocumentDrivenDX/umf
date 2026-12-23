@@ -180,15 +180,16 @@ enforces it, and the precondition is removed from the action. Anything else is
 | Committed | `{ok:true, created, changed}`: `created` is the first inserted key, and `changed` lists `{record, key}` per effect, in order |
 | `expect_unmet` on a precondition's `assert` | That precondition's failure code |
 | `expect_unmet` on an entity's exact-key effect | `NOT_FOUND`, with `field` set to the parameter |
-| A violation of a refusal-coded constraint | That constraint's code (SD-035) |
-| A failure the classifier names `CONFLICT` | `CONFLICT`, without the native text **[change D-6]** |
-| A failure the classifier names `RETRY`, with `retryable` set | Not an app outcome: the host rolls back and retries the whole transaction, and `app.interpret` refuses the input |
-| A failure the classifier names `NATIVE_FAILURE` | `NATIVE_FAILURE`, without the native text |
+| The classifier's `PRECONDITION_FAILED` | The result's code, from the refusal table (SD-035) |
+| The classifier's `CONFLICT` | The result's code: a refusal-coded unique constraint's code, else `CONFLICT` **[change D-6]** |
+| The classifier's `DENIED` | `FORBIDDEN` |
+| The classifier's `RETRY` | Not an app outcome. Retrying is the host's choice; if it does not retry, `app.interpret` refuses the input |
+| The classifier's `NATIVE_FAILURE` | `NATIVE_FAILURE` |
 
-The names, their SQLSTATEs, receipts and `retryable` flag are the shared classifier's,
-defined once in ADR-010 decision 4
-([ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md)). A business
-rejection is shown to the person; a retryable failure never is.
+The classifier's names are the shared ones. Their SQLSTATEs, codes,
+messages and `retryable` flag are defined once, in ADR-010 decision 4
+([ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md)). No app
+outcome carries the native text.
 
 **Team creation.** An action that creates a scope record, such as a team, also makes
 its creator the first admin. No person rule can admit that admin row, because no admin
