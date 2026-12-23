@@ -68,7 +68,7 @@ Some of the named cases they hold:
 | `lower/access.json` | `no-rules-allow-person`, `role-only`, `owner-from-user-key`, `existential-to-via`, `derived-inlined`, `when-with-coalesce-not-lowered` |
 | `lower/actions.json` | `create-to-insert`, `set-entity-expect-one`, `link-to-set-fk`, `precondition-to-assert`, `unique-precondition-to-constraint`, `optional-omitted` (D-8), `first-admin-bootstrap`, `steps-not-lowered` (D-11) |
 | `bind/params.json` | `forbidden-role`, `required-empty`, `integer-not-whole`, `timestamp-rfc3339` (D-7), `create-key-from-host` |
-| `interpret/outcomes.json` | `assert-code`, `entity-not-visible-not-found`, `unique-refusal-code`, `unique-conflict` (D-6), `retry-not-an-outcome`, `native-failure` |
+| `interpret/outcomes.json` | `assert-code`, `entity-not-visible-not-found`, `unique-refusal-code`, `unique-conflict` (D-6), `fk-conflict`, `check-refusal-code`, `row-rule-denied-forbidden`, `retry-not-an-outcome`, `native-failure` |
 | `derive/order.json` | `dependency-order`, `chain-depth-4` (D-4), `cycle-refused`, `hidden-rows-not-summed` (D-2), `error-null`, `rows-key-order` (C-14) |
 
 ## Runs

@@ -138,7 +138,7 @@ at `460c8dbf`.
 | Preconditions | `tx/2` `assert` carrying the failure code; hidden-row conditions as SD-035 refusal-coded constraints | The host and the database |
 | Page data | SD-037 read sets, one per record shown, each one statement | The host |
 | Derived values | Not lowered: `app.derive` over the read-set response | UMF function, called by the host |
-| Outcome | `app.interpret` over the `tx/2` outcome or the shared classifier's name (`CONFLICT`, `RETRY`, `NATIVE_FAILURE`, ADR-010) | UMF function, called by the host; the host retries on `RETRY` |
+| Outcome | `app.interpret` over the `tx/2` outcome or the shared classifier's result (ADR-010 decision 4) | UMF function, called by the host; the host retries on `RETRY` |
 | Checks | Database cases with declared outcomes | UMF's test-only harness, in CI on PostgreSQL 18; the host's workers on Lakebase |
 
 ## 6. Alternatives rejected
