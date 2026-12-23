@@ -132,10 +132,14 @@ def public_request(url, *, missing_ok=False):
 def verify_download(url, host, record):
     parsed = urlsplit(url)
     require(parsed.scheme == "https" and parsed.netloc == host and not parsed.username, "Unexpected archive host")
-    with public_request(url) as response:
+    response = public_request(url, missing_ok=True)
+    if response is None:
+        return False
+    with response:
         require(urlsplit(response.geturl()).netloc == host, "Unexpected download redirect")
         require(hashlib.file_digest(response, "sha256").hexdigest() == record["sha256"],
                 f'Registry bytes differ for {record["file"]}')
+    return True
 
 
 def npm_visible(record):
@@ -147,8 +151,7 @@ def npm_visible(record):
         package = json.load(response)
     require(package["name"] == record["name"] and package["version"] == record["version"],
             "Unexpected npm package identity")
-    verify_download(package["dist"]["tarball"], "registry.npmjs.org", record)
-    return True
+    return verify_download(package["dist"]["tarball"], "registry.npmjs.org", record)
 
 
 def crate_visible(record):
@@ -163,8 +166,7 @@ def crate_visible(record):
         return False
     require(len(matches) == 1 and matches[0]["name"] == name and not matches[0]["yanked"]
             and matches[0]["cksum"] == record["sha256"], f'Conflicting crates.io version {record["file"]}')
-    verify_download(f'https://static.crates.io/crates/{name}/{record["file"]}', "static.crates.io", record)
-    return True
+    return verify_download(f'https://static.crates.io/crates/{name}/{record["file"]}', "static.crates.io", record)
 
 
 def crate_metadata(archive, record):
