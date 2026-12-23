@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Real installed/native factory controls. SOURCE ONLY until admitted execution.
-
-No fake backend, conditional native skips or public 1M allowance relaxation.
-Private explicit setup below is diagnostic; it does not qualify ordinary 1M use.
-"""
 from contextlib import contextmanager
 from hashlib import sha256
 import json
@@ -52,11 +47,6 @@ def one_golden():
 
 @contextmanager
 def forward_real_native_control(state):
-    """Observe existing binding control; forward ORIGINAL amount/phase unchanged.
-
-    This is not a backend mock or native resource replacement. Strict positive
-    factory/call case below does not install this diagnostic observer.
-    """
     original = codegen._native_control
 
     def factory(work):
@@ -81,7 +71,6 @@ def forward_real_native_control(state):
 class InstalledCodegenFactoryNativeTests(unittest.TestCase):
     def test_bn01_public_installed_factory_manifest_copy_custody_and_one_strict_golden(self):
         pins, _ = pins_and_resources()
-        # Actual public constructor AND complete public call retain strict 1M.
         engine = codegen.CodegenEngine.from_installed(max_work=LIMIT)
         self.assertIs(type(engine._retained_resources), _rust_core._CodegenResources)
         manifest = engine.resource_source_manifest()
@@ -99,7 +88,6 @@ class InstalledCodegenFactoryNativeTests(unittest.TestCase):
             self.assertEqual(row['bytes'], len((ROOT / expected['path']).read_bytes()))
             self.assertEqual({k: row[k] for k in ('path', 'bytes', 'sha256')},
                              {k: expected[k] for k in ('path', 'bytes', 'sha256')})
-        # Mutating a paid returned copy must not mutate the native origin/report.
         manifest['resources'][0]['sha256'] = '0' * 64
         manifest['resources'].clear()
         again = engine.resource_source_manifest()
@@ -108,8 +96,6 @@ class InstalledCodegenFactoryNativeTests(unittest.TestCase):
         case = one_golden()
         self.assertEqual(engine.call('inspectAccessViews', case['request']),
                          {'ok': True, 'result': case['expected']})
-        # A foreign Python receiver is not an opaque native handle. No global
-        # native report symbol can replace receiver-bound native provenance.
         calls = []
         with self.assertRaises(TypeError):
             _rust_core._CodegenResources.resource_source_manifest(
@@ -119,7 +105,6 @@ class InstalledCodegenFactoryNativeTests(unittest.TestCase):
 
     def test_bn02_actual_ordinary_receiver_refuses_despite_python_mode_flag_mutation(self):
         _, resources = pins_and_resources()
-        # Explicit/ordinary setup is diagnostic, not a raised installed allowance.
         ordinary = codegen.CodegenEngine(resources, resource_mode='retained-native/1')
         native = ordinary._retained_resources
         self.assertIs(type(native), _rust_core._CodegenResources)
@@ -134,8 +119,6 @@ class InstalledCodegenFactoryNativeTests(unittest.TestCase):
             return None
         response = native.resource_source_manifest(control)
         self.assertTrue(trace, 'must reach actual native receiver origin guard')
-        # Semantic REQUEST is paid returned error-envelope transport, not a
-        # terminal host exception; decode through the genuine public helper.
         with self.assertRaises(UmfCoreError) as caught:
             _checked_envelope(response)
         self.assertEqual(caught.exception.code, 'REQUEST')
@@ -147,7 +130,7 @@ class InstalledCodegenFactoryNativeTests(unittest.TestCase):
                 state = {'trace': [], 'in_native': False, 'failure': None}
                 sentinel = RuntimeError('first actual native factory meter refusal')
                 def meter(amount):
-                    self.assertIs(type(amount), int)  # one-argument public API
+                    self.assertIs(type(amount), int)
                     if kind == 'meter' and state['in_native']:
                         raise sentinel
                 def cancelled():
@@ -169,8 +152,6 @@ class InstalledCodegenFactoryNativeTests(unittest.TestCase):
                 if kind == 'meter':
                     self.assertIs(caught.exception.__cause__, sentinel)
 
-        # PRIVATE diagnostic final-wrapper boundary. One successful genuine
-        # fixed-factory trace, then ONLY its final callback refusal (no matrix).
         trace = []
         def observe(amount, phase=None):
             trace.append((amount, phase))

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Pure wrapper boundary controls. The backend is synthetic, never native proof.
-
-Loads actual wrapper/helper source under an isolated package, without umf.__init__.
-Set UMF_FACTORY_BOUNDARY_SOURCE to a snapshot directory containing rust_codegen.py
-and _rust.py to test a retained source snapshot. No UMF native extension is loaded.
-"""
 from contextlib import contextmanager
 import importlib.abc
 import importlib.util
@@ -28,15 +22,12 @@ class _NoRealBackend(importlib.abc.MetaPathFinder):
         return None
 
 class _Backend(types.ModuleType):
-    """Closed pure backend double; hooks deliberately obey first-refusal return."""
     def __init__(self, name):
         super().__init__(name)
         self.calls=[]
         self.controls=[]
         self.factory_hook=None
         self.report_hook=None
-        # Synthetic opaque receiver: no per-handle writable origin field. Registry
-        # entries are installed by backend creation only and never rewritten.
         self._origins=MappingProxyType({})
         backend=self
         class _CodegenResources:
@@ -66,15 +57,12 @@ class _Backend(types.ModuleType):
 
     def _manifest(self, receiver, control):
         self.calls.append('manifest'); self.controls.append(control)
-        # Model actual immutable native/wire origin, not the Python mode flag.
-        # This is a pure backend double, not proof of real native enforcement.
         if self._origins.get(receiver) != 'installed':
             raise ValueError(json.dumps({'profile':'umf.core-wire/1','status':'error',
                 'code':'REQUEST','messageUnits':[ord(c) for c in
                     'Installed canonical source manifest is unavailable on this handle'],
                 'pathUnits':[]}))
         if self.report_hook is not None: self.report_hook(control)
-        # Original source helper creates/decodes transport; only backend output is fake.
         wire=self.rust._wire(self.report)
         return json.dumps({'profile':'umf.core-wire/1','status':'ok',
                            'wire':json.dumps(wire,separators=(',',':'))},separators=(',',':'))
@@ -180,18 +168,16 @@ class InstalledCodegenFactoryBoundaryTests(unittest.TestCase):
     def test_python_mode_flag_cannot_turn_ordinary_engine_into_installed_proof(self):
         with _loaded() as (m,b):
             e=m.CodegenEngine({name:{} for name in NAMES},resource_mode='retained-native/1')
-            e._resource_mode='installed-canonical/1'  # adversarial Python caller only
+            e._resource_mode='installed-canonical/1'
             with self.assertRaises(m.UmfCoreError) as caught: e.resource_source_manifest()
             self.assertEqual((caught.exception.code,str(caught.exception),caught.exception.path),
                              ('REQUEST','Installed canonical source manifest is unavailable on this handle',''))
-            # Ordinary handle really reached the backend receiver and refused there.
             self.assertEqual(b.calls,['explicit-retained','manifest'])
             ordinary=e._retained_resources
             self.assertEqual(b._origins[ordinary],'explicit')
             with self.assertRaises(TypeError): b._origins[ordinary]='installed'
             with self.assertRaises(AttributeError): ordinary.origin='installed'
             self.assertFalse(hasattr(b,'installed_codegen_resource_manifest'))
-            # A lookalike Python object cannot pass the actual exact-type guard.
             class Lookalike:
                 def resource_source_manifest(self,control):
                     raise AssertionError('lookalike receiver executed')
@@ -199,7 +185,6 @@ class InstalledCodegenFactoryBoundaryTests(unittest.TestCase):
             with self.assertRaises(m.UmfCoreError) as caught: e.resource_source_manifest()
             self.assertEqual(caught.exception.code,'REQUEST')
             self.assertEqual(b.calls,['explicit-retained','manifest'])
-            # Even an unregistered exact-type receiver has no origin in the double.
             e._retained_resources=object.__new__(b._CodegenResources)
             with self.assertRaises(m.UmfCoreError) as caught: e.resource_source_manifest()
             self.assertEqual(caught.exception.code,'REQUEST')
@@ -208,7 +193,6 @@ class InstalledCodegenFactoryBoundaryTests(unittest.TestCase):
 
     def test_absent_native_factory_refuses_without_explicit_fallback(self):
         with _loaded() as (m,b):
-            # Attribute resolution models an older backend, not a fake successful path.
             class Missing:
                 def create_codegen_resources(self,*args):
                     raise AssertionError('explicit fallback reached')
@@ -230,7 +214,7 @@ class InstalledCodegenFactoryBoundaryTests(unittest.TestCase):
     def test_phase_is_private_public_meter_is_one_argument(self):
         with _loaded() as (m,b):
             got=[]
-            def meter(amount): got.append(amount)  # rejects any second argument
+            def meter(amount): got.append(amount)
             def hook(c):
                 b.admit(c,4,'synthetic-phase'); b.admit(c,0,'terminal'); b.admit(c,2)
             b.factory_hook=hook
