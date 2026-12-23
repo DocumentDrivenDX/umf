@@ -19,10 +19,10 @@ ddx:
 
 **Status:** proposed, design only. Nothing here is implemented. The exact rules
 are proposed in [CONTRACT-090](../contracts/CONTRACT-090-declared-read-sets.md).
-The shared interface ADR decides, once for every design, the language
-interfaces, the C-ABI shape, the fixture runner, the native-failure classifier
-and the retirement of parallel code. This design follows it and adds only what is
-specific to read sets. Acceptance is gated on the PostgreSQL 18 and Lakebase runs
+[ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md) decides, once for every design, that UMF is pure functions, the
+language interfaces, the C ABI, the fixture format and runner, the native-failure
+classifier, the reference store and the retirement of parallel code. This design
+follows it and adds only what is specific to read sets. Acceptance is gated on the PostgreSQL 18 and Lakebase runs
 in section 8.
 
 ## 1. The problem
@@ -158,8 +158,8 @@ can only grow through large values, and `maxBytes` refuses those.
 | Native-failure classification | Native error | The shared classifier's code. For `DENIED`, the node path from the lowering's table map | UMF core (shared classifier) |
 
 None of these functions opens a connection, reads a clock or keeps state between
-calls. They are exposed through the interfaces and the C-ABI shape that the
-shared interface ADR defines.
+calls. Each is one operation in the core's operation table, reached through the
+interfaces and the C ABI of ADR-010.
 
 **The one statement.** Weft lowers the tree to one `SELECT` that returns one
 value. It uses nested `jsonb_agg` over `LATERAL` subqueries, one per node. Each
@@ -316,25 +316,27 @@ computed, not measured.
 
 ## 6. Conformance fixtures
 
-The fixtures live in `fixtures/read-sets/`, are validated by
-`spec/extensions/read-sets/fixture-read-set.schema.json`, and are run by the
-shared fixture runner (shared interface ADR). Each file is data:
+The fixtures live in `fixtures/read-sets/` in ADR-010's one fixture format (an
+operation name, the input, and the expected result or diagnostic codes) and run
+on its one runner. Read sets add no fixture format of their own. The input of a
+database case carries its setup as data:
 
 - records and row rules;
 - the rows each person sees (`visible`);
-- initial state and read sets;
-- calls with expected results.
+- initial state and the read set;
+- the call.
 
 There are two kinds of check:
 
 - **Pure checks, through every interface, with no database:** admission,
   cursors, and decoding a given statement result. Each execution fixture carries,
   as an oracle, the raw result the statement must produce.
-- **Database checks, run by the host-side harness on PostgreSQL 18 and on
-  Lakebase:** install the rules, check `visible`, run the lowered statement, and
+- **Database checks, run by the host, which owns the connection, on PostgreSQL 18
+  and on Lakebase:** install the rules, check `visible`, run the lowered statement, and
   compare its raw result with the oracle.
 
-This design needs no in-memory store; the oracle results stand in for it.
+These fixtures do not need ADR-010's reference store; the oracle results stand
+in for it.
 
 | Fixture | What it proves | Example case |
 | --- | --- | --- |
@@ -362,7 +364,7 @@ are estimates for one engineer, without review waits.
 
 | # | Work | Owner | Size |
 | --- | --- | --- | --- |
-| 1 | Contract text, schema, fixture schema, and the fifteen fixtures with oracle results | UMF | 4 to 5 days |
+| 1 | Contract text, schema, and the fifteen fixtures with oracle results | UMF | 4 to 5 days |
 | 2 | `admitReadSet` in the core, through the wheel and WebAssembly interfaces | UMF | 1 week |
 | 3 | `lowerReadSet`: one statement with `LATERAL`, `jsonb_agg`, `LIMIT page + 1` per node, canonical carriers, and cursor continuation | Weft | 1.5 to 2 weeks, the low end, since no such lowering exists today |
 | 4 | `decodeReadSetResult` and the cursor codec in the core | UMF | 1 week |
@@ -404,12 +406,12 @@ these pass, with their results kept as CI artifacts:
 
 ## 11. Questions for the owner
 
-Questions that concern every design are in the shared interface ADR.
+Questions that concern every design are in ADR-010.
 
 | # | Question | Recommendation |
 | --- | --- | --- |
 | 1 | Where do read sets live: a new `umf.read-sets` vocabulary, a member of `umf.tables`, or the studio's page vocabulary? | A new UMF vocabulary (section 2.1) |
 | 2 | CONTRACT-079 says a `page` read "orders by its complete component list ascending". CONTRACT-081 says keyset ordering "MAY mix ascending and descending", with the complete Key as suffix. The consumer declares `list_versions` descending. Which governs? | Amend CONTRACT-079 to CONTRACT-081's rule. Until this is settled, `studio-page.json` and `more-omitted.json` cannot be written |
-| 3 | Should a single read become a one-node read set, with one cursor token, and `umf.table-cursor/0.1` retire with the Python read logic in `umf_access`? | Yes: one read path and one token |
+| 3 | Should a single read become a one-node read set, with one cursor token, and `umf.table-cursor/0.1` retire when ADR-010 decision 6 retires the Python read logic in `umf_access`? | Yes: one read path and one token |
 | 4 | When there are too many bytes, refuse the whole response, or return a partial tree with cursors? | Refuse the whole response, with the path |
 | 5 | May a page narrow a read set at call time? | No. Every shape is reviewed source |

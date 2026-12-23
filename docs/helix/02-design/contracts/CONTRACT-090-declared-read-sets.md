@@ -40,7 +40,8 @@ UMF supplies pure functions only: admission, response decoding, the cursor codec
 and failure classification through the shared classifier. Weft supplies the
 lowering to one statement. The host owns authentication, the connection,
 the transaction, executing the statement, and which read sets it exposes. The
-interfaces and the C-ABI shape are those of the shared interface ADR. GraphQL is
+interfaces, the C ABI, the fixture format and the classifier are those of
+[ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md). GraphQL is
 out of scope.
 
 ## Normative Surface
@@ -147,7 +148,7 @@ Request-level codes are the existing `umf.access/1` codes.
 
 ## Conformance
 
-`fixtures/read-sets` (SD-037 section 6) is data and runs on the shared fixture
+`fixtures/read-sets` (SD-037 section 6) uses ADR-010's one fixture format and
 runner. The pure checks run through every interface. The database checks run on
 PostgreSQL 18 and on Lakebase and form the acceptance gate (SD-037 section 8).
 
@@ -161,7 +162,7 @@ the host's lifecycle check is added here from `migration-during-call.json`.
 ## Validation Checklist
 
 - [ ] JSON schema `spec/extensions/read-sets/read-sets-0.1.0.schema.json`
-- [ ] Fixture schema and the fifteen fixtures with oracle results
+- [ ] The fifteen fixtures, with oracle results, in ADR-010's fixture format
 - [ ] `admitReadSet`, `decodeReadSetResult` and the cursor codec in the core,
   through every interface
 - [ ] Weft `lowerReadSet`, passing the database fixtures
