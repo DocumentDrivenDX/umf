@@ -169,13 +169,10 @@ export interface SecurityProtectionFunctionResult {
 export interface UmfSecurityFunctionsEngine {
   inspectProtectionFunction(policy: unknown, catalog: unknown, closure: unknown, selection: unknown): SecurityProtectionFunctionResult;
   evaluateProtectionValue(policy: unknown, catalog: unknown, closure: unknown, selection: unknown): SecurityProtectionFunctionResult;
-  /** Internal candidate support; not re-exported by either UMF SDK root. */
   prepareCandidateLiteralSource(source: unknown, controls?: UmfCoreControls): {inspectCandidateLiteral(field: {documentId:string;moduleId:string;elementId:string}, value: unknown, limits: {includeIdentity:boolean;workLimit:number;textLimit:number}): {identity:string|null;identityUnits:number;textUnits:number;workUnits:number}};
   inspectCandidateLiteral(source: unknown, field: {documentId:string;moduleId:string;elementId:string}, value: unknown, limits: {includeIdentity:boolean;workLimit:number;textLimit:number}): {identity:string|null;identityUnits:number;textUnits:number;workUnits:number};
   catalogRecipe(input: unknown): unknown;
-  /** Private actions-reference comparison under ordinary core value limits. */
   inspectCoreCandidateLiteral(source: unknown, field: {documentId:string;moduleId:string;elementId:string}, value: unknown, limits: {includeIdentity:boolean;workLimit:number;textLimit:number}): {identity:string|null;identityUnits:number;textUnits:number;workUnits:number};
-  /** Private normalized catalog write snapshot comparison. */
   compareCatalogWrite(input: unknown): {mutations:readonly {key:string;operation:'create'|'update'|'delete';changed:readonly string[];ownership:boolean;policy:boolean}[];workUnits:number;literalUnits:number};
   foldCatalogWriteDecisions(decisions: readonly ('permit'|'deny'|'indeterminate'|'conflict')[]): 'permit'|'deny'|'indeterminate';
   planCatalogWriteIncidence(input: unknown): {mutations: readonly {key:string;ownership:boolean;policy:boolean}[];workUnits:number};
@@ -403,7 +400,6 @@ export interface CoreDatasetValuesReceipt {
   residuals: unknown[];
 }
 
-/** Opt-in Rust host-admission operations for full Dataset values. */
 export interface CoreDatasetValuesHostInputEngine {
   validateCoreDatasetValues(source: unknown, input: CoreDatasetCompactInput): CoreDatasetValuesReceipt;
   verifyCoreDatasetValues(receipt: CoreDatasetValuesReceipt, current: unknown, expectedInput: CoreDatasetCompactInput): CoreDatasetValuesReceipt;
@@ -413,10 +409,8 @@ export type CoreKeyTupleValue = {boolean: boolean} | {integerToken: string} | {d
 export interface CoreKeyTupleReceipt {operation: 'encode-core-key-tuple'; version: '4.0.0'; profile: 'umf-key-tuple-v1' | 'umf-key-tuple-v2'; source: unknown; identity: CoreKeyIdentity; values: CoreKeyTupleValue[]; keyPath: string; bytesHex: string}
 export interface PreparedCoreKeyTuples {readonly profile: 'umf.core.key-tuples.prepared/1'; readonly source: unknown; encode(identity: CoreKeyIdentity, values: CoreKeyTupleValue[]): CoreKeyTupleReceipt; encodeHex(identity: CoreKeyIdentity, values: CoreKeyTupleValue[]): string; verify(receipt: CoreKeyTupleReceipt): CoreKeyTupleReceipt}
 export declare function createCoreModelEngine(module: any, resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; resourceControls?: UmfCoreControls}): UmfCoreEngine & UmfCoreModelEngine;
-/** @internal Default-root facade while Key tuple exports remain on TypeScript. */
 export declare function createCoreModelRootEngine(module: any, resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; resourceControls?: UmfCoreControls}): UmfCoreEngine & UmfCoreRootModelEngine;
 export declare function createCoreModelRootKeyTupleEngine(module: any, resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; resourceControls?: UmfCoreControls}): UmfCoreRootModelEngine & Pick<UmfCoreModelEngine, 'readCoreKeyTupleBytes' | 'prepareCoreKeyTuples'>;
-/** Private opt-in shared retained Engine for model and Kind/Nullability operations. */
 export declare function initializeCoreModelRootKindNullabilityWasm(resources: UmfCoreResources, loader?: () => Promise<any>, host?: typeof globalThis, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; resourceControls?: UmfCoreControls}): Promise<UmfCoreDocumentEngine & UmfCoreRootModelEngine & Pick<UmfCoreModelEngine, 'readCoreKeyTupleBytes' | 'prepareCoreKeyTuples'> & {
   inspectCoreElementKind(source: unknown, identity: unknown): unknown;
   declareCoreElementKind(source: unknown, identity: unknown, kind: unknown): unknown;
@@ -428,7 +422,6 @@ export declare function initializeCoreModelRootKindNullabilityWasm(resources: Um
   setSemanticTypes(document: unknown, module: unknown, element: unknown, annotation: unknown): unknown;
   inspectSemanticTypePayload(payload: unknown, path: string): unknown;
 }>;
-/** Create the private Rust-owned umf.host-json/1 Core Cardinality admission engine. */
 export declare function createCoreCardinalityHostInputEngine(module: any, resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): {
   inspectCoreCardinality(source: unknown, identity: unknown): unknown;
   declareCoreCardinality(source: unknown, identity: unknown, request: unknown): unknown;
@@ -458,9 +451,7 @@ export interface UmfCoreRecordMembersEngine {
 export declare function createCoreRecordMembersEngine(module: any, resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; setupControls?: UmfCoreControls}): UmfCoreRecordMembersEngine;
 export declare function initializeCoreKeyTupleWasm(resources: UmfCoreResources, loader?: () => Promise<any>, host?: typeof globalThis, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; resourceControls?: UmfCoreControls}): Promise<Pick<UmfCoreModelEngine, 'encodeCoreKeyTuple' | 'verifyCoreKeyTuple' | 'readCoreKeyTupleBytes' | 'prepareCoreKeyTuples'>>;
 export declare function initializeCoreModelWasm(resources: UmfCoreResources, loader?: () => Promise<any>, host?: typeof globalThis, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): Promise<UmfCoreEngine & UmfCoreModelEngine>;
-/** @internal Default-root facade while Key tuple exports remain on TypeScript. */
 export declare function initializeCoreModelRootWasm(resources: UmfCoreResources, loader?: () => Promise<any>, host?: typeof globalThis, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): Promise<UmfCoreEngine & UmfCoreRootModelEngine>;
-/** Initialize the opt-in Rust-owned umf.host-json/1 logical Record-values route. */
 export declare function initializeCoreRecordValuesHostInputWasm(resources: UmfCoreResources, loader?: () => Promise<any>, host?: typeof globalThis, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): Promise<{validateCoreRecordValues(source: unknown, identity: unknown, values: unknown): unknown}>;
 export declare function initializeCoreKindNullabilityHostInputWasm(resources: UmfCoreResources, loader?: () => Promise<any>, host?: typeof globalThis, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; resourceControls?: UmfCoreControls}): Promise<{
   inspectCoreElementKind(source: unknown, identity: unknown): unknown;
@@ -506,14 +497,11 @@ export declare const DOCUMENT_COMPARISON_PROFILE: 'umf.schema-comparison/1';
 export interface DocumentChange { path: string; status: 'created' | 'removed' | 'changed'; before?: unknown; after?: unknown }
 export interface DocumentComparisonEngine { compareDocuments(before: unknown, after: unknown): DocumentChange[] }
 export declare function createDocumentComparisonEngine(module: any, options: {snapshot: (value: unknown) => unknown; profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): DocumentComparisonEngine;
-/** Semantic refusals from the opt-in JSON Schema adapter retain the TypeScript UmfError name. */
 export declare class UmfError extends Error { readonly code: string; readonly path: string }
 export interface ProtobufInspectDiagnostic {code: string; path: string; message: string; severity: 'error' | 'warning'}
 export interface ProtobufInspectResult {valid: boolean; complete: boolean; diagnostics: ProtobufInspectDiagnostic[]}
-export interface ProtobufInspector {/** Inspect a UMF document containing a tagged Protobuf descriptor extension. */ inspect(document: unknown): ProtobufInspectResult}
-/** Create the opt-in bounded Rust Protobuf descriptor inspector. */
+export interface ProtobufInspector {inspect(document: unknown): ProtobufInspectResult}
 export declare function createProtobufInspector(module: any, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): ProtobufInspector;
-/** Initialize the opt-in Protobuf descriptor inspector in a browser. */
 export declare function initializeProtobufInspectWasm(loader?: () => Promise<any>, host?: typeof globalThis, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): Promise<ProtobufInspector>;
 export interface ProtobufDescriptorDocumentEngine {
   readDescriptorSet(binary: Uint8Array): unknown;
@@ -526,7 +514,6 @@ export interface ProtobufDescriptorDocumentEngine {
   inspectProtobuf(document: unknown): ProtobufInspectResult;
   inspectProtobufPayload(payload: unknown): ProtobufInspectResult;
 }
-/** Create the opt-in descriptor/document operation packet; source compiler callbacks remain separate. */
 export declare function createProtobufDescriptorDocumentEngine(module: any, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): ProtobufDescriptorDocumentEngine;
 export declare function initializeProtobufDescriptorDocumentWasm(loader?: () => Promise<any>, host?: typeof globalThis, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): Promise<ProtobufDescriptorDocumentEngine>;
 export declare const PROTOBUF_SOURCE_IMPORT_PROFILE: 'umf-r8-protobuf-source-import/0.1.0';
@@ -548,7 +535,6 @@ export declare function createProtobufSourceExportEngine(module: any, options?: 
 export declare function initializeProtobufSourceExportWasm(loader?: () => Promise<any>, host?: typeof globalThis, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): Promise<ProtobufSourceExportEngine>;
 export interface AvroFieldMetadata {dependencyId?: string; path: string; record: string; nativeField: unknown; element: {id: string; name: string; description?: string; scalarType?: 'boolean' | 'integer' | 'float' | 'binary' | 'string' | 'date' | 'time' | 'timestamp' | 'decimal'; extensions: Record<string, never>}}
 export interface AvroFieldsEngine {deriveAvroFields(root: unknown, dependencies?: {id: string; root: unknown}[]): AvroFieldMetadata[]}
-/** Create the opt-in bounded Avro field-metadata projection over WASM. */
 export declare function createAvroFieldsEngine(module: any, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): AvroFieldsEngine;
 export declare const RECORD_TYPE_BINDING_PROFILE: 'umf.record-type-binding/1.0.0';
 export declare function executeRecordTypeBindingWire(module: any, wireJson: string, controlDispatcher?: (amount: number) => string | undefined): string;
@@ -559,17 +545,11 @@ export interface IcebergSchemaValidation {
   diagnostics: {code: string; path: string; message: string; severity: 'error' | 'warning'}[];
 }
 export interface IcebergSchemaEngine {
-  /** Import standalone Iceberg schema JSON as a tagged UMF extension document. */
   importSchema(source: string, id: string): unknown;
-  /** Export a validated schema without dropping unknown representation content. */
   exportSchema(document: unknown): string;
-  /** Inspect the pinned standalone schema subset; completeness remains false. */
   inspect(document: unknown): IcebergSchemaValidation;
-  /** Inspect an Iceberg payload through the native package validator for Registry use. */
   inspectPayload(payload: unknown): {code: string; path: string; message: string; severity: 'error' | 'warning'}[];
-  /** Return a copied tagged native JSON node at an RFC 6901 pointer. */
   getNode(document: unknown, pointer: string): unknown;
-  /** Return a validated candidate document; this does not commit or mutate input. */
   proposeNodeEdit(document: unknown, pointer: string, replacementJson: string): {document: unknown; validation: IcebergSchemaValidation};
 }
 export interface JsonSchemaResource {uri: string; source: string}
@@ -592,11 +572,9 @@ export interface JsonSchemaEngine {
   getJsonSchemaNode(document: unknown, pointer: string): unknown;
   walkJsonSchema(document: unknown): {pointer: string; node: unknown}[];
   parseNativeJson(source: string): JsonSchemaNativeJson;
-  /** Parse bounded JSON-compatible YAML profiles; YAML 1.1 options cover only the separately qualified subset. */
   parseNativeYaml(source: string, options?: {version?: '1.1' | '1.2'; dateOnly?: 'string'; booleanLexicon?: 'pyyaml'}): JsonSchemaNativeJson;
   editJsonSchemaNode(document: unknown, pointer: string, replacement: string): unknown;
 }
-/** Create the opt-in standalone Iceberg schema JSON engine using embedded pinned resources. */
 export declare function createIcebergSchemaEngine(module: any, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): IcebergSchemaEngine;
 
 export interface ArrowSchemaValidation {
@@ -613,7 +591,6 @@ export interface ArrowSchemaEngine {
   getNode(document: unknown, pointer: string): unknown;
   proposeNodeEdit(document: unknown, pointer: string, replacementJson: string): {document: unknown; validation: ArrowSchemaValidation};
 }
-/** Create the opt-in Arrow integration-schema JSON preservation engine; this does not activate a default route. */
 export declare function createArrowSchemaEngine(module: any, options?: {profile?: 'cooperative' | 'hard-isolated'; setupControls?: UmfCoreControls; controls?: UmfCoreControls}): ArrowSchemaEngine;
 
 export interface ArrowIpcEngine {
@@ -663,26 +640,20 @@ export interface ParquetCaptureEngine {
   renameParquetField(document: unknown, index: number, name: string): unknown;
 }
 export declare const ACCESS_RRF_PROFILE: 'umf-r8-access-rrf/0.1.0';
-export interface AccessRrfRequest { constant: string; topK: number; keyCount: number; /** Identity indexes ordered by ascending complete key for tie breaking. */ keyOrder: number[]; legs: number[][] }
+export interface AccessRrfRequest { constant: string; topK: number; keyCount: number; keyOrder: number[]; legs: number[][] }
 export interface AccessRrfResult { ordered: {identity: number; score: number}[] }
 export interface AccessRrfEngine { readonly profile: typeof ACCESS_RRF_PROFILE; score(request: AccessRrfRequest): AccessRrfResult }
-/** Create the opt-in pure RRF scorer; no default search route is changed. */
 export declare function createAccessRrfEngine(module: any, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): AccessRrfEngine;
-/** Create the opt-in exact-source Arrow IPC capture engine; no default route is changed. */
 export declare function createArrowIpcEngine(module: any, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): ArrowIpcEngine;
-/** Create the opt-in bounded Parquet capture/inspection engine; no default route is changed. */
 export declare function createParquetCaptureEngine(module: any, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): ParquetCaptureEngine;
 export declare function createJsonSchemaEngine(module: any, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): JsonSchemaEngine;
-/** Private string-input staged import profile; the default route is unchanged. */
 export declare const JSON_SCHEMA_STAGED_IMPORT_PROFILE: 'umf-r8-json-schema-staged-wasm-private/0.1.0';
 export interface JsonSchemaStagedImportEngine extends Pick<JsonSchemaEngine, 'importJsonSchema'> {
-  /** Private finite host-coercion profile; unsupported non-string inputs fail closed. */
   importJsonSchemaHostCoercion(source: unknown, options: {id: string; baseUri: string; resources?: Record<string, unknown>}): unknown;
 }
 export declare function createJsonSchemaStagedImportEngine(module: any): JsonSchemaStagedImportEngine;
 export declare function createPreparedJsonSchemaEngine(module: any, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; resourceControls?: UmfCoreControls}): PreparedJsonSchemaEngine;
 export declare function initializeJsonSchemaWasm(loader?: () => Promise<any>, host?: typeof globalThis, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): Promise<JsonSchemaEngine>;
-/** Initialize the opt-in standalone Iceberg schema JSON engine in a browser. */
 export declare function initializeIcebergSchemaWasm(loader?: () => Promise<any>, host?: typeof globalThis, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): Promise<IcebergSchemaEngine>;
 
 export interface UmfCodegenResources extends UmfCoreResources {tablesPackage: unknown; actionsPackage: unknown; bindingPackage: unknown; stableBindingPackage: unknown; sagaPackage?: unknown}
@@ -960,11 +931,7 @@ export interface PreparedWorkflow {
   loweredSource: string; effectRevisions: [action: string, revision: string][];
   steps: WorkflowStep[];
 }
-/**
- * One declared step. `successors` lists outcome routes, branch cases then `else`, a wait's timeout then its event
- * successor, or a set's or unawaited effect's `next`, in declaration order without repeats. Guard exits are not listed:
- * a due guard can additionally send any non-suppressed step to a `suppressed` exit.
- */
+/** `successors` lists outcome routes in declaration order without repeats; a due guard can also send steps to a `suppressed` exit. */
 export interface WorkflowStep { id: string; kind: 'effect' | 'wait' | 'branch' | 'set' | 'exit'; successors: string[]; disposition: string | null }
 export interface ElapsedDuration {
   profile: 'umf.exact-duration/1'; originalText: string; nanoseconds: string;
@@ -972,21 +939,14 @@ export interface ElapsedDuration {
 export type WorkflowScalar =
   | { type: 'text'; value: string }
   | { type: 'boolean'; value: boolean }
-  /** `value` is a canonical signed 128-bit decimal string. */
   | { type: 'integer'; value: string }
   | { type: 'duration'; value: { kind: 'elapsed'; text: string } | { kind: 'count'; count: string; unit: 'ns' | 'us' | 'ms' | 's' | 'min' | 'h' | 'fixed-day' | 'fixed-week' } }
-  /** RFC 3339 text; results return the original spelling. */
   | { type: 'instant'; value: string };
 export type WorkflowRecord = Record<string, WorkflowScalar>;
-/**
- * The exact pinned definition and identity of one enrollment. `sourceDigest` is the digest of the exact source bytes
- * (`PreparedWorkflow.sourceDigest`). A pin has no `definitionDigest`: that name is the lowered digest in compile results and
- * evidence, and a request pin carrying it is refused.
- */
+/** A pin names exact source bytes via `sourceDigest`; a request pin carrying a lowered `definitionDigest` is refused. */
 export interface WorkflowEnrollment { workflow: string; version: string; sourceDigest: string; record: string; id: string }
 export interface AdmitRequest {
   candidates: { record: string; enrollmentId: string }[];
-  /** `terminalAt` absent or null denotes an active enrollment. */
   history: { enrollment: WorkflowEnrollment; terminalAt?: string | null }[];
   now: string;
 }
@@ -996,35 +956,24 @@ export type WorkflowAdmission =
   | { kind: 'duplicateRecord' | 'duplicateEnrollment' | 'active' | 'reentryDenied' };
 export interface AdmitResult { admissions: WorkflowAdmission[]; retainedVersions: { version: string; sourceDigest: string }[] }
 export interface RunStateRequest { record: WorkflowRecord; runState?: WorkflowRecord }
-/** Empty: any member is a `REQUEST` finding. */
 export type InitialRunStateRequest = Record<string, never>;
 export interface InitialRunState { runState: WorkflowRecord }
 export interface RunStateSnapshot { snapshot: WorkflowRecord }
-/** `fresh` carries the effect facts and is read only at effect steps. */
 export interface GuardRequest { step: string; entering: boolean; snapshot: WorkflowRecord; fresh?: WorkflowRecord }
 export interface GuardResult { match: { index: number; exit: string } | null }
 export interface StepRequest { step: string; entering: boolean; snapshot: WorkflowRecord }
 export interface BranchResult { next: string }
 export type SetResult = { kind: 'suppressed'; exit: string } | { kind: 'update'; target: string; value: WorkflowScalar; next: string };
-/**
- * `fresh` carries the effect facts the definition declares; omit it when it declares none. `record` is the record snapshot;
- * for a workflow with run state it is the merged snapshot (record fields plus every run-state value, as
- * `snapshotWorkflowRunState` returns it), and run-state findings point into it (`/record/<id>`).
- */
+/** `fresh` carries the definition-declared effect facts; with run state, `record` is the merged snapshot and findings point into it. */
 export interface EffectRequest { step: string; entering: boolean; record: WorkflowRecord; fresh?: WorkflowRecord; enrollment: WorkflowEnrollment }
 export type EffectIntent =
   | { kind: 'suppressed'; exit: string }
   | {
     kind: 'invocation'; effect: string; action: string; actionRevision: string; awaitMode: 'none' | 'accepted' | 'result';
     idempotencyEnforcement: 'provider' | 'ledger' | 'provider-and-ledger'; identity: string; body: WorkflowRecord; bodyDigest: string; dispatchDestination: string | null;
-    /** The record to store: send it back as `original` to `compareWorkflowEffect`. */
     durable: DurableIntent;
   };
-/**
- * The `durable` record `prepareWorkflowEffect` returned; store it verbatim. `digest` is the SHA-256 of
- * `[format, identity, bodyDigest, action, actionRevision]` as compact JSON. An unknown `format` is a `FORMAT` finding and a
- * mismatched `digest` an `INTEGRITY` finding; the digest detects corruption, it does not authenticate storage.
- */
+/** Store verbatim; `digest` (SHA-256 of `[format, identity, bodyDigest, action, actionRevision]`) detects corruption, not authentication. */
 export interface DurableIntent { format: 'umf.workflow.intent/1'; identity: string; bodyDigest: string; action: string; actionRevision: string; digest: string }
 export interface CompareEffectRequest {
   current: EffectRequest;
@@ -1032,14 +981,10 @@ export interface CompareEffectRequest {
   retry?: { outcome: string; retriesSoFar: number; reconciled: boolean; wasAccepted: boolean };
 }
 export interface EffectComparison { replay: 'differentIdentity' | 'sameBody' | 'conflictingBody'; permitsRetry: boolean | null }
-/** An `outcome` observation requires `id` and `output`; the other kinds carry neither. */
 export type EffectObservation =
   | { at: string; kind: 'acceptance' | 'watermark' }
   | { at: string; kind: 'outcome'; id: string; output: WorkflowScalar };
-/**
- * `at` is the durable intent time and `enrollment` the pin the intent was prepared under (a pin of another definition is a
- * `PIN` finding). No guard is re-evaluated: guards were decided by `prepareWorkflowEffect`.
- */
+/** Guards were decided by `prepareWorkflowEffect` and are not re-evaluated; a mismatched enrollment pin is a `PIN` finding. */
 export interface ObserveEffectRequest { step: string; at: string; enrollment: WorkflowEnrollment; observations: EffectObservation[] }
 export interface WorkflowDeadline { utcSeconds: string; fractionalDigits: string }
 export type EffectResolution =
@@ -1047,16 +992,10 @@ export type EffectResolution =
   | { status: 'resolved'; outcome: string; next: string; wasAccepted: boolean };
 export interface ObservedEffect { deadline: WorkflowDeadline; resolutions: EffectResolution[] }
 export interface RegisterWaitRequest {
-  /** For a workflow with run state, `record` is the merged snapshot. */
   step: string; entering: boolean; record: WorkflowRecord; enrollment: WorkflowEnrollment;
   ordinal: number; previous: string; registered: string;
 }
-/**
- * The durable record of a registered wait; store it verbatim and send it back to `resolveWorkflowWait`. `digest` is the
- * SHA-256 of `[format, step, [workflow, version, sourceDigest, record, id], ordinal, previous, registered, key]` as compact
- * JSON, where `key` is null or `[type, canonical]`. An unknown `format` is a `FORMAT` finding and a mismatched `digest` an
- * `INTEGRITY` finding.
- */
+/** Store verbatim; `digest` covers the registration tuple as compact JSON, with mismatches reported as FORMAT or INTEGRITY findings. */
 export interface WaitRegistration {
   format: 'umf.workflow.wait-registration/1';
   step: string; enrollment: WorkflowEnrollment; ordinal: number; previous: string; registered: string;
@@ -1072,19 +1011,11 @@ export interface ResolveWaitRequest {
 }
 export type WaitDecision = { status: 'pending' } | { status: 'event'; id: string; next: string } | { status: 'deadline'; next: string };
 export interface ResolvedWait { deadline: WorkflowDeadline; decisions: WaitDecision[]; conflictingEventIds: string[] }
-/** The reported `outcome` of an effect and its typed `output`. */
 export interface EffectOutcomeRequest { step: string; enrollment: WorkflowEnrollment; outcome: string; output: WorkflowScalar }
-/** `next` is null for an unawaited effect, which has no outcome routes. */
 export interface EffectOutcomeRoute { next: string | null }
-/** The other version's exact definition text and its compile profile. */
 export interface InterventionTarget { source: string; profile: WorkflowProfile }
-/** `id` is `name@record`; `queued` is true only before entry has started. With a `target` the request is a repin, otherwise a cancel. */
 export interface InterventionRequest { id: string; enrollment: WorkflowEnrollment; queued: boolean; target?: InterventionTarget | null }
-/**
- * The durable intervention record; store it verbatim. `digest` is the SHA-256 of
- * `[format, id, kind, [workflow, version, sourceDigest, record, id], target]` as compact JSON, with `target` null or the same
- * five-part array.
- */
+/** Store verbatim; `digest` covers format, id, kind, the original enrollment and target as compact JSON. */
 export interface Intervention {
   format: 'umf.workflow.intervention/1'; id: string; kind: 'cancel' | 'repin';
   original: WorkflowEnrollment; target: WorkflowEnrollment | null; digest: string;
@@ -1099,7 +1030,6 @@ export interface SuppressionResult {
   } | null;
 }
 export interface EvidenceOutcome { status: 'passed' | 'failed' | 'inconclusive'; counterexample?: string; reason?: string }
-/** The serialized `umf.workflow.evidence/1` record. */
 export interface WorkflowEvidence {
   profile: 'umf.workflow.evidence/1'; property: string;
   kind: 'static-check' | 'bounded-model-check' | 'differential-test' | 'mutation-control' | 'runtime-run';
