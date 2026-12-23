@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed migration parity with executable discovery/process/network forbidden."""
 from __future__ import annotations
 
 import argparse
@@ -64,8 +63,7 @@ with patch.object(subprocess,'Popen',side_effect=only_native_cli), \
                 elif mutation=='recovery':changed['steps'][0]['recovery']='retry'
                 else:changed['unknown']=True
                 del changed['digest']
-                # Fixtures use ASCII object keys and integral numbers: this is
-                # exact RFC8785, including non-ASCII string values and sources.
+                # Fixtures use ASCII keys and integral numbers, so this dump is exact RFC8785 JCS: https://www.rfc-editor.org/rfc/rfc8785
                 changed['digest']=hashlib.sha256(json.dumps(changed,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()
                 try:
                     verify_table_migration(changed)

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Offline integration and refusal controls for the candidate mirror builder."""
 from __future__ import annotations
 
 import base64

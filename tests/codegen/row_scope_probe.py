@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Compare installed/embedded Python row_scope output to the TS corpus oracle."""
 import argparse
 import json
 from pathlib import Path
