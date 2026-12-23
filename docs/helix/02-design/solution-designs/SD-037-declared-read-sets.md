@@ -155,7 +155,7 @@ can only grow through large values, and `maxBytes` refuses those.
 | `lowerReadSet` | Admitted source, read-set ID, inputs, optional decoded cursor | One statement text and its typed parameters | Weft |
 | `decodeReadSetResult` | Admitted source, read-set ID, inputs, the statement's single result value (bytes), cursor secret | Nested response with `next` cursors, or a refusal with a path | UMF core |
 | `encodeCursor`, `decodeCursor` | Cursor payload and secret, or token and secret | Token; or payload, or `INVALID_CURSOR` | UMF core |
-| Native-failure classification | Native error | The shared classifier's name and code. For `DENIED`, the node path from the lowering's table map. A serialization or recovery conflict (SQLSTATE `40001`, for example on a replica) gets the classifier's retryable-failure name and maps to `BUSY`; it is never confused with the unique-violation name, which a read cannot produce | UMF core (shared classifier) |
+| Native-failure classification | Native error | The shared classifier's output, with the names and retryable flag that ADR-010 defines. A read can give `RETRY` or `NATIVE_FAILURE`, never `CONFLICT`. For a permission denial, also the node path from the lowering's table map, reported as `DENIED` | UMF core (shared classifier) |
 
 None of these functions opens a connection, reads a clock or keeps state between
 calls. Each is one operation in the core's operation table, reached through the
@@ -352,13 +352,13 @@ in-memory reference store, require none of it, and size none of it.
 | `cursor-keys.json` | Key fields returned without being listed | `fields` omits `app_id` on a page read; `app_id` is still in every item |
 | `ties.json` | Order with equal sort values | Children are ordered by a non-unique field. The key suffix decides, and the order is stable across continuation |
 | `more-omitted.json` | `omit` is visible | 7 versions, page 1: one item and `more:"omitted"` |
-| `one-optional.json` | Singleton nodes | `optional` with no row gives `null`. `one` with two rows gives the classifier's cardinality code, with the path |
+| `one-optional.json` | Singleton nodes | `optional` with no row gives `null`. `one` with two rows gives the single-read cardinality refusal, with the path |
 | `denied.json` | Native denial versus hidden rows | A table without a SELECT grant gives `DENIED` with that node's path. Hidden rows elsewhere are absent, not denied |
 | `inputs.json` | Parameters | A missing input is `INVALID` with its path; `null` for a required text is `INVALID` |
 | `carriers.json` | Typed values through PostgreSQL | integer, decimal, uuid, timestamptz, date, null and non-ASCII text: the canonical bytes equal the oracle on PostgreSQL 18 and on Lakebase |
 | `byte-limit.json` | Whole refusal | `maxBytes` 2048, with values totalling 3000 octets: `LIMIT_EXCEEDED` with path `/apps/items/2`, and no `data` |
 | `admission.json` | Static refusals | Depth 5; 17 nodes; a row bound of 10,050; a text parent bound to an integer parameter; a foreign read; a batch read; an unknown field; a child with no parent bind |
-| `migration-during-call.json` | No stale success across a migration | A migration commits while the host's call waits on its lifecycle check: `SCHEMA_MISMATCH` or `BUSY`, never a success against the old head. Database check only |
+| `migration-during-call.json` | No stale success across a migration | A migration commits while the host's call waits on its lifecycle check: `SCHEMA_MISMATCH` or `RETRY`, never a success against the old head. Database check only |
 
 ## 7. Sizes for the smallest studio slice
 

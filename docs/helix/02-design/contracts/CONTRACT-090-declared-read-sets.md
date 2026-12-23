@@ -117,8 +117,8 @@ takes the statement's one value as bytes and returns the response or a refusal:
 - The decoder drops the extra row of each collection. For that collection it then
   sets `next` (when `more` is `"cursor"`) or `more:"omitted"`.
 - Collections are objects even when empty. `one` and `optional` nodes give the
-  row or `null`; for `one`, a missing row or more than one row is the shared
-  classifier's cardinality code, with the path.
+  row or `null`; for `one`, a missing row or more than one row is the same
+  cardinality refusal a single `one` read gives (CONTRACT-079), with the path.
 - Crossing `maxBytes` refuses the whole response with `LIMIT_EXCEEDED` and the
   path of the value being added. No partial `data` is returned.
 - A result that does not match the read set's shape is refused as a malformed
@@ -141,11 +141,13 @@ and uses the same token.
 
 ### Failures
 
-A native failure of the statement is classified by the shared native-failure
-classifier. A native `DENIED` names the first node whose table the error names,
-using the lowering's table map. A serialization or recovery conflict gets the
-classifier's retryable-failure name, distinct from its unique-violation name, and
-maps to `BUSY`. Rows hidden by row rules are not failures.
+A native failure of the statement is classified by the shared classifier, whose
+names (`CONFLICT`, `RETRY`, `NATIVE_FAILURE`) and retryable flag are defined once in
+[ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md). A read can give `RETRY` (for example a serialization failure on a replica) or
+`NATIVE_FAILURE`; it cannot give `CONFLICT`. When the native failure is a permission
+denial, the decoder also names the first node whose table the error names, using
+the lowering's table map, and the request reports `DENIED`. Rows hidden by row
+rules are not failures.
 Request-level codes are the existing `umf.access/1` codes.
 
 ## Conformance
