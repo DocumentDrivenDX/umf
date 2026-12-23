@@ -51,7 +51,6 @@ fn actual_depth_and_ordinary_catalog_value_boundaries() {
 
 #[test]
 fn direct_value_text_retains_prior_profile_and_charges_before_copy() {
-    // Existing copyJson has no source/output-text ceiling on direct values.
     let input = Value::String(Utf16::new(vec![65; 4_000_001]));
     assert_eq!(copy_json(&input, &mut Context::ordinary()).unwrap(), input);
     let mut observed = Vec::new();

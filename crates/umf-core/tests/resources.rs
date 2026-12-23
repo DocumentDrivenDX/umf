@@ -95,7 +95,6 @@ fn engine_exposes_structural_only_and_constraint_only_paths() {
         .core_structure_diagnostics(&invalid, &mut Context::ordinary())
         .unwrap();
     assert!(!structural.is_empty());
-    // This entrypoint deliberately bypasses structural validation.
     let _ = engine
         .run_core_constraints(
             &invalid,

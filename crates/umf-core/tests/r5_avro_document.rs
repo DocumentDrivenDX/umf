@@ -155,8 +155,6 @@ fn predecessor_fixture_roundtrips_ordered_dependencies_metadata_and_detached_sou
         .1
         .clone();
     assert!(matches!(source_extensions, Value::Object(_)));
-    // The returned bundle source is independent of both its input and other
-    // returned bundle fields.
     *field_mut(&mut bundle.source, "id") = Value::string_utf8("changed");
     assert_eq!(
         fields(&document)
