@@ -1,0 +1,536 @@
+{
+ "umf": "0.10.0",
+ "id": "teams-row-rules",
+ "vocabularies": {
+  "umf.tables": {
+   "version": "0.1.0"
+  }
+ },
+ "modules": [
+  {
+   "id": "teams",
+   "namespace": "teams",
+   "elements": [
+    {
+     "id": "team_id",
+     "kind": "field",
+     "scalarType": "uuid",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "team_name",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "team_by",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "member_id",
+     "kind": "field",
+     "scalarType": "uuid",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "member_team",
+     "kind": "field",
+     "scalarType": "uuid",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "member_principal",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "member_role",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "app_id",
+     "kind": "field",
+     "scalarType": "uuid",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "app_team",
+     "kind": "field",
+     "scalarType": "uuid",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "app_owner",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "app_state",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "Team",
+     "kind": "record",
+     "members": [
+      {
+       "module": "teams",
+       "element": "team_id"
+      },
+      {
+       "module": "teams",
+       "element": "team_name"
+      },
+      {
+       "module": "teams",
+       "element": "team_by"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "teams",
+         "element": "team_id"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "TeamMember",
+     "kind": "record",
+     "members": [
+      {
+       "module": "teams",
+       "element": "member_id"
+      },
+      {
+       "module": "teams",
+       "element": "member_team"
+      },
+      {
+       "module": "teams",
+       "element": "member_principal"
+      },
+      {
+       "module": "teams",
+       "element": "member_role"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "teams",
+         "element": "member_id"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "App",
+     "kind": "record",
+     "members": [
+      {
+       "module": "teams",
+       "element": "app_id"
+      },
+      {
+       "module": "teams",
+       "element": "app_team"
+      },
+      {
+       "module": "teams",
+       "element": "app_owner"
+      },
+      {
+       "module": "teams",
+       "element": "app_state"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "teams",
+         "element": "app_id"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    }
+   ],
+   "extensions": {
+    "umf.tables": {
+     "profile": "postgresql18/0.1",
+     "tables": [
+      {
+       "id": "team",
+       "record": {
+        "module": "teams",
+        "element": "Team"
+       },
+       "name": "team",
+       "columns": [
+        {
+         "field": {
+          "module": "teams",
+          "element": "team_id"
+         },
+         "name": "team_id",
+         "nativeType": {
+          "kind": "uuid"
+         }
+        },
+        {
+         "field": {
+          "module": "teams",
+          "element": "team_name"
+         },
+         "name": "team_name",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "teams",
+          "element": "team_by"
+         },
+         "name": "team_by",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "owner",
+          "field": {
+           "module": "teams",
+           "element": "team_by"
+          }
+         },
+         "insert": {
+          "kind": "owner",
+          "field": {
+           "module": "teams",
+           "element": "team_by"
+          }
+         },
+         "update": {
+          "kind": "owner",
+          "field": {
+           "module": "teams",
+           "element": "team_by"
+          }
+         },
+         "delete": {
+          "kind": "owner",
+          "field": {
+           "module": "teams",
+           "element": "team_by"
+          }
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "deny"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        }
+       }
+      },
+      {
+       "id": "team_member",
+       "record": {
+        "module": "teams",
+        "element": "TeamMember"
+       },
+       "name": "team_member",
+       "columns": [
+        {
+         "field": {
+          "module": "teams",
+          "element": "member_id"
+         },
+         "name": "member_id",
+         "nativeType": {
+          "kind": "uuid"
+         }
+        },
+        {
+         "field": {
+          "module": "teams",
+          "element": "member_team"
+         },
+         "name": "member_team",
+         "nativeType": {
+          "kind": "uuid"
+         }
+        },
+        {
+         "field": {
+          "module": "teams",
+          "element": "member_principal"
+         },
+         "name": "member_principal",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "teams",
+          "element": "member_role"
+         },
+         "name": "member_role",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "owner",
+          "field": {
+           "module": "teams",
+           "element": "member_principal"
+          }
+         },
+         "insert": {
+          "kind": "deny"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "where",
+          "expr": {
+           "op": "eq",
+           "left": {
+            "op": "field",
+            "field": {
+             "module": "teams",
+             "element": "member_role"
+            }
+           },
+           "right": {
+            "op": "literal",
+            "value": {
+             "string": "admin"
+            }
+           }
+          }
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        }
+       }
+      },
+      {
+       "id": "app",
+       "record": {
+        "module": "teams",
+        "element": "App"
+       },
+       "name": "app",
+       "columns": [
+        {
+         "field": {
+          "module": "teams",
+          "element": "app_id"
+         },
+         "name": "app_id",
+         "nativeType": {
+          "kind": "uuid"
+         }
+        },
+        {
+         "field": {
+          "module": "teams",
+          "element": "app_team"
+         },
+         "name": "app_team",
+         "nativeType": {
+          "kind": "uuid"
+         }
+        },
+        {
+         "field": {
+          "module": "teams",
+          "element": "app_owner"
+         },
+         "name": "app_owner",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "teams",
+          "element": "app_state"
+         },
+         "name": "app_state",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "any",
+          "rules": [
+           {
+            "kind": "owner",
+            "field": {
+             "module": "teams",
+             "element": "app_owner"
+            }
+           },
+           {
+            "kind": "where",
+            "expr": {
+             "op": "eq",
+             "left": {
+              "op": "field",
+              "field": {
+               "module": "teams",
+               "element": "app_state"
+              }
+             },
+             "right": {
+              "op": "literal",
+              "value": {
+               "string": "published"
+              }
+             }
+            }
+           }
+          ]
+         },
+         "insert": {
+          "kind": "owner",
+          "field": {
+           "module": "teams",
+           "element": "app_owner"
+          }
+         },
+         "update": {
+          "kind": "owner",
+          "field": {
+           "module": "teams",
+           "element": "app_owner"
+          }
+         },
+         "delete": {
+          "kind": "owner",
+          "field": {
+           "module": "teams",
+           "element": "app_owner"
+          }
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "deny"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        }
+       }
+      }
+     ],
+     "seedSets": [],
+     "commands": []
+    }
+   }
+  }
+ ]
+}

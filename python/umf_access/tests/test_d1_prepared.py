@@ -197,3 +197,28 @@ def test_commands_write_the_same_artifacts(tmp_path, monkeypatch):
     assert migration.read_bytes() == prepare_d1_migration(
         SOURCE, renamed, policy=POLICY
     )
+
+
+def _where_rule(module, tables):
+    state = {"module": "demo", "element": "owner"}
+    tables[0]["policy"]["person"]["select"] = {
+        "kind": "any",
+        "rules": [
+            tables[0]["policy"]["person"]["select"],
+            {
+                "kind": "where",
+                "expr": {
+                    "op": "eq",
+                    "left": {"op": "field", "field": state},
+                    "right": {"op": "literal", "value": {"string": "published"}},
+                },
+            },
+        ],
+    }
+
+
+def test_a_where_row_rule_is_refused_with_its_place():
+    with pytest.raises(
+        ValueError, match=r"'where' at table notes, policy/person/select/rules/1"
+    ):
+        prepare_d1_read(edited(_where_rule), policy=POLICY)
