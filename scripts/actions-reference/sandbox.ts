@@ -7,7 +7,6 @@ import {exactJsonNumberToken} from '../../src/model/internal/json-number';
 import {UmfError} from '../../src/model/types';
 import {createReferenceHandlerTimingEmitter,type ReferenceHandlerTimingObservation,type ReferenceHandlerTimingObserver} from './timing';
 
-/** Host-only isolated runtime; trusted deployment admission lives in handlers.ts. */
 export const referenceHandlerImage='mcr.microsoft.com/playwright@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27';
 export type ReferenceHandlerOperation='read'|'exists'|'linked'|'create'|'set'|'delete'|'link'|'unlink';
 const confinement=['--pull=never','--network=none','--read-only','--user','65534:65534','--cap-drop=ALL','--security-opt=no-new-privileges','--pids-limit=32','--memory=128m','--memory-swap=128m','--cpus=1','--ipc=none','--log-driver=none','--entrypoint','/usr/bin/env'] as const;
@@ -19,7 +18,6 @@ function protocolJson(value:unknown):string {
   ? (JSON as typeof JSON & {rawJSON(token:string):unknown}).rawJSON(exactJsonNumberToken(item))
   : item);
 }
-// The isolated bootstrap mirrors the number encoding without loading host modules.
 const bootstrap=String.raw`
 const readline=require('node:readline');
 const lines=readline.createInterface({input:process.stdin});
@@ -50,7 +48,6 @@ export function referenceHandlerBuild(source:string):string{
  return createHash('sha256').update(JSON.stringify([referenceHandlerImage,confinement,runtime,bootstrap,source])).digest('hex');
 }
 export interface ReferenceHandlerProgram {id:string;version:string;build:string;source:string}
-/** Each attempt owns a private stdin/stdout channel and only its own disposable container. */
 export async function runReferenceHandler(program:ReferenceHandlerProgram,inputs:unknown,dispatch:(operation:ReferenceHandlerOperation,args:unknown[])=>unknown,timeoutMs=5000,observe?:(observation:ReferenceHandlerObservation)=>void,timingObserve?:ReferenceHandlerTimingObserver):Promise<unknown>{
  const timing=createReferenceHandlerTimingEmitter(timingObserve);timing('attempt-entered');
  program=copyJson(program) as unknown as ReferenceHandlerProgram;
@@ -68,15 +65,14 @@ export async function runReferenceHandler(program:ReferenceHandlerProgram,inputs
  const reportElapsedDeadline=()=>{if(!timeoutReported&&performance.now()>=deadline){timeoutReported=true;timing('execution-timeout');}};
  const withinDeadline=()=>{if(!active||performance.now()>=deadline){reportElapsedDeadline();active=false;abort('LIMIT','Handler absolute time bound exceeded');}};
  const timeout=new Promise<never>((_,reject)=>{timer=setTimeout(()=>{reportElapsedDeadline();active=false;creator.kill();child?.kill();reject(new UmfError('LIMIT','Handler time bound exceeded'));},timeoutMs);});
- const write=(value:unknown)=>{let line:string;try{line=protocolJson(value)+'\n';}catch{return abort('FRAME_ACCESS','Handler payload is outside qualified JSON profile');}if(line.length>131072)abort('LIMIT','Supervisor message exceeds bound');// A handler that closed its stdin (or exited) can no longer receive the response: a protocol failure, not a host crash.
+ const write=(value:unknown)=>{let line:string;try{line=protocolJson(value)+'\n';}catch{return abort('FRAME_ACCESS','Handler payload is outside qualified JSON profile');}if(line.length>131072)abort('LIMIT','Supervisor message exceeds bound');
  try{child!.stdin!.write(line);const flushed=child!.stdin!.flush();if(flushed instanceof Promise)flushed.catch(()=>{});}catch{abort('FRAME_ACCESS','Handler closed its protocol channel');}};
- // Drain stderr with a hard bound; do not retain or expose handler-controlled diagnostics.
  const execute=(async()=>{
   const [created,_diagnostics,creationExit]=await Promise.all([new Response(creator.stdout).text(),new Response(creator.stderr).text(),creator.exited]);if(creationExit!==0||!/^[0-9a-f]{64}\n?$/.test(created))abort('LIMIT','Handler creation acknowledgement unavailable');timing('container-create-acknowledged');const cid=created.trim();withinDeadline();await owner.acknowledge(cid);containerId=cid;withinDeadline();
   child=start(cid);void child.exited.then(code=>{attachExitCode=code;},()=>{});
   stderr=(async()=>{let size=0;for await(const chunk of child!.stderr as ReadableStream<Uint8Array>){size+=chunk.byteLength;if(size>65536)abort('LIMIT','Handler stderr exceeds bound');}})();
   const consume=(async()=>{
-  try{observe?.(Object.freeze({stage:'started' as const,container:name}));}catch{/* Instrumentation must not change execution. */}withinDeadline();
+  try{observe?.(Object.freeze({stage:'started' as const,container:name}));}catch{}withinDeadline();
   const decoder=new TextDecoder('utf-8',{fatal:true});const decode=(chunk?:Uint8Array,stream=false)=>{try{return decoder.decode(chunk,{stream});}catch{return abort('FRAME_ACCESS','Malformed UTF-8 handler protocol');}};let buffered='',total=0,sequence=0,result:unknown,finished=false,ready=false,reportedFailure=false;
   for await(const chunk of child!.stdout as ReadableStream<Uint8Array>){withinDeadline();total+=chunk.byteLength;if(total>1048576)abort('LIMIT','Handler channel exceeds bound');buffered+=decode(chunk,true);if(buffered.length>131072)abort('LIMIT','Handler message exceeds bound');
    let newline:number;while((newline=buffered.indexOf('\n'))>=0){withinDeadline();const line=buffered.slice(0,newline);buffered=buffered.slice(newline+1);let message:any,canonical:string;try{message=JSON.parse(line);canonical=protocolJson(message);}catch{return abort('FRAME_ACCESS','Malformed handler protocol');}
@@ -88,11 +84,9 @@ export async function runReferenceHandler(program:ReferenceHandlerProgram,inputs
      const value=dispatch(message.operation,protocolCopy(message.args) as unknown[]);if(value&&typeof (value as {then?:unknown}).then==='function')abort('FRAME_ACCESS','Only synchronous bounded candidate gateway dispatch is qualified');withinDeadline();write({id:sequence,token,ok:true,...(value===undefined?{}:{value:copyJson(value)})});
     }else if(message.kind==='result'){
      if(Object.keys(message).some(key=>!['kind','id','token','outputs'].includes(key))||!Object.hasOwn(message,'outputs'))abort('FRAME_ACCESS','Exact handler result required');
-     result=protocolCopy(message.outputs);finished=true;timing('handler-result-received');try{child!.stdin!.end();}catch{/* The handler may already have closed its side. */}
+     result=protocolCopy(message.outputs);finished=true;timing('handler-result-received');try{child!.stdin!.end();}catch{}
     }else if(message.kind==='failure'&&Object.keys(message).sort().join(',')==='id,kind,token'){
-     // The bootstrap exits right after reporting failure. Drain to EOF like a result so cleanup inspects a settled
-     // container: inspecting mid-exit can outlast the inspection budget and misreport the failure as LIMIT.
-     reportedFailure=true;finished=true;try{child!.stdin!.end();}catch{/* The handler may already have closed its side. */}
+     reportedFailure=true;finished=true;try{child!.stdin!.end();}catch{}
     }else abort('FRAME_ACCESS','Handler failed or sent unknown protocol');
    }
   }
@@ -106,8 +100,6 @@ export async function runReferenceHandler(program:ReferenceHandlerProgram,inputs
   active=false;if(timer)clearTimeout(timer);creator.kill();if(!naturalEof)child?.kill();timing('cleanup-started');
   if(!containerId){timing('cleanup-unconfirmed');try{observe?.(Object.freeze({stage:'pending-cleanup',container:name,owner:owner.record.owner,cleanupConfirmed:false}));}catch{}failed=true;failure=new UmfError('LIMIT','Creation ownership requires operator reconciliation');}
   else{
-  // Inspect only this owned container, then force removal and independently
-  // confirm absence. No auto-remove race can erase the native OOM observation.
   const clients=new Set<ReturnType<typeof Bun.spawn>>();let cleanupTimer:ReturnType<typeof setTimeout>|undefined;
   const cleanupDeadline=performance.now()+2000;let cancelled=false;
   const guard=()=>{if(cancelled||performance.now()>=cleanupDeadline)abort('LIMIT','Owned handler cleanup timed out');};
@@ -126,11 +118,6 @@ export async function runReferenceHandler(program:ReferenceHandlerProgram,inputs
     const parsed=inspectHandlerState('initial',inspected);if('state'in parsed)state=parsed.state;else{inspectionReason=parsed.reason;if(inspected.exit===0||!failed)invalidState=true;}
    }catch(error){inspectionReason=inspectionFailure('initial',error);invalidState=true;}
    const initialState=state?{ExitCode:state.ExitCode,OOMKilled:state.OOMKilled,Running:state.Running}:null;
-   // EOF can precede Docker's terminal-state publication. Preserve the protocol
-   // failure while allowing native OOM state to settle; reserve half the existing
-   // cleanup budget for removal and ownership release.
-   // Docker may publish the killed exit before its OOM flag. Exit 137 alone
-   // never proves OOM: retain the original failure unless native OOM is observed.
    const pendingNativeState=()=>state?.Running||(failed&&state?.ExitCode===137&&!state.OOMKilled);
    if(naturalEof&&!invalidState&&pendingNativeState()){
     const settleUntil=cleanupDeadline-1000;
@@ -142,8 +129,6 @@ export async function runReferenceHandler(program:ReferenceHandlerProgram,inputs
       if('reason'in parsed){inspectionReason=parsed.reason;invalidState=true;break;}
       state=parsed.state;
      }catch(error){
-      // An optional final poll may exhaust its own settlement window. Keep the
-      // last validated state; other inspection failures still fail closed.
       const reason=settlementInspectionFailure(error);if(reason===undefined)break;
       inspectionReason=reason;invalidState=true;break;
      }
@@ -161,7 +146,7 @@ export async function runReferenceHandler(program:ReferenceHandlerProgram,inputs
 
   }
  }
- if(observation){try{observe?.(Object.freeze({...observation}));}catch{/* Instrumentation must not change the completed attempt. */}}
+ if(observation){try{observe?.(Object.freeze({...observation}));}catch{}}
  if(observation?.oomKilled)throw new UmfError('LIMIT','Native handler memory bound exceeded');
  if(failed)throw failure;
  return result;
