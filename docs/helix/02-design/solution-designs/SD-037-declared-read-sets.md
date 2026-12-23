@@ -97,8 +97,12 @@ interface over it, and each consumer uses the interface for its own language:
 - Python uses the Python package, which carries native Rust binaries.
 - Bun, Node and browsers use the TypeScript package, which carries WebAssembly
   binaries.
-- Go is a required future interface, over the same core, under the same rule.
-  It does not exist yet; this design does not design it (question 12).
+- Go uses a Go package that calls the native Rust core through cgo over a C ABI,
+  linked as a static library, with JSON in and JSON out. This is decided.
+  WebAssembly is for the TypeScript interface only; running the core as
+  WebAssembly inside a Go runtime was considered and rejected. The Go interface
+  does not exist yet, and this design does not design it beyond what read sets
+  need from it.
 
 Consumers do not mix interfaces: Python never calls Node or TypeScript, and
 TypeScript never calls Python. No language layer reimplements logic; an
@@ -112,9 +116,9 @@ Read sets follow this rule: admission, execution, cursors, the GraphQL
 mapping and response decoding are Rust. Section 7.4 lists what near this
 design does not follow it yet.
 
-So that every interface, Go included, can expose read sets through a C ABI or
-WebAssembly without reimplementing anything, every read-set entry point in the
-core is:
+So that every interface can expose read sets without reimplementing anything
+(Python through its native module, TypeScript through WebAssembly, Go through
+the C ABI), every read-set entry point in the core is:
 
 - **bytes in, bytes out:** canonical JSON (source, request, rows) in, canonical
   JSON (result or diagnostics) out; no language objects, callbacks or shared
@@ -124,7 +128,12 @@ core is:
   says which compiled statement to run with which values; the interface runs it
   on its own database driver and hands the rows back;
 - **explicit about secrets and time:** the cursor key and any time the core
-  needs are inputs, supplied by the host through its interface.
+  needs are inputs, supplied by the host through its interface;
+- **C-ABI shaped:** each entry point is callable as one `extern "C"` function
+  over a byte buffer and a length, returning an owned buffer the caller frees
+  with a matching free function; no panics cross the boundary, and errors are
+  JSON diagnostics in the returned buffer. The Go interface calls exactly these
+  through cgo.
 
 ## 2. The proposal
 
@@ -491,7 +500,7 @@ Read sets are implemented once, in Rust. The fixtures run through the core and
 through every interface, to prove the contract and to prove each interface is
 faithful (codecs, carriers, error codes and paths, canonical bytes).
 
-| Fixture | Rust core, `cargo test` | Python interface (`umf-core`, `umf_access`) | TypeScript interface over WebAssembly (Bun, Node and Chromium) | Go interface (future) |
+| Fixture | Rust core, `cargo test` | Python interface (`umf-core`, `umf_access`) | TypeScript interface over WebAssembly (Bun, Node and Chromium) | Go interface, cgo over the C ABI (when it exists) |
 | --- | --- | --- | --- | --- |
 | `admission.json`, `graphql-mapping.json` | Yes | Yes | Yes | Yes |
 | `versions.json` | Admission part | Yes, on PostgreSQL 18 | Admission part | Yes, on PostgreSQL 18 if the Go host drives execution |
@@ -582,6 +591,7 @@ include review waits.
 | 7 | GraphQL mapping both ways and the in-memory executor, in Rust | UMF core | 1 week |
 | 8 | Interfaces: export admission, GraphQL mapping, decoding and the in-memory executor to the Python package and to WebAssembly; thin TypeScript wrappers; fixture runners in Bun, Node and Chromium | bindings, `src/`, `tests/` | 1 week |
 | 9 | Differential run across the interfaces (section 7.3) in CI and nightly | UMF tests | 2 to 3 days |
+| 9a | When the Go interface exists: export the read-set entry points through its C ABI and add a Go fixture runner | Rust C ABI crate, Go package | 2 to 3 days |
 | 10 | Consumer: serve read sets as page operations; migrate `studio_page` | Consumer host | 3 to 5 days |
 
 Slices 1 to 4 make the feature usable on any host (about 3.5 to 4 weeks).
@@ -596,6 +606,18 @@ with 5; slices 8 and 9 follow 7. Total about 7 to 9 weeks of work.
   worse.
 - **`REPEATABLE READ` on the managed PostgreSQL service** is assumed to behave as
   PostgreSQL 18 does. It is not verified on that service.
+- **cgo build and distribution for the Go interface.** A static library must be
+  built per platform (at least Linux x86_64 and aarch64 and macOS arm64, the
+  platforms the Python wheels cover) and versioned with the core; cgo makes Go
+  cross compilation need a C toolchain for each target; and CI needs a matrix
+  that builds the library and runs the Go fixture runner on each platform.
+  Plan: build the static libraries in the same release job that builds the
+  wheels, from the same tag, and publish them with a checksum manifest; build
+  each target natively in CI rather than cross compiling where runners exist,
+  using a cross toolchain only for targets without one; add the Go runner to
+  the per-platform CI matrix, so an interface that does not build or does not
+  pass the fixtures fails the PR. These costs belong to the Go interface's own
+  design; read sets add only their entry points to it.
 - **Byte refusals on real pages.** A page whose rows are large (stored documents)
   can refuse where it used to load slowly. The remedy is `fields`, which is why
   narrowing is in 0.1.
@@ -623,4 +645,4 @@ with 5; slices 8 and 9 follow 7. Total about 7 to 9 weeks of work.
 | 9 | `scripts/actions-reference/`, a TypeScript reimplementation of action execution used as qualification tooling: keep or retire? | Keep as test tooling until the Rust executor passes `fixtures/actions` and `fixtures/actions-tx` through both bindings, then retire; decide in the actions executor's design |
 | 10 | The TypeScript package loads a native Node addon in Bun and Node, not WebAssembly (section 7.4). Should read sets' TypeScript wrappers target only the WebAssembly runtime now, and the addon be retired as a separate change? | Yes to both. New interface code should not deepen the deviation |
 | 11 | This design reads the rule as: one Rust core; thin Python and TypeScript interfaces; no hand-written implementation of read sets in any language; no consumer calling another language's interface; a browser page calling a Python host over HTTP is allowed because each side uses its own interface. Is that right? | Yes. If a hand-written TypeScript implementation were wanted instead, it would add about 1.5 to 2 weeks and a second code base |
-| 12 | UMF and Weft need a Go interface. What must read sets provide for it, and how should it be built? | Read sets need nothing Go-specific: every entry point is bytes in, bytes out, with no I/O (section 1.4), and the fixtures need only a Go runner. For the interface itself, recommend one C ABI over the core, consumed from Go with cgo and a static library, with WebAssembly through a Go runtime as the fallback where cgo is not acceptable. Its design belongs to its own document, not this one |
+| 12 | How should the Go interface be built? Decided by the owner: cgo over a C ABI to the native Rust core, linked as a static library, JSON in and JSON out. WebAssembly in a Go runtime was considered and rejected | Resolved. Read sets need nothing Go-specific beyond their C-ABI-shaped entry points (section 1.4) and a Go fixture runner (slice 9a) |

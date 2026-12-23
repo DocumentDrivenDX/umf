@@ -158,8 +158,8 @@ mutations, subscriptions or conflicting aliases. Anything else refuses with
 
 Read sets are implemented once, in the Rust core. Python uses the Python
 interface (native Rust binaries); Bun, Node and browsers use the TypeScript
-interface (WebAssembly binaries). Go is a required future interface under the
-same rule. Every read-set entry point in the core takes and returns canonical
+interface (WebAssembly binaries); Go uses a Go interface that calls the native
+core through cgo over a C ABI, as a static library, JSON in and JSON out. Every read-set entry point in the core takes and returns canonical
 JSON bytes and performs no I/O; execution is a state machine whose statements
 the interface runs on its own driver. Interfaces convert values and errors only;
 no language layer reimplements read-set logic, and no interface calls another
