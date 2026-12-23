@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Occupied-slot refusals stop before mutation effects and receipt insertion."""
 import unittest
 from types import SimpleNamespace
 

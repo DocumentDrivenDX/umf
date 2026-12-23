@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Source-only end-to-end selection of the enrolled .2 supervisor journal."""
 from __future__ import annotations
 
 import base64

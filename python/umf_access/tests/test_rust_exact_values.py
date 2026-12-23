@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Frozen predecessor replay and independent exact numeric oracles for R6."""
-
 import json
 import unittest
 from decimal import Decimal

@@ -1,5 +1,3 @@
-"""Duplicate target platform names cannot stand in for distinct pins."""
-
 from __future__ import annotations
 
 import unittest
