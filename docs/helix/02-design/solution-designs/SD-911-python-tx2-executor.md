@@ -44,10 +44,20 @@ the SQL from Weft, the transaction driver in `umf_access`, and a fixture runner
 that ships in the wheel so a host can check its own adapter against the same
 corpus.
 
-There is one implementation, the Rust core, with language bindings: the Python
-wheel, and TypeScript over WebAssembly for browsers and other TypeScript
-consumers. The fixtures run against every binding, to show that each binding is
-faithful, and their expected results come from the contract text (section 2.8).
+**The rule this design follows.** UMF and Weft each have one implementation,
+in Rust, and expose it through one thin interface per language. Python
+consumers use the Python package, which carries native Rust binaries.
+TypeScript consumers (Bun, Node, browsers) use the TypeScript package, which
+carries WebAssembly binaries. Go is a required future interface under the
+same rule; this design does not design it (question 11), but it keeps
+everything exposable through a C ABI or WebAssembly (section 2.10). Consumers
+do not mix interfaces: Python never calls TypeScript or Node, TypeScript never
+calls Python, and a Go consumer will call neither. No language layer
+reimplements logic; it marshals values and drives I/O. The conformance fixtures
+run through every interface, to show that each interface is faithful to the
+core and to the contracts. Their expected results come from the contract text,
+not from any implementation's output (section 2.8). Section 2.9 lists what in
+UMF today departs from this rule, with a plan for each.
 
 ## 1. The problem, with evidence
 
@@ -120,7 +130,7 @@ action document ──► umf-core (Rust): validate, admit, canonical binding,
           │                     (psycopg driver, receipts, outbox)
           └──────────┬───────────────────┘
                      ▼
-     umf_access.conformance.actions_tx (in the wheel) + packaged fixtures
+  Rust runner + embedded fixtures, through each interface (Python, TypeScript)
 ```
 
 ### 2.1 Semantic core in Rust
@@ -150,14 +160,18 @@ Two stores answer those operations:
 This matches the existing driver protocol: `native_actions._State.execute`
 already yields `("query", sql, params)`, `("rollback",)` and `("commit", ...)`
 to a loop that owns the connection (`native_actions.py:652-680`). The new
-executor reuses the loop; only the producer of operations changes.
+executor reuses the loop, and the Rust machine becomes the producer of every
+operation, including the receipt, horizon and outbox statements in 2.3 and
+2.4 (lowered by Weft like the business statements). The Python layer runs the
+statements it is given, returns rows and maps driver errors. It makes no
+decision about outcomes.
 
 ### 2.2 Validators and IR exported to Python and TypeScript
 
 Through `umf-core-wire`, as TD-910-03 does for workflows, and from there
 through `bindings/core/python` (on `umf.CodegenEngine`) and
-`bindings/core/wasm` and `bindings/core/node` (as a `*-rust-default.ts` module
-in the TypeScript SDK, like the other action functions), export:
+`bindings/core/wasm` (as a `*-rust-default.ts` module in the TypeScript SDK,
+like the other action functions), export:
 
 | Function | Purpose |
 | --- | --- |
@@ -168,10 +182,12 @@ in the TypeScript SDK, like the other action functions), export:
 | `derive_emit_ids(scope, key, issued_at, recipe_index)` | Section 2.5 |
 | `Tx2Run` | The machine: `start(...)`, `feed(rows)`, yielding operations and finally an outcome, a receipt row and outbox rows |
 
-No binding reimplements any of these; each one marshals JSON and bytes. The
+No interface reimplements any of these; each one marshals JSON and bytes. The
 machine's JSON wire shape is versioned (`umf.actions.tx2-run/1`) and is the
-same in every binding. TypeScript consumers get validation, admission, ids and
-the in-memory store. The PostgreSQL executor in 2.3 is Python only.
+same in every interface. TypeScript consumers get validation, admission, ids
+and the in-memory store. The PostgreSQL executor in 2.3 is offered through the
+Python interface only, because it drives a Python database connection; a
+TypeScript PostgreSQL executor is not part of this design.
 
 ### 2.3 The PostgreSQL executor
 
@@ -264,14 +280,20 @@ Two paths, both keyed.
 
 ### 2.7 A fixture runner that ships
 
-- Package `fixtures/actions-tx/*.json` and the eight action schemas as data in
-  the `umf-core` wheel (spec data, read by the Rust core), loadable by name.
-- Move the tx runner into the wheel as `umf_access.conformance.actions_tx`
-  with an adapter protocol: `install(records, reads, initial_state, actions)`,
-  `invoke(step, principal)`, `lookup(step, principal)`, `set_now`, `prune`,
-  `insert_row`, `observe_state(names)`. The runner owns step order,
-  normalization and comparison; the adapter owns native forms.
-- Ship two adapters: `ReferenceAdapter` (the Rust in-memory store) and
+- Embed `fixtures/actions-tx/*.json`, the vectors and the eight action schemas
+  in the Rust core at build time, listed and returned by name
+  (`tx2_fixtures()`). Every interface then has the same corpus without
+  packaging files per language. The repository files stay the source.
+- Put the runner in Rust (`umf_codegen::actions::tx_v2::conformance`). It owns
+  step order, normalization and comparison. Like the machine, it is sans-IO:
+  it yields adapter requests (`install(records, reads, initial_state,
+  actions)`, `invoke(step, principal)`, `lookup(step, principal)`, `set_now`,
+  `prune`, `insert_row`, `observe_state(names)`) and receives their results as
+  JSON, and it ends with a report. Each interface drives that loop with
+  adapters in its own language. No interface needs callbacks into its language
+  or its own comparison logic.
+- In the Python interface, `umf_access.conformance.actions_tx` exposes the
+  runner with two adapters: `ReferenceAdapter` (the Rust in-memory store) and
   `PostgresAdapter` (the executor in 2.3, against a caller-supplied database).
   A host writes a third adapter for its own path and runs the same corpus.
 
@@ -283,24 +305,64 @@ stay where they are; this design does not move them.
 The fixtures and vectors are language-neutral data and stay in
 `fixtures/actions-tx/`. Each consumer runs them through its own binding:
 
-| Runner | Binding | Adapters |
+| Runner | Interface | Adapters |
 | --- | --- | --- |
 | `cargo test` | Rust directly | In-memory store |
-| `umf_access.conformance.actions_tx` (`pytest`) | Python wheel, installed, not the source tree | `ReferenceAdapter`, `PostgresAdapter` |
-| `tests/actions-tx/corpus.test.ts` (Bun) and the browser corpus runner | TypeScript over the Node addon and over WebAssembly, from the built package | In-memory store through the binding |
+| `umf_access.conformance.actions_tx` (`pytest`) | Python package, installed from the built wheel, not the source tree | `ReferenceAdapter`, `PostgresAdapter` |
+| `tests/actions-tx/corpus.test.ts` (Bun) and the browser corpus job | TypeScript package, from the built tarball, on each binary form it ships (2.9) | In-memory store through the interface |
 
 Every runner compares results with the fixture's expectations, which are
-written from the contract text. A binding that differs from Rust on the same
-case has a binding bug. A case on which the contract text is silent or
+written from the contract text. An interface that differs from Rust on the same
+case has an interface bug. A case on which the contract text is silent or
 ambiguous is a contract bug: the text is amended and the case is added as a
 fixture before any code changes.
+
+### 2.9 Departures from the one-core rule, and the plan for each
+
+| Departure | Evidence | Plan |
+| --- | --- | --- |
+| On Linux and Apple silicon, the TypeScript package runs the core through a native Node addon, not WebAssembly; WebAssembly is used on Windows and in browsers. It is the same Rust core behind the same TypeScript interface, but not the binary form the rule names | `bindings/core/README.md` ("Node and Bun use the native addon"; "Supported computers"); `bindings/core/node/package-runtime.js`; ADR-006 | New `tx/2` functions ship in both forms, and the corpus runs on both. Whether to move Node and Bun to WebAssembly is question 8. The README records about 6 s instead of 0.4 s to import with WebAssembly on one Linux computer |
+| The TypeScript tx/1 reference consumer reimplements action execution, about 1,700 lines in 40 files | `scripts/actions-reference/`, `tests/actions-reference/` | Not extended to `tx/2`. Retire it once `umf_access` passes its receipt and lookup cases, which first become portable fixtures (question 9) |
+| `umf_access` carries execution decisions in Python today, for example the `tx/1` outcome mapping and receipt construction in `native_actions.py` | `python/umf_access/src/umf_access/native_actions.py` (about 1,000 lines) | Outside this design's scope, apart from the rule that the new `tx/2` executor makes no decision in Python (2.1). Listing them all and moving them into Rust would be a separate change (question 10) |
+| A downstream host reimplements 911 to 913 in Python | Section 1 | Replaced by this executor (section 5) |
+
+Nothing in this design calls from one language into another. The host's
+Python calls only the Python interface. The TypeScript runner calls only the
+TypeScript interface.
+
+### 2.10 What keeps this exposable to Go
+
+Go is not designed here. These properties let a C ABI or a WebAssembly module
+expose everything above without a Go reimplementation:
+
+- **JSON in, JSON out.** Every function in 2.2 takes and returns versioned
+  JSON (`umf.actions.tx2-run/1` and the existing wire shapes), never
+  language objects.
+- **Sans-IO loops, no callbacks.** The machine (2.1) and the runner (2.7) hand
+  back the next operation and wait for its result. A Go driver loops the same
+  way the Python one does. Nothing in the core calls back into the host
+  language, and the core does no I/O, so the core is the same whether it is
+  reached through cgo or a WebAssembly runtime.
+- **State as an opaque handle or as serialized JSON.** A run's state can be
+  held behind a handle with an explicit `close`, or serialized and resumed,
+  which suits a C ABI with caller-freed buffers.
+- **Corpus inside the core.** `tx2_fixtures()` (2.7) gives a Go interface the
+  same fixtures and vectors with no file packaging.
+- **A Go PostgreSQL executor would be a driver, not an implementation.** The
+  receipt, horizon, outbox and business statements all come from the core and
+  Weft (2.1), so a Go executor would run them over its own driver and pass the
+  same fixtures through a Go `PostgresAdapter`.
+
+When a Go interface exists, its runner joins the table in 2.8, and every
+portable fixture in section 6 runs through it.
 
 ## 3. Alternatives rejected
 
 | Alternative | Why not |
 | --- | --- |
 | Generate fixture expectations from the Rust reference's output | The expectations would then encode Rust's behavior, including its bugs (for example, the emit ids in section 1). They are written from the contract text |
-| A hand-written TypeScript `tx/2` implementation beside the Rust core | Not the owner's direction: TypeScript runs the Rust core through WebAssembly. A second implementation would need its own spec reading and its own upkeep (question 8) |
+| A hand-written TypeScript `tx/2` implementation beside the Rust core | Against the one-core rule. TypeScript gets the Rust core through its interface |
+| A fixture runner written separately in Python and in TypeScript | Two copies of the comparison logic. The runner is in Rust, and each interface supplies adapters (2.7) |
 | Keep the host's Python as the executor and specify UMF around it | It is one host's code, outside UMF's release and CI, with a global key, a global lock, no 914 to 917 and divergent ids. Every other host would write its own |
 | A pure Python port of the simulator inside `umf_access` | Two implementations of one semantics (Rust reference, Python executor) that must agree forever, and the browser would need a third. The repository's direction is Rust semantics with thin bindings (ADR-006, TD-910-03) |
 | Let Weft emit one SQL statement or a PL/pgSQL function per action | Rejection attribution, `on_unmet: "report"`, stepping and merge checks need per-effect control and results. A single statement cannot report them; a stored function moves semantics into SQL text that the in-memory reference cannot share |
@@ -363,9 +425,10 @@ the same run UMF's CI does.
 
 ## 6. Conformance fixtures that would prove it
 
-Every portable fixture and vector below runs on every binding (2.8): Rust, the
-Python wheel and TypeScript over WebAssembly. The native-only cases run on the
-Python PostgreSQL executor alone.
+Every portable fixture and vector below runs through every interface (2.8):
+Rust, the Python package and the TypeScript package, and through Go once that
+interface exists (2.10). The native-only cases run on the Python PostgreSQL
+executor alone, and also on a Go executor if one is built.
 
 Existing scenarios, all required: `submit-week`, `horizon-and-binding`,
 `sets-index-and-limits`, `emit-rollback`, `step-cursor-integers`,
@@ -411,7 +474,7 @@ TypeScript runner on the built SDK.
 | --- | --- | --- | --- |
 | 0 | Contract text: 913 derivation, 911 scope digest, 073 section 0.2 (proposed), fixture schema `principal`, README lists all scenarios. Vectors files. Rust vector test against the current functions, changed to the new derivation | 3 to 4 days | `cargo test --locked`; `python -m pytest python/tests` validates new fixtures and vectors against the schema |
 | 1 | Sans-IO machine and in-memory store out of `#[cfg(test)]`; the existing test becomes a thin caller | 2 weeks | All ten existing scenarios and the six new ones pass on the in-memory store under `cargo test --locked` |
-| 2 | Wire exports (2.2) through PyO3, the Node addon and WebAssembly; `umf_access.conformance.actions_tx` with `ReferenceAdapter`; fixtures packaged in the `umf-core` wheel; the TypeScript corpus runner | 1.5 to 2 weeks | From an installed wheel (not the source tree), `ReferenceAdapter` passes the corpus in `pytest`; from the built SDK tarball, the TypeScript runner passes the same corpus on Bun and in the browser corpus job; the wheel import check and the tarball export check find the new names |
+| 2 | Wire exports (2.2) through PyO3, WebAssembly and the Node addon; the Rust runner exposed through both interfaces; `umf_access.conformance.actions_tx` with `ReferenceAdapter`; fixtures and vectors embedded in the core (`tx2_fixtures()`) | 1.5 to 2 weeks | From an installed wheel (not the source tree), `ReferenceAdapter` passes the corpus in `pytest`. From the built tarball, the TypeScript interface passes the same corpus on Bun with each binary form it ships and in the browser corpus job. The wheel import check and the tarball export check find the new names |
 | 3 | Weft `native-sql/0.2` lowering for `set`, `delete`, `assert`, `emit` with `where`, composite cursors and all predicates; `PostgresTx2Executor`; receipt, horizon and outbox install step; `prune`; `lookup` | 3 to 4 weeks, about half in Weft | `PostgresAdapter` passes `submit-week`, `horizon-and-binding`, `sets-index-and-limits`, `emit-rollback`, `step-cursor-integers`, `step-cursor-composite`, `composite-row-identities`, `receipt-scope`, `lookup`, `emit-recipe-order`, `keyless`, `capability-mismatch`, and all five native cases. Then 911 to 913 are promoted |
 | 4 | Lowering and machine paths for `insert` (914), `select` and `read` (915), `patch` (916), merge rules (917) | 2 to 3 weeks | `insert-and-merge`, `read-and-exists`, `json-patch`, `multi-record-insert` on PostgreSQL. Then 914 to 917 are promoted |
 | 5 | `executor.keyed` for host Python operations; outbox read and claim API for host delivery | 1 week | Native harness: a two-command `create_team` under `keyed` commits once and replays; a failure in the second command leaves no row and no receipt (host failure is not a business rejection unless the host maps it) |
@@ -459,11 +522,13 @@ weeks.
    Recommendation: `transaction_timestamp()`, one value per transaction, so
    admission and the receipt's time agree; the fixture runner injects the clock
    through the adapter, never through the executor's public API.
-8. **Assumption: TypeScript gets `tx/2` only through the WebAssembly binding,
-   with no hand-written TypeScript implementation kept in parallel.** This
-   design is written on that reading. If the owner wants a parallel TypeScript
-   implementation, it would be a separate stage of about 3 to 4 weeks, checked
-   against the same corpus as in 2.8.
+8. **Node and Bun binaries: keep the native addon, or use WebAssembly as the
+   rule states?** Both run the same Rust core behind the same TypeScript
+   interface. Recommendation: keep the addon for now, because the rule's
+   purpose (one core, thin interfaces, no mixing) holds either way, and the
+   README records a fifteenfold slower import with WebAssembly. Run the corpus
+   on both forms. If the owner reads the rule as "WebAssembly only", this is a
+   package-wide change under ADR-006, not part of `tx/2`.
 9. **The TypeScript tx/1 reference consumer (`scripts/actions-reference/`,
    about 1,700 lines), which reimplements execution instead of binding it:
    retire it or keep it?** Recommendation: do not extend it to `tx/2`. Keep it
@@ -471,3 +536,17 @@ weeks.
    receipt and lookup cases on PostgreSQL, then retire it with its tests in one
    change. Its tests' receipt and lookup-horizon cases become portable fixtures
    first, so no coverage is lost.
+10. **Does the one-core rule also cover existing Python decision logic in
+    `umf_access` (for example `native_actions.py` for `tx/1`)?** This design
+    assumes it does in principle, and applies it only to new `tx/2` code.
+    Recommendation: inventory it in a separate change and move it into Rust
+    stage by stage, like ADR-006's TypeScript retirement, without blocking this
+    executor.
+11. **Go interface.** Required in future under the same rule; not designed
+    here. Recommendation: a C ABI crate over `umf-core-wire` (JSON in and out,
+    opaque handles, caller-freed buffers), used from Go through cgo with a
+    static library per platform. Keep WebAssembly through a Go runtime as the
+    option for builds that cannot use cgo, at the cost of speed. A network
+    service is not recommended, because it would put a process between a
+    consumer and its interface. This design's work needs nothing more than
+    2.10 to be exposed that way.
