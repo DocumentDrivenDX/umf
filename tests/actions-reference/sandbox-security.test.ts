@@ -52,9 +52,6 @@ test('natural EOF preserves successful results and refuses an early exit without
 test('actual cgroup memory exhaustion yields LIMIT with native OOM evidence and confirmed removal',async()=>{
  const attempt=async()=>{const observations:ReferenceHandlerObservation[]=[],seen:string[]=[];let failure:unknown;try{await runReferenceHandler(program(`const fs=await import('node:fs');await gateway.read('limits',{module:'qualification',element:fs.readFileSync('/sys/fs/cgroup/memory.max','utf8').trim()});const buffers=[];for(;;)buffers.push(Buffer.alloc(8*1024*1024,1));`),{},(_operation,args)=>{seen.push((args[1] as {element:string}).element);return true;},5000,value=>observations.push(value));}catch(error){failure=error;}const finished=observations.find(value=>value.stage==='finished');expect(finished?.cleanupConfirmed).toBe(true);await absent(finished!.container);return {failure,seen,finished};};
  let result=await attempt();
- // LIMIT needs Docker's OOMKilled flag, which comes from an asynchronous containerd OOM event; a loaded runner can
- // lose it, leaving exit 137 alone, which the sandbox keeps as FRAME_ACCESS. Retry such an attempt once in a
- // fresh container, which must then carry native OOM evidence.
  if((result.failure as {code?:string}|undefined)?.code==='FRAME_ACCESS'&&result.finished?.exitCode===137&&!result.finished.oomKilled){console.warn('cgroup memory exhaustion: no native OOM report on the first attempt; retrying once');result=await attempt();}
  expect(result).toMatchObject({failure:{code:'LIMIT'},seen:['134217728'],finished:{oomKilled:true,cleanupConfirmed:true}});
 },30000);
@@ -78,8 +75,6 @@ test('native watchdog stops an executing handler after its Bun supervisor is kil
   const deadline=performance.now()+12000;let state:any;
   do{const inspected=await docker(['inspect','--format','{{json .State}}',name!]);expect(inspected.exit).toBe(0);state=JSON.parse(inspected.stdout);if(!state.Running)break;await Bun.sleep(100);}while(performance.now()<deadline);
   expect(performance.now()-killedAt).toBeGreaterThan(8000);expect(state.Running).toBe(false);expect(state.ExitCode).toBe(137);expect(state.OOMKilled).toBe(false);
-  // The watchdog bounds execution after host death. An operator/recovery process
-  // must remove the stopped orphan; this test does not claim automatic removal.
   expect((await recoverReferenceHandlerLaunch()).container).toBe(name!);await absent(name!);name=undefined;
  }finally{worker.kill('SIGKILL');await worker.exited;if(!name&&await Bun.file(launch).exists())name=(await Bun.file(launch).json()).container;if(name){try{await recoverReferenceHandlerLaunch();}catch{await docker(['rm','-f',name]);}}await diagnostics;await rm(directory,{recursive:true,force:true});}
 },20000);
