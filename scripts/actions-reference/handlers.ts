@@ -6,7 +6,6 @@ import {UmfError} from '../../src/model/types';
 import type {Action} from '../../src/extensions/actions/types';
 import {referenceHandlerBuild,type ReferenceHandlerProgram} from './sandbox';
 export interface ReferenceHandlerDeployment {id:string;version:string;build:string}
-/** Trusted operator allowlist, independent of immutable declaration retention. No request can install code. */
 export class ReferenceHandlerRegistry {
  readonly #programs=new Map<string,{program:ReferenceHandlerProgram;active:boolean}>();
  install(programInput:ReferenceHandlerProgram):ReferenceHandlerDeployment{
