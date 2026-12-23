@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {ExtensionPackage} from '../model/types';
 import manifest from '../../spec/extensions/parquet-keys/package.json';
 export const PARQUET_KEYS_EXTENSION='umf.parquet.keys';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Json,Diagnostic,Cardinality} from '../model/types';
 import type {ParquetCardinalityNode} from './parquet-cardinality-shape';
 import schema from '../../spec/core/parquet-cardinality-classification.schema.json';

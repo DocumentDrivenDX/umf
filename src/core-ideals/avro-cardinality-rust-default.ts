@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {NullabilityParquetProjection,NullabilityParquetRequest} from './nullability-parquet-projection';
 import type {FacetsParquetProjection,FacetsParquetRequest} from './facets-parquet-projection';
 import type {CardinalityParquetProjection,CardinalityParquetRequest} from './cardinality-parquet-projection';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import manifest from '../../spec/extensions/sqlserver-cardinality/package.json';
 import type {ExtensionPackage} from '../model/types';
 

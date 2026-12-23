@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Json,Diagnostic} from '../model/types';
 export interface AvroKeyArchive {schema:string;dependencies:{id:string;schema:string}[]}
 export interface AvroKeyRequest {mode:'strict'|'report';profile:'schema-declarations';nativeSource:AvroKeyArchive}

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError,type Document,type Json} from '../model/types';
 import {copyJson} from '../model/json';
 import type {PostgresqlBackend} from '../adapters/postgresql';

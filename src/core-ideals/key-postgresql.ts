@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Json,Diagnostic} from '../model/types';
 import schema from '../../spec/core/postgresql-key-classification.schema.json';
 import type {POSTGRESQL_KEYS_EXTENSION} from './key-postgresql-package';

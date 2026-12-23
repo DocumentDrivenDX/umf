@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {CoreRelationshipDeclaration} from '../model/relationships';
 import type {Diagnostic,Document,Json} from '../model/types';
 import type {NativeJson} from '../model/native-json';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Json,Diagnostic} from '../model/types';
 import type {CoreKindDeclaration} from '../model/field-kind';
 import type {AvroFieldClassification} from './avro-field';

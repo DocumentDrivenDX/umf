@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError,type Document} from '../model/types';
 import type {CoreKeyDeclaration} from '../model/keys';
 import type {KeySqlServerProjection,KeySqlServerRequest} from './key-sqlserver-projection';

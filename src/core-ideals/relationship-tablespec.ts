@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Json,Diagnostic} from '../model/types';
 import type {NativeJson} from '../model/native-json';
 import schema from '../../spec/core/tablespec-relationship-classification.schema.json';
