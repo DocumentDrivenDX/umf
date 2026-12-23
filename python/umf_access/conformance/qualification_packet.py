@@ -1,10 +1,3 @@
-"""Repository-only validation of exact-pin engine adoption evidence.
-
-This checks evidence integrity and coverage, not native execution or authority.
-Receipt loading is supplied by the caller; this module performs no filesystem,
-network, credential or engine operations. Unknown packet/receipt fields survive.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -13,8 +6,6 @@ from collections.abc import Callable, Mapping
 
 from .reads import READ_CASES
 
-# Whole-story qualification includes temporal cases. A non-temporal read profile
-# is deliberately named separately and cannot qualify the whole adapter.
 _REQUIREMENTS = {
     ("truss", "reads-non-temporal"): (
         ("reads.parity", "reads.pin_mismatch", "reads.refusal_not_empty"),
@@ -114,13 +105,6 @@ def check_adoption_packet(
     expected_pins: Mapping[str, object],
     load_receipt: Callable[[str], bytes],
 ) -> None:
-    """Refuse a qualified claim unless every required exact-pin receipt passes.
-
-    ``nativePins`` must equal caller-selected pins (including Weft, binding and
-    catalog revisions). Each conformanceEvidence entry names kind, case,
-    receiptSha256. The digest-addressed JSON receipt repeats kind/case, status
-    ``passed``, and exact ``pins``. A digest proves byte custody, not truth.
-    """
     _require(
         packet.get("contract") == "umf.access-adoption/1", "unknown adoption contract"
     )

@@ -1,10 +1,3 @@
-"""Shared original-protocol action assertions; engine owners supply witnesses.
-
-No authority, engine connections, retry or recovery attempts are manufactured.
-The native reference must be read independently after the same invocation; never
-invoke a mutation twice on one store to compare two clients.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -55,13 +48,9 @@ class ActionScenario:
     action: ActionRef
     input: StrictModel
     reference: Callable[[], Committed | ActionError | ValidationResult]
-    # Engine-owned durable mutation/admission-attempt counter, not SDK dispatch.
     native_attempts: Callable[[], int]
     expected_attempts: int
     idempotency_key: str | None = None
-    # Return an independent immutable snapshot of state, journal/feed and ACK.
-    # The suite also clones retained observations so mutable aliasing cannot hide
-    # fixture-state changes; fixture observations must support deepcopy/equality.
     durable_state: Callable[[], object] | None = None
 
 
@@ -152,7 +141,7 @@ def _invoke(endpoint, scenario):
 
 
 def run_action_case(fixture: ActionFixture, case: str) -> None:
-    """@covers US-087-AC2 US-087-AC3 US-087-AC4 US-087-AC5 US-087-AC8"""
+    # @covers US-087-AC2 US-087-AC3 US-087-AC4 US-087-AC5 US-087-AC8
     if case not in ACTION_CASES:
         raise ValueError("unknown action conformance case: " + case)
     with fixture.open(case) as scenarios:
