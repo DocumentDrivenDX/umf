@@ -22,8 +22,10 @@ ddx:
 # SD-035: Row rules on field values, membership lookups and refusal codes
 
 **Status:** proposed, for the owner's review. Nothing is implemented. The `where`
-rule and the classifier can start; the memberships slice is gated on the native
-proofs in section 8, on PostgreSQL 18 and on one Lakebase project. If accepted, the normative text in sections 3 to 5 moves into CONTRACT-081.
+rule and the classifier can start. The spike of 2026-12-23 ran the native proofs of
+section 8 on PostgreSQL 18.6 and Lakebase 18.7: P2 to P6 pass, and P1 corrected this
+design's account of the cycle refusal. The memberships slice still waits for the
+harness runs that promote it. If accepted, the normative text in sections 3 to 5 moves into CONTRACT-081.
 
 UMF's pure-function rule, the binding forms, the C ABI, the fixture format and
 runner, the single failure classifier and the retirement of parallel code are
@@ -47,16 +49,23 @@ the studio's own JavaScript.
 In the proof, every team member could register and edit apps, a person saw only
 their own member row, and the refusals were Python.
 
-### Why the cycle refusal is right
+### What PostgreSQL refuses, and what the build refuses
 
-The refusal counts every command's rule, not only SELECT rules. That matches
-PostgreSQL as read in `rewriteHandler.c`: while the rewriter expands one relation's
-policies, WITH CHECK included, a subquery that reaches the same relation again is
-refused with "infinite recursion detected in policy" (SQLSTATE 42P17). So an insert
-rule on `team` that reads `team_member`, with a `team_member` SELECT rule that reads
-`team`, fails at run time although neither SELECT rule reads its own table. This
-design keeps the refusal and adds a form that has no cycle by construction. Not
-verified by a run; it is proof P1 in section 8.
+PostgreSQL refuses only a cycle among SELECT policies: when one relation's SELECT
+policy reaches, through other SELECT policies, the same relation again, the query
+fails with "infinite recursion detected in policy" (SQLSTATE 42P17). An earlier
+draft said an insert rule on `team` that reads `team_member`, with a `team_member`
+SELECT rule that reads `team`, also fails with 42P17. The spike (P1) showed it does
+not: on PostgreSQL 18.6 and Lakebase 18.7 that shape runs, and the person's insert
+is refused with 42501 because the check finds no member row.
+
+UMF's `TABLES_POLICY_CYCLE` counts every command's rule, so it refuses both shapes.
+For a SELECT cycle the refusal turns a run-time 42P17 into a build-time error. For
+an insert-edge cycle it is a design choice, stricter than PostgreSQL, and this
+design keeps it unchanged: relaxing it would admit sources whose behaviour depends
+on which rows already exist, and no studio rule needs such a cycle. It changes
+nothing the studio sees, because the studio's rules (section 4) have no cycle of
+either shape. Relaxing the refusal to SELECT cycles only would be its own change.
 
 ## 2. What UMF does and what the host does
 
@@ -208,11 +217,27 @@ CREATEROLE or replication, is a member of any role, owns anything other than the
 lookup functions, or equals another configured role.
 
 To make `ruleRole` the functions' owner, the installing role (the owner role) must
-hold membership in `ruleRole` with `SET TRUE, INHERIT FALSE`, and `ruleRole` needs
-`CREATE` on the install schema, which PostgreSQL requires of a new owner. `ruleRole`
-holds `SELECT` on exactly the person, key and `where` columns of each membership
-table. The guard compares exactly that set. Whether Lakebase allows the membership
-and the ownership transfer is proof P5.
+hold membership in `ruleRole` with `SET TRUE, INHERIT FALSE`. `ruleRole` needs
+`USAGE` and `CREATE` on the install schema (PostgreSQL requires `CREATE` of a new
+owner), granted by the schema's owner, and `SELECT` on exactly the person, key and
+`where` columns of each membership table. The guard compares exactly that set.
+
+The installation runs in this order: create the function as the owner role;
+`REVOKE ALL ... FROM PUBLIC` and `GRANT EXECUTE ... TO personRole`; then `ALTER
+FUNCTION ... OWNER TO ruleRole`. After the transfer the owner role no longer owns the
+function, and a later revoke or grant is a silent no-op. The resulting ACL is
+`ruleRole=X/ruleRole, personRole=X/ruleRole`.
+
+On Lakebase (proof P5, 18.7):
+
+- The installer session has `BYPASSRLS` and is not subject to row security. Every
+  person-facing check, in the harness and in the host, runs after `SET ROLE
+  <person>`, which drops the attribute. A host that serves people on the installer
+  login without `SET ROLE` reads every row.
+- The role that created `ruleRole` holds `ADMIN` on it (no `SET`, no `INHERIT`).
+  The guard accepts that one membership row and no other.
+- `GRANT CREATE ON SCHEMA` issued by anyone but the schema owner grants nothing, and
+  the ownership transfer then fails with `permission denied for schema`.
 
 Keys keep the key Field's native type. One key compares with `IN`; two to four keys
 compare as a row:
@@ -232,9 +257,9 @@ AS $umf$
     AND person COLLATE "C" = pg_catalog.current_setting('role') COLLATE "C"
     AND m.member_role = 'admin'
 $umf$;
-ALTER FUNCTION s.umf_member_team_admins(text) OWNER TO rule_role;
 REVOKE ALL ON FUNCTION s.umf_member_team_admins(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION s.umf_member_team_admins(text) TO person_role;
+ALTER FUNCTION s.umf_member_team_admins(text) OWNER TO rule_role;
 
 CREATE POLICY ... ON s.team_member FOR INSERT TO person_role
   WITH CHECK (member_team IN (SELECT k1 FROM s.umf_member_team_admins(CURRENT_USER::text)));
@@ -254,7 +279,7 @@ make a setting a source of authority, which CONTRACT-081 refuses. Under signed
 identity the person comes from the verified value inside the function, so it takes
 no argument and filters by `(SELECT s.umf_identity_person())`; `ruleRole` gets
 `EXECUTE` on that one function. That the `role` setting survives inside a definer
-function is proof P4.
+function is proof P4, which passed on both targets.
 
 **Cost.** The call is uncorrelated, so PostgreSQL evaluates it once per statement
 as a hashed subplan, and each row is a hash probe. The build MUST refuse a
@@ -274,14 +299,14 @@ author `SECURITY DEFINER` workarounds stands.
 DEFINER` function: it is part of the bundle, compared by every guard, never supplied
 by an author, and owned by the owner role, unless it reads a table under forced row
 security, in which case it is owned by `ruleRole`. Today that means CONTRACT-087's
-identity functions (owner role) and these lookups (`ruleRole`). Proof P5 decides
-whether Lakebase allows the second.
+identity functions (owner role) and these lookups (`ruleRole`). Proof P5 showed
+Lakebase allows the second.
 
 ### Other targets
 
 | Target | `where` | `memberIn` |
 | --- | --- | --- |
-| Lakebase | As PostgreSQL, after proofs P1 to P5 pass there | Same |
+| Lakebase | As PostgreSQL (proofs P2 to P5 passed on 18.7) | Same, with the installation notes above |
 | Unity Catalog Delta tables | Refuse | Refuse |
 | Cloudflare D1 (`worker-owner/1`) | Refuse | Refuse |
 
@@ -334,7 +359,7 @@ them.
 | Item | Decision | What covers the need meanwhile |
 | --- | --- | --- |
 | `atLeast` invariant (deferred trigger, advisory lock, isolation refusal) | Cut | The last-admin rule is an `assert` (CONTRACT-912) in the host's demote and remove actions, which run SERIALIZABLE under SD-911 |
-| `keyForms` and `casefold` unique keys | Deferred | The case-insensitive team name stays a check in the host until a fold operation exists in `Expr` and Lakebase's version is known (proof P6). When built, it is an `Expr` op in an index key, not a parallel array |
+| `keyForms` and `casefold` unique keys | Deferred | The case-insensitive team name stays a check in the host until a fold operation exists in `Expr` now that Lakebase is known to be PostgreSQL 18.7 (proof P6). When built, it is an `Expr` op in an index key, not a parallel array |
 | Migrations of installed modules to the new rules | Deferred | Fresh installs only. No installed UMF-table database needs migrating today; the proof's resources were deleted |
 | Interface-against-interface differential runs | Cut | Each interface runs the same data fixtures once |
 | `older-inspector` case | Cut | Older tools fail closed by CONTRACT-081's precedent; no corpus case needed |
@@ -352,9 +377,12 @@ them.
 
 ## 8. Acceptance gate: native proofs
 
-Until run, each proof is from reading. Slice 1 (`where`) and the classifier do not
-depend on them and can start. The memberships slice is gated on P2 to P5. P6 is one
-query and every design assumes its answer, so it runs now.
+A spike ran each proof by hand-written SQL on PostgreSQL 18.6 and on a throwaway
+Lakebase project (18.7) on 2026-12-23; the log is on the pull request. P2 to P6
+pass. P1 as first written failed, and the design's account of the cycle refusal
+changed (section 1). Slice 1 (`where`) and the classifier did not depend on them.
+The memberships slice is promoted on the harness runs below, which repeat these
+cases from `native-cases.json`.
 
 **Who runs them.** The database gates of
 [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md) decision 4:
@@ -365,14 +393,14 @@ Promotion and selectability of the memberships slice wait for those runs, not fo
 approval of this design. Whether UMF's own CI also runs the harness is ADR-010's
 open question.
 
-| Proof | What it shows | Case |
-| --- | --- | --- |
-| P1 | PostgreSQL refuses an insert-edge cycle with 42P17, so the build's refusal is needed | `postgres-refuses-insert-edge-cycle` |
-| P2 | A `SECURITY DEFINER` lookup in a policy that reads the policy's own table raises no 42P17 | `member-sees-peers`, `no-recursion-error` |
-| P3 | The `ruleRole` policy is the only one applied inside the lookup | `lookup-direct-other-person`, `outsider-sees-nothing` |
-| P4 | `current_setting('role')` inside a definer function returns the `SET ROLE` value | `lookup-direct-other-person` |
-| P5 | Lakebase allows the owner role's `SET` membership in `ruleRole`, the ownership transfer, and `CREATE` on the schema for `ruleRole` | install on Lakebase |
-| P6 | Lakebase's PostgreSQL version (`SELECT version()`) | recorded with the spike |
+| Proof | What it shows | Case | Result (2026-12-23) |
+| --- | --- | --- | --- |
+| P1 | PostgreSQL refuses a SELECT-to-SELECT policy cycle with 42P17, and does not refuse an insert-edge cycle | `postgres-refuses-select-cycle`, `postgres-accepts-insert-edge-cycle` | 42P17 for the SELECT cycle; the insert-edge case gave 42501, not 42P17 |
+| P2 | A `SECURITY DEFINER` lookup in a policy that reads the policy's own table raises no 42P17 | `member-sees-peers`, `no-recursion-error` | Pass |
+| P3 | The `ruleRole` policy is the only one applied inside the lookup | `lookup-direct-other-person`, `outsider-sees-nothing` | Pass |
+| P4 | `current_setting('role')` inside a definer function returns the `SET ROLE` value | `lookup-direct-other-person` | Pass. Entering a person without `SET ROLE` was not exercised |
+| P5 | Lakebase allows the owner role's `SET` membership in `ruleRole`, the schema grants and the ownership transfer | install on Lakebase | Pass, with the installation notes in section 4 |
+| P6 | Lakebase's PostgreSQL version | recorded with the spike | `PostgreSQL 18.7` |
 
 If P2 to P5 fail on either target, memberships are withdrawn and member visibility
 stays as the proof left it; `where` and refusal codes do not depend on them.
@@ -402,7 +430,7 @@ edit of `teams.json` for readability; the committed case holds the full input.
 | `where-foreign-field` | top-level `where` on `app` names `member_role` | `TABLES_EXPRESSION_SCOPE` |
 | `where-not-boolean` | `expr` is a bare field | `TABLES_EXPRESSION_TYPE` |
 | `related-self-cycle` | `team_member` select is `related(TeamMember, member_team→member_team, owner)` | `TABLES_POLICY_CYCLE` (unchanged) |
-| `insert-edge-cycle` | `team` insert reads `team_member` through `related`; `team_member` select reads `team` | `TABLES_POLICY_CYCLE` (unchanged) |
+| `insert-edge-cycle` | `team` insert reads `team_member` through `related`; `team_member` select reads `team` | `TABLES_POLICY_CYCLE` (unchanged; stricter than PostgreSQL, section 1) |
 | `membership-breaks-cycle` | the previous case with `team_member` select as `memberIn(team_members)` | no diagnostics |
 | `membership-disclosure` | `team_member` select without `owner(member_principal)` | `TABLES_MEMBERSHIP_DISCLOSURE` |
 | `membership-where-related` | a membership `where` replaced by a `related` | `TABLES_MEMBERSHIP_SHAPE` |
@@ -455,7 +483,8 @@ People: `admin`, `builder`, `viewer` (members of team T1), `outsider`, `editor` 
 | `two-key-membership` | a project lead selects their project's rows | only those rows |
 | `lookup-direct-other-person` | `viewer` calls the lookup naming `admin` | no rows |
 | `no-recursion-error` | every statement in this file | no 42P17 |
-| `postgres-refuses-insert-edge-cycle` | hand-written policies outside UMF: `team` insert reads `team_member`, `team_member` select reads `team`; a person inserts a team | 42P17 |
+| `postgres-refuses-select-cycle` | hand-written policies outside UMF: `team` select reads `team_member`, `team_member` select reads `team`; a person selects `team_member` or inserts a team | 42P17 |
+| `postgres-accepts-insert-edge-cycle` | hand-written policies outside UMF: `team` insert reads `team_member`, `team_member` select reads `team`, `team` select `USING (TRUE)`; a person inserts a team with no member row | 42501, `DENIED`; no 42P17 |
 | `bad-identity` | signed-identity profile, tampered value | no rows; inserts 42501 |
 | `team-name-blank` | insert team `"  "` | 23514, `PRECONDITION_FAILED`, `team_name_required` |
 
@@ -470,7 +499,7 @@ rows owned by other designs are sized there and listed so the plan is whole.
 
 | # | Work | Design | Owner | Size |
 | --- | --- | --- | --- | --- |
-| A0 | P6 now; P1 to P5 through the database harness on PostgreSQL 18 and Lakebase | this | batten workers | 2 to 3 days |
+| A0 | Spike of P1 to P6: done 2026-12-23. The harness runs that promote A2 remain | this | batten workers | done; harness runs with A2 |
 | A1 | `where`: schema, inspector, `policy_sql`, signed-identity prefix, refusals, fixtures | this | UMF | 1 week |
 | A2 | Memberships and `memberIn`, fresh installs, after P2 to P5 | this | UMF | 2 to 3 weeks |
 | A3 | Read sets per parent | SD-037 | UMF, Weft, host | as sized there |
@@ -503,7 +532,7 @@ Questions about interfaces, bindings and parallel code are in ADR-010.
 | --- | --- |
 | D1 | The rule is called `where`, on the existing `Expr` |
 | D2 | Generated definer functions follow the ownership rule in section 4 (owner role, or `ruleRole` for tables under forced row security) |
-| D3 | Under per-person roles the `role` setting is a narrowing check inside the lookup, gated by proof P4 and `lookup-direct-other-person` on both targets |
+| D3 | Under per-person roles the `role` setting is a narrowing check inside the lookup, confirmed by proof P4 on both targets and kept as the harness case `lookup-direct-other-person` |
 | D4 | Each membership needs a declared index; UMF emits no index the source did not declare |
 | D5 | Memberships match the person only, not group rows, until SD-034's group model exists |
 | D6 | Messages are in one language per source, with a stable `code`; clients localize by code |
@@ -522,7 +551,7 @@ Questions about interfaces, bindings and parallel code are in ADR-010.
 | One table per role (`team_admin`, `team_builder`) | Duplicates membership; a role change becomes a delete and an insert across tables |
 | A native role per team and role, used with `memberOf` | Needs CREATEROLE at run time, which CONTRACT-081 forbids for runtime roles |
 | `memberOfRole` | One global in-app role, not a role within a team |
-| Lift the cycle refusal and let PostgreSQL decide | PostgreSQL refuses at run time with 42P17 |
+| Lift the cycle refusal and let PostgreSQL decide | PostgreSQL refuses SELECT cycles only at run time, with 42P17, and accepts insert-edge cycles whose result depends on existing rows |
 | Author-written `SECURITY DEFINER` helpers through `toleratedFunctions` | CONTRACT-081 refuses author definer workarounds; UMF cannot verify their bodies |
 | A denormalized peer table kept by triggers or a batch hook | A second copy of membership that can drift |
 | The owner role owning the lookups | It would need a `USING (TRUE)` policy on member tables, undoing `FORCE ROW LEVEL SECURITY` for it |
