@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Private compact security-condition evaluator with synchronous host reads.
 use std::collections::BTreeMap;
 use umf_core::{Context, EngineError, Utf16, Value};
 
@@ -597,8 +596,6 @@ pub fn execute_wire_with_callback(
     execute_wire_with_context(wire, callback, Context::ordinary().with_host_control(control))
 }
 
-/// No host-control capability is installed when none was supplied. Condition
-/// callbacks and their current-operation ledger still run normally.
 pub fn execute_wire_with_callback_default(
     wire: &str,
     callback: &mut dyn FnMut(&Value, &mut Context<'_>) -> Result<Value, EngineError>,

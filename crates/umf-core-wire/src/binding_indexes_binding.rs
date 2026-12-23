@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Native transport for the standalone binding index target adapters.
 use crate::{decode, encode, field, result_envelope};
 use umf_core::{
     binding_index_projection::BindingIndexProjectionResources, binding_postgresql_indexes,
@@ -83,8 +82,6 @@ fn execute(value: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     }
     Ok(result)
 }
-// Fixed schemas are prepared in one admitted cold lifetime. Caller data,
-// counters and limits stay on this Context; no cross-call input cache exists.
 pub fn execute_wire(wire: &str) -> String {
     execute_wire_context(wire, &mut Context::ordinary(), true)
 }

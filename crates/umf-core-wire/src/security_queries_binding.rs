@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in tagged wire for protection query-property comparison.
 use crate::{decode, encode, fail, field, result_envelope, text_field};
 use umf_core::{Context, EngineError, Value};
 

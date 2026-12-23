@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed wire for source-bound browser pack generation.
 use crate::{decode, encode, field, result_envelope, text_field};
 use umf_core::{Context, EngineError, Utf16, Value};
 pub const PROFILE: &str = "umf.pack-tools-wire/1";

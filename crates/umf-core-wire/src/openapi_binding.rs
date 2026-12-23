@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Tagged-wire API for the native OpenAPI core adapter.
 use crate::{decode, encode, field, result_envelope};
 use std::collections::BTreeSet;
 use umf_core::{
@@ -230,8 +229,6 @@ fn execute(request_value: &Value, ctx: &mut Context<'_>) -> Result<Value, Engine
         return Err(request("umf.openapi-wire/1 profile is required"));
     }
     members(request_value, allowed(op).unwrap(), ctx)?;
-    // Type-check and UTF-16 admission of all caller text before compiling the
-    // large pinned schema registry. Decode/tagged transport is already bounded.
     let prepared = validate_operation_input(op, request_value, ctx)?;
     let runtime = OpenapiRuntime::prepared(ctx)?;
     let document =
@@ -1003,7 +1000,6 @@ mod tests {
             Some("orders")
         );
         assert_eq!(field_value(&edited, "validation"), &validated);
-        // Rejected candidates never replace or mutate the caller's document.
         assert!(call(wire_request(
             "openapi.edit",
             vec![

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Staged host-callback packet for explicit Protobuf source import and export.
 
 use umf_core::{
     Context, EngineError, Utf16, Value,
@@ -10,8 +9,6 @@ use umf_core::{
 
 pub const PROFILE: &str = "umf-r8-protobuf-source/0.1.0";
 
-/// Invocation-local control selection. The host uses Uncontrolled only when
-/// no callback was supplied; real callbacks retain the original cold path.
 pub enum PhaseControl<'a> {
     Uncontrolled,
     Controlled(&'a mut dyn FnMut(usize) -> Result<(), EngineError>),
@@ -50,8 +47,6 @@ enum State {
     Poisoned,
 }
 
-/// One async host callback operation. Its Rust-owned prepared state and
-/// transport counters survive the host's await between synchronous phases.
 pub struct Session {
     usage: TransportUsage,
     state: State,
@@ -105,8 +100,6 @@ impl Session {
         }
     }
 
-    /// Admit an opaque public request with the predecessor-compatible host
-    /// reflection adapter before exposing the isolated callback request.
     pub fn prepare_import_host<'a>(
         &mut self,
         request_handle: HostHandle,
@@ -276,8 +269,6 @@ impl Session {
         }
     }
 
-    /// Prepare export from an opaque document using Rust-driven host
-    /// inspection and the predecessor's later ordinary property reads.
     pub fn prepare_export_host<'a>(
         &mut self,
         document_handle: HostHandle,
@@ -349,8 +340,6 @@ impl Session {
         }
     }
 
-    /// Admit the callback result through host JSON reflection before any
-    /// post-callback document access occurs.
     pub fn admit_emitter_result_host<'a>(
         &mut self,
         result_handle: HostHandle,
@@ -409,7 +398,6 @@ impl Session {
         self.finish_response(response)
     }
 
-    /// Admit the post-callback document only after emitter-result success.
     pub fn finish_export_host<'a>(
         &mut self,
         document_handle: HostHandle,

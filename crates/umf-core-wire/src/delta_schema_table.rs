@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in tagged-wire entrypoint for the bounded Delta schema/table source
-//! operations. Host adapters route through the closed native-family dispatcher.
 
 use umf_core::{
     delta_schema::{self, DeltaSchemaResources},
@@ -11,14 +9,10 @@ use umf_core::{
 
 pub const PROFILE: &str = "umf-r8-delta-source/0.1.0";
 
-/// Execute one of the ten opt-in Delta schema/table source operations.
-/// Requests use the ordinary closed `umf.core-wire/1` tagged value grammar.
 pub fn execute_json(wire_json: &str) -> String {
     execute_context(wire_json, Context::ordinary_construction())
 }
 
-/// Execute with an invocation-local control hook covering request admission,
-/// pinned resource construction, the operation and response encoding.
 pub fn execute_json_with_control(
     wire_json: &str,
     control: &mut dyn FnMut(usize) -> Result<(), EngineError>,

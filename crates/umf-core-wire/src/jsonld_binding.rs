@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Tagged-wire API for the source-preservation JSON-LD kernel.
 use std::collections::BTreeSet;
 
 use umf_core::{

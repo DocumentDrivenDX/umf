@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Additive R3 qualification transport. Artifact values cannot supply code.
 use umf_codegen::{CodegenEngine, CodegenResources};
 use umf_core::{Context, EngineError, ResourceSet, Utf16, Value};
 
@@ -452,8 +451,6 @@ fn semantic_error(
     operation: &str,
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    // Host/control failures never become ordinary compilation outcomes, even
-    // when the host deliberately returns a semantic-looking code or message.
     if error.is_control_failure() {
         return Err(error);
     }
@@ -599,8 +596,6 @@ pub(super) fn build_owned_resources(raw:&mut Vec<(Utf16,umf_core::value::OwnedCo
         let actions_schema=actions.copy_schema_member(operation,catalog,"Action package schema is required")?;
         let base=CodegenResources::from_owned_resources(core,tables,tables_schema,actions,actions_schema,binding,stable_binding,operation,catalog)?;
         if let Some(saga)=take_owned(raw,"sagaPackage",catalog)?{
-            // Saga is outside this bounded fast handoff. Destroy custody and
-            // retain every original explicit copy/validation/Registry guard.
             let saga=saga.into_raw();
             let schema=umf_core::copy_json(field(&saga,"schema").ok_or_else(missing_argument)?,catalog)?;
             base.with_sagas(saga,schema,catalog)
@@ -736,9 +731,6 @@ mod tests {
     fn codegen_resource_admission_uses_the_context_carried_from_decode() {
         let mut request = request();
         let mut context = Context::ordinary();
-        // Simulate tagged decode leaving only ten units in the wide counter.
-        // Catalog copying in this real codegen entry must continue the same
-        // counter and overflow; the former fresh catalog Context would pass.
         context.carry_transport_usage(u64::MAX - 10, 0);
         let error = execute("singleSetCapabilities", &mut request, &mut context).unwrap_err();
         assert_eq!(error.code, "LIMIT");

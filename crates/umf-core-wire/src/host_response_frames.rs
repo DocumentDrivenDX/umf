@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed V3 host-response descriptor and UTF-16 frame validation.
 
 use umf_core::{Utf16, Value};
 
@@ -97,8 +96,6 @@ impl HostReadResponseDescriptor {
         Ok(parsed)
     }
 
-    /// Exact old tagged-wire preflight debit from small descriptor metadata,
-    /// before any response string frames or Rust response-value arrays exist.
     pub fn tagged_wire_token_count(self) -> Result<usize, &'static str> {
         fn add(left: usize, right: usize) -> Result<usize, &'static str> {
             left.checked_add(right)
@@ -141,8 +138,6 @@ fn parse_usize(value: Option<&str>) -> Result<usize, &'static str> {
         .map_err(|_| "invalid host-response length")
 }
 
-/// Incrementally assembles one host string without a total-size ceiling.
-/// Each received frame is limited to `HOST_RESPONSE_FRAME_UNITS` UTF-16 units.
 pub struct HostReadStringFrames {
     token: u64,
     total_units: usize,
@@ -223,9 +218,6 @@ impl HostReadStringFrames {
         Ok(())
     }
 
-    /// Parse and append one bounded ASCII frame. The complete frame is
-    /// validated before the destination buffer is grown, and no JS typed
-    /// array or full tagged response is needed by either binding.
     pub fn append_ascii_frame(&mut self, frame: &str) -> Result<(), &'static str> {
         let mut fields = frame.splitn(5, '|');
         if fields.next() != Some(FRAME_PREFIX) {
@@ -239,7 +231,6 @@ impl HostReadStringFrames {
         if count.checked_mul(4) != Some(hex.len()) || !hex.is_ascii() {
             return Err("host-response frame hex length is invalid");
         }
-        // Validate the entire payload before allocating or mutating state.
         for pair in hex.as_bytes().chunks_exact(4) {
             if pair.iter().any(|byte| !byte.is_ascii_hexdigit()) {
                 return Err("host-response frame contains invalid hex");
@@ -278,9 +269,6 @@ fn is_surrogate_pair(high: u16, low: u16) -> bool {
     (0xd800..=0xdbff).contains(&high) && (0xdc00..=0xdfff).contains(&low)
 }
 
-/// Count the JSON tokens that the current tagged-wire encoder emits for a
-/// value. This lets bindings preserve transport-meter accounting without
-/// constructing the tagged response string.
 pub fn tagged_wire_token_count(value: &Value) -> Result<usize, &'static str> {
     fn add(left: usize, right: usize) -> Result<usize, &'static str> {
         left.checked_add(right)
@@ -448,8 +436,6 @@ mod tests {
         let mut frames = HostReadStringFrames::new(9, HOST_RESPONSE_FRAME_UNITS + 1).unwrap();
         let (token, offset, count) = frames.request().unwrap();
         assert_eq!((token, offset, count), (9, 0, HOST_RESPONSE_FRAME_UNITS));
-        // The JavaScript frame writer shortens a frame before a pair that
-        // would otherwise be split at its upper boundary.
         let first = vec![b'a' as u16; HOST_RESPONSE_FRAME_UNITS - 1];
         frames.append(token, offset, &first).unwrap();
         let (token, offset, count) = frames.request().unwrap();
