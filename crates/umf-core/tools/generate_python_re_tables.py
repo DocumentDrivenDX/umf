@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Generate the regex Unicode property tables from pinned CPython runtimes.
-
-Run with three interpreter paths, in order: Python 3.11, 3.12, and 3.13.
-The generated file records each runtime's actual unicodedata release.
-"""
 from __future__ import annotations
 
 import pathlib
@@ -109,9 +104,6 @@ for name, interpreter in zip(names, sys.argv[1:]):
 path = pathlib.Path(__file__).resolve().parents[1] / "src" / "python_re_tables.rs"
 path.write_text("\n".join(out), encoding="utf-8")
 
-# UCD names are sorted and prefix-compressed. Each first-byte bucket starts
-# from an empty prefix so lookup can decode only that bucket. Unicode names
-# are ASCII; version is the first CPython minor that contains a name.
 available: dict[str, tuple[int, int]] = {}
 for minor, mapping in zip((11, 12, 13), name_maps):
     for name, cp in mapping.items():
