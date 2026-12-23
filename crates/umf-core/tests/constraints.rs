@@ -323,8 +323,6 @@ fn large_variable_and_loop_environment_copies_are_metered_before_allocation() {
             ])]),
         ),
     ]);
-    // execute_constraints copies the admitted input once; the next same-sized
-    // charge is the `var` result, before copy_json reserves its array storage.
     assert_eq!(run(variable_program, 2), ("COPY_BUDGET".into(), 2));
 
     let loop_program = obj(vec![
@@ -346,8 +344,6 @@ fn large_variable_and_loop_environment_copies_are_metered_before_allocation() {
             ]),
         ),
     ]);
-    // The third array-sized charge is clone_env's copy of the large `doc`
-    // binding for a loop body. That snapshot is rejected before allocation.
     assert_eq!(run(loop_program, 3), ("COPY_BUDGET".into(), 3));
 }
 
@@ -383,8 +379,6 @@ fn sort_key_materialization_is_metered_before_building_the_key() {
     let mut meter = |amount| {
         if amount == TEXT {
             matching_charges += 1;
-            // Input admission (2), var snapshot (2), x materialization (2),
-            // then sort's first element traversal. Reject before key storage.
             if matching_charges == 7 {
                 return Err(EngineError::new(
                     "SORT_BUDGET",
@@ -411,9 +405,6 @@ fn sort_key_materialization_is_metered_before_building_the_key() {
 
 #[test]
 fn private_canonical_and_raw_string_copies_do_not_use_a_conservative_text_ceiling() {
-    // The private canonical buffer's conservative estimate is over 4M units,
-    // while the exact output is only about 700K units. The raw lone surrogate
-    // also verifies that copying and canonicalization retain the original unit.
     let mut units = vec![b'x' as u16; 700_000];
     units.push(0xd800);
     let document = Value::String(Utf16::new(units));

@@ -114,8 +114,6 @@ fn keyed_order_uses_the_predecessors_nul_join_collision_behavior() {
         o(vec![("id", id_with_separator), ("v", s("second"))]),
         o(vec![("id", s("a")), ("v", s("first"))]),
     ]);
-    // Both joined shared-ID sequences are `a\0a\0a`, so the frozen
-    // predecessor suppresses an otherwise apparent /order record.
     assert_eq!(
         compare_documents(&before, &after, &mut Context::ordinary()).unwrap(),
         a(vec![])
@@ -221,8 +219,6 @@ fn duplicate_or_non_string_ids_use_atomic_array_fallback() {
         expected
     );
 
-    // A duplicate on only the after side also disables keyed comparison for
-    // the complete array pair.
     let before = a(vec![o(vec![("id", s("dup")), ("v", Value::Number(1.))])]);
     let after = a(vec![
         o(vec![("id", s("dup")), ("v", Value::Number(2.))]),
