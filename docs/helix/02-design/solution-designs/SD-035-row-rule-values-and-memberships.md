@@ -67,7 +67,7 @@ UMF adds pure functions only, each an operation in the core's one dispatch
 | --- | --- | --- | --- |
 | Inspect a tables source | source document | diagnostics, completeness | Knows `where`, `memberships`, `memberIn`, `refusal`, `trim`, `length` |
 | Compile a deployment | source, deployment configuration | bundle (DDL, policies, lookup functions, grants) and a separate refusal table | Emits the new rules' SQL and the refusal table |
-| Classify a native failure | SQLSTATE, constraint name, refusal table | `reason`, plus `constraint`, `code`, `message` when declared | New |
+| Classify a native failure | SQLSTATE, constraint name, refusal table | an ADR-010 failure name with code, message and `retryable`; `constraint`, `code`, `message` from the refusal table when declared | New |
 
 | Owner | Does |
 | --- | --- |
