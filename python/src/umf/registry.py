@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Explicit consumer registration; document content never loads executable code."""
 
 import json
 import sys
@@ -50,8 +49,6 @@ class Registry:
     def register(self, extension: Extension) -> None:
         if extension.semantics is not None and not callable(extension.semantics):
             raise TypeError("Extension semantics must be callable")
-        # Consumer schemas keep Python code-point identity (including an
-        # explicit surrogate pair) while Rust admits and owns the snapshot.
         schema = copy_python_consumer_value(extension.schema)
         try:
             self._rust_registry.register(
@@ -72,7 +69,6 @@ class Registry:
         return self._entries.get((id, version))
 
     def register_package(self, manifest: dict, semantics=None, *, kinds: bool = False) -> None:
-        """Register a complete portable package; kind admission is Rust-owned."""
         if semantics is not None and not callable(semantics):
             raise TypeError("Extension semantics must be callable")
         if type(kinds) is not bool:
@@ -92,7 +88,6 @@ class Registry:
         return copy_json(package) if package is not None else None
 
     def registrations(self):
-        """Return an immutable snapshot for wrappers that clone a Registry."""
         return tuple(
             (
                 Extension(

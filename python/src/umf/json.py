@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Rust-owned JSON admission matching UMF's interoperable numeric boundary."""
 
 from ._rust import copy_json
 

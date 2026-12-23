@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust binding for the bounded Core Cardinality operations.
-
-This module does not change UMF's default Python model APIs or claim native
-storage equivalence. It owns only the explicit inspect, declare, and receipt
-verification operations backed by the shared Rust core.
-
-``max_work`` meters native core-wire work and ``timeout_ms`` sets its native
-deadline. Python-side resource loading and wire encoding happen before native
-dispatch and are not charged against ``max_work``; the native deadline begins
-when the encoded request enters Rust.
-"""
 
 from __future__ import annotations
 
@@ -30,7 +19,6 @@ _RESOURCE_NAMES = {
 
 
 def profile_version() -> str:
-    """Return the versioned opt-in capability identifier."""
     return _rust._rust_core.core_cardinality_profile_version()
 
 
@@ -66,7 +54,6 @@ def _call(op: str, fields: dict[str, Any], *, max_work=None, timeout_ms=None):
 
 
 def inspect(source: Any, identity: Any, *, max_work=None, timeout_ms=None) -> Any:
-    """Inspect cardinality meaning for one explicit ``{module, element}`` identity."""
     return _call(
         "model/inspectCoreCardinality",
         {"source": source, "identity": identity},
@@ -76,7 +63,6 @@ def inspect(source: Any, identity: Any, *, max_work=None, timeout_ms=None) -> An
 
 
 def declare(source: Any, identity: Any, request: Any, *, max_work=None, timeout_ms=None) -> Any:
-    """Create a versioned Cardinality declaration receipt."""
     return _call(
         "model/declareCoreCardinality",
         {"source": source, "identity": identity, "request": request},
@@ -86,7 +72,6 @@ def declare(source: Any, identity: Any, request: Any, *, max_work=None, timeout_
 
 
 def verify(receipt: Any, current: Any, *, max_work=None, timeout_ms=None) -> Any:
-    """Verify a declaration receipt against the current document."""
     return _call(
         "model/verifyCoreCardinalityDeclaration",
         {"receipt": receipt, "current": current},

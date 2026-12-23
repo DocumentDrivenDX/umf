@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in shared Rust Avro Cardinality classification, verification and recovery."""
 from __future__ import annotations
 import json
 from typing import Any

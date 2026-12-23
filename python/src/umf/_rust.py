@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Strict host admission and compatibility entrypoint for the shared Rust core."""
 
 from __future__ import annotations
 
@@ -11,7 +10,7 @@ from typing import Any
 
 try:
     from . import _rust_core
-except ImportError as error:  # fail closed; no Python semantic fallback
+except ImportError as error:
     raise ImportError("umf-core was installed without its required Rust engine") from error
 
 
@@ -41,7 +40,6 @@ def _wire(value: Any, path: str = "", depth: int = 0, counter: list[int] | None 
         return {"kind": "boolean", "value": value}
     if type(value) is int:
         if abs(value) > 9_007_199_254_740_991:
-            # Rust owns final numeric admission; retaining the exact token here avoids rounding.
             raise UmfCoreError("NUMBER", "Integer is outside the safe binary64 envelope", path)
         value = float(value)
     if type(value) is float:
@@ -107,7 +105,6 @@ def _from_units(value: Any) -> str:
 
 
 def _raise_native(error: ValueError) -> None:
-    """Reconstitute the closed Rust error envelope without UTF-8 loss."""
     text = str(error)
     try:
         result = json.loads(text)
@@ -138,7 +135,6 @@ def _checked_envelope(text: str) -> str:
 
 
 def copy_json(value: Any) -> Any:
-    """Return an isolated, Rust-admitted snapshot of a plain JSON value."""
     try:
         return _rust_core.copy_python_json_value(value)
     except ValueError as error:
@@ -146,7 +142,6 @@ def copy_json(value: Any) -> Any:
 
 
 def copy_python_consumer_value(value: Any) -> Any:
-    """Copy a built-in Python consumer value without collapsing its origin."""
     try:
         return _rust_core.copy_python_consumer_value(value)
     except ValueError as error:
@@ -154,7 +149,6 @@ def copy_python_consumer_value(value: Any) -> Any:
 
 
 def compile_python_schema(schema: Any, *, resources: Any = (), strict: bool = False, python_minor: int | None = None):
-    """Compile a source-preserving Python consumer schema in Rust."""
     python_minor = sys.version_info.minor if python_minor is None else python_minor
     try:
         return _rust_core.NativePythonSchema(schema, resources, strict, python_minor)
@@ -163,7 +157,6 @@ def compile_python_schema(schema: Any, *, resources: Any = (), strict: bool = Fa
 
 
 def evaluate_python_schema(compiled: Any, instance: Any, *, first_error: bool = False) -> tuple[list[dict[str, Any]], str | None]:
-    """Evaluate with Rust's ordered schema mode and retain a deferred terminal error."""
     try:
         errors, terminal = compiled.evaluate(instance, first_error)
     except ValueError as error:
@@ -174,7 +167,6 @@ def evaluate_python_schema(compiled: Any, instance: Any, *, first_error: bool = 
 
 
 def raise_native_envelope(envelope: str) -> None:
-    """Raise the closed native error represented by a deferred envelope."""
     _raise_native(ValueError(envelope))
 
 
@@ -195,7 +187,6 @@ def write_value(value: Any, format: str = "json") -> str:
 
 
 def validate_schema(schema: Any, instance: Any, *, resources: Any = (), strict: bool = False, python_minor: int | None = None) -> list[dict[str, Any]]:
-    """Run consumer JSON Schema evaluation in the Rust engine."""
     schema_wire = encode_wire(schema, catalog=True)
     instance_wire = encode_wire(instance)
     resources_wire = _encode_catalog_bundle(list(resources))
@@ -211,7 +202,6 @@ def validate_schema(schema: Any, instance: Any, *, resources: Any = (), strict: 
 
 
 def check_schema(schema: Any, *, resources: Any = (), strict: bool = False, python_minor: int | None = None) -> None:
-    """Admit a schema in Rust without evaluating it against an instance."""
     schema_wire = encode_wire(schema, catalog=True)
     resources_wire = _encode_catalog_bundle(list(resources))
     python_minor = sys.version_info.minor if python_minor is None else python_minor
@@ -289,13 +279,11 @@ def check_constraint_program(program):
 
 
 def encode_wire(value: Any, *, catalog: bool = False) -> str:
-    """Encode inspected values under per-tree structural limits, preserving arbitrary copied text."""
     values = 1_000_000 if catalog else 100_000
     return json.dumps(_wire(value, max_values=values), ensure_ascii=True, separators=(",", ":"))
 
 
 def _encode_catalog_bundle(values: list[Any]) -> str:
-    """Transport independently bounded catalog trees in one tagged array."""
     wire = {"kind": "array", "items": [_wire(value, max_values=1_000_000) for value in values]}
     return json.dumps(wire, ensure_ascii=True, separators=(",", ":"))
 

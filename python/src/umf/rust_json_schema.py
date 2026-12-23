@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust host for the bounded JSON Schema preservation profile.
-
-Exported JSON numbers use :class:`ExactJsonNumber`, an immutable carrier that
-retains the original token without Python integer digit limits, decimal
-context limits, or binary-float conversion. Use :func:`dump_native_json` to
-serialize returned schemas/resources while emitting those values as numbers.
-The standard ``json.dumps`` encoder does not know this carrier.
-"""
 
 from __future__ import annotations
 
@@ -22,7 +14,6 @@ _JSON_NUMBER = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?
 
 
 class ExactJsonNumber:
-    """Immutable JSON number token with explicit exact serialization."""
 
     __slots__ = ("lexeme",)
 
@@ -56,7 +47,6 @@ class ExactJsonNumber:
         return self
 
     def to_json(self) -> str:
-        """Return the exact token as a JSON number literal."""
         return self.lexeme
 
 
@@ -68,7 +58,6 @@ __all__ = [
 
 
 def _native_json(source: str, host_work):
-    """Decode numeric tokens without constructing bounded Python numerics."""
     host_work(1 + 2 * len(source))
     try:
         return json.loads(
@@ -97,7 +86,6 @@ def _int_token(value: int) -> str:
 
 
 def dump_native_json(value: Any) -> str:
-    """Serialize returned JSON-shaped values without normalizing number tokens."""
     if type(value) is ExactJsonNumber:
         return value.to_json()
     if value is None or type(value) in (bool, float, str):
@@ -117,7 +105,6 @@ def dump_native_json(value: Any) -> str:
 
 
 def profile_version() -> str:
-    """Return the exact native capability identifier for this profile."""
     return _rust._rust_core.json_schema_profile_version()
 
 
@@ -137,8 +124,6 @@ def _call(op: str, fields: dict[str, Any], *, max_work=None, meter=None,
     request = {"profile": _PROFILE, "op": op, **fields}
     wire = json.dumps(_rust._wire(request, work=host_work), ensure_ascii=True,
                       separators=(",", ":"))
-    # Native Rust admission and resource limits still run without a Python
-    # hook; only explicit host controls need the callback-bearing entry point.
     response_text = (_rust._rust_core.execute_json_schema_wire(wire, charge)
                      if has_controls else _rust._rust_core.execute_json_schema_wire(wire))
     host_work(len(response_text))
@@ -165,14 +150,10 @@ def _call(op: str, fields: dict[str, Any], *, max_work=None, meter=None,
 def import_json_schema(source: str, document_id: str, base_uri: str,
                         resources: dict[str, str] | None = None, *, max_work=None,
                         meter=None, is_cancelled=None, now=None, deadline_ms=None):
-    """Import schema text and explicitly ordered retrieval URI/source pairs."""
     if type(source) is not str or type(document_id) is not str or type(base_uri) is not str:
         raise TypeError("source, document_id, and base_uri must be strings")
     if resources is None:
         resources = {}
-    # Validate controls before touching a caller-owned container. Restrict the
-    # carrier to an exact dict so iteration cannot execute an arbitrary
-    # Mapping.items implementation between budget checks.
     charge, host_work = _controls(max_work, meter, is_cancelled, now, deadline_ms)
     host_work(0)
     if type(resources) is not dict:

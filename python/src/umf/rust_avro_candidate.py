@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust bridge for lossless Avro candidate document edits.
-
-This candidate operation preserves the admitted source and proposes a detached
-document. It reports bounded native inspection separately and does not change
-the default Avro adapter or certify Avro validity.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +13,6 @@ _PROFILE = "umf-r5-avro-candidate/0.1.0"
 
 
 def profile_version() -> str:
-    """Return the exact opt-in native capability identifier."""
     return _rust._rust_core.avro_candidate_profile_version()
 
 
@@ -35,12 +28,6 @@ def propose_node_edit(
     now: Callable[[], int | float | None] | None = None,
     deadline_ms: int | None = None,
 ) -> dict[str, Any]:
-    """Return a detached Avro candidate report for one explicit native edit.
-
-    ``replacement_json`` is passed as source text to Rust without host JSON
-    parsing or re-encoding, preserving exact integer tokens. The report keeps
-    structural admission separate from bounded native inspection.
-    """
     if profile_version() != _PROFILE:
         raise RuntimeError("umf-core Avro candidate capability profile mismatch")
     if type(path) is not str:

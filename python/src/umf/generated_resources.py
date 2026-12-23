@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Read-only access to compiler-owned UMF resources in source and wheel builds."""
 
 from __future__ import annotations
 
@@ -20,7 +19,6 @@ _RESOURCE_PATHS = {
 
 
 def _load_json(relative: str) -> Any:
-    """Resolve an installed resource first, then the repository checkout."""
     resource = files("umf").joinpath(*relative.split("/"))
     if resource.is_file():
         return json.loads(resource.read_text(encoding="utf-8"))
@@ -43,6 +41,5 @@ def _cached(name: str) -> Any:
 
 
 def generated_resource(name: str) -> Any:
-    """Return an isolated copy of one compiler-owned generated resource."""
     return json.loads(json.dumps(_cached(name), ensure_ascii=False))
 

@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Current-core structural and model-program validation through Rust."""
 
 from ._rust import validate_document as rust_validate_document
 from .registry import Diagnostic, Registry, Validation
 
 
 def inspect_extension_kinds(value, registry: Registry | None = None):
-    """Discover classifications without inferring native or core shape meaning."""
     import json
 
     from ._rust import _current_engine, _from_wire, _raise_native, encode_wire
