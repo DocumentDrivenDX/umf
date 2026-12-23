@@ -61,7 +61,6 @@ def setp(c,n,v,domain=None):
  if domain is not None:p['domain']=domain
 def units(x):return len(json.dumps(x,ensure_ascii=False,separators=(',',':'),sort_keys=True).encode('utf-16-le','surrogatepass'))//2
 
-# Constants retain original literal spelling and validate independent domains.
 for i,(s,v) in enumerate([('string','visible'),('boolean',False),('integer','9007199254740993'),('integer','1e2'),('decimal','-0.00'),('decimal','123.4500'),('binary','00aB00')]):
  out=field(s,facets={'precision':24,'scale':4}) if s=='decimal' else field(s)
  yes(f'constant-family-{i}','constant',lit('original'),[param('value',v,s,out)],out=out)
@@ -79,7 +78,6 @@ no('constant-temporal-output-unselected',const,'temporal-profile',lambda c:(c.up
 no('constant-output-allowedvalues',const,'output-domain',lambda c:c['outputDomain'].update(allowedValues=[lit('other')]))
 no('constant-invalid-surrogate',const,'input-domain',lambda c:c.update(input=lit('\ud800')))
 
-# Python strings index Unicode scalar values; invalid surrogates tested as refusal.
 strings=['','a','ab','abc','abcdef','\U0001f600A\U0001f680B','e\u0301x','\u00e9x','\ufeffA\x00B','\n"\\x','\U0001f1e6\U0001f1e7x']
 for i,s in enumerate(strings):
  for a,b in [(0,0),(1,1),(2,1),(0,3),(5,5)]:
@@ -120,7 +118,6 @@ for label,pad in [('ascii','x'),('astral','\U0001f7e5'),('control','\x00'),('quo
  no('fixed-canonical-over-'+label,c,'canonical-result-bound',lambda c,k=n+1:setp(c,'length',lit(str(k),'integer')))
 no('partial-canonical-padding-expansion',partial,'canonical-result-bound',lambda c:c.update(input=lit('x'*2000),parameters=sparams('partial',prefix=0,suffix=0,padding='\x00')))
 
-# Fraction floor, exact decimal coefficients, nonzero/negative origins.
 for x in [-101,-100,-99,-11,-10,-9,-1,0,1,9,10,11,99,100,101,9007199254740993]:
  for w,o in [(10,0),(10,3),(7,-5)]:
   yes(f'bucket-int-{x}-{w}-{o}','range-bucket',lit(str(x),'integer'),[param('width',str(w),'integer'),param('origin',str(o),'integer')],field('integer'))
@@ -146,7 +143,6 @@ no('bucket-input-needs-rounding',dbucket,'input-domain',lambda c:c.update(input=
 no('bucket-input-precision',dbucket,'input-domain',lambda c:c['inputDomain']['facets'].update(precision=2))
 no('bucket-missing-scale',dbucket,'numeric-scale',lambda c:c['inputDomain']['facets'].pop('scale'))
 
-# Gregorian calendar independently implemented by Python datetime.
 for token in ['0001-01-01','0099-12-31','0400-02-29','1582-10-10','1900-03-01','2000-02-29','2024-03-31','2024-04-01','2024-06-30','2024-07-01','2024-09-30','2024-10-01','2026-10-15','9999-12-31']:
  for unit in ['year','quarter','month','day']:
   yes(f'date-{token}-{unit}','truncate-date',lit(token,'date'),[param('calendar',PROFILE),param('unit',unit)],field('date'))
@@ -164,7 +160,6 @@ for side in ['input','output']:
 no('date-null-invalid-profile',datecase,'profile-selector',lambda c:(c.update(input=None,inputDomain=field('date',nullable=True),outputDomain=field('date',nullable=True)),setp(c,'calendar',lit('guess'))))
 no('date-null-invalid-facet',datecase,'date-field-profile',lambda c:(c.update(input=None,inputDomain=field('date',nullable=True),outputDomain=field('date',nullable=True)),c['inputDomain'].update(facets={'precision':4})))
 
-# Every signature: order independence, closed shape, missing vs null, no promotion.
 for base in [const,partial,fixed,prefix,bucket,datecase]:
  fn=base['function']
  no(fn+'-missing-parameter',base,'closed-signature',lambda c:c['parameters'].pop())
@@ -178,7 +173,6 @@ for base in [const,partial,fixed,prefix,bucket,datecase]:
  no(fn+'-unknown-parameter-meaning',base,'unknown-meaning',lambda c:c['parameters'][0]['domain'].update(futureMeaning=True))
  yes(fn+'-parameter-order',fn,base['input'],list(reversed(base['parameters'])),base['inputDomain'],base['outputDomain'])
 
-# Null-out supplemental: not a replacement for any S19 class.
 nullout=yes('null-out-string','null-out',lit('value'),[],out=field(nullable=True))
 yes('null-out-null','null-out',None,[],field(nullable=True),field(nullable=True))
 no('null-out-required-output',nullout,'output-domain',lambda c:c.update(outputDomain=field()))
@@ -191,7 +185,6 @@ for kind in ['tokenize','encrypt']:
   no(kind+'-'+determinism+'-not-executed',const,'non-pure-operation',lambda c,k=kind,d=determinism:(c.pop('function'),c.update(kind=k,determinism=d,reversibility='vault',parameters=[],custody=copy.deepcopy(custody))))
 no('regex-not-executed',const,'unqualified-engine',lambda c:c.update(function='regex-replace',parameters=[param('pattern','(a+)+$'),param('replacement','x')]))
 
-# Strengthened non-pure controls must first pass the original wire inspector.
 for kind in ['tokenize','encrypt']:
  for determinism in ['random','keyed-deterministic']:
   for reversal in ['keyed','vault']:
