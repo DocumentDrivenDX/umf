@@ -44,7 +44,7 @@ receipt store.
 
 This design follows [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md). That record covers pure functions, one interface
 per language, the C ABI, the fixture format and runner, the native-failure
-classifier, the reference store, retirements and promotion. This design adds
+classifier, the reference store and retirements. This design adds
 only what is specific to `tx/2`.
 
 ## 1. The problem, with evidence
@@ -63,13 +63,19 @@ checked at 0.10.24 with Weft 0.4.59.
 | The corpus README lists seven scenarios; the directory has ten. No fixture uses `lookup` or names a principal, so receipt scope is untested. The existing scenarios were written beside the simulator, not checked against the contract text | `fixtures/actions-tx/README.md`; `fixture-tx-v2.schema.json` |
 | A downstream host implements receipts, set effects and emit itself in Python. Its receipt key is global rather than scoped by principal and action, and its message ids differ from the reference's | That host's repository; detail belongs in its own design |
 
-**The multi-row gap is narrower than it looked.** A host's `create_team` (insert
-a team, then its first membership) can already run in one transaction: CONTRACT-079
-table commands under `transaction_owner="caller"` share the caller's
-transaction. What is missing is the declared form. No `tx/2` decision is
-available as a function, and Weft has no lowering for `insert/1` with `assert`.
-So the host cannot run the studio's declared action, nor get its rejection
-attributed to an effect.
+**`tx/2` is not on the path to the studio's records screen.** A host's
+`create_team` already runs in one transaction: CONTRACT-079 table commands under
+`transaction_owner="caller"` share the caller's transaction. `tx/2` is needed
+first for the declared `umf.app` actions of SD-038, which no host can run today:
+no `tx/2` decision is available as a function, and Weft has no lowering for
+`insert/1` with `assert`.
+
+**Agreed rule for team creation (shared with SD-035).** A `tx/2` action runs as
+one principal, and its effects carry no audience. Creating a team is a host
+operation in one caller-owned transaction: the team row is written as the
+person, and the creator's first admin row is written under the batch audience,
+as SD-035 §4 specifies. `createTeam` is therefore not a `tx/2` action, and no
+fixture in this design presents it as one.
 
 ## 2. What UMF provides: pure functions
 
@@ -86,14 +92,22 @@ reads a clock, a connection or state kept between calls.
 | `decide_receipt_tx2` | the stored receipt record or none, `binding_digest`, request kind (`invoke` or `lookup`) | `execute`, `replay(outcome)`, `invocation_conflict` or `not_found`. `lookup` never yields `execute` |
 | `derive_emit_ids` | `scope_digest`, key, `issued_at`, recipe index | `message_id`, `causation_id` (section 2.2) |
 | `interpret_tx2` | admitted IR, the status rows the program returned in order, and the raw native failure if one occurred (SQLSTATE, constraint name) | the outcome (committed with per-effect `results`, or rejected with code, effect id and zero-based recipe index), the receipt record to store, and the publications to stage |
-| `encode_receipt_tx2`, `decode_receipt_tx2` | receipt record | bytes (`umf.actions.tx2-receipt/1`), and back |
 
-`interpret_tx2` passes a native failure to the core classifier (ADR-010 decision 4), so a unique
-violation in `insert` becomes the classifier's output (`CONFLICT` with
-`constraint` and refusal `code`), never a host-side mapping. A failure that
-the classifier does not recognize as a business rejection is returned as an
-unrecorded error, so the host rolls back and writes no receipt (911 table of
-terminal outcomes).
+The receipt record is JSON data, versioned `umf.actions.tx2-receipt/1`, and has
+no separate byte encoding.
+
+`interpret_tx2` passes a native failure to the core classifier (ADR-010
+decision 4), never to a host-side mapping. The classifier must give the two
+cases different names, because 911 treats them differently:
+
+| Native failure | Classifier name | `interpret_tx2` result |
+| --- | --- | --- |
+| Unique violation (23505) | `CONFLICT`, with `constraint` and refusal `code` | A business rejection. The host rolls back to the savepoint and writes the rejection receipt |
+| Serialization failure or deadlock (40001, 40P01) | `RETRY` | An unrecorded, retryable error. The host rolls back the whole transaction and writes no receipt; a retry with the same binding is allowed |
+| Anything else the classifier does not map to a business rejection | its name | An unrecorded error, with no receipt |
+
+SD-035's classifier table maps 40001 to `CONFLICT` today. This design asks
+that table to use `RETRY` instead (question 2).
 
 ### 2.1 Effects: what Weft lowers and what UMF interprets
 
@@ -174,7 +188,7 @@ read-only, and refuses fresh execution there.
 
 | Code | What happens |
 | --- | --- |
-| The `#[cfg(test)]` simulator in `tx_v2.rs` | Its `tx/2` semantics move into the reference store (ADR-010 decision 4), the reference the fixtures run against. The test module keeps only the calls |
+| The `#[cfg(test)]` simulator in `tx_v2.rs` | Stays under `#[cfg(test)]` until the database cases in section 7 pass on PostgreSQL 18, then is deleted. It does not move into library code, and this design does not depend on the reference store |
 | The downstream host's receipt, set and emit decisions | Replaced by the functions in section 2. Its receipt table, locks, outbox and delivery stay with the host |
 | `umf_access` `tx/1` execution decisions and SQLSTATE mappings (`native_actions.py:724`, `:949`) | Retired under ADR-010 decision 6. This design adds no Python decision |
 | `scripts/actions-reference/` (TypeScript tx/1 execution) | Not extended to `tx/2`. Retired under ADR-010 decision 6 once its receipt and lookup cases are portable fixtures |
@@ -205,70 +219,77 @@ read-only, and refuses fresh execution there.
   unpublished crate.
 - **Targets.** PostgreSQL 18 and Lakebase. Unity Catalog and Spark/Delta refuse
   `tx/2` at admission. They have no savepoint isolation under CONTRACT-073.
-- **Acceptance.** CONTRACT-911 to CONTRACT-917 are promoted under ADR-010
-  decision 7. This design adds one condition for `tx/2`: the database runs in
-  section 7, on PostgreSQL 18 in CI and on a real Lakebase project (a recorded
-  run), pass before promotion. Each target's qualification is recorded
-  separately.
+- **Acceptance.** CONTRACT-911 to CONTRACT-917 are promoted under the
+  promotion rule once the owner accepts it. This design adds one condition for
+  `tx/2`: the database runs in section 7, on PostgreSQL 18 and on a real
+  Lakebase project, must pass. Each target's qualification is recorded
+  separately. Promotion waits on those runs, which need the implementation;
+  approving the design does not.
 
-## 7. Fixtures, gate and sizes for the smallest studio slice
+## 7. Fixtures, gate and sizes
 
-The studio's smallest slice needs: a `where` row rule (SD-035), `tx/2` `insert`
-and `assert` with receipts (this design), memberships (SD-035), refusal codes
-and the classifier (SD-035), and read sets per parent (SD-037).
+### Function cases (ADR-010's fixture format)
 
-### Fixtures for this piece
-
-All fixtures use ADR-010's fixture format. Each step of a scenario is one
-operation call, with the reference store's state passed in and returned as
-data, so the generic runner needs no `tx/2`-specific code. The ten existing
-scenarios are converted to that format.
-
-First, audit the ten existing scenarios against the contract text. Begin with
-`submit-week` and `emit-rollback`, which fix message ids. Then add:
+These need no store. The input is data, such as status rows and a raw native
+failure, and the expected output is data.
 
 | Fixture | Example cases |
 | --- | --- |
-| `multi-record-insert.json` | `createTeam` inserts into `teams` (`create-team`) then `members` (`add-admin`). Fresh call: both rows. New key, existing team id: rejected with the classifier's `CONFLICT`, `constraint`, `code`, `effect: create-team`, `index: 0`, and no rows changed. New team, but a seeded member row with the same key: rejected, `effect: add-admin`, `index: 1`, and the team row rolled back. Replay after the seeded row is deleted: still rejected, `replayed: true` |
-| `assert-membership.json` | `assert` that the caller holds an admin row in the team, `expect {min: 1}`: committed when present; `expect_unmet` with effect and index when absent; `limit_exceeded` when matches exceed `limit` |
-| `receipt-scope.json` | Under per-person roles and under the CONTRACT-087 shared role: key `K1` from `p1`, then from `p2` with other inputs, both commit; `p2` looking up `p1`'s `K1` gets `not_found`; the same key on a second action is independent |
-| `lookup.json` | Before any invoke: `not_found`, nothing executed. After commit: the outcome, `replayed: true`. After pruning: `receipt_expired`. Different `issued_at`: `invocation_conflict` |
-| `keyless.json` | Keyless read-only action: no receipt record. Keyless action with an `emit`: refused at admission. Keyless call with `issued_at`: invalid |
+| `interpret-insert-assert.json` | Status rows `[insert: inserted, assert: ok]` give committed, with per-effect `results` and a receipt record. `[insert: ok, insert: unique violation 23505 on constraint c]` gives rejected with `CONFLICT`, `constraint: c`, `effect` and `index: 1`, plus a rejection receipt record. `[assert: expect_unmet]` gives rejected with `expect_unmet`, effect id and index, and a receipt record. Raw failure 40001 gives `RETRY`, with no receipt record |
+| `decide-receipt.json` | No stored record with `invoke` gives `execute`. With `lookup` it gives `not_found`. An equal binding gives `replay` with the stored outcome. A different binding, or a different `issued_at`, gives `invocation_conflict` |
+| `horizon.json` | `issued_at` beyond the future skew gives `invalid`. Earlier than `max(horizon, now - retention)` gives `receipt_expired`. A clock rewind below a persisted horizon still gives `receipt_expired` |
+| `bind-scope.json` | The same key from principals `p1` and `p2`, or for a second action, gives different `scope_digest` values, under per-person roles and under the CONTRACT-087 shared role |
+| `admit-keyless.json` | A keyless read-only action is admitted. A keyless action with an `emit` is refused. A keyless call with `issued_at` is invalid |
 | `vectors/emit-ids.json` | Fixed inputs give one `message_id`. Changing the principal, `issued_at` by one millisecond, or the index gives three other ids. Length-prefix cases where plain concatenation would collide (`"k1",0` and `"k",10`) |
 | `vectors/binding.json` | Member order of inputs does not change the digest. `42` and `42.0` as an integer input are equal. A composite cursor in either member order is equal. A different `issued_at` differs |
 
-Host-store cases are data too: two sessions, ordered steps and an expected
-outcome per session. Examples are the same key from two sessions at once, a
-prune racing an admission at each lock point, and a lost response after
-`COMMIT`. UMF publishes them; the host's harness runs them against its own
-store, because the store and its locks are the host's.
+### Database cases
 
-### Gate before acceptance
+The scenarios run statements against a database, so they are database cases,
+in the same format, with sessions, ordered steps and the expected outcome and
+rows per session. First, audit the ten existing `fixtures/actions-tx` scenarios
+against the contract text, beginning with `submit-week` and `emit-rollback`,
+which fix message ids. Then add:
 
-| Run | Where | Passes when |
+| Case | Example |
+| --- | --- |
+| `insert-and-assert` | An action, run as one principal, inserts an entry and a history row, then asserts that the entry's week is open. Fresh call: both rows. Existing entry id: `CONFLICT` on effect 0, no rows changed. Week closed: `expect_unmet` on effect 2, and both inserts rolled back. Replay after the week reopens: still rejected, `replayed: true` |
+| `receipt-scope` | Key `K1` from `p1`, then from `p2` with other inputs, both commit. `p2` looking up `p1`'s `K1` gets `not_found`. Under the shared role as well |
+| `lookup` | Before any invoke: `not_found`, and nothing executed. After commit: the outcome, `replayed: true`. After pruning: `receipt_expired` |
+| `two-sessions` | The same key from two sessions at once: one commits, the other gets `RETRY` and then replays. A prune racing an admission at each lock point never leads to execution after the receipt is gone. A lost response after `COMMIT` is reconciled by `lookup` |
+
+### Gate, and who runs it
+
+| Run | Who runs it | Passes when |
 | --- | --- | --- |
-| The pure functions against all portable fixtures and vectors, through ADR-010's runner and comparison | Rust, the wheel and the WebAssembly package, in CI | Every case matches |
-| Weft's programs for the slice's effects, run by a host harness on a real database, with the host-store cases | PostgreSQL 18 in CI | Every case matches; no execution after a receipt is pruned |
-| The same | A real Lakebase project, recorded run (CI cannot reach it): `SERIALIZABLE`, savepoints, the definer-function role model, `pg_xact_status`, store time | Every case matches, with the run's log attached to the qualification |
+| The function cases and vectors through ADR-010's runner, on Rust, the wheel and the WebAssembly package | UMF CI | Every case matches |
+| The database cases with Weft's programs, using one test-only database harness and the same corpus version | The downstream host's workers, on PostgreSQL 18, with the log attached to the qualification | Every case matches; no execution after a receipt is pruned |
+| The same harness and corpus version on a real Lakebase project: `SERIALIZABLE`, savepoints, `pg_xact_status`, store time | The downstream host's workers, with the log attached | Every case matches |
 
-### Sizes (estimates from reading)
+### Where this sits in the smallest slice
+
+The smallest slice is a read-only declared app screen first, on two tracks,
+with the `where` rule first. `tx/2` writes and the `umf.app` interpreter's
+actions come after it. The order waits for the owner to confirm.
+
+| Phase | Track A | Track B |
+| --- | --- | --- |
+| 1. Read-only declared screen | `where` rule (SD-035), then memberships (SD-035), then read sets per parent (SD-037) | `umf.app` `validate`, `evaluate`, `lower` for access and read sets, and `derive` (SD-038) |
+| 2. Writes | Refusal codes and the classifier, with `CONFLICT` and `RETRY` (SD-035) | This design: `tx/2` for `insert`, `assert` and exact-key effects, then the interpreter's `tx/2` actions (SD-038) |
+
+### Sizes for this design's part (estimates from reading)
 
 | # | Work | Owner | Size |
 | --- | --- | --- | --- |
-| 1 | `where` row rule | UMF (SD-035) | about 1 week |
-| 2 | This design, stage 0: contract text (911 receipt record and principal, 913 ids, 073 `native-sql/0.2` section), fixture schema, the fixture audit, new fixtures and vectors | UMF | 3 to 4 days |
-| 3 | This design, stage 1: the functions in section 2 for exact-key effects, `insert` and `assert`, exported to the wheel and WebAssembly, and their semantics in the reference store for the fixtures | UMF | 2 to 2.5 weeks |
-| 4 | `native-sql/0.2` programs for exact-key effects, `insert` and `assert` | Weft | 1 to 1.5 weeks |
-| 5 | PostgreSQL 18 and Lakebase gate runs | Host harness, UMF records | 3 to 5 days |
-| 6 | The host calls 3 and 4 from its existing transaction and receipt code, with the receipt principal of 2.3 | Host | 1 to 2 weeks |
-| 7 | Memberships, fresh installs | UMF (SD-035) | 2 to 3 weeks |
-| 8 | Refusal codes and the classifier | UMF (SD-035) | 1 to 1.5 weeks |
-| 9 | Read sets per parent | UMF, Weft, host (SD-037) | 4 to 5 weeks, plus 3 to 5 days in the host |
+| 1 | Contract text (911 receipt record and principal, 913 ids, 073 `native-sql/0.2` section), fixture schema, the audit of the ten scenarios, the new function cases, database cases and vectors | UMF | 3 to 4 days |
+| 2 | The functions in section 2 for exact-key effects, `insert` and `assert`, exported to the wheel and WebAssembly. No reference store | UMF | 1.5 to 2 weeks |
+| 3 | `native-sql/0.2` programs for exact-key effects, `insert` and `assert` | Weft | 1 to 1.5 weeks |
+| 4 | Database gate runs on PostgreSQL 18 and Lakebase | The downstream host's workers | 3 to 5 days |
+| 5 | The host calls 2 and 3 from its existing transaction and receipt code, with the receipt principal of 2.3 | Host | 1 to 2 weeks |
 
-Rows 2 to 6 are this design's part: about 4 to 5 weeks in UMF and Weft and 1
-to 2 weeks in the host. The rest of `tx/2` (set stepping, `emit`, `read`,
-`patch`, merge) is outside the slice. It is about 4 to 6 more weeks, also
-unverified.
+That is about 3.5 to 4.5 weeks in UMF and Weft and 1.5 to 3 weeks on the host
+side, all in phase 2. The rest of `tx/2` (set stepping, `emit`, `read`,
+`patch`, merge) is about 4 to 6 more weeks, also unverified.
 
 ## 8. Not verified
 
@@ -276,22 +297,30 @@ unverified.
 - Whether every `expect` and merge check can be computed in one statement's
   status row, with nothing computed between statements, has not been tried for
   `patch` and merge.
-- Lakebase behaviour for `SERIALIZABLE`, savepoints, definer functions and
-  `pg_xact_status`. This is the gate in section 7.
+- Lakebase behaviour for `SERIALIZABLE`, savepoints and `pg_xact_status`.
+  This is the gate in section 7.
 - The downstream host's code against the corpus. Its five-of-ten prediction
   comes from reading.
 
-## 9. Questions for the owner
+## 9. Decisions and questions
 
-1. **Emit ids: scope digest, `issued_at` and recipe index (2.2)?**
-   Recommendation: yes. Replays resend `issued_at`, so it costs nothing, and it
-   removes the collisions.
-2. **Receipt principal (2.3): the identity the row rules use, under both
-   identity profiles, as a host obligation stated in CONTRACT-911?**
-   Recommendation: yes.
-3. **Should `patch` and merge rules be lowered entirely into SQL by Weft, or
-   should UMF export a function used between statements?** Recommendation:
-   SQL. A function between statements would bring back a loop.
-4. **Switch rule for hosts with existing receipts: a read-only period of one
-   retention window (section 3), or a hard cut that answers `receipt_expired`?**
-   Recommendation: the read-only period.
+Settled by the authors as the reviews recommended:
+
+- **Emit ids** include the scope digest, `issued_at` and the recipe index (2.2).
+- **The receipt principal** is the identity the row rules use, under both
+  identity profiles, and CONTRACT-911 states it as a host obligation (2.3).
+- **`patch` and merge rules** are lowered entirely into SQL by Weft. A function
+  used between statements would bring back a loop. Whether every check fits one
+  statement's status row is unverified (section 8) and is outside the slice.
+- **The switch for hosts with existing receipts** is the host's decision.
+  Section 3 describes a read-only period. If no host has live `tx` receipts, a
+  hard cut is simpler.
+
+Questions for the owner:
+
+1. **Slice order (section 7):** a read-only declared screen first on two
+   tracks, with `tx/2` writes after it? Recommendation: yes.
+2. **Classifier names:** a unique violation is `CONFLICT` and a serialization
+   failure or deadlock is `RETRY`, so a rejection receipt is never written for a
+   retryable failure. SD-035's table should change to match. Recommendation:
+   yes.
