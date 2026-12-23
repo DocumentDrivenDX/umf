@@ -153,9 +153,6 @@ fn ordinary_codegen_wire_shares_meter_from_decode_through_encode() {
     assert_eq!(envelope["code"], "RESOURCE_LIMIT");
     assert!(total > budget);
 
-    // Frozen late-phase controls: the same cumulative counter reaches the
-    // end of resource compilation and operation work, then still guards
-    // response transport. These used to escape through fresh phase contexts.
     for (code, message) in [("CANCELLED", "host cancelled"), ("DEADLINE", "deadline elapsed")] {
         let mut capability = NoCapabilities;
         let mut total = 0usize;

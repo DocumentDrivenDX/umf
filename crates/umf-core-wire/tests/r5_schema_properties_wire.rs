@@ -270,8 +270,6 @@ fn source_order_unknown_key_path_and_post_edit_diagnostics_are_preserved() {
     let inputs = get(&frozen, "inputs").unwrap();
     let source = get(inputs, "source").unwrap().clone();
 
-    // A slash in the original property name remains one appended key in the
-    // JSON pointer spelling, matching the TypeScript predecessor exactly.
     let identity = parse(r#"{"scope":"element","module":"m","element":"e","future/key":true}"#);
     let response = run(
         "model/inspectCoreSchemaProperties",
@@ -290,8 +288,6 @@ fn source_order_unknown_key_path_and_post_edit_diagnostics_are_preserved() {
         "{response}"
     );
 
-    // Invalid authored values reach final envelope validation, where its full
-    // diagnostics are serialized in declaration order instead of collapsed.
     for (patch, expected_message) in [
         (parse(r#"{"title":12}"#), None),
         (

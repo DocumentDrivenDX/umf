@@ -41,7 +41,6 @@ fn tagged_wire_replays_frozen_predecessor_outcomes() {
             JSON_NUMBER_PROFILE,
         )))
         .unwrap();
-        // Item 54 changes these two outcomes from the frozen predecessor.
         if matches!(token, "-0" | "9007199254740992") || case["outcome"] == "accepted" {
             assert_eq!(response["status"], "ok", "{token:?}: {response}");
             assert_eq!(response["wire"], r#"{"kind":"null"}"#, "{token:?}");

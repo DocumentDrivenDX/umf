@@ -374,8 +374,6 @@ fn json_schema_edit_fixed_registry_resources_do_not_consume_request_control_budg
     });
     result_wire(&response);
     assert!(charged > 0);
-    // The fixed embedded resource text alone adds 344,535 units before
-    // parsing/registry work if it is incorrectly charged to this request.
     assert!(
         charged < 7_500_000,
         "caller work reached {charged}; largest charge {largest_charge}"

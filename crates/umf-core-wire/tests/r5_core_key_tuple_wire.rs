@@ -115,8 +115,6 @@ fn retained_binding_reads_bytes_above_tagged_array_limit_and_honors_core_ceiling
     let mut context = umf_core::Context::ordinary();
     let prepared = runtime.prepare(source, &mut context).unwrap();
 
-    // UTF-8 string tuple encoding adds 10 bytes of profile/count/tag/length
-    // overhead at 100,001 bytes (three-byte LEB128 length).
     let values = make_values(99_991);
     let mut context = umf_core::Context::ordinary();
     let receipt = prepared.encode(identity, &values, &mut context).unwrap();
@@ -129,8 +127,6 @@ fn retained_binding_reads_bytes_above_tagged_array_limit_and_honors_core_ceiling
     let bytes = staged.read_bytes(source, &mut context).unwrap();
     assert_eq!(bytes.len(), 100_001);
 
-    // At the 4M boundary the string length needs four LEB128 bytes, so the
-    // tuple header is 11 bytes.
     let values = make_values(3_999_989);
     let mut context = umf_core::Context::ordinary();
     let receipt = prepared.encode(identity, &values, &mut context).unwrap();

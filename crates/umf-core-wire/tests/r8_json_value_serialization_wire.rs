@@ -136,8 +136,6 @@ fn typescript_json_value_profile_is_opt_in_yaml_default_and_admits_format_strict
 
 #[test]
 fn typescript_json_value_catalog_scope_raises_only_the_value_budget() {
-    // The outer array plus 100,001 nulls is 100,002 values: above the ordinary
-    // budget and within the explicit catalog budget.
     let items = vec!["null"; 100_001].join(",");
     let source = format!("[{items}]");
     let ordinary = response(&read_typescript_json_value_wire(&source_wire(&source), "json", false));
@@ -146,7 +144,6 @@ fn typescript_json_value_catalog_scope_raises_only_the_value_budget() {
     let catalog = response(&read_typescript_json_value_wire(&source_wire(&source), "json", true));
     assert_eq!(catalog["status"], "ok");
 
-    // The catalog scope stays finite and keeps the ordinary depth bound.
     let deep = format!("{}0{}", "[".repeat(130), "]".repeat(130));
     let refused = response(&read_typescript_json_value_wire(&source_wire(&deep), "json", true));
     assert_eq!(refused["status"], "error");
@@ -155,9 +152,6 @@ fn typescript_json_value_catalog_scope_raises_only_the_value_budget() {
     let invalid = response(&read_typescript_json_value_wire(&source_wire("{"), "json", true));
     assert_eq!(invalid["status"], "error");
 
-    // Copy re-admits the semantic tree under the same scope: the wire fixture
-    // is encoded under the catalog budget, ordinary copy refuses it, catalog
-    // copy carries it through.
     let large_array = Value::Array(vec![Value::Null; 100_002]);
     let array_wire = encode(&large_array, &mut Context::catalog()).unwrap();
     let copied_ordinary = response(&copy_wire_envelope(&array_wire, false));
@@ -166,7 +160,6 @@ fn typescript_json_value_catalog_scope_raises_only_the_value_budget() {
     let copied_catalog = response(&copy_wire_envelope(&array_wire, true));
     assert_eq!(copied_catalog["status"], "ok");
 
-    // Receipt-side serialization carries the scope as well.
     let written_ordinary = response(&write_typescript_json_value_wire(&array_wire, "json", false));
     assert_eq!(written_ordinary["status"], "error");
     assert_eq!(written_ordinary["code"], "LIMIT");

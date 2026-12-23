@@ -1,6 +1,5 @@
 #![cfg(feature = "codegen")]
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Public access inspection uses the existing semantic inspector and transport.
 use umf_core::{Capabilities, Context, Diagnostic, ResourceProfile, SemanticContext, Utf16, Value};
 
 fn json(source: &str) -> Value {
