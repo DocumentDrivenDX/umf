@@ -155,7 +155,7 @@ can only grow through large values, and `maxBytes` refuses those.
 | `lowerReadSet` | Admitted source, read-set ID, inputs, optional decoded cursor | One statement text and its typed parameters | Weft |
 | `decodeReadSetResult` | Admitted source, read-set ID, inputs, the statement's single result value (bytes), cursor secret | Nested response with `next` cursors, or a refusal with a path | UMF core |
 | `encodeCursor`, `decodeCursor` | Cursor payload and secret, or token and secret | Token; or payload, or `INVALID_CURSOR` | UMF core |
-| Native-failure classification | Native error | The shared classifier's output, with the names and retryable flag that ADR-010 defines. A read can give `RETRY` or `NATIVE_FAILURE`, never `CONFLICT`. For a permission denial, also the node path from the lowering's table map, reported as `DENIED` | UMF core (shared classifier) |
+| Native-failure classification | Native error | The shared classifier's output, as ADR-010's native-failure table defines it. A read can give `DENIED`, `RETRY` or `NATIVE_FAILURE`, never `CONFLICT` or `PRECONDITION_FAILED`. With `DENIED`, the node path from the lowering's table map is added | UMF core (shared classifier) |
 
 None of these functions opens a connection, reads a clock or keeps state between
 calls. Each is one operation in the core's operation table, reached through the

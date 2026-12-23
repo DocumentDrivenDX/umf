@@ -141,13 +141,12 @@ and uses the same token.
 
 ### Failures
 
-A native failure of the statement is classified by the shared classifier, whose
-names (`CONFLICT`, `RETRY`, `NATIVE_FAILURE`) and retryable flag are defined once in
-[ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md). A read can give `RETRY` (for example a serialization failure on a replica) or
-`NATIVE_FAILURE`; it cannot give `CONFLICT`. When the native failure is a permission
-denial, the decoder also names the first node whose table the error names, using
-the lowering's table map, and the request reports `DENIED`. Rows hidden by row
-rules are not failures.
+A native failure of the statement is classified by the shared classifier. Its
+names, codes, messages and retryable flag are defined once in [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md)'s
+native-failure table. A read can give `DENIED`, `RETRY` or `NATIVE_FAILURE`; it
+cannot give `CONFLICT` or `PRECONDITION_FAILED`, which only writes produce. With
+`DENIED`, the decoder adds the path of the first node whose table the error
+names, from the lowering's table map. Rows hidden by row rules are not failures.
 Request-level codes are the existing `umf.access/1` codes.
 
 ## Conformance
