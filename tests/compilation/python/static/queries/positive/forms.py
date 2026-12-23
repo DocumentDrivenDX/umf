@@ -1,4 +1,4 @@
-"""@covers US-082-AC1; requires real generated commerce package."""
+
 from datetime import datetime
 from decimal import Decimal
 from typing import reveal_type
@@ -60,7 +60,7 @@ def nullable_optional(status: Param[str | None | MISSING]):
     ).limit(10).all()
 
 
-# Checked command body shape; actual action-ref capture is tested separately.
+
 def typed_bulk_update(value: Param[str]) -> Terminal[object]:
     return Order.objects.filter(Order.c.amount > Decimal("0")).update(memo=value)
 
