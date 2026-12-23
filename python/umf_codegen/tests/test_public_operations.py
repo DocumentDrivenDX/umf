@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Keep all published Python entrypoints and bridge operation names stable."""
 import unittest
 from unittest.mock import call, patch
 

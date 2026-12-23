@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Generate the same typed Python client as UMF's portable TypeScript API."""
 from __future__ import annotations
 
 from typing import Literal, NotRequired, TypedDict, cast
@@ -101,7 +100,6 @@ def compile_table_migration(*, migration_id: str, predecessor: TableMigrationPre
                             previous_bundle: dict[str, object] | None, next_bundle: dict[str, object],
                             options: dict[str, object] | None = None,
                             timeout_seconds: float = 30) -> CompiledTableMigration | BlockedTableMigration:
-    """Compile an inert forward plan; native ledger and approval remain required."""
     return cast(CompiledTableMigration | BlockedTableMigration,
                 execute({"id": migration_id, "predecessor": predecessor,
                          "previous": previous_bundle, "next": next_bundle,
@@ -110,21 +108,12 @@ def compile_table_migration(*, migration_id: str, predecessor: TableMigrationPre
 
 
 def verify_table_migration(plan: dict[str, object], *, timeout_seconds: float = 30) -> dict[str, object]:
-    """Recompile a complete plan; consistency cannot authenticate native history."""
     return execute({"plan": plan}, timeout_seconds, operation="verify_migration")
 
 
 def discover_table_migration_changes(previous_bundle: dict[str, object], next_bundle: dict[str, object],
                                      *, options: TableMigrationDiscoveryOptions | None = None,
                                      timeout_seconds: float = 30) -> list[ReviewedChangeCandidate]:
-    """Discover exact source-bound review candidates from two verified deployment bundles.
-
-    Returned values explain each delta. Copy only id, kind, path, oldDigest and
-    newDigest into `reviewedChanges`; a supported type conversion must also be
-    selected explicitly as `pg-cast-v1`.
-    Omitting `options`, or passing `None`, retains the historical discovery
-    profile. G03 candidates require the explicit discovery 0.2 selector.
-    """
     request = {"previous": previous_bundle, "next": next_bundle}
     if options is not None:
         request["selector"] = options
@@ -137,27 +126,23 @@ def discover_table_migration_changes(previous_bundle: dict[str, object], next_bu
 
 
 def apply_json_patch(document: object, patch: list[dict[str, object]], *, timeout_seconds: float = 30) -> dict[str, object]:
-    """Apply RFC 6902 atomically to an admitted JSON value; no database write."""
     return execute({"document": document, "patch": patch}, timeout_seconds, operation="json_patch")
 
 
 def compile_table_deployment(text: str, *, configuration: TableDeploymentConfiguration,
                              format: Literal["json", "yaml"] = "json", timeout_seconds: float = 30
                              ) -> CompiledTableDeployment | BlockedTableDeployment:
-    """Compile inert initial DDL using UMF's original portable implementation."""
     return cast(CompiledTableDeployment | BlockedTableDeployment,
                 execute({"text": text, "format": format, "configuration": configuration},
                         timeout_seconds, operation="deployment"))
 
 
 def verify_table_deployment(bundle: dict[str, object], *, timeout_seconds: float = 30) -> dict[str, object]:
-    """Recompile a bundle; hosts must additionally verify their trusted digest."""
     return execute({"bundle": bundle}, timeout_seconds, operation="verify_deployment")
 
 
 def normalize_row_scope(input: dict[str, object], *, context: dict[str, object],
                         timeout_seconds: float = 30) -> dict[str, object]:
-    """Normalize row_scope with exact host bindings and lifecycle/native admission."""
     return execute({"input": input, "context": context}, timeout_seconds, operation="row_scope")
 
 
@@ -174,12 +159,6 @@ def generate_python_client(text: str, *, package: str, format: Literal["json", "
 
 
 def generate_pack_tools(request: dict[str, object], *, timeout_seconds: float = 30) -> dict[str, object]:
-    """Compile the complete ``umf.pack-tools/1`` request through pinned Rust.
-
-    The result's generated, partial, and blocked statuses are ordinary compiler
-    outcomes. This wrapper preserves the request and result profiles and adds
-    no source parsing or generation behavior in Python.
-    """
     if type(request) is not dict:
         raise TypeError("request must be a dict")
     return execute(request, timeout_seconds, operation="pack_tools")

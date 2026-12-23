@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Verify the explicit native compiler resource closure at package build time."""
 import ast
 import hashlib
 import json
