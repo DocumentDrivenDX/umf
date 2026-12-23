@@ -64,7 +64,6 @@ def check(name,condition):
     observations.append(name)
 
 def seed(admin):
-    # Excluded synthetic data setup, not UMF seed execution.
     with admin.transaction(),admin.cursor() as cursor:
         cursor.executemany(sql.SQL('INSERT INTO {}(id,owner,"sourceAmount","sourceMemo") VALUES (%s,%s,%s,%s)').format(sql.Identifier(cfg['schema'],'notes')),
                            [('a',alice,Decimal('0.123'),None),('a2',alice,Decimal('0.777'),'memo'),('b',bob,None,'other')])

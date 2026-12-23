@@ -110,8 +110,6 @@ with psycopg.connect(args.dsn,autocommit=True,cursor_factory=TraceCursor) as adm
             with admin.transaction():
                 admin.execute(sql.SQL('SET LOCAL ROLE {}').format(sql.Identifier(alice)))
                 check('seed-person-sees-owned-rows',admin.execute(sql.SQL('SELECT count(*) FROM {}').format(relation)).fetchone()==(1006,))
-        # Separate fresh synthetic installs qualify exact codecs/defaults and
-        # immediate self-FK row order without changing the preceding seed set.
         def reset_schema():
             admin.execute(sql.SQL('DROP SCHEMA {} CASCADE').format(sql.Identifier(cfg['schema'])))
             admin.execute(sql.SQL('CREATE SCHEMA {} AUTHORIZATION {}').format(sql.Identifier(cfg['schema']),sql.Identifier(cfg['ownerRole'])))
