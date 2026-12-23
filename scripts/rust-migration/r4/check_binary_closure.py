@@ -41,7 +41,6 @@ ELF_SYSTEM_NEEDED = {
 
 
 def parse_macho_load_commands(text: str) -> dict[str, list[str]]:
-    """Return load paths, rpaths, and dylib IDs; IDs are never dependencies."""
     result: dict[str, list[str]] = {"loads": [], "rpaths": [], "ids": []}
     command: str | None = None
     for line in text.splitlines():
@@ -119,12 +118,8 @@ def is_system_path(path: Path, platform_name: str) -> bool:
 def is_allowed_macho_system_load(load: str, candidates: list[Path]) -> bool:
     if Path(load).name not in MACHO_SYSTEM_LOADS:
         return False
-    # Current macOS exposes these canonical dyld paths through the system
-    # image even when the files are not visible in the host filesystem.
     if load in MACHO_SYSTEM_ABSOLUTE_LOADS:
         return True
-    # A load name and an LC_RPATH rooted in a system directory are not enough:
-    # dyld must have an actual file candidate at that location.
     return any(path.is_file() and is_system_path(path, "Darwin") for path in candidates)
 
 
@@ -185,8 +180,6 @@ def check_macho_text(
     errors = []
     for load in parsed["loads"]:
         candidates = expand_macho_path(load, binary, executable, [str(path) for path in effective_rpaths])
-        # dyld selects the first existing candidate in @rpath order. Do not
-        # skip an existing external candidate in favor of a later wheel file.
         resolved = next((path for path in candidates if path.is_file()), None)
         system = is_allowed_macho_system_load(load, [resolved] if resolved else [])
         if system:
@@ -228,9 +221,6 @@ def check_elf_text(
             errors.append(f"ldd did not report resolution for ELF NEEDED library: {needed}")
             dependencies.append({"needed": needed, "classification": "unresolved"})
 
-    # Check direct and transitive ldd resolutions. ldd may include libraries
-    # that DT_NEEDED does not list itself; an external transitive dependency is
-    # still part of the installed binary's runtime closure.
     for name, path in resolved.items():
         if path == "<kernel-provided>":
             if name in direct_needed:
@@ -277,7 +267,6 @@ def run(command: list[str]) -> str:
 
 
 def os_defpath() -> str:
-    # Keep DYLD_* and LD_LIBRARY_PATH overrides out of the dependency resolver.
     return "/usr/bin:/bin"
 
 

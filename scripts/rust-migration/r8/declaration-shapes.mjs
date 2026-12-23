@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Deterministic syntax-only classification. These labels describe TypeScript
-// declaration form, not behavior, Rust coverage, or retirement readiness.
 export function classifyDeclarationShape(ts, declaration) {
   if (ts.isFunctionDeclaration(declaration)) return 'function-declaration';
   if (ts.isClassDeclaration(declaration)) return 'class-declaration';
@@ -32,6 +30,5 @@ export function classifyInitializerShape(ts, declaration) {
 }
 
 export function classifyMigrationDisposition() {
-  // No row-level retirement decision is authorized by syntax shape alone.
   return 'unreviewed';
 }
