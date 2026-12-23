@@ -1,5 +1,4 @@
 //! Private Python ownership for the existing shared compiled-resource handle.
-//! No callbacks or Python resource references survive construction.
 use std::cell::{Cell, RefCell};
 
 use pyo3::{
@@ -12,8 +11,6 @@ use umf_core_wire::CodegenResourcesHandle;
 
 use super::{extract_utf16, py_error, py_exception_engine_error, pytext_utf16, python_value};
 
-// Shared error protocol with execute_codegen_wire. Diagnostic phase labels do
-// not change work amounts or the public one-argument meter capability.
 pub(super) fn invoke_control(
     py: Python<'_>,
     control: &Bound<'_, PyAny>,
@@ -43,8 +40,6 @@ pub(super) fn invoke_control(
     Err(error)
 }
 
-// Retain the first Python failure by reference. Failed controls never flow
-// through an unbounded JSON error encoder or a second metering attempt.
 struct RetainedControl {
     first: RefCell<Option<PyErr>>,
 }
@@ -132,8 +127,6 @@ impl RetainedControl {
                 }
             }
             Err(error) => {
-                // Preserve the common exact-string exception argument by
-                // reference; never stringify an arbitrary host exception here.
                 let args = error.value_bound(py).getattr("args");
                 if let Ok(args) = args {
                     if let Ok(tuple) = args.downcast::<PyTuple>() {
@@ -165,8 +158,6 @@ impl RetainedControl {
     }
 }
 
-// The helper's only non-control failures are fixed internal encoder failures.
-// A control denial is returned from RetainedControl before reaching this path.
 fn bounded_encoder_error(error: EngineError) -> PyErr {
     if error.code.len() <= 64 && error.message.len() <= 256 && error.path.len() <= 256 {
         py_error(error)
@@ -180,7 +171,6 @@ fn python_response(
     text: &str,
     ctx: &mut Context<'_>,
 ) -> Result<PyObject, EngineError> {
-    // Explicit PyString construction keeps its allocation in the same lifetime.
     ctx.charge_work(text.len(), Utf16::default())?;
     let result = PyString::new_bound(py, text).into_any().unbind();
     ctx.charge_work(0, Utf16::default())?;
@@ -194,7 +184,6 @@ pub(super) struct RetainedCodegenResources {
 
 #[pymethods]
 impl RetainedCodegenResources {
-    // No #[new], setters, resource getter, external handle argument or pickle.
     fn execute_wire(
         &self,
         py: Python<'_>,
@@ -204,12 +193,10 @@ impl RetainedCodegenResources {
         self.execute_impl(py, wire_json, control, false)
     }
 
-    /// Bound to the immutable native/wire handle, never a facade mode flag.
     fn resource_source_manifest(&self, py: Python<'_>, control: &Bound<'_, PyAny>) -> PyResult<PyObject> {
         self.source_manifest_impl(py, control)
     }
 
-    /// PRIVATE bounded attribution; never selected by public payload data.
     fn execute_wire_attributed(&self, py: Python<'_>, wire_json: &str, control: &Bound<'_, PyAny>) -> PyResult<PyObject> {
         self.execute_impl(py, wire_json, control, true)
     }
@@ -232,7 +219,6 @@ impl RetainedCodegenResources {
                     phase.set("native-inspector-and-result-encoding");
                     self.handle.execute_request_with_context(request, &mut ctx)
                 });
-            // Do not size or encode even an error after a terminal control refusal.
             if failure.first.borrow().is_some() {
                 Err(RetainedControl::denied())
             } else {
@@ -294,14 +280,10 @@ fn create_codegen_resources_impl(
                 if resources.len() != length {
                     return Err(EngineError::new("REQUEST", Utf16::default(), "Resource container changed during admission"));
                 }
-                // The facade admits at most the nine named resources plus Saga.
-                // Refuse an oversized direct factory request before allocating.
                 if resources.len() > 10 {
                     return Err(EngineError::new("REQUEST", Utf16::default(), "Unknown explicit codegen resource"));
                 }
                 let entries: Vec<_> = resources.iter().collect();
-                // Preserve the facade's canonical resource admission order,
-                // using the existing shared bridge's single name roster.
                 ctx.charge_work(length.saturating_mul(65), Utf16::default())?;
                 let mut ordered = Vec::with_capacity(length);
                 for (key, value) in entries {
@@ -318,9 +300,6 @@ fn create_codegen_resources_impl(
                 ordered.sort_by_key(|(ordinal, _, _)| *ordinal);
                 Ok(ordered)
             }).and_then(|ordered|umf_core::value::OwnedCoreOperation::with_context(&mut ctx,|ctx,operation|{
-                // The original all-name checks/sort finish before this operation.
-                // All supplied resources finish full conversion+admission BEFORE
-                // compilation, including a later companion/Saga failure.
                 let fields=ctx.with_catalog_value_limit(|ctx|{
                 let length=ordered.len();
                 let old_words=std::mem::size_of::<(Utf16,Value)>().div_ceil(std::mem::size_of::<usize>());
@@ -352,8 +331,6 @@ fn create_codegen_resources_impl(
         match built {
             Ok(handle) => Ok(handle),
             Err(error) if failure.first.borrow().is_some() => {
-                // Placeholder is never published: the original first Python
-                // failure is returned below without formatting/encoding it.
                 let _ = error;
                 Err(PyValueError::new_err("Owner construction refused"))
             }
@@ -394,7 +371,6 @@ fn create_codegen_resources_impl(
     result
 }
 
-// Dedicated closed-input entry. Existing explicit constructors above are exact.
 #[pyfunction]
 pub(super) fn create_installed_codegen_resources(
     py: Python<'_>, control: &Bound<'_, PyAny>,
@@ -438,7 +414,6 @@ fn installed_factory_error<T>(py: Python<'_>, error: EngineError, ctx: &mut Cont
     Err(exception)
 }
 
-// Same paid report transport, now requiring the actual opaque native receiver.
 impl RetainedCodegenResources {
 fn source_manifest_impl(
     &self, py: Python<'_>, control: &Bound<'_, PyAny>,
