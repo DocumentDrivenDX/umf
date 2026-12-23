@@ -31,7 +31,6 @@ function publicFailure(value:unknown,isNative:Guard):never{
 function sync<T>(isNative:Guard,fn:()=>T):T{try{return fn();}catch(error){return publicFailure(error,isNative);}}
 function asyncResult<T>(isNative:Guard,fn:()=>Promise<T>):Promise<T>{try{return fn().catch(error=>publicFailure(error,isNative));}catch(error){return Promise.reject().catch(()=>publicFailure(error,isNative));}}
 
-/** Public TypeSpec API over Rust-owned source validation and a pinned host compiler. */
 export function createTypeSpecRustDefault(operations:TypeSpecOperations,isNative:Guard,makeRegistry:()=>Registry){
  const inspectTypeSpec=(document:Document)=>sync(isNative,()=>operations.inspectTypeSpec(document));
  const typespecRegistry=()=>sync(isNative,()=>makeRegistry().register(typespecPackage,(payload:Json):Diagnostic[]=>sync(isNative,()=>operations.inspectTypeSpecPayload(payload)).diagnostics));

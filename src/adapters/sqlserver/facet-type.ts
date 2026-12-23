@@ -16,8 +16,6 @@ function integer(n:NativeJson|undefined):number|undefined{
  if(n?.kind!=='number')return undefined;
  try{const value=readJsonValue(n.value,'json');return typeof value==='number'&&Number.isSafeInteger(value)&&!Object.is(value,-0)?value:undefined;}catch(e){if(!(e instanceof UmfError))throw e;return undefined;}
 }
-/** Internal native type facts for SQL Server 16.0.4295.3. Neither core facets nor
- * CHECK enforcement, Unicode validity, input exactness or source authenticity. */
 export function inspectSqlServerFacetType(input:NativeJson):SqlServerFacetTypeInspection {
  const native=copyJson(input) as NativeJson;
  const unsupported=(reason:string):SqlServerFacetTypeInspection=>({native,state:'unsupported',reason});

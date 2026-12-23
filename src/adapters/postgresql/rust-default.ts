@@ -56,7 +56,7 @@ function publicError(error:unknown,isNative:NativeCoreErrorGuard):never {
 
 function cancel(engine:PostgresqlParserSessionEngine,token:unknown):void {
   if(typeof token!=='string')return;
-  try{engine.cancel?.({token});}catch{/* preserve the parser callback failure */}
+  try{engine.cancel?.({token});}catch{}
 }
 
 function requireBackend(backend:PostgresqlBackend):void {
@@ -69,9 +69,6 @@ function assertRequest(request:ParserRequest,work:ParserRequest['work']):void {
     throw new UmfError('POSTGRESQL_BACKEND','Rust returned an invalid PostgreSQL parser request');
 }
 
-/** Preserve the public explicit backend API while keeping document semantics and
- * the cumulative parser continuation state inside Rust. Host callback values
- * and exceptions pass through unchanged. */
 export function createPostgresqlRustDefault(
   engine:PostgresqlParserSessionEngine,
   isNativeUmfCoreError:NativeCoreErrorGuard=()=>false,
