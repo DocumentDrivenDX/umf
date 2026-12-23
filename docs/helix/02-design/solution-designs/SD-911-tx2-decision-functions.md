@@ -70,12 +70,13 @@ first for the declared `umf.app` actions of SD-038, which no host can run today:
 no `tx/2` decision is available as a function, and Weft has no lowering for
 `insert/1` with `assert`.
 
-**Agreed rule for team creation (shared with SD-035).** A `tx/2` action runs as
-one principal, and its effects carry no audience. Creating a team is a host
-operation in one caller-owned transaction: the team row is written as the
-person, and the creator's first admin row is written under the batch audience,
-as SD-035 §4 specifies. `createTeam` is therefore not a `tx/2` action, and no
-fixture in this design presents it as one.
+**Team creation (the same rule as SD-035 and SD-038).** A `tx/2` action runs as
+one principal, and its effects never carry an audience. The creator's first admin
+row is a host operation: the host inserts it under the batch audience, in the
+same transaction the host owns, after the person's `tx/2` statements (or after
+the team row itself, when no action is declared). `app.lower` marks that insert
+`bootstrap` (SD-038). It is not part of the `tx/2` action, and this design has
+no fixture or example that creates a team.
 
 ## 2. What UMF provides: pure functions
 
