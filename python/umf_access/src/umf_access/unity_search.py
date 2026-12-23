@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Bounded separate-index search over original Unity Catalog owner programs.
-
-The host transport owns authenticated native operations and their closing
-admission. This module never constructs SQL, refills dropped hits, or treats a
-native denial as an absent row.
-"""
-
 from __future__ import annotations
 
 import json
@@ -49,13 +42,6 @@ class NativeSearchVerification:
 
 
 class UnitySearchTransport(Protocol):
-    """Owner-native ports, supplied explicitly; no default authority provider.
-
-    read_current must execute the exact supplied statement under current native
-    permissions, retaining the real table UUID and authenticated SQL principal
-    before and after it. Every operation shares the supplied absolute deadline.
-    """
-
     def principal(self, *, deadline: float) -> str: ...
     def platform(self, *, deadline: float) -> tuple[tuple[str, str], ...]: ...
     def verify_current(self, table: Mapping[str, Any], *, deadline: float) -> NativeSearchVerification: ...

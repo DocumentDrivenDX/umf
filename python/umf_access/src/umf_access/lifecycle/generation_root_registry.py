@@ -1,8 +1,3 @@
-"""Pure source-level transitions for the governed generation ROOT registry.
-
-These functions transform caller-supplied canonical bytes. They do not provide
-persistence, locking, compare-and-swap, authority, or native custody.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -22,12 +17,9 @@ def _context(raw: bytes, *, registry_id: str, anchor_digest: str,
 def reserve_prepared(raw: bytes, request: object, *, registry_id: str,
                      anchor_digest: str, root_policy: object, purpose: str,
                      bootstrap_enrollment_id: str) -> bytes:
-    """Append one exact prepared request, or return bytes unchanged on replay."""
     value = _context(raw, registry_id=registry_id, anchor_digest=anchor_digest,
                      root_policy=root_policy, purpose=purpose,
                      bootstrap_enrollment_id=bootstrap_enrollment_id)
-    # Canonical copying rejects non-JSON containers and floats before any Python
-    # equality/hash operation can treat them as equivalent to signed JSON values.
     candidate_bytes = root._root_canonical(request, maximum=root._MAX_REQUEST)
     candidate_request = root._parse(candidate_bytes)
     root._closed(candidate_request, {
@@ -88,7 +80,6 @@ def reserve_prepared(raw: bytes, request: object, *, registry_id: str,
 def confirm_prepared(raw: bytes, request_id: str, envelope: object, *,
                      registry_id: str, anchor_digest: str, root_policy: object,
                      purpose: str, bootstrap_enrollment_id: str) -> bytes:
-    """Confirm one prepared request with a verified signed envelope."""
     value = _context(raw, registry_id=registry_id, anchor_digest=anchor_digest,
                      root_policy=root_policy, purpose=purpose,
                      bootstrap_enrollment_id=bootstrap_enrollment_id)

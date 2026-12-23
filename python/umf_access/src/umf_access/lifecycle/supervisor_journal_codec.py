@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Native-free supervisor journal profile codec."""
 from __future__ import annotations
 
 import base64
@@ -79,7 +78,6 @@ _digest = digest
 
 
 def _validate_native_evidence_bytes(raw: bytes) -> dict[str, Any]:
-    """Require canonical JSON-object bytes, without claiming native authority."""
     def pairs(items: list[tuple[str, Any]]) -> dict[str, Any]:
         result: dict[str, Any] = {}
         for key, value in items:
@@ -154,7 +152,6 @@ def validate_metadata(value: object) -> dict[str, Any]:
 
 
 def validate_target_custody_birth(value: object, *, enrollment: dict[str, Any]) -> dict[str, Any]:
-    """Validate the fixed fresh external-journal birth bound by enrollment 0.5."""
     keys = {'profile', 'journalProfile', 'custodianId', 'supervisorId', 'path',
             'lockPath', 'definition', 'definitionDigest', 'initialHeaderDigest'}
     if (type(value) is not dict or set(value) != keys
@@ -354,7 +351,6 @@ def validate_record(raw: object, *, birth: dict[str, Any],
     return (doc, replay.root_raw, replay.pending_root_raw) if include_root_state else doc
 
 def validate_legacy_record(raw: object, *, supervisor_id: str) -> dict[str, Any]:
-    """Validate the retained 0.1 bytes without selecting or upgrading 0.2."""
     if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
         raise SupervisorJournalCodecError('supervisor-journal-corrupt')
     def pairs(items: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -408,7 +404,6 @@ def validate_legacy_record(raw: object, *, supervisor_id: str) -> dict[str, Any]
 
 
 
-# Fixed state machine shared by enrolled 0.2 record validation.
 _canonical = canonical
 _MAX_EVENTS = MAX_EVENTS
 def _uuid(value: object) -> str:
@@ -1092,8 +1087,6 @@ class _Replay:
                     pending_original_store_intent_digest = None
                 elif (self.profile == JOURNAL_PROFILE_02
                       and payload['scope'] == 'native-store-creation'):
-                    # Journal 0.2 has no ingress event family; a generic store
-                    # effect must have its exact typed ORIGINALS parent.
                     raise SupervisorJournalCodecError(
                         'supervisor-journal-origin-mismatch')
                 elif (self.profile == JOURNAL_PROFILE_02

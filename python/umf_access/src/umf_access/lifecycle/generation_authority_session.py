@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fixed upper native session for generation trust enrollment.
-
-The bootstrap and logical authority modules are native-free.  This module is
-the only production bridge that binds their original opaque entries to the
-concrete PostgreSQL supervisor, target custodian, and ingress store.
-"""
 from __future__ import annotations
 
 from .generation_authority_bootstrap import (
@@ -21,7 +15,6 @@ from .generation_authority_bootstrap import (
 
 def _issue_generation_trust_issuer(*, supervisor: object, custodian: object,
                                    ingress_store: object) -> _GenerationTrustIssuer:
-    """Create the one issuer bound to the exact original native objects."""
     from .ingress_custody import LocalTargetCustodian
     from .ingress_local_postgres import LocalPostgresSupervisor
     from .ingress_store import PgGenerationIngressStore
@@ -79,7 +72,6 @@ def _enroll_generation_authority(
         issuer: _GenerationTrustIssuer, original_trust_enrollment: object,
         original_supervisor: object, original_custodian: object,
         original_ingress_store: object) -> GenerationEnrollmentAuthorityContext:
-    """Verify fresh native trust, then persist logical context birth."""
     _require_registered_issuer(issuer, 'production')
     if (original_supervisor is not issuer._supervisor
             or original_custodian is not issuer._custodian
@@ -94,7 +86,6 @@ def _resolve_generation_authority_context(
         issuer: _GenerationTrustIssuer, context: object,
         original_supervisor: object, original_custodian: object,
         original_ingress_store: object) -> GenerationEnrollmentAuthorityContext:
-    """Recheck original native trust before exposing a logical context."""
     _require_registered_issuer(issuer, 'production')
     if (original_supervisor is not issuer._supervisor
             or original_custodian is not issuer._custodian
@@ -114,7 +105,6 @@ def _recover_generation_authority_context(
         original_trust_enrollment: object, original_supervisor: object,
         original_custodian: object,
         original_ingress_store: object) -> GenerationEnrollmentAuthorityContext:
-    """Read-only recovery of an existing context after native revalidation."""
     _require_registered_issuer(issuer, 'production')
     if (original_supervisor is not issuer._supervisor
             or original_custodian is not issuer._custodian

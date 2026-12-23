@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Bulk plan delegation; engines retain original control and attempt authority."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -75,13 +73,6 @@ class ManifestBulkExecutor(
         ControlT_co,
     ]
 ):
-    """Original engine carriers, including every refusal and unknown member.
-
-    The engine issues attempts and artifacts, checks current authorization and
-    blocks fresh mutation after an unknown acknowledgement. Recovery delegates
-    to its original operation; it must never repeat seal or submit.
-    """
-
     def preview(self, *, timeout: timedelta | None = None) -> BulkPreview: ...
     def seal(
         self, *, attempt: AttemptT_contra, timeout: timedelta | None = None
@@ -110,13 +101,6 @@ class ManifestBulkPlan(
         ControlT_co,
     ]
 ):
-    """Typed view of an engine-owned plan; no control result is reconstructed.
-
-    Host-native attempt, sealed artifact, recovery and complete result types
-    remain generic so this library cannot invent authority or discard extensions.
-    The host retains its original status/review/lookup/reconcile/cancel client.
-    """
-
     executor: ManifestBulkExecutor[
         AttemptT_contra,
         ArtifactT_contra,
@@ -190,8 +174,6 @@ class AsyncManifestBulkPlan(
         ControlT_co,
     ]
 ):
-    """Async original-carrier delegation; cancellation never starts another call."""
-
     executor: AsyncManifestBulkExecutor[
         AttemptT_contra,
         ArtifactT_contra,
