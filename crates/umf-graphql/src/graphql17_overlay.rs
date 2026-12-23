@@ -365,10 +365,6 @@ fn parse_scan(source: &str, scan: Scan) -> Result<(Value, Scan), String> {
     let mut doc = match crate::apollo_mapper::parse_sdl(&scan.masked) {
         Ok(doc) => doc,
         Err(first) => {
-            // A document whose every declaration is a retained overlay statement
-            // leaves no parseable declaration behind. Give Apollo a discardable
-            // anchor instead; genuine syntax errors stay errors because the anchor
-            // does not repair them.
             let anchored = format!("scalar __UmfOverlayDocumentAnchor\n{}", scan.masked);
             match crate::apollo_mapper::parse_sdl(&anchored) {
                 Ok(mut anchored_doc) => {
@@ -382,10 +378,6 @@ fn parse_scan(source: &str, scan: Scan) -> Result<(Value, Scan), String> {
                                 && defs[0].pointer("/name/value").and_then(Value::as_str)
                                     == Some("__UmfOverlayDocumentAnchor")
                         });
-                    // The retry may only rescue a document whose residual text
-                    // declares nothing: any definition surviving beside the anchor
-                    // belongs to the source and must not ship inside an anchored
-                    // parse, so keep the original failure.
                     if !is_anchor {
                         return Err(first);
                     }
@@ -406,9 +398,6 @@ fn parse_scan(source: &str, scan: Scan) -> Result<(Value, Scan), String> {
         .and_then(Value::as_array_mut)
         .ok_or("parsed document has no definitions")?;
     let mut defs = std::mem::take(base);
-    // Locate declaration starts from the unmasked lexical stream. Native
-    // directive-definition applications anchor to their owning definition even
-    // though their byte range occurs later in that declaration.
     let starts = declaration_starts(&scan.tokens);
     let mut merged = Vec::new();
     let mut base_index = 0usize;
@@ -473,9 +462,6 @@ fn declaration_starts(tokens: &[Token]) -> Vec<usize> {
     out
 }
 
-/// Schema-mode interpretation starts with Apollo's complete standards-based
-/// validation of the normalized SDL, then applies OneOf's GraphQL 2025 rules to
-/// the retained authored AST. Fragment mode intentionally skips composition.
 pub fn validate_profile(source: &str, ast: &Value, mode: &str) -> Vec<String> {
     validate_profile_with_limits(source, ast, mode, 1_000_000, 128)
 }
@@ -502,9 +488,6 @@ pub fn validate_profile_with_limits(
         Err(e) => return vec![e],
     };
     if normalized.trim().is_empty() {
-        // Every declaration was a retained overlay statement, so schema mode has
-        // nothing to validate. Report that plainly instead of letting Apollo
-        // surface an unexpected end of input from an empty validation source.
         return vec![
             "schema mode requires at least one SDL declaration; an overlay-only document imports in fragment mode".to_string(),
         ];
@@ -560,17 +543,6 @@ pub fn validate_profile_with_limits(
     errors
 }
 
-/// Validate every retained `defaultValue` literal against its declared input
-/// type. Apollo Compiler parses SDL without enforcing the specification's
-/// "Values Type" rules for default literals, so a string default on a built-in
-/// `Int` argument would otherwise import successfully. This pass mirrors the
-/// GraphQL.js 17 schema validation Apollo predates: nulls under non-null types
-/// at any depth, missing required input-object fields, OneOf shapes, signed
-/// 32-bit `Int` range and circular input-object defaults are refused when the
-/// target type is declared in this document. Custom and undeclared scalars stay
-/// opaque because their literals carry source meaning the adapter must
-/// preserve. Literal recursion stops at the document nesting limit so a deeply
-/// nested default cannot exhaust the stack.
 pub fn default_value_issues(ast: &Value, max_depth: usize) -> Vec<String> {
     let ctx = DefaultCheckContext::collect(ast, max_depth);
     let mut out = Vec::new();
@@ -635,8 +607,6 @@ impl DefaultCheckContext {
                             d.pointer("/name/value").and_then(Value::as_str),
                             d.get("fields").and_then(Value::as_array),
                         ) {
-                            // `@oneOf` is a definition-level property in GraphQL.js;
-                            // extensions merge fields but never introduce the constraint.
                             if d.get("kind").and_then(Value::as_str)
                                 == Some("InputObjectTypeDefinition")
                                 && d.get("directives")
@@ -673,9 +643,6 @@ impl DefaultCheckContext {
         ctx
     }
 
-    /// Walk any node looking for `InputValueDefinition` entries and validate
-    /// their default literals. Field arguments, directive-definition arguments
-    /// and input-object fields all share this shape.
     fn check_input_values(&self, node: &Value, path: &str, out: &mut Vec<String>) {
         match node {
             Value::Array(items) => {
@@ -706,12 +673,6 @@ impl DefaultCheckContext {
         }
     }
 
-    /// Returns `None` when the literal matches the type, otherwise the reason.
-    /// Mirrors GraphQL.js 17 `validateInputLiteral`: a null under a non-null
-    /// type fails at any depth, lists accept a bare value as single-element
-    /// coercion, input objects must carry every required field, and OneOf
-    /// objects carry exactly one non-null field. `depth` counts literal
-    /// nestings and stops at the document nesting limit.
     fn check_literal(&self, value: &Value, ty: &Value, depth: usize) -> Option<String> {
         if depth > self.max_depth {
             return Some(format!(
@@ -729,7 +690,6 @@ impl DefaultCheckContext {
             "ListType" => {
                 let inner = ty.get("type").unwrap_or(&Value::Null);
                 if value.get("kind").and_then(Value::as_str) == Some("NullValue") {
-                    // A nullable list accepts null without inspecting elements.
                     return None;
                 }
                 if value.get("kind").and_then(Value::as_str) == Some("ListValue") {
@@ -742,7 +702,6 @@ impl DefaultCheckContext {
                     }
                     None
                 } else {
-                    // A bare value coerces to a single-element list.
                     self.check_literal(value, inner, depth + 1)
                 }
             }
@@ -800,9 +759,6 @@ impl DefaultCheckContext {
                                 return Some(format!("expected an object value for `{other}`"));
                             }
                             let object_fields = value.get("fields").and_then(Value::as_array);
-                            // A required input field is non-null without its own
-                            // default (GraphQL.js `isRequiredInputField`); every
-                            // other field may be omitted from the literal.
                             for field in fields {
                                 let required = field.ty.get("kind").and_then(Value::as_str)
                                     == Some("NonNullType")
@@ -857,7 +813,6 @@ impl DefaultCheckContext {
                                 ));
                             }
                         }
-                        // Custom or undeclared scalars keep their literal untouched.
                     }
                 }
                 None
@@ -866,11 +821,6 @@ impl DefaultCheckContext {
         }
     }
 
-    /// Mirror GraphQL.js 17's input-object default-value circular-reference
-    /// detection: expanding a field's default literal follows nested object
-    /// literals directly, but a field of input-object type missing from the
-    /// literal falls back to that field's own default, and reaching a field
-    /// already on the expansion path is a circular reference.
     fn circular_reference_issues(&self) -> Vec<String> {
         let mut state = CycleState::default();
         let mut out = Vec::new();
@@ -882,8 +832,6 @@ impl DefaultCheckContext {
         out
     }
 
-    // `default_repr` is `None` for the empty-object entry value GraphQL.js uses
-    // per input object type, otherwise the retained literal being expanded.
     fn cycle_walk(
         &self,
         input_type: &str,
@@ -1069,15 +1017,12 @@ mod tests {
 
     #[test]
     fn anchored_retry_keeps_only_the_discardable_anchor() {
-        // Overlay-only document: the anchor rescues the masked text and is
-        // cleared; the retained extension statement is reinserted instead.
         let source = "extend directive @foo @bar\n";
         let scan = scan_and_mask_with_limits(source, 1000, 128).unwrap();
         let (ast, _) = parse_scan(source, scan).unwrap();
         let defs = ast["definitions"].as_array().unwrap();
         assert_eq!(defs.len(), 1);
         assert_eq!(defs[0]["kind"], "DirectiveExtension");
-        // Garbage residue fails both parses; the original error survives verbatim.
         let broken = "type Query {\n";
         let scan = scan_and_mask_with_limits(broken, 1000, 128).unwrap();
         let error = parse_scan(broken, scan).unwrap_err();
