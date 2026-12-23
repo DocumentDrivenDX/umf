@@ -126,7 +126,9 @@ migration"), and DB-001 left that conflict open.
    data. The host executes, so the PRD non-goal that application execution belongs
    to consuming systems holds. ADR-009 decision 3 changes from "in its Rust core" to
    this crate. `architecture.md`'s "neither a general rule evaluator nor a
-   transaction engine" still holds for `umf-core`.
+   transaction engine" still holds for `umf-core`. Truss storage access logic is a
+   separate pure crate in this workspace, outside `umf-core`, registered in the one
+   dispatch, with its contracts and pure fixtures (owner decision of 2026-12-23).
 6. **Parallel code retires once its replacement has landed, in this order.**
 
    | # | Retires | What must land first |
