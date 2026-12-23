@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Rust-owned guarded JSON copying over opaque host handles.
-//!
-//! The host retains values and performs only the closed primitive reflection
-//! events declared here. Traversal order, admission, limits, paths, cycle
-//! detection, and result construction belong to Rust.
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{Context, EngineError, Utf16, Value};
@@ -292,20 +288,6 @@ pub enum HostJsonReply {
     SpreadFailure(HostStringRef),
 }
 
-/// A host adapter must implement only primitive reflection for one live
-/// invocation. Object handles MUST be interned by referential identity for the
-/// lifetime of the invocation. Descriptor snapshots are invocation-local host
-/// tokens: their full descriptor table is materialized before Rust requests
-/// individual entries, then explicitly released on every path. Strings are
-/// read in fixed-size UTF-16 chunks. Rust grows its output buffer incrementally
-/// and reports allocator failure separately, without a text-size admission
-/// limit or changes to predecessor admission/Context metering. A host must
-/// return at most the requested 8,192 UTF-16 units per chunk, keep string tokens
-/// immutable and invocation-local, and return descriptor metadata before any
-/// string body is requested.
-/// Callback exceptions are represented by an immediate error;
-/// adapters keep the original thrown value locally and rethrow it after Rust
-/// returns, rather than encoding it in this interface.
 pub trait HostJsonReflection {
     fn reflect(&mut self, event: HostJsonEvent) -> Result<HostJsonReply, EngineError>;
     /// Infallible invocation-local cleanup. This must not call user code or
@@ -346,9 +328,6 @@ pub fn copy_host_json_with_sparse_holes(
     copy_host_json_at_path_sparse(root, host, ctx, &Utf16::default(), 0, true)
 }
 
-/// Copy an opaque host value at its final-result location. Callers provide the
-/// enclosing JSON path and depth so nested refusal paths and structural limits
-/// match the containing result rather than treating this value as a new root.
 pub(crate) fn copy_host_json_at_path(
     root: HostHandle,
     host: &mut dyn HostJsonReflection,
@@ -387,10 +366,6 @@ fn copy_host_json_at_path_sparse(
     })
 }
 
-/// Ask the host to execute the predecessor's native Unicode-count operation
-/// against an already-admitted Rust value. The value is copied only after
-/// accounting for the invocation-local wire work; this is not another JSON
-/// admission and does not revisit the caller's host object.
 pub(crate) fn unicode_count_host_copy(
     value: &Value,
     host: &mut dyn HostJsonReflection,
@@ -462,9 +437,6 @@ fn visit(
         return Err(error("CYCLE", path, "Cyclic value"));
     }
 
-    // Preserve source order: prototype lookup, IsArray, symbol check, then
-    // descriptor snapshot. In particular, proxy traps from descriptor
-    // snapshot occur before any child handle is visited.
     let prototype = expect_prototype(host.reflect(HostJsonEvent::GetPrototype { handle })?, path)?;
     let is_array_for_prototype =
         expect_boolean(host.reflect(HostJsonEvent::IsArray { handle })?, path)?;
@@ -494,8 +466,6 @@ fn visit(
         host.reflect(HostJsonEvent::DescriptorSnapshot { handle })?,
         path,
     )?;
-    // This is the predecessor's second Array.isArray call, after the full
-    // descriptor snapshot and before iterating its entries.
     let mut is_array = false;
     let mut object_members = Vec::new();
     let mut array_items = BTreeMap::new();
@@ -510,8 +480,6 @@ fn visit(
                 })?,
                 path,
             )?;
-            // Array.isArray(value) is evaluated for every Object.entries item,
-            // even though the descriptor snapshot already classified the value.
             let array_for_length_skip =
                 expect_boolean(host.reflect(HostJsonEvent::IsArray { handle })?, path)?;
             let key = read_host_string_value(host, descriptor.key.clone(), path)?;
@@ -529,8 +497,6 @@ fn visit(
             let array_for_index_check =
                 expect_boolean(host.reflect(HostJsonEvent::IsArray { handle })?, path)?;
             if array_for_index_check {
-                // Preserve the short-circuit expression: invalid index syntax and
-                // UINT32_MAX bounds reject before reading the host array length.
                 if !is_array_index(&key)
                     || index_at_or_past_uint32_max(&key)
                     || expect_boolean(
@@ -571,13 +537,9 @@ fn visit(
     })();
     host.release_descriptor_snapshot(snapshot.token);
     traversal?;
-    // The predecessor checks Array.isArray on every object before its dense
-    // array expression; retain the call even for ordinary objects.
     let array_for_density_check =
         expect_boolean(host.reflect(HostJsonEvent::IsArray { handle })?, path)?;
     if array_for_density_check {
-        // Exactly mirrors Object.keys(value).length !== value.length, including
-        // proxy re-observation and strict comparison semantics.
         let sparse = expect_boolean(
             host.reflect(HostJsonEvent::ArrayIsSparseOrExtended { handle })?,
             path,
@@ -743,9 +705,6 @@ fn read_host_string_value_inner(
     Ok(Utf16::new(units))
 }
 
-/// Reuse an opaque property result as the receiver of a later property read or
-/// invocation argument without coercion. Strings are fetched as exact UTF-16;
-/// numbers retain their IEEE-754 bits, including negative zero and NaN.
 pub(crate) fn opaque_invoke_value(
     value: HostOpaqueValue,
     host: &mut dyn HostJsonReflection,
@@ -769,8 +728,6 @@ pub(crate) fn opaque_invoke_value(
 pub(crate) enum HostSemanticIterableOutcome {
     Values(Vec<HostOpaqueValue>),
     SemanticThrow(Utf16),
-    /// The predecessor catches these native spread TypeErrors, but exact text
-    /// varies by runtime. Callers must stop rather than invent a diagnostic.
     NativeSpreadFailureUnresolved,
 }
 
@@ -821,9 +778,6 @@ fn semantic_invoke(
     }
 }
 
-/// Apply JavaScript's string-left `+` to one opaque value. Keeping this as one
-/// host primitive preserves native ToPrimitive hint/order and exact thrown
-/// identity without moving Selection branching into the dispatcher.
 pub(crate) fn host_string_concat(
     prefix: &Utf16,
     value: HostOpaqueValue,
@@ -852,9 +806,6 @@ fn close_opaque_iterator_after_throw(
     ctx: &mut Context<'_>,
     path: &Utf16,
 ) {
-    // Cleanup is attempted even when the work budget is exhausted by the body
-    // operation; preserving IteratorClose effects takes precedence over a new
-    // Rust-side refusal. The original body error remains the returned error.
     let _ = ctx.charge_work(1, path.clone());
     let _ = host.reflect(HostJsonEvent::CloseOpaqueIterator { iterator });
 }
@@ -882,8 +833,6 @@ pub(crate) struct HostStructureErrorEntry {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum HostStructureErrorsOutcome {
     Entries(Vec<HostStructureErrorEntry>),
-    /// Native iterator TypeErrors are observable but not yet reproduced by
-    /// Rust. Stop rather than inventing a constraint diagnostic.
     NativeIterationFailureUnresolved,
 }
 
@@ -938,11 +887,6 @@ fn opaque_invoke_value_charged(
     opaque_invoke_value(value, host, path)
 }
 
-/// Read and stage the valid `structure.errors` iterable path. This mirrors
-/// `errors ?? []`, native iterator order, then per-item `instancePath`, string
-/// concatenation, and `message` reads. Message values stay opaque for the
-/// later diagnostic emitter. Native iterator TypeErrors remain an explicit
-/// unresolved outcome; user throws propagate through the host identity slot.
 pub(crate) fn collect_structure_errors(
     errors: HostOpaqueValue,
     prefix: &Utf16,
@@ -1118,10 +1062,6 @@ fn native_spread_failure_message(
     }
 }
 
-/// Rust-owned equivalent of the semantic callback result's array spread.
-/// Iterator gets/calls request semantic catch individually. Values remain
-/// opaque until the later final Selection `copyJson` stage, which is outside
-/// that catch and must occur after the complete spread.
 pub(crate) fn collect_semantic_iterable(
     result: HostOpaqueValue,
     host: &mut dyn HostJsonReflection,
@@ -1257,9 +1197,6 @@ pub(crate) fn collect_semantic_iterable(
     Ok(HostSemanticIterableOutcome::Values(values))
 }
 
-/// Materialize deferred spread values at the final result-copy stage, after all
-/// iterator effects have completed. This preserves JSON-compatible unknown
-/// diagnostic fields and their own-key order through `copy_host_json`.
 pub(crate) fn materialize_semantic_iterable_values(
     values: Vec<HostOpaqueValue>,
     host: &mut dyn HostJsonReflection,
@@ -1553,7 +1490,7 @@ mod tests {
                 },
                 false,
                 false,
-            ), // 0n, including -0n
+            ),
             (
                 Opaque::BigInt {
                     handle: 5,
@@ -2830,7 +2767,6 @@ mod tests {
 
     #[test]
     fn large_visible_utf16_key_and_value_are_not_semantic_limits() {
-        // max_text_units is a predecessor metering input, not copy admission.
         let huge = HostStringRef::fake_units(vec![b'x' as u16; 4_000_001]);
         let token = huge.token;
         let mut script = simple_object_script();

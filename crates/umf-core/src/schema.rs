@@ -51,8 +51,6 @@ impl SchemaBacking {
     }
 }
 
-// OC1 immutable input custody, NOT schema/meta/ref/Registry success.
-// The only mint is a completed Engine with its actual admitted Core bank.
 #[doc(hidden)]
 pub struct CodegenCatalogue {
     bank: Arc<admitted_bank::SchemaBank>,
@@ -96,8 +94,6 @@ impl CodegenCatalogue {
             let (Some(actual),SchemaRoot::Bank(root,admitted_bank::BankRoot::Core(role)))=(&owner.resource_bank,&owner.schema)else{return Ok(None);};
             if !Arc::ptr_eq(actual,bank)||!Arc::ptr_eq(root,bank)||*role!=ordinal{return Ok(None);}
         }
-        // Bank rows must be the exact original Engine export sequence, not a
-        // caller-provided catalogue or an inferred equal-content identity.
         if !bank.unique_retrievals(ctx)? {return Ok(None);}
         #[cfg(test)] codegen_catalogue_event("oc1-engine-mint",bank.len());
         Ok(Some(Self{bank:Arc::clone(bank),extension:Vec::new(),limits:ctx.limits(),profile:ctx.profile(),memo:Mutex::new(CodegenCatalogueMemo{epoch:0,completed:None})}))
@@ -128,8 +124,6 @@ impl CodegenCatalogue {
             ctx.charge_work(existing.len(),Utf16::default())?;present|=existing==id;
         }
         if present{return Ok(Some(self));}
-        // The public materialized table copy is retained. This additional
-        // immutable extension copy is real, full and separately charged.
         #[cfg(test)] codegen_catalogue_event("oc1-extension-copy-route",self.len());
         let value=copy_json(tables_schema,ctx)?;
         let words=catalogue_words::<(Utf16,Value)>();
@@ -142,14 +136,12 @@ impl CodegenCatalogue {
         ctx.charge_work(id.clone_work().saturating_add(words).saturating_add(catalogue_words::<CodegenCatalogueMemo>()).saturating_add(8),Utf16::default())?;
         #[cfg(test)] codegen_catalogue_event("oc1-extension-publication",self.len()+1);
         self.extension.push((id.clone(),value));
-        // Consuming self gives exclusive mutation; no lock/control overlap.
         let memo=self.memo.get_mut().unwrap_or_else(|e|e.into_inner());memo.completed=None;memo.epoch=memo.epoch.saturating_add(1);
         Ok(Some(self))
     }
     fn completed(&self,dialect:SchemaDialect,ctx:&mut Context<'_>)->Result<(u64,Option<Arc<SchemaResources>>),EngineError>{
         ctx.charge_work(catalogue_words::<CodegenCatalogueMemo>()+catalogue_words::<crate::context::Limits>()+12,Utf16::default())?;
         if !self.compatible(ctx)?{return Ok((u64::MAX,None));}
-        // No controls while the mutex is held; the return Arc clone is prepaid.
         let memo=self.memo.lock().unwrap_or_else(|e|e.into_inner());
         let prior=memo.completed.as_ref().filter(|(d,_)|*d==dialect).map(|(_,v)|Arc::clone(v));let epoch=memo.epoch;drop(memo);
         #[cfg(test)] if prior.is_some(){codegen_catalogue_event("oc1-completed-profile-hit",self.len());}
@@ -225,9 +217,6 @@ mod schema_metas_utf16;
 mod annotation_delta;
 use annotation_delta::PropertyDelta;
 
-// An owned root may select an already admitted immutable catalogue member.
-// The catalogue Arc and structural ordinal survive moves; no raw address is
-// retained as admission authority. Legacy/Python snapshots remain owned Values.
 #[derive(Clone, Debug)]
 enum SchemaRoot {
     Owned(Value),
@@ -260,10 +249,6 @@ impl SchemaRoot {
             match value {
                 Value::Object(members)=>for (key,child) in members {
                     ctx.charge_work(key.len().min(17).saturating_mul(2).saturating_add(1),Utf16::default())?;
-                    // Physical identity is still used by the qualified dynamic
-                    // scope. Keep separate root/catalogue backing whenever a
-                    // raw anchor could make those roles observable. This is
-                    // conservative fallback, not validation of opaque content.
                     if construction_index::ascii_key_for_owner(key,"$dynamicAnchor") || construction_index::ascii_key_for_owner(key,"$recursiveAnchor") {return Ok(false);}
                     if depth!=0 && matches!(child,Value::String(_)) && (construction_index::ascii_key_for_owner(key,"$id") || construction_index::ascii_key_for_owner(key,"id")) {return Ok(false);}
                     if !visit(child,depth+1,count,ctx)? {return Ok(false);}
@@ -290,8 +275,6 @@ pub struct CompiledSchema {
     resource_bank: Option<Arc<admitted_bank::SchemaBank>>,
     cold_resource_index: Option<Arc<ColdResourceIndex>>,
     owner_plans: Option<Arc<OwnerPlans>>,
-    // Private owned-lineage capability: minted only after real admission;
-    // completed construction copies share it only after full eligibility/equality.
     owner_lineage: Option<Arc<()>>,
     owner_locations: Option<Arc<OwnerLocations>>,
     lookup_budget: Arc<LookupBudget>,
@@ -301,7 +284,6 @@ pub struct CompiledSchema {
     regex_profile: RegexProfile,
     resolve_references_at_compile: bool,
     evaluation_depth: Option<usize>,
-    /// Original Python code-point text keyed by projected schema pointer.
     python_text_origins: std::collections::BTreeMap<Vec<u16>, crate::python_value::PyText>,
     python_member_keys: std::collections::BTreeMap<(Vec<u16>, usize), crate::python_value::PyText>,
     python_source_strings: std::collections::BTreeMap<usize, crate::python_value::PyText>,
@@ -310,10 +292,7 @@ pub struct CompiledSchema {
         std::collections::BTreeMap<usize, std::sync::Arc<crate::python_value::PythonConsumerValue>>,
     python_reference_targets: std::collections::BTreeMap<usize, PythonReferenceTarget>,
     python_resource_roots: std::collections::BTreeMap<usize, PythonResourceLocator>,
-    // Locators, never borrowed addresses; clones start with empty caches.
     dynamic_resource_cache: Mutex<std::collections::BTreeMap<Vec<u16>, (u64, Option<(Option<usize>, Utf16)>)>>,
-    // Manifest-framing membership memo keyed by base URI before '#'; clones
-    // start empty and only ever record immutable owner-relative locators.
     framing_resource_cache: Mutex<std::collections::BTreeMap<Vec<u16>, (u64, Option<(Option<usize>, Utf16)>)>>,
     dynamic_anchor_cache:
         Mutex<std::collections::BTreeMap<usize, Arc<Vec<(Vec<u16>, Utf16, usize)>>>>,
@@ -329,7 +308,6 @@ struct LookupUsage {
 }
 
 impl LookupBudget {
-    // Allow for the map node, entry fields, plan headers and allocator overhead.
     const ENTRY_BYTES: usize = 512;
 
     fn reserve(&self, buffers: usize) -> bool {
@@ -356,8 +334,6 @@ impl LookupBudget {
     }
 }
 
-// The dynamic-anchor cache contains addresses into `schema` and `resources`.
-// A clone owns freshly copied values, so it must start with an empty cache.
 impl Clone for CompiledSchema {
     fn clone(&self) -> Self {
         Self {
@@ -388,8 +364,6 @@ impl Clone for CompiledSchema {
 }
 
 
-/// Private completed proofs, owned only by one explicit cold construction.
-/// No caller-supplied token/hash or ambient process state participates.
 #[derive(Default)]
 pub(crate) struct ConstructionState {
     catalogues: Vec<(crate::context::Limits, Arc<SchemaResources>)>,
@@ -419,8 +393,6 @@ mod preflight_reference_observation {
             CURRENT.with(|slot| { slot.replace(self.0.take()); });
         }
     }
-    /// Test-only scoped readback of genuine call inputs and borrowed result.
-    /// No Context, authority token, result replacement or production flag.
     pub(super) fn with_observer<T>(observer: Observer, operation: impl FnOnce() -> T) -> T {
         let prior = CURRENT.with(|slot| slot.replace(Some(observer)));
         let _restore = Restore(prior);
@@ -428,16 +400,12 @@ mod preflight_reference_observation {
     }
     pub(super) fn emit(reference: &Value, path: &Utf16, scope: &str,
         result: &Result<(&Value, Utf16), EngineError>) {
-        // Take ownership before invocation. Nested/reentrant observation cannot
-        // borrow this slot or create another Context/host-control notification.
         let observer = CURRENT.with(|slot| slot.take());
         let mut restore = Restore(observer);
         if let Some(observer) = restore.0.as_mut() { observer(reference, path, scope, result); }
     }
 }
 
-// Ordered, bit-preserving structural identity. Semantic object equality or a
-// matching root ID alone is insufficient for admission/provenance reuse.
 fn construction_equal(a: &Value, b: &Value, ctx: &mut Context<'_>) -> Result<bool, EngineError> {
         ctx.with_constructor_site("ctor.proof-lookup", |ctx| {
     ctx.charge_work(1, Utf16::default())?;
@@ -501,8 +469,6 @@ impl CompiledSchema {
             .chain(self.catalogue_entries().iter().map(|(_, value)| value))
     }
 
-    /// Locate a walked schema position by its physical (unencoded) pointer.
-    /// Keep its effective scope separate from its physical location.
     pub(crate) fn inspection_position<'a>(
         &self,
         mut node: &'a Value,
@@ -547,9 +513,6 @@ impl CompiledSchema {
             Err(_) => Ok(None),
         }
     }
-    // Only ordinary strict compilation is eligible. Every other origin,
-    // keyword, regex, reference or duplicate/numeric policy retains its full
-    // original operation; no partial policy key can accidentally match it.
     fn construction_copy(&self, schema: SchemaRoot, ctx: &mut Context<'_>) -> Result<Self, EngineError> {
         ctx.charge_work(1, Utf16::default())?;
         if self.owner_locations.is_some(){ctx.charge_work(1,Utf16::default())?;}
@@ -580,8 +543,6 @@ pub(crate) struct EvaluationOutcome {
 #[derive(Clone, Debug)]
 struct PythonReferenceTarget {
     resource: Option<usize>,
-    /// Pointer from the supplied tree root to the nearest recognized schema
-    /// resource base. A reference fragment is resolved from this base.
     resource_root_indices: Vec<usize>,
     source_resource_uri: Option<PythonResourceUri>,
     source_resource_recursive_anchor: bool,
@@ -589,8 +550,6 @@ struct PythonReferenceTarget {
     failure: Option<PythonReferenceFailure>,
 }
 
-/// Python resource identity remains in native codepoints. Diagnostic UTF-16
-/// is a one-way display boundary and is never used for scope equality/lookup.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct PythonResourceUri(Vec<u32>);
 impl PythonResourceUri {
@@ -716,9 +675,6 @@ fn compiler_object_order<T: InstanceView>(
     Ok(ordered)
 }
 
-// Source: pinned Ajv 8.20 groups plus createValidator/installJsonEquality.
-// The custom const/enum/uniqueItems rules are re-added after their groups'
-// standard rules. Metadata and unknown inert keywords have no error phase.
 fn compiler_keyword_rank(key: &Utf16) -> usize {
     const ORDER: &[&str] = &[
         "type",
@@ -786,13 +742,9 @@ struct Evaluated {
     resolved_resource: Option<usize>,
     schema_cursor: Option<OwnerCursor>,
     selected_cursor: Option<OwnerCursor>,
-    /// Python Draft 2019-09 resolver history. Each evaluator branch owns its
-    /// snapshot; a reference lookup updates only the descended resolver.
     python_recursive_history: Vec<PythonResourceLocator>,
     mode: EvaluationMode,
     collect_annotations: bool,
-    /// Opt-in compiler diagnostic presentation; ordinary/Python validation
-    /// retains its qualified aggregate combinator behavior.
     codegen_errors: bool,
     annotation_scan: bool,
     annotation_scan_short_circuit: bool,
@@ -1207,9 +1159,6 @@ impl CompiledSchema {
         Ok(())
     }
 
-    /// Python's annotation helpers have their own fixed traversal order. They
-    /// are not an ordinary validation pass: some rules only mark names/indexes,
-    /// while predicates run through the same evaluator in FirstError mode.
     #[inline(never)]
     fn visit_python_annotations<T: InstanceView>(
         &self,
@@ -1229,7 +1178,6 @@ impl CompiledSchema {
                 "Schema evaluation depth exceeded",
             ));
         }
-        // Both native helpers return no annotations for a boolean schema.
         let Value::Object(members) = schema else {
             return Ok(());
         };
@@ -1266,7 +1214,6 @@ impl CompiledSchema {
             }
         } else if data.array_len().is_some() {
             if legacy {
-                // The legacy helper resolves references before its items return.
                 &[
                     "$ref",
                     "$recursiveRef",
@@ -1279,8 +1226,6 @@ impl CompiledSchema {
                     "anyOf",
                 ]
             } else {
-                // Presence of items returns all indexes before even resolving
-                // references or reaching any other annotation predicate.
                 &[
                     "items",
                     "$ref",
@@ -1306,8 +1251,6 @@ impl CompiledSchema {
         for &keyword in order {
             let mut selected = None;
             for (key, rule) in members {
-                // Admit the borrowed lookup/comparison before inspecting long
-                // source keys. No schema, key or member vector is copied here.
                 ctx.charge_work_u64(key.len() as u64 + 1, Utf16::default())?;
                 if key.units().iter().copied().eq(keyword.encode_utf16()) {
                     selected = Some((key, rule));
@@ -1319,9 +1262,6 @@ impl CompiledSchema {
             };
             let kp = self.pair_schema_pointer(sp, key, ctx)?;
             let error_start = ignored.len();
-            // These are the existing shared marking/predicate mechanisms, not
-            // duplicate validation logic. Keep a single Result temporary so
-            // recursive debug frames don't retain one Try slot per match arm.
             let result = match keyword {
                 "$ref" | "$dynamicRef" | "$recursiveRef" => self.eval_keyword_references(
                     schema,
@@ -1561,7 +1501,6 @@ impl CompiledSchema {
             &mut compiled.python_resource_roots,
             ctx,
         )?;
-        // Borrow only catalogue storage; the Python binding maps are disjoint.
         let catalogue = match &compiled.resource_bank {
             Some(bank) => admitted_bank::Catalogue::Bank(bank),
             None => admitted_bank::Catalogue::Borrowed(&compiled.resources.entries),
@@ -1638,8 +1577,6 @@ impl CompiledSchema {
     pub fn compile_with_codegen_catalogue(schema:&Value,catalogue:&CodegenCatalogue,ctx:&mut Context<'_>)->Result<Self,EngineError>{
         ctx.with_work_phase("native-schema-compilation",|ctx|{
             let dialect=select_dialect(schema)?;
-            // Exact same closed mode as compile -> compile_with_dialect(true).
-            // Borrowed-root SchemaJSON/copy still runs in the shared body first.
             Self::compile_with_dialect_catalogue(schema,&SchemaResources::default(),dialect,true,ctx,Some(catalogue))
         })
     }
@@ -1914,8 +1851,6 @@ impl CompiledSchema {
             canonical_equal(expected, actual, ctx)
         }
     }
-    // These private evaluator bridges carry actual arena pairs. Plain resolver
-    // helpers below retain UTF16-only semantics; no text lookup mints a handle.
     fn evaluator_origin_path(&self, text: Utf16, ctx: &mut Context<'_>) -> Result<EvaluationPathPair, EngineError> {
         ctx.charge_work(7, Utf16::default())?;
         if self.owner_plans.is_some() {
@@ -1926,9 +1861,6 @@ impl CompiledSchema {
         EvaluationPathPair::untracked(text, ctx)
     }
     fn evaluator_root_paths(&self, ctx: &mut Context<'_>) -> Result<(EvaluationPathPair, EvaluationPathPair), EngineError> {
-        // Both actual root spellings and the two-pair return tuple: UTF16
-        // wrappers, empty/root Vec header, allocation/encoding/unit writes,
-        // and moved pair fields. Each root_pair separately pays its own arena.
         let word = std::mem::size_of::<usize>();
         ctx.charge_work(2 * std::mem::size_of::<Utf16>().div_ceil(word)
             + std::mem::size_of::<Vec<u16>>().div_ceil(word) + 8
@@ -1952,7 +1884,6 @@ impl CompiledSchema {
     }
     fn pair_schema_pointer(&self, path: &EvaluationPathPair, segment: &Utf16, ctx: &mut Context<'_>) -> Result<EvaluationPathPair, EngineError> {
         ctx.charge_work(8, Utf16::default())?;
-        // Marked Python source paths retain the original helper and spelling.
         if self.owner_plans.is_some() && self.python_source_keys.is_empty() {
             if let Some(arena) = ctx.evaluation_paths.clone() {
                 return EvaluationPaths::append_pair(&arena, path, segment, PathKind::SchemaPointer, ctx);
@@ -1961,8 +1892,6 @@ impl CompiledSchema {
         let text = self.schema_pointer(path.text(), segment, ctx)?;
         EvaluationPathPair::untracked(text, ctx)
     }
-    // Former direct append_schema_pointer callsites require plain spelling,
-    // even when a real Python source key is registered at the segment address.
     fn pair_plain_schema_pointer(&self, path: &EvaluationPathPair, segment: &Utf16, ctx: &mut Context<'_>) -> Result<EvaluationPathPair, EngineError> {
         ctx.charge_work(8, Utf16::default())?;
         if self.owner_plans.is_some() && self.python_source_keys.is_empty() {
@@ -1970,8 +1899,6 @@ impl CompiledSchema {
                 return EvaluationPaths::append_pair(&arena, path, segment, PathKind::SchemaPointer, ctx);
             }
         }
-        // Full original plain escaping/copy operation before untracked wrapper.
-        // No self.schema_pointer or source-key lookup may mark this output.
         ctx.charge_work_u64((path.len() as u64)
             .saturating_add((segment.len() as u64).saturating_mul(3))
             .saturating_add(1), Utf16::default())?;
@@ -2077,7 +2004,6 @@ impl CompiledSchema {
     ) -> Result<Self, EngineError> {
         Self::compile_with_dialect_catalogue(schema,resources,dialect,strict,ctx,None)
     }
-    // One actual governing mode body for original and OC1 borrowed roots.
     fn compile_with_dialect_catalogue(schema:&Value,resources:&SchemaResources,dialect:SchemaDialect,strict:bool,ctx:&mut Context<'_>,catalogue:Option<&CodegenCatalogue>)->Result<Self,EngineError>{
         Self::compile_inner_with_bank(schema,resources,dialect,strict,RegexProfile::Ecma262Unicode,true,false,false,true,KeywordPolicy::DRAFT2020,ctx,None,false,catalogue)
     }
@@ -2197,9 +2123,6 @@ impl CompiledSchema {
         let mut root = None;
         if let Some(ordinal)=share_candidate {
             if let SchemaBacking::Shared(catalogue)=&shared_resources {
-                // The retained selection proved this exact source root/role
-                // before catalogue admission. Ordered catalogue equality or
-                // the exact copy preserves its ordinal only without dedup.
                 ctx.charge_work(2,Utf16::default())?;
                 if catalogue.entries.len()==resources_count {
                     root=Some(SchemaRoot::Catalogue(Arc::clone(catalogue),ordinal));
@@ -2208,9 +2131,6 @@ impl CompiledSchema {
         }
         let schema = if let Some(root) = root { root } else {
             let value=if let Some(root)=root_copy {root} else {
-                // A catalogue deduplication/role mismatch may conservatively
-                // prevent sharing. Root admission already ran first; copying
-                // here repeats checks rather than borrowing an unproved tree.
                 copy_schema_json(schema,ctx,false)?
             };
             SchemaRoot::publish(value, eligible, ctx)?
@@ -2221,8 +2141,6 @@ impl CompiledSchema {
                 ctx.with_constructor_site("ctor.proof-lookup", |ctx| ctx.charge_work(count, Utf16::default()))?;
                 let completed = state.borrow().completed.clone();
                 for (limits, prior) in completed {
-                    // Arc identity is used ONLY after the current full ordered
-                    // catalogue comparison established the same admitted object.
                     if limits == ctx.limits() && prior.dialect == dialect
                         && matches!(&shared_resources, SchemaBacking::Shared(catalogue) if prior.resources.shares(catalogue))
                         && construction_equal(&*prior.schema, &schema, ctx)? {
@@ -2291,9 +2209,6 @@ impl CompiledSchema {
             let mut root_path = id.units().to_vec();
             root_path.push(0x23);
             let retrieval = id.to_utf8().unwrap_or_default();
-            // This is the SAME completed root preflight, only when origin,
-            // root-dependent resolver/catalogue, policy, limits and full
-            // ordered schema contents agree. Never a catalogue-only proof.
             if eligible {
                 ctx.charge_work(root_origin.len().min(root_path.len()).saturating_add(1), Utf16::default())?;
                 if root_origin.units()==root_path.as_slice()
@@ -2323,8 +2238,6 @@ impl CompiledSchema {
                         state.borrow_mut().catalogues.push((ctx.limits(), Arc::clone(catalogue)));
                     }
                 }
-                // This exact admitted root and catalogue already own immutable
-                // backing. Retaining a completed proof needs no second tree.
                 ctx.charge_work(1, Utf16::default())?;
                 let completed = compiled.construction_copy(compiled.schema.clone(), ctx)?;
                 ctx.charge_work(1, Utf16::default())?;
@@ -2348,8 +2261,6 @@ impl CompiledSchema {
 }
     /// Return the compiler's all-errors ECMAScript presentation, including
     /// failed oneOf branches and the indices of its first two passing branches.
-    /// This uses the same evaluator and live Context as ordinary validation;
-    /// artifact content cannot select this presentation mode.
     pub fn validate_codegen_errors(
         &self,
         value: &Value,
@@ -2370,8 +2281,6 @@ impl CompiledSchema {
         codegen_errors: bool,
         ctx: &mut Context<'_>,
     ) -> Result<Vec<StructuralError>, EngineError> {
-        // Operation schemas validate tagged values, including opaque members.
-        // Standalone JSON Schema evaluation retains its finite instance profile.
         let value = if codegen_errors || matches!(self.regex_profile, RegexProfile::Python(_)) {
             copy_json(value, ctx)?
         } else {
@@ -2379,23 +2288,15 @@ impl CompiledSchema {
         };
         self.evaluate_admitted_codegen_value(&value, codegen_errors, ctx)
     }
-    /// Crate-owned Engine snapshot: constructed only by copy_json or the
-    /// checked Python core snapshot in the SAME Context/lifetime. No wire flag
-    /// or caller hash can select this path. Generic compilers keep admission.
     pub(crate) fn validate_owned_core_snapshot(&self,value:&Value,ctx:&mut Context<'_>) -> Result<Vec<StructuralError>,EngineError> {
         ctx.with_work_phase("native-schema-validation", |ctx| {
             self.evaluate_admitted_codegen_value(value, false, ctx)
         })
     }
-    /// Validate a bounded native tree without coercing its retained numeric
-    /// tokens into CoreJSON. Only this internal numeric view may be inexact.
     pub(crate) fn validate_native_json_tree_codegen_errors(&self, tree: &crate::native_json::NativeJsonTree, ctx: &mut Context<'_>) -> Result<Vec<StructuralError>, EngineError> {
         let projected = crate::native_json::schema_projection(tree.root(), ctx)?;
         self.validate_native_json_codegen_errors(&projected, ctx)
     }
-    /// Internal JSON.parse projection of an already admitted NativeJsonTree.
-    /// Native JSON tokens may overflow binary64; AJV with strict=false sees
-    /// those as infinities. Public schema/carrier admission stays finite-only.
     pub(crate) fn validate_native_json_codegen_errors(
         &self,
         value: &Value,
@@ -2445,9 +2346,6 @@ impl CompiledSchema {
         )?;
         Ok(errors)
     }
-    /// Evaluate an already-admitted source value through the same interpreter
-    /// as UMF values. Bindings must meter/admit the owned Python tree before
-    /// calling this method; it intentionally does not project it to `Value`.
     pub(crate) fn validate_instance<T: InstanceView>(
         &self,
         value: &T,
@@ -2713,8 +2611,6 @@ impl CompiledSchema {
                         return Err(schema_error(&child, "reference keyword must be a string"));
                     }
                     if self.resolve_references_at_compile {
-                        // Preflight validates through the authoritative resolver;
-                        // optional runtime reference memoization remains unchanged.
                         let resolved = self.resolve_ref_unplanned(val, &child, Some(scope.as_str()), ctx);
                         #[cfg(test)]
                         preflight_reference_observation::emit(val, &child, &scope, &resolved);
@@ -2734,9 +2630,6 @@ impl CompiledSchema {
                     }
                 }
                 "type" | "disallow" => {
-                    // Draft 3's metaschema intentionally permits extension
-                    // type names (and delegates their meaning to its type
-                    // checker). Later drafts enumerate the primitive names.
                     if self.dialect != SchemaDialect::Draft3 {
                         validate_type_declaration(val, &child, self.dialect)?;
                     }
@@ -2767,7 +2660,6 @@ impl CompiledSchema {
                 }
                 "required" => {
                     if self.dialect == SchemaDialect::Draft3 && matches!(val, Value::Bool(_)) {
-                        // Draft 3 expresses a required property on the property schema itself.
                     } else {
                         validate_string_array(val, &child, true)?;
                     }
@@ -2788,9 +2680,6 @@ impl CompiledSchema {
                 }
                 "properties" | "patternProperties" | "$defs" | "definitions"
                 | "dependentSchemas" => {
-                    // Draft 3's `definitions` has no schema semantics in the
-                    // predecessor profile. Its contents are opaque annotations;
-                    // a `$ref` that later resolves to a boolean fails at runtime.
                     if self.dialect == SchemaDialect::Draft3 && text == "definitions" {
                         continue;
                     }
@@ -2963,7 +2852,6 @@ impl CompiledSchema {
                             } else if self.dialect == SchemaDialect::Draft3
                                 && matches!(dep, Value::String(_))
                             {
-                                // Draft 3 permits a string dependency naming a peer property.
                             } else {
                                 let selected=child_cursor(Some(self),keyword_cursor.as_ref(),child_index,ctx)?;
                                 self.preflight_original_located(
@@ -3009,8 +2897,6 @@ impl CompiledSchema {
             None=>self.preflight_carried_checked(schema,path,scope,depth,inherited_policy,ctx,seen,cursor,None,None),
         }
     }
-    // Each real same-parent loop lazily initializes its own local ordered walk.
-    // No future member's semantics run here; filtered/skipped members remain so.
     fn preflight_ordered_child<'a,'binding>(&'a self,cursor:Option<&OwnerCursor>,checked:&mut Option<owner_locations::CheckedLocation<'a>>,walk:&mut Option<owner_locations::OrderedOwnerChildren<'a>>,borrowed:Option<&owner_locations::BorrowedChild<'binding,'a>>,fused_walk:&mut Option<Option<owner_locations::FusedChildren<'binding,'a>>>,edge:usize,ctx:&mut Context<'_>)->Result<(Option<OwnerCursor>,Option<owner_locations::CheckedLocation<'a>>,Option<owner_locations::BorrowedChild<'binding,'a>>),EngineError> where 'a:'binding {
         type Child<'a,'binding>=(Option<OwnerCursor>,Option<owner_locations::CheckedLocation<'a>>,Option<owner_locations::BorrowedChild<'binding,'a>>);
         ctx.charge_work(std::mem::size_of::<Child<'a,'binding>>().div_ceil(std::mem::size_of::<usize>())+7,Utf16::default())?;
@@ -3028,8 +2914,6 @@ impl CompiledSchema {
                     None=>(None,None,None),
                 });
             }
-            // The fused route declined before selection; recover the actual
-            // logical parent identity and use the exact legacy child path.
             let fallback=parent.materialize_cursor(ctx)?;
             let selected=child_cursor(Some(self),Some(&fallback),edge,ctx)?;
             #[cfg(test)] construction_index::scoped_effect_event("sp1-ordered-selection-performed");
@@ -3038,8 +2922,6 @@ impl CompiledSchema {
         if let Some(location)=checked.take(){*walk=Some(location.children(ctx)?);}
         if let Some(walk)=walk {
             let child=walk.child(edge,ctx)?;
-            // The checked child already owns the exact fallback identity. Pass
-            // that custody onward instead of materializing a duplicate cursor.
             #[cfg(test)]
             if let Some(child)=&child { child.observe_ft1_transfer(); }
             #[cfg(test)]
@@ -3060,13 +2942,10 @@ impl CompiledSchema {
         Ok((selected,checked,None))
     }
     fn preflight_carried_checked<'a,'binding>(&'a self,schema:&'a Value,path:&mut construction_index::ScopedPreflightPath,scope:&str,depth:usize,inherited_policy:KeywordPolicy,ctx:&mut Context<'_>,seen:&mut BTreeSet<usize>,mut cursor:Option<OwnerCursor>,mut checked:Option<owner_locations::CheckedLocation<'a>>,mut borrowed:Option<owner_locations::BorrowedChild<'binding,'a>>)->Result<(),EngineError> where 'a:'binding {
-        // Real private checked readback, not a supplied pointer/ordinal claim.
         if let Some(location)=checked.as_ref() {
             if location.read(self,ctx)?.is_some_and(|value|std::ptr::eq(value,schema)) {
                 location.observe_consumption("ow1-preflight-consume");
             } else if cursor.is_none() {
-                // Admit moving the checked Option and adding fallback custody
-                // before materializing or replacing either local.
                 ctx.charge_work(
                     std::mem::size_of::<Option<owner_locations::CheckedLocation<'a>>>().div_ceil(std::mem::size_of::<usize>())
                         +std::mem::size_of::<Option<OwnerCursor>>().div_ceil(std::mem::size_of::<usize>())+2,
@@ -3181,8 +3060,6 @@ impl CompiledSchema {
                         return Err(child_schema_error!("reference keyword must be a string"));
                     }
                     if self.resolve_references_at_compile {
-                        // Preflight validates through the authoritative resolver;
-                        // optional runtime reference memoization remains unchanged.
                         child_path!();
                         let reference_path=path.diagnostic_snapshot(ctx)?;
                         let resolved = self.resolve_ref_unplanned(val, &reference_path, Some(scope.as_str()), ctx);
@@ -3203,9 +3080,6 @@ impl CompiledSchema {
                     }
                 }
                 "type" | "disallow" => {
-                    // Draft 3's metaschema intentionally permits extension
-                    // type names (and delegates their meaning to its type
-                    // checker). Later drafts enumerate the primitive names.
                     if self.dialect != SchemaDialect::Draft3 {
                         child_path!();
                         let diagnostic=path.diagnostic_snapshot(ctx)?;
@@ -3235,7 +3109,6 @@ impl CompiledSchema {
                 }
                 "required" => {
                     if self.dialect == SchemaDialect::Draft3 && matches!(val, Value::Bool(_)) {
-                        // Draft 3 expresses a required property on the property schema itself.
                     } else {
                         child_path!();
                         let diagnostic=path.diagnostic_snapshot(ctx)?;
@@ -3255,9 +3128,6 @@ impl CompiledSchema {
                 }
                 "properties" | "patternProperties" | "$defs" | "definitions"
                 | "dependentSchemas" => {
-                    // Draft 3's `definitions` has no schema semantics in the
-                    // predecessor profile. Its contents are opaque annotations;
-                    // a `$ref` that later resolves to a boolean fails at runtime.
                     if self.dialect == SchemaDialect::Draft3 && text == "definitions" {
                         continue;
                     }
@@ -3398,7 +3268,6 @@ impl CompiledSchema {
                                 child_path!();
                                 self.with_scoped_preflight_child(path,name,PathKind::SchemaPointer,ctx,|path,ctx|{let diagnostic=path.diagnostic_snapshot(ctx)?;validate_string_array(dep,&diagnostic,true)})?;
                             } else if self.dialect == SchemaDialect::Draft3 && matches!(dep, Value::String(_)) {
-                                // Draft 3 permits a string dependency naming a peer property.
                             } else {
                                 child_path!();
                                 ensure_keyword_cursor!();
@@ -3456,7 +3325,6 @@ impl CompiledSchema {
                     .is_some_and(|(_, fragment)| fragment.starts_with('/'))
             });
             if is_pointer_fragment {
-                // JSON Pointer traversal normalizes each entered schema path below.
                 id_applied = true;
             } else if let Some(origin) = target_path
                 .to_utf8()
@@ -3526,8 +3394,6 @@ impl CompiledSchema {
         if current_uri.is_empty() {
             return Ok(());
         }
-        // Source consumers admit local references; recursiveRef always looks up #.
-        // Preserve the lookup distinction for explicitly supplied strict resources.
         ctx.charge_work_u64(
             btree_index_lookup_work(self.python_source_strings.len()),
             Utf16::default(),
@@ -3761,8 +3627,6 @@ impl CompiledSchema {
         let(value,path,_)=self.resolve_ref_location_impl(reference,path,scope_override,false,ctx)?;
         Ok((value,path))
     }
-    // Selected locations come ONLY from the actual first-match resolver and
-    // traversal. An absent optional cursor keeps the uncached original route.
     fn resolve_ref_unplanned_located<'a>(&'a self,reference:&Value,path:&Utf16,scope_override:Option<&str>,ctx:&mut Context<'_>)->Result<(&'a Value,Utf16,Option<OwnerCursor>),EngineError>{
         self.resolve_ref_location_impl(reference,path,scope_override,true,ctx)
     }
@@ -3880,9 +3744,6 @@ impl CompiledSchema {
                     }
                     _ => return Err(schema_error(path, "Python source reference target changed")),
                 };
-                // Pointer traversal can enter a recognized resource in any dialect.
-                // `tsp` must then be relative to that resource so evaluation
-                // errors and subsequent references use the correct origin.
                 if matches!(self.regex_profile, RegexProfile::Python(_)) {
                     target_path = self.effective_schema_path(current, &target_path, ctx)?;
                 }
@@ -3894,8 +3755,6 @@ impl CompiledSchema {
         }
         let text = as_utf8(reference).ok_or_else(|| schema_error(path, "$ref must be a string"))?;
         let (base, fragment) = text.split_once('#').unwrap_or((&text, ""));
-        // A relative reference within an externally supplied resource resolves
-        // against that resource's root, not the primary schema's root.
         let current_origin = scope_override
             .map(str::to_owned)
             .or_else(|| {
@@ -4157,22 +4016,16 @@ impl CompiledSchema {
             _=>None,
         };
         let previous_policy = evaluated.keyword_policy;
-        // Resolve the original frame first. Custody follows the semantic
-        // unchanged-frame predicate, never an equal-text/pointer observation.
         let frame_text = if let Some(plans)=&self.owner_plans {
             plans.frame_at(self,schema,sp,id_already_applied,evaluated.schema_cursor.as_ref(),ctx)?
         } else {
             self.effective_frame_unplanned(schema,sp,id_already_applied,ctx)?
         };
-        // Additional eligibility/branch observations and disposal of the
-        // already-paid unused frame spelling are admitted before effects.
         ctx.charge_work(5, Utf16::default())?;
         let inherited_frame = self.owner_plans.is_some() &&
             (id_already_applied || (self.cold_resource_index.is_some() &&
                 self.indexed_path_unchanged(schema,sp,id_already_applied,ctx)?));
         let scoped_path = if inherited_frame {
-            // Original frame materialization above remains paid; the actual
-            // incoming pair carries its own custody, independently of that text.
             sp.clone_with_context(ctx)?
         } else {
             self.evaluator_origin_path(frame_text,ctx)?
@@ -4192,11 +4045,6 @@ impl CompiledSchema {
         } else {
             evaluated.keyword_policy=self.keyword_policy_carried(schema,scoped_path.carried(),previous_policy,ctx)?;
         }
-        // Draft 2020-12 dynamic scope is a chain of entered schema resources,
-        // not a stack of only the dynamically anchored nodes visited by normal
-        // applicator evaluation. A resource's anchors may live in `$defs` and
-        // still participate when a reference enters that resource. Register
-        // those anchors at resource entry, in resource traversal order.
         if self.dialect == SchemaDialect::Draft2020_12
             && !matches!(self.regex_profile, RegexProfile::Python(_))
         {
@@ -4209,9 +4057,6 @@ impl CompiledSchema {
                 }
             }
         } else if let Some(Value::String(anchor)) = get(schema, "$dynamicAnchor") {
-            // Python's qualified Draft 2020-12 profile retains the historical
-            // per-node stack; resource-wide dynamic-anchor discovery is only
-            // used by the ECMAScript validator path.
             ctx.charge_work_u64(
                 anchor.len() as u64 + scoped_path.len() as u64 + 2,
                 Utf16::default(),
@@ -4443,10 +4288,6 @@ impl CompiledSchema {
     fn dynamic_resource_unindexed<'a>(&'a self,path:&Utf16,ctx:&mut Context<'_>)->Result<Option<(&'a Value,Utf16)>,EngineError> {
         let eligible = ctx.can_optimize_discarded_schema_errors() && ctx.limits() == crate::Limits::ordinary();
         if !eligible {
-            // Opaque manifest carriers frame at their own budget; membership in
-            // the catalogue depends only on the base URI, so a base-keyed memo
-            // keeps those lookups at hash speed without touching ordinary
-            // admission or work custody semantics.
             if ctx.manifest_framing() {
                 return self.dynamic_resource_framed(path, ctx);
             }
@@ -4469,9 +4310,6 @@ impl CompiledSchema {
             Some((root, root_path)) if std::ptr::eq(*root, &*self.schema) => Some(Some((None, root_path.clone()))),
             Some((root, root_path)) => self.catalogue_entries().iter().position(|(_,v)|std::ptr::eq(v,*root)).map(|index|Some((Some(index),root_path.clone()))),
         };
-        // Embedded subschemas retain the original traversal. A successful root
-        // locator is relative to this immutable owner, so moves/clones cannot
-        // leave dangling pointers. No caller data or control is retained.
         if let Some(locator) = locator {
             let mut cache = self.dynamic_resource_cache.lock().unwrap_or_else(|e| e.into_inner());
             let bytes = path.len().saturating_mul(2).saturating_add(
@@ -4490,9 +4328,6 @@ impl CompiledSchema {
         };
         let cached = self.framing_resource_cache.lock().unwrap_or_else(|e|e.into_inner()).get(&key).cloned();
         if let Some((_recorded, locator)) = cached {
-            // Custody must reflect this lookup's own traversal, not the work
-            // some other full path paid when the base-keyed memo was recorded;
-            // charge exactly what the uncached admission charges on entry.
             ctx.charge_work_u64(
                 (path.len() as u64).saturating_mul(2).saturating_add(1),
                 path.clone(),
@@ -4784,10 +4619,6 @@ impl CompiledSchema {
                     "unevaluatedProperties" => self.collect_python_property_predicates(
                         rule, kp, data, ip, depth, ctx, evaluated,
                     )?,
-                    // The Python 2020 item helper returns all indexes at once
-                    // when `items` is present. Without `items`, the
-                    // unevaluatedItems validator predicates every array item,
-                    // including indexes already marked by prefixItems.
                     "unevaluatedItems" if member(members, "items").is_none() => self
                         .collect_python_item_predicates(
                             rule, kp, data, ip, depth, ctx, evaluated,
@@ -4800,9 +4631,6 @@ impl CompiledSchema {
                     "unevaluatedProperties" => self
                         .collect_python_legacy_property_names(rule, kp, data, ip, ctx, evaluated)?,
                     "unevaluatedItems" => {
-                        // The legacy helper short-circuits after `items` when it
-                        // can establish the covered index set there. Tuple-form
-                        // items continue into unevaluatedItems predicates.
                         match member(members, "items") {
                             Some(Value::Object(_)) | Some(Value::Bool(_))
                                 if member(members, "additionalItems").is_some() => {}
@@ -4884,8 +4712,6 @@ impl CompiledSchema {
         unevaluated_properties: &mut Option<(&Value, EvaluationPathPair, Option<OwnerCursor>)>,
         unevaluated_items: &mut Option<(&Value, EvaluationPathPair, Option<OwnerCursor>)>,
     ) -> Result<(), EngineError> {
-        // Keep static recursion independent of the larger dynamic resolver
-        // temporaries; both retain their original semantic/error paths.
         match keyword {
             "$ref" => self.eval_static_reference(
                 schema,
@@ -4952,10 +4778,6 @@ impl CompiledSchema {
         unevaluated_items: &mut Option<(&Value, EvaluationPathPair, Option<OwnerCursor>)>,
     ) -> Result<(), EngineError> {
         let (target, tsp, id_applied, cursor) = self.resolve_eval_ref_located(rule, &kp, ctx)?;
-        // The Draft 3 predecessor's reference applicator treats
-        // boolean targets as mappings and raises TypeError. Keep
-        // this a runtime failure: unrelated `definitions` values
-        // remain inert and schema construction still succeeds.
         if self.dialect == SchemaDialect::Draft3
             && matches!(target, Value::Bool(_))
             && draft3_reference_crosses_subresource(&tsp, ctx)?
@@ -5129,25 +4951,14 @@ impl CompiledSchema {
                     }
                 }
                 if let Some((dynamic_path, node_address)) = selected_scope {
-                    // Active dynamic selection remains the original authority.
-                    // Never carry the static target cursor across retargeting.
                     cursor=None;
                     ctx.charge_work(dynamic_path.len(), Utf16::default())?;
                     if matches!(self.regex_profile, RegexProfile::Python(_)) {
-                        // The scope owns a stable node identity. Its diagnostic
-                        // path is display-only and may collapse Python codepoints.
                         target = self.python_scope_node(*node_address, ctx)?;
                         tsp = dynamic_path.clone();
                     } else {
-                        // Resource-scope registration may point at a dynamic
-                        // anchor nested in `$defs`; the resource URI is enough
-                        // for relative references, while the stable node
-                        // identity selects the actual anchor schema.
                         target = self.python_scope_node(*node_address, ctx)?;
                         tsp = dynamic_path.clone();
-                        // A root path is already normalized by the resource
-                        // resolver. Only a descendant anchor needs its own
-                        // `$id` processing during evaluation.
                         id_applied = dynamic_path.units().last() == Some(&(b'#' as u16));
                     }
                     if matches!(self.regex_profile, RegexProfile::Python(_))
@@ -5284,9 +5095,6 @@ impl CompiledSchema {
                     type_matches(rule, data, self.dialect)
                 };
                 if matches {
-                    // type_label walks strings/arrays, and format! allocates; admit
-                    // the source tree before either operation, then charge the exact
-                    // diagnostic size and value-copy budget before constructing it.
                     meter_value_copy(rule, ctx)?;
                     let label = type_label(rule);
                     let message_len = "must not be ".len().saturating_add(label.len());
@@ -5446,11 +5254,6 @@ impl CompiledSchema {
                         let source_name = self.source_member_text(&kp, member_index, name, ctx)?;
                         if let Some(v) = data.object_find(source_name, ctx)? {
                             evaluated.insert_property(source_name, ctx, ip)?;
-                            // Annotation collection asks which instance properties
-                            // the `properties` keyword covers. It does not re-run the
-                            // property's schema: doing so can surface child failures
-                            // before an earlier parent keyword and needlessly doubles
-                            // recursive evaluator depth.
                             if evaluated.annotation_scan {
                                 continue;
                             }
@@ -5965,9 +5768,6 @@ impl CompiledSchema {
     ) -> Result<(), EngineError> {
         if evaluated.annotation_scan && self.uses_python_2020_annotation_profile() {
             if keyword == "items" {
-                // Draft 2020-12's evaluated-index helper treats the presence
-                // of `items` as covering the whole instance array without
-                // evaluating the child schema a second time.
                 if let Some(count) = data.array_len() {
                     for index in 0..count {
                         evaluated.insert_item(index, ctx, ip)?;
@@ -6496,9 +6296,6 @@ impl CompiledSchema {
                         {
                             false
                         }
-                        // Python's comparisons with NaN are all false. An
-                        // unordered comparison therefore does not violate
-                        // either exclusive bound in the consumer profile.
                         "exclusiveMinimum" => matches!(
                             ordering,
                             Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal)
@@ -6824,11 +6621,6 @@ impl CompiledSchema {
                     let fast_one_of = keyword == "oneOf" && ctx.can_optimize_discarded_schema_errors();
                     let mut passing_schemas = Vec::new();
                     let mut successful_annotations = Vec::new();
-                    // Ajv's default all-errors core profile includes the errors from
-                    // each failed anyOf branch before the aggregate anyOf error. The
-                    // Python jsonschema consumer profile intentionally exposes only
-                    // its aggregate error, so retain branch diagnostics only for the
-                    // ECMAScript profile.
                     let mut failed_branch_errors = Vec::new();
                     let kind_key = Utf16::from_static_units(&[107, 105, 110, 100]);
                     let instance_kind = if self.dialect == SchemaDialect::Draft2020_12
@@ -6838,10 +6630,6 @@ impl CompiledSchema {
                     } else { None };
                     for (i, s) in schemas.iter().enumerate() {
                         if let Some(actual) = instance_kind {
-                            // A present property contradicting a direct const
-                            // proves this branch false. No matched branch or
-                            // successful annotation is omitted. anyOf restores
-                            // full diagnostics on aggregate failure below.
                             ctx.charge_work(1, Utf16::default())?;
                             let kind = get(s, "properties").and_then(|properties| get(properties, "kind"));
                             if get(s, "$ref").is_none() && get(s, "$dynamicRef").is_none()
@@ -6862,16 +6650,7 @@ impl CompiledSchema {
 
                         let mut e = Vec::new();
                         let mut branch_annotations = evaluated.child(ctx, ip)?;
-                        // jsonschema fully consumes anyOf/oneOf branches
-                        // until it finds a success. After the first oneOf
-                        // match, later branches are checked with is_valid
-                        // (first-error), while anyOf stops immediately.
                         branch_annotations.mode = if fast_any_of || fast_one_of {
-                            // Successful combinators discard failed branch diagnostics. Stop at
-                            // the first failure while still evaluating every
-                            // branch for its match and successful annotations.
-                            // Explicit controls and all-errors presentation
-                            // keep the original notification/diagnostic path.
                             EvaluationMode::FirstError
                         } else if !codegen_one_of
                             && matches > 0
@@ -6918,10 +6697,6 @@ impl CompiledSchema {
                     if ((fast_any_of && matches == 0) || (fast_one_of && codegen_one_of && matches != 1)) && mode == EvaluationMode::AllErrors
                         && matches!(self.regex_profile, RegexProfile::Ecma262Unicode)
                     {
-                        // Passing combinators discard failed branch errors.
-                        // On aggregate failure, reproduce the complete report.
-                        // Disable this optimization throughout replay so nested
-                        // failures cannot trigger exponential diagnostic work.
                         failed_branch_errors.clear();
                         ctx.with_full_branch_diagnostics(|ctx| {
                             let mut replay_matches = 0;
@@ -6946,8 +6721,6 @@ impl CompiledSchema {
                         matches != 1
                     };
                     if failed {
-                        // Ajv retains the first passing branch's annotations
-                        // even when the second pass makes oneOf invalid.
                         if codegen_one_of {
                             if let Some(first) = successful_annotations.into_iter().next() {
                                 evaluated.merge(first, ctx, ip)?;
@@ -7333,8 +7106,6 @@ impl CompiledSchema {
                         None
                     };
                     if evaluated.codegen_errors {
-                        // Ajv ignores an unconstrained zero minimum and rejects
-                        // contradictory bounds before evaluating the predicate.
                         if min == 0 && max.is_none() {
                             return Ok(());
                         }
@@ -7357,8 +7128,6 @@ impl CompiledSchema {
                         let mut matches = if always_valid { value_count } else { 0 };
                         let mut failures = Vec::new();
                         if !contradictory && !always_valid {
-                            // Ajv's nontrivial contains predicate evaluates the
-                            // complete array for unevaluatedItems, even on failure.
                             for index in 0..value_count {
                                 evaluated.insert_item(index, ctx, ip)?;
                             }
@@ -7436,9 +7205,6 @@ impl CompiledSchema {
                                 break;
                             }
                             if max.is_some_and(|limit| matches > limit) {
-                                // The upper bound has already failed.  The
-                                // Python validator returns this keyword
-                                // error without evaluating later items.
                                 break;
                             }
                         }
@@ -7496,7 +7262,6 @@ impl CompiledSchema {
             .saturating_add(u64::from(sp.units().last() != Some(&(b'/' as u16))))
             .saturating_add(false_schema_segment.encode_utf16().count() as u64);
         let python_metadata = matches!(self.regex_profile, RegexProfile::Python(_));
-        // Charge path construction and the diagnostic copies before either is allocated.
         let mut work = (ip.len() as u64)
             .saturating_add(sp.len() as u64)
             .saturating_add(false_schema_path_len)
@@ -7504,8 +7269,6 @@ impl CompiledSchema {
             .saturating_add("boolean schema is false".encode_utf16().count() as u64)
             .saturating_add(1);
         if python_metadata {
-            // The Python projection also retains the physical instance pointer and
-            // copies the parent schema pointer into the error record.
             work = work
                 .saturating_add(ip.len() as u64)
                 .saturating_add(sp.len() as u64)
@@ -7579,7 +7342,6 @@ impl CompiledSchema {
             None=>None,
         };
         let mut annotation_scan_complete = false;
-        // Ajv reports keyword errors in source/schema insertion order.
         let has_ref = matches!(
             self.dialect,
             SchemaDialect::Draft3
@@ -7593,10 +7355,6 @@ impl CompiledSchema {
             .div_ceil(std::mem::size_of::<usize>()), Utf16::default())?;
         let mut unevaluated_properties: Option<(&Value, EvaluationPathPair, Option<OwnerCursor>)> = None;
         let mut unevaluated_items: Option<(&Value, EvaluationPathPair, Option<OwnerCursor>)> = None;
-        // Opt-in compiler presentation follows the pinned ECMAScript
-        // validator's keyword groups, rather than schema insertion order.
-        // The normal/Python path allocates no ordering vector and retains its
-        // original traversal, callbacks and diagnostic order.
         let compiler_order = if node_plan.is_some() { None } else if evaluated.codegen_errors {
             ctx.charge_work(members.len().saturating_mul(128), Utf16::default())?;
             let mut order = Vec::with_capacity(members.len());
@@ -7647,9 +7405,6 @@ impl CompiledSchema {
             {
                 continue;
             }
-            // A keyword known to a newer dialect is an inert extension in
-            // older consumer dialects. In particular, do not execute a
-            // Draft 2020/2019 arm merely because it shares the same spelling.
             if !active_keywords(self.dialect).contains(&keyword.as_ref())
                 || !evaluated.keyword_policy.keyword_is_active(&keyword)
             {
@@ -7929,7 +7684,6 @@ impl CompiledSchema {
                 break 'keywords;
             }
         }
-        // Move both actual deferred slots into the finishing continuation.
         ctx.charge_work(2 * std::mem::size_of::<Option<(&Value, EvaluationPathPair, Option<OwnerCursor>)>>()
             .div_ceil(std::mem::size_of::<usize>()), Utf16::default())?;
         self.finish_eval_inner(
@@ -7962,7 +7716,6 @@ impl CompiledSchema {
         unevaluated_properties: Option<(&Value, EvaluationPathPair, Option<OwnerCursor>)>,
         unevaluated_items: Option<(&Value, EvaluationPathPair, Option<OwnerCursor>)>,
     ) -> Result<(), EngineError> {
-        // continue into post-keyword annotation work (notably unevaluated*).
         if mode == EvaluationMode::FirstError && out.len() > initial_error_count {
             return Ok(());
         }
@@ -8079,8 +7832,6 @@ impl CompiledSchema {
             }
             let keyword = error.keyword.as_str();
             let value = if keyword == "required" && self.dialect == SchemaDialect::Draft3 {
-                // Draft 3's property-level required form reports the literal
-                // child keyword value, not the parent's `properties` object.
                 members
                     .iter()
                     .find(|(name, _)| name == &Utf16::from("properties"))
@@ -8238,8 +7989,6 @@ fn read_encoded_retained_metaschema_with_events(ctx:&mut Context<'_>,observer:&m
     read_encoded_retained_metaschema_impl(ctx,observer)
 }
 fn read_encoded_retained_metaschema_impl(ctx:&mut Context<'_>,observer:&mut dyn FnMut(&'static str))->Result<crate::serialization::CompletedOwnedJson,EngineError>{
-    // Encoding-only immutable source. No materialization, parser result,
-    // validator or index is cached here. Text and every runtime check remain.
     observer("encoded-source-borrow");
     let source=schema_metas_utf16::SCHEMA_METAS_UTF16;
     #[cfg(test)]
@@ -8250,10 +7999,6 @@ fn read_encoded_retained_metaschema_impl(ctx:&mut Context<'_>,observer:&mut dyn 
     Ok(parsed)
 }
 
-// Retained construction admits conversion before materializing its input.
-// UTF-8 byte length is an O(1) upper bound on UTF-16 output units, including
-// non-ASCII input. No sizing scan/allocation runs before this control. Reader
-// text/token/tree charges remain separate and use the same cumulative Context.
 fn read_retained_metaschema_with<'a, T>(
     source: &str,
     ctx: &mut Context<'a>,
@@ -8318,7 +8063,6 @@ fn validate_schema_against_metaschema_mode(
                     |units, ctx|crate::serialization::read_json_value(units, crate::serialization::Format::Json, ctx))?)
             }
         } else {
-            // Generic/legacy behavior is deliberately unchanged.
             MetaBacking::Owned(crate::serialization::read_json_value(
                 &source.encode_utf16().collect::<Vec<_>>(), crate::serialization::Format::Json, ctx)?)
         };
@@ -8991,14 +8735,9 @@ fn keywords(d: SchemaDialect) -> BTreeSet<&'static str> {
 fn schema_error(path: &Utf16, msg: &str) -> EngineError {
     EngineError::new("SCHEMA_INVALID", path.clone(), msg)
 }
-/// Copy a schema carrier while preserving distinct Python dictionary keys
-/// that happen to project to the same UTF-16 sequence. Source-origin member
-/// metadata disambiguates them in the shared Python-profile evaluator.
 fn copy_schema_json(value:&Value,ctx:&mut Context<'_>,allow_duplicate_keys:bool)->Result<Value,EngineError> {
     Ok(schema_json_with_mode(value,ctx,allow_duplicate_keys,true)?.expect("copying admission publishes a value"))
 }
-// Private shared admission seams: tests reach actual effects; no caller-visible
-// proof/debug API. Copy mode preserves its original path/callback sequence.
 fn schema_admission_error(code:&str,path:&mut Utf16,message:&str)->EngineError {
     EngineError::new(code,std::mem::take(path),message)
 }
@@ -9015,8 +8754,6 @@ fn schema_admission_key_with_copy(
 )->Result<bool,EngineError> {
     let units=key.len() as u64;
     let comparisons=units.saturating_add(1).saturating_mul(tree_compare_bound(keys.len()));
-    // Key storage/copy is independent of comparison work, including an empty
-    // duplicate set. Admit BOTH before materialization/search/insertion.
     let work=comparisons.saturating_add(units).saturating_add(1);
     ctx.charge_work_u64_with_path(work,path)?;
     Ok(keys.insert(materialize(key)))
@@ -9058,7 +8795,6 @@ fn schema_json_with_mode(value:&Value,ctx:&mut Context<'_>,allow_duplicate_keys:
                         } else if !allow_duplicate_keys && !schema_admission_key_with_copy(key,&mut keys,path,ctx,|key|key.units().to_vec())? {
                             return Err(schema_admission_error("DUPLICATE_KEY",path,"Duplicate object key"));
                         }
-                        // Preserve the legacy copy's key-before-child effect.
                         let copied_key=if copy {Some(key.clone())} else {None};
                         if !copy {ctx.charge_work(path.len().saturating_add(key.len().saturating_mul(3)).saturating_add(1),Utf16::default())?;}
                         let next=if copy {
@@ -9149,9 +8885,6 @@ fn resolve_schema_uri(dialect: SchemaDialect, base: &str, reference: &str) -> Op
     if dialect == SchemaDialect::Draft2020_12 {
         return resolve_draft2020_uri(base, reference);
     }
-    // The legacy profiles retain their historical relative-path joiner, but
-    // an absolute `$id`/reference is already a complete URI and must not be
-    // appended to the current scope as though it were a path.
     if url::Url::parse(reference).is_ok() {
         return Some(reference.to_owned());
     }
@@ -9195,11 +8928,7 @@ fn resolve_relative_uri(base: &str, reference: &str) -> Option<String> {
     Some(format!("{scheme}://{authority}{path}"))
 }
 
-/// Resolve a relative URI using only ASCII URI delimiters while preserving
-/// Python source code points, including lone surrogates, in the URI payload.
 fn resolve_relative_python_uri(base: &[u32], reference: &[u32]) -> Option<Vec<u32>> {
-    // Port of the qualified CPython urllib.parse.urljoin grammar. Payload
-    // codepoints remain opaque; only ASCII structural characters are parsed.
     const RELATIVE: &[&str] = &[
         "", "ftp", "http", "gopher", "nntp", "imap", "wais", "file", "https", "shttp", "mms",
         "prospero", "rtsp", "rtsps", "rtspu", "sftp", "svn", "svn+ssh", "ws", "wss",
@@ -9378,8 +9107,6 @@ fn resolve_relative_python_uri(base: &[u32], reference: &[u32]) -> Option<Vec<u3
         }
         segments.extend(target.path.split(|point| *point == 47));
         let len = segments.len();
-        // Python removes redundant empty interior segments only for a
-        // relative path. Preserve absolute-path double slashes and trailing /.
         let mut index = 0;
         segments.retain(|part| {
             let keep = index == 0 || index + 1 == len || !part.is_empty();
@@ -9415,8 +9142,6 @@ fn resolve_relative_python_uri(base: &[u32], reference: &[u32]) -> Option<Vec<u3
     Some(unparse(target))
 }
 
-/// Locate a nested schema resource by its resolved identifier without fetching
-/// anything. JSON Schema resources are immutable views into the admitted tree.
 
 fn clone_owner_cursor(cursor:Option<&OwnerCursor>,ctx:&mut Context<'_>)->Result<Option<OwnerCursor>,EngineError>{
     match cursor {Some(cursor)=>{ctx.charge_work(1,Utf16::default())?;Ok(Some(cursor.clone()))},None=>Ok(None)}
@@ -9466,8 +9191,6 @@ fn find_embedded_resource_located<'a>(
                 let effective = own_id
                     .as_deref()
                     .map(|id| {
-                        // URI parsing is bounded by metering both the inherited
-                        // base and the authored identifier before resolution.
                         ctx.charge_work(parent.len().saturating_add(id.len()), path.clone())?;
                         let resolved = if dialect != SchemaDialect::Draft2020_12
                             && url::Url::parse(id).is_ok()
@@ -9506,8 +9229,6 @@ fn find_embedded_resource_located<'a>(
     visit(root,&root_id,target,dialect,ctx,path,owner,cursor)
 }
 
-/// Draft 4 and Draft 6 used fragment-only `id`/`$id` values as named
-/// identifiers before the dedicated `$anchor` keyword existed.
 fn find_legacy_id_fragment<'a>(root:&'a Value,fragment: &str,dialect:SchemaDialect,ctx:&mut Context<'_>,path:&Utf16)->Result<Option<&'a Value>,EngineError>{
     Ok(find_legacy_id_fragment_located(root,fragment,dialect,ctx,path,None,None)?.map(|node|node.value))
 }
@@ -9618,8 +9339,6 @@ fn schema_child_values_mapped<'a,T>(schema:&'a Value,dialect:SchemaDialect,ctx:&
     let mut children = Vec::with_capacity(capacity);
     for (member_index,(key, value)) in members.iter().enumerate() {
         let Ok(keyword) = key.to_utf8() else { continue };
-        // `definitions`/`$defs` are annotation-only containers for validation,
-        // but their values are still schema resources and can be referenced.
         if !matches!(keyword.as_str(), "definitions" | "$defs")
             && !active_keywords(dialect).contains(&keyword.as_str())
         {
@@ -9693,9 +9412,6 @@ fn get_metered<'a>(
     let Value::Object(members) = value else {
         return Ok(None);
     };
-    // Unobserved ordinary construction can account for the exact same work
-    // in one charge. Controlled calls retain every original notification and
-    // error boundary below; overflowing totals also keep that path.
     if ctx.can_batch_work() {
         let mut work = (members.len() as u64).checked_mul(path.len() as u64);
         let mut found = None;
@@ -9711,15 +9427,11 @@ fn get_metered<'a>(
             return Ok(found);
         }
     }
-    // Each lookup iteration clones the diagnostic path for Context. Admit
-    // those copies up front, before allocating them in the loop.
     ctx.charge_work_u64(
         (members.len() as u64).saturating_mul(path.len() as u64),
         Utf16::default(),
     )?;
     if members.is_empty() { return Ok(None); }
-    // Reuse one diagnostic buffer; every original work/control notification
-    // and its path stays in the same order. Only failure transfers ownership.
     let mut diagnostic_path = path.clone();
     for (name, member_value) in members {
         ctx.charge_work_with_path(name.len().saturating_add(key.len()), &mut diagnostic_path)?;
@@ -9757,9 +9469,6 @@ fn find_anchor_located<'a>(
         ctx.charge_work(1, path.clone())?;
         match node {
             Value::Object(members) => {
-                // Anchors are scoped to a schema resource. A nested resource
-                // may reuse the same anchor name, but it is not a candidate
-                // for a reference whose base URI selected the enclosing root.
                 if !is_root {
                     let resource_id = match dialect {
                         SchemaDialect::Draft3 | SchemaDialect::Draft4 => get(node, "id"),
@@ -9820,8 +9529,6 @@ fn compile_regex(pattern: &Utf16) -> Result<regress::Regex, regress::Error> {
             codepoints.push(0x10000 + (((first as u32 - 0xd800) << 10) | (second as u32 - 0xdc00)));
             index += 2;
         } else {
-            // Keep isolated surrogate code units as their JS code-point values;
-            // regress' UTF-16 matcher handles the resulting code points.
             codepoints.push(first as u32);
             index += 1;
         }
@@ -9943,8 +9650,6 @@ fn is_multiple_of_source(
         amount: u64,
         path: &Utf16,
     ) -> Result<(), EngineError> {
-        // Charge before cloning the source-derived path used to annotate any
-        // subsequent budget failure.
         ctx.charge_work(path.len(), Utf16::default())?;
         ctx.charge_work_u64(amount, path.clone())
     }
@@ -9965,9 +9670,6 @@ fn is_multiple_of_source(
             .saturating_add(right)
     }
     fn float_ratio_work() -> u64 {
-        // A finite f64 ratio is bounded by a 53-bit numerator and a 1074-bit
-        // power-of-two denominator. Charge for both bounded BigInt shifts and
-        // their backing storage before constructing either integer.
         2 * (1074u64.div_ceil(8) + 2)
     }
     fn float_ratio(value: f64) -> (num_bigint::BigInt, num_bigint::BigInt) {
@@ -9992,8 +9694,6 @@ fn is_multiple_of_source(
         }
     }
 
-    // Consumer schemas retain the Python numeric kind of each divisor. Its
-    // validator deliberately uses two different algorithms for int and float.
     match source_divisor {
         Some(Py::Integer(integer_divisor)) => {
             if integer_divisor.is_zero() {
@@ -10016,8 +9716,6 @@ fn is_multiple_of_source(
                 InstanceNumber::PythonInteger(_) => unreachable!(),
             };
             charge_path_and_work(ctx, 1, path)?;
-            // Python's float % int path is fmod-like; only zero-ness is used
-            // by jsonschema, and NaN is truthy (therefore invalid).
             Ok(float_value % float_divisor == 0.0)
         }
         Some(Py::Float(divisor_bits)) => {
@@ -10045,13 +9743,9 @@ fn is_multiple_of_source(
                 return Ok(quotient.fract() == 0.0);
             }
 
-            // jsonschema catches int(quotient)'s overflow and checks the exact
-            // Fraction quotient. Non-finite instances fail during Fraction().
             if float_value.is_infinite() {
                 return Err(arithmetic_error(path, "infinity-to-integer-ratio", ctx)?);
             }
-            // Reserve the fixed f64-ratio work before shifts/BigInt allocation,
-            // then reserve operand copies, products, and remainder division.
             charge_path_and_work(ctx, float_ratio_work(), path)?;
             let (instance_numerator, instance_denominator) = if let Some(integer) = integer_instance
             {
@@ -10243,9 +9937,6 @@ fn python_int_whitespace(point: u32) -> bool {
     char::from_u32(point).is_some_and(char::is_whitespace)
 }
 
-/// Python's `int(token)` shape used by `referencing` when indexing a Sequence.
-/// Magnitude saturates at `length + 1`, so arbitrarily long tokens never need
-/// a BigInt allocation just to determine whether the index is in bounds.
 fn parse_python_sequence_index(
     token: &[u32],
     length: usize,
@@ -10299,7 +9990,6 @@ fn parse_python_sequence_index(
     if digit_count == 0 {
         return Ok(Err(()));
     }
-    // CPython's configured conversion guard is part of this consumer profile.
     if digit_count > 4300 {
         return Ok(Err(()));
     }
@@ -10379,7 +10069,6 @@ fn bind_python_reference_targets(
         if legacy && points.first() == Some(&(b'#' as u32)) {
             return Ok(None);
         }
-        // referencing.Resource.id strips the accepted trailing empty fragment.
         let end = points
             .iter()
             .rposition(|point| *point != b'#' as u32)
@@ -10432,8 +10121,6 @@ fn bind_python_reference_targets(
         ctx: &mut Context<'_>,
     ) -> Result<Option<Vec<usize>>, EngineError> {
         ctx.charge_work(1, Utf16::default())?;
-        // An anchor belongs to its own recognized resource. Opaque objects
-        // are never visited by schema_child_paths and cannot introduce one.
         if !root && source_id(node, dialect, ctx)?.is_some() {
             return Ok(None);
         }
@@ -10515,8 +10202,6 @@ fn bind_python_reference_targets(
         recursive: bool,
         ctx: &mut Context<'_>,
     ) -> Result<Option<(Vec<usize>, Option<PythonReferenceFailure>)>, EngineError> {
-        // The native recursive applicator always calls lookup("#"), even
-        // when the admitted keyword text contains a different fragment.
         let raw_points = if recursive {
             &[b'#' as u32][..]
         } else {
@@ -11365,11 +11050,11 @@ fn precharge_string_diagnostic(
         .saturating_add(sp.len() as u64)
         .saturating_add(keyword.encode_utf16().count() as u64)
         .saturating_add(message_units as u64)
-        .saturating_add(1); // params object node
+        .saturating_add(1);
     for (key, value) in params {
         work = work
             .saturating_add(key.encode_utf16().count() as u64)
-            .saturating_add(1) // string value node
+            .saturating_add(1)
             .saturating_add(value.len() as u64);
     }
     ctx.charge_work_u64(work, Utf16::default())
@@ -11464,10 +11149,6 @@ fn unescape_pointer(v: &str) -> Vec<u16> {
         .collect()
 }
 
-/// Draft 3's legacy `Resource.pointer` enters subresources only through these
-/// keyword families. Its boolean-reference TypeError occurs while descending
-/// such a boundary; a direct reference to a root boolean remains an ordinary
-/// false-schema validation error.
 fn draft3_reference_crosses_subresource(
     path: &Utf16,
     ctx: &mut Context<'_>,
@@ -11511,8 +11192,6 @@ fn draft3_reference_crosses_subresource(
                 if point <= 0xffff {
                     decoded.push(point as u16);
                 } else {
-                    // No Draft 3 subresource keyword contains a supplementary
-                    // code point, so a sentinel is sufficient for comparison.
                     decoded.push(0xffff);
                 }
             }
@@ -11553,9 +11232,6 @@ fn append_marked_python_path(path: &Utf16, text: &crate::python_value::PyText) -
     if units.last() != Some(&(b'/' as u16)) {
         units.push(b'/' as u16);
     }
-    // `~p` is not a valid JSON Pointer escape, so it cannot collide with an
-    // ordinary key (whose tilde is emitted as `~0`). Fixed-width hex retains
-    // every Python code point, including explicit surrogate pairs.
     units.extend([b'~' as u16, b'p' as u16]);
     const HEX: &[u8; 16] = b"0123456789abcdef";
     for point in text.codepoints() {
@@ -11569,11 +11245,9 @@ fn append_marked_python_path(path: &Utf16, text: &crate::python_value::PyText) -
 fn marked_python_path_work(path: &Utf16, text: &crate::python_value::PyText) -> u64 {
     (path.len() as u64)
         .saturating_add(u64::from(path.units().last() != Some(&(b'/' as u16))))
-        .saturating_add(2) // marker `~p`
-        .saturating_add((text.len() as u64).saturating_mul(6)) // fixed-width hex code points
+        .saturating_add(2)
+        .saturating_add((text.len() as u64).saturating_mul(6))
 }
-/// Conservative comparison bound for B-tree lookup. String-key maps compare
-/// up to `key_units` per visited entry; pointer-key maps use the node bound.
 fn btree_index_lookup_work(entries: usize) -> u64 {
     if entries == 0 {
         return 1;
@@ -12660,8 +12334,6 @@ mod draft2020_dynamic_annotation_regressions {
         let instance =
             crate::python_value::python_from_core_value(&value(r#"{"x":"text"}"#), &mut ctx)
                 .unwrap();
-        // The active outer node anchor rebinds the reference to the root object
-        // schema, which cannot validate the property's scalar value.
         assert!(!compiled.validate(&instance, &mut ctx).unwrap().is_empty());
     }
 
@@ -12677,9 +12349,6 @@ mod draft2020_dynamic_annotation_regressions {
             &mut Context::ordinary(),
         )
         .unwrap();
-        // The prefix item itself is a valid object. Its anchor also participates
-        // in the outer resource scope and is applied to the root array by the
-        // reference in the base resource, making that array invalid.
         assert!(!compiled
             .validate(&value(r#"[{}]"#), &mut Context::ordinary())
             .unwrap()
@@ -12731,8 +12400,6 @@ mod draft2020_dynamic_annotation_regressions {
             second.charged_work()
         );
 
-        // Place a cooperative host-work ceiling between cold and warm costs:
-        // the identical cold operation must be refused while the warm one fits.
         let ceiling = (first.charged_work() + second.charged_work()) / 2;
         let cold_compiled = CompiledSchema::compile_consumer(
             &schema,
@@ -12797,8 +12464,6 @@ mod draft2020_dynamic_annotation_regressions {
             .unwrap()
             .is_empty());
 
-        // Run the nested validation from the cached anchor materialization
-        // callback, after cache lookup and with the exact discovered path cost.
         let resource_address = &*compiled.schema as *const Value as usize;
         let expected_anchor_charge = {
             let cache = compiled
@@ -12917,8 +12582,6 @@ mod construction_owner_tests {
                 };
                 if fixed { read_retained_metaschema_with(source, ctx, materialize, parse) }
                 else {
-                    // Exact old ordering at frozen3322: materialize the Vec,
-                    // enter the real shared reader, then encounter its charge.
                     let units = materialize(source); parse(&units, ctx)
                 }
             });
@@ -13100,7 +12763,6 @@ fn reference_schema_copy(value:&Value,ctx:&mut Context<'_>,allow_duplicate_keys:
                         } else if !allow_duplicate_keys && !schema_admission_key_with_copy(key,&mut keys,path,ctx,|key|key.units().to_vec())? {
                             return Err(schema_admission_error("DUPLICATE_KEY",path,"Duplicate object key"));
                         }
-                        // Preserve the legacy copy's key-before-child effect.
                         let copied_key=if copy {Some(key.clone())} else {None};
                         if !copy {ctx.charge_work(path.len().saturating_add(key.len().saturating_mul(3)).saturating_add(1),Utf16::default())?;}
                         let next=visit(value,&mut append_schema_pointer(path,key),depth+1,count,ctx,allow_duplicate_keys,copy)?;
