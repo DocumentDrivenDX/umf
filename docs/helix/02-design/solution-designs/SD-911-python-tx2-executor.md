@@ -49,8 +49,10 @@ in Rust, and expose it through one thin interface per language. Python
 consumers use the Python package, which carries native Rust binaries.
 TypeScript consumers (Bun, Node, browsers) use the TypeScript package, which
 carries WebAssembly binaries. Go is a required future interface under the
-same rule; this design does not design it (question 11), but it keeps
-everything exposable through a C ABI or WebAssembly (section 2.10). Consumers
+same rule. The owner has decided its form: cgo over a C ABI to the native Rust
+core, linked as a static library, with JSON in and JSON out. WebAssembly is for
+the TypeScript interface only. This design does not design the Go interface,
+but it keeps everything exposable through that C ABI (section 2.10). Consumers
 do not mix interfaces: Python never calls TypeScript or Node, TypeScript never
 calls Python, and a Go consumer will call neither. No language layer
 reimplements logic; it marshals values and drives I/O. The conformance fixtures
@@ -332,8 +334,13 @@ TypeScript interface.
 
 ### 2.10 What keeps this exposable to Go
 
-Go is not designed here. These properties let a C ABI or a WebAssembly module
-expose everything above without a Go reimplementation:
+**Decision (owner):** the Go interface is cgo over a C ABI to the native Rust
+core, linked as a static library, with JSON in and JSON out. WebAssembly in a
+Go runtime was considered and rejected; WebAssembly serves the TypeScript
+interface only.
+
+The Go interface is not designed here. These properties let the C ABI expose
+everything above without a Go reimplementation:
 
 - **JSON in, JSON out.** Every function in 2.2 takes and returns versioned
   JSON (`umf.actions.tx2-run/1` and the existing wire shapes), never
@@ -341,8 +348,8 @@ expose everything above without a Go reimplementation:
 - **Sans-IO loops, no callbacks.** The machine (2.1) and the runner (2.7) hand
   back the next operation and wait for its result. A Go driver loops the same
   way the Python one does. Nothing in the core calls back into the host
-  language, and the core does no I/O, so the core is the same whether it is
-  reached through cgo or a WebAssembly runtime.
+  language, and the core does no I/O, so the C ABI needs no callback
+  registration.
 - **State as an opaque handle or as serialized JSON.** A run's state can be
   held behind a handle with an explicit `close`, or serialized and resumed,
   which suits a C ABI with caller-freed buffers.
@@ -355,6 +362,15 @@ expose everything above without a Go reimplementation:
 
 When a Go interface exists, its runner joins the table in 2.8, and every
 portable fixture in section 6 runs through it.
+
+Risks of cgo with a static library, and the plan for each:
+
+| Risk | Plan |
+| --- | --- |
+| One static library per platform (Linux x86-64 and arm64, Apple silicon at least), each matched to the Go module version | Build the libraries in the release workflow from the tagged commit, with the same platform list as the wheels. Pin each by digest in the Go module, and refuse a library whose version differs from the module's at load |
+| Cross compilation: cgo needs a C toolchain for the target, and `CGO_ENABLED=0` builds cannot use the interface | Ship prebuilt libraries so consumers need only a C linker, not Rust. Document that a pure-Go build is unsupported and fails at build time with a clear message, not at run time |
+| glibc and macOS deployment floors carried into every Go binary that links the library | Use the same floors as the `umf-core` wheel (glibc 2.34) and state them in the module. Static musl builds are a later option if a consumer needs them |
+| The CI matrix grows by one interface on each platform | Add a Go job per platform that links the built library and runs the portable fixtures through the Go runner, as stage 2 does for Python and TypeScript, on Linux in CI (per AGENTS.md), with Apple silicon checked in the release workflow |
 
 ## 3. Alternatives rejected
 
@@ -542,11 +558,3 @@ weeks.
     Recommendation: inventory it in a separate change and move it into Rust
     stage by stage, like ADR-006's TypeScript retirement, without blocking this
     executor.
-11. **Go interface.** Required in future under the same rule; not designed
-    here. Recommendation: a C ABI crate over `umf-core-wire` (JSON in and out,
-    opaque handles, caller-freed buffers), used from Go through cgo with a
-    static library per platform. Keep WebAssembly through a Go runtime as the
-    option for builds that cannot use cgo, at the cost of speed. A network
-    service is not recommended, because it would put a process between a
-    consumer and its interface. This design's work needs nothing more than
-    2.10 to be exposed that way.
