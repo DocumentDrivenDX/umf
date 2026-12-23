@@ -144,7 +144,6 @@ fn allocation_fixture_inspects_order_and_keeps_execution_unverified() {
 fn declaration_refuses_an_incompletely_interpreted_source() {
     let resources = resources();
     let engine = CodegenEngine::new(&resources);
-    // Use the reviewed first definition as the declaration payload.
     let source = fixture();
     let original = items(
         get(

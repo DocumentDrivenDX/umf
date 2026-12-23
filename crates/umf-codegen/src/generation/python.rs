@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Literal-only Python source rendering helpers shared by both generators.
 
 use umf_core::{Context, EngineError, Utf16, Value};
 
@@ -8,9 +7,6 @@ pub(crate) const TABLE_RUNTIME: &str = include_str!("table_runtime.py");
 
 const POLL: usize = 1024;
 
-/// Match the TypeScript renderer's JSON-style Python literal escaping while
-/// retaining source UTF-16 until a literal is emitted. Ill-formed surrogate
-/// units are represented by Python `\\uXXXX` escapes, never replacement text.
 pub(crate) fn string_literal(text: &Utf16, ctx: &mut Context<'_>) -> Result<String, EngineError> {
     let units = text.units();
     let estimated = units
@@ -111,7 +107,6 @@ pub(crate) fn value_literal(value: &Value, ctx: &mut Context<'_>) -> Result<Stri
     }
 }
 
-/// Meter the copy before reserving and poll during potentially large output copies.
 pub(crate) fn append_text(
     out: &mut String,
     text: &str,

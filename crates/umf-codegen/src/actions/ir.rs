@@ -1,11 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Typed serde IR for portable UMF action profiles (`umf.actions.tx/2`,
-//! `umf.actions.sets/1`, `umf.actions.emit/1`, `umf.actions.insert/1`,
-//! `umf.actions.read/1`, `umf.actions.patch/1`, and `umf.actions.merge/1`).
-//!
-//! Downstream Rust executors can deserialize action definitions, predicates,
-//! effects, and invocation envelopes directly with `serde_json` or YAML without
-//! converting through `umf_core::Value` (UTF-16) trees.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -27,8 +20,6 @@ fn ir_err(code: &str, path: &str, message: &str) -> EngineError {
     EngineError::new(code, Utf16::from(path), message)
 }
 
-// Retain the JSON token until integrality is known. A binary64 conversion
-// could round a fraction or change an integral decimal near the safe limit.
 fn exact_json_integer(
     number: &serde_json::Number,
     precision: Option<usize>,
@@ -53,11 +44,6 @@ fn is_valid_id(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
-// ---------------------------------------------------------------------------
-// Record & Space Schema IR
-// ---------------------------------------------------------------------------
-
-/// Portable field data types for action record schemas and declared read parameters.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FieldType {
@@ -71,7 +57,6 @@ pub enum FieldType {
 }
 
 impl FieldType {
-    /// Canonical snake_case type name.
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Text => "text",
@@ -103,7 +88,6 @@ impl FieldType {
     }
 }
 
-/// Monotonic field merge discipline (`umf.actions.merge/1`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MergeRule {
@@ -112,7 +96,6 @@ pub enum MergeRule {
 }
 
 impl MergeRule {
-    /// Canonical snake_case rule name.
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::AddOnly => "add_only",
@@ -120,7 +103,6 @@ impl MergeRule {
         }
     }
 
-    /// Returns true when this merge rule is valid for `ty`.
     pub fn is_valid_for(&self, ty: FieldType) -> bool {
         match self {
             Self::AddOnly => matches!(ty, FieldType::TextSet),
@@ -131,7 +113,6 @@ impl MergeRule {
     }
 }
 
-/// Field declaration on a portable record schema.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct FieldDecl {
     #[serde(rename = "type")]
@@ -142,7 +123,6 @@ pub struct FieldDecl {
     pub merge: Option<MergeRule>,
 }
 
-/// Portable record schema declaration.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct RecordDecl {
     #[serde(default)]
@@ -152,8 +132,6 @@ pub struct RecordDecl {
 }
 
 impl RecordDecl {
-    /// Returns the set of fields eligible for indexed `where` access
-    /// (declared key columns plus fields marked `index: true`).
     pub fn indexed_fields(&self) -> BTreeSet<String> {
         let mut out: BTreeSet<String> = self.key.iter().cloned().collect();
         for (name, decl) in &self.fields {
@@ -165,7 +143,6 @@ impl RecordDecl {
     }
 }
 
-/// Versioned declared read (`umf.actions.read/1`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ReadDecl {
     pub name: String,
@@ -176,10 +153,7 @@ pub struct ReadDecl {
 }
 
 impl ReadDecl {
-    /// Resolves `{"param": "<name>"}` references in `select` against the
     /// parameters supplied at invocation time (CONTRACT-915 admission).
-    /// Supplied names and references must be declared, and every declared
-    /// parameter must have a compatible value. Explicit null is preserved.
     pub fn resolve_params(
         &self,
         params: &BTreeMap<String, JsonValue>,
@@ -219,11 +193,6 @@ impl ReadDecl {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Predicate & Expectation IR
-// ---------------------------------------------------------------------------
-
-/// Behavior when an `expect` bound is not met.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OnUnmet {
@@ -232,7 +201,6 @@ pub enum OnUnmet {
     Report,
 }
 
-/// Cardinality expectation on a `set`, `delete`, `assert`, or `patch` effect.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ActionExpect {
     #[serde(default)]
@@ -243,7 +211,6 @@ pub struct ActionExpect {
     pub max: Option<u64>,
 }
 
-/// Cross-record semi-join lookup used inside `ActionPred::Exists`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ActionLookup {
     #[serde(rename = "in")]
@@ -255,9 +222,6 @@ pub struct ActionLookup {
 }
 
 impl ActionLookup {
-    /// Resolves `<kind>`-tagged (`input` or `param`) placeholder expressions in
-    /// `matches` and nested `filter`. Param references missing from `refs`, or
-    /// naming an undeclared parameter when `declared` is given, are rejected.
     fn resolve_refs(
         &self,
         kind: &str,
@@ -280,13 +244,11 @@ impl ActionLookup {
         })
     }
 
-    /// Resolves `{"input": "<name>"}` placeholders in `matches` and nested `filter`.
     pub fn resolve_inputs(&self, inputs: &BTreeMap<String, JsonValue>) -> Self {
         self.resolve_refs("input", inputs, None)
             .expect("input references always resolve")
     }
 
-    /// Resolves `{"param": "<name>"}` placeholders in `matches` and nested `filter`.
     pub fn resolve_params(
         &self,
         params: &BTreeMap<String, JsonValue>,
@@ -295,7 +257,6 @@ impl ActionLookup {
     }
 }
 
-/// Portable predicate AST for `sets/1` and `read/1` `where` clauses.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ActionPred {
@@ -318,8 +279,6 @@ pub enum ActionPred {
 }
 
 impl ActionPred {
-    /// Returns true if this predicate contains a top-level conjunctive
-    /// `eq`, `in`, or `contains` term targeting a field in `indexed`.
     pub fn has_top_level_indexed_access(&self, indexed: &BTreeSet<String>) -> bool {
         match self {
             Self::Eq(pair) | Self::In(pair) | Self::Contains(pair) => pair
@@ -329,14 +288,10 @@ impl ActionPred {
             Self::And(terms) => terms
                 .iter()
                 .any(|t| t.has_top_level_indexed_access(indexed)),
-            // Terms inside `or`, `not`, `ne`, `is_null`, `not_null`, `exists`,
-            // or standalone ranges (`lt`/`lte`/`gt`/`gte`) do not qualify.
             _ => false,
         }
     }
 
-    /// Validates structural well-formedness and the depth limit (<= 32)
-    /// directly on the typed IR without converting to `umf_core::Value`.
     pub fn validate_structure(&self, path: &str) -> Result<(), EngineError> {
         self.validate_structure_depth(path, 0)
     }
@@ -496,10 +451,6 @@ impl ActionPred {
         }
     }
 
-    /// Resolves `<kind>`-tagged (`input` or `param`) value expressions
-    /// throughout this predicate. Operand position 0 is a field name and is
-    /// never substituted. Param references missing from `refs`, or naming an
-    /// undeclared parameter when `declared` is given, are rejected.
     fn resolve_refs(
         &self,
         kind: &str,
@@ -543,13 +494,11 @@ impl ActionPred {
         }
     }
 
-    /// Resolves `{"input": "<name>"}` value expressions throughout this predicate.
     pub fn resolve_inputs(&self, inputs: &BTreeMap<String, JsonValue>) -> Self {
         self.resolve_refs("input", inputs, None)
             .expect("input references always resolve")
     }
 
-    /// Resolves `{"param": "<name>"}` value expressions throughout this predicate.
     pub fn resolve_params(
         &self,
         params: &BTreeMap<String, JsonValue>,
@@ -558,14 +507,7 @@ impl ActionPred {
     }
 }
 
-/// Resolves `<kind>`-tagged (`input` or `param`) expressions recursively inside a
-/// `serde_json::Value`.
-///
-/// Missing `input` references resolve to `JsonValue::Null`. Param references are
 /// strict (CONTRACT-915): a reference naming an undeclared parameter (when
-/// `declared` is given) or one missing from `refs` yields `READ_PARAM_UNDECLARED`
-/// / `READ_PARAM_UNSUPPLIED` instead of a silent null substitution. A supplied
-/// value that is explicitly null stays null.
 fn resolve_ref_value(
     value: &JsonValue,
     kind: &str,
@@ -613,9 +555,6 @@ fn resolve_ref_value(
     }
 }
 
-/// Resolves `{"input": "<name>"}` expressions recursively inside a `serde_json::Value`.
-///
-/// Missing inputs resolve to `JsonValue::Null`.
 pub fn resolve_input_value(
     value: &JsonValue,
     inputs: &BTreeMap<String, JsonValue>,
@@ -633,11 +572,6 @@ fn resolve_map(
         .collect()
 }
 
-// ---------------------------------------------------------------------------
-// Effect & Program IR
-// ---------------------------------------------------------------------------
-
-/// Conflict policy for `umf.actions.insert/1`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OnConflict {
@@ -648,7 +582,6 @@ pub enum OnConflict {
     Merge,
 }
 
-/// Overflow policy for `where`-addressed effects when more than `limit` rows match.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OnLimit {
@@ -657,7 +590,6 @@ pub enum OnLimit {
     Step,
 }
 
-/// JSON field patch operation (`umf.actions.patch/1`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum PatchOp {
@@ -680,7 +612,6 @@ pub enum PatchOp {
 }
 
 impl PatchOp {
-    /// Resolves `{"input": "<name>"}` value expressions inside this patch op.
     pub fn resolve_inputs(&self, inputs: &BTreeMap<String, JsonValue>) -> Self {
         match self {
             Self::Set { set, value } => Self::Set {
@@ -706,7 +637,6 @@ impl PatchOp {
     }
 }
 
-/// Sort specification entry for `SelectSpec`.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct OrderBy {
     pub field: String,
@@ -714,8 +644,6 @@ pub struct OrderBy {
     pub desc: bool,
 }
 
-/// Query specification shared by `SelectEffect` and `ReadDecl` (`umf.actions.read/1`).
-/// `record` is required by `$defs/selectSpec` in `spec/extensions/actions/read.schema.json`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SelectSpec {
     pub record: String,
@@ -733,9 +661,6 @@ pub struct SelectSpec {
 }
 
 impl SelectSpec {
-    /// Resolves `<kind>`-tagged (`input` or `param`) expressions in `filter`.
-    /// Param references missing from `refs`, or naming an undeclared parameter
-    /// when `declared` is given, are rejected.
     fn resolve_refs(
         &self,
         kind: &str,
@@ -757,13 +682,11 @@ impl SelectSpec {
         })
     }
 
-    /// Resolves `{"input": "<name>"}` expressions in `filter`.
     pub fn resolve_inputs(&self, inputs: &BTreeMap<String, JsonValue>) -> Self {
         self.resolve_refs("input", inputs, None)
             .expect("input references always resolve")
     }
 
-    /// Resolves `{"param": "<name>"}` expressions in `filter`.
     pub fn resolve_params(
         &self,
         params: &BTreeMap<String, JsonValue>,
@@ -772,7 +695,6 @@ impl SelectSpec {
     }
 }
 
-/// Batch insert effect (`umf.actions.insert/1`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct InsertEffect {
     pub id: String,
@@ -782,7 +704,6 @@ pub struct InsertEffect {
     pub on_conflict: OnConflict,
 }
 
-/// Update effect (`umf.actions.sets/1`, with optional `umf.actions.merge/1` override).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SetEffect {
     pub id: String,
@@ -802,7 +723,6 @@ pub struct SetEffect {
     pub override_merge: bool,
 }
 
-/// Delete effect (`umf.actions.sets/1`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DeleteEffect {
     pub id: String,
@@ -819,7 +739,6 @@ pub struct DeleteEffect {
     pub expect: Option<ActionExpect>,
 }
 
-/// Cardinality assertion effect (`umf.actions.sets/1`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AssertEffect {
     pub id: String,
@@ -833,7 +752,6 @@ pub struct AssertEffect {
     pub expect: ActionExpect,
 }
 
-/// Transactional outbox publication effect (`umf.actions.emit/1`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EmitEffect {
     pub id: String,
@@ -845,8 +763,6 @@ pub struct EmitEffect {
     pub correlation_id: Option<String>,
 }
 
-/// Bounded query/aggregate effect (`umf.actions.read/1`). The target record
-/// lives in the flattened [`SelectSpec`], matching `selectEffect` in the schema.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SelectEffect {
     pub id: String,
@@ -854,7 +770,6 @@ pub struct SelectEffect {
     pub spec: SelectSpec,
 }
 
-/// Declared read invocation effect (`umf.actions.read/1`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ReadEffect {
     pub id: String,
@@ -864,7 +779,6 @@ pub struct ReadEffect {
     pub params: BTreeMap<String, JsonValue>,
 }
 
-/// In-place JSON document field patch effect (`umf.actions.patch/1`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PatchEffect {
     pub id: String,
@@ -883,7 +797,6 @@ pub struct PatchEffect {
     pub ops: Vec<PatchOp>,
 }
 
-/// Tagged union of all 8 portable UMF action effect kinds.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ActionEffect {
@@ -898,7 +811,6 @@ pub enum ActionEffect {
 }
 
 impl ActionEffect {
-    /// Returns the effect's identifier.
     pub fn id(&self) -> &str {
         match self {
             Self::Insert(e) => &e.id,
@@ -912,7 +824,6 @@ impl ActionEffect {
         }
     }
 
-    /// Returns the canonical `kind` tag string for this effect.
     pub fn kind(&self) -> &'static str {
         match self {
             Self::Insert(_) => "insert",
@@ -926,7 +837,6 @@ impl ActionEffect {
         }
     }
 
-    /// Returns the target record name if this effect addresses a record.
     pub fn record(&self) -> Option<&str> {
         match self {
             Self::Insert(e) => Some(&e.record),
@@ -939,7 +849,6 @@ impl ActionEffect {
         }
     }
 
-    /// Returns the primary extension profile required by this effect kind.
     pub fn required_profile(&self) -> &'static str {
         match self {
             Self::Insert(_) => PROFILE_INSERT_V1,
@@ -950,7 +859,6 @@ impl ActionEffect {
         }
     }
 
-    /// Resolves `{"input": "<name>"}` placeholders across this effect.
     pub fn resolve_inputs(&self, inputs: &BTreeMap<String, JsonValue>) -> Self {
         match self {
             Self::Insert(e) => Self::Insert(InsertEffect {
@@ -1019,7 +927,6 @@ impl ActionEffect {
     }
 }
 
-/// Top-level portable action declaration document.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ActionDoc {
     pub id: String,
@@ -1035,7 +942,6 @@ pub struct ActionDoc {
 }
 
 impl ActionDoc {
-    /// Returns the declared indexed fields for `record`.
     pub fn indexed_fields_for(&self, record: &str) -> BTreeSet<String> {
         self.indexed_fields
             .get(record)
@@ -1043,29 +949,19 @@ impl ActionDoc {
             .unwrap_or_default()
     }
 
-    /// Returns the set of declared channel names.
     pub fn declared_channels(&self) -> BTreeSet<String> {
         self.channels.keys().cloned().collect()
     }
 }
 
-/// Step-continuation cursor (`invokeRequest.cursor` in tx-v2.schema.json):
-/// a non-empty single-column string key, a safe integer key, or a
-/// composite-key object whose members are id-named scalar values. Any other
-/// shape is rejected at deserialization instead of being silently admitted.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cursor {
-    /// Single-column string key (`"type": "string", "minLength": 1`).
     Key(String),
-    /// Single-column integer key in the safe integer range.
     Index(i64),
-    /// Composite-key object (`#/$defs/compositeKey`: minProperties 1,
-    /// id-named properties, scalar values).
     Composite(BTreeMap<String, JsonValue>),
 }
 
 impl Cursor {
-    /// Validates a raw JSON cursor against the schema shapes and converts it.
     pub fn from_json(raw: JsonValue) -> Result<Self, String> {
         match raw {
             JsonValue::String(s) if !s.is_empty() => Ok(Self::Key(s)),
@@ -1111,7 +1007,6 @@ impl Cursor {
         }
     }
 
-    /// Returns the underlying JSON value.
     pub fn as_json(&self) -> JsonValue {
         match self {
             Self::Key(s) => JsonValue::String(s.clone()),
@@ -1138,7 +1033,6 @@ impl<'de> Deserialize<'de> for Cursor {
     }
 }
 
-/// Invocation envelope for `umf.actions.tx/2`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct InvokeRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1148,13 +1042,10 @@ pub struct InvokeRequest {
     #[serde(default)]
     pub inputs: BTreeMap<String, JsonValue>,
     /// Step-continuation cursor (CONTRACT-911): a non-empty single-column string
-    /// key, an integer key, a composite-key object, or absent/null when no
-    /// cursor applies. Shapes the schema excludes are rejected at deserialization.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cursor: Option<Cursor>,
 }
 
-/// Pagination progress returned by `on_limit: step`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct StepResult {
     pub matched: u64,
@@ -1162,7 +1053,6 @@ pub struct StepResult {
     pub last: Option<JsonValue>,
 }
 
-/// Committed outbox publication receipt returned by `umf.actions.emit/1`.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct PublicationReceipt {
     pub channel: String,
@@ -1227,7 +1117,6 @@ mod tests {
 
     #[test]
     fn predicate_roundtrip_aliases_and_helpers() {
-        // Canonical lte/gte and le/ge aliases decode to the same AST and serialize canonically.
         let p_le: ActionPred = serde_json::from_value(json!({"le": ["hours", 8]})).unwrap();
         let p_lte: ActionPred = serde_json::from_value(json!({"lte": ["hours", 8]})).unwrap();
         assert_eq!(p_le, p_lte);
@@ -1238,7 +1127,6 @@ mod tests {
         assert_eq!(p_ge, p_gte);
         assert_eq!(serde_json::to_value(&p_ge).unwrap(), json!({"gte": ["hours", 1]}));
 
-        // Complex predicate with not, is_null, not_null, exists, and input resolution.
         let complex: ActionPred = serde_json::from_value(json!({
             "and": [
                 {"eq": ["week", {"input": "week"}]},
@@ -1260,7 +1148,6 @@ mod tests {
         assert!(complex.validate_structure("/where").is_ok());
         assert!(complex.has_top_level_indexed_access(&indexed));
 
-        // Standalone not/is_null/not_null/exists do not satisfy index access.
         let not_only: ActionPred =
             serde_json::from_value(json!({"not": {"eq": ["week", "w1"]}})).unwrap();
         assert!(!not_only.has_top_level_indexed_access(&indexed));
@@ -1377,12 +1264,10 @@ mod tests {
         assert_eq!(doc.effects[6].kind(), "read");
         assert_eq!(doc.effects[7].kind(), "patch");
 
-        // Round-trip through serde_json.
         let serialized = serde_json::to_value(&doc).unwrap();
         let doc2: ActionDoc = serde_json::from_value(serialized).unwrap();
         assert_eq!(doc, doc2);
 
-        // Input resolution across all effect kinds.
         let mut inputs = BTreeMap::new();
         inputs.insert("week".into(), json!("w-99"));
         inputs.insert("note".into(), json!("approved"));
@@ -1403,8 +1288,6 @@ mod tests {
 
     #[test]
     fn read_decl_fixture_select_record_roundtrip() {
-        // The shared conformance fixture declares a read whose selectSpec carries
-        // the required `record`; the typed IR must preserve it across a round trip.
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../fixtures/actions-tx/read-and-exists.json");
         let raw: JsonValue =
@@ -1420,7 +1303,6 @@ mod tests {
         let back: ReadDecl = serde_json::from_value(serialized).unwrap();
         assert_eq!(decl, back);
 
-        // `{"param": ...}` references in select resolve against supplied params.
         let mut params = BTreeMap::new();
         params.insert("campaign".into(), json!("c-1"));
         let resolved = decl.resolve_params(&params).unwrap();
@@ -1430,7 +1312,6 @@ mod tests {
             json!({"eq": ["campaign", "c-1"]})
         );
 
-        // A declared parameter that is not supplied is rejected instead of
         // silently binding null (CONTRACT-915 admission rules).
         let missing = decl.resolve_params(&BTreeMap::new()).unwrap_err();
         assert_eq!(missing.code, "READ_PARAM_UNSUPPLIED");
@@ -1447,8 +1328,6 @@ mod tests {
 
     #[test]
     fn read_param_references_must_be_declared() {
-        // An undeclared `read` whose where-clause references `{"param": ...}`
-        // cannot supply that name; resolution fails with READ_PARAM_UNDECLARED.
         let decl = ReadDecl {
             name: "undeclaredParamRead".to_string(),
             version: 1,
@@ -1472,8 +1351,6 @@ mod tests {
         let err = decl.resolve_params(&supplied).unwrap_err();
         assert_eq!(err.code, "READ_PARAM_UNDECLARED");
 
-        // An explicitly-null supplied param stays null; null is only rejected
-        // by absence, not by explicitness.
         let mut declared = BTreeMap::new();
         declared.insert("campaign".to_string(), FieldType::Text);
         let decl = ReadDecl {
@@ -1544,7 +1421,6 @@ mod tests {
             serde_json::from_value(serde_json::to_value(&req).unwrap()).unwrap()
         );
 
-        // cursor accepts an integer single-column key.
         let int_cursor: InvokeRequest = serde_json::from_value(json!({
             "key": "K2",
             "issued_at": "2026-01-15T12:00:00Z",
@@ -1558,7 +1434,6 @@ mod tests {
             serde_json::from_value(serde_json::to_value(&int_cursor).unwrap()).unwrap()
         );
 
-        // cursor accepts a composite-key object mapping key fields to scalars.
         let obj_cursor: InvokeRequest = serde_json::from_value(json!({
             "key": "K3",
             "issued_at": "2026-01-15T12:00:00Z",
@@ -1578,7 +1453,6 @@ mod tests {
             serde_json::from_value(serde_json::to_value(&obj_cursor).unwrap()).unwrap()
         );
 
-        // An explicit null cursor means "no cursor" and round-trips as absent.
         let null_cursor: InvokeRequest = serde_json::from_value(json!({
             "key": "K4",
             "issued_at": "2026-01-15T12:00:00Z",
@@ -1592,9 +1466,6 @@ mod tests {
             serde_json::from_value(serde_json::to_value(&null_cursor).unwrap()).unwrap()
         );
 
-        // Shapes excluded by tx-v2.schema.json's cursor oneOf are rejected:
-        // empty string, float, bool, array, empty object, null-valued or
-        // non-id-named members, nested objects/arrays as member values.
         for bad in [
             json!(""),
             json!(4.5),

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Focused native G01 existing-field fill and NOT NULL compiler baseline.
 use std::{fs, path::Path};
 use umf_codegen::value::member;
 use umf_codegen::{CodegenEngine, CodegenResources};
@@ -544,8 +543,6 @@ fn g01_options_03_compiles_and_reverifies_reviewed_existing_field_fill() {
     assert!(phases
         .iter()
         .any(|phase| member(phase, "kind") == Some(&Value::string_utf8("constraint-validation"))));
-    // A newly added check may be installed atomically without a deferred
-    // validation selection. Selecting it opts into ADD NOT VALID + VALIDATE.
     let mut immediate = append_request.clone();
     arr(child_mut(&mut immediate, "options"), "validations").clear();
     let immediate = engine
@@ -605,8 +602,6 @@ fn quoted_gate_bundle(
 ) -> Value {
     let mut source = load("tests/binding/fixtures/table-lifecycle-note.json");
     let module = &mut arr(&mut source, "modules")[0];
-    // The physical column name deliberately reads like rendered SQL clauses;
-    // the tables grammar admits any non-NUL identifier of 1..63 characters.
     arr(module, "elements").push(obj(vec![
         ("id", Value::string_utf8("reviewState")),
         ("kind", Value::string_utf8("field")),

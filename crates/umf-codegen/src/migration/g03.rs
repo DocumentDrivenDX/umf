@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Native G03 default-change plan compilation.
 use super::*;
 
 fn remove(value: &mut Value, key: &str) -> bool {

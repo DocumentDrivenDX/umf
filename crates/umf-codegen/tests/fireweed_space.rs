@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A Fireweed-shaped space schema: core `json` and `set` Fields, a
-//! `umf.tables` table with GIN and partial claim indexes, and a host-owned
 //! extension registered beside `umf.tables` (CONTRACT-081, CONTRACT-084).
-//! This is the Rust path a host such as Fireweed calls from the published
-//! `umf-codegen` crate.
 use std::{fs, path::Path};
 
 use umf_codegen::value::{array_items, member, string_member};
@@ -38,7 +34,6 @@ fn s(text: &str) -> Value {
     Value::string_utf8(text)
 }
 
-/// Host semantics for the stand-in `fireweed.space` vocabulary.
 struct FireweedHost {
     calls: usize,
 }
@@ -212,7 +207,6 @@ fn host_extensions_must_be_declared_independent_before_ddl() {
         .compile_table_deployment_with_host(&request(&text, false), &mut host, &mut Context::ordinary())
         .unwrap();
     assert_eq!(member(&result, "status"), Some(&s("blocked")));
-    // Without host capabilities the extension stays unchecked and blocks.
     let result = engine
         .compile_table_deployment(&request(&text, true), &mut Context::ordinary())
         .unwrap();
@@ -243,37 +237,31 @@ fn invalid_json_set_and_index_declarations_are_reported() {
         .to_utf8()
         .unwrap();
     let cases: [(&str, &str, &str); 6] = [
-        // A set item without exact equality.
         (
             r#"{"id":"await_key","kind":"field","scalarType":"string""#,
             r#"{"id":"await_key","kind":"field","scalarType":"float""#,
             "SET_ITEM_EQUALITY",
         ),
-        // A GIN index cannot be unique.
         (
             r#""method":"gin","fields":[{"module":"space","element":"await_keys"}],"unique":false"#,
             r#""method":"gin","fields":[{"module":"space","element":"await_keys"}],"unique":true"#,
             "TABLES_INDEX_METHOD",
         ),
-        // GIN keys need array or jsonb columns.
         (
             r#""method":"gin","fields":[{"module":"space","element":"await_keys"}]"#,
             r#""method":"gin","fields":[{"module":"space","element":"owner"}]"#,
             "TABLES_INDEX_METHOD",
         ),
-        // One direction per key field.
         (
             r#""directions":["asc","desc","asc"]"#,
             r#""directions":["asc","desc"]"#,
             "TABLES_INDEX_DIRECTIONS",
         ),
-        // jsonb maps only the json family.
         (
             r#""name":"body","nativeType":{"kind":"jsonb"}"#,
             r#""name":"body","nativeType":{"kind":"text"}"#,
             "TABLES_NATIVE_TYPE",
         ),
-        // The text[] element must match the string item Field.
         (
             r#""element":{"kind":"text"}"#,
             r#""element":{"kind":"int8"}"#,
@@ -401,13 +389,9 @@ fn array_ddl_enforces_scalar_item_domains() {
                 r#""fireweed_space"."queue_items""#,
                 &format!("pg_temp.{scalar}_items"),
             )
-            // All three variants share a logical table ID. Give their primary
-            // key indexes distinct names in the temporary schema.
             .replace(&key_name, &format!("{scalar}_test_pk")),
         );
     }
-    // Opt in with UMF_TEST_POSTGRES_18=1 and standard libpq connection
-    // variables. Only temporary tables are created on that connection.
     if std::env::var_os("UMF_TEST_POSTGRES_18").is_some() {
         use std::io::Write;
         use std::process::{Command, Stdio};
@@ -510,7 +494,6 @@ fn replace_once(text: &str, from: &str, to: &str) -> String {
     text.replacen(from, to, 1)
 }
 
-/// A float Field stored as float8, and a table fill factor, as Fireweed's
 /// queue tables use (CONTRACT-081).
 fn float_and_fillfactor_space() -> String {
     let text = compact_space();
@@ -555,10 +538,8 @@ fn float8_columns_and_fill_factor_compile_and_verify() {
         *bundle
     );
 
-    // Out-of-range fill factors are invalid declarations.
     let low = text.replace(r#""fillfactor":80"#, r#""fillfactor":5"#);
     assert!(inspect_codes(&engine, &low).contains(&"EXTENSION_STRUCTURE".to_string()));
-    // Float defaults stay refused: no float literal codec is qualified.
     let float_default = text.replace(
         r#""nativeType":{"kind":"float8"}"#,
         r#""nativeType":{"kind":"float8"},"default":{"kind":"literal","value":{"floatToken":"1.5"}}"#,

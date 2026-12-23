@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Selected search declaration admission; native proof remains catalog-owned.
 use super::{arr, at, get_str, has_keys, obj, s};
 use crate::value::{array_items, member};
 use std::collections::BTreeSet;

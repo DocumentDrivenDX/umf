@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Declarative action inspection used by portable generators.
 
 pub mod authoring;
 pub mod evaluation;
@@ -17,8 +16,6 @@ use umf_core::{Context, Diagnostic, EngineError, Registry, Severity, Utf16, Vali
 use crate::value::{admit_json, read_source_value, string_member};
 use crate::{generation::value, resources::CodegenResources};
 
-/// One selected, schema-admitted declaration. Source member and array order
-/// are retained because they determine generated parameter order and identity.
 #[derive(Clone, Debug)]
 pub(crate) struct ActionDeclaration {
     pub module: Utf16,
@@ -187,9 +184,6 @@ fn find_element<'a>(
     None
 }
 
-/// Reserved `future` slots or non-empty extension payloads carry meaning this
-/// profile cannot interpret; strict consumers must refuse them instead of
-/// silently treating the dependency as checked.
 pub(super) fn uninterpreted_meaning(value: &Value) -> bool {
     value::get(value, "future").is_some()
         || value
@@ -1211,9 +1205,6 @@ fn check_scalar_dependencies(
     walk(expression, action, document, references, path, ctx)
 }
 
-/// Validate the exact rules/1 scalar subset used by `analyzeAction`. Errors
-/// from the rule compiler are represented as ordinary ACTION_STRUCTURE
-/// diagnostics, while Context control failures remain terminal.
 #[cfg(test)]
 fn inspect_rules(
     action: &Value,
@@ -1722,9 +1713,6 @@ fn as_text(
     Ok(text.clone())
 }
 
-/// Admit the `umf.actions` package shape, enforce local identity uniqueness,
-/// and resolve every typed parameter/output/frame reference to a current core
-/// element. The declaration itself remains an ordered copied `Value`.
 pub(crate) fn inspect_document(
     document: &Value,
     resources: &CodegenResources,
@@ -1881,8 +1869,6 @@ pub(crate) fn inspect_document_with_registry(
                 "Expected an actions array",
             )
         })?;
-        // Predecessor admit() rejects the entire package before any semantic
-        // analysis or selected declaration obligation can be observed.
         let schema_errors = _resources.actions_compiled().validate(payload, ctx)?;
         if !schema_errors.is_empty() {
             let code = if schema_errors
@@ -2424,8 +2410,6 @@ mod tests {
     }
 }
 
-// The traversal follows analyzeAction in source order. All identities and paths
-// remain UTF-16; conversion to UTF-8 is only used for fixed-language expressions.
 fn action_child(base: &Utf16, child: &Utf16) -> Utf16 {
     let mut units = Vec::with_capacity(base.len() + child.len() + 1);
     units.extend_from_slice(base.units());
@@ -2601,9 +2585,6 @@ impl<'a, 'b, 'c> OrderedActionAnalysis<'a, 'b, 'c> {
         path: &Utf16,
         kind: Option<&'static str>,
     ) -> Result<Option<&'a Value>, EngineError> {
-        // Model-reference depth is independent of JSON depth. A heap task stack
-        // preserves source DFS order without recursive native/WASM calls or a
-        // recursive owned tree. Tasks borrow admitted, flat model declarations.
         enum Task<'t> {
             Enter(&'t Value, Utf16, Option<&'static str>, bool),
             Key(&'t Value, Utf16),
@@ -2696,8 +2677,6 @@ impl<'a, 'b, 'c> OrderedActionAnalysis<'a, 'b, 'c> {
                         self.obligation(ep.clone(), "unknown", true)?;
                         self.add("ACTION_UNCHECKED",ep,"Referenced native meaning requires a separately interpreted action profile",true)?;
                     }
-                    // Reverse scheduling yields members, keys, references,
-                    // itemType, then facets (which are post-child in the source).
                     self.ctx.charge_work(
                         at.len()
                             + aa(element, "members").len()
@@ -3101,8 +3080,6 @@ impl<'a, 'b, 'c> OrderedActionAnalysis<'a, 'b, 'c> {
         phase: &str,
         frame: Option<&Value>,
     ) -> Result<Option<(&'static str, Utf16)>, EngineError> {
-        // Consumers compile every declared reference exactly, including later
-        // slots. Unknown qualifiers must never be silently discarded here.
         let mut unknowns = Vec::new();
         self.reference_positions(
             &mut |_, r, allowed| {
@@ -3391,8 +3368,6 @@ impl<'a, 'b, 'c> OrderedActionAnalysis<'a, 'b, 'c> {
             },
             path,
         )?;
-        // Object member order is significant for the original JSON.stringify
-        // deleted-binding identity; Value retains that order.
         if self.deleted.iter().any(|b| b == binding) {
             self.add(
                 "ACTION_EFFECT",
@@ -4226,9 +4201,6 @@ fn action_literal_errors(
         ctx,
     )
 }
-/// Standalone declaration admission used by the unified client. The package
-/// payload is deliberately not inspected here: inventory/profile/native gates
-/// belong to the caller, in predecessor order, before semantic analysis.
 pub(crate) fn admit_unified_action(
     resources: &CodegenResources,
     raw: &Value,
@@ -4236,8 +4208,6 @@ pub(crate) fn admit_unified_action(
 ) -> Result<Value, EngineError> {
     let mut action = admit_json(raw, ctx)?;
     order_unified_action_keys(&mut action, ctx)?;
-    // The declaration passed the caller's original JSON admission above.
-    // Fixed-schema $ref/oneOf scaffolding must not consume its data-depth budget.
     let schema_depth = ctx.limits().max_depth.saturating_mul(4).saturating_add(32);
     let errors = ctx.with_schema_depth_allowance(schema_depth, |ctx| {
         resources
@@ -4282,8 +4252,6 @@ pub(crate) fn admit_unified_action(
     Ok(action)
 }
 
-/// Semantic analysis runs only after the caller's selected-profile and native
-/// dependency checks. The live context owns every validation and graph counter.
 pub(crate) fn analyze_unified_action(
     resources: &CodegenResources,
     document: &Value,
@@ -4308,8 +4276,6 @@ pub(crate) fn analyze_unified_action(
     )
 }
 
-// copyJson observes JavaScript enumerable own-key order. Apply that local
-// interpretation only to the admitted declaration, never the shared wire.
 fn order_unified_action_keys(value: &mut Value, ctx: &mut Context<'_>) -> Result<(), EngineError> {
     match value {
         Value::Array(items) => {
@@ -4361,10 +4327,6 @@ fn unified_action_schema_errors(
     errors: Vec<umf_core::schema::StructuralError>,
     ctx: &mut Context<'_>,
 ) -> Result<Utf16, EngineError> {
-    // Ajv emits referenced schemas with further references as separately
-    // compiled functions rooted at '#'. Reference-free definitions are inlined
-    // and retain their local $defs path. Preserve that presentation without
-    // changing the portable validator's own schema-path contract.
     let mut roots = Vec::new();
     for (name, definition) in
         crate::value::js_object_members(av(resources.actions_schema(), "$defs"), ctx)?
@@ -4827,10 +4789,6 @@ mod action_closure_tests {
     }
     #[test]
     fn action_model_graph_uses_iterative_preorder_with_post_child_facets() {
-        // Input JSON remains shallow while reference depth grows. No recursive
-        // model() call is involved: the task vector owns only borrowed nodes and
-        // short paths, so its Drop is also iterative. The graph's ordinary input
-        // value budget, not the native call stack, bounds outstanding tasks.
         let count = 2048usize;
         let mut elements = Vec::new();
         for i in 0..count {
@@ -5138,18 +5096,12 @@ fn inspect_selectors(
     )
 }
 
-/// The predecessor first checks JSON grammar, then YAML duplicate keys, then
-/// converts values in preorder with numeric/depth limits. This lexical state
-/// stack performs only the syntax/diagnostic phases; the shared parser still
-/// constructs the sole executable AST, under the original caller limits.
 fn read_action_expression(text: &Utf16, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     struct Frame {
         object: bool,
         state: u8,
         keys: BTreeSet<Utf16>,
     }
-    // object states:0 key-or-end,1 colon,2 value,3 comma-or-end,7 key-required
-    // array states:4 value-or-end,5 comma-or-end,6 value-required
     fn syntax() -> EngineError {
         fail("SYNTAX", "", "Invalid JSON syntax")
     }

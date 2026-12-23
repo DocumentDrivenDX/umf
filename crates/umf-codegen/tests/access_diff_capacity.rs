@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Access package archives have aggregate bounds independent of document parsing.
 use std::{fs, path::Path};
 use umf_codegen::{CodegenEngine, CodegenResources};
 use umf_core::serialization::{read_json_value, Format};
@@ -123,8 +122,6 @@ fn aggregate_archive_is_not_a_single_source_document() {
         .and_then(|f| umf_codegen::value::string_member(f, "text"))
         .unwrap();
     assert!(archive.len() > 4_000_000);
-    // This is the predecessor's mistaken single-source parse, isolated as a
-    // control. The package operation must use its separate aggregate budget.
     let predecessor =
         read_json_value(archive.units(), Format::Json, &mut Context::ordinary()).unwrap_err();
     assert_eq!(predecessor.code, "LIMIT");

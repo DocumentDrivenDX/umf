@@ -1,30 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Install-schema objects of the proposed `umf.signed-identity/0.1` profile (CONTRACT-087).
-//!
-//! The statements are the same, byte for byte, as `umf_access.lifecycle.identity_functions`
-//! renders them; a native test compares the two. Each choice that waits for the owner's answer
-//! (SD-034 section 12) is one constant here and one in the Python signer.
 
-/// The configuration value that selects the profile.
 pub(super) const PROFILE: &str = "umf.signed-identity/0.1";
 
-/// The PostgreSQL setting that carries the signed value.
 const SETTING: &str = "umf.identity";
 
-/// SD-034 question 1 (answered by the owner: only its own transaction): the facts a value
-/// is bound to. The verifier renders one check per member; empty renders none.
 const TRANSACTION_MEMBERS: &[&str] = &["pid", "started", "vxid"];
 
-/// SD-034 question 7 (answered by the owner: 60 seconds by default, never above 300, which an
-/// operator cannot raise): the longest lifetime the verifier accepts, in seconds.
 const MAX_LIFETIME_SECONDS: u32 = 300;
 
 const MAX_VALUE_BYTES: u32 = 65536;
 
 const KEYS: &str = "umf_identity_keys";
 
-/// Members of the signed body, in the signer's order. SD-034 question 6 (answered by the owner:
-/// the host signs the in-app roles): `roles` carries them, and the database maps no group to a role.
 const MEMBERS: &[&str] = &[
     "kind", "subject", "roles", "groups", "schema", "pid", "started", "vxid", "expires",
 ];
@@ -32,14 +20,10 @@ const MEMBERS: &[&str] = &[
 const COMMON: &str =
     "STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp";
 
-/// The function a person's rules call first, and the one batch rules call first.
-/// SD-034 question 2 (answered by the owner: no access, never an error): they answer false
-/// for a missing or bad value, so a rule shows nothing; only the session function raises.
 pub(super) const PERSON_VERIFIED: &str = "umf_identity_person_verified";
 pub(super) const PERSON_SUBJECT: &str = "umf_identity_person";
 pub(super) const BATCH_VERIFIED: &str = "umf_identity_batch_verified";
 
-/// SD-034 question 3 (answered by the owner: the built-in hash): HMAC-SHA-256 from the built-in `sha256` over the stored padded keys.
 const SIGNATURE_SQL: &str = "pg_catalog.encode(pg_catalog.sha256(k.outer_pad OPERATOR(pg_catalog.||) pg_catalog.sha256(
   k.inner_pad OPERATOR(pg_catalog.||) pg_catalog.convert_to(
    'umf.signed-identity/0.1' OPERATOR(pg_catalog.||) pg_catalog.chr(10) OPERATOR(pg_catalog.||) key_id
@@ -68,14 +52,10 @@ fn literal(text: &str) -> String {
     format!("'{}'", text.replace('\'', "''"))
 }
 
-/// Whether `schema` can hold the functions: their bodies are quoted with `$umf$`.
 pub(super) fn usable_schema(schema: &str) -> bool {
     !schema.contains("$umf$")
 }
 
-/// The key table and the verifying functions, run as the owner role before any table.
-/// The login each kind of value must be used on: the batch login for batch values when the
-/// installation names one, otherwise the host's login.
 fn login_check(host_login: &str, batch_login: Option<&str>) -> String {
     match batch_login {
         Some(batch) => format!(
@@ -283,8 +263,6 @@ $umf$"
     out
 }
 
-/// `(SELECT "schema".function())`: an uncorrelated scalar subquery, so PostgreSQL verifies once
-/// per rule and query rather than once per row.
 pub(super) fn call(schema: &str, function: &str) -> String {
     format!("(SELECT {}.{function}())", quote(schema))
 }

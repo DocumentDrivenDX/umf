@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Controls must remain live after public admission and inside migration work.
 use std::{fs, path::Path};
 use umf_codegen::{CodegenEngine, CodegenResources};
 use umf_core::serialization::{read_json_value, Format};
@@ -63,8 +62,6 @@ fn reviewer_generated_row_policy_refusal_drops_without_stack_overflow() {
             obj(vec![("groups", obj(vec![("g", Value::string_utf8("g"))]))]),
         ),
     ]);
-    // Stop while the source is still shallow but the generated any/rules tree
-    // has grown to hundreds of levels; ordinary test threads have a 2MiB stack.
     let mut stop = |amount: usize| {
         if amount > 32000 {
             Err(EngineError::new(

@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bounded row-scope authoring normalization.
-//!
-//! The host supplies every binding used to interpret the compact authoring
-//! form. Unknown source members are retained in `source` and diagnosed.
 
 use crate::{
     resources::CodegenEngine,
@@ -108,9 +104,6 @@ struct JsonProperty {
     value: Value,
     non_json: Option<NonJsonProperty>,
 }
-/// JSON objects still have the predecessor's ordinary JavaScript property
-/// lookup behavior. Native prototype functions remain inert: only their
-/// truthiness is carried, and a reached policy copy refuses them as NON_JSON.
 fn js_property(
     value: &Value,
     key: &Utf16,
@@ -210,9 +203,6 @@ fn js_property(
     Ok(None)
 }
 
-/// Compare two JSON pointers in the admitted object's actual value traversal
-/// order. Native inherited values have no core Value node; a later structural
-/// refusal must not replace the earlier NON_JSON refusal at that location.
 fn pointer_precedes(
     value: &Value,
     left: &Utf16,
@@ -338,9 +328,6 @@ fn charge_tree(value: &Value, ctx: &mut Context<'_>) -> Result<(), EngineError> 
         _ => ctx.charge_work(1, Utf16::default()),
     }
 }
-/// JSON text cannot use fewer UTF-8 bytes than its serialized UTF-16 units.
-/// Detect the deployment source ceiling before allocating an oversized string;
-/// the deployment compiler still performs its exact UTF-8 check below it.
 fn serialized_text_exceeds(
     value: &Value,
     limit: usize,
@@ -440,8 +427,6 @@ fn rule_with(kind: &str, key: &str, value: Value) -> Value {
 }
 
 impl CodegenEngine<'_> {
-    /// Run all native row-scope source mapping and existing lifecycle/Registry
-    /// admission before the host policy callback is invoked.
     pub fn prepare_row_scope(
         &self,
         request: &Value,
@@ -450,9 +435,6 @@ impl CodegenEngine<'_> {
         self.normalize_row_scope_inner(request, true, ctx)
     }
 
-    /// Finish a prepared result with bounded diagnostics from the caller's
-    /// `admitPolicy(policy)` callback. The callback can add diagnostics but
-    /// cannot replace the source, policy, provenance map, or native verdict.
     pub fn complete_row_scope(
         &self,
         request: &Value,
@@ -460,9 +442,6 @@ impl CodegenEngine<'_> {
         host_diagnostics: &Value,
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
-        // The prepared value crosses a host callback boundary. Recompute it
-        // from the original request before accepting callback diagnostics so
-        // the host cannot replace the candidate policy or provenance map.
         let expected = self.normalize_row_scope_inner(request, true, ctx)?;
         if &expected != prepared {
             return Err(EngineError::new(
@@ -552,9 +531,6 @@ impl CodegenEngine<'_> {
         Ok(result)
     }
 
-    /// Normalize `{input, context}` row-scope authoring into native policy
-    /// vocabulary. Context bindings are trusted host data; source text never
-    /// supplies a field or role reference by itself.
     pub fn normalize_row_scope(
         &self,
         request: &Value,
@@ -962,14 +938,6 @@ impl CodegenEngine<'_> {
                 "/policy/person/select".into(),
             );
         }
-        // Group aliases are host-authorized role names, and can only decorate
-        // commands already enabled by the person command subset.
-        // Each `any` wrapper adds an object and a rules-array level. Keeping
-        // 64 wrappers already exceeds ordinary depth128 admission once the
-        // policy's person/command ancestors are included. Omitted outer
-        // wrappers have the identical rules/0 prefix up to that first limit;
-        // no omitted role can be inspected or published. Provenance still
-        // follows every source occurrence below.
         const MAX_MATERIALIZED_GROUP_WRAPPERS: usize = 64;
         let mut materialized_groups = [0usize; 4];
         if let Some(groups) = member(block, "groups") {
@@ -1095,8 +1063,6 @@ impl CodegenEngine<'_> {
             ("person", Value::Object(person)),
             ("batch", Value::Object(batch)),
         ]);
-        // Provenance paths are found by walking the rule tree, preserving all
-        // occurrences when a rule is shared by more than one command.
         for from in origins {
             ctx.charge_work(128, Utf16::default())?;
             for (command, paths) in &occurrence_paths {
@@ -1258,9 +1224,6 @@ impl CodegenEngine<'_> {
         }
         if let Some((policy_path, info)) = non_json {
             let invalid_path = Utf16::from(format!("/modules/{mi}/extensions/umf.tables/tables/{found_table_index}/policy{policy_path}{}", info.suffix));
-            // Copy precedes structural checks in the predecessor. Preserve
-            // first-refusal order when a generated limit and native property
-            // both occur, using actual member/array order rather than sorting.
             let admitted = admit_json(&doc, ctx);
             let admitted = match admitted {
                 Err(mut error) if !error.is_control_failure() && error.code == "LIMIT" => {
@@ -1313,7 +1276,6 @@ impl CodegenEngine<'_> {
             }
             return Ok(result);
         }
-        // Deployment is compiled from the exact substituted lifecycle document.
         if serialized_text_exceeds(&doc, 4_000_000, ctx)? {
             return Ok(vec![diagnostic(
                 "TABLE_DEPLOYMENT_INPUT",

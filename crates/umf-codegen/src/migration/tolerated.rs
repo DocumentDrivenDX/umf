@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Operator change of an installation's `toleratedFunctions`, `toleratedGrantees` and
 //! `toleratedExtensions` lists (CONTRACT-081, options 0.8).
-//!
-//! The plan has no DDL, seeds or other effects. It is admitted only when the two verified
-//! bundles are equal apart from those lists, and the options name that exact difference.
 use super::*;
 
 pub(super) const OPTIONS: &str = "umf.table-migration-options/0.8";
@@ -14,7 +10,6 @@ const LISTS: [&str; 3] = [
     "toleratedExtensions",
 ];
 
-/// The bundle without the lists and the two digests that cover them.
 fn without_lists(bundle: &Value) -> Value {
     let mut rest = without(bundle, &["configurationDigest", "bundleDigest"]);
     if let Some(configuration) = member_mut(&mut rest, "configuration") {
@@ -25,7 +20,6 @@ fn without_lists(bundle: &Value) -> Value {
     rest
 }
 
-/// Names in `list` that `other` lacks, in order. Verified lists are strictly ascending.
 fn difference(list: &[Value], other: &[Value]) -> Value {
     array(
         list.iter()
@@ -48,7 +42,6 @@ pub(super) fn compile(
             "A tolerated-list change requires an installed predecessor",
         );
     };
-    // Four walks of each bundle: copy, strip, compare and emit.
     for _ in 0..4 {
         charge_tree(previous, ctx)?;
         charge_tree(next, ctx)?;
