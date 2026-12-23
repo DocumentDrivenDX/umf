@@ -5,7 +5,6 @@ import {UmfError} from '../../src/model/types';
 import {knownActionRelationship} from '../../src/extensions/actions/known-model';
 type RecordRef={module:string;element:string};
 const same=(reference:unknown,record:RecordRef):boolean=>!!reference&&typeof reference==='object'&&(reference as RecordRef).module===record.module&&(reference as RecordRef).element===record.element;
-/** Native invariant dependencies include incident declarations absent from action frames. */
 export function referenceCreationRelationships(source:Document,record:RecordRef):{reference:{module:string;relationship:string};relation:CoreRelationship}[]{
  const found:ReturnType<typeof referenceCreationRelationships>=[];
  for(const module of source.modules)for(const candidate of (module.relationships??[]) as CoreRelationship[]){if(![...candidate.source,...candidate.target,candidate.associationRecord].some(reference=>same(reference,record)))continue;
@@ -15,7 +14,6 @@ export function referenceCreationRelationships(source:Document,record:RecordRef)
  }
  return found;
 }
-/** CREATE currently installs no links; zero degree must satisfy every authored incident lower bound. */
 export function verifyReferenceCreationMinima(source:Document,records:RecordRef[]):void{
  for(const record of records)for(const {relation} of referenceCreationRelationships(source,record)){
   if(relation.source.some(reference=>same(reference,record))&&relation.targetMultiplicity.min>0||relation.target.some(reference=>same(reference,record))&&relation.sourceMultiplicity.min>0)throw new UmfError('CONSTRAINT','New resource violates required relationship multiplicity');
