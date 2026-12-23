@@ -102,22 +102,22 @@ migration"), and DB-001 left that conflict open.
      and attach the log. Promotion and selectability are gated on those runs, not on
      design approval.
    - *Native failures.* One classifier in the core turns what the host reports
-     (SQLSTATE, constraint name, the compiled refusal table) into one of three
+     (SQLSTATE, constraint name, the compiled refusal table) into one of these
      names, with a code, a message and a `retryable` flag. This table is the one
-     definition; designs link to it and use no other names.
+     definition, and designs link to it.
 
      | Name | SQLSTATE | Retryable | Meaning |
      | --- | --- | --- | --- |
-     | `CONFLICT` | 23505 (unique violation) | No | A business rejection, recorded with its receipt |
-     | `RETRY` | 40001 (serialization failure), 40P01 (deadlock) | Yes | The host rolls back and retries; no receipt |
-     | `NATIVE_FAILURE` | Any other | No | An unclassified native failure, not retried |
+     | `CONFLICT` | 23505 (unique violation), 23503 (foreign-key violation) | No | The write conflicts with existing rows |
+     | `DENIED` | 42501 (row-rule denial) | No | A row rule refused the principal |
+     | `PRECONDITION_FAILED` | 23514 (check violation with a refusal code) | No | A declared precondition failed; the code and message come from the refusal table |
+     | `RETRY` | 40001 (serialization failure), 40P01 (deadlock) | Yes | Not committed, and safe for the host to retry under the same key; the choice is the host's |
+     | `NATIVE_FAILURE` | Any other, including a check violation without a refusal code | No | An unclassified native failure |
 
      Every outcome that reports a native failure carries the classifier's output.
-   - *Reference store.* One in-memory reference store, data in and data out, for
-     tests only, at its smallest: rows by record and key, writes by exact key, rows
-     returned in key order. It evaluates no predicates, row rules, `tx/2` effects or
-     read sets; fixtures carry their expected rows. It ships in no release artifact.
-     About one week.
+   - *Reference store.* No fixture needs an in-memory store: fixtures carry their
+     expected rows. If one is needed later, there is one, data in and data out,
+     test-only.
 5. **The `umf.app` interpreter is UMF, as its own pure Rust crate outside
    `umf-core`.** It follows rules 1 to 4. It computes and lowers: it reads the data
    the host gives it and returns values, lowered declarations and planned writes as
@@ -150,8 +150,6 @@ migration"), and DB-001 left that conflict open.
   language without binding code.
 - **Over a runner, classifier or store per design or language:** each copy is a
   comparison or a decision that must agree with the others forever.
-- **Over a reference store that evaluates rules:** it would be a second
-  implementation of what PostgreSQL and Weft do.
 - **Over the interpreter in `umf-core`:** keeping it in its own crate keeps the core
   an interchange library while still giving the app vocabulary one implementation.
 
@@ -162,7 +160,7 @@ migration"), and DB-001 left that conflict open.
 - SD-911 and SD-037 have no machines, executors or leases; their decisions are
   functions and their statements come from Weft. SD-038 builds the interpreter
   crate. Each design links here for the rule, the binding forms, the C ABI, the
-  fixtures, the classifier and the reference store.
+  fixtures and the classifier.
 - Before any fixture runs, the one dispatch must reach the wheel and the
   WebAssembly package, and the comparison function and each generic loop must
   exist. About two weeks, sized nowhere else; the Go C ABI comes with the Go
@@ -181,6 +179,6 @@ migration"), and DB-001 left that conflict open.
 | --- | --- | --- |
 | 1 | When and where does `umf_access` execution code move: into the host, or into one host-side table-engine repository (DB-001 option C)? | Option C, after the read-only screen ships |
 | 2 | Is the order of work above the slice order? | Yes |
-| 3 | Does the browser preview of an app need a store in WebAssembly? | No. The reference store stays test-only; preview runs against the host's local PostgreSQL |
+| 3 | Does the browser preview of an app need an in-memory store in WebAssembly? | No. Preview runs against the host's local PostgreSQL |
 | 4 | Does UMF's own CI also run the database harness on PostgreSQL 18, beside the host's runs? | Yes, so a UMF change cannot break a gate unseen |
 | 5 | Is a load-time target a gate for retiring the addon? | No. Record the measured time, then retire |
