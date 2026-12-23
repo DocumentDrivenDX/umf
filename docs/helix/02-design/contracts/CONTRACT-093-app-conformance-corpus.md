@@ -37,7 +37,7 @@ from an implementation's output.
 | `fixtures/app/bind/<topic>.json` | A document, an action, an identity, parameters, fresh keys, a clock; the expected invocation inputs or refusal | `app.bind` |
 | `fixtures/app/interpret/<topic>.json` | A `tx/2` outcome or a classified native failure; the expected app outcome | `app.interpret` |
 | `fixtures/app/derive/<topic>.json` | A document, an identity, a read-set response, a clock; the expected rows with derived values | `app.derive` |
-| `fixtures/app/apps/<app>.umf.json` | Whole app documents, whose checks become scenarios through `app.checks` on the shared in-memory reference store | `app.checks`, `app.samples` |
+| `fixtures/app/apps/<app>.umf.json` | Whole app documents, whose checks become database cases through `app.checks` | `app.checks`, `app.samples` |
 
 Every case names the contract section it tests. A case that depends on a change in
 CONTRACT-091 (C-1 to C-14) or CONTRACT-092 (D-1 to D-11) names it and carries
@@ -54,7 +54,7 @@ The first cases come from what the studio already tests and ships:
 | The written-values test: 14 assertions on `number`, `duration-hours`, `parse-date`, `split` and `trim` | `expr/written-values.json` |
 | The try-expression tests: unknown operator, arity, `related` with derived values | `expr/validation.json`, `derive/related.json` |
 | The engine test: read with access and derived values; actions with preconditions | `lower/access.json`, `lower/actions.json`, `interpret/outcomes.json` |
-| The example timesheets app: 85 derived values, 25 access rules, 27 recipe actions, 7 checks with 54 steps | `apps/timesheets.umf.json`, with the sample people's names replaced by role labels and rewritten for `umf.app.expr/2` by the studio's migration; its 7 checks are scenarios |
+| The example timesheets app: 85 derived values, 25 access rules, 27 recipe actions, 7 checks with 54 steps | `apps/timesheets.umf.json`, with the sample people's names replaced by role labels and rewritten for `umf.app.expr/2` by the studio's migration; its 7 checks are database cases |
 
 Some of the named cases they hold:
 
@@ -66,16 +66,16 @@ Some of the named cases they hold:
 | `expr/dates.json` | `add-days-invalid` (`EXPR_TYPE`, C-13), `short-date-other-year`, `parse-date-impossible`, `parse-date-words` (null, C-12), `now-without-clock` (`EXPR_SCOPE`, C-11) |
 | `expr/scope.json` | `var-unknown-root` (`EXPR_INVALID`, C-2), `var-default-null`, `outer-one-level` |
 | `lower/access.json` | `no-rules-allow-person`, `role-only`, `owner-from-user-key`, `existential-to-via`, `derived-inlined`, `when-with-coalesce-not-lowered` |
-| `lower/actions.json` | `create-to-insert`, `set-entity-expect-one`, `link-to-set-fk`, `precondition-to-assert`, `unique-precondition-to-constraint`, `optional-omitted` (D-8), `steps-not-lowered` (D-11) |
+| `lower/actions.json` | `create-to-insert`, `set-entity-expect-one`, `link-to-set-fk`, `precondition-to-assert`, `unique-precondition-to-constraint`, `optional-omitted` (D-8), `first-admin-bootstrap`, `steps-not-lowered` (D-11) |
 | `bind/params.json` | `forbidden-role`, `required-empty`, `integer-not-whole`, `timestamp-rfc3339` (D-7), `create-key-from-host` |
-| `interpret/outcomes.json` | `assert-code`, `entity-not-visible-not-found`, `unique-refusal-code`, `native-failure-name` (D-6) |
+| `interpret/outcomes.json` | `assert-code`, `entity-not-visible-not-found`, `unique-refusal-code`, `unique-conflict` (D-6), `retry-not-an-outcome`, `native-failure` |
 | `derive/order.json` | `dependency-order`, `chain-depth-4` (D-4), `cycle-refused`, `hidden-rows-not-summed` (D-2), `error-null`, `rows-key-order` (C-14) |
 
 ## Runs
 
 | Run | Gate |
 | --- | --- |
-| The shared runner over every file, through the Python interface and the TypeScript interface (WebAssembly in Bun and in Chromium) | CI, on every pull request |
+| The shared runner over every file except the database cases, through the Python interface and the TypeScript interface (WebAssembly in Bun and in Chromium) | CI, on every pull request |
 | The same through the Go interface, once it exists | CI, once the interface exists |
 | The studio's JavaScript over the expression, derive and app files, reporting `reference` values and the change report | The studio's CI, informative, until the JavaScript is deleted |
 
@@ -83,18 +83,23 @@ A difference between the studio's JavaScript and an expected value is either one
 the listed changes or a gap in the contracts. A gap becomes a new case and a contract
 amendment. It is never settled by taking the JavaScript's answer.
 
-## The native gate
+## The database harness and the native gate
 
-The lowering is exact only if the database agrees. Before the owner accepts this
-design, the host runs the example app's seven checks on its own database, in its own
-harness, through the lowered row rules and `tx/2` actions, as two different signed
-people:
+The lowering is exact only if the database agrees. UMF's repository holds one
+test-only database harness. It creates an empty database, applies the lowered schema
+and row rules, loads the samples under the batch audience, and runs each case of
+`app.checks` through the lowered `tx/2` actions as the signed people the case names.
+Each step is compared with its declared outcome, by the shared comparison. There is no
+second implementation to compare with.
 
-1. on PostgreSQL 18;
-2. on Lakebase.
+| Run | Who runs it | Where |
+| --- | --- | --- |
+| The example app's seven checks, as two different signed people | CI | PostgreSQL 18, on every pull request that touches `umf-app` or `fixtures/app` |
+| The same cases | The host's workers, with the harness | PostgreSQL 18 and Lakebase; the host attaches the run's log to the promotion pull request, because CI cannot reach Lakebase |
 
-Every outcome, and the visible rows after every step, must equal the in-memory
-scenario. Neither run has been done.
+The gate controls promotion, not design approval: CONTRACT-091 to CONTRACT-093 become
+normative, and `umf.app` 0.2.0 becomes selectable by a host, only after both runs pass.
+Neither run has been done.
 
 ## Versioning
 

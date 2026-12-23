@@ -76,8 +76,8 @@ Not available in this version. `app.lower` reports each of these with
 | `app.bind` | A document, an action id, the identity, the parameters, fresh keys, the clock | The `tx/2` invocation inputs, or a refusal decided without data (`FORBIDDEN`, `REQUIRED`, `INVALID`) |
 | `app.interpret` | A document, an action id, and the `tx/2` outcome or the core's classified native failure | The app outcome `{ok:true, created?, changed}` or `{ok:false, code, field?}` |
 | `app.derive` | A document, the identity, a read-set response, the clock | The response's rows with their derived values |
-| `app.samples` | A document | Seed rows for the shared in-memory reference store |
-| `app.checks` | A document | The document's checks as fixtures in the shared fixture format |
+| `app.samples` | A document | Seed rows, as data, for the database cases of `app.checks` |
+| `app.checks` | A document | The document's checks as database cases in the shared fixture format, each with its declared outcomes |
 
 The host owns everything between these calls: reading, the transaction, running Weft's
 statements in order, minting keys and passing them in, the clock, signing the identity,
@@ -107,14 +107,14 @@ fields, if it has them. Nothing else is merged into `user` **[change D-5]**.
 | Derived value | `user`, `app`, `row` | The rows of the read-set response | The value is null |
 | Access `when` | `user`, `row` | Lowered only; never evaluated by the interpreter | The rule is not lowered |
 | Precondition | `user`, `params` | Lowered only, as the person | The rule is not lowered |
-| Check `assert` and `bind` | `user`, `app` | The person's visible rows in the in-memory store | The check step fails |
+| Check `assert` and `bind` | `user`, `app` | The rows that person reads from the case's database | The check step fails |
 | `app.evaluate` | As the caller gives | As the caller gives | Returned |
 
 ## Access
 
-Visibility is decided only by row rules, on the host and in the preview alike: the
-shared in-memory reference store enforces the same lowered row rules that PostgreSQL
-does. The interpreter never filters rows for visibility.
+Visibility is decided only by row rules, which the database enforces. The interpreter
+never filters rows for visibility, and nothing in this contract needs an in-memory
+store: checks and previews read from a PostgreSQL database through the lowered rules.
 
 For each record, `app.lower` emits the select rule:
 
@@ -180,8 +180,23 @@ enforces it, and the precondition is removed from the action. Anything else is
 | Committed | `{ok:true, created, changed}`: `created` is the first inserted key, and `changed` lists `{record, key}` per effect, in order |
 | `expect_unmet` on a precondition's `assert` | That precondition's failure code |
 | `expect_unmet` on an entity's exact-key effect | `NOT_FOUND`, with `field` set to the parameter |
-| A native failure the core classifies with a refusal code | That code |
-| Any other native failure | The core's native failure name, without the native text **[change D-6]** |
+| A violation of a refusal-coded constraint | That constraint's code (SD-035) |
+| A failure the classifier names `CONFLICT` | `CONFLICT`, without the native text **[change D-6]** |
+| A failure the classifier names `RETRY` | Not an app outcome: the host retries the whole transaction, and `app.interpret` refuses the input |
+| A failure the classifier names `NATIVE_FAILURE` | `NATIVE_FAILURE`, without the native text |
+
+The names are the shared classifier's, defined once in
+[ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md). A business
+rejection is shown to the person; a retryable failure never is.
+
+**The first membership row.** An action that creates a scope record, such as a team,
+also makes its creator the first admin. That admin row cannot pass the membership's
+own row rule, because no admin exists yet. The rule, matching SD-035: the host runs
+the action's `tx/2` statements and then inserts the first membership row in one
+transaction that the host owns, and the membership insert runs under the batch
+audience. `app.lower` marks the action's membership `create` as `bootstrap`, and
+lowers the rest as one person's `tx/2` action. A `tx/2` effect never carries an
+audience of its own.
 
 ## Derived values
 
@@ -197,20 +212,20 @@ stored.
 `app.samples` gives each record's sample rows, converted by field type, with
 relationship targets before their sources.
 
-`app.checks` turns each check into one fixture of the shared format. The fixture
-starts from the samples at the check's clock, else `samples.clock`, and has one step
-per check step:
+`app.checks` turns each check into one database case of the shared fixture format.
+The case starts from the samples, loaded under the batch audience into an empty
+database with the lowered schema and row rules, at the check's clock, else
+`samples.clock`. It has one step per check step:
 
 - `as` names the sample identity, signed as in "Identity".
-- An `action` step is `app.bind`, then the lowered `tx/2` action on the shared
-  in-memory store, then `app.interpret`. It is compared with `outcome`: `ok`,
+- An `action` step is `app.bind`, then the lowered `tx/2` action run as that person,
+  then `app.interpret`. Its declared outcome is the check's `outcome`: `ok`,
   `refused`, or a code.
-- An `assert` step is `app.evaluate` over that person's visible rows; it passes when the
-  rule holds.
+- An `assert` step is `app.evaluate` over the rows that person reads; its declared
+  outcome is that the rule holds.
 
-The shared runner runs the fixtures. A check never touches live data. Running a
-document's checks on a host's own database is the host's choice and the host's
-harness.
+The database harness of CONTRACT-093 runs the cases and compares each step with its
+declared outcome. A check never touches live data.
 
 ## Validation
 
@@ -225,20 +240,20 @@ diagnostic codes for the members in scope, and adds:
 ## Errors and limits
 
 App refusal codes are `FORBIDDEN`, `NOT_FOUND`, `REQUIRED`, `INVALID`, the action's
-declared failure codes, the codes of refusal-coded constraints, and the core's native
-failure name. The limits are CONTRACT-091's. The size of a read-set response is the
+declared failure codes, the codes of refusal-coded constraints, `CONFLICT` and
+`NATIVE_FAILURE`. `RETRY` is a host retry, not an app refusal. The limits are CONTRACT-091's. The size of a read-set response is the
 read-set contract's limit.
 
 ## Changes from the studio's runtime
 
 | Id | The studio's JavaScript | This contract |
 | --- | --- | --- |
-| D-1 | A record with no access rules is visible to anyone, without an identity too; access `when` is evaluated in memory over all rows | Row rules only, enforced natively and by the reference store alike; no identity, no rows |
+| D-1 | A record with no access rules is visible to anyone, without an identity too; access `when` is evaluated in memory over all rows | Row rules only, enforced natively; no identity, no rows |
 | D-2 | Derived values are computed over every row, so they can summarise rows the person cannot see | Over the person's read-set response only |
 | D-3 | Preconditions see every row, so a refusal can reveal that a hidden row exists | As the person; hidden-row conditions become refusal-coded constraints |
 | D-4 | Derived values take three passes in declaration and record order, and silently stop at depth three | Dependency order; cycles refused |
 | D-5 | Identity attributes are merged into `user` and may replace `key` or `roles` | `user` is the signed identity and its identity row |
-| D-6 | A duplicate key is `DUPLICATE_KEY` | The core's native failure name, or the constraint's refusal code |
+| D-6 | A duplicate key is `DUPLICATE_KEY` | The constraint's refusal code, else the classifier's `CONFLICT`; `RETRY` is retried by the host and never shown |
 | D-7 | `timestamp` parameters are checked by the host's date parser; only a range minimum is checked | CONTRACT-065 and every facet that CONTRACT-081 enforces |
 | D-8 | An omitted optional input is "not included" in recipes and "undefined" in steps | Not included |
 | D-9 | Only the first field of a composite key is used | Refused |
