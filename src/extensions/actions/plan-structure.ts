@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../../model/json';
 import bulk from '../../../spec/extensions/actions/bulk.schema.json';
 import txResults from '../../../spec/extensions/actions/tx-results.schema.json';
@@ -28,4 +27,3 @@ export const checkActionPlanModelPin=validator.compile({$ref:plan.$id+'#/$defs/m
 export const checkPortableActionPin=validator.compile({$ref:plan.$id+'#/$defs/action'});
 export const checkActionPlanDiagnostic=validator.compile({$ref:plan.$id+'#/$defs/diagnostic'});
 export const checkActionPlanField=validator.compile({$ref:plan.$id+'#/$defs/field'});
-/** Structural admission preserves future members; this independent pass exposes their meaning. */

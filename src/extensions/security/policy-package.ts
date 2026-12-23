@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import manifest from '../../../spec/extensions/security/package.json';
 import v2Manifest from '../../../spec/extensions/security-v0.2/package.json';
 import {copyJson} from '../../model/json';

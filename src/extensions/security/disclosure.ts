@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-// Disclosure transport validation and codecs are owned by the Rust V4 roots.
 import type {SecurityOutput} from './evaluate';
 import type {SecurityRef} from './types';
 

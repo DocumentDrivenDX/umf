@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-// Write authorization semantics are owned by the Rust V4 roots.
 import type {SecurityFact,SecurityFactCut} from './evaluate';
 import type {SecurityDecision} from './logic';
 import type {SecurityRef} from './types';

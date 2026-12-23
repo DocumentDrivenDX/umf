@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-// Disclosure inspection and codecs are implemented by the Rust V4 roots.
 import type {CoreLiteral} from '../../../model/schema-literals';
 import type {Json,Diagnostic} from '../../../model/types';
 import type {SecurityRef} from '../types';

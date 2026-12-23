@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 export type SecurityTruth = 'T' | 'F' | 'U';
 export type SecurityDecision = 'permit' | 'deny' | 'indeterminate' | 'conflict';
 /** First interpreted constant-transform subset; additional carriers require qualification. */

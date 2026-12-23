@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Host custody for checked ontology and association sources. */
 import {copyJson} from '../../model/json';
 import {captureCandidateCoreSource,readCandidateCoreSource} from './core-source-candidate';
 import {checkCandidateRecordClassifications} from './association-candidate';

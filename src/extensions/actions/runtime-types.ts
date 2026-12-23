@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Static contracts for the Rust-owned Action rule and selector operations. */
 import type {Document} from '../../model/types';
 import type {CoreLiteral} from '../../model/schema-literals';
 import type {Action,ActionKeyReference,ActionReference,ActionRule} from './types';
