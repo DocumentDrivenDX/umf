@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Shared immutable capture value types used by capture and its observers."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -18,5 +16,4 @@ class CapturedParameter:
     key_source: GeneratedSource | None = None
 
 
-# Preserve the established semantic type identity in canonical capture values.
 CapturedParameter.__module__ = "umf_access.capture"

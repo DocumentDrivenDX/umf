@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Explicit optional parser adapter; no import-time parser loading or SQL effects."""
 from importlib.metadata import PackageNotFoundError, version
 
 from .sql_containment import PARSER, ContainmentRefused

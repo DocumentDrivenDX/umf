@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Closed generated-module wire transport; authenticated identity stays outside it."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -100,7 +99,6 @@ class _AsyncAuthenticated:
 
 
 class SyncNativeTableBinding(_NativeBinding):
-    """One plugin module; factories and current identity are host-owned per call."""
     _reader_type=SyncTableReader
     _writer_type=SyncTableWriter
 
@@ -122,7 +120,6 @@ class SyncNativeTableBinding(_NativeBinding):
 
 
 class NativeTableBinding(_NativeBinding):
-    """Async module wire transport; cancellation propagates after native cleanup."""
     _reader_type=AsyncTableReader
     _writer_type=AsyncTableWriter
 

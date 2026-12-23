@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fixed private lifecycle metadata; a name alone never establishes authority."""
 from __future__ import annotations
 
 from typing import Any
@@ -66,7 +65,6 @@ def _history_shape_steps(schema: str, grantees: list[str]):
 
 
 def _metadata_shape_steps(schema: str, name: str, grantees: list[str]):
-    """Read-only snapshot; issuers must first reparse the fixed original schema."""
     state = (yield _Query('one', _STATE, (schema, name)))
     if state is None:
         return None
@@ -86,7 +84,6 @@ def _create_history(connection: Any, schema: str, name: str = HISTORY) -> dict[s
 
 
 def _verify_history_schema(connection: Any, source: dict[str, Any]) -> bool:
-    """Caller holds the administrative scope; verify even before reading payload."""
     schema, owner = source['configuration']['schema'], source['configuration']['ownerRole']
     grantees = _tolerated_grantees(source['configuration'])
     query = _STATE

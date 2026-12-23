@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Recognize declared owner-scoped single-field updates that D1 can issue."""
-
 from collections.abc import Mapping
 from typing import Any
 
@@ -8,7 +6,6 @@ from typing import Any
 def declared_updates(
     commands: list[Any], tables: Mapping[str, tuple[str, Any]], module: str
 ) -> dict[str, tuple[str, str]]:
-    """Return each updated record's command and field, refusing any other command."""
     updates: dict[str, tuple[str, str]] = {}
     ids: set[str] = set()
     for command in commands:
