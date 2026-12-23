@@ -225,3 +225,5 @@ tests/actions-reference/process-recovery.test.ts
 tests/security/protection/policy-v2.test.ts
 # Bit128 composition round trips over five targets; the whole file runs about four minutes on the PR job's addon.
 tests/uuid-mixed-model.test.ts
+# needs the browser WASM package bindings/core/wasm/pkg (built by build:reference in the nightly job)
+tests/fixtures-corpus.test.ts

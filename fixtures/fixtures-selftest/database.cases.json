@@ -1,0 +1,35 @@
+{
+  "profile": "umf.fixtures/1",
+  "corpus": "fixtures-selftest",
+  "version": "1",
+  "cases": [
+    {
+      "kind": "database",
+      "id": "rows",
+      "statements": [
+        {"sql": "CREATE TEMP TABLE t (id integer PRIMARY KEY, n integer NOT NULL) ON COMMIT DROP"},
+        {"sql": "INSERT INTO t VALUES (1, 2), (2, 3)"},
+        {"sql": "SELECT id, n FROM t ORDER BY id"}
+      ],
+      "expect": {"rows": [{"id": 1, "n": 2}, {"id": 2, "n": 3}]}
+    },
+    {
+      "kind": "database",
+      "id": "unique-violation",
+      "statements": [
+        {"sql": "CREATE TEMP TABLE t (id integer CONSTRAINT t_pkey PRIMARY KEY) ON COMMIT DROP"},
+        {"sql": "INSERT INTO t VALUES (1)"},
+        {"sql": "INSERT INTO t VALUES (1)"}
+      ],
+      "expect": {"failure": {"sqlstate": "23505", "constraint": "t_pkey"}}
+    },
+    {
+      "kind": "database",
+      "id": "settings-and-params",
+      "statements": [
+        {"sql": "SELECT current_setting('umf.who') AS who, %s::integer AS n", "params": [7], "settings": {"umf.who": "a"}}
+      ],
+      "expect": {"rows": [{"who": "a", "n": 7}]}
+    }
+  ]
+}
