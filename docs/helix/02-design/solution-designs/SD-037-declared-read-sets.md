@@ -87,10 +87,44 @@ PostgreSQL service (consumer commit
   how to continue, or it refuses.
 - No new process or interpreter on the host: the host is a Python process
   importing `umf-core`, `umf-access` and `umf-weft`.
-- One Rust implementation with bindings: the Python wheel the host imports,
-  and a thin TypeScript package over WebAssembly for browsers and other
-  TypeScript consumers. The same fixtures run through every binding, and the
-  contract, not the implementation, decides what is correct (section 7).
+- The implementation rule (section 1.4).
+
+### 1.4 The implementation rule
+
+UMF and Weft have one implementation core, in Rust. Each language gets a thin
+interface over it, and each consumer uses the interface for its own language:
+
+- Python uses the Python package, which carries native Rust binaries.
+- Bun, Node and browsers use the TypeScript package, which carries WebAssembly
+  binaries.
+- Go is a required future interface, over the same core, under the same rule.
+  It does not exist yet; this design does not design it (question 12).
+
+Consumers do not mix interfaces: Python never calls Node or TypeScript, and
+TypeScript never calls Python. No language layer reimplements logic; an
+interface converts values, errors and handles and nothing more. The fixtures
+run through every interface to show that each is faithful to the core and to
+the contract (section 7). A page in a browser talking to a Python host over
+HTTP is a wire protocol between two consumers, each using its own interface,
+not one language calling another.
+
+Read sets follow this rule: admission, execution, cursors, the GraphQL
+mapping and response decoding are Rust. Section 7.4 lists what near this
+design does not follow it yet.
+
+So that every interface, Go included, can expose read sets through a C ABI or
+WebAssembly without reimplementing anything, every read-set entry point in the
+core is:
+
+- **bytes in, bytes out:** canonical JSON (source, request, rows) in, canonical
+  JSON (result or diagnostics) out; no language objects, callbacks or shared
+  memory across the boundary;
+- **free of I/O:** the core never opens a connection, reads a clock or a
+  secret store. Execution is a sans-I/O state machine (section 2.3): the core
+  says which compiled statement to run with which values; the interface runs it
+  on its own database driver and hands the rows back;
+- **explicit about secrets and time:** the cursor key and any time the core
+  needs are inputs, supplied by the host through its interface.
 
 ## 2. The proposal
 
@@ -188,6 +222,13 @@ Field names are shown short here; the source uses exact core `Ref`s.
    in section 7 decide it, not the strategy.
 5. The response is built, measured against `limits.bytes` and the 8 MiB frame
    bound, and returned whole, or refused whole.
+
+Steps 3 to 5 are one Rust state machine with no I/O (section 1.4). The core
+returns "run this compiled statement with these values"; the interface (today
+`umf_access` over psycopg, later a Go host over its driver) runs it in the
+lease and passes the rows back; the core decides the next statement, assembles
+the response, measures bytes and mints cursors. The interface owns only the
+connection, the lease and the transaction.
 
 With batched children, the example above is 4 business statements plus the
 lease's fixed statements, in one transaction, whatever T and A are.
@@ -373,7 +414,8 @@ accepts an ad hoc selection.
 ## 5. What the host does and does not do
 
 UMF owns the declaration, its admission, the compiled reads, the executor
-(`umf_access`), the cursor and the GraphQL mapping. The host:
+(in the Rust core, driven by `umf_access` in Python), the cursor and the
+GraphQL mapping. The host:
 
 - authenticates the person and supplies the session, as for every read;
 - lists which read sets a page may call;
@@ -443,32 +485,36 @@ not need a row-rule evaluator to run these fixtures.
 The first slice proves correctness with the per-parent strategy. The batched
 strategy must then pass the same files with no change to them.
 
-### 7.1 Which binding runs which fixture
+### 7.1 Which interface runs which fixture
 
-Read sets are implemented once, in Rust. The fixtures run through every way
-that implementation is reached, to prove the contract and to prove each binding
-is faithful (codecs, carriers, error codes and paths, canonical bytes).
+Read sets are implemented once, in Rust. The fixtures run through the core and
+through every interface, to prove the contract and to prove each interface is
+faithful (codecs, carriers, error codes and paths, canonical bytes).
 
-| Fixture | Rust, `cargo test` | Python wheel (`umf-core`, `umf_access`) | TypeScript over WebAssembly (Bun and Chromium) |
-| --- | --- | --- | --- |
-| `admission.json`, `graphql-mapping.json` | Yes | Yes | Yes |
-| `versions.json` | Admission part | Yes, on PostgreSQL 18 | Admission part |
-| `studio-page.json`, `child-row-rules.json`, `more-omitted.json`, `inputs.json`, `byte-limit.json`, `paging-and-cursors.json` | Yes, in-memory executor | Yes, `umf_access` on PostgreSQL 18, and the in-memory executor | Yes, in-memory executor |
-| `hidden-parent.json` | Yes, by its read log | Yes, by the statement log | Yes, by its read log |
-| `single-state.json` | No: needs concurrent sessions | Yes, on PostgreSQL 18 | No |
+| Fixture | Rust core, `cargo test` | Python interface (`umf-core`, `umf_access`) | TypeScript interface over WebAssembly (Bun, Node and Chromium) | Go interface (future) |
+| --- | --- | --- | --- | --- |
+| `admission.json`, `graphql-mapping.json` | Yes | Yes | Yes | Yes |
+| `versions.json` | Admission part | Yes, on PostgreSQL 18 | Admission part | Yes, on PostgreSQL 18 if the Go host drives execution |
+| `studio-page.json`, `child-row-rules.json`, `more-omitted.json`, `inputs.json`, `byte-limit.json`, `paging-and-cursors.json` | Yes, in-memory executor | Yes, `umf_access` on PostgreSQL 18, and the in-memory executor | Yes, in-memory executor | Yes, in-memory executor; on PostgreSQL 18 if the Go host drives execution |
+| `hidden-parent.json` | Yes, by its read log | Yes, by the statement log | Yes, by its read log | Yes |
+| `single-state.json` | No: needs concurrent sessions | Yes, on PostgreSQL 18 | No | On PostgreSQL 18 only |
+
+Fixture files carry no language-specific content, and each runner only reads
+the files, calls its interface and compares canonical bytes. A Go runner
+therefore needs no change to any fixture.
 
 The in-memory executor is Rust in the crate, not only under `#[cfg(test)]`, so
-both bindings can call it. It checks the contract's execution rules without a
+both interfaces expose it. It checks the contract's execution rules without a
 database and lets an authoring tool preview a page over sample rows. No host
 uses it to serve people; hosts run `umf_access` against PostgreSQL.
 
-Every binding also decodes every expected response with its own typed decoder
+Every interface also decodes every expected response with its own typed decoder
 and re-encodes it canonically; the bytes must match the fixture. Cursor tokens
 are host-secret HMACs, so fixtures compare a cursor only within one run
 (continue with it, refuse it for another person), never across runs, as
 `fixtures/actions-tx` does for emit ids.
 
-### 7.2 What already runs through more than one binding today
+### 7.2 What already runs through more than one interface today
 
 Read in this repository at `origin/main` `460c8dbf`; not run for this design.
 
@@ -479,17 +525,17 @@ Read in this repository at `origin/main` `460c8dbf`; not run for this design.
 | `fixtures/actions-binding/vectors.json` | `python/tests/test_action_fixture_vectors.py` | None |
 | `fixtures/signed-identity/vectors-0.1.json` | `python/umf_access/tests/test_signed_identity*.py` | None |
 
-In Bun, `src/index-node-v4.ts` loads the Rust core as a native Node addon
-(`bindings/core/node`); in Chromium it is WebAssembly. Both are bindings of the
-same Rust.
+In Chromium the TypeScript package runs the Rust core as WebAssembly. In Bun
+and Node, `src/index-node-v4.ts` loads it as a native Node addon
+(`bindings/core/node`), which section 7.4 lists as a deviation.
 
 ### 7.3 The contract is the authority
 
 The implementation is not the reference; CONTRACT-090 is. Two kinds of
 disagreement are handled differently:
 
-- **A binding differs from Rust** on a fixture (a value, a code, a path, a
-  byte): a binding bug. Fix the binding.
+- **An interface differs from the core** on a fixture (a value, a code, a
+  path, a byte): an interface bug. Fix the interface.
 - **The contract does not decide a case** that a fixture, a review or a
   differential run exposes: a contract bug. Amend CONTRACT-090 (with the
   owner's review when it changes behaviour), add a fixture, then change the
@@ -497,29 +543,28 @@ disagreement are handled differently:
 
 The differential run generates bounded random read sets over the fixtures'
 models (depth, binds, fields, pages, limits, including invalid ones) and feeds
-them through the Python and TypeScript bindings, comparing canonical results,
+them through the Python and TypeScript interfaces, comparing canonical results,
 diagnostic codes and paths. It runs in CI with a fixed seed and nightly with a
-fresh one. It checks binding fidelity; contract gaps it reveals go through the
+fresh one. It checks interface fidelity; contract gaps it reveals go through the
 second rule above.
 
-### 7.4 Existing TypeScript that reimplements logic
+### 7.4 Deviations from the rule near this design
 
-In the areas this design touches, the TypeScript modules are bindings over the
-Rust core: `src/table-authoring`, `src/table-deployment`, `src/table-migration`,
-`src/access` and `src/adapters/graphql` each wrap a Rust engine through a
-`*-rust-default.ts` module. This design adds no TypeScript logic.
+This design adds no logic outside Rust and no call from one language into
+another. In the areas it touches, the TypeScript modules are already thin
+interfaces: `src/table-authoring`, `src/table-deployment`, `src/table-migration`,
+`src/access` and `src/adapters/graphql` each wrap the Rust core through a
+`*-rust-default.ts` module. Two things nearby do not follow the rule:
 
-One adjacent module reimplements logic in TypeScript:
-`scripts/actions-reference/` (40 files, about 1,700 lines), a transactional
-action reference consumer used as host-only qualification tooling over
-PostgreSQL, run by `tests/actions-reference/*.test.ts`. It is outside read
-sets. Recommendation: keep it as test tooling until UMF's Rust executor passes
-`fixtures/actions` and `fixtures/actions-tx` through both bindings, then retire
-it; decide in the actions executor's design, not here (question 9).
+| Deviation | What it is | Plan | Recommendation |
+| --- | --- | --- | --- |
+| The TypeScript package uses a native Node addon in Bun and Node | Its `node` export (`dist/umf-node.js`, built from `src/index-node-v4.ts`) loads `bindings/core/node`, a native addon, not WebAssembly. A `./runtime/wasm` export exists beside it | Make WebAssembly the binary for every TypeScript consumer; run the TypeScript fixture runners in Bun and Node against the WebAssembly build; then remove the addon from the package | Do it as its own change, not in this design. Read sets' TypeScript wrappers are written against the WebAssembly runtime from the start, so they do not add to the addon (question 10) |
+| `umf_access` implements read logic in Python | The declared read profile of CONTRACT-079 (lease statements, result checks, `umf.table-cursor/0.1` minting with the `python-sorted-json/0.1` encoding) is Python, so another interface would have to reimplement it | Move cursor minting and result checks into the core behind the same bytes-in, bytes-out shape as read sets; keep only the driver, lease and transaction in Python | Read sets do not add to it: their cursor, assembly and bounds are Rust from the start. Move the single-read logic in its own change, before a Go host needs single reads (question 12) |
+| `scripts/actions-reference/` reimplements action execution in TypeScript | 40 files, about 1,700 lines: a transactional action reference consumer used as host-only qualification tooling over PostgreSQL, run by `tests/actions-reference/*.test.ts` | Retire once the Rust executor passes `fixtures/actions` and `fixtures/actions-tx` through both interfaces | Keep as test tooling until then; decide in the actions executor's design (question 9) |
 
-This list comes from the module names and their imports in those directories,
-not from an audit of all of `src/`. Other TypeScript in `src/` that reimplements
-logic may exist and is not listed.
+This list comes from the module names and their imports in those directories
+the package's exports and CONTRACT-079's text, not from an audit of all of
+`src/` and `python/`. Other language-layer logic may exist and is not listed.
 
 ## 8. Slices and sizes
 
@@ -530,13 +575,13 @@ include review waits.
 | --- | --- | --- | --- |
 | 1 | Contract text, JSON schema of `umf.read-sets` 0.1.0, fixture schema and the eleven fixtures | UMF docs, `spec/`, `fixtures/` | 4 to 5 days |
 | 2 | Admission in Rust: references, binds, domains, static bounds, versions; exported to Python | `umf-codegen`, Python bindings | 1 week |
-| 3 | Executor in `umf_access`: one read-only lease, per-parent strategy, response assembly, byte bounds, `umf.read-set-cursor/0.1` | `python/umf_access` | 1 to 1.5 weeks |
+| 3 | Sans-I/O executor in the Rust core (per-parent strategy, response assembly, byte bounds, `umf.read-set-cursor/0.1`); `umf_access` drives it in one read-only lease over psycopg and adds no read-set logic | Rust core, `python/umf_access` | 1.5 to 2 weeks |
 | 4 | Fixture adapter on PostgreSQL 18 in CI | UMF tests | 3 to 4 days |
 | 5 | Batched child lowering (`= ANY` with a per-parent limit) | Weft | 1 to 2 weeks |
 | 6 | `readSet` request kind in the SDK transport; generated typed methods | `umf_access`, `umf_codegen`, TypeScript SDK | 1 week |
 | 7 | GraphQL mapping both ways and the in-memory executor, in Rust | UMF core | 1 week |
-| 8 | Bindings: export admission, GraphQL mapping, decoding and the in-memory executor to the Python wheel and to WebAssembly; thin TypeScript wrappers; fixture runners in Bun and Chromium | bindings, `src/`, `tests/` | 1 week |
-| 9 | Differential run across bindings (section 7.3) in CI and nightly | UMF tests | 2 to 3 days |
+| 8 | Interfaces: export admission, GraphQL mapping, decoding and the in-memory executor to the Python package and to WebAssembly; thin TypeScript wrappers; fixture runners in Bun, Node and Chromium | bindings, `src/`, `tests/` | 1 week |
+| 9 | Differential run across the interfaces (section 7.3) in CI and nightly | UMF tests | 2 to 3 days |
 | 10 | Consumer: serve read sets as page operations; migrate `studio_page` | Consumer host | 3 to 5 days |
 
 Slices 1 to 4 make the feature usable on any host (about 3.5 to 4 weeks).
@@ -572,8 +617,10 @@ with 5; slices 8 and 9 follow 7. Total about 7 to 9 weeks of work.
 | 3 | Must 0.1 batch children in one statement, or may it run per parent inside the transaction? | Allow both; ship per parent first; batch in slice 5. The fixtures fix the result, not the strategy |
 | 4 | On too many bytes: refuse the whole response, or return a partial tree with cursors? | Refuse whole, naming the path. Rows are already bounded statically, so this only happens with large values, which `fields` fixes |
 | 5 | Any server-side cache in 0.1? | No. `etag` only. A per-person cache needs a change signal that respects row rules, which does not exist |
-| 6 | Does UMF own the GraphQL mapping, or do hosts? | UMF owns the two pure functions and their fixture, in Rust, reached from Python and TypeScript; no executor. Otherwise each host maps differently and the same page reads different trees |
+| 6 | Does UMF own the GraphQL mapping, or do hosts? | UMF owns the two pure functions and their fixture, in the Rust core, exposed through the Python and TypeScript interfaces; no GraphQL executor. Otherwise each host maps differently and the same page reads different trees |
 | 7 | May a page narrow a read set at call time (fewer fields, smaller pages)? | No, not in 0.1. Every shape is reviewed source; a narrower page uses another read set |
 | 8 | Does UMF want a `batch` audience read set (for jobs), or only `person`? | Only `person` in 0.1. Jobs already use single reads under the batch role |
 | 9 | `scripts/actions-reference/`, a TypeScript reimplementation of action execution used as qualification tooling: keep or retire? | Keep as test tooling until the Rust executor passes `fixtures/actions` and `fixtures/actions-tx` through both bindings, then retire; decide in the actions executor's design |
-| 10 | This design assumes UMF's TypeScript is the Rust core compiled to WebAssembly with a thin TypeScript package, and that no hand-written TypeScript implementation of read sets is kept in parallel. Is that right? | Yes: one Rust implementation, every binding run against the same fixtures (section 7.1). A parallel TypeScript implementation would add about 1.5 to 2 weeks and a second code base to keep in step |
+| 10 | The TypeScript package loads a native Node addon in Bun and Node, not WebAssembly (section 7.4). Should read sets' TypeScript wrappers target only the WebAssembly runtime now, and the addon be retired as a separate change? | Yes to both. New interface code should not deepen the deviation |
+| 11 | This design reads the rule as: one Rust core; thin Python and TypeScript interfaces; no hand-written implementation of read sets in any language; no consumer calling another language's interface; a browser page calling a Python host over HTTP is allowed because each side uses its own interface. Is that right? | Yes. If a hand-written TypeScript implementation were wanted instead, it would add about 1.5 to 2 weeks and a second code base |
+| 12 | UMF and Weft need a Go interface. What must read sets provide for it, and how should it be built? | Read sets need nothing Go-specific: every entry point is bytes in, bytes out, with no I/O (section 1.4), and the fixtures need only a Go runner. For the interface itself, recommend one C ABI over the core, consumed from Go with cgo and a static library, with WebAssembly through a Go runtime as the fallback where cgo is not acceptable. Its design belongs to its own document, not this one |

@@ -156,11 +156,18 @@ mutations, subscriptions or conflicting aliases. Anything else refuses with
 
 ## Conformance
 
-Read sets are implemented once, in Rust, and reached through the Python wheel
-and through TypeScript over WebAssembly. `fixtures/read-sets` (SD-037 section 7)
-runs through Rust and every binding (SD-037 section 7.1), and each must produce
-the canonical expected result. This contract is the authority, not the
-implementation: a binding that differs from Rust is a binding bug; a case this
+Read sets are implemented once, in the Rust core. Python uses the Python
+interface (native Rust binaries); Bun, Node and browsers use the TypeScript
+interface (WebAssembly binaries). Go is a required future interface under the
+same rule. Every read-set entry point in the core takes and returns canonical
+JSON bytes and performs no I/O; execution is a state machine whose statements
+the interface runs on its own driver. Interfaces convert values and errors only;
+no language layer reimplements read-set logic, and no interface calls another
+language. `fixtures/read-sets` (SD-037 section 7)
+runs through the core and every interface (SD-037 section 7.1), and each must
+produce the canonical expected result. Fixtures contain nothing
+language-specific, so a Go runner uses them unchanged. This contract is the authority, not the
+implementation: an interface that differs from the core is an interface bug; a case this
 contract does not decide is a contract bug, resolved by amending this contract
 and adding a fixture before the implementation changes.
 
@@ -190,9 +197,9 @@ See SD-037 section 2.2 for a read set and section 2.7 for a call and response.
 - [ ] Fixture schema and the eleven fixtures of SD-037 section 7
 - [ ] Rust admission with refusals, exported to Python
 - [ ] Rust GraphQL mapping and in-memory executor, exported to Python and to
-  WebAssembly with thin TypeScript wrappers, passing the same fixtures in Bun
-  and Chromium
-- [ ] Differential run across the Python and TypeScript bindings in CI
+  WebAssembly with thin TypeScript wrappers, passing the same fixtures in Bun,
+  Node and Chromium
+- [ ] Differential run across the Python and TypeScript interfaces in CI
 - [ ] `umf_access` executor passing every fixture on PostgreSQL 18
 - [ ] Weft batched child lowering passing the same fixtures unchanged
-- [ ] GraphQL mapping fixture both ways, through every binding
+- [ ] GraphQL mapping fixture both ways, through every interface
