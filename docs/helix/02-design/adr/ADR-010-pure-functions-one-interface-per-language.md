@@ -19,24 +19,29 @@ ddx:
       kind: references
     - id: DB-001
       kind: references
+    - id: CONTRACT-072
+      kind: references
+    - id: CONTRACT-079
+      kind: references
     - id: CONTRACT-081
       kind: references
 ---
 
 # ADR-010: UMF is pure functions over one Rust core, with one interface per language
 
-**Status:** decided by the owner on 2026-12-23. It amends ADR-006, DB-001 and
-CONTRACT-081 in the same change. The section "Open questions" waits for the owner.
-The four draft designs SD-035 (row rules), SD-911 (`tx/2`), SD-037 (read sets) and
-SD-038 with ADR-009 (`umf.app`) follow this record and stop restating it.
+**Status:** decided by the owner on 2026-12-23. It amends ADR-006, DB-001,
+CONTRACT-072, CONTRACT-079 and CONTRACT-081 in the same change. The section "Open
+questions" waits for the owner. The four draft designs SD-035 (row rules), SD-911
+(`tx/2`), SD-037 (read sets) and SD-038 with ADR-009 (`umf.app`) follow this record
+and do not restate it.
 
 ## Problem
 
-The four designs each restate the one-core rule, each with its own deviations list,
+The four designs each restated the one-core rule, each with its own deviations list,
 binding table, C ABI, driver loop, fixture runner, failure names and in-memory store,
-and their recommendations disagree. Two of them put executors and state machines in
+and their recommendations disagreed. Two of them put executors and state machines in
 UMF, against the PRD non-goals, NFR-50, ADR-004 and `architecture.md`. CONTRACT-081
-says the opposite ("the UMF host runtime owns reviewed native program execution and
+said the opposite ("the UMF host runtime owns reviewed native program execution and
 migration"), and DB-001 left that conflict open.
 
 ## Decision
@@ -48,8 +53,11 @@ migration"), and DB-001 left that conflict open.
    decode, and interpret results the host hands back. UMF has no executor, driver
    loop, state machine, lease loop, receipt store, outbox or durable replay.
    Execution, transactions, ordering of statements, leases, receipts and all I/O
-   belong to the host (batten). Weft lowers to statements. The host makes each
-   decision by calling a UMF function.
+   belong to the host. Weft lowers to statements. The host makes each decision by
+   calling a UMF function. An action runs as one principal. A write that no rule
+   admits for that principal, such as a team creator's first admin row, is not an
+   effect of the action: the host makes it in the same caller-owned transaction
+   under the audience that admits it.
 2. **One binding form per language.**
 
    | Language | Form |
@@ -60,11 +68,12 @@ migration"), and DB-001 left that conflict open.
 
    No language layer holds semantics, and no interface calls another. The cost of
    WebAssembly is first load: about 6 s against 0.4 s for the addon, measured once
-   on Linux x64 (`bindings/core/README.md`). The mitigation is a precompiled, cached
-   module and one asynchronous initialization, after which every operation is
-   synchronous. TypeScript loses `createPostgresqlSqlEngine`, which needs the native
-   `pg_query` library. It refuses with `WASM_CAPABILITY_UNAVAILABLE`, as it does on
-   Windows today; the wheel and the CLI keep it.
+   on Linux x64 (`bindings/core/README.md`). Mitigations to try are a precompiled or
+   cached module and one asynchronous initialization, after which every operation is
+   synchronous; none is proven yet. TypeScript loses `createPostgresqlSqlEngine`,
+   which needs the native `pg_query` library. It refuses with
+   `WASM_CAPABILITY_UNAVAILABLE`, as it does on Windows today; the wheel and the CLI
+   keep it.
 3. **One entry-point convention and one C ABI.** Every operation is a pure function
    with a name, one JSON request and one JSON result, registered once in the core's
    operation table (`umf_core_wire::execute_wire` is the existing dispatch). PyO3,
@@ -79,48 +88,56 @@ migration"), and DB-001 left that conflict open.
    | Panics | Caught inside the core and returned as an internal-error code; none cross the boundary |
    | Memory | The core allocates and owns the result buffer; the caller returns it through one exported free function |
 
-4. **One of each shared mechanism, in the core.**
-   - *Fixtures.* One fixture format: an operation name, the input, and the expected
-     result or diagnostic codes, as data. One data-driven runner: a generic loop that
-     reads the files, calls the operation through the interface under test, and hands
-     observed and expected to one comparison function in the core. It runs through
-     every interface. No language writes per-fixture tests or its own comparison.
-     Cases that need a database use the same format; the host, which owns the
-     connection, runs them.
-   - *Native failures.* Each native failure has one name, and one classifier in the
-     core turns what the host reports (SQLSTATE, constraint name, the compiled
-     refusal table) into that name, its code and its message. Every outcome that
-     reports a native failure carries the classifier's output.
+4. **One of each shared mechanism.**
+   - *Fixtures.* One fixture format, as data, with two case kinds. An operation case
+     has an operation name, the input, and the expected result or diagnostic codes.
+     A database case has statements and the expected rows or native failure. The
+     comparison of observed against expected is one function in the core. Each
+     interface has one generic loop of a few lines that reads the files, calls the
+     operation through that interface and calls the core comparison; there are no
+     per-fixture tests and no comparison in a language layer.
+   - *Database gates.* One test-only database harness lives in UMF's repository and
+     runs database cases against a given connection. The host's workers run it, with
+     a stated corpus version, on PostgreSQL 18 and on the managed PostgreSQL service,
+     and attach the log. Promotion and selectability are gated on those runs, not on
+     design approval.
+   - *Native failures.* One classifier in the core turns what the host reports
+     (SQLSTATE, constraint name, the compiled refusal table) into one of three
+     names, with a code, a message and a `retryable` flag. This table is the one
+     definition; designs link to it and use no other names.
+
+     | Name | SQLSTATE | Retryable | Meaning |
+     | --- | --- | --- | --- |
+     | `CONFLICT` | 23505 (unique violation) | No | A business rejection, recorded with its receipt |
+     | `RETRY` | 40001 (serialization failure), 40P01 (deadlock) | Yes | The host rolls back and retries; no receipt |
+     | `NATIVE_FAILURE` | Any other | No | An unclassified native failure, not retried |
+
+     Every outcome that reports a native failure carries the classifier's output.
    - *Reference store.* One in-memory reference store, data in and data out, for
-     fixtures and preview. It is never a host's store.
+     tests only, at its smallest: rows by record and key, writes by exact key, rows
+     returned in key order. It evaluates no predicates, row rules, `tx/2` effects or
+     read sets; fixtures carry their expected rows. It ships in no release artifact.
+     About one week.
 5. **The `umf.app` interpreter is UMF, as its own pure Rust crate outside
-   `umf-core`.** It follows rules 1 to 4. It reads the data the host gives it and
-   returns data the host executes. ADR-009 decision 3 changes from "in its Rust
-   core" to this crate. `architecture.md`'s "neither a general rule evaluator nor a
+   `umf-core`.** It follows rules 1 to 4. It computes and lowers: it reads the data
+   the host gives it and returns values, lowered declarations and planned writes as
+   data. The host executes, so the PRD non-goal that application execution belongs
+   to consuming systems holds. ADR-009 decision 3 changes from "in its Rust core" to
+   this crate. `architecture.md`'s "neither a general rule evaluator nor a
    transaction engine" still holds for `umf-core`.
-6. **Parallel code retires once its replacement has landed.**
+6. **Parallel code retires once its replacement has landed, in this order.**
 
-   | Retires | What must land first |
-   | --- | --- |
-   | Native Node addon (`umf-core-node`, `selectRuntime`, `UMF_INTERNAL_FORCE_WASM`, the addon build step in CI and `AGENTS.md`) | The precompiled, cached WebAssembly module passes every Bun and Node suite on Linux and Apple silicon |
-   | `scripts/actions-reference` | `tx/1` and `tx/2` decisions as core functions, and their fixtures passing through the one runner; native qualification in the host's harness |
-   | The studio's JavaScript library (in the studio's repository) | The `umf.app` interpreter passing the app corpus through the WebAssembly interface |
-   | Execution decisions and SQLSTATE mappings in `umf_access` (`native_actions.py`, `postgres_read.py`, `unified/`, `lifecycle/`) | The core classifier and the core decision functions each mapper or decision calls instead |
-   | `umf_access` raw-table execution and lifecycle execution (DB-001) | The host owns the equivalent execution, calling UMF for every plan and decision |
-   | The host's receipt, set and emit code where a UMF function replaces it | The `tx/2` functions (binding digest, horizon check, emit ids, outcome interpretation) and Weft's statement programs. The host keeps its transactions, receipt store and I/O |
-
-7. **Promotion rule for draft contracts (proposed).** All 103 contracts are `status:
-   draft`. A contract becomes accepted, in a reviewed PR the owner approves, when:
-   - it has no open items left;
-   - it agrees with every accepted ADR, this one included (a contract that gives UMF
-     execution is amended first);
-   - each normative rule names the fixtures that test it, and those fixtures pass in
-     CI through every interface that exposes the operation. A rule without fixtures
-     is marked untested and the contract says so.
-
-   A contract whose subject UMF no longer owns becomes superseded, naming its
-   successor or the host. Contracts are promoted one PR each, shipped and tested
-   ones first. Documentation claims follow the contract's status.
+   | # | Retires | What must land first |
+   | --- | --- | --- |
+   | 1 | SQLSTATE mappings in `umf_access` (`native_actions.py`, `postgres_read.py`, `unified/`, `lifecycle/`) | The core classifier |
+   | 2 | Native Node addon (`umf-core-node`, `selectRuntime`, `UMF_INTERNAL_FORCE_WASM`, the addon build step in CI and `AGENTS.md`), on its own track | The WebAssembly build passes every Bun and Node suite. The measured load time, and whatever reduced it, are recorded in `bindings/core/README.md` |
+   | 3 | `bindings/core/wasm-abi` (`umf.prepared-abi/1`, caller buffers and handles) | Its prepared record-value and key-tuple operations are in the one dispatch |
+   | 4 | `scripts/actions-reference` | `tx/1` and `tx/2` decisions as core functions, with their fixtures passing; native cases in the database harness |
+   | 5 | `umf.table-cursor/0.1`, minted in Python | The core cursor encode and decode (SD-037) |
+   | 6 | The table-command outcome store in `umf_access` (`unified/table_writes.py`) | The `tx/2` receipt record and scope digest as core functions (SD-911); the host keeps the store |
+   | 7 | The host's receipt, set and emit code where a UMF function replaces it | The `tx/2` functions (binding digest, horizon check, emit ids, outcome interpretation) and Weft's statement programs. The host keeps its transactions, receipt store and I/O |
+   | 8 | The members of the studio's JavaScript library that `umf.app` 0.2.0 covers (in the studio's repository) | The `umf.app` interpreter passing the app corpus through the WebAssembly interface. Action steps, data steps and notify stay in the studio |
+   | 9 | `umf_access` raw-table execution and lifecycle execution (DB-001) | The host owns the equivalent execution, calling UMF for every plan and decision. Last: hosts run on this code today, and no studio work waits on it |
 
 ## Why
 
@@ -133,28 +150,37 @@ migration"), and DB-001 left that conflict open.
   language without binding code.
 - **Over a runner, classifier or store per design or language:** each copy is a
   comparison or a decision that must agree with the others forever.
+- **Over a reference store that evaluates rules:** it would be a second
+  implementation of what PostgreSQL and Weft do.
 - **Over the interpreter in `umf-core`:** keeping it in its own crate keeps the core
   an interchange library while still giving the app vocabulary one implementation.
 
 ## Consequences
 
-- SD-911 and SD-037 drop their machines, executors and leases; their decisions
-  become functions and their statements come from Weft. SD-035 is unchanged in
-  kind. SD-038 builds the interpreter crate. Each design replaces its copy of the
-  rule, its deviations list and its binding and Go tables with a link here, and
-  drops the owner questions this record answers (the addon, the reading of the
-  rule, logic in `umf_access`, the Go form).
+- batten is the first host. It owns the database gate runs and the execution the
+  four designs used to put in UMF.
+- SD-911 and SD-037 have no machines, executors or leases; their decisions are
+  functions and their statements come from Weft. SD-038 builds the interpreter
+  crate. Each design links here for the rule, the binding forms, the C ABI, the
+  fixtures, the classifier and the reference store.
+- Before any fixture runs, the one dispatch must reach the wheel and the
+  WebAssembly package, and the comparison function and each generic loop must
+  exist. About two weeks, sized nowhere else; the Go C ABI comes with the Go
+  interface, which is in no slice yet.
 - Bun tests stop needing the addon once it is retired; until then `AGENTS.md`'s
   build step stays.
-- Hosts that use `umf_access` execution today keep it until the host-side
-  replacement lands, and then move.
+- Recommended order of work, pending open question 2: first a read-only declared
+  app screen on two tracks. One track is the `where` row rule first, then
+  memberships and refusal codes. The other is read sets and the interpreter's
+  validate, evaluate, derive and lowering of access and page data. Then `tx/2`
+  writes and the rest of the interpreter.
 
 ## Open questions
 
 | # | Question | Recommendation |
 | --- | --- | --- |
-| 1 | Accept the promotion rule in decision 7? | Yes |
-| 2 | Where does `umf_access` execution code go: into batten, or into one host-side table-engine repository (DB-001 option C) for every host that uses it? | Option C for code more than one host imports; batten for the rest |
-| 3 | A Go binary that links separate UMF and Weft static libraries gets duplicate Rust runtime symbols. Build one static library per platform holding both? | Yes, built in UMF's release |
-| 4 | Does the reference store ship in release artifacts? | Only in the `umf.app` interpreter's WebAssembly package, for preview |
-| 5 | Is a load-time target a gate for retiring the addon? | No. Land the mitigation, record the measured time in `bindings/core/README.md`, then retire |
+| 1 | When and where does `umf_access` execution code move: into the host, or into one host-side table-engine repository (DB-001 option C)? | Option C, after the read-only screen ships |
+| 2 | Is the order of work above the slice order? | Yes |
+| 3 | Does the browser preview of an app need a store in WebAssembly? | No. The reference store stays test-only; preview runs against the host's local PostgreSQL |
+| 4 | Does UMF's own CI also run the database harness on PostgreSQL 18, beside the host's runs? | Yes, so a UMF change cannot break a gate unseen |
+| 5 | Is a load-time target a gate for retiring the addon? | No. Record the measured time, then retire |

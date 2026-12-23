@@ -139,8 +139,8 @@ for users. Python wheels and the CLI are unaffected: they have no Windows build.
 Owner decision, recorded in
 [ADR-010](ADR-010-pure-functions-one-interface-per-language.md): TypeScript in
 Bun, Node and browsers uses the WebAssembly build only, on every computer. The
-native Node addon is dropped once the precompiled, cached WebAssembly module passes
-every Bun and Node suite, and the platform table of the 2026-12-12 amendment then
-no longer applies. Python keeps the native wheel; Go uses cgo over the C ABI.
+native Node addon is dropped once the WebAssembly build passes every Bun and Node
+suite, with the measured load time recorded, and the platform table of the
+2026-12-12 amendment then no longer applies. Python keeps the native wheel; Go uses cgo over the C ABI.
 `createPostgresqlSqlEngine` refuses in TypeScript with
 `WASM_CAPABILITY_UNAVAILABLE`; the wheel and the CLI keep it.

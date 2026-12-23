@@ -137,5 +137,5 @@ The owner decided that UMF owns no execution or migration application
 out A and B. Raw-table execution and lifecycle execution leave UMF for the host;
 deployment generation and migration planning stay in UMF as pure functions.
 CONTRACT-081 §Scope and Boundaries is amended accordingly. Whether the code moves
-into one host or into a host-side table-engine repository (option C) is ADR-010
-open question 2.
+into one host or into a host-side table-engine repository (option C), and when,
+is ADR-010 open question 1.
