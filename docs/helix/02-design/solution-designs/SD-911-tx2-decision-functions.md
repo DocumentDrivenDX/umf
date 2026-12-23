@@ -96,18 +96,15 @@ reads a clock, a connection or state kept between calls.
 The receipt record is JSON data, versioned `umf.actions.tx2-receipt/1`, and has
 no separate byte encoding.
 
-`interpret_tx2` passes a native failure to the core classifier (ADR-010
-decision 4), never to a host-side mapping. The classifier must give the two
-cases different names, because 911 treats them differently:
+`interpret_tx2` passes a native failure to the core classifier, whose names
+are defined once in [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md).
+For `tx/2` they mean:
 
-| Native failure | Classifier name | `interpret_tx2` result |
-| --- | --- | --- |
-| Unique violation (23505) | `CONFLICT`, with `constraint` and refusal `code` | A business rejection. The host rolls back to the savepoint and writes the rejection receipt |
-| Serialization failure or deadlock (40001, 40P01) | `RETRY` | An unrecorded, retryable error. The host rolls back the whole transaction and writes no receipt; a retry with the same binding is allowed |
-| Anything else the classifier does not map to a business rejection | its name | An unrecorded error, with no receipt |
-
-SD-035's classifier table maps 40001 to `CONFLICT` today. This design asks
-that table to use `RETRY` instead (question 2).
+- `CONFLICT`: a business rejection. The host rolls back to the savepoint and
+  writes the rejection receipt.
+- `RETRY`: no receipt. The host rolls back the whole transaction, and a retry
+  with the same binding is allowed.
+- `NATIVE_FAILURE`: no receipt, and no retry.
 
 ### 2.1 Effects: what Weft lowers and what UMF interprets
 
@@ -275,7 +272,7 @@ actions come after it. The order waits for the owner to confirm.
 | Phase | Track A | Track B |
 | --- | --- | --- |
 | 1. Read-only declared screen | `where` rule (SD-035), then memberships (SD-035), then read sets per parent (SD-037) | `umf.app` `validate`, `evaluate`, `lower` for access and read sets, and `derive` (SD-038) |
-| 2. Writes | Refusal codes and the classifier, with `CONFLICT` and `RETRY` (SD-035) | This design: `tx/2` for `insert`, `assert` and exact-key effects, then the interpreter's `tx/2` actions (SD-038) |
+| 2. Writes | Refusal codes and the classifier (SD-035; names in ADR-010) | This design: `tx/2` for `insert`, `assert` and exact-key effects, then the interpreter's `tx/2` actions (SD-038) |
 
 ### Sizes for this design's part (estimates from reading)
 
@@ -320,7 +317,3 @@ Questions for the owner:
 
 1. **Slice order (section 7):** a read-only declared screen first on two
    tracks, with `tx/2` writes after it? Recommendation: yes.
-2. **Classifier names:** a unique violation is `CONFLICT` and a serialization
-   failure or deadlock is `RETRY`, so a rejection receipt is never written for a
-   retryable failure. SD-035's table should change to match. Recommendation:
-   yes.
