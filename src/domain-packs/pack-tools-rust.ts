@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {PackToolsRequest,PackToolsResult} from './pack-tools-types';
 
 export interface PackToolsRustEngine {

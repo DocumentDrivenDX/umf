@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Source identity/provenance data. Retrieval and credentials belong to consumers. */
 export function generateDatasetSourceSchema() {
  const text={type:'string',minLength:1};
  const generator={type:'object',required:['id','version'],properties:{id:text,version:{type:'string',pattern:'^[0-9]+\\.[0-9]+\\.[0-9]+$'}},additionalProperties:true};

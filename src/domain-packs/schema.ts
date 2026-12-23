@@ -1,8 +1,6 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {generateArtifactCollectionSchema} from './artifacts';
 import {generatePreservationProfileSchema} from './preservation';
 import {generateDatasetSourceSchema} from './source-schema';
-/** Portable pack metadata only; implementation references never authorize execution. */
 export function generateDomainPackSchema() {
   const text = {type: 'string', minLength: 1};
   const version = {type: 'string', pattern: '^[0-9]+\\.[0-9]+\\.[0-9]+$'};

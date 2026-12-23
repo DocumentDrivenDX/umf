@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError} from '../model/types';
 import type {MedicalRow,MedicalTables,MedicalTerminologyRecord} from './medical';
 

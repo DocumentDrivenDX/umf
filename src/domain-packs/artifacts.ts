@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Original resource collections; semantic kind, media type and browser view are independent. */
 export function generateArtifactCollectionSchema(){
  const text={type:'string',minLength:1};
  const references={type:'array',maxItems:10000,uniqueItems:true,items:text};
@@ -11,7 +9,6 @@ export function generateArtifactCollectionSchema(){
   loader_inventory_source_id:text,identity:assertion,grouping:assertion,
  },anyOf:[{properties:{source_ids:{type:'array',minItems:1}}},{required:['loader_inventory_source_id'],properties:{loader_inventory_source_id:text}}],additionalProperties:true} as const;
 }
-/** Call only after structural pack validation; references never authorize retrieval. */
 export function inspectArtifactReferences(pack:any):string[]{
  const diagnostics:string[]=[],collections=pack.artifact_collections??[],schemas=pack.schemas??[],sources=pack.sources??{};
  const ids=collections.map((c:any)=>c.id);

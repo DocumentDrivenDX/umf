@@ -1,7 +1,5 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../model/json';
 
-/** Serialize only the already admitted copy, without consulting toJSON methods. */
 function wireJson(value: any): string {
   if (value === null) return 'null';
   if (typeof value === 'string') return JSON.stringify(value);
@@ -17,7 +15,6 @@ function wireJson(value: any): string {
   return `{${fields.join(',')}}`;
 }
 
-/** Bind the synchronous public inspector to a host-specific Rust JSON-wire operation. */
 export function createDomainPackLoaderInspectionOperation(inspectWire: (wire: string) => string) {
   if (typeof inspectWire !== 'function') throw new TypeError('A Rust domain-pack loader inspector is required');
   return function inspectDomainPackLoader(input: unknown) {

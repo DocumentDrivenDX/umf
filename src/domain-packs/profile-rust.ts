@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-// Default Node and browser wrapper. The TypeScript reference remains available
-// through the explicit ./reference route.
 import {copyJson} from '../model/json';
 import {exactJsonNumberToken} from '../model/internal/json-number';
 import {UmfError} from '../model/types';
@@ -17,7 +14,6 @@ function wireJson(value:any):string {
   return `{${fields.join(',')}}`;
 }
 
-/** Bind both public profile APIs to a UTF-16-preserving Rust wire operation. */
 export function createDomainPackProfileInspectionOperation(inspectWire:(inputJson:string)=>string) {
   if(typeof inspectWire!=='function')throw new TypeError('A Rust domain-pack profile inspector is required');
   function inspectDomainPack(input:unknown):Inspection {
