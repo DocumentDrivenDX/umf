@@ -24,7 +24,6 @@ test('medical pack shares canonical structure, pins original bytes and retains e
   if(source.format!=='fhir-r4-json')continue;
   resources++;
   const resource=JSON.parse(new TextDecoder().decode(bytes));
-  // Rights checks recurse through coded fields, rather than searching prose only.
   const visit=(v:any)=>{if(Array.isArray(v))v.forEach(visit);else if(v&&typeof v==='object'){
    if(typeof v.system==='string')expect(v.system).not.toMatch(/snomed|ama-assn|dicom|cdt/i);
    Object.values(v).forEach(visit);

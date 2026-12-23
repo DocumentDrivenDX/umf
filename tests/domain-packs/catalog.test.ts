@@ -7,7 +7,6 @@ import {validateDocument} from '../../src/validation/document';
 import {importTableSpec,exportTableSpec} from "../../src/index-node-v4";
 import {join} from 'node:path';
 for(const domain of domains){
- // Domain-specific schema/inventory assertions. AC5/7 explicitly partial in STPs.
  test(`@covers US-${domain.story.toString().padStart(3,'0')}-AC1 ${domain.id} has typed inventory, independent checks and graph schema closure`,async()=>{
   const root='spec/domain-packs/'+domain.id,pack=await Bun.file(root+'/pack.json').json();
   expect(inspectDomainPack(pack)).toEqual({valid:true,complete:true,diagnostics:[]});
