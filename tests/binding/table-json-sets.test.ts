@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // CONTRACT-081/084: core json and set Fields mapped to jsonb and text[] with
 // GIN, per-field direction and partial indexes, through the public TS API.
 import {expect,test} from 'bun:test';

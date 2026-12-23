@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expectAccessorRefusal} from '../core/admission-refusal';
 import {expect,test} from 'bun:test';
 import {bindingRegistry,copyJson,getBinding,inspectBinding,migrateBindingRelationships,readBindingDocument,rollbackBindingRelationships,writeBindingDocument,type Document} from '../../src/index-node-v4';

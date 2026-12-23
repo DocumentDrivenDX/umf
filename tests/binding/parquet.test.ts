@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {captureParquet,copyJson,exportParquetCapture,readBindingDocument,writeBindingDocument,type Document} from '../../src/index-node-v4';
 import {projectBindingToParquet} from '../../src/index-node-v4';

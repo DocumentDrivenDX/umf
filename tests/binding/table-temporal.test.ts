@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {compileTableDeployment,verifyTableDeployment,generatePythonClient} from '../../src/index-node-v4';
 import {temporalSource} from '../unified/table-temporal-fixture';

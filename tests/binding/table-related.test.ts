@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {inspectTableLifecycle,compileTableDeployment,verifyTableDeployment,generatePythonClient} from '../../src/index-node-v4';
 import {relatedSource} from '../unified/table-related-fixture';

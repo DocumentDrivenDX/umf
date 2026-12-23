@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {copyJson,generatePythonClient,inspectTableLifecycle,readDocument,writeDocument,tableLifecycleRegistry,type Document} from '../../src/index-node-v4';
 import schema from '../../spec/extensions/tables/schema.json';
