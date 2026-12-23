@@ -67,7 +67,7 @@ test('raw-byte host snapshots the exact offset window and ignores overridden byt
 });
 
 test('candidate preserves size limits and rejects unsupported null input', () => {
-  expect(() => candidate(null)).toThrow(TypeError); // binary.length is read before the try/catch.
+  expect(() => candidate(null)).toThrow(TypeError);
   const tooLarge = new Uint8Array(4_000_001);
   let error;
   try { candidate(tooLarge); } catch (caught) { error = caught; }

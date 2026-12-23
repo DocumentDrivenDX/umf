@@ -2,9 +2,6 @@
 import {expect,test} from 'bun:test';
 import {projectJsonSchemaToProtobuf,importJsonSchema,type ProtobufProjectionOptions,type ProtobufSourceCompiler} from '../../src/index-node-v4';
 
-// CI prebuilds this helper once per job and points UMF_PROTOBUF_HELPER at the binary; locally the
-// fallback `go run .` compiles on first use. Keeping the cold download/compile out of the test's own
-// budget is what keeps this route deterministic under shard contention.
 const helper=process.env.UMF_PROTOBUF_HELPER;
 const compiler:ProtobufSourceCompiler={async compile(request){
  const process=Bun.spawn(helper?[helper]:['go','run','.'],{cwd:'native/protobuf',stdin:new Blob([JSON.stringify(request)]),stdout:'pipe',stderr:'pipe'});

@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Freeze the complete predecessor outcomes that the source-only Rust candidate
-// intends to preserve. Run from the repository root with Bun when qualification
-// is authorized; this script intentionally writes only to stdout.
 import {exportOpenapiBundle,exportOpenapiDocument,getOpenapiNode,importOpenapiDocument,inspectOpenapi,lookupOpenapiResource,proposeOpenapiEdit} from "../../src/index-node-v4";
 import {extractOpenapiSchema} from "../../src/index-node-v4";
 import {indexOpenapiSchemas,resolveOpenapiSchemaReference} from "../../src/index-node-v4";
