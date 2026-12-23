@@ -17,8 +17,6 @@ use umf_core::{
     PythonCompiledSchema, PythonConsumerValue, PythonSchemaPathSegment, PythonSchemaResources,
 };
 
-// Inline directory wrapper keeps the converter byte-identical and lets its
-// cfg(test) child test private path helpers.
 #[path = "."]
 mod python_value {
     include!("python_value.rs");

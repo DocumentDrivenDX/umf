@@ -20,7 +20,7 @@ pub fn from_python(
     from_python_consumer(py, value, ctx, depth, count, false, &mut std::collections::HashSet::new())
 }
 
-/// CONTRACT-001 validateDocument admission parity: ancestor cycles refuse with coded `CYCLE` before the nesting-depth budget.
+/// CONTRACT-001
 pub fn from_python_detecting_cycles(
     py: Python<'_>,
     value: &Bound<'_, PyAny>,
@@ -43,7 +43,6 @@ fn from_python_consumer(
     from_python_policy(py, value, ctx, depth, count, false, &Utf16::default(), detect_cycles, active)
 }
 
-/// Strict retained-facade admission under the existing facade numeric/text profile; no Python snapshot.
 pub fn from_codegen_resource(
     py: Python<'_>, value: &Bound<'_, PyAny>, ctx: &mut Context<'_>,
     count: &mut usize,
@@ -52,7 +51,6 @@ pub fn from_codegen_resource(
 }
 
 
-/// Strict retained-facade admission directly into the final owned core tree.
 pub fn from_codegen_resource_owned(
     py: Python<'_>,value:&Bound<'_,PyAny>,ctx:&mut Context<'_>,count:&mut usize,
 )->Result<umf_core::Value,EngineError>{
