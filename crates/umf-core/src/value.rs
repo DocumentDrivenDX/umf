@@ -3,13 +3,9 @@ use std::collections::{BTreeSet, HashSet};
 
 use crate::{context::Context, error::EngineError};
 
-/// A string represented as UTF-16 code units so isolated surrogate values are
-/// retained at the Rust boundary.
 #[derive(Clone, Debug)]
 enum TextStorage {
     Owned(Vec<u16>),
-    // Only owner-generated immutable evaluator paths select shared storage.
-    // Equality/order/hash remain over exact code units, not storage identity.
     Shared(std::sync::Arc<Vec<u16>>),
     Static(&'static [u16]),
 }
@@ -64,9 +60,6 @@ impl Utf16 {
     pub fn new(units: Vec<u16>) -> Self {
         Self(TextStorage::Owned(units))
     }
-    // Storage-only move. Callers pre-admit Arc ownership/refcount/wrapper work;
-    // this grants no text, JSON, schema or resource admission proof.
-    // Only genuine immutable literal DATA selects this storage-only route.
     pub(crate) fn from_static_units(units: &'static [u16]) -> Self {
         Self(TextStorage::Static(units))
     }
@@ -76,8 +69,6 @@ impl Utf16 {
     pub(crate) fn shared(units: Vec<u16>) -> Self {
         Self(TextStorage::Shared(std::sync::Arc::new(units)))
     }
-    // Callers pre-admit the wrapper publication. Existing shared path buffers
-    // stay shared; consuming an owned buffer never copies its admitted units.
     pub(crate) fn into_shared(self) -> Self {
         match self.0 {
             TextStorage::Owned(units) => Self::shared(units),
@@ -110,8 +101,6 @@ impl Utf16 {
             .saturating_add(2*inner_words + arc_words + 3 + 2 + vec_words + 4)
             .saturating_add(wrapper_words + 1);
         ctx.charge_work_with_path(fee,&mut self)?;
-        // Same actual into_shared branch, including real Vec and Arc creation.
-        // No callback/borrow or path reconstruction between admission/effect.
         event("static-shared-copy-and-arc");
         let shared = self.into_shared();
         event("static-shared-return");
@@ -124,8 +113,6 @@ impl Utf16 {
             TextStorage::Static(_) => std::mem::size_of::<Self>().div_ceil(std::mem::size_of::<usize>()) + 1,
         }
     }
-    /// Invocation-local path mutation. Every scan/storage effect is admitted
-    /// before borrowing mutable storage; no mutable buffer borrow crosses control.
     pub(crate) fn push_owned_path_segment(&mut self, segment:&Utf16, ctx:&mut Context<'_>)->Result<usize,EngineError> {
         self.push_owned_path_segment_mode(segment,true,true,true,ctx,&mut |_|{})
     }
@@ -133,9 +120,6 @@ impl Utf16 {
     pub(crate) fn push_owned_path_segment_with_events(&mut self,segment:&Utf16,ctx:&mut Context<'_>,observer:&mut dyn FnMut(&'static str))->Result<usize,EngineError>{
         self.push_owned_path_segment_mode(segment,true,true,true,ctx,observer)
     }
-    /// Private schema preflight variant. `slash` and `escape` are selected by
-    /// the original path operation; every debit deliberately retains its
-    /// original empty diagnostic path rather than borrowing the live buffer.
     pub(crate) fn push_owned_preflight_segment(&mut self,segment:&Utf16,slash:bool,escape:bool,ctx:&mut Context<'_>)->Result<usize,EngineError>{
         self.push_owned_preflight_segment_observed(segment,slash,escape,ctx,&mut |_|{})
     }
@@ -158,8 +142,6 @@ impl Utf16 {
         let wanted=old.checked_add(suffix).ok_or_else(||EngineError::new("LIMIT",if current_path_diagnostics{std::mem::take(self)}else{Utf16::default()},"Owned JSON path size overflow"))?;
         let capacity=match &self.0{TextStorage::Owned(v)=>v.capacity(),TextStorage::Shared(_)|TextStorage::Static(_)=>0};
         if wanted>capacity {
-            // Includes relocation of the existing prefix, including a shared
-            // source's actual detach. No Arc::make_mut hides an unpaid copy.
             let requested=capacity.checked_mul(2).unwrap_or(usize::MAX).max(wanted);
             charge!(old.saturating_add(requested))?;
             observer(if current_path_diagnostics{"path-growth"}else{"sp1-pre-effect-growth-admitted"});
@@ -185,8 +167,6 @@ impl Utf16 {
             TextStorage::Owned(v)=>v.truncate(old),
             TextStorage::Shared(v) if v.len()==old=>(),
             TextStorage::Static(v) if v.len()==old=>(),
-            // A denied first reserve has not changed shared/static contents.
-            // Cleanup must preserve the first refusal and never detach here.
             TextStorage::Shared(_)|TextStorage::Static(_)=>(),
         }
     }
@@ -354,8 +334,6 @@ impl From<String> for Utf16 {
     }
 }
 
-/// JSON-compatible values owned by UMF. Object pairs retain storage order and
-/// are checked for duplicate UTF-16 keys at every public admission boundary.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Null,
@@ -367,7 +345,6 @@ pub enum Value {
 }
 
 impl Value {
-    /// Admit the supplied binary64 value without changing its bits.
     pub fn number(value: f64, _path: Utf16) -> Result<Self, EngineError> {
         Ok(Self::Number(value))
     }
@@ -376,9 +353,6 @@ impl Value {
         Self::String(Utf16::from_utf8(value.as_ref()))
     }
 
-    /// Construct an ordered object while rejecting duplicate decoded keys.
-    /// Full resource accounting is applied when the value crosses an operation
-    /// admission boundary such as `copy_json`.
     pub fn object(members: Vec<(Utf16, Value)>, path: Utf16) -> Result<Self, EngineError> {
         let mut seen = BTreeSet::new();
         for (key, _) in &members {
@@ -394,13 +368,10 @@ impl Value {
     }
 }
 
-/// ECMAScript Number::toString formatting.
 pub fn ecma_number_to_string(value: f64) -> String {
     ryu_js::Buffer::new().format(value).to_owned()
 }
 
-/// Validate and copy one JSON tree without collapsing ordered members or UTF-16
-/// strings. Value-count limits apply to this tree; caller meters remain cumulative.
 pub fn copy_json(value: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     ctx.with_work_phase("native-core-copy", |ctx| {
     fn visit(
@@ -483,8 +454,6 @@ pub fn copy_json(value: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineEr
     })
 }
 
-/// Internal consuming custody for an explicitly owned native factory operation.
-/// Creating an operation conveys no value/profile proof.
 #[doc(hidden)]
 #[derive(Debug)]
 pub struct OwnedCoreOperation {
@@ -492,9 +461,6 @@ pub struct OwnedCoreOperation {
     resource_profile:crate::context::ResourceProfile,
 }
 impl OwnedCoreOperation {
-    /// One explicit owning Context lifetime, spanning its existing catalogue
-    /// scopes. A nested operation restores its parent on return/error/unwind;
-    /// counters/controls never reset. An operation reference cannot escape.
     pub fn with_context<'a,T>(ctx:&mut Context<'a>,run:impl FnOnce(&mut Context<'a>,&Self)->Result<T,EngineError>)->Result<T,EngineError>{
         Self::with_context_impl(ctx,run,&mut |_|{})
     }
@@ -515,8 +481,6 @@ impl OwnedCoreOperation {
 enum CoreJsonOrigin {NativeResourceHash,CheckedSchemaCopy}
 #[derive(Debug)]
 enum CompletedCoreProfile {OrderedUtf16SafeBinary64}
-/// No Clone, mutable access, unchecked constructor, decoder or caller proof flag.
-/// A raw Value obtained by consuming this carrier no longer carries custody.
 #[doc(hidden)]
 #[derive(Debug)]
 pub struct OwnedCoreJson {
@@ -529,8 +493,6 @@ pub struct OwnedCoreJson {
     structure:Option<std::sync::Arc<crate::schema::admitted_structure::Structure>>,
 }
 impl OwnedCoreJson {
-    /// The only native-root mint executes the COMPLETE shared validator first,
-    /// with its original '#' diagnostic root and work/error ordering.
     pub fn admit_native_resource(value:Value,operation:&OwnedCoreOperation,ctx:&mut Context<'_>)->Result<Self,EngineError>{
         Self::admit_native_resource_impl(value,operation,ctx,&mut |_|{})
     }
@@ -540,7 +502,6 @@ impl OwnedCoreJson {
         let value=admit_owned_json_at(value,Utf16::from("#"),ctx)?;
         Self::mint_completed_impl(value,CoreJsonOrigin::NativeResourceHash,operation,ctx,observer)
     }
-    /// Closed-factory metadata hint; full profile validation is unconditional.
     #[doc(hidden)]
     pub fn admit_factory_resource(value:Value,name:&Utf16,operation:&OwnedCoreOperation,ctx:&mut Context<'_>)->Result<Self,EngineError>{Self::admit_factory_resource_impl(value,name,operation,ctx,&mut |_|{})}
     #[cfg(test)]
@@ -560,7 +521,6 @@ impl OwnedCoreJson {
     fn into_core_metadata_with_events(self,operation:&OwnedCoreOperation,ctx:&mut Context<'_>,event:&mut dyn FnMut(&'static str))->Result<(Value,Option<std::sync::Arc<crate::schema::admitted_structure::Structure>>),EngineError>{self.into_core_metadata_impl(operation,ctx,event)}
     fn into_core_metadata_impl(self,operation:&OwnedCoreOperation,ctx:&mut Context<'_>,event:&mut dyn FnMut(&'static str))->Result<(Value,Option<std::sync::Arc<crate::schema::admitted_structure::Structure>>),EngineError>{
         if self.compatible(CoreJsonOrigin::NativeResourceHash,operation,ctx)? {
-            // Actual second profile/limits readback plus optional-fact guard.
             ctx.charge_work(std::mem::size_of::<crate::context::Limits>().div_ceil(std::mem::size_of::<usize>()).saturating_add(4),Utf16::default())?;
             let structure=self.structure.filter(|s|s.compatible(ctx)&&s.core_role_facts().is_some());
             event("carrier-metadata-transfer");
@@ -588,8 +548,6 @@ impl OwnedCoreJson {
             && self.origin==expected&&self.operation.as_ref().is_some_and(|minted|std::sync::Arc::ptr_eq(minted,&operation.identity))
             &&ctx.owned_core_operation.as_ref().is_some_and(|active|std::sync::Arc::ptr_eq(active,&operation.identity)))
     }
-    /// Internal constructor consumption point. A mismatch retains the original
-    /// paid admission at that point; it does not turn into a new refusal mode.
     pub fn into_resource(self,operation:&OwnedCoreOperation,ctx:&mut Context<'_>)->Result<Value,EngineError>{
         if self.compatible(CoreJsonOrigin::NativeResourceHash,operation,ctx)?{Ok(self.value)}
         else {admit_owned_json_at(self.value,Utf16::default(),ctx)}
@@ -598,9 +556,6 @@ impl OwnedCoreJson {
         if self.compatible(CoreJsonOrigin::CheckedSchemaCopy,operation,ctx)?{Ok(self.value)}
         else {admit_owned_json_at(self.value,Utf16::default(),ctx)}
     }
-    /// Preserve the wire builder's actual checked copy, diagnostic root and
-    /// root-relative limits. The copy's completed shared validator mints this
-    /// distinct root; it is never a borrowed projection/parent identity claim.
     pub fn copy_schema_member(&self,operation:&OwnedCoreOperation,ctx:&mut Context<'_>,missing_message:&str)->Result<Self,EngineError>{
         self.copy_schema_member_impl(operation,ctx,missing_message,&mut |_|{})
     }
@@ -622,21 +577,15 @@ impl OwnedCoreJson {
     }
 }
 
-/// Consume an owned value through the existing shared JSON validator without
-/// allocating another tree. Keep the same cumulative admission charges.
 pub fn admit_owned_json(value: Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     admit_owned_json_at(value, Utf16::default(), ctx)
 }
 
-/// Preserve an existing caller diagnostic root while using the same validator.
 pub fn admit_owned_json_at(value: Value, root: Utf16, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     ctx.with_work_phase("native-core-copy", |ctx| validate_json_at(&value, &root, ctx))?;
     Ok(value)
 }
 
-/// Copy an already-admitted completed public result with TypeScript's
-/// nodewise structural-limit order. Generic input copies intentionally retain
-/// `copy_json`'s existing error and preflight behavior.
 pub(crate) fn copy_completed_json_result(
     value: &Value,
     ctx: &mut Context<'_>,
@@ -738,8 +687,6 @@ pub(crate) fn copy_completed_json_result(
     visit(value, ctx, &Utf16::default(), 0, &mut 0)
 }
 
-/// Validate an already-owned JSON tree using the same accounting and
-/// precedence as [`copy_json`], without allocating a duplicate tree.
 pub(crate) fn validate_json(value: &Value, ctx: &mut Context<'_>) -> Result<(), EngineError> {
     validate_json_at(value, &Utf16::default(), ctx)
 }
@@ -789,8 +736,6 @@ fn admit_owned_json_private(
                 if members.len()>ctx.limits().max_values.saturating_sub(*count){return Err(EngineError::new("LIMIT",std::mem::take(path),"JSON structural value limit exceeded"));}
                 ctx.charge_work_with_path(members.len(),path)?;
                 for(member,(key,item))in members.iter().enumerate(){
-                    // Borrow prior immutable keys: no copied key store, no
-                    // uncharged BTree comparison or hash/identity shortcut.
                     for(previous,_)in &members[..member]{
                         ctx.charge_work_with_path(3,path)?;
                         if previous.len()!=key.len(){continue;}
@@ -817,16 +762,11 @@ fn admit_factory_json(value:Value,ctx:&mut Context<'_>,event:&mut dyn FnMut(&'st
     crate::schema::admitted_structure::closed::with_root(|root|{
         let mut collector=PaidJsonAdmissionCollector{root,event};
         let mut tree_values=0;
-        // Real original checked counter and original root buffer; metadata's
-        // root/child brand cannot escape this closed complete invocation.
         ctx.with_work_phase("native-core-copy",|ctx|visit_json_with_collector(&value,ctx,JsonAdmissionPath::Owned(Utf16::from("#")),0,&mut tree_values,&mut |_,_,_,_,_|Ok(()),&mut collector,None))?;
         let structure=collector.root.complete(tree_values,ctx,collector.event)?;
         Ok((value,structure))
     })
 }
-// Closed private path custody. Borrowed ordinary roots are never cloned to
-// enable observation. Each child is the ORIGINAL append_path result, moved
-// once into this holder; original charge/error clones remain unchanged.
 enum JsonAdmissionPath<'p> {Borrowed(&'p Utf16),Owned(Utf16)}
 impl JsonAdmissionPath<'_> {
     fn original(&self)->&Utf16 {match self{Self::Borrowed(p)=>p,Self::Owned(p)=>p}}
@@ -945,9 +885,6 @@ fn validate_json_at_observed(value:&Value,root:&Utf16,ctx:&mut Context<'_>,obser
     visit_json_with_collector(value,ctx,JsonAdmissionPath::Borrowed(root),0,&mut tree_values,observer,&mut NoJsonAdmissionCollector,None)
 }
 
-// Copy walkers own their private diagnostic buffer from the root. Reusing it
-// changes no admission, notification, or error boundary. A Context refusal can
-// move the buffer into its error; cleanup never reconstructs a moved path.
 pub(crate) fn with_copy_path_segment<T>(path: &mut Utf16, segment: &Utf16, schema_pointer: bool,
     run: impl FnOnce(&mut Utf16) -> Result<T, EngineError>) -> Result<T, EngineError>
 {
