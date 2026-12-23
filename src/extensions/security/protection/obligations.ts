@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Declared protection obligations; never a native binding receipt or permission. */
 import {UmfError,type Json,type Diagnostic} from '../../../model/types';
 import type {SecurityActionPurposeDeclaration} from '../action-purpose-declarations';
 import {inspectCandidateProtectionObligations} from '#security-candidate-condition';
@@ -15,7 +13,6 @@ export interface ProtectionDeclarationInspection {
  diagnostics:readonly Diagnostic[];
 }
 function freeze<T>(v:T):T{if(v!==null&&typeof v==='object'){for(const child of Object.values(v))freeze(child);Object.freeze(v);}return v;}
-/** Source declaration consistency only. Every reported enforcement obligation stays unverified. */
 export function inspectProtectionObligations(policy:unknown,catalog:unknown,closure:unknown,ontologyInput:unknown):ProtectionDeclarationInspection{
  const parameters=validateProtectionParameters(policy,catalog,closure);
  const report=inspectProtectionObligationsFromCheckedParameters(parameters.policy,parameters.catalog,parameters.closure,ontologyInput);
@@ -26,7 +23,6 @@ export function inspectProtectionObligations(policy:unknown,catalog:unknown,clos
   diagnostic.code==='PROTECTION_DECLARATIONS'||diagnostic.code==='PROTECTION_OBLIGATIONS_UNVERIFIED'));
  return freeze({...report,diagnostics});
 }
-/** Catalog compiler leaf: parameter literals were already admitted and metered. */
 export function inspectProtectionObligationsFromCheckedParameters(policy:unknown,catalog:unknown,closure:unknown,ontologyInput:unknown):ProtectionDeclarationInspection{
  return invoke(() => inspectCandidateProtectionObligations(policy,catalog,closure,ontologyInput));
 }

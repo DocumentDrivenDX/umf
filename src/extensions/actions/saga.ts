@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Typed presentation only. The explicitly initialized shared Rust engine owns semantics. */
 import trustedActionsPackage from '../../../spec/extensions/actions/package.json';
 import {sagaPackage} from './saga-package';
 import type {Document, Diagnostic, Validation, ExtensionPackage} from '../../model/types';

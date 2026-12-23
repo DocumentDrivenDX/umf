@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Private operator-free read alternatives. No selected branch, permission or native admission. */
 import {copyJson} from '../../model/json';
 import type {Json} from '../../model/types';
 import {readCandidateCatalogProgram} from './catalog-program-candidate';
@@ -12,7 +10,6 @@ function shape(v:any,keys:string[]):void{if(!v||typeof v!=='object'||Array.isArr
 function ref(v:any):void{shape(v,['documentId','moduleId','elementId']);if(Object.values(v).some(x=>typeof x!=='string'||!x.length||x.length>4096))fail();}
 function freeze<T>(v:T):T{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v).forEach(freeze);Object.freeze(v);}return v;}
 export interface CandidateReadProjectionInspection {status:'inspected'|'refused';complete:false;authority:false;selection:Json;sources:Json;domains:readonly Json[];alternatives:readonly Json[];composition:Json;diagnostics:readonly string[]}
-/** The original program owns read meaning. Selection has no scan, path, operator or action. */
 export function inspectCandidateReadProjection(handle:unknown,ownerInput:unknown,selectionInput:unknown):CandidateReadProjectionInspection{
  let selection:Json=null;const refused=()=>freeze<CandidateReadProjectionInspection>({status:'refused',complete:false,authority:false,selection:null,sources:null,domains:[],alternatives:[],composition:null,diagnostics:['Original read projection inspection refused; no partial alternatives retained']});
  try{

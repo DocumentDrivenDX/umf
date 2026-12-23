@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Exact local resources for the coupled SDK's shared saga runtime. */
 import coreSchema from '../../../spec/core/schema.json';
 import referenceSchema from '../../../spec/core/semantic-type-reference.schema.json';
 import packageSchema from '../../../spec/core/extension-package.schema.json';
