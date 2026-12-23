@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Json,Diagnostic} from '../model/types';
 import type {CoreFacetDeclaration,CoreFacetPatch} from '../model/facets';
 import schema from '../../spec/core/parquet-facet-classification.schema.json';

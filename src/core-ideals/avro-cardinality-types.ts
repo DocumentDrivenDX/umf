@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Diagnostic,Json,Cardinality} from '../model/types';
 import type {NativeJson} from '../model/native-json';
 import type {AvroTypeLocation} from './avro-cardinality-type';

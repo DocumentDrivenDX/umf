@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {AvroRecordClassification,AvroRecordRequest} from './avro-record';
 export {default as avroRecordTypeClassificationSchema} from '../../spec/core/avro-record-type-classification.schema.json';
 export type AvroRecordTypeRequest=Omit<AvroRecordRequest,'path'|'dependencyId'>&{column:string};

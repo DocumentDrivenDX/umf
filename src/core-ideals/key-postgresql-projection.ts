@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Json,Diagnostic} from '../model/types';
 import type {CoreKeyDeclaration,CoreRecordIdentity} from '../model/keys';
 import type {carriers} from './postgresql-syntax';

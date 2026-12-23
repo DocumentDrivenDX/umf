@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {ExtensionPackage} from '../model/types';
 import manifest from '../../spec/extensions/postgresql-cardinality/package.json';
 export const POSTGRESQL_CARDINALITY_EXTENSION='umf.postgresql.cardinality';
