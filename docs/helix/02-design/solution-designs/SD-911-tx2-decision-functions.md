@@ -27,6 +27,8 @@ ddx:
       kind: informed_by
     - id: CONTRACT-087
       kind: informed_by
+    - id: ADR-010
+      kind: informed_by
 ---
 
 # SD-911: `umf.actions.tx/2` as decision functions
@@ -40,9 +42,9 @@ the receipt store, the outbox, the clock and all I/O. Weft lowers each action to
 an ordered statement program. UMF contains no executor, no driver loop and no
 receipt store.
 
-The rules for interfaces, binding forms, the C ABI shape, the shared fixture
-comparison, the shared native-failure classifier and the shared in-memory store
-are in the shared interface ADR (a separate pull request). This design adds
+This design follows [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md). That record covers pure functions, one interface
+per language, the C ABI, the fixture format and runner, the native-failure
+classifier, the reference store, retirements and promotion. This design adds
 only what is specific to `tx/2`.
 
 ## 1. The problem, with evidence
@@ -72,7 +74,7 @@ attributed to an effect.
 ## 2. What UMF provides: pure functions
 
 Each function is one core-wire operation, exposed through the Python wheel and
-the TypeScript WebAssembly package, in the shared ADR's C ABI shape. None
+the TypeScript WebAssembly package, through ADR-010's single dispatch. None
 reads a clock, a connection or state kept between calls.
 
 | Function | Input | Output |
@@ -86,7 +88,7 @@ reads a clock, a connection or state kept between calls.
 | `interpret_tx2` | admitted IR, the status rows the program returned in order, and the raw native failure if one occurred (SQLSTATE, constraint name) | the outcome (committed with per-effect `results`, or rejected with code, effect id and zero-based recipe index), the receipt record to store, and the publications to stage |
 | `encode_receipt_tx2`, `decode_receipt_tx2` | receipt record | bytes (`umf.actions.tx2-receipt/1`), and back |
 
-`interpret_tx2` passes a native failure to the shared classifier, so a unique
+`interpret_tx2` passes a native failure to the core classifier (ADR-010 decision 4), so a unique
 violation in `insert` becomes the classifier's output (`CONFLICT` with
 `constraint` and refusal `code`), never a host-side mapping. A failure that
 the classifier does not recognize as a business rejection is returned as an
@@ -172,11 +174,11 @@ read-only, and refuses fresh execution there.
 
 | Code | What happens |
 | --- | --- |
-| The `#[cfg(test)]` simulator in `tx_v2.rs` | Its `tx/2` semantics move into the shared in-memory store, the reference the fixtures run against. The test module keeps only the calls |
+| The `#[cfg(test)]` simulator in `tx_v2.rs` | Its `tx/2` semantics move into the reference store (ADR-010 decision 4), the reference the fixtures run against. The test module keeps only the calls |
 | The downstream host's receipt, set and emit decisions | Replaced by the functions in section 2. Its receipt table, locks, outbox and delivery stay with the host |
-| `umf_access` `tx/1` execution decisions and SQLSTATE mappings (`native_actions.py:724`, `:949`) | Retired under the shared ADR. This design adds no Python decision |
-| `scripts/actions-reference/` (TypeScript tx/1 execution) | Not extended to `tx/2`. Retired under the shared ADR once its receipt and lookup cases are portable fixtures |
-| The table-command outcome store in `umf_access` (`unified/outcome_values.py`, `unified/table_writes.py`; CONTRACT-081 "Durable replay binds ...") | Durable-replay machinery in UMF, listed for the shared ADR's retirement plan. This design adds no third receipt scheme, because its receipt is a record the host stores |
+| `umf_access` `tx/1` execution decisions and SQLSTATE mappings (`native_actions.py:724`, `:949`) | Retired under ADR-010 decision 6. This design adds no Python decision |
+| `scripts/actions-reference/` (TypeScript tx/1 execution) | Not extended to `tx/2`. Retired under ADR-010 decision 6 once its receipt and lookup cases are portable fixtures |
+| The table-command outcome store in `umf_access` (`unified/outcome_values.py`, `unified/table_writes.py`; CONTRACT-081 "Durable replay binds ...") | Durable-replay machinery in UMF, retired under ADR-010 decision 6 and DB-001. This design adds no third receipt scheme, because its receipt is a record the host stores |
 
 ## 5. Alternatives rejected
 
@@ -192,7 +194,7 @@ read-only, and refuses fresh execution there.
 
 - **Additive.** New core-wire operations and their wheel and WebAssembly
   exports. `tx/1`, `native-sql/0.1` and their Python code are unchanged until
-  the shared ADR retires them.
+  ADR-010 decision 6 retires them.
 - **Contracts.** CONTRACT-911 changes its "executor" obligations into host
   obligations plus the UMF functions that decide them, and gains the receipt
   record and the principal rule (2.3). The derivation (2.2) is added to
@@ -203,10 +205,11 @@ read-only, and refuses fresh execution there.
   unpublished crate.
 - **Targets.** PostgreSQL 18 and Lakebase. Unity Catalog and Spark/Delta refuse
   `tx/2` at admission. They have no savepoint isolation under CONTRACT-073.
-- **Acceptance.** These contracts are not accepted on reading. Section 7's
-  gate is a run on PostgreSQL 18 in CI and a recorded run on a real Lakebase
-  project. Each target gets its own status line ("qualified on PostgreSQL 18",
-  "qualified on Lakebase").
+- **Acceptance.** CONTRACT-911 to CONTRACT-917 are promoted under ADR-010
+  decision 7. This design adds one condition for `tx/2`: the database runs in
+  section 7, on PostgreSQL 18 in CI and on a real Lakebase project (a recorded
+  run), pass before promotion. Each target's qualification is recorded
+  separately.
 
 ## 7. Fixtures, gate and sizes for the smallest studio slice
 
@@ -215,6 +218,11 @@ and `assert` with receipts (this design), memberships (SD-035), refusal codes
 and the classifier (SD-035), and read sets per parent (SD-037).
 
 ### Fixtures for this piece
+
+All fixtures use ADR-010's fixture format. Each step of a scenario is one
+operation call, with the reference store's state passed in and returned as
+data, so the generic runner needs no `tx/2`-specific code. The ten existing
+scenarios are converted to that format.
 
 First, audit the ten existing scenarios against the contract text. Begin with
 `submit-week` and `emit-rollback`, which fix message ids. Then add:
@@ -239,7 +247,7 @@ store, because the store and its locks are the host's.
 
 | Run | Where | Passes when |
 | --- | --- | --- |
-| The pure functions against all portable fixtures and vectors, through the shared fixture comparison | Rust, the wheel and the WebAssembly package, in CI | Every case matches |
+| The pure functions against all portable fixtures and vectors, through ADR-010's runner and comparison | Rust, the wheel and the WebAssembly package, in CI | Every case matches |
 | Weft's programs for the slice's effects, run by a host harness on a real database, with the host-store cases | PostgreSQL 18 in CI | Every case matches; no execution after a receipt is pruned |
 | The same | A real Lakebase project, recorded run (CI cannot reach it): `SERIALIZABLE`, savepoints, the definer-function role model, `pg_xact_status`, store time | Every case matches, with the run's log attached to the qualification |
 
@@ -249,7 +257,7 @@ store, because the store and its locks are the host's.
 | --- | --- | --- | --- |
 | 1 | `where` row rule | UMF (SD-035) | about 1 week |
 | 2 | This design, stage 0: contract text (911 receipt record and principal, 913 ids, 073 `native-sql/0.2` section), fixture schema, the fixture audit, new fixtures and vectors | UMF | 3 to 4 days |
-| 3 | This design, stage 1: the functions in section 2 for exact-key effects, `insert` and `assert`, with the shared in-memory store, exported to the wheel and WebAssembly | UMF | 2 to 2.5 weeks |
+| 3 | This design, stage 1: the functions in section 2 for exact-key effects, `insert` and `assert`, exported to the wheel and WebAssembly, and their semantics in the reference store for the fixtures | UMF | 2 to 2.5 weeks |
 | 4 | `native-sql/0.2` programs for exact-key effects, `insert` and `assert` | Weft | 1 to 1.5 weeks |
 | 5 | PostgreSQL 18 and Lakebase gate runs | Host harness, UMF records | 3 to 5 days |
 | 6 | The host calls 3 and 4 from its existing transaction and receipt code, with the receipt principal of 2.3 | Host | 1 to 2 weeks |
