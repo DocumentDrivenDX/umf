@@ -17,7 +17,6 @@ export interface GraphqlRustEngine {
   projectGraphqlInputToJsonSchema(document:Document,bindings:GraphqlInputBindings):unknown;
 }
 
-/** Keep the six established GraphQL API signatures on the source-built Rust path. */
 export function createGraphqlRustDefault(engine:GraphqlRustEngine,isNativeUmfCoreError:(error:unknown)=>boolean,createRegistry:()=>Registry){
   const invoke=<T>(operation:()=>T,callbackFailure?:{value:unknown;thrown:boolean}):T=>{
     try{return operation();}

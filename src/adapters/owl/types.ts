@@ -26,7 +26,6 @@ export interface OwlListAxiom {kind:OwlListAxiomKind;node:RdfNode;head:RdfNode;m
 export interface OwlMalformedListAxiom {kind:OwlListAxiomKind;node:RdfNode;head:OwlValue;quadIndexes:number[];reason:string}
 export interface OwlListAxiomView {profile:'owl-list-axioms-1';complete:false;source:Document;blankNodeScope:string;axioms:OwlListAxiom[];malformed:OwlMalformedListAxiom[]}
 
-// Type-only facade declarations keep existing consumers source compatible.
 export declare function inspectOwlDocument(document:Document):{valid:boolean;complete:boolean;diagnostics:unknown[]};
 export declare function importOwlTurtle(text:string,options:{id:string;baseIRI:string;blankNodeScope?:string}):Document;
 export declare function exportOwlTurtle(document:Document):string;
