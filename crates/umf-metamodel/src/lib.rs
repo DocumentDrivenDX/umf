@@ -42,11 +42,7 @@ pub fn parse_model(source: &[u16], ctx: &mut Context<'_>) -> Result<Value, Engin
 
 /// Check the closed metamodel vocabulary and produce portable compiled data.
 pub fn compile_model(model: &Value, ctx: &mut Context<'_>) -> Result<CompiledModel, EngineError> {
-    // Admit the complete authored tree before interpreting only the fields
-    // that currently drive generation. Unknown/future content still counts.
     let model = umf_core::copy_json(model, ctx)?;
-    // The compiler makes a second semantic pass over the admitted tree; meter
-    // that traversal before it creates indexes and generated resources.
     charge_tree(&model, ctx)?;
     let root = get(
         get(&model, "extensions").unwrap_or(&Value::Null),
@@ -158,9 +154,6 @@ pub fn compile_model(model: &Value, ctx: &mut Context<'_>) -> Result<CompiledMod
         ));
     }
     let constraints = umf_core::copy_json(get(root, "constraints").unwrap(), ctx)?;
-    // The metamodel only needs the authored constraint-language validator.
-    // The higher-level `constraints::check_program` is a pass-through here,
-    // but compiling that runtime module pulls in unrelated adapter modules.
     umf_core::constraint_language::check_program(&constraints, ctx)?;
 
     let mut fields: Vec<ModelField<'_>> = Vec::new();
@@ -899,9 +892,7 @@ fn reorder_operation_shape(value: Value, key_v2_layout: bool) -> Result<Value, E
     for (key, value) in entries {
         let name = key.to_utf8().unwrap_or_default();
         let value = match name.as_str() {
-            // These objects are data maps, not JSON Schema keyword maps.
             "const" | "enum" | "required" | "dependentRequired" => value,
-            // Preserve property-name order while ordering each property's schema.
             "properties" | "$defs" => match value {
                 Value::Object(entries) => Value::Object(
                     entries
@@ -1254,8 +1245,6 @@ fn json_compact(value: &Value) -> Result<String, EngineError> {
         .map_err(|_| shape_error("METAMODEL_OUTPUT", "invalid generated UTF-16"))
 }
 fn pretty_json_with_context(value: &Value, ctx: &mut Context<'_>) -> Result<String, EngineError> {
-    // First obtain the exact compact UTF-16 representation under the caller's
-    // meter, then count the indentation expansion without allocating output.
     let compact = umf_core::serialization::stringify_compact_metered(value, ctx)?;
     let units = compact.units();
     let (mut output_units, mut depth, mut in_string, mut escaped) =
@@ -1535,8 +1524,7 @@ fn validate_resource_id(id: &Utf16) -> Result<(), EngineError> {
             "resource identifiers must not contain fragments",
         ));
     }
-    // WHATWG URL input is a WebIDL USVString: unpaired UTF-16 units become
-    // U+FFFD for validation, while the original UTF-16 identity remains stored.
+    // WebIDL USVString coercion maps unpaired UTF-16 units to U+FFFD (https://webidl.spec.whatwg.org/#usvstring).
     let validation = String::from_utf16_lossy(id.units());
     if url::Url::parse(&validation).is_err() {
         return Err(shape_error(
@@ -1822,8 +1810,6 @@ pub fn emit_shape_with_context(
 ) -> Result<Value, EngineError> {
     let admitted_shape = umf_core::copy_json(shape, ctx)?;
     check_shape_at(&admitted_shape, &Utf16::default(), ctx)?;
-    // Treat the target list as its own ordinary JSON tree. Charge before
-    // constructing the temporary array, then admit it once for depth/count.
     let target_work = targets.iter().fold(targets.len(), |work, target| {
         work.saturating_add(target.len())
     });
@@ -2594,8 +2580,6 @@ mod tests {
         .unwrap();
         assert!(matches!(get(&emitted, "$ref"), Some(Value::String(_))));
         drop(meter);
-        // The shared target index charges O(n log n) key operations. A linear
-        // scan for every candidate target would exceed this bound by orders.
         assert!(total < 100_000, "charged {total} work units");
         shape = obj_shape("link", vec![("target", Value::string_utf8("absent"))]);
         assert_eq!(
