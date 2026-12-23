@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Core cardinality inspection and explicit author declaration.
-//!
-//! This module reads and writes only the core ideal. It does not classify a
-//! physical or native representation. The caller supplies the engine and its
-//! semantic resources so document admission uses the selected core schema.
 use crate::{
     context::Context,
     engine::{Capabilities, Engine},
@@ -170,8 +166,6 @@ fn validate_operation_schema(
             ctx,
         )
     };
-    // Resolve the versioned operation schema's source/target references against
-    // the exact current core resources selected by the caller's Engine.
     let schema = parse(schema_source, ctx)?;
     let resources = engine.schema_resources_with_context(ctx)?;
     let compiled = CompiledSchema::compile(&schema, &resources, ctx)?;
@@ -193,8 +187,6 @@ fn request_schema(ctx: &mut Context<'_>) -> Result<std::sync::Arc<CompiledSchema
             return Ok(Arc::clone(schema));
         }
     }
-    // Compile under this invocation's limits, then cache only a fully built
-    // schema for ordinary cooperative contexts.
     let schema = Arc::new(build_request_schema(ctx)?);
     if ordinary {
         return Ok(crate::resource_cache::publish_completed(&REQUEST_SCHEMA, schema));
@@ -243,10 +235,8 @@ fn validate_request_schema(value: &Value, ctx: &mut Context<'_>) -> Result<(), E
     if errors.is_empty() {
         return Ok(());
     }
-    // The schema evaluator reports errors inside `then`, while Ajv also emits
-    // the enclosing `if` diagnostic after those branch errors. Derive this
-    // from the versioned request schema's conditional semantics, so the
-    // normalization applies to any request rejected by that condition.
+    // Ajv also emits the enclosing `if` diagnostic after branch errors inside `then`.
+    
     let has_then_branch_error = errors.iter().any(|error| {
         error
             .schema_path
@@ -363,9 +353,6 @@ fn locate(
     locate_admitted(source, identity, engine, registry, caps, ctx, code)
 }
 
-/// Locate against a source already admitted by an opaque host adapter. This
-/// keeps host reflection and semantic validation in one invocation Context
-/// without charging a second recursive source copy.
 fn locate_admitted(
     source: Value,
     identity: &Identity,
@@ -462,7 +449,6 @@ fn cardinality_state(element: &Value, ctx: &mut Context<'_>) -> Result<Meaning, 
     }
 }
 
-/// Inspect the explicitly selected core element. Provenance is always unverified.
 pub fn inspect_core_cardinality(
     input: &Value,
     identity: &Identity,
@@ -483,7 +469,6 @@ pub fn inspect_core_cardinality(
     inspect_core_cardinality_from_located(found, identity, engine, ctx)
 }
 
-/// Inspect a source value already admitted by a Rust-driven host adapter.
 pub(crate) fn inspect_core_cardinality_after_admission(
     source: Value,
     identity: &Identity,
@@ -614,8 +599,6 @@ fn parse_request(request: &Value, ctx: &mut Context<'_>) -> Result<Request, Engi
     })
 }
 
-/// Rust-owned ordered request admission for host adapters that must copy later
-/// arguments only after the request has passed semantic schema checks.
 pub fn admit_core_cardinality_request(
     request: &Value,
     ctx: &mut Context<'_>,
@@ -624,8 +607,6 @@ pub fn admit_core_cardinality_request(
     admit_core_cardinality_request_admitted(copied, ctx).map(|admitted| admitted.value)
 }
 
-/// Request paired with its parsed form after host JSON admission. The value is
-/// already a Rust-owned copy and must remain private to one invocation.
 pub(crate) struct AdmittedRequest {
     value: Value,
     parsed: Request,
@@ -704,7 +685,6 @@ fn replace_element(
     Ok(())
 }
 
-/// Apply an explicit author decision, preserving source, prior meaning and unknown members.
 pub fn declare_core_cardinality(
     input: &Value,
     identity: &Identity,
@@ -738,8 +718,6 @@ pub fn declare_core_cardinality(
     )
 }
 
-/// Apply a declaration after the host adapter has copied and admitted request
-/// and source in predecessor order. This avoids re-copying either root.
 pub(crate) fn declare_core_cardinality_after_admission(
     source: Value,
     identity: &Identity,
@@ -894,9 +872,6 @@ fn canonical(value: &Value, ctx: &mut Context<'_>, depth: usize) -> Result<Value
                 ctx.charge_work(k.len(), Utf16::default())?;
                 m.push((k.clone(), canonical(v, ctx, depth + 1)?));
             }
-            // Insertion sort keeps work admission fallible. Charge each key
-            // comparison by its common-prefix scan so adversarial long keys
-            // cannot hide quadratic work inside `sort_by`.
             for i in 1..m.len() {
                 let mut j = i;
                 while j > 0 {
@@ -982,9 +957,6 @@ fn prepare_verified_cardinality_receipt(
     Ok(receipt)
 }
 
-/// Rust-owned receipt admission and recomputation phase used before host
-/// adapters copy the later `current` argument. The returned value is retained
-/// privately by the adapter until `finish_core_cardinality_verification`.
 pub fn prepare_core_cardinality_verification(
     receipt: &Value,
     engine: &Engine,
@@ -996,8 +968,6 @@ pub fn prepare_core_cardinality_verification(
     prepare_core_cardinality_verification_after_admission(receipt, engine, registry, caps, ctx)
 }
 
-/// Validate an already-admitted receipt before a host adapter reflects the
-/// later current-document argument.
 pub(crate) fn prepare_core_cardinality_verification_after_admission(
     receipt: Value,
     engine: &Engine,
@@ -1008,9 +978,6 @@ pub(crate) fn prepare_core_cardinality_verification_after_admission(
     prepare_verified_cardinality_receipt(receipt, engine, registry, caps, ctx)
 }
 
-/// Complete the staged verification after the host has copied `current`.
-/// Revalidate the receipt here because this operation is also reachable via
-/// the generic wire protocol, where callers can construct arbitrary payloads.
 pub fn finish_core_cardinality_verification(
     prepared: &Value,
     current: &Value,
@@ -1025,9 +992,6 @@ pub fn finish_core_cardinality_verification(
     finish_verified_cardinality_current(receipt, current, ctx)
 }
 
-/// Complete a host-staged verification using values already admitted in the
-/// same invocation Context. `prepared` is the private result of the preceding
-/// receipt-validation phase, not caller input.
 pub(crate) fn finish_core_cardinality_verification_after_admission(
     prepared: Value,
     current: Value,
@@ -1053,7 +1017,6 @@ fn finish_verified_cardinality_current(
     Ok(receipt)
 }
 
-/// Verify a retained declaration and reject forged, altered or stale receipts.
 pub fn verify_core_cardinality_declaration(
     receipt: &Value,
     current: &Value,
@@ -1265,7 +1228,6 @@ mod tests {
             Some(&obj(vec![("state", text("missing"))]))
         );
         let mut future = source();
-        // Mutate through the ordered representation; an unknown value remains visible.
         let Value::Object(root) = &mut future else {
             panic!()
         };
@@ -2126,8 +2088,6 @@ mod tests {
                 ]),
             ),
         ];
-        // The matrix varies only request input. Reuse its immutable runtime
-        // resources rather than reconstructing the same Engine per case.
         let engine = engine();
         let registry = Registry::new();
         for (name, request) in requests {
