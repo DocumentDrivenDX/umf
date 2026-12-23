@@ -182,21 +182,24 @@ enforces it, and the precondition is removed from the action. Anything else is
 | `expect_unmet` on an entity's exact-key effect | `NOT_FOUND`, with `field` set to the parameter |
 | A violation of a refusal-coded constraint | That constraint's code (SD-035) |
 | A failure the classifier names `CONFLICT` | `CONFLICT`, without the native text **[change D-6]** |
-| A failure the classifier names `RETRY` | Not an app outcome: the host retries the whole transaction, and `app.interpret` refuses the input |
+| A failure the classifier names `RETRY`, with `retryable` set | Not an app outcome: the host rolls back and retries the whole transaction, and `app.interpret` refuses the input |
 | A failure the classifier names `NATIVE_FAILURE` | `NATIVE_FAILURE`, without the native text |
 
-The names are the shared classifier's, defined once in
-[ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md). A business
+The names, their SQLSTATEs, receipts and `retryable` flag are the shared classifier's,
+defined once in ADR-010 decision 4
+([ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md)). A business
 rejection is shown to the person; a retryable failure never is.
 
-**The first membership row.** An action that creates a scope record, such as a team,
-also makes its creator the first admin. That admin row cannot pass the membership's
-own row rule, because no admin exists yet. The rule, matching SD-035: the host runs
-the action's `tx/2` statements and then inserts the first membership row in one
-transaction that the host owns, and the membership insert runs under the batch
-audience. `app.lower` marks the action's membership `create` as `bootstrap`, and
-lowers the rest as one person's `tx/2` action. A `tx/2` effect never carries an
-audience of its own.
+**Team creation.** An action that creates a scope record, such as a team, also makes
+its creator the first admin. No person rule can admit that admin row, because no admin
+exists yet. The rule is SD-035's and ADR-010 decision 1's: team creation is a host
+operation in one transaction the host owns, with two audiences. The team row is
+inserted as the person and the creator's admin row under the batch audience. It is
+not a `tx/2` action, because a `tx/2` action runs as one principal. `app.lower`
+therefore lowers such an action to the person's `tx/2` action for the team row and
+marks the membership `create` as `bootstrap`, for the host to write under the batch
+audience in the same transaction. A `tx/2` effect never carries an audience of its
+own.
 
 ## Derived values
 

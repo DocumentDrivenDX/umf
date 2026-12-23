@@ -108,9 +108,9 @@ at `460c8dbf`.
 6. **Checks are database cases.** `app.checks` turns a document's checks into cases of
    the shared fixture format, each with its declared outcomes. One test-only harness in
    UMF's repository runs them on PostgreSQL 18 (CONTRACT-093).
-7. **The first membership row is a host operation.** Creating a team writes its
-   creator's admin row under the batch audience, in a transaction the host owns, as
-   SD-035 states. `app.lower` marks that insert `bootstrap`; it is not part of a single
+7. **Team creation is a host operation, with two audiences.** As SD-035 states, the
+   team row is inserted as the person and the creator's admin row under the batch
+   audience, in one transaction the host owns. `app.lower` marks that insert `bootstrap`; it is not part of a single
    person's `tx/2` action (CONTRACT-092, "Actions").
 
 ## 4. What is cut, and who owns it instead
