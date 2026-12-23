@@ -223,7 +223,6 @@ def crate_payload(archive, record):
 def upload_crate(payload, record):
     token = os.environ.get("CARGO_REGISTRY_TOKEN")
     require(token, "The crates.io Trusted Publishing step did not supply a token")
-    # HTTPSConnection sends the token only to crates.io and never follows redirects.
     connection = http.client.HTTPSConnection("crates.io", timeout=60)
     try:
         connection.request("PUT", "/api/v1/crates/new", body=payload,
@@ -289,7 +288,6 @@ def main():
                                     "--registry=https://registry.npmjs.org"], check=True)
                 else:
                     upload_crate(payloads[archive.name], record)
-            # Companion crates must reach the index before their dependents.
             wait = 45 if args.registry == "crates" else 0
         else:
             wait = 0
@@ -297,7 +295,6 @@ def main():
             continue
         pending = f'{record["file"]} is awaiting registry visibility. Use verify before any retry.'
         if args.command == "publish" and args.registry == "npm":
-            # npm can accept the upload while its scan delays public visibility.
             print(f"::notice::{pending}")
         else:
             raise ValueError(pending)
