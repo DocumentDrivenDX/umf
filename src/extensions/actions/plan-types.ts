@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../generated/core-model';
 import type {RegistryBase as Registry} from '../../registry/base';
 import type {Document} from '../../model/types';

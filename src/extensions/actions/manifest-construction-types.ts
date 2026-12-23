@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {CoreKeyTupleReceipt} from '../../model/key-tuple';
 import type {ActionManifest} from './manifest-types';
 import type {ActionPlanArtifact} from './plan-types';

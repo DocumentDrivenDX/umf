@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {createSecurityLogicEngine} from '../../../bindings/core/wasm/index.js';
 import {createSecurityCandidateConditionEngine} from '../../../bindings/core/wasm/index.js';
 import {createSecurityFunctionsEngine} from '../../../bindings/core/wasm/index.js';

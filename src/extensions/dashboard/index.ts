@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {DASHBOARD_EXTENSION,dashboardPackage} from './package';
 export {DASHBOARD_EXTENSION,dashboardPackage} from './package';
 export interface DashboardReference {module:string;element:string;}

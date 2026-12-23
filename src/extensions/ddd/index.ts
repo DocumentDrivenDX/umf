@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {DDD_EXTENSION,dddPackage} from './package';
 export {DDD_EXTENSION,dddPackage} from './package';
 export interface DddReference {module:string;element:string;}

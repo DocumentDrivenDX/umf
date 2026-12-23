@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import stableManifest from '../../../spec/extensions/binding-stable/package.json';
 import manifest from '../../../spec/extensions/binding/package.json';
 import bit128Manifest from '../../../spec/extensions/binding-128/package.json';

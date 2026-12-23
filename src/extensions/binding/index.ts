@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 export * from './bit128';
 import type {BINDING_EXTENSION,stableBindingPackage,bindingPackage} from './package';
 export {BINDING_EXTENSION,stableBindingPackage,bindingPackage} from './package';
