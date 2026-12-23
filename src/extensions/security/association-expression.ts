@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {ProtectionLiteralBudget} from './protection/literals';
 import {createCandidateEntityTermScope,readCandidateEntityTermScope,readCandidateEntityTermScopeRoot,resolveCandidateEntityTerm} from './entity-terms-candidate';
 import {resolveCandidateSecurityOntology} from './ontology-checks-candidate';

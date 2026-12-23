@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError,type Document,type Validation} from '../../model/types';
 import {copyJson} from '../../model/json';
 import {RegistryBase} from '../../registry/base';

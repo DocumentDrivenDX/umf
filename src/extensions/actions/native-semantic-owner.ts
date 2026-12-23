@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {SemanticValidator} from '../../registry/registry';
 import {composeOwnedSemanticValidator,semanticOwnerMatches,semanticValidatorComposition,type SemanticOwnerIdentity} from '../../registry/semantic-owner';
 

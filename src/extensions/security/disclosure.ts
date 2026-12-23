@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {SecurityOutput} from './evaluate';
 import type {SecurityRef} from './types';
 

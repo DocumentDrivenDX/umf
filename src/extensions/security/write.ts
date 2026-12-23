@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {SecurityFact,SecurityFactCut} from './evaluate';
 import type {SecurityDecision} from './logic';
 import type {SecurityRef} from './types';

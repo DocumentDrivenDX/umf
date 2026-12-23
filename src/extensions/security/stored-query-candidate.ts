@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import wire from '../../../spec/extensions/security-protection/schema.json';
 import {copyJson} from '../../model/json';
 import type {Json} from '../../model/types';

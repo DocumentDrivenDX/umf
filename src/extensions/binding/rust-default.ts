@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Diagnostic,ExtensionPackage,Json,Scope,Validation} from '../../model/types';
 import type {Registry} from '../../registry/registry';
 import {UmfError} from '../../model/errors';

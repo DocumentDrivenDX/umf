@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {createSecurityLogicEngine} from '../../../bindings/core/node/index.js';
 import {createSecurityCandidateConditionEngine} from '../../../bindings/core/node/index.js';
 import {createSecurityFunctionsEngine} from '../../../bindings/core/node/index.js';

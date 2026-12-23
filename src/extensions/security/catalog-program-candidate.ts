@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../../model/json';
 import {prepareCandidateLiteralOperation,type CandidateLiteralOperation} from './candidate-literal-runtime';
 import {prepareCoreKeyTuples,type PreparedCoreKeyTuples} from '../../model/key-tuple';

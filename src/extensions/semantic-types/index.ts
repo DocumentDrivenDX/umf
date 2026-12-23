@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {CoreSemanticTypeReference,Json,JsonObject} from '../../model/types';
 export {SEMANTIC_TYPES_EXTENSION,semanticTypesPackage} from './package';
 export {SemanticTypeRegistry,validateSemanticTypeValue,semanticTypesRegistry,getSemanticTypes,setSemanticTypes} from '#umf-source';

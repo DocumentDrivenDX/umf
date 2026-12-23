@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError,type Json,type Diagnostic,type Document} from '../../../model/types';
 import type {SecurityRef} from '../types';
 import {resolveCandidateProtectionDomains} from '#security-candidate-condition';

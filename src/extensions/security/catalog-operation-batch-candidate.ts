@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../../model/json';
 import {readCandidateCatalogProgram} from './catalog-program-candidate';
 import {CandidateSecurityOperationBudget} from './operation-budget-candidate';

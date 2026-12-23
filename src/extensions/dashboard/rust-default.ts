@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import manifest from '../../../spec/extensions/dashboard/package.json';
 import {UmfError} from '../../model/errors';
 import type {Document,Diagnostic,ExtensionPackage,Json,Validation} from '../../model/types';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {CoreKeyTupleValue} from '../../model/key-tuple';
 import type {CoreLiteral} from '../../model/schema-literals';
 import type {SecurityDecision} from './logic';

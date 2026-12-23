@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError} from '../../model/errors';
 import type {SecurityPolicy,SecurityResolution} from './types';
 import type {SecurityDisclosureBatch} from './disclosure';

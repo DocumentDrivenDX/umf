@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError} from '../../model/errors';
 import {SecurityAuthorityGuard as HostScheduledSecurityAuthorityGuard} from './authority-guard';
 import type {SecurityAuthorityGuardSession} from './authority-guard';

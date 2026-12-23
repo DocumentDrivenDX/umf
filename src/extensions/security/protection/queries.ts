@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {canonicalSchemaJson} from '../../../model/schema-literals';
 import {UmfError,type Json,type Diagnostic} from '../../../model/types';
 import {protectionFieldIndex,type ProtectionParameterValidation} from './parameters';

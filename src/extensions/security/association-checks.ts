@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../../model/json';
 import {validateDocument} from '../../validation/document';
 import {readCandidateCoreSource,isIssuedCandidateCoreSource} from './core-source-candidate';

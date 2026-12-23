@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {AssociationLayout} from './model-associations';
 import type {JsonCarrier} from './model-shape';
 import type {ScalarCarrier} from './model-scalar';

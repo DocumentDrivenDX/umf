@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {scanJsonFrame} from '../../model/internal/scan-json-frame';
 import {readJsonValue} from '../../model/serialization';
 import {UmfError,type Json} from '../../model/types';

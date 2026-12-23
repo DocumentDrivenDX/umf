@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../../model/json';
 import {readCandidateCoreSource} from './core-source-candidate';
 import {validateCandidateRelationshipAssociation,resolveCandidateRelationshipTerm as resolveNativeRelationshipTerm,candidateWitnessTermCapability} from '#security-candidate-condition';

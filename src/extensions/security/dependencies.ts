@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {SecurityRef} from './types';
 
 export interface SecurityDependencies {fields:SecurityRef[];associations:SecurityRef[]}

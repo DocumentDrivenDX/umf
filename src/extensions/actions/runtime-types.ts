@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document} from '../../model/types';
 import type {CoreLiteral} from '../../model/schema-literals';
 import type {Action,ActionKeyReference,ActionReference,ActionRule} from './types';

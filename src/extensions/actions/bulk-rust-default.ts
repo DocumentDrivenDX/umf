@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError} from '../../model/errors';
 import type {ActionPlanArtifact} from './plan-types';
 import type {BulkOutcomeValidation} from './bulk';

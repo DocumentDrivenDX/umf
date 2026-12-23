@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import trustedActionsPackage from '../../../spec/extensions/actions/package.json';
 import {sagaPackage} from './saga-package';
 import type {Document, Diagnostic, Validation, ExtensionPackage} from '../../model/types';

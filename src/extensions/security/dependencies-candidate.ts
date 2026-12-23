@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {requireIssuedCandidateSecurityPolicyChecks} from './policy-checks-candidate';
 const refId=(r:any)=>JSON.stringify([r.documentId,r.moduleId,r.elementId]);
 const relationshipId=(r:any)=>JSON.stringify([r.documentId,r.moduleId,r.relationshipId]);

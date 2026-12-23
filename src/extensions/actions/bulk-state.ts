@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError} from '../../model/types';
 
 export type BulkJobStatus='queued'|'running'|'reconciling'|'completed'|'stopped'|'cancelled';

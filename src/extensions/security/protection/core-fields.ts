@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Element} from '../../../model/types';
 import type {SecurityRef} from '../types';
 export interface ProtectionFieldLocation {doc:Document;field:Element;documentIndex:number;moduleIndex:number;elementIndex:number}

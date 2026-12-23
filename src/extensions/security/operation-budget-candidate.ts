@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {ProtectionLiteralBudget} from './protection/literals';
 export class CandidateSecurityOperationBudget {
  readonly literal=new ProtectionLiteralBudget();

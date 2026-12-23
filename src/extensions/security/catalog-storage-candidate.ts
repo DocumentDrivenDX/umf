@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {validateCandidateCatalogStorage as validateNative} from '#security-candidate-condition';
 const id=(r:any)=>JSON.stringify([r.documentId,r.moduleId,r.elementId]);
 

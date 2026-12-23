@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {inspectSecurityPolicyV2Source} from '../policy-representation-v2';
 import {inspectProtectionCatalog} from './catalog';
 import type {Json,Diagnostic} from '../../../model/types';

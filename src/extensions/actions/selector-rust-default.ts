@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError} from '../../model/errors';
 import {copyJson} from '../../model/json';
 import type {ActionInputs, CompiledActionSelector, PreparedActionIdentities, SelectedActionIdentity, CompiledActionRule, ActionRulePhase} from './runtime-types';

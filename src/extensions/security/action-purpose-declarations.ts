@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError} from '../../model/types';
 export const SECURITY_ACTION_PURPOSES=Object.freeze(['read','field','original-authorized','reverse','vault-write','other'] as const);
 export type SecurityActionPurpose=typeof SECURITY_ACTION_PURPOSES[number];

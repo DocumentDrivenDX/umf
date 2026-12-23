@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../../model/json';
 import {requireIssuedCandidateAssociationChecks,type CandidateAssociationChecks} from './association-checks';
 import {resolveCandidateRelationshipTerm,type CandidateRelationshipTerm} from './relationship-candidate';

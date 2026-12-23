@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {CoreLiteral} from '../../model/schema-literals';
 import type {Json,Validation} from '../../model/types';
 export interface TableRef {module:string;element:string}

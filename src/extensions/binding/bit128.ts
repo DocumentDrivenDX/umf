@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {CURRENT_CORE_VERSION} from '../../generated/core-model';
 import type {bit128BindingPackage} from './package';
 export {bit128BindingPackage} from './package';

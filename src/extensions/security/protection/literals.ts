@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError,type Document,type Element} from '../../../model/types';
 import {candidateLiteralFieldRef,inspectCandidateLiteral,checkCandidateLiteralReceipt,type CandidateLiteralOperation,type CandidateLiteralLimits} from '../candidate-literal-runtime';
 export class ProtectionLiteralBudget {
