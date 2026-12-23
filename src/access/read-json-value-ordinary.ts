@@ -2,7 +2,6 @@
 import {UmfError} from '../model/errors';
 import type {Json} from '../model/types';
 
-/** Narrow N-API entry implemented by the shared Rust core. */
 export interface OrdinaryReadJsonValueBinding {
   readJsonValueOrdinaryText(source: string, formatIsJson: boolean): string;
 }
@@ -12,8 +11,6 @@ type WireOutcome =
   | {ok: true; value: WireValue}
   | {ok: false; code: string; path: string; message: string};
 
-// These intrinsics frame the private addon response. The semantic preflight
-// below intentionally performs a live JSON.parse lookup on every invocation.
 const parseFrame = JSON.parse.bind(JSON) as (text: string) => WireOutcome;
 const NativeArray = Array;
 const arrayIsArray = Array.isArray;
@@ -22,15 +19,9 @@ const define = Object.defineProperty;
 const objectKeys = Object.keys;
 const hasOwn = Object.hasOwn;
 
-/**
- * Explicit ordinary-profile opt-in for primitive string inputs. Catalog mode
- * and arbitrary host objects remain on the TypeScript-selected route.
- */
 export function readJsonValueOrdinary(binding: OrdinaryReadJsonValueBinding, source: string, format: unknown = 'yaml'): Json {
   if (typeof source !== 'string') throw new TypeError('source must be a primitive string');
 
-  // Keep the source-level order: first text limit, live JSON.parse preflight,
-  // parser composition's second length observation, then Rust extraction.
   if (source.length > 4_000_000) throw new UmfError('LIMIT', 'Source text exceeds limit');
   const isJson = format === 'json';
   if (isJson) {
@@ -42,8 +33,6 @@ export function readJsonValueOrdinary(binding: OrdinaryReadJsonValueBinding, sou
   }
   void source.length;
 
-  // JSON mode has already completed the live host preflight above. Rust then
-  // composes through its YAML parser to preserve the predecessor's diagnostics.
   const raw = binding.readJsonValueOrdinaryText(source, isJson);
   const outcome = parseFrame(raw);
   if (!outcome || typeof outcome !== 'object' || !hasOwn(outcome, 'ok')) {
