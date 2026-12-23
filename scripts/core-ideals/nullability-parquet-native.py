@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-"""Native Parquet availability counterexamples, pinned to PyArrow 21.0.0."""
 import json,hashlib
 from pathlib import Path
 import pyarrow as pa,pyarrow.parquet as pq
@@ -30,7 +28,6 @@ def add(kind,parent,member,label,input,field,expected,rejected=False,array=None,
    if hidden is not None:record['hiddenChildValues']=hidden
    stage='write'
    path=root/(id+'.parquet');pq.write_table(table,path,compression='NONE',use_dictionary=False,version='2.6',store_schema=embedded);stage='read';file=pq.ParquetFile(path);back=file.read().to_pylist()
-   # JSON normalizes map pair tuples solely in the evidence representation.
    assert not rejected,(id,'Unexpected native acceptance');assert json.loads(json.dumps(back))==[expected],(id,back,expected)
    payload=path.read_bytes();record.update({'outcome':'accepted','path':str(path),'bytes':len(payload),'sha256':hashlib.sha256(payload).hexdigest(),'output':back,'physicalSchema':'\n'.join(str(file.schema).splitlines()[1:]),'columns':[{'name':file.schema.column(i).name,'path':file.schema.column(i).path,'definitionLevel':file.schema.column(i).max_definition_level,'repetitionLevel':file.schema.column(i).max_repetition_level} for i in range(len(file.schema))],'footerMetadata':{k.decode():v.decode() for k,v in (file.metadata.metadata or {}).items() if k!=b'ARROW:schema'},'embeddedArrow':b'ARROW:schema' in (file.metadata.metadata or {})})
    record['leafAvailability']=native_availability(file.schema_arrow)
@@ -58,7 +55,6 @@ for parent in [False,True]:
    for label,value in [('null',None),('empty',[]),('null-member',[None] if kind=='list' else [('a',None)]),('present',[7] if kind=='list' else [('a',7)])]:
     expected={'value':[] if label=='null' and not parent else value}
     add(kind,parent,member,label,{'value':value},field,expected,not member and label=='null-member')
-# The parent mask must not be mistaken for a native default-as-execution rule.
 masked=[('struct',pa.StructArray.from_arrays([pa.array([99],pa.int32())],fields=[pa.field('value',pa.int32(),nullable=False)],mask=pa.array([True])),{'value':99}),('list',pa.ListArray.from_arrays(pa.array([0,2],pa.int32()),pa.array([7,9],pa.int32()),mask=pa.array([True])),[7,9]),('map',pa.MapArray.from_arrays(pa.array([0,1],pa.int32()),pa.array(['a']),pa.array([99],pa.int32()),mask=pa.array([True])),[['a',99]])]
 for kind,array,hidden in masked:
  for nullable in [False,True]:

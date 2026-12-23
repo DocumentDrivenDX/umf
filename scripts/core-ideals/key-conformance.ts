@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import assert from 'node:assert/strict';
 import {verifyKeyAuthoredRoundTrips,verifyKeyIdentityConflicts} from './key-roundtrips';
 import {verifyKeyNativeRoundTrips} from './key-native-roundtrips';

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {chromium} from 'playwright';
 import {cardinalityTableSpecCases} from './cardinality-tablespec-cases';
 import {classifyTableSpecCardinality} from '../../src/index-node-v4';

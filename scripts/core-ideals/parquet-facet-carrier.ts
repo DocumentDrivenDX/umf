@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../../src/model/json';
 import {UmfError} from '../../src/model/types';
 import {parquetCarriers} from './parquet-carriers';
@@ -10,8 +9,6 @@ export type ParquetFacetCarrier=
  |{kind:'fixed';bytes:number}
  |{kind:'decimal';carrier:'int32'|'int64'|'bytes'|'fixed';precision:number;scale:number;bytes?:number};
 export interface ParquetFacetFileRequest {recordName:string;fieldName:string;nullable:boolean;fieldId?:number;carrier:ParquetFacetCarrier;metadata?:Record<string,string>;}
-/** Empty file with explicit native declarations, not a row writer or ideal projection.
- * Metadata is transported verbatim and never becomes a validator. */
 export function parquetFacetFile(input:ParquetFacetFileRequest):Uint8Array {
  const request=copyJson(input) as unknown as ParquetFacetFileRequest;
  const fail=(message:string):never=>{throw new UmfError('PARQUET_FACET_CARRIER',message);};

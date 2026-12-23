@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Native discovery: array layout, domain and JSON boundaries; no binding claim. */
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 const name='umf-cardinality-postgresql-'+randomUUID();let created=false;

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {cardinalityTableSpecCases} from './cardinality-tablespec-cases';
 import * as u from '../../src/index-node-v4';
 const rows=cardinalityTableSpecCases().map(row=>{

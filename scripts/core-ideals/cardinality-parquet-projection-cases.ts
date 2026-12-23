@@ -1,6 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
-// Synthetic current-core fixture for active operation/projection behavior.
 import {declareCoreCardinality, type Document, type Element, type ScalarType} from '../../src/index-node-v4';
 import type {CardinalityParquetRequest, ParquetCardinalityCarrier} from '../../src/core-ideals/cardinality-parquet-projection';
 import {parquetCardinalityCarrierCases} from './cardinality-parquet-carrier-cases';

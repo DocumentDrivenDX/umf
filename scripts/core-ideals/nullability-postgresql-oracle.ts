@@ -1,11 +1,9 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {createHash,randomUUID} from 'node:crypto';
 import {importPostgresqlCatalogCapture,exportPostgresqlCatalogCapture} from "../../src/index-node-v4";
 import {readJsonValue, writeJsonValue} from '../../src/model/serialization';
 import {copyJson} from '../../src/model/json';
 import type {Document} from '../../src/model/types';
 
-// Evidence of PostgreSQL behavior, not a nullability classifier or equivalence proof.
 const name='umf-nullability-postgresql-'+randomUUID();let created=false;
 async function run(args:string[],input?:string){
  const p=Bun.spawn(args,{stdin:input===undefined?'ignore':'pipe',stdout:'pipe',stderr:'pipe'});
@@ -43,7 +41,6 @@ try{
  let ready=false;for(let i=0;i<120;i++){try{if((await exec(['cat','/proc/1/comm'])).trim()!=='postgres')throw Error('Initializing');await exec(['pg_isready','-U','postgres']);ready=true;break;}catch{await Bun.sleep(250);}}if(!ready)throw Error('Server not ready');
  if((await sql('SHOW server_version_num')).trim()!=='170004')throw Error('Wrong native version');
  await sql(sourceSql);
- // Session-local function records native SQLSTATE without turning expected errors into harness success.
  const helper=`CREATE FUNCTION pg_temp.probe(statement text) RETURNS jsonb LANGUAGE plpgsql AS $$ DECLARE value integer; BEGIN EXECUTE statement INTO STRICT value; RETURN jsonb_build_object('sqlstate','00000','value',value); EXCEPTION WHEN OTHERS THEN RETURN jsonb_build_object('sqlstate',SQLSTATE,'value',NULL); END $$;`;
  const rows=[];
  for(const [id,statement,sqlstate,value] of cases){

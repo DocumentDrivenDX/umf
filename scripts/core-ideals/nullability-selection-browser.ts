@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {chromium} from 'playwright';
 import {nullabilitySelectionCases} from './nullability-selection-cases';
 import {selectCoreElements} from '../../src/index-node-v4';

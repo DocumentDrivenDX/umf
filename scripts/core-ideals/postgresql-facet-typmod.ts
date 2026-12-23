@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../../src/model/json';
 import {readJsonValue} from '../../src/model/serialization';
 import {type NativeJson} from '../../src/model/native-json';
@@ -15,10 +14,6 @@ function integer(n:NativeJson|undefined):number|undefined{
  if(n?.kind!=='number')return undefined;
  try{const value=readJsonValue(n.value,'json');return typeof value==='number'&&Number.isSafeInteger(value)?value:undefined;}catch(e){if(!(e instanceof UmfError))throw e;return undefined;}
 }
-/** Internal native interpretation for PostgreSQL 17.4. Not a core-facet or constraint classification.
- * Numeric layout follows REL_17_4 numeric.c: 4-byte offset, 16-bit precision,
- * signed 11-bit scale. Preserve unknown/reserved layouts rather than masking them.
- */
 export function inspectPostgresqlFacetType(input:NativeJson):PostgresqlFacetTypeInspection {
  const native=copyJson(input) as NativeJson;
  const unsupported=(reason:string):PostgresqlFacetTypeInspection=>({native,state:'unsupported',reason});

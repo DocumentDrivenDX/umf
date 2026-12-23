@@ -1,11 +1,9 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../../src/model/json';
 import {UmfError} from '../../src/model/types';
 import {parquetFacetFile,type ParquetFacetCarrier} from './parquet-facet-carrier';
 import {captureParquet} from '../../src/index-node-v4';
 import {decodeParquetFooter,type ParquetWireValue} from '../../src/index-node-v4';
 import {encodeParquetWire} from '../../src/index-node-v4';
-/** Compose validated scalar declarations into one empty native record file. No row writer. */
 export function parquetKeyFile(recordName:string,input:{name:string;carrier:ParquetFacetCarrier;fieldId?:number}[]):Uint8Array {
  const columns=copyJson(input) as unknown as typeof input;
  if(!columns.length||columns.length>1000)throw new UmfError('PARQUET_KEY_CARRIER','Expected 1..1000 native scalar fields');

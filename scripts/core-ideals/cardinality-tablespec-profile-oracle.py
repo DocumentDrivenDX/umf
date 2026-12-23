@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-"""Assert pinned native declaration and generated-schema boundaries before UMF binding work."""
 import os,sys,json,hashlib,runpy,importlib.metadata
 from pathlib import Path
 os.environ.setdefault('SPARK_LOCAL_IP','127.0.0.1')
@@ -17,7 +15,6 @@ assert Path(tablespec.type_mappings.__file__).read_bytes()==(root/'src/tablespec
 UMF=runpy.run_path(str(root/'src/tablespec/models/umf.py'))['UMF']
 validator=jsonschema.Draft202012Validator(json.loads((root/'src/tablespec/schemas/umf.schema.json').read_text()))
 gen=runpy.run_path('native/tablespec/cardinality-runtime/generators.py')
-# Expectations are authored independently of the observed native results.
 cases=[]
 def add(name,column,runtime,schema):
     cases.append({'case':name,'source':{'version':'1.0','table_name':'Cardinality','columns':[{'name':'value',**column}]},'expectedRuntime':runtime,'expectedSchema':schema})
@@ -54,8 +51,6 @@ for t in ['VARCHAR','DECIMAL','INTEGER','DATE','DATETIME','TIMESTAMP','BOOLEAN',
 assert 'future_shape' not in by['future-column-content']['normalizedColumn']
 assert by['future-column-content']['source']['columns'][0]['future_shape']=={'unknown':[1,2]}
 embedding=by['embedding-three'];assert embedding['normalizedColumn']['dimension']==3
-# Raw and normalized inputs must not be conflated. None-valued descriptions in a
-# full model dump cause the pinned generator to emit invalid JSON Schema annotations.
 assert not embedding['generatedJsonSchemaValid']
 raw_embedding_json=gen['generate_json_schema'](embedding['source'])
 jsonschema.Draft7Validator.check_schema(raw_embedding_json)
@@ -64,13 +59,11 @@ assert embedding['generatedJsonSchema']['properties']['value']['minItems']==3
 assert embedding['generatedJsonSchema']['properties']['value']['maxItems']==3
 assert by['embedding-string']['normalizedColumn']['dimension']==3
 assert by['embedding-boolean']['normalizedColumn']['dimension']==1
-# Raw generator acceptance is not schema/model acceptance: malformed prefixes are lowered too.
 raw_controls=[]
 for name in ['EMBEDDING_FUTURE','embedding','embedding-missing','scalar-stray-dimension']:
     row=by[name];raw_controls.append({'case':name,'runtimeAccepted':row['runtimeAccepted'],'checkedSchemaAccepted':row['checkedSchemaAccepted'],'jsonSchema':gen['generate_json_schema'](row['source']),'sparkSource':gen['generate_pyspark_schema'](row['source'])})
 assert raw_controls[0]['jsonSchema']['properties']['value']['type']=='array'
 assert 'items' not in raw_controls[2]['jsonSchema']['properties']['value']
-# Explicit expected value behavior, including different meanings of absence and item nulls.
 values=[
  ('ordered',[3.0,1.0,2.0],True,True),('duplicates',[1.0,1.0,1.0],True,True),
  ('empty',[],False,True),('short',[1.0],False,True),('long',[1.0,2.0,3.0,4.0],False,True),

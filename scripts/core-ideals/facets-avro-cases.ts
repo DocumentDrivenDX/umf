@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import * as u from '../../src/index-node-v4';
 import selection from '../../fixtures/avro/facet-selection-cases.json';
 export function avroFacetCase(nativeSource:string,scalarType:u.ScalarType,options:Partial<u.AvroFacetRequest>={}){

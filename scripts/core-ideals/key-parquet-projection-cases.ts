@@ -1,8 +1,6 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {avroKeyProjectionCases} from './key-avro-projection-cases';
 import type {KeyParquetRequest} from '../../src/core-ideals/key-parquet-projection';
 import type {ParquetFacetCarrier} from './parquet-facet-carrier';
-/** Shared authored-key vectors; Parquet's physical choices are explicit and independent. */
 export function parquetKeyProjectionCases(){
  const rows=avroKeyProjectionCases().map(c=>{
   const columns:KeyParquetRequest['columns']=c.request.columns.map((column,index)=>{

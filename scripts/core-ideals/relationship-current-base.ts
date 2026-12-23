@@ -1,8 +1,6 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
 import type {Document} from '../../src';
 
-/** Independently authored current base for the retained relationship shape proposals. */
 export function relationshipCurrentBase():Document{
  const definitions=[
   {id:'Order',fields:['id']},

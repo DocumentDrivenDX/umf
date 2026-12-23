@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-"""Pinned native discovery for Cardinality; no UMF classification is inferred."""
 import hashlib, io, json, warnings
 from pathlib import Path
 import avro, avro.io, avro.schema, fastavro
@@ -45,7 +43,6 @@ for row in rows:
                                'exactInputRecovery': value == row['value']})
         checks[-1]['warnings'] = [str(w.message) for w in caught]
 
-# Raw block streams may differ from the language-level unique-key map.
 map_schema = json.dumps({'type': 'map', 'values': 'long'})
 wire_checks = []
 for label, hex_value in [('positive-block', '0402610202610400'), ('negative-block', '030c02610202610400')]:
@@ -58,7 +55,6 @@ for label, hex_value in [('positive-block', '0402610202610400'), ('negative-bloc
         wire_checks.append({'id': label, 'codec': codec, 'hex': hex_value, 'decoded': value,
                             'rewrittenHex': rewritten.hex(), 'exactByteRecovery': False})
 
-# Native shape validation, not host-language coercion or implicit item inference.
 refusals = []
 for label, schema, value in [
     ('array-rejects-map', {'type': 'array', 'items': 'long'}, {'a': 2}),
@@ -75,7 +71,6 @@ for label, schema, value in [
         else:
             raise AssertionError((label, codec, 'Unexpected acceptance'))
 
-# Branch order is a representation detail, never discarded on up-classification.
 union_checks = []
 first = next(r for r in rows if r['id'] == 'nullable-array-present')['schema']
 last = next(r for r in rows if r['id'] == 'array-null-last')['schema']

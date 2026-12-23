@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {buildStandaloneBindingBrowserRuntime} from '../binding/browser-runtime';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';

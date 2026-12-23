@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-"""Parse and exercise every emitted record with both pinned native codecs."""
 import io, json, decimal, datetime, hashlib, warnings
 from pathlib import Path
 import avro, avro.io, avro.schema, fastavro
@@ -45,7 +43,6 @@ for row in rows:
     for engine,schema in schemas.items():
         data=write(engine,schema,v)
         decoded={e:read(e,s,data) for e,s in schemas.items()}
-        # Apache does not implement local-timestamp conversion; retain that discrepancy.
         if t=='local-timestamp-micros':
             assert decoded['apache']==0 and decoded['fastavro']==datetime.datetime(1970,1,1)
         else:

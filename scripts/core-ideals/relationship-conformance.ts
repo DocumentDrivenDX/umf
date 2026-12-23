@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import assert from 'node:assert/strict';
 import {assertJsonDataEqual} from './json-data-assert';
 import corpus from '../../fixtures/relationship/authored/corpus.json';
@@ -44,10 +43,7 @@ export function verifyRelationshipAuthoredCorpus(){
  assert.equal(cases.length,corpus.cases.length+1);
  return {cases,coreVersion:u.CURRENT_CORE_VERSION,operation:'current relationship declaration with retained extension content',unknownContentRetained:true,construction:{base:'independently authored current document',shapeProposals:{path:'fixtures/relationship/authored/corpus.json',originalCoreVersion:'0.6.0',archivedSha256:'aa751e8d09ad68e9423f3067f38ee51dd6bc9885a43bed22d1c8df3919a421bb',use:'relationship proposal values only; historical base is never promoted or treated as a current source'}}};
 }
-// Reexecute the binding tests here: the gate must not merely trust earlier counters.
 export async function verifyRelationshipBindingRoundTrips(){
- // Reuse the project's existing file isolation, concurrency and deadline
- // policy rather than running the complete inventory serially in one process.
  const command=[process.execPath,'scripts/run-tests.ts','--jobs','4','--keep-going',...relationshipTests];
  const child=Bun.spawn(command,{stdout:'pipe',stderr:'pipe',stdin:'ignore'});
  const [out,err,code]=await Promise.all([new Response(child.stdout).text(),new Response(child.stderr).text(),child.exited]);

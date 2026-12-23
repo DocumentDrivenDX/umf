@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {createHash} from 'node:crypto';
 import {avroAvailabilitySource} from './nullability-avro-cases';
 import {classifyAvroNullability, recoverAvroNullabilityBundle} from '../../src/index-node-v4';

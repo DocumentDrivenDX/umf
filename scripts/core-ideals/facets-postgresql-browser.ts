@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Browser facets use the current public bundle and optional pinned PostgreSQL WASM. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 const stages=['discovery','predicate','resolved','catalog','classification','projection'];

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Host-only native discovery and generated authored-carrier execution. */
 import assert from 'node:assert/strict';
 for(const command of [
  ['.venv/bin/python','scripts/core-ideals/key-parquet-discovery-native.py'],

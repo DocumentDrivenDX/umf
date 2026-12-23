@@ -1,6 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
-// Synthetic current-core fixture for active operation/projection behavior.
 import {type CoreCardinalityDeclaration} from "../../src/model/cardinality";
 import {declareCoreCardinality} from "../../src/index-node-v4";
 import type {Document, Json} from '../../src/model/types';
@@ -40,7 +38,6 @@ export function avroCardinalityProjectionCases():AvroCardinalityProjectionCase[]
  {
   const d=doc();add(declareCoreCardinality(d,{module:'m',element:'f'},{cardinality:'array',itemType:{module:'m',element:'f'}}),{type:'array',items:'long'},{value:[2,1,2]});
  }
- // Native shapes that cannot be recovered by assuming every valid field is singular.
  add(declareCoreCardinality(doc(),{module:'m',element:'f'},{cardinality:'one'}),'null',{value:null});
  const mixed=[{type:'array',items:'long'},{type:'map',values:'long'}];
  add(declareCoreCardinality(doc(),{module:'m',element:'f'},{cardinality:'array'}),mixed,{value:[2,1,2]});

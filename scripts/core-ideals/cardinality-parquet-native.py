@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-"""Pinned native Cardinality discovery; not a UMF binding acceptance test."""
 import hashlib
 import json
 from pathlib import Path
@@ -15,7 +13,6 @@ cases = []
 
 
 def normalized(value):
-    # Preserve maps as ordered pairs, including duplicate/non-string keys.
     return json.loads(json.dumps(value, ensure_ascii=False))
 
 

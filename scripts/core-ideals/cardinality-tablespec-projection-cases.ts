@@ -1,6 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
-// Synthetic current-core fixture for active operation/projection behavior.
 import {declareCoreCardinality, copyJson, type Document, type CoreCardinalityDeclaration, type CardinalityTableSpecRequest} from '../../src/index-node-v4';
 export function cardinalityTableSpecProjectionCases(){
  const rows:{name:string;author:CoreCardinalityDeclaration;request:CardinalityTableSpecRequest;expectedStatus:'blocked'|'projected'}[]=[];
@@ -18,7 +16,6 @@ export function cardinalityTableSpecProjectionCases(){
   const blocked=mode==='strict'&&(profile==='unresolved'||cardinality==='array'||cardinality==='map');
   rows.push({name:cardinality+'-'+item,author,request,expectedStatus:blocked?'blocked':'projected'});
  }
- // Exactness and unknown source obligations are separate from shape labels.
  for(const requireExactValues of [false,true])for(const mode of ['strict','report'] as const){
   const source:Document={umf:CURRENT_CORE_VERSION,id:'float',vocabularies:{},modules:[{id:'m',namespace:'',elements:[{id:'value',name:'value',kind:'field',scalarType:'float',extensions:{}}]}]};
   const author=declareCoreCardinality(source,{module:'m',element:'value'},{cardinality:'one'});

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import native from '../../fixtures/validation/nullability-tablespec-profile-native.json';
 import {importTableSpec, classifyTableSpecField, writeJsonValue, copyJson} from '../../src/index-node-v4';
 import type {Document, TableSpecNullabilityRequest} from '../../src/index-node-v4';
@@ -11,7 +10,6 @@ export function nullabilityTableSpecCases(){
  for(const nativeCase of native.rows)for(const nativeFormat of ['json','yaml'] as const){
   const text=writeJsonValue(copyJson(nativeCase.source),nativeFormat),source=tableSpecAvailabilitySource(text,nativeFormat);
   for(const profile of ['runtime-model','checked-schema','unresolved'] as const)for(const context of [null,'MD'])for(const mode of ['strict','report'] as const){
-   // Independent expectations from explicit source booleans, not native helper/coercion output.
    let expected:'required'|'absent-allowed'|'unspecified'='unspecified';
    if(profile==='runtime-model'&&['false','true'].includes(nativeCase.case))expected=nativeCase.case==='false'?'required':'absent-allowed';
    if(profile!=='unresolved'&&context==='MD'&&['mixed-map','all-false','all-true'].includes(nativeCase.case))expected=nativeCase.case==='all-true'?'absent-allowed':'required';

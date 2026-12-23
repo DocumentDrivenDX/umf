@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import base from '../../spec/core/field-sqlserver-projection.schema.json';
 const schema:any=structuredClone(base);
 schema.$id='urn:umf:core:nullability-sqlserver-projection:1.0.0';schema.title='Authored availability projection to SQL Server stored columns';

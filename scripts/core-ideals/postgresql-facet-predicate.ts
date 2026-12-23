@@ -1,9 +1,6 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../../src/model/json';
 import type {Json} from '../../src/model/types';
 
-/** Syntax candidates only. Names here do not establish native resolution, CHECK
- * enforcement, validation scope, input coercion, or a core facet assertion. */
 export type PostgresqlFacetPredicateCandidate =
  | {kind:'bound';operator:'>='|'<=';literal:string;cast?:string}
  | {kind:'length';functionName:string[];max:string}
@@ -44,8 +41,6 @@ function constant(v:Json|undefined,allowString:boolean):string|undefined{
  const n=node(v,'A_Const');if(!closed(n,['ival','fval',...(allowString?['sval']:[]),'location']))return;
  const variants=['ival','fval','sval'].filter(k=>n[k]!==undefined);if(variants.length!==1)return;
  const key=variants[0]!,part=n[key];if(!closed(part,[key]))return;
- // Protobuf JSON omits the zero-valued int32 field. Large SQL literals are
- // fval strings, never converted to a JavaScript number here.
  const raw=key==='ival'?(part.ival??0):part[key];
  if(key==='ival'&&(typeof raw!=='number'||!Number.isInteger(raw)||raw< -2147483648||raw>2147483647))return;
  const token=String(raw);return decimal.test(token)?token:undefined;
@@ -71,9 +66,6 @@ function term(v:Json|undefined,columnName:string):PostgresqlFacetPredicateCandid
   if(fn&&scale!==undefined&&/^(0|[1-9][0-9]*)$/.test(scale))return {kind:'scale',functionName:fn.name,scale};
  }
 }
-/** Inspect a pinned parser SELECT-expression tree, retaining every native node.
- * This intentionally has no Document input/output and cannot promote a facet.
- * Unknown syntax rejects the entire expression, including known conjuncts. */
 export function inspectPostgresqlFacetPredicate(input:unknown,columnName:string):PostgresqlFacetPredicateInspection{
  const native=copyJson(input),candidates:PostgresqlFacetPredicateCandidate[]=[];
  const result=(ok:boolean):PostgresqlFacetPredicateInspection=>({native,state:ok?'candidate':'unsupported',candidates:ok?candidates:[],requires:'catalog-resolution-and-enforcement-evidence'});

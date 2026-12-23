@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {classifyParquetRecordType,recoverParquetRecordTypeBytes} from "../../src/index-node-v4";
 import {classifyParquetRecord,recoverParquetRecordBytes} from "../../src/index-node-v4";
 import {parquetFieldPaths} from './parquet-field-cases';

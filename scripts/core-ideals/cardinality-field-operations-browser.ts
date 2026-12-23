@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {createHash} from 'node:crypto';
 import {chromium} from 'playwright';
 import {cardinalityFieldOperationsCases} from './cardinality-field-operations-cases';

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {chromium} from 'playwright';
 import {nullabilityTableSpecProjectionCases} from './nullability-tablespec-projection-cases';
 import {projectNullabilityToTableSpec} from '../../src/index-node-v4';

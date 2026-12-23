@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import assert from 'node:assert/strict';
 import {verifyFacetRoundTripsWorker,type FacetTask,type FacetInventory} from './facets-roundtrips';
 assert.ok(process.send,'Facet worker requires its coordinator');

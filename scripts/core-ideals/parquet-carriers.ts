@@ -1,10 +1,8 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {encodeParquetWire} from '../../src/index-node-v4';
 import type {ParquetWireValue} from '../../src/adapters/parquet/footer';
 import {UmfError} from '../../src/model/types';
 import {parquetCarriers} from '../../src/core-ideals/parquet-carriers';
 export {parquetCarriers};
-/** An empty data file carrying an explicit native schema; no row writer or ideal presence inference. */
 export function parquetRecordFile(recordName:string,columns:{fieldName:string;nativeType:keyof typeof parquetCarriers;repetition:'required'|'optional'|'repeated'}[]):Uint8Array{
  const text=(value:string):ParquetWireValue=>{if(!value||/[\u0000\uD800-\uDFFF]/u.test(value))throw new UmfError('PARQUET_FIELD_NAME','Nonempty Unicode scalar name without NUL required');return {kind:'binary',hex:Array.from(new TextEncoder().encode(value),b=>b.toString(16).padStart(2,'0')).join('')};};
  const int=(value:number):ParquetWireValue=>({kind:'i32',value:String(value)}),struct=(fields:{id:number;value:ParquetWireValue}[]):ParquetWireValue=>({kind:'struct',fields});

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import base from '../../spec/core/field-sqlserver-projection.schema.json';
 const schema:any=structuredClone(base);
 const check=process.argv.includes('--check');

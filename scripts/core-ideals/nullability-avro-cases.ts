@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {importAvroSchema,getAvroFieldMetadata} from "../../src/index-node-v4";
 
 

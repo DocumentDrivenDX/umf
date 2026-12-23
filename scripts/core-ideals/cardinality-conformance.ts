@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import assert from 'node:assert/strict';
 import {assertNativeRepresentationEqual} from './json-data-assert';
 import {createHash} from 'node:crypto';
@@ -22,7 +21,6 @@ type Reader=(path:string)=>Promise<Uint8Array>;
 const read:Reader=async path=>new Uint8Array(await Bun.file(path).arrayBuffer());
 const digest=(bytes:Uint8Array)=>createHash('sha256').update(bytes).digest('hex');
 const file=(name:string)=>`fixtures/validation/${name}.json`;
-/** Re-author a retained explicit Cardinality decision under current core, preserving its authored item reference. */
 export function replayCurrentCardinalityAuthor(row:any):u.CoreCardinalityDeclaration {
  const source=u.copyJson(row.author.source) as u.Document;
  if(source.umf===u.CURRENT_CORE_VERSION)return u.verifyCoreCardinalityDeclaration(row.author,row.author.target);
@@ -39,7 +37,6 @@ function retained(before:u.Document,after:u.Document){
  for(const m of before.modules)for(const e of m.elements){const target=after.modules.find(x=>x.id===m.id)?.elements.find(x=>x.id===e.id);assert.ok(target);for(const [key,value] of Object.entries(e.extensions))assertNativeRepresentationEqual(target.extensions[key],value);}
 }
 function unknown(source:u.Document){const d=u.copyJson(source) as unknown as u.Document;d.vocabularies.future={version:'1.0.0'};d.extensions={...d.extensions,future:{meaning:['9007199254740993',null]}};return d;}
-// These are test orchestration adapters over independently schema-checked public receipts.
 type Row={author:u.CoreCardinalityDeclaration;request:any};
 interface Binding {rows:Row[];project:(row:Row)=>any;recover:(r:any)=>any;compose?:(r:any)=>any;}
 const roundTrip=(value:any,format:'json'|'yaml')=>u.readJsonValue(u.writeJsonValue(u.copyJson(value),format),format) as any;
@@ -54,7 +51,6 @@ export async function verifyCardinalityRoundTrips(){
  const coverage={} as Record<System,{authoredCases:number;strictBlocks:number;reportResiduals:number;idealRecoveries:number;nativeCases:number;nativeBlocks:number;nativeRecoveries:number;compositions:number;labels:string[];historicalReplayCases:number;historicalReplayInputsEqual:number;currentReplayCases:number;currentReplayInputsEqual:number}>;
  for(const system of cardinalitySystems){
   const b=bindings[system],counts={authoredCases:0,strictBlocks:0,reportResiduals:0,idealRecoveries:0,nativeCases:0,nativeBlocks:0,nativeRecoveries:0,compositions:0,labels:[] as string[],historicalReplayCases:0,historicalReplayInputsEqual:0,currentReplayCases:0,currentReplayInputsEqual:0};coverage[system]=counts;
-  // Cover every ideal independently of whether the binding can express it.
   const base=b.rows.find(r=>r.author.provenance.cardinality==='one')!;
   for(const cardinality of ['one','array','map','unspecified'] as const)for(const mode of ['strict','report'] as const){
    const source=unknown(base.author.source);const field=source.modules.find(m=>m.id===base.author.identity.module)!.elements.find(e=>e.id===base.author.identity.element)!;
@@ -100,16 +96,12 @@ export async function verifyCardinalityRoundTrips(){
  for(const row of (await Bun.file(file('cardinality-parquet-profile-native')).json()).cases){const bytes=await read(row.path);assert.equal(digest(bytes),row.sha256);const source=upgrade(u.importParquetSchema(bytes,{id:'gate'}));
   for(const profile of ['present-value-schema','unresolved'] as const)for(const mode of ['strict','report'] as const)native('parquet',source,s=>u.classifyParquetCardinality(s,{index:1,identity:{module:'logical',element:'value'},profile,mode}),r=>u.recoverParquetCardinalityBytes(r,r.target),bytes,mode);
  }
- // SQL re-ingestion uses independently captured engine output from the fingerprinted
- // native run. This gate replays captures; it does not claim to run either engine.
  for(const system of ['postgresql','sqlserver'] as const){
   const proof=await Bun.file(file(`cardinality-${system}-projection-native`)).json();
   const source=upgrade(system==='postgresql'?u.importPostgresqlCatalogCapture(proof.nativeSource,{id:'fresh'}):u.importSqlServerCatalog(proof.nativeSource,{id:'fresh'}));
   if(system==='postgresql')for(const e of source.modules.find(m=>m.id==='postgresql.columns')!.elements)e.kind='field';
   for(const row of proof.rows){
    if(row.result.status==='blocked')continue;
-   // Re-author the recorded declaration under current core; do not infer item meaning from native storage.
-   // Current receipts verify in place; only older receipts are re-authored under the current core.
    const isHistorical=row.author.source.umf!==u.CURRENT_CORE_VERSION,currentAuthor=replayCurrentCardinalityAuthor(row);
    const currentRow={author:currentAuthor,request:row.request},result=await bindings[system].project(currentRow);
    if(isHistorical)coverage[system].historicalReplayCases++;else coverage[system].currentReplayCases++;
@@ -133,7 +125,6 @@ export async function verifyCardinalityRoundTrips(){
    }
    if(result.mapping.outcome==='exact'&&result.mapping.cardinality!=='unspecified')assert.equal(classified.mapping.cardinality,result.mapping.cardinality);
    const recovered=await bindings[system].recover(result) as u.Document,historicalTarget=u.copyJson(row.author.target) as u.Document;
-   // The authored replay above deliberately advances only the core marker; compare all remaining UMF and native content exactly.
    recovered.umf=historicalTarget.umf;
    assertNativeRepresentationEqual(recovered,historicalTarget);coverage[system].compositions++;
   }

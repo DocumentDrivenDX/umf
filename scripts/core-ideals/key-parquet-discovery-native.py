@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-"""Pinned Parquet collection-identity counterexamples and original byte fixtures."""
 import json,hashlib
 from pathlib import Path
 import pyarrow as pa
@@ -34,7 +32,6 @@ for name,schema,data,embedded,sorting in cases:
     if name=='repeated-list':assert columns[0]['repetitionLevel']==1
     rows.append({'id':name,'path':str(path),'storeSchema':embedded,'expectedSchema':'blocked' if name=='binary-metadata' else 'checked','rows':decoded,'rowGroups':native.metadata.num_row_groups,'columns':columns,'metadataHex':{k.hex():v.hex() for k,v in kv.items()},'sortingDeclared':sorting,'bytes':path.stat().st_size})
     paths.append(str(path))
-# A requiredness refusal is a positive control, not a uniqueness claim.
 invalid=pa.Table.from_pylist([{'id':None,'code':'a'}],schema=pair())
 try:pq.write_table(invalid,pa.BufferOutputStream())
 except (pa.ArrowException,ValueError) as error:control={'refused':True,'error':type(error).__name__,'message':str(error)}

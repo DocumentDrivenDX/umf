@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {parquetAvailabilitySource} from './nullability-parquet-cases';
 import {classifyParquetNullability,recoverParquetNullabilityBytes} from "../../src/index-node-v4";
 import {readJsonValue, writeJsonValue} from '../../src/model/serialization';

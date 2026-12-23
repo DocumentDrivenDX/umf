@@ -1,4 +1,3 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
 import io,json,hashlib,warnings
 from pathlib import Path
 from datetime import date,time,datetime,timezone,timedelta
@@ -36,7 +35,6 @@ for row in corpus['rows']:
     if op=='present' and row['nativeType']=='float':assert back['value']==1.0 and back['value']!=value
     else:assert back['value']==expected_value,(row['id'],codec,op,back,expected_value)
     outcomes.append({'operation':op,'status':'accepted','hex':data.hex(),'decoded':repr(back['value']),'inputNullCoercedToFalse':coerced_null,'floatNarrowing':op=='present' and row['nativeType']=='float'})
-   # Even nullable generated fields have no reader default for older writer schemas.
    empty={'type':'record','name':'Example','namespace':'availability','fields':[]}
    try:
     if codec=='apache':avro.io.DatumReader(avro.schema.parse(json.dumps(empty)),parsed).read(avro.io.BinaryDecoder(io.BytesIO(b'')))

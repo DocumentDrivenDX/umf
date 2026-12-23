@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-"""Check emitted artifacts against native TableSpec models and consumer generators."""
 import json,hashlib,runpy,importlib.metadata
 from pathlib import Path
 import jsonschema,tablespec.type_mappings,tablespec.format_utils
@@ -20,7 +18,6 @@ for row in rows:
     for key in ['length','max_length','precision','scale']:
         if key in col:assert type(col[key]) is int and 0<=col[key]<=9007199254740991
     native=model.model_dump(mode='json') if request['input']=='model-normalized' else source
-    # Only the closed, validated corpus above reaches the trusted native code generator.
     namespace={};exec(compile(gen['generate_pyspark_schema'](source),'<validated-projection-corpus>','exec'),namespace);carrier=namespace['facets_schema'].fields[0].dataType
     rules=[]
     if request['profile']=='gx-suite-spark':
@@ -48,7 +45,7 @@ for row in rows:
             assert carrier.precision==10 and carrier.scale==0 and s==0
             r=next(r for r in rules if r['type']=='expect_column_values_to_be_between');assert r['kwargs']['min_value']==-(10**p-1) and r['kwargs']['max_value']==10**p-1
         elif request['profile']=='pyspark-schema':assert (carrier.precision,carrier.scale)==(p,s)
-        elif request['profile']=='ingest-cast':assert p<=38 # Actual casts are covered by the separate pinned native profile oracle.
+        elif request['profile']=='ingest-cast':assert p<=38
         else:assert request['profile']=='declared-metadata'
         claims+=1
     for recovery in row['recoveries']:assert recovery['source']==row['author']['target'];recoveries+=1

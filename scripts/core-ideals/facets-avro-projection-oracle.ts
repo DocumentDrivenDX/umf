@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {assertJsonDataEqual} from './json-data-assert';
 import {facetsAvroProjectionCases} from './facets-avro-projection-cases';
 import {projectFacetsToAvro,recoverFacetsFromAvro} from "../../src/index-node-v4";

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Host-only acceptance entrypoint for the qualified SQL Server Cardinality binding. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 const commands=[['bun','scripts/core-ideals/cardinality-sqlserver-profile-oracle.ts'],['bun','scripts/core-ideals/cardinality-sqlserver-projection-oracle.ts']];

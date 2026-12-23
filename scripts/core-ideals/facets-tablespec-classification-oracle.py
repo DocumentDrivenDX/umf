@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-"""Verify portable facet classifications against pinned native generators, not their TS implementation."""
 import json,hashlib,runpy
 from pathlib import Path
 import pydantic,yaml,tablespec.type_mappings,tablespec.format_utils
@@ -28,8 +26,6 @@ for row in rows:
         except pydantic.ValidationError:source=None
     assert row['status']==('blocked' if request['mode']=='strict' and row['residuals'] else 'classified'),(row['case'],request)
     expected={};profile=request['profile']
-    # Derive expected positive claims from the pinned native output, with explicit
-    # core-domain restrictions. Missing/unsupported facets must not pass by omission.
     if source is not None:
         native=source['columns'][request['column']]
         if col['data_type'] in ['VARCHAR','CHAR','TEXT']:

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Host-only fresh qualification runs; this does not itself admit the Key ideal. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {mkdir} from 'node:fs/promises';
@@ -39,7 +37,6 @@ for (const [index, command] of (verifyOnly ? [] : commands).entries()) {
  const log = `.cache/key-gate-refresh/${index + 1}.log`;
  await Bun.write(log, stdout + '\n' + stderr);
  runs.push({command, exitCode, log, logSha256: digest(new TextEncoder().encode(stdout + '\n' + stderr))});
- // Persist failures and partial execution as such; a partial record is never a pass.
  await Bun.write(path, JSON.stringify({scope: 'Fresh Key native/browser qualification commands; separate conformance required', complete: false, idealAdmitted: false, nativeEquivalence: false, runs}, null, 2) + '\n');
  assert.equal(exitCode, 0, `Failed command; inspect ${log}`);
 }
@@ -58,7 +55,6 @@ for (const stem of proofs) {
  assert.ok(record.sha256 && Object.keys(record.sha256).length, `Missing proof fingerprints: ${p}`);
  paths.push(p);
  for (const [source, hash] of Object.entries(record.sha256)) {
-  // Only current Key binding proofs participate; historical core qualification is separate.
   assert.equal(digest(new Uint8Array(await Bun.file(source).arrayBuffer())), hash, `Stale proof ${p}: ${source}`);
   paths.push(source);
  }

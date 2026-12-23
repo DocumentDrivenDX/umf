@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {relationshipAvroProjectionCases} from './relationship-avro-projection-cases';
 import {projectRelationshipToAvro} from '../../src/index-node-v4';
 import assert from 'node:assert/strict';

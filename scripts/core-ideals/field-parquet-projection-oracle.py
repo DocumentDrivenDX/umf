@@ -1,4 +1,3 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
 import json,pathlib,pyarrow,pyarrow.parquet as pq
 assert pyarrow.__version__=='21.0.0'
 c=json.loads(pathlib.Path('fixtures/validation/field-parquet-projection-corpus.json').read_text())

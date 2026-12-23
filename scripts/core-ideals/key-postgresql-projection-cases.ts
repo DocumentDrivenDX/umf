@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {tableSpecKeyAuthors,keyRecord,keyId,keyCode} from './key-tablespec-projection-cases';
 import {type CoreKeyDeclaration} from "../../src/model/keys";
 import {declareCoreKey} from "../../src/index-node-v4";

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../../src/model/json';
 import {UmfError,SCALAR_TYPES,type Document,type Json,type Cardinality,type ScalarType} from '../../src/model/types';
 import {inspectParquetContainers,type ParquetContainer} from '../../src/index-node-v4';
@@ -14,7 +13,6 @@ export interface ParquetCardinalityNode {
 }
 export interface ParquetCardinalityShape {index:number;nodes:ParquetCardinalityNode[];}
 
-/** Internal present-value shape interpretation. Does not publish core assertions or decode rows. */
 export function inspectParquetCardinalityShape(source:Document,index:number):ParquetCardinalityShape {
  if(!Number.isSafeInteger(index)||index<=0)throw new UmfError('PARQUET_CARDINALITY_INDEX','A non-root schema index is required');
  const inspected=inspectParquetContainers(source),inventory=getParquetFieldMetadata(source);

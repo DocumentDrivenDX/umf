@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-"""Pinned scalar facet counterexamples; no UMF ideal/binding acceptance claim."""
 import hashlib
 import json
 from decimal import Decimal
@@ -66,7 +64,6 @@ for case in json.loads(fixture.read_text())['cases']:
                            metadata={b'future.schema': b'opaque', b'future.integer': b'9007199254740993'})
         table = pa.Table.from_arrays([array], schema=schema)
         for embedded in [False, True]:
-            # No partial file is retained for a refused native representation.
             sink = pa.BufferOutputStream()
             try:
                 pq.write_table(table, sink, version='2.6', compression='NONE',

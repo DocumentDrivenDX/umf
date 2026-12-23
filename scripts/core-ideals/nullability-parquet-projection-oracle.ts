@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {createHash} from 'node:crypto';
 import {parquetNullabilityProjectionCases} from './nullability-parquet-projection-cases';
 import {projectNullabilityToParquet,recoverNullabilityFromParquet} from "../../src/index-node-v4";

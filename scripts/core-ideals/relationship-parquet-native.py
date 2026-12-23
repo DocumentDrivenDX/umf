@@ -1,4 +1,3 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
 import json,hashlib
 from pathlib import Path
 import pyarrow as pa
@@ -22,7 +21,6 @@ for c in json.loads(Path('fixtures/validation/relationship-parquet-corpus.json')
  data=[{r['fieldName']:v} for v in references]
  table=pa.Table.from_pylist(data,schema=schema);sink=pa.BufferOutputStream();pq.write_table(table,sink,version='2.6');decoded=pq.read_table(pa.BufferReader(sink.getvalue()),use_threads=False).to_pylist()
  assert decoded==data
- # Files contain duplicate/dangling key values without any target collection.
  rows.append({'name':c['name'],'schema':str(native.schema),'rows':len(decoded),'graphEnforcement':False})
 Path('fixtures/validation/relationship-parquet-native.json').write_text(json.dumps({'version':pa.__version__,'scope':'16 generated nested reference schemas; duplicate/dangling values, empty lists and optional nulls do not enforce relationships','cases':rows,'sha256':{p:hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in ['fixtures/validation/relationship-parquet-corpus.json','scripts/core-ideals/relationship-parquet-native.py','scripts/core-ideals/relationship-parquet-oracle.ts','crates/umf-core/src/relationship_parquet_projection.rs','src/core-ideals/relationship-parquet-carrier.ts']}},indent=2)+'\n')
 print('PyArrow relationship schemas:',len(rows))

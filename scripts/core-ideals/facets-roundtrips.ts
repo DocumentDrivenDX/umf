@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {assertJsonDataEqual} from './json-data-assert';
 import assert from 'node:assert/strict';
 import * as u from '../../src/index-node-v4';
@@ -36,10 +35,6 @@ function resultContract(r: any, mode: 'strict'|'report') {
  }
 }
 
-/** Replays every authored matrix and composes emitted targets with classification.
- * SQL classification uses independently captured native catalogs; it does not
- * infer engine acceptance by parsing our own emitted SQL.
- */
 export type FacetTask={system:FacetSystem;start:number;end:number;aggregate?:boolean};
 export type FacetInventory=Record<FacetSystem,number>;
 export async function verifyFacetRoundTripsWorker(next:(inventory:FacetInventory)=>Promise<FacetTask|null>, progress: (system: FacetSystem, index: number) => void = () => {}) {
@@ -48,9 +43,6 @@ export async function verifyFacetRoundTripsWorker(next:(inventory:FacetInventory
  const sqlCapture = JSON.parse(sql.sourceText);
  const pgNative = JSON.stringify(pg.capture), pgSupplement = JSON.stringify(pg.supplement);
 
- // Native import is fixture preparation, independent of the row's profile,
- // mode and obligation. Reuse identical prepared documents; each row still
- // projects, classifies, serializes, recovers and verifies nonmutation.
  const fixtures=new Map<string,u.Document>();
  const fixture=(key:string,build:()=>u.Document)=>{let source=fixtures.get(key);if(!source){source=build();fixtures.set(key,source);}return source;};
  const avroRows=facetsAvroProjectionCases();
@@ -70,8 +62,6 @@ export async function verifyFacetRoundTripsWorker(next:(inventory:FacetInventory
     const native = pg.projections.find((p: any) => p.request.tableName === row.request.tableName);
     assert.equal(r.nativeSql, native.nativeSql);
     const relation = pg.capture.snapshot.relations.find((c: any) => c.name === row.request.tableName && c.schema === row.request.namespace); assert.ok(relation);
-    // Retain every property of this relation and every other capture member.
-    // Only the relation list and its CHECK supplement are explicitly selected.
     const nativeSource = JSON.stringify({...pg.capture, snapshot: {...pg.capture.snapshot, relations: [relation]}});
     const supplement = JSON.stringify({...pg.supplement, constraints: pg.supplement.constraints.filter((c: any) => c.relation === relation.name && c.schema === relation.schema)});
     const source = unknown(upgrade(u.importPostgresqlCatalogCapture(nativeSource, {id: 'facet-gate-relation'})));
@@ -151,8 +141,6 @@ export async function verifyFacetRoundTripsWorker(next:(inventory:FacetInventory
    const ideal=u.copyJson(row.author.target);
    for (const format of ['json', 'yaml'] as const) { assert.deepEqual(u.copyJson(await b.recover(serialized(r, format))), ideal); count.idealRecoveries++; }
    const c = await b.classify(r, row, index), source = u.copyJson(c.source);
-   // Admit/normalize immutable expected fixtures once. Every observed value
-   // still undergoes admission and complete structural/byte comparison.
    const native=c.native instanceof Uint8Array?new Uint8Array(c.native):u.copyJson(c.native);
    let report: any;
    for (const mode of ['strict', 'report'] as const) {
@@ -180,8 +168,6 @@ export async function verifyFacetRoundTripsWorker(next:(inventory:FacetInventory
  return coverage;
 }
 
-/** Independent rows run in isolated processes; the caller's existing file
- * watchdog bounds the complete matrix, including startup and all workers. */
 export async function verifyFacetRoundTrips(progress: (system: FacetSystem, index: number) => void = () => {}) {
  const parts=4,queue:FacetTask[]=[];
  let inventory:FacetInventory|undefined,dispatchError:unknown;

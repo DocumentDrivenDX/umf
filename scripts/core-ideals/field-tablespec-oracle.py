@@ -1,4 +1,3 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
 import json,runpy,hashlib
 from pathlib import Path
 import yaml,pydantic

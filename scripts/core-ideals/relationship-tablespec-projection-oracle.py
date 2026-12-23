@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-"""Independent native structural checks for emitted metadata, not join execution."""
 import hashlib, importlib.metadata, json, runpy
 from pathlib import Path
 import jsonschema
@@ -12,7 +10,6 @@ for entry in manifest['files']:
 root=Path('native/tablespec/sources/src/tablespec')
 UMF=runpy.run_path(str(root/'models/umf.py'))['UMF']
 validator=jsonschema.Draft202012Validator(json.loads((root/'schemas/umf.schema.json').read_text()))
-# Pin the registry actually consulted by the native model, including generated browser mapping.
 runpy.run_path('scripts/core-ideals/relationship-tablespec-domain-oracle.py')
 for name in ['sources.json','domain_types.py','domain_types.yaml','domain-base-types.json']:
  paths.append(Path('native/tablespec/relationship-runtime')/name)
@@ -32,7 +29,6 @@ for row in rows:
  assert emitted.cardinality.mandatory==(rel['targetMultiplicity']['min']>0)
  assert emitted.source_expression is None and emitted.target_expression is None and emitted.lookup_join is None and emitted.join_type is None
  assert all(p['sourceColumn'] in {c['name'] for c in native['columns']} and p['targetColumn'] in {c['name'] for c in target['columns']} for p in pairs)
- # Projection may append one outgoing carrier; unrelated native metadata is unchanged.
  before=original.get('relationships') or {};after=native['relationships'];assert after['outgoing'][:-1]==before.get('outgoing',[])
  assert {k:v for k,v in after.items() if k!='outgoing'}=={k:v for k,v in before.items() if k!='outgoing'}
  assert {k:v for k,v in native.items() if k!='relationships'}=={k:v for k,v in original.items() if k!='relationships'}
