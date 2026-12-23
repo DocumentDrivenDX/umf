@@ -103,7 +103,7 @@ def publish(record):
     require(match and tuple(map(int, match.groups())) >= (11, 5, 1), "npm CLI 11.5.1 or later is required")
     subprocess.run(["npm", "publish", str(archive.resolve()), "--access=public", "--ignore-scripts",
                     "--registry=https://registry.npmjs.org"], check=True, env=environment)
-    require(wait_visible(npm_visible, record, 120),
+    require(wait_visible(npm_visible, record, 900),
             "npm accepted the archive but the public bytes are not visible yet")
 
 
