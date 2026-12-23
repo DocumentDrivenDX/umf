@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {semanticTypeReferenceSchema} from '../generated/core-model';
 export interface ValidatorError {instancePath:string;schemaPath:string;keyword:string;params:unknown;message:string}
 export interface CompiledValidator<T=unknown> { (data:unknown):data is T; errors:ValidatorError[]|null }

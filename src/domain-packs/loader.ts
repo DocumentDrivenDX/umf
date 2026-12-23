@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 export const DOMAIN_PACK_LOADER_SCHEMA = {
  $schema:'https://json-schema.org/draft/2020-12/schema',$id:'urn:umf:domain-pack-loader:1.0.0',type:'object',
  required:['version','id','implementation_version','profile','runtime','entrypoint','configuration_schema','qualification','artifacts'],

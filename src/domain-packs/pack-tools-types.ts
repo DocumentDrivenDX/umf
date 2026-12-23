@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 export type PackToolsTarget='ddl'|'orm'|'crud';
 export type PackToolsSourceFormat='json'|'yaml';
 export interface PackToolsSource {

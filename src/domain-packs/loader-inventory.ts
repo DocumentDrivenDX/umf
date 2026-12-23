@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 const text={type:'string',minLength:1,maxLength:4096} as const;
 const integer=(minimum:number,maximum:number)=>({type:'integer',minimum,maximum} as const);
 export const LOADER_INVENTORY_SCHEMA = {$schema:'https://json-schema.org/draft/2020-12/schema',$id:'urn:umf:loader-inventory:1.0.0',type:'object',required:['version','id','allowed_hosts','request_interval_ms','max_bytes','max_total_bytes','max_documents','timeout_ms','retries','entries'],properties:{

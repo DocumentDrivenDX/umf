@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 export function generateArtifactCollectionSchema(){
  const text={type:'string',minLength:1};
  const references={type:'array',maxItems:10000,uniqueItems:true,items:text};

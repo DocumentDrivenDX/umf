@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../model/json';
 import {exactJsonNumberToken} from '../model/internal/json-number';
 import {UmfError} from '../model/types';
