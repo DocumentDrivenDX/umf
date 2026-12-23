@@ -1,22 +1,16 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError,pointer} from './errors';
 import type {Json} from './types';
 export const LIMITS = { maxDepth: 128, maxValues: 100_000, maxTextLength: 4_000_000 } as const;
-// Synchronous, isolated invocation scope. Ordinary callers keep the bootstrap bound.
 let catalogDepth=0;
 export function jsonValueLimit():number{return catalogDepth?1_000_000:LIMITS.maxValues;}
-/** True while an explicit catalog interpretation scope is active on this call stack. */
 export function inCatalogResourceScope():boolean{return catalogDepth>0;}
-/** Run a synchronous catalog interpretation with its explicitly larger finite value budget. */
 export function withCatalogResourceProfile<T>(work:()=>T):T {
  catalogDepth++;
  try {const result=work();if(result&&typeof (result as any).then==='function')throw new UmfError('LIMIT','Catalog resource scope must be synchronous');return result;}
  finally {catalogDepth--;}
 }
-/** Copy JSON data without invoking getters, toJSON, or custom prototypes. */
 export function copyJson(input: unknown): Json { return copyJsonCharged(input); }
 export type JsonCopyAccountingHooks={beforeProperty?:(key:string,path:string,isArray:boolean)=>void;retainText?:(text:string,path:string)=>void};
-/** Internal copy hook; public copyJson retains its exact interface. */
 export function copyJsonCharged(input: unknown,charge?:(visits:number)=>void,hooks?:JsonCopyAccountingHooks): Json {
   const active = new Set<object>();
   let values = 0;
@@ -42,8 +36,6 @@ export function copyJsonCharged(input: unknown,charge?:(visits:number)=>void,hoo
       if (Array.isArray(value) && (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= 0xffff_ffff || Number(key) >= value.length)) throw new UmfError('NON_JSON', 'Non-index array property', path);
       if(Array.isArray(value))arrayPropertyCount++;
       const item = visit(descriptor.value, path + '/' + pointer(key), depth + 1);
-      // Arrays retain the original own-property definition so inherited index
-      // setters cannot run. Fresh null-prototype object carriers can use assignment.
       if (Array.isArray(result)) Object.defineProperty(result, key, {value:item,enumerable:true,writable:true,configurable:true});
       else (result as Record<string, Json>)[key] = item;
     }

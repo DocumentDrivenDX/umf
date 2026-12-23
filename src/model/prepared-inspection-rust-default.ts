@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError} from './errors';
 import type {CoreModelPublicEngine} from './rust-public-default';
 import type {Document,Json} from './types';
@@ -20,7 +19,6 @@ function freeze(value:unknown):void {
     Object.freeze(value);
   }
 }
-/** Rust owns source admission, exact identity lookup and each selected meaning. */
 export function createPreparedCoreInspectionRustDefault(engine:Engine,isNativeError:(error:unknown)=>boolean=()=>false){
   const call=<T>(work:()=>unknown):T=>{try{return work() as T;}catch(error){
     if(!isNativeError(error))throw error;

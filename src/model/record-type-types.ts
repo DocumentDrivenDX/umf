@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document} from './types';
 import type {CoreKindDeclaration} from './field-kind';
 

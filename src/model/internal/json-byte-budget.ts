@@ -1,9 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {type Json,UmfError} from '../types';
-/** Exact JSON.stringify UTF-8 byte length for safely copied JSON, with early refusal.
- * String accounting matches the reviewed compact-dataset preflight, including
- * JSON escapes and lone-surrogate spelling, without serializing whole values.
- */
 export function boundedJsonBytes(value:Json,maximum=4_000_000):number {
  let bytes=0;
  const add=(n:number)=>{bytes+=n;if(bytes>maximum)throw new UmfError('LIMIT','Boolean lexical serialized JSON exceeds byte limit');};

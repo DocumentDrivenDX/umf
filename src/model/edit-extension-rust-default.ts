@@ -1,10 +1,8 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError} from './errors';
 import type {Document,Json} from './types';
 import type {Registry} from '../registry/registry';
 
 const CONTROL=new Set(['LIMIT','CAPACITY','RESOURCE_LIMIT','CANCELLED','METER_FAILURE','CANCELLATION_CHECK_FAILURE','CLOCK_CAPABILITY_REQUIRED','DEADLINE','DEADLINE_EXCEEDED']);
-/** Rust validates both sides of the host updater; the host only invokes it. */
 export function createEditExtensionRustDefault(engine:unknown,isNativeError:(error:unknown)=>boolean){
   const method=engine!==null&&typeof engine==='object'?Reflect.get(engine,'editExtension'):undefined;
   if(typeof method!=='function')throw new TypeError('A Rust Core Model extension editor is required');

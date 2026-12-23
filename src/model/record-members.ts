@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document} from './types';
 import type {CoreKeyFieldReference} from '../validation/keys';
 export interface CoreRecordMembersIdentity {module:string;element:string}

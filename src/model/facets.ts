@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {CoreLiteral} from './schema-literals';
 export {default as coreFacetOperationV3Schema} from '../../spec/core/facet-operation-v3.schema.json';
 import type {Document} from './types';

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Diagnostic} from './types';
 import type {CoreRelationship,RelationshipEndpoint,RelationshipTarget,RelationshipMultiplicity} from '../validation/relationships';
 export interface RelationshipModuleIdentity {module:string}

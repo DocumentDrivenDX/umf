@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {CoreRecordValueCheck,CoreRecordValueIdentity,CoreRecordFieldValue} from './record-values-types';
 import type {CoreKeyIdentity,CoreKeyTupleValue,CoreKeyTupleReceipt} from './key-tuple';
 import type {Document,Diagnostic,Json,Validation} from './types';

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 export {default as coreNullabilityOperationV5Schema} from '../../spec/core/nullability-operation-v5.schema.json';
 import type {Document,Nullability} from './types';
 export interface CoreNullabilityIdentity {module:string;element:string}

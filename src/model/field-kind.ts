@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 export {default as coreKindOperationV6Schema} from '../../spec/core/kind-operation-v6.schema.json';
 import type {Document,ElementKind} from './types';
 export {default as coreKindOperationSchema} from '../../spec/core/kind-operation-v6.schema.json';
