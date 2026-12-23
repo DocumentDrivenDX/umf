@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Wire inspection only; domain/function/query closure and native authority remain separate. */
 import manifest from '../../../../spec/extensions/security-protection/package.json';
 import {copyJson} from '../../../model/json';
 import {canonicalSchemaJson} from '../../../model/schema-literals';
@@ -11,16 +9,12 @@ const SOURCE_TEXT_LIMIT=4_000_000;
 const checkWire=createValidator().compile(copyJson(manifest.schema) as typeof manifest.schema);
 export interface ProtectionCatalogInspection extends Validation {source:Json}
 
-/** `valid` qualifies wire structure and local bounds only; `complete` is always false. */
 export function inspectProtectionCatalog(input:unknown):ProtectionCatalogInspection {
  let source:Json;
  try {source=copyJson(input);} catch(error) {
   if(!(error instanceof UmfError))throw error;
   return {source:null,valid:false,complete:false,diagnostics:[{code:error.code,path:error.path,message:error.message,severity:'error'}]};
  }
- // Charge retained key/string text before regex validation or literal encoding.
- // The preceding core snapshot has independent value/depth controls; this is
- // not a preallocation, total heap or total CPU theorem for that snapshot.
  let textUnits=0;const pending:Json[]=[source];
  const charge=(text:string)=>{textUnits+=text.length;return textUnits<=SOURCE_TEXT_LIMIT;};
  let textBound=true;
@@ -58,7 +52,6 @@ export function inspectProtectionCatalog(input:unknown):ProtectionCatalogInspect
   const identities=new Set<string>();
   transforms.forEach((entry,i)=>{
    const transform=object(entry),path='/transforms/'+i;
-   // Exact tuple encoding: no delimiter collisions or Unicode normalization.
    const identity=JSON.stringify([transform.id,transform.version]);
    if(identities.has(identity))diagnostics.push({code:'PROTECTION_DUPLICATE',path,message:'Duplicate transform id/version pair',severity:'error'});
    identities.add(identity);
@@ -93,7 +86,6 @@ export function inspectProtectionCatalog(input:unknown):ProtectionCatalogInspect
  return {source,valid:!diagnostics.some(d=>d.severity==='error'),complete:false,diagnostics};
 }
 
-/** Fail closed until the complete catalog interpreter is implemented and qualified. */
 export function requireProtectionInterpretation(input:unknown):never {
  const result=inspectProtectionCatalog(input);
  const failure=result.diagnostics.find(d=>d.severity==='error')??result.diagnostics[0]!;

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-/** Private canonical action/disposition kernel. Host attestations are not native credentials. */
 import {copyJson} from '../../model/json';
 import type {Json} from '../../model/types';
 import {inspectCandidateQueryValueRoutes,type CandidateQueryValueRouteInspection} from './query-value-routes-candidate';
@@ -25,7 +23,6 @@ function ref(r:any):string{shape(r,['documentId','moduleId','elementId']);if(Obj
 function relationship(r:any):string{shape(r,['documentId','moduleId','relationshipId']);if(Object.values(r).some(v=>typeof v!=='string'||!v))fail('Exact relationship reference');return relationId(r);}
 function freeze(v:any):any{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v).forEach(freeze);Object.freeze(v);}return v;}
 export interface CandidateCatalogActionResult {status:'evaluated'|'refused';complete:false;authority:false;rows:readonly {decision:SecurityDecision;dispositions:readonly unknown[]}[]}
-/** Original compiled scoped rule truth on a supplied complete typed population. No disclosure rendering. */
 export interface CandidateCatalogRuleScanResult {status:'evaluated'|'refused';complete:false;authority:false;rows:readonly {resource:unknown;decision:SecurityDecision;rules:readonly {ruleIndex:number;truth:SecurityTruth}[]}[]}
 function readRuleScan(handle:unknown,ownerInput:unknown,cut:unknown,selectionInput:unknown,operation?:CandidateSecurityOperationBudget):CandidateCatalogRuleScanResult {
  try{
@@ -37,7 +34,6 @@ function readRuleScan(handle:unknown,ownerInput:unknown,cut:unknown,selectionInp
 export function evaluateCandidateCatalogReadRuleScan(handle:unknown,owner:unknown,cut:unknown,selection:unknown):CandidateCatalogRuleScanResult {
  return readRuleScan(handle,owner,cut,selection);
 }
-/** Private composition leaf. Every trace/condition charge uses the supplied operation ledger. */
 export function evaluateCandidateCatalogReadRuleScanWithinOperation(handle:unknown,owner:unknown,cut:unknown,selection:unknown,operation:CandidateSecurityOperationBudget):CandidateCatalogRuleScanResult {
  return readRuleScan(handle,owner,cut,selection,operation);
 }
@@ -51,11 +47,9 @@ function readDisclosureScan(handle:unknown,owner:unknown,cut:unknown,selection:u
  try{return run(handle,owner,cut,selection,false,operation,true,false,true) as CandidateCatalogDisclosureScanResult;}
  catch{return freeze({version:'umf.security.logical-disclosure-selection/0.1-candidate',status:'refused',complete:false,authority:false,sources:null,rows:[]});}
 }
-/** Exact canonical fold source positions; no rendered value, native credential or authenticated cut. */
 export function evaluateCandidateCatalogReadDisclosureScan(handle:unknown,owner:unknown,cut:unknown,selection:unknown):CandidateCatalogDisclosureScanResult {
  return readDisclosureScan(handle,owner,cut,selection);
 }
-/** Private composition leaf sharing all input, condition and retained-result work charges. */
 export function evaluateCandidateCatalogReadDisclosureScanWithinOperation(handle:unknown,owner:unknown,cut:unknown,selection:unknown,operation:CandidateSecurityOperationBudget):CandidateCatalogDisclosureScanResult {
  return readDisclosureScan(handle,owner,cut,selection,operation);
 }
@@ -67,7 +61,6 @@ function readDisclosureBatch(handle:unknown,owner:unknown,cut:unknown,selection:
  try{return run(handle,owner,cut,selection,true,operation,true,false,true,true) as CandidateCatalogDisclosureBatchResult;}
  catch{return freeze({version:'umf.security.logical-disclosure-batch/0.1-candidate',status:'refused',complete:false,authority:false,sources:null,decisions:[],resources:[],batch:null});}
 }
-/** One original fold and issued pure rendering operation. Supplied-cut computation, not authority. */
 export function evaluateCandidateCatalogReadDisclosureBatch(handle:unknown,owner:unknown,cut:unknown,selection:unknown):CandidateCatalogDisclosureBatchResult {
  return readDisclosureBatch(handle,owner,cut,selection);
 }
@@ -75,16 +68,13 @@ export function evaluateCandidateCatalogReadDisclosureBatchWithinOperation(handl
  return readDisclosureBatch(handle,owner,cut,selection,operation);
 }
 export interface CandidateCatalogCollectionResult {status:'rendered'|'refused';complete:false;authority:false;rows:readonly (readonly SecurityOutput[])[];valueProfiles:readonly {field:unknown;profile:string}[]}
-/** Atomic logical collection: denied rows are filtered; U/conflict/any rendering failure refuses the whole batch. */
 export function evaluateCandidateCatalogCollection(handle:unknown,owner:unknown,cut:unknown,request:unknown):CandidateCatalogCollectionResult {
  try{return run(handle,owner,cut,request,true) as CandidateCatalogCollectionResult;}catch{return freeze({status:'refused',complete:false,authority:false,rows:[],valueProfiles:[]});}
 }
-/** Complete supplied typed population; not a compiler readset or native credential. */
 export function evaluateCandidateCatalogScan(handle:unknown,owner:unknown,cut:unknown,selection:unknown):CandidateCatalogCollectionResult {
  try{return run(handle,owner,cut,selection,true,undefined,true) as CandidateCatalogCollectionResult;}catch{return freeze({status:'refused',complete:false,authority:false,rows:[],valueProfiles:[]});}
 }
 export interface CandidateCatalogScanBatchResult {status:'rendered'|'refused';complete:false;authority:false;scans:readonly {scan:string;rows:CandidateCatalogCollectionResult['rows'];valueProfiles:CandidateCatalogCollectionResult['valueProfiles']}[]}
-/** Atomic logical preparation only: supplied occurrence completeness is a host premise. */
 export function evaluateCandidateCatalogScanBatch(handle:unknown,ownerInput:unknown,cutInput:unknown,requestsInput:unknown):CandidateCatalogScanBatchResult {
  const refused=()=>freeze({status:'refused',complete:false,authority:false,scans:[]});
  try{
@@ -104,18 +94,14 @@ export function evaluateCandidateCatalogScanBatch(handle:unknown,ownerInput:unkn
   return freeze(composeCandidateCatalogScanBatch({scans}) as CandidateCatalogScanBatchResult);
  }catch{return refused();}
 }
-/** owner/cut must originate from a trusted host. This function does not authenticate their provenance. */
 export function evaluateCandidateCatalogAction(handle:unknown,ownerInput:unknown,cutInput:unknown,requestInput:unknown):CandidateCatalogActionResult{
  try{return run(handle,ownerInput,cutInput,requestInput,false) as CandidateCatalogActionResult;}catch{return freeze({status:'refused',complete:false,authority:false,rows:[]});}
 }
 function run(handle:unknown,ownerInput:unknown,cutInput:unknown,requestInput:unknown,render:boolean,operation?:CandidateSecurityOperationBudget,scanPopulation=false,ruleTrace=false,disclosureTrace=false,disclosureBatch=false):CandidateCatalogActionResult|CandidateCatalogCollectionResult|CandidateCatalogRuleScanResult|CandidateCatalogDisclosureScanResult|CandidateCatalogDisclosureBatchResult{
- // Preserve the original handle check before touching caller inputs.
  const program=readCandidateCatalogProgram(handle),packet=copyJson({owner:ownerInput,cut:cutInput,request:requestInput});
  return runOwnedPacket(handle,program,packet,{render,operation,scanPopulation,ruleTrace,disclosureTrace,disclosureBatch});
 }
 type RuntimeOptions={render:boolean;operation?:CandidateSecurityOperationBudget|undefined;scanPopulation?:boolean;ruleTrace?:boolean;disclosureTrace?:boolean;disclosureBatch?:boolean};
-/** Private invocation-owned JSON only. All native admission, dependency checks,
- * work/text accounting, literal validation and original truth evaluation follow. */
 function runOwnedPacket(handle:unknown,program:any,packet:any,options:RuntimeOptions):CandidateCatalogActionResult|CandidateCatalogCollectionResult|CandidateCatalogRuleScanResult|CandidateCatalogDisclosureScanResult|CandidateCatalogDisclosureBatchResult {
  const {render,operation,scanPopulation=false,ruleTrace=false,disclosureTrace=false,disclosureBatch=false}=options;
  const {owner,cut}=packet;
@@ -208,7 +194,6 @@ function runOwnedPacket(handle:unknown,program:any,packet:any,options:RuntimeOpt
  const complete=(type:any)=>{if(!covered.get(id(type))?.complete)fail('Missing complete Record coverage');};
  const known=(f:any,r:any)=>value(f,r)!==undefined||absences.get(f)!.has(id(r));
  const admitField=(type:any,r:any,rows:any[])=>{step();complete(type);if(!covered.get(id(type))?.fields.has(id(r)))fail('Missing Field coverage');for(const f of rows){step();if(!known(f,r))fail('Missing Field projection');}};
- // Every actual canonical Field has an explicit owner storage designation.
  const storage=validateCandidateCatalogStorage(program,owner,units=>step(units),ledger.remainingWork);
  const associations=program.ontology.associations,graphTables=new Map<string,{checks:any;rows:any[]}>();
  for(const checks of associations)if(checks.kind==='candidate-graph-relationship-checks/0.1')graphTables.set(relationId(checks.plan.relationship),{checks,rows:[]});
@@ -221,7 +206,6 @@ function runOwnedPacket(handle:unknown,program:any,packet:any,options:RuntimeOpt
   const admittedGraph={source:row,witnessFact,endpoints};table.rows.push(admittedGraph);const witnessFields=plan.witness.kind==='record-key'?plan.witness.attributes.filter((a:any)=>witnessFact&&(projections.get(witnessFact)!.has(id(a))||absences.get(witnessFact)!.has(id(a)))).map((a:any)=>id(a)):[];graphNativeRows.set(row,{relationship:rk,identity,witnessFact,endpoints,witnessFields});
  }
  const graphCover=new Map<string,{complete:boolean;roles:Set<string>;fields:Set<string>}>();for(const c of cut.graphCoverage){shape(c,['relationship','complete','roles','fields']);const key=relationship(c.relationship),table=graphTables.get(key)??fail('Undeclared graph coverage');list(c.roles,2);list(c.fields,4096);const roles=new Set<string>();for(const role of c.roles)roles.add(role);const attrs=new Set<string>();for(const r of c.fields)attrs.add(ref(r));graphCover.set(key,{complete:c.complete,roles,fields:attrs});}
- // Native admission validates the original ordered inventory tokens before any condition runs.
  const nativeInventory={
   facts:nativeFacts,
   fieldsByType:[...memberships].map(([type,fs])=>({type,fields:[...fs.keys()],absentAllowed:[...fs.keys()].filter(name=>fields.get(name)?.field.nullability==='absent-allowed')})),
@@ -300,9 +284,6 @@ function runOwnedPacket(handle:unknown,program:any,packet:any,options:RuntimeOpt
   if(t.classification==='witness-record-identity')return factKey(row);if(t.classification==='witness-entity-identity')return tuple(d.type,d.fields.map((r:any)=>value(row,r)));
   const v=value(row,d.field);return v===undefined?undefined:literal(d.field,v);
  };
- // Dependencies are preflighted above over the complete typed populations,
- // including branches whose truth will not be needed. Only pure truth work may
- // stop early: F absorbs AND, T absorbs OR/exists in strong Kleene logic.
  const evaluate=(expr:any,resourceIndex:number):SecurityTruth=>readCandidateCatalogConditionOperation(handle,expr)(resourceIndex,(event:any)=>{
   if(event?.kind==='step'){step();return true;}
   if(event?.kind==='rows'){
@@ -353,7 +334,6 @@ function runOwnedPacket(handle:unknown,program:any,packet:any,options:RuntimeOpt
   }
   if(ruleTrace||disclosureTrace){
    const trace={resource:{type:resource.type,key:resource.key},decision,rules:evaluated.map((r:any)=>({ruleIndex:r.ruleIndex,truth:r.truth})),...(disclosureTrace?{dispositions:decision==='permit'?dispositions:[]}:{})};
-   // Result retention shares the same operation/literal budget as condition evaluation.
    const pending:any[]=[trace];while(pending.length){step();budget.step();const v=pending.pop();if(v&&typeof v==='object')pending.push(...Object.values(v));}
    const encoded=JSON.stringify(trace);step(encoded.length);budget.step(encoded.length);budget.reserveText(encoded.length+1);traces.push(trace);
   }
@@ -372,9 +352,6 @@ function runOwnedPacket(handle:unknown,program:any,packet:any,options:RuntimeOpt
  const recipeCache=new WeakMap<object,number>();
  const recipe=(d:any)=>{step();const cached=recipeCache.get(d);if(cached!==undefined)return cached;const index=program.catalog?.transforms.findIndex((t:any)=>{step();return t.id===d.transform&&t.version===d.version;})??-1,definition=program.definitions.find((x:any)=>{step();return x.transformIndex===index;});if(index<0||!definition||!program.functionDefinitions)fail('No issued pure definition for selected directive');
   if(definition.valueProfile&&(profiles.get(id(definition.inputDomain))!==definition.valueProfile||profiles.get(id(definition.outputDomain))!==definition.valueProfile))fail('Exact input/output value profiles required');recipeCache.set(d,index);return index;};
- // Empty target populations still require the source-scoped output plan. A
- // literal-true withholding permit suppresses every competing disposition on
- // that Field; conditional withholding cannot prove the same for unknown rows.
  const resourceTypes=new Set<string>();for(const resource of resources){step();resourceTypes.add(id(resource.type));}
  for(const target of request.targets)if(!resourceTypes.has(id(target))){
   const rules=scoped(target).map(condition=>{
@@ -399,8 +376,6 @@ function runOwnedPacket(handle:unknown,program:any,packet:any,options:RuntimeOpt
    }
   }
  }
- // Preflight every effective input before constructing any Cell. Legacy inline
- // constants remain source-independent. Catalog functions require present input.
  for(const {row,resource} of selected)for(const {field:r,disposition:d} of row.dispositions){step();if(d.kind==='withheld')continue;if(d.kind==='original'){admitField(resource.type,r,[resource]);continue;}
   if(d.vocabulary!=='umf.security.protection'){literal(d.field,d.value);continue;}
   recipe(d);admitField(resource.type,r,[resource]);if(value(resource,r)===undefined)fail('Catalog recipe requires present input, not absence');
@@ -420,8 +395,6 @@ function runOwnedPacket(handle:unknown,program:any,packet:any,options:RuntimeOpt
  const rendered:any=renderCandidateCatalogCells({rows:renderRows}),output:SecurityOutput[][]=rendered.rows.map((cells:any[])=>cells.map(cell=>retainCell(cell as SecurityOutput)));
  const valueProfiles=[...outputProfiles.values()];retainOutput(valueProfiles);
  if(disclosureBatch){
-  // The old fold and renderer above own eligibility and values. This is only
-  // the original V2 representation: never a second policy/recipe evaluator.
   if(request.fields.length>256||selected.length>4096||totalCells>16384)fail('V2 batch cardinality bound');
   const wireText=(v:any)=>{step();if(typeof v!=='string'||!v.length||v.length>4096)fail('V2 bounded source string required');};
   const wireRef=(r:any)=>{ref(r);Object.values(r).forEach(wireText);};
@@ -446,20 +419,14 @@ function runOwnedPacket(handle:unknown,program:any,packet:any,options:RuntimeOpt
  return freeze({status:'rendered',complete:false,authority:false,rows:output,valueProfiles});
 }
 
-/** Internal multi-action composition only. The public entry always creates its own ledger. */
 export function evaluateCandidateCatalogActionWithinOperation(handle:unknown,owner:unknown,cut:unknown,request:unknown,operation:CandidateSecurityOperationBudget):CandidateCatalogActionResult {
  try{return run(handle,owner,cut,request,false,operation) as CandidateCatalogActionResult;}catch{return freeze({status:'refused',complete:false,authority:false,rows:[]});}
 }
 
-/** Private composition leaf; callers must provide one shared operation ledger. */
 export function evaluateCandidateCatalogScanWithinOperation(handle:unknown,owner:unknown,cut:unknown,selection:unknown,operation:CandidateSecurityOperationBudget):CandidateCatalogCollectionResult {
  try{return run(handle,owner,cut,selection,true,operation,true) as CandidateCatalogCollectionResult;}catch{return freeze({status:'refused',complete:false,authority:false,rows:[],valueProfiles:[]});}
 }
 
-/** Called only after route orchestration copies {owner,cut,use}. Its required
- * use contains strictly more JSON structure than the type/empty-fields request.
- * Every caller-owned cut still crosses the unconditional outer copy; this
- * private transfer accepts no caller ownership claim or control bypass flag. */
 function readOwnedRouteRules(handle:unknown,packet:any):CandidateCatalogRuleScanResult {
  const selection={type:packet.use.type};shape(selection,['type']);
  if(!packet.owner?.disclosure)fail('Original owner read action required');
@@ -471,7 +438,6 @@ export interface CandidateQueryValueRouteEvaluation {
  plan:CandidateQueryValueRouteInspection|null;
  rows:readonly {resource:Json;readDecision:string;rules:readonly Json[];activeBranches:readonly number[];selection:'read-denied'|'read-indeterminate'|'disclosure-conflict'|'selected'|'unresolved'}[];
 }
-/** Reconstruct original source plan; never accepts caller-provided guards or truth. */
 export function evaluateCandidateQueryValueRoutes(handle:unknown,ownerInput:unknown,cutInput:unknown,useInput:unknown):CandidateQueryValueRouteEvaluation {
  const refused=():CandidateQueryValueRouteEvaluation=>freeze({status:'refused',complete:false,authority:false,plan:null,rows:[]});
  try{
@@ -483,7 +449,6 @@ export function evaluateCandidateQueryValueRoutes(handle:unknown,ownerInput:unkn
   const branches=plan.branches as any[],rows:CandidateQueryValueRouteEvaluation['rows'][number][]=[];
   for(const row of actual.rows){
    const truth=new Map(row.rules.map(r=>[r.ruleIndex,r.truth]));
-   // Every retained scoped source condition must have actual original-kernel evidence.
    for(const condition of (plan.composition as any).readConditions)if(!truth.has(condition.ruleIndex))throw Error('Missing original scoped rule');
    const groups=branches.map(branch=>branch.sourceOccurrences.some((s:any)=>truth.get(s.ruleIndex)==='T'));
    const active=row.decision==='permit'?branches.filter(b=>groups[b.guard.anyActiveContributorGroup]&&b.guard.noActiveGroups.every((i:number)=>!groups[i])).map(b=>b.index):[];

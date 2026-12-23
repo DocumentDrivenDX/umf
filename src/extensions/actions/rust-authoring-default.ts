@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError,type Document,type Validation} from '../../model/types';
 import {copyJson} from '../../model/json';
 import {RegistryBase} from '../../registry/base';
@@ -40,13 +39,6 @@ export function createActionAuthoringRustDefault(createEngine:()=>Engine,isNativ
  };
  const mergeHostValidation=(inspection:ActionInspection,registry:RegistryBase):ActionInspection=>{
   const out=copyJson(inspection) as unknown as ActionInspection;
-  // The native engine validates against its pinned resource manifest, so for umf.ddd content it
-  // reports "version unavailable"/"separately interpreted profile" warnings even when the caller's
-  // registry registered real DDD semantics that interpret the payload through the host validation
-  // merged below. Reconcile only those two exact native diagnostics, and only for element content
-  // an inspected action actually binds through `dddOperation` (the frozen explicit-ddd-binding case).
-  // Any other registered semantics — including a no-op validator over another vocabulary — must not
-  // silence unchecked meanings; CONTRACT-900 keeps every remaining diagnostic visible.
   const registrations=registry.registrations();
   const declaredVersion=(id:string):string|undefined=>{const entry=(out.source.vocabularies as Record<string,unknown>|undefined)?.[id];return entry&&typeof entry==='object'&&typeof (entry as {version?:unknown}).version==='string'?(entry as {version:string}).version:undefined;};
   const dddVersion=declaredVersion('umf.ddd');
@@ -86,8 +78,6 @@ export function createActionAuthoringRustDefault(createEngine:()=>Engine,isNativ
   declareAction:(source:Document,module:string,action:Action,registry:RegistryBase)=>translate(isNative,()=>{requireRegistry(registry);hostValid(source,registry);const next=get().declareAction(source,module,action) as Document;hostValid(next,registry);return next;}),
   editAction:(source:Document,identity:ActionIdentity,replacement:Action,registry:RegistryBase)=>translate(isNative,()=>{requireRegistry(registry);hostValid(source,registry);const next=get().editAction(source,identity,replacement) as Document;hostValid(next,registry);return next;}),
   assessAction:(source:Document,identity:ActionIdentity,profile:ActionExecutorProfile,registry:RegistryBase)=>translate(isNative,()=>{requireRegistry(registry);hostValid(source,registry);const assessment=get().assessAction(source,identity,profile) as ActionAssessment;
-   // Caller validators may report warnings exactly at declared obligations or their
-   // dependencies; those warnings block declared compatibility like capability claims.
    const relevant=actionRegistryDiagnostics(source,registry,validateWithRuntime).filter(diagnostic=>diagnostic.severity==='warning'&&assessment.outcomes.some(outcome=>outcome.path!==''&&(diagnostic.path===outcome.path||diagnostic.path.startsWith(outcome.path+'/'))));
    if(!relevant.length)return assessment;
    return {...assessment,declaredCompatible:false,diagnostics:[...assessment.diagnostics,...relevant.filter(diagnostic=>!assessment.diagnostics.some(existing=>existing.code===diagnostic.code&&existing.path===diagnostic.path&&existing.severity===diagnostic.severity))]};
