@@ -308,19 +308,13 @@ failure does not parse the bundle.
 
 ### The classifier
 
-The classifier takes the SQLSTATE and constraint name the host read from the
-driver's error, and the refusal table. It returns a `reason`, a `retryable` flag, and
-`constraint`, `code` and `message` when the constraint is declared. Native text
-never reaches the caller. ADR-010 decision 4 makes this the one classifier for every
-design; this section fixes its input, its output and the refusal table that row
-rules add.
-
-The failure names and the `retryable` flag are defined once in
-[ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md): `CONFLICT`
-for a unique violation, `RETRY` for a serialization failure or deadlock, and
-`NATIVE_FAILURE` for an unknown SQLSTATE. This design adds only the refusal table,
-which attaches `constraint`, `code` and `message` to a declared constraint's
-failure.
+The classifier is ADR-010's, decision 4: it takes the SQLSTATE and constraint name
+the host read from the driver's error, and the refusal table, and returns one of the
+names defined there, with a code, a message and a `retryable` flag. Native text
+never reaches the caller. This design adds the refusal table: for a check or unique
+index that declares `refusal`, the result's `constraint`, `code` and `message` come
+from it. A check without a refusal code is not a declared precondition and
+classifies as ADR-010 says.
 
 The five Python copies listed in section 1 retire when the classifier lands; the
 host calls the classifier instead. The outcome carriers keep their versions: the
@@ -423,9 +417,10 @@ edit of `teams.json` for readability; the committed case holds the full input.
 
 | Case | Input | Expected |
 | --- | --- | --- |
-| `declared-check` | 23514, `team_name_present` | `PRECONDITION_FAILED`, `team_name_present`, `team_name_required`, the message |
+| `declared-check` | 23514, `team_name_present` | `PRECONDITION_FAILED`, `team_name_present`, `team_name_required`, the message, not retryable |
 | `declared-unique` | 23505, a declared unique index | `CONFLICT` with its code, not retryable |
 | `undeclared-unique` | 23505, an undeclared constraint | `CONFLICT` alone |
+| `undeclared-check` | 23514, a check without `refusal` | `NATIVE_FAILURE`, not retryable |
 | `rls-with-check` | 42501, no constraint | `DENIED` |
 | `serialization` | 40001 | `RETRY`, retryable |
 | `deadlock` | 40P01 | `RETRY`, retryable |
