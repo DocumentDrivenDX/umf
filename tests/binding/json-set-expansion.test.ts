@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import * as u from '../../src/index-node-v4';
 import space from '../../crates/umf-codegen/tests/fixtures/fireweed-space.json';

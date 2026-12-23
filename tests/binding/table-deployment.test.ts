@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {compileTableDeployment,verifyTableDeployment} from '../../src/index-node-v4';
 import {hashCanonical} from '../../src/compilation/bundle/hash';
@@ -45,7 +44,6 @@ test('a bundle carrying toleratedFunctions satisfies the machine schema, and the
  const withList=(list:unknown)=>({...structuredClone(bundle),configuration:{...structuredClone(bundle.configuration),toleratedFunctions:list}}) as any;
  for(const bad of [[],Array.from({length:65},(_,i)=>`public.f${i}()`),['public.f()','public.f()'],['public.*()'],['public.f%()'],['public.f'],['.f()'],['f()'],[1],'public.f()',['public.f()\u0000'],['public.'+'x'.repeat(520)+'()']])expect(validate(withList(bad))).toBe(false);
  expect(validate(withList(names))).toBe(true);
- // Canonical PostgreSQL text: quoted identifiers may hold dots, parentheses and quotes; the limit is 512 characters, not bytes.
  const odd=['"review(test"."Odd.Name"()','"a""b".f(integer)',`public.f("${'é'.repeat(512-'public.f("")'.length)}")`];
  for(const name of odd){expect(validate(withList([name]))).toBe(true);expect(compile(source(),{...configuration,toleratedFunctions:[name]}).status).toBe('compiled');}
  const tooLong=`public.f("${'é'.repeat(513-'public.f("")'.length)}")`;
@@ -68,7 +66,6 @@ test('a bundle carrying toleratedGrantees or toleratedExtensions satisfies the m
  for(const bad of [[],['a','a'],['*'],['vec%'],[''],['x'.repeat(64)]]){
   expect(validate({...extended,configuration:{...extended.configuration,toleratedExtensions:bad}})).toBe(false);expect(compile(source(),{...configuration,toleratedExtensions:bad}).status).toBe('blocked');
  }
- // The schema cannot express the order, the byte length or the configured roles; the compiler refuses them.
  for(const bad of [['b','a'],['é'.repeat(32)],[configuration.ownerRole],[configuration.personRole],[configuration.batchRole]])expect(compile(source(),{...configuration,toleratedGrantees:bad}).status).toBe('blocked');
 });
 

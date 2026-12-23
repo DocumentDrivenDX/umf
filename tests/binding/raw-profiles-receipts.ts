@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Validation} from '../../src/model/types';
 
 const ordinary:Validation={valid:true,complete:true,diagnostics:[]};
