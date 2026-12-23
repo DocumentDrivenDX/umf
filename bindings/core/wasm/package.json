@@ -1,6 +1,6 @@
 {
   "name": "@umf/core-rust-wasm",
-  "version": "0.10.23",
+  "version": "0.10.24",
   "private": true,
   "type": "module",
   "main": "index.js",

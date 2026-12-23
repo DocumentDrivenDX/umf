@@ -6,7 +6,7 @@
   "checkerPythonTarget": "3.11",
   "runtimeAbi": {
     "distribution": "umf_access",
-    "version": "0.10.23",
+    "version": "0.10.24",
     "abi": "umf-access-runtime/0.1"
   },
   "runtimeDependencies": {
