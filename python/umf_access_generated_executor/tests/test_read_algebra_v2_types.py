@@ -1,5 +1,3 @@
-"""G3 immutable call values; semantic admission remains issuer-bound."""
-
 from __future__ import annotations
 
 import unittest
