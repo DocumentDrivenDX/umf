@@ -356,12 +356,14 @@ Until run, each proof is from reading. Slice 1 (`where`) and the classifier do n
 depend on them and can start. The memberships slice is gated on P2 to P5. P6 is one
 query and every design assumes its answer, so it runs now.
 
-**Who runs them.** One test-only database harness in UMF's repository runs
-`native-cases.json` (and the other designs' database cases) in UMF's CI on
-PostgreSQL 18. Batten workers run the same harness at the same corpus version on a
-Lakebase project and attach the log to the PR that promotes the slice. Promotion
-and selectability of the memberships slice wait for those two runs, not for
-approval of this design.
+**Who runs them.** The database gates of
+[ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md) decision 4:
+the one test-only harness in UMF's repository runs `native-cases.json`, and the
+host's workers (batten workers) run it, with a stated corpus version, on PostgreSQL
+18 and on a Lakebase project, and attach the logs to the PR that promotes the slice.
+Promotion and selectability of the memberships slice wait for those runs, not for
+approval of this design. Whether UMF's own CI also runs the harness is ADR-010's
+open question.
 
 | Proof | What it shows | Case |
 | --- | --- | --- |
@@ -468,17 +470,19 @@ rows owned by other designs are sized there and listed so the plan is whole.
 
 | # | Work | Design | Owner | Size |
 | --- | --- | --- | --- | --- |
-| A0 | P6 now; P1 to P5 on the database harness | this | UMF; batten workers on Lakebase | 2 to 3 days |
+| A0 | P6 now; P1 to P5 through the database harness on PostgreSQL 18 and Lakebase | this | batten workers | 2 to 3 days |
 | A1 | `where`: schema, inspector, `policy_sql`, signed-identity prefix, refusals, fixtures | this | UMF | 1 week |
 | A2 | Memberships and `memberIn`, fresh installs, after P2 to P5 | this | UMF | 2 to 3 weeks |
 | A3 | Read sets per parent | SD-037 | UMF, Weft, host | as sized there |
+| A4 | The classifier's read subset, pulled forward from writes: `DENIED`, `RETRY`, `NATIVE_FAILURE`, so a read through row rules reports its failures by ADR-010's names | this | UMF | 2 to 3 days |
 
 **Track B: the declared screen.** The `umf.app` interpreter's `validate`,
 `evaluate`, `lower` for access and read sets, and `derive` (SD-038 and ADR-009),
 as sized there.
 
-**Then writes.** Refusal codes, the refusal table, the classifier, `trim` and
-`length` (this design, 1 to 1.5 weeks, retiring the five Python copies); `tx/2`
+**Then writes.** Refusal codes, the refusal table, the classifier's write names
+(`CONFLICT`, `PRECONDITION_FAILED`), `trim` and `length` (this design, about 1 week,
+retiring the five Python copies); `tx/2`
 insert and assert as functions (SD-911); Weft's statement programs; the host's team
 creation with the batch admin row, the classifier on failures, the last-admin
 `assert` (host, 1 to 2 weeks); then the interpreter's `bind`, `interpret` and checks.
@@ -510,7 +514,6 @@ Questions about interfaces, bindings and parallel code are in ADR-010.
 | # | Question | Recommendation |
 | --- | --- | --- |
 | Q1 | The slice order in section 10: a read-only declared screen first on two tracks, then writes | Yes |
-| Q2 | Who runs the database harness for promotion: UMF's CI on PostgreSQL 18 plus batten workers on Lakebase, as in section 8 | Yes |
 
 ## 12. Alternatives rejected
 
