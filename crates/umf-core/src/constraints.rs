@@ -19,16 +19,12 @@ impl PreparedProgram {
 #[derive(Clone, Debug)]
 enum Runtime {
     Json(Value),
-    /// A host-owned structure message stays opaque until its enclosing
-    /// diagnostic is checked at the constraint `emit` site.
     HostStructureDiagnostic {
         code: Utf16,
         path: Utf16,
         severity: Severity,
         message: crate::host_json::HostOpaqueValue,
     },
-    /// Opaque caller-owned diagnostics can flow only to the private Selection
-    /// packet; constraint operators may not inspect or coerce them.
     HostCallbackDiagnostic(crate::host_json::HostOpaqueValue),
     Array(Vec<Runtime>),
     Object(Vec<(Utf16, Runtime)>),
@@ -42,9 +38,6 @@ enum Runtime {
     Map(Rc<RefCell<RuntimeMap>>),
 }
 
-/// A JS-like string-keyed map. The vector remains the source of insertion
-/// order and replacement position; the side index avoids rescanning it for
-/// every key while constraint programs construct large ID indexes.
 #[derive(Clone, Debug, Default)]
 struct RuntimeMap {
     entries: Vec<(Vec<u16>, Runtime)>,
@@ -75,9 +68,6 @@ impl RuntimeMap {
         if self.slots.is_empty() {
             return Ok((None, 0));
         }
-        // Hashing visits the complete canonical UTF-16 key. Charge before
-        // doing that work. Every collision probe below also charges the
-        // candidate comparison before it reads the stored key.
         ctx.charge_work(target.len().saturating_add(1), Utf16::default())?;
         let mask = self.slots.len() - 1;
         let mut slot = (runtime_map_hash(target) as usize) & mask;
@@ -95,7 +85,6 @@ impl RuntimeMap {
             }
             slot = (slot + 1) & mask;
         }
-        // The load factor invariant guarantees an empty slot.
         Err(runtime_map_allocation_error())
     }
 
@@ -111,7 +100,6 @@ impl RuntimeMap {
                 .checked_mul(2)
                 .ok_or_else(runtime_map_allocation_error)?
         };
-        // Charge the slot table before reserving its bounded capacity.
         ctx.charge_work(capacity, Utf16::default())?;
         let mut slots = Vec::new();
         slots
@@ -201,9 +189,6 @@ enum BorrowedPathValue<'a> {
     Missing,
 }
 
-/// Invocation-local constraint output. Static callers still receive the
-/// established `Diagnostic` API; the private Selection path can retain a
-/// structure message as its original host string token.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ConstraintDiagnostic {
     Static(Diagnostic),
@@ -330,7 +315,6 @@ fn compare_utf16_metered(
     right: &Utf16,
     ctx: &mut Context<'_>,
 ) -> Result<Ordering, EngineError> {
-    // Admit the largest possible shared-prefix scan before `cmp` examines it.
     ctx.charge_work(
         left.len().min(right.len()).saturating_add(1),
         Utf16::default(),
@@ -388,12 +372,6 @@ fn find_env_key_metered(
     Ok(None)
 }
 
-/// Evaluate the common generated-rule shape `get(var, [string-key])` without
-/// first materializing a private copy of the entire variable value. The
-/// generic evaluator remains the fallback for every dynamic path and runtime
-/// kind. Runtime values are immutable, so property lookup can borrow the root
-/// and only copy the selected child, matching the observable result while
-/// avoiding a full-document clone for each element.
 fn eval_get_variable_literal_path(
     args: &[Value],
     env: &Env,
@@ -411,9 +389,6 @@ fn eval_get_variable_literal_path(
     if var_fields.len() != 1 || var_fields[0].0 != k("var") {
         return Ok(None);
     }
-    // Keep this fast path to literal string-key paths. It cannot invoke user
-    // callbacks or coercion diagnostics, and it avoids copying the root just
-    // to copy one selected child. Dynamic paths stay on the generic evaluator.
     if path_exprs.is_empty()
         || path_exprs
             .iter()
@@ -433,9 +408,6 @@ fn eval_get_variable_literal_path(
         root,
         Some(Runtime::Json(_) | Runtime::Array(_) | Runtime::Object(_) | Runtime::CopiedObject(_))
     ) {
-        // Preserve the normal evaluator's instruction/observer accounting for
-        // the literal array and each scalar child. Only the selected subtree
-        // is copied; the document-sized variable remains borrowed.
         ctx.charge_constraint_step(Utf16::default())?;
         if let Some(observer) = observer.as_deref_mut() {
             observer("constraint-instruction", 1)?;
@@ -504,8 +476,6 @@ fn eval_get_variable_literal_path(
         return Ok(Some(result));
     }
 
-    // For missing and non-owned runtime values, reproduce the generic evaluator
-    // completely so callbacks, copy costs, and failure order stay unchanged.
     let variable_value = root
         .map(|value| runtime_copy(value, ctx))
         .transpose()?
@@ -530,11 +500,6 @@ fn eval_get_variable_literal_path(
     Ok(Some(path_get(&x, &path, ctx)?))
 }
 
-/// Execute the generated `extension-errors(var doc, ...)` form without making
-/// a private, document-sized copy before the extension payload is examined.
-/// The invocation environment starts with the caller's document in slot zero;
-/// this fast path reads the current `doc` binding and otherwise falls back to
-/// the generic evaluator.
 fn eval_extension_errors_document(
     args: &[Value],
     env: &Env,
@@ -552,8 +517,6 @@ fn eval_extension_errors_document(
         return Ok(None);
     }
 
-    // This mirrors eval(var doc)'s observable instruction and variable-name
-    // lookup work; only its full-tree runtime_copy is intentionally avoided.
     ctx.charge_constraint_step(Utf16::default())?;
     if let Some(observer) = observer.as_deref_mut() {
         observer("constraint-instruction", 1)?;
@@ -570,8 +533,6 @@ fn eval_extension_errors_document(
             .unwrap_or(Runtime::Missing))
     };
 
-    // Evaluate the remaining arguments in authored order before copying or
-    // coercing them, matching the generic call path.
     let mut av = Vec::with_capacity(args.len() - 1);
     for arg in &args[1..] {
         av.push(eval(arg, env, doc, policy, reg, caps, ctx, diagnostics, observer)?);
@@ -730,8 +691,6 @@ fn canonical_into(v: &Value, out: &mut Vec<u16>, ctx: &mut Context<'_>) -> Resul
 fn canonical(v: &Value, ctx: &mut Context<'_>) -> Result<Vec<u16>, EngineError> {
     charge_tree(v, ctx)?;
     let cost = canonical_cost(v);
-    // Canonical serialization is an interpreter-private working buffer. Its
-    // conservative capacity estimate may exceed its actual UTF-16 length.
     ctx.charge_work(cost, Utf16::default())?;
     let mut out = Vec::with_capacity(cost);
     canonical_into(v, &mut out, ctx)?;
@@ -739,16 +698,12 @@ fn canonical(v: &Value, ctx: &mut Context<'_>) -> Result<Vec<u16>, EngineError> 
 }
 fn canonical_text(value: &Utf16, ctx: &mut Context<'_>) -> Result<Vec<u16>, EngineError> {
     let cost = value.len().saturating_mul(6).saturating_add(2);
-    // The UTF-16 and Python-origin sinks are both materialized by callers.
     ctx.charge_work(cost.saturating_mul(2), Utf16::default())?;
     let mut out = Vec::with_capacity(cost);
     escaped_into(value, &mut out);
     Ok(out)
 }
 
-/// JavaScript JSON canonicalization over interpreter values. Undefined is
-/// omitted by Array#join, interpolates as "undefined" in object fields, and
-/// remains undefined at the top level. Maps have no enumerable own keys.
 fn canonical_runtime(
     value: &Runtime,
     ctx: &mut Context<'_>,
@@ -905,8 +860,6 @@ fn canonical_runtime(
                         out.push(',' as u16);
                         points.push(',' as u32);
                     }
-                    // canonicalJson(undefined) is undefined, and joining an
-                    // array turns that element into the empty string.
                     if !matches!(item, Runtime::Missing) {
                         let _ = append(item, out, points, ctx)?;
                     }
@@ -925,9 +878,6 @@ fn canonical_runtime(
                     if comparison_error.is_some() {
                         return Ordering::Equal;
                     }
-                    // Pre-admit a safe upper bound before `cmp` scans any
-                    // units. The actual shared-prefix length is not known
-                    // until after that work has already happened.
                     let cost = left.len().min(right.len()).saturating_add(1);
                     if let Err(error) = ctx.charge_work(cost, Utf16::default()) {
                         comparison_error = Some(error);
@@ -949,8 +899,6 @@ fn canonical_runtime(
                     out.push(':' as u16);
                     points.push(':' as u32);
                     if !append(item, out, points, ctx)? {
-                        // The source canonicalizer concatenates this result
-                        // into a string, coercing undefined to this spelling.
                         ctx.charge_work(9, Utf16::default())?;
                         push_ascii("undefined", out, points);
                     }
@@ -1175,8 +1123,6 @@ fn runtime_copy(v: &Runtime, ctx: &mut Context<'_>) -> Result<Runtime, EngineErr
     })
 }
 fn clone_env(env: &Env, ctx: &mut Context<'_>) -> Result<Env, EngineError> {
-    // Admit all slot, name-unit, and Rc-handle copies before growing the new
-    // environment. Runtime trees remain immutable and shared between scopes.
     ctx.charge_work(env.len(), Utf16::default())?;
     let work = env.iter().fold(env.len(), |total, (name, _)| {
         total.saturating_add(name.len())
@@ -1184,7 +1130,6 @@ fn clone_env(env: &Env, ctx: &mut Context<'_>) -> Result<Env, EngineError> {
     ctx.charge_work(work, Utf16::default())?;
     let mut copy = Vec::with_capacity(env.len());
     for (name, value) in env {
-        // Keep cooperative host checks responsive even after the upfront charge.
         ctx.charge_work(0, Utf16::default())?;
         copy.push((name.clone(), Rc::clone(value)));
     }
@@ -1396,8 +1341,6 @@ fn ordered_members(
 ) -> Result<Vec<(Utf16, Value)>, EngineError> {
     let count = members.len();
     let sort_work = count.saturating_mul((usize::BITS - count.max(1).leading_zeros()) as usize);
-    // The two destination vectors and their members are allocated only after
-    // admitting both classification and worst-case index-sort comparisons.
     ctx.charge_work(
         count.saturating_mul(3).saturating_add(sort_work),
         Utf16::default(),
@@ -1413,7 +1356,6 @@ fn ordered_members(
         }
     }
     indexed.sort_by_key(|(index, _, _)| *index);
-    // Non-index members were appended in source order, so no sort is needed.
     Ok(indexed
         .into_iter()
         .map(|(_, _, item)| item)
@@ -1435,9 +1377,6 @@ fn property(v: &Value, key: &Utf16, ctx: &mut Context<'_>) -> Result<Option<Valu
                     .transpose()
             }
         }
-        // The constraint language's get/has operators guard property access
-        // with `typeof value === "object"`; strings therefore do not expose
-        // boxed String properties here (unlike length's direct `.length`).
         Value::String(_) => Ok(None),
         _ => Ok(None),
     }
@@ -1786,10 +1725,6 @@ fn charge_tree(value: &Value, ctx: &mut Context<'_>) -> Result<(), EngineError> 
     Ok(())
 }
 
-/// Clone an already-admitted value used as an interpreter-private temporary.
-/// Semantic depth/value limits apply at input admission, not to wrappers or
-/// copies created while evaluating an admitted program. Charge the complete
-/// copied tree before allocating the clone.
 fn clone_private(value: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     charge_tree(value, ctx)?;
     Ok(value.clone())
@@ -2791,9 +2726,6 @@ fn runtime_equal(
     ctx: &mut Context<'_>,
     observer: &mut Option<&mut dyn FnMut(&'static str, usize) -> Result<(), EngineError>>,
 ) -> Result<bool, EngineError> {
-    // The retained TypeScript equality is canonical JSON equality. Maps have
-    // no enumerable own properties, so each one canonicalizes as an empty
-    // object regardless of its internal entries.
     if !matches!(a, Runtime::Missing) && !matches!(b, Runtime::Missing) {
         observe_runtime_visit(observer, a)?;
         observe_runtime_visit(observer, b)?;
@@ -2818,9 +2750,6 @@ fn pointer_units(source: &Utf16) -> Utf16 {
     Utf16::new(out)
 }
 
-/// Join an ordinary extension-instance prefix with a schema path that may
-/// contain Python-source pointer markers. Decode markers only in the
-/// schema-generated suffix; literal marker-shaped prefix text is host data.
 fn python_path_with_source_suffix(
     prefix: &Utf16,
     suffix: &Utf16,
@@ -3436,8 +3365,6 @@ pub fn execute_constraints(
     execute_constraints_admitted_with_provider(&document, program, &policy, &provider, caps, ctx)
 }
 
-/// Execute an interpreter operation whose document and policy have already
-/// passed ordinary Value admission in this invocation.
 pub(crate) fn execute_constraints_admitted(
     document: &Value,
     program: &PreparedProgram,
@@ -3519,8 +3446,6 @@ pub(crate) fn execute_constraints_admitted_observed_with_provider_mixed(
     Ok(diags)
 }
 
-/// Execute an explicitly supplied, already-owned core constraint program.
-/// Generated resources remain distribution-owned and are never loaded implicitly.
 pub fn run_core_constraints(
     document: &Value,
     program: &PreparedProgram,
@@ -3910,7 +3835,6 @@ mod runtime_diagnostic_tests {
             "get",
             vec![variable("module"), Value::Array(vec![Value::string_utf8("id")])],
         );
-        // A dynamic path takes the predecessor generic route and provides an
         let generic_expression = operation("get", vec![variable("module"), variable("path")]);
         let path = Rc::new(Runtime::Array(vec![Runtime::Json(Value::string_utf8("id"))]));
         let mut measurements = Vec::new();
@@ -4254,8 +4178,6 @@ mod runtime_diagnostic_tests {
             (k("module"), Rc::new(runtime_from_value(module, &mut setup).unwrap())),
             (k("policy"), Rc::new(runtime_from_value(policy, &mut setup).unwrap())),
         ];
-        // `let doc = ...` replaces the invocation slot in place. The fast path
-        // must use this actual current binding, not the original eval argument.
         env[0].1 = Rc::new(runtime_from_value(
             Value::Object(vec![(
                 k("vocabularies"),
@@ -4292,8 +4214,6 @@ mod runtime_diagnostic_tests {
         .unwrap();
         assert!(matches!(&fast, Runtime::Array(items) if items.is_empty()));
 
-        // A later shadow forces the established generic route while keeping
-        // the selected document value identical.
         let generic_expression = operation(
             "extension-errors",
             vec![
@@ -5236,8 +5156,6 @@ mod runtime_diagnostic_tests {
         let mut ctx = Context::ordinary().with_meter(&mut meter);
         let error = runtime_property(&diagnostic_value, &k("message"), &mut ctx).unwrap_err();
         assert_eq!(error.code, "METER_FAILURE");
-        // The property lookup's first UTF-16 key comparison is admitted before
-        // the diagnostic text copy (the meter refuses at that earlier step).
         assert_eq!(observed, vec![5]);
 
         let projected = runtime_object(&diagnostic(), &mut Context::ordinary()).unwrap();
@@ -5784,7 +5702,6 @@ mod shared_env_tests {
                 .iter()
                 .map(|(name, value)| (name.clone(), Rc::clone(value)))
                 .collect::<Env>();
-            // Two precharges, then stop before copying entry49:48/64 done.
             let stop_call = 2 + env.len() * 3 / 4 + 1;
             let mut calls = 0usize;
             let mut meter = |_amount| {
