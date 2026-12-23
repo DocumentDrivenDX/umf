@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Stage-two publication retains recovery custody and serializes cooperating calls."""
-
 import contextlib
 import hashlib
 import io
@@ -16,7 +14,6 @@ from unittest.mock import patch
 from umf_access.build import catalog
 
 
-# macOS temp dirs sit behind symlinks that these path-identity tests refuse; use /private/tmp there.
 _TEMP_ROOT = "/private/tmp" if Path("/private/tmp").is_dir() else None
 
 

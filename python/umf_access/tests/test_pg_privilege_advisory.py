@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Scoped native evidence cannot become a target-wide grant or qualification."""
-
 from __future__ import annotations
 
 import copy
@@ -68,8 +66,6 @@ class PostgresPrivilegeAdvisoryTests(unittest.TestCase):
 
 
     def historical_sql_snapshot(self):
-        # Unit fixture for the unchanged archived native cohort, not current SQL
-        # qualification. The real current snapshot is checked separately below.
         snapshot = pg_privileges._source_snapshot()
         snapshot["fixedSql"] = copy.deepcopy(pg_privileges._EVIDENCE["fixedSql"])
         return snapshot

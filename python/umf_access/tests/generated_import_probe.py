@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fresh-process generated import guard; no native services or credentials."""
-
 import importlib
 import importlib.abc
 import importlib.machinery
@@ -14,7 +12,6 @@ from pathlib import Path
 
 
 def main():
-    # Initialize interpreter platform metadata before observing package imports.
     sysconfig.get_config_vars()
     package = Path(sys.argv[1]).resolve()
     modules = []
@@ -65,7 +62,6 @@ def main():
                 raise RuntimeError("import attempted file write")
             if isinstance(args[0], (str, bytes, os.PathLike)):
                 name = os.fsdecode(args[0])
-                # Python modules and installed distribution metadata are import reads.
                 if (
                     not name.endswith(
                         (".py", ".pyc", *importlib.machinery.EXTENSION_SUFFIXES)

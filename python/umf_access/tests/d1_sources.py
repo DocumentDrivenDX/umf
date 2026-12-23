@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""The Note/Task source used by the D1 tests, and edits of it."""
-
 import asyncio
 import hashlib
 import json
@@ -25,7 +23,6 @@ def digest(payload):
 
 
 def edited(edit, source=SOURCE):
-    """Return the source after ``edit(module, tables)`` changed it in place."""
     document = json.loads(source)
     module = document["modules"][0]
     edit(module, module["extensions"]["umf.tables"]["tables"])

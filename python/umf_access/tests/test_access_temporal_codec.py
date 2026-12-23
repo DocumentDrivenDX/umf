@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed runtime codec consumer for the CONTRACT-075 instant profile."""
-
 import unittest
 from datetime import UTC, datetime, timedelta, timezone
 from types import SimpleNamespace
