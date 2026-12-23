@@ -249,6 +249,8 @@ jobs:
           pattern: dist-*
           merge-multiple: true
           path: assets
+      - name: Every wheel ships the modules it imports
+        run: python3 scripts/check_release_imports.py assets/*.whl
       - name: Fresh venv, wheels by path, README quickstart
         run: |
           ls -l assets
@@ -271,6 +273,7 @@ jobs:
           mkdir "$RUNNER_TEMP/sdk" && cd "$RUNNER_TEMP/sdk"
           tar -xzf "$GITHUB_WORKSPACE/assets/umf-sdk-$VERSION-${{ matrix.sdk }}.tgz"
           node "$GITHUB_WORKSPACE/scripts/test-native-sdk-install.mjs" "$PWD/package"
+          node "$GITHUB_WORKSPACE/scripts/check-sdk-exports.mjs" "$PWD/package"
       - name: CLI tarball
         run: |
           mkdir "$RUNNER_TEMP/cli" && cd "$RUNNER_TEMP/cli"
