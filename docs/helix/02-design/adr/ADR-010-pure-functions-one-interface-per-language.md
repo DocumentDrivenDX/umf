@@ -114,6 +114,8 @@ migration"), and DB-001 left that conflict open.
      | `RETRY` | 40001 (serialization failure), 40P01 (deadlock) | Yes | Not committed, and safe for the host to retry under the same key; the choice is the host's |
      | `NATIVE_FAILURE` | Any other, including a check violation without a refusal code | No | An unclassified native failure |
 
+     When the violated constraint is declared with a refusal code, the refusal table
+     supplies the code and message, for `CONFLICT` and `PRECONDITION_FAILED` alike.
      Every outcome that reports a native failure carries the classifier's output.
    - *Reference store.* No fixture needs an in-memory store: fixtures carry their
      expected rows. If one is needed later, there is one, data in and data out,
