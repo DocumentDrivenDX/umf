@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import coreSchema from '../../spec/core/schema.json';
 import {CORE_MODEL_RESOURCES} from '../../src/access/core-model-resources';

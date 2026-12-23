@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {inspectCoreNullability,declareCoreNullability,verifyCoreNullabilityDeclaration} from "../../src/index-node-v4";
 import {copyJson} from '../../src/model/json';

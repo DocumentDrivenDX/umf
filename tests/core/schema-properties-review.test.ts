@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @file-timeout-ms 1800000
 import {test,expect} from 'bun:test';
 import {Registry,editExtension,validateDocument,validateCoreFieldValue,declareCoreSchemaProperties,resolveCoreDefault} from '../../src/index';

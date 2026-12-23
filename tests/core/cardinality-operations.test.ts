@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {type CoreCardinalityRequest} from "../../src/model/cardinality";
 import {inspectCoreCardinality,declareCoreCardinality,verifyCoreCardinalityDeclaration} from "../../src/index-node-v4";

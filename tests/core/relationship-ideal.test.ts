@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expectAccessorRefusal} from './admission-refusal';
 import {test,expect} from 'bun:test';
 import {relationshipCandidate,relationshipCases} from '../../scripts/core-relationship-cases';
