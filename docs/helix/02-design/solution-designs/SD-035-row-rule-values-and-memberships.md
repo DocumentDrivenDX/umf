@@ -314,18 +314,12 @@ never reaches the caller. ADR-010 decision 4 makes this the one classifier for e
 design; this section fixes its input, its output and the refusal table that row
 rules add.
 
-| SQLSTATE | `reason` | `retryable` | Meaning for the host |
-| --- | --- | --- | --- |
-| 23505, 23503 | `CONFLICT` | false | A business rejection: the request conflicts with stored data. A `tx/2` host records it with its receipt |
-| 23514 | `PRECONDITION_FAILED` | false | A declared check refused the row |
-| 42501 | `DENIED` | false | A row rule or privilege refused |
-| 23502, 22001, 22003, 22P02 | `INVALID` | false | The value does not fit the column |
-| 40001, 40P01 | `SERIALIZATION_FAILURE` | true | The transaction lost a race. The host rolls back, records no receipt, and may retry |
-| 57014, 55P03 | `BUSY` | true | Cancelled or lock timeout |
-| anything else | `NATIVE_FAILURE` | false | Unknown. Not retried, so an unknown failure is never repeated blindly |
-
-Unique violation and serialization failure are two names because the host must
-treat them differently; an earlier draft gave both `CONFLICT`.
+The failure names and the `retryable` flag are defined once in
+[ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md): `CONFLICT`
+for a unique violation, `RETRY` for a serialization failure or deadlock, and
+`NATIVE_FAILURE` for an unknown SQLSTATE. This design adds only the refusal table,
+which attaches `constraint`, `code` and `message` to a declared constraint's
+failure.
 
 The five Python copies listed in section 1 retire when the classifier lands; the
 host calls the classifier instead. The outcome carriers keep their versions: the
@@ -432,8 +426,8 @@ edit of `teams.json` for readability; the committed case holds the full input.
 | `declared-unique` | 23505, a declared unique index | `CONFLICT` with its code, not retryable |
 | `undeclared-unique` | 23505, an undeclared constraint | `CONFLICT` alone |
 | `rls-with-check` | 42501, no constraint | `DENIED` |
-| `serialization` | 40001 | `SERIALIZATION_FAILURE`, retryable |
-| `deadlock` | 40P01 | `SERIALIZATION_FAILURE`, retryable |
+| `serialization` | 40001 | `RETRY`, retryable |
+| `deadlock` | 40P01 | `RETRY`, retryable |
 | `unknown-sqlstate` | `XX000` | `NATIVE_FAILURE`, not retryable |
 
 ### Native cases
