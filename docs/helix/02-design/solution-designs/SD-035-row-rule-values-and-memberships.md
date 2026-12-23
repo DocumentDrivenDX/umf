@@ -25,9 +25,9 @@ ddx:
 waits for the native proofs in section 8, on PostgreSQL 18 and on one Lakebase
 project. If accepted, the normative text in sections 3 to 5 moves into CONTRACT-081.
 
-The rules for interfaces, bindings, the C ABI, fixture running and retiring parallel
-code are stated once in the shared interface ADR. This design adds only what is
-specific to its piece.
+UMF's pure-function rule, the binding forms, the C ABI, the fixture format and
+runner, the single failure classifier and the retirement of parallel code are
+decided in [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md). This design follows it and adds only what is specific to row rules.
 
 ## 1. Problem
 
@@ -60,8 +60,8 @@ verified by a run; it is proof P1 in section 8.
 
 ## 2. What UMF does and what the host does
 
-UMF adds pure functions only. Each is a core-wire operation, JSON in and JSON out,
-with errors as codes, reached from every language through its one interface.
+UMF adds pure functions only, each an operation in the core's one dispatch
+(ADR-010 decision 3).
 
 | Function | Input | Output | Change |
 | --- | --- | --- | --- |
@@ -75,9 +75,8 @@ with errors as codes, reached from every language through its one interface.
 | Weft | Compiles commands and actions to statements, unchanged. The commands run under the policies this design generates |
 | PostgreSQL | Enforces every rule |
 
-UMF runs nothing, keeps no state and opens no connection. The CONTRACT-081 sentence
-that gives "reviewed native program execution and migration" to a UMF host runtime,
-and DB-001, are amended by the shared interface ADR, not here.
+UMF runs nothing, keeps no state and opens no connection. [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md) amends the
+CONTRACT-081 scope sentence and DB-001 accordingly; this design does not.
 
 ## 3. Rule `where`
 
@@ -294,9 +293,9 @@ The classifier takes the SQLSTATE and constraint name the host read from the
 driver's error, and the refusal table, and returns `reason` (today's vocabulary:
 `DENIED`, `CONFLICT`, `PRECONDITION_FAILED`, `INVALID`, `LIMIT_EXCEEDED`, `BUSY` and
 the rest) with `constraint`, `code` and `message` when the constraint is declared.
-Native text never reaches the caller. It is the one place a native failure is named:
-action rejections (SD-911's `tx/2`) and read failures carry its output rather than
-naming failures themselves.
+Native text never reaches the caller. ADR-010 decision 4 makes this the one
+classifier for every design; this section fixes its input, its output and the
+refusal table that row rules add.
 
 The five Python copies listed in section 1 retire when the classifier lands; the
 host calls the classifier instead. The outcome carriers keep their versions: the
@@ -351,9 +350,10 @@ stays as the proof left it; `where` and refusal codes do not depend on them.
 
 ## 9. Conformance fixtures
 
-All under `fixtures/table-lifecycle/row-rules/`, fabricated data only. They are data
-with expected results; the shared interface ADR's fixture runner compares them, once
-per interface.
+All under `fixtures/table-lifecycle/row-rules/`, fabricated data only, in ADR-010's
+fixture format (operation, input, expected result or diagnostic codes) and run by
+its one runner through every interface. The tables below describe each case by its
+edit of `teams.json` for readability; the committed case holds the full input.
 
 | File | Content | Needs a database |
 | --- | --- | --- |
@@ -448,13 +448,13 @@ about 12 to 15 weeks in UMF and Weft and 2 to 3 in the host.
 
 ## 11. Questions for the owner
 
-Questions about interfaces, bindings and parallel code are in the shared interface
-ADR. These are specific to this design.
+Questions about interfaces, bindings and parallel code are in ADR-010. These are
+specific to this design.
 
 | # | Question | Recommendation |
 | --- | --- | --- |
 | Q1 | Call the rule `where` (matching actions' `where`) or something narrower such as `fieldIn`? | `where`, on the existing `Expr` |
-| Q2 | A dedicated `ruleRole` for the lookups, with the installer's `SET` membership and `CREATE` on the schema it needs? | Yes. Who owns generated `SECURITY DEFINER` code across designs (this, CONTRACT-087's identity functions, SD-911's receipt functions) should be one rule, in the shared interface ADR |
+| Q2 | A dedicated `ruleRole` for the lookups, with the installer's `SET` membership and `CREATE` on the schema it needs? | Yes. Who owns generated `SECURITY DEFINER` code (this, CONTRACT-087's identity functions, SD-911's receipt functions) should then be one rule across designs; ADR-010 does not settle it, so it stays open here |
 | Q3 | Under per-person roles, accept the `role` setting as a narrowing check inside the lookup? | Yes, gated by proof P4 and `lookup-direct-other-person` on both targets |
 | Q4 | Require a declared index for each membership, or generate it? | Require it; UMF emits no index the source did not declare |
 | Q5 | Should memberships also match group rows (`memberOf`)? | Not now; person only, until SD-034's group model exists |
