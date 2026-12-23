@@ -119,13 +119,11 @@ def metadata_digest(path: Path) -> str:
 
 
 def canonical_source(source: dict[str, Any]) -> dict[str, Any]:
-    """Strip artifact/platform-specific fields; preserve release provenance."""
     return {key: value for key, value in source.items()
             if key not in {'url', 'filename', 'sha256', 'publisherArtifactSha256', 'nativeSha256'}}
 
 
 def canonical_split_source(source: dict[str, Any]) -> dict[str, Any]:
-    """Strip platform-specific fields only in the split runtime/artifact profile."""
     return {key: value for key, value in source.items()
             if key not in {'url', 'filename', 'sha256', 'publisherArtifactSha256',
                            'publisherArtifactSizeBytes', 'nativeSha256', 'sizeBytes',
@@ -135,7 +133,6 @@ def canonical_split_source(source: dict[str, Any]) -> dict[str, Any]:
 
 def validate_core_native_custody(lock: dict[str, Any], receipt: dict[str, Any],
                                  wheelhouse: Path) -> None:
-    """Bind each cell's Core native receipt to its exact locked wheel bytes."""
     core_packages = [package for package in lock.get('packages', [])
                      if isinstance(package, dict)
                      and MIRROR.normalized_name(package.get('distribution', '')) == 'umf-core']
@@ -183,7 +180,6 @@ def validate_core_native_custody(lock: dict[str, Any], receipt: dict[str, Any],
 
 
 def validate_current_release_sources(lock: dict[str, Any]) -> None:
-    """Bind current Core and Weft locks to their distinct release and producer identities."""
     expected = {'umf-core': (CORE_LINUX_RELEASE, '0.10.3'),
                 'umf-weft': (WEFT_LINUX_RELEASE, '0.4.55')}
     for distribution, (source_tuple, version) in expected.items():
@@ -205,7 +201,6 @@ def validate_current_release_sources(lock: dict[str, Any]) -> None:
 
 
 def validate_split_runtime_lock(lock: dict[str, Any]) -> None:
-    """Require the new split profile's exact original18 catalog and root contract."""
     expected_roots = {
         'production': ['umf-core', 'umf-access', 'umf-codegen', 'umf-weft'],
         'qualificationDrivers': ['psycopg', 'psycopg-binary', 'jsonschema', 'ruamel-yaml'],
@@ -641,7 +636,6 @@ def validate_aggregate(index_path: Path, selected_cell: str, mirror_path: Path) 
 
 
 def _mac_target_wheel_metadata(path: Path, target: dict[str, Any]) -> dict[str, Any]:
-    """Check declared Mac wheel tags and Requires-Python without executing the wheel."""
     try:
         from packaging.specifiers import SpecifierSet
         from packaging.tags import compatible_tags, cpython_tags, mac_platforms
@@ -839,7 +833,6 @@ def validate_artifact_target(target_root: Path, target_id: str, source_commit: s
 
 
 def assemble_linux_runtime_macos_inputs(input_root: Path, output: Path, source_commit: str) -> dict[str, Any]:
-    """Assemble two actual Linux runtime receipts plus explicitly data-only Mac inputs."""
     if output.exists():
         raise ValueError(f'Refusing to reuse aggregate output directory: {output}')
     if len(source_commit) != 40 or any(c not in '0123456789abcdef' for c in source_commit.lower()):
@@ -951,7 +944,6 @@ def assemble_linux_runtime_macos_inputs(input_root: Path, output: Path, source_c
 
 
 def validate_artifact_aggregate(index_path: Path, selected_cell: str, mirror_path: Path) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
-    """Validate the new split profile; only Linux runtime cells may be replayed."""
     if selected_cell not in LINUX_RUNTIME_CELLS:
         raise ValueError('Only the two declared Linux runtime cells may be replayed')
     index = MIRROR.read_json(index_path)
@@ -1156,7 +1148,6 @@ def validate_artifact_aggregate(index_path: Path, selected_cell: str, mirror_pat
 
 
 def requirements_text(lock: dict[str, Any]) -> str:
-    """Pin exactly the selected cell's locked wheel hashes against the union index."""
     by_distribution: dict[str, list[dict[str, Any]]] = {}
     for wheel in lock['wheels']:
         by_distribution.setdefault(MIRROR.normalized_name(wheel['distribution']), []).append(wheel)
