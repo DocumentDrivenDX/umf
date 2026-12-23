@@ -51,10 +51,11 @@ agree with.
 3. The `umf.app` interpreter is UMF, as its own pure Rust crate, `umf-app`, outside
    `umf-core`, as ADR-010 decision 5 records. It is shipped through the Python and
    TypeScript interfaces.
-4. The contracts become normative only when the owner accepts their change lists
-   (CONTRACT-091 C-1 to C-14 and CONTRACT-092 D-1 to D-11) as one decision. The
-   design is accepted only after the native gate of CONTRACT-093 passes on
-   PostgreSQL 18 and on Lakebase.
+4. The build is approved when the owner accepts the change lists (CONTRACT-091 C-1
+   to C-14 and CONTRACT-092 D-1 to D-11) as one decision. The native gate of
+   CONTRACT-093, on PostgreSQL 18 and on Lakebase, controls promotion: the contracts
+   become normative, and `umf.app` 0.2.0 becomes selectable by a host, only after it
+   passes.
 
 ## Why
 
@@ -69,13 +70,16 @@ agree with.
 
 ## Consequences
 
-**Good.** A Python host can serve an app document with modules it already locks. The
-browser preview and the host share one meaning of visibility and of writes.
+**Good.** A Python host can serve an app document with modules it already locks.
+Checks and previews read through the same lowered row rules that the host serves.
 
 **Costs.**
 
-- About 9 to 9.5 weeks of UMF work on this design, on top of SD-035, SD-911, SD-037
+- About 10.5 to 11.5 weeks of UMF work on this design, on top of SD-035, SD-911, SD-037
   and Weft (SD-038 section 9).
 - The studio migrates its documents to 0.2.0.
-- The studio keeps its JavaScript for action steps, data steps and notify until a
-  later version covers them.
+- The studio's JavaScript retires in two parts, matching ADR-010's retirement table:
+  its code for the members this version covers retires when `umf-app` passes the app
+  corpus through the WebAssembly interface. Its code for action steps, data steps and
+  notify, which this version does not cover, retires when a later version covers them
+  and passes its own corpus. Until then a host refuses a document that uses them.
