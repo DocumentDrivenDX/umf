@@ -72,9 +72,10 @@ PostgreSQL service (consumer commit
   application code that the authoring tool cannot produce, review or preview.
 - **Before the Node-free path,** the same page read one "worker snapshot": the
   host loaded up to 1,000 rows of every table and a JavaScript worker decided
-  what the person sees. That evaluator is the app studio's own JavaScript and is
-  being removed from the backend. Its job, deciding visibility, is now done by
-  UMF's row rules in PostgreSQL; what is missing is the shape.
+  what the person sees. That evaluator is the app studio's own JavaScript, and
+  the consumer's backend no longer runs Node or any JavaScript engine. Its job,
+  deciding visibility, is now done by UMF's row rules in PostgreSQL; what is
+  missing is the shape.
 
 ### 1.3 What a fix must keep
 
@@ -86,6 +87,10 @@ PostgreSQL service (consumer commit
   how to continue, or it refuses.
 - No new process or interpreter on the host: the host is a Python process
   importing `umf-core`, `umf-access` and `umf-weft`.
+- One Rust implementation with bindings: the Python wheel the host imports,
+  and a thin TypeScript package over WebAssembly for browsers and other
+  TypeScript consumers. The same fixtures run through every binding, and the
+  contract, not the implementation, decides what is correct (section 7).
 
 ## 2. The proposal
 
@@ -337,7 +342,7 @@ accepts an ad hoc selection.
 | Restore the worker's model: load all rows, filter in the host | Visibility would be decided outside the row rules, by a second evaluator that must agree with them forever. It reads every row to show a few |
 | A fifth member of the `umf.tables` 0.1.0 payload | That payload has four required members and unknown members block interpretation. Adding one changes a draft contract under existing inspectors. A separate vocabulary versions on its own |
 | A per-person snapshot table kept current by triggers | Write amplification on every change, storage per person, staleness when rules or memberships change, and triggers outside the declared surface |
-| Put the read set in the app studio's `umf.ux` vocabulary | Then only that studio's JavaScript knows it, the problem the Node-free work is removing. Reads and row rules are UMF's; the tree of reads belongs beside them |
+| Put the read set in the app studio's `umf.ux` vocabulary | Then its meaning is whatever that studio's code does: no UMF contract, no shared fixtures, and a Python-only backend cannot run that code. Reads and row rules are UMF's; the tree of reads belongs beside them, specified once and implemented once in Rust |
 
 ## 4. Compatibility and versioning
 
@@ -356,6 +361,11 @@ accepts an ad hoc selection.
   profile. A release that adds it is a 0.10.x release with an entry in
   `CHANGELOG.md` under the release that ships code. This design-only change adds
   no changelog entry.
+- **TypeScript:** the TypeScript package gains read-set admission, the GraphQL
+  mapping and typed decoding of `readSet` responses as thin wrappers over the
+  Rust core compiled to WebAssembly, in the same `*-rust-default.ts` form as its
+  table and GraphQL modules today. It does not execute read sets against a
+  database; hosts do that from Python.
 - **Generated clients:** `umf_codegen` gains a typed method per read set
   returning nested generated DTOs. Until that slice, a selected read set blocks
   generation with an explicit refusal, never a silent skip.
@@ -407,8 +417,14 @@ A new directory `fixtures/read-sets/`, each file validated by
 `spec/extensions/read-sets/fixture-read-set.schema.json`, in the same style as
 `fixtures/actions-tx`: records with keys and fields, row rules per person,
 initial state, read sets, then steps of calls with expected responses. Each
-executor adapter (the Rust reference, `umf_access` on PostgreSQL 18) maps them
-to its own forms.
+adapter maps them to its own forms.
+
+Each fixture states row rules as UMF `RowRule`s and also the rows each person
+sees per table (`visible`). Row-rule semantics belong to CONTRACT-081 and are
+not re-proved here: the PostgreSQL adapter installs the real rules and first
+checks that `visible` matches what PostgreSQL returns for each person; the
+in-memory adapters use `visible` directly. So an in-memory implementation does
+not need a row-rule evaluator to run these fixtures.
 
 | Fixture | What it proves | Example case |
 | --- | --- | --- |
@@ -427,6 +443,84 @@ to its own forms.
 The first slice proves correctness with the per-parent strategy. The batched
 strategy must then pass the same files with no change to them.
 
+### 7.1 Which binding runs which fixture
+
+Read sets are implemented once, in Rust. The fixtures run through every way
+that implementation is reached, to prove the contract and to prove each binding
+is faithful (codecs, carriers, error codes and paths, canonical bytes).
+
+| Fixture | Rust, `cargo test` | Python wheel (`umf-core`, `umf_access`) | TypeScript over WebAssembly (Bun and Chromium) |
+| --- | --- | --- | --- |
+| `admission.json`, `graphql-mapping.json` | Yes | Yes | Yes |
+| `versions.json` | Admission part | Yes, on PostgreSQL 18 | Admission part |
+| `studio-page.json`, `child-row-rules.json`, `more-omitted.json`, `inputs.json`, `byte-limit.json`, `paging-and-cursors.json` | Yes, in-memory executor | Yes, `umf_access` on PostgreSQL 18, and the in-memory executor | Yes, in-memory executor |
+| `hidden-parent.json` | Yes, by its read log | Yes, by the statement log | Yes, by its read log |
+| `single-state.json` | No: needs concurrent sessions | Yes, on PostgreSQL 18 | No |
+
+The in-memory executor is Rust in the crate, not only under `#[cfg(test)]`, so
+both bindings can call it. It checks the contract's execution rules without a
+database and lets an authoring tool preview a page over sample rows. No host
+uses it to serve people; hosts run `umf_access` against PostgreSQL.
+
+Every binding also decodes every expected response with its own typed decoder
+and re-encodes it canonically; the bytes must match the fixture. Cursor tokens
+are host-secret HMACs, so fixtures compare a cursor only within one run
+(continue with it, refuse it for another person), never across runs, as
+`fixtures/actions-tx` does for emit ids.
+
+### 7.2 What already runs through more than one binding today
+
+Read in this repository at `origin/main` `460c8dbf`; not run for this design.
+
+| Corpus | Rust or Python | TypeScript |
+| --- | --- | --- |
+| `fixtures/actions/*.json` and `fixtures/actions/cases.json` | `python/tests/test_action_rule_native.py` runs `approve.json` through the Rust rule evaluator in the wheel | `tests/actions/case-corpus.ts` runs the cases with identical assertions in Bun and Chromium through the TypeScript package, whose action authoring and selectors are Rust (`createActionAuthoringRustDefault`, `createActionSelectorsRustDefault` in `src/index-node-v4.ts`). This is the pattern section 7.1 follows |
+| `fixtures/actions-tx/*.json` | The Rust simulator in `crates/umf-codegen/src/actions/tx_v2.rs` (test only); Python checks the files against their schema | None |
+| `fixtures/actions-binding/vectors.json` | `python/tests/test_action_fixture_vectors.py` | None |
+| `fixtures/signed-identity/vectors-0.1.json` | `python/umf_access/tests/test_signed_identity*.py` | None |
+
+In Bun, `src/index-node-v4.ts` loads the Rust core as a native Node addon
+(`bindings/core/node`); in Chromium it is WebAssembly. Both are bindings of the
+same Rust.
+
+### 7.3 The contract is the authority
+
+The implementation is not the reference; CONTRACT-090 is. Two kinds of
+disagreement are handled differently:
+
+- **A binding differs from Rust** on a fixture (a value, a code, a path, a
+  byte): a binding bug. Fix the binding.
+- **The contract does not decide a case** that a fixture, a review or a
+  differential run exposes: a contract bug. Amend CONTRACT-090 (with the
+  owner's review when it changes behaviour), add a fixture, then change the
+  implementation. Rust's current behaviour is not the answer by default.
+
+The differential run generates bounded random read sets over the fixtures'
+models (depth, binds, fields, pages, limits, including invalid ones) and feeds
+them through the Python and TypeScript bindings, comparing canonical results,
+diagnostic codes and paths. It runs in CI with a fixed seed and nightly with a
+fresh one. It checks binding fidelity; contract gaps it reveals go through the
+second rule above.
+
+### 7.4 Existing TypeScript that reimplements logic
+
+In the areas this design touches, the TypeScript modules are bindings over the
+Rust core: `src/table-authoring`, `src/table-deployment`, `src/table-migration`,
+`src/access` and `src/adapters/graphql` each wrap a Rust engine through a
+`*-rust-default.ts` module. This design adds no TypeScript logic.
+
+One adjacent module reimplements logic in TypeScript:
+`scripts/actions-reference/` (40 files, about 1,700 lines), a transactional
+action reference consumer used as host-only qualification tooling over
+PostgreSQL, run by `tests/actions-reference/*.test.ts`. It is outside read
+sets. Recommendation: keep it as test tooling until UMF's Rust executor passes
+`fixtures/actions` and `fixtures/actions-tx` through both bindings, then retire
+it; decide in the actions executor's design, not here (question 9).
+
+This list comes from the module names and their imports in those directories,
+not from an audit of all of `src/`. Other TypeScript in `src/` that reimplements
+logic may exist and is not listed.
+
 ## 8. Slices and sizes
 
 Sizes are estimates for one engineer who knows the code base. They do not
@@ -435,17 +529,19 @@ include review waits.
 | # | Slice | Where | Size |
 | --- | --- | --- | --- |
 | 1 | Contract text, JSON schema of `umf.read-sets` 0.1.0, fixture schema and the eleven fixtures | UMF docs, `spec/`, `fixtures/` | 4 to 5 days |
-| 2 | Admission in Rust: references, binds, domains, static bounds, versions; exported to Python and WASM | `umf-codegen`, bindings | 1 week |
+| 2 | Admission in Rust: references, binds, domains, static bounds, versions; exported to Python | `umf-codegen`, Python bindings | 1 week |
 | 3 | Executor in `umf_access`: one read-only lease, per-parent strategy, response assembly, byte bounds, `umf.read-set-cursor/0.1` | `python/umf_access` | 1 to 1.5 weeks |
 | 4 | Fixture adapter on PostgreSQL 18 in CI | UMF tests | 3 to 4 days |
 | 5 | Batched child lowering (`= ANY` with a per-parent limit) | Weft | 1 to 2 weeks |
 | 6 | `readSet` request kind in the SDK transport; generated typed methods | `umf_access`, `umf_codegen`, TypeScript SDK | 1 week |
-| 7 | GraphQL mapping both ways | UMF core | 3 to 4 days |
-| 8 | Consumer: serve read sets as page operations; migrate `studio_page` | Consumer host | 3 to 5 days |
+| 7 | GraphQL mapping both ways and the in-memory executor, in Rust | UMF core | 1 week |
+| 8 | Bindings: export admission, GraphQL mapping, decoding and the in-memory executor to the Python wheel and to WebAssembly; thin TypeScript wrappers; fixture runners in Bun and Chromium | bindings, `src/`, `tests/` | 1 week |
+| 9 | Differential run across bindings (section 7.3) in CI and nightly | UMF tests | 2 to 3 days |
+| 10 | Consumer: serve read sets as page operations; migrate `studio_page` | Consumer host | 3 to 5 days |
 
 Slices 1 to 4 make the feature usable on any host (about 3.5 to 4 weeks).
 Slice 5 removes the per-parent statements. Slices 6 and 7 can run in parallel
-with 5. Total about 6 to 8 weeks of work.
+with 5; slices 8 and 9 follow 7. Total about 7 to 9 weeks of work.
 
 ## 9. Risks
 
@@ -476,6 +572,8 @@ with 5. Total about 6 to 8 weeks of work.
 | 3 | Must 0.1 batch children in one statement, or may it run per parent inside the transaction? | Allow both; ship per parent first; batch in slice 5. The fixtures fix the result, not the strategy |
 | 4 | On too many bytes: refuse the whole response, or return a partial tree with cursors? | Refuse whole, naming the path. Rows are already bounded statically, so this only happens with large values, which `fields` fixes |
 | 5 | Any server-side cache in 0.1? | No. `etag` only. A per-person cache needs a change signal that respects row rules, which does not exist |
-| 6 | Does UMF own the GraphQL mapping, or do hosts? | UMF owns the two pure functions and their fixture; no executor. Otherwise each host maps differently and the same page reads different trees |
+| 6 | Does UMF own the GraphQL mapping, or do hosts? | UMF owns the two pure functions and their fixture, in Rust, reached from Python and TypeScript; no executor. Otherwise each host maps differently and the same page reads different trees |
 | 7 | May a page narrow a read set at call time (fewer fields, smaller pages)? | No, not in 0.1. Every shape is reviewed source; a narrower page uses another read set |
 | 8 | Does UMF want a `batch` audience read set (for jobs), or only `person`? | Only `person` in 0.1. Jobs already use single reads under the batch role |
+| 9 | `scripts/actions-reference/`, a TypeScript reimplementation of action execution used as qualification tooling: keep or retire? | Keep as test tooling until the Rust executor passes `fixtures/actions` and `fixtures/actions-tx` through both bindings, then retire; decide in the actions executor's design |
+| 10 | This design assumes UMF's TypeScript is the Rust core compiled to WebAssembly with a thin TypeScript package, and that no hand-written TypeScript implementation of read sets is kept in parallel. Is that right? | Yes: one Rust implementation, every binding run against the same fixtures (section 7.1). A parallel TypeScript implementation would add about 1.5 to 2 weeks and a second code base to keep in step |

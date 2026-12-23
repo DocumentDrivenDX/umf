@@ -154,6 +154,16 @@ literals, and which has no fragments on interfaces or unions, directives,
 mutations, subscriptions or conflicting aliases. Anything else refuses with
 `GRAPHQL_UNSUPPORTED` and the GraphQL path. It never approximates.
 
+## Conformance
+
+Read sets are implemented once, in Rust, and reached through the Python wheel
+and through TypeScript over WebAssembly. `fixtures/read-sets` (SD-037 section 7)
+runs through Rust and every binding (SD-037 section 7.1), and each must produce
+the canonical expected result. This contract is the authority, not the
+implementation: a binding that differs from Rust is a binding bug; a case this
+contract does not decide is a contract bug, resolved by amending this contract
+and adding a fixture before the implementation changes.
+
 ## Precedence and Compatibility
 
 Core 0.10.0, `umf.tables` 0.1.0, `umf.table-operation/0.1` and
@@ -178,7 +188,11 @@ See SD-037 section 2.2 for a read set and section 2.7 for a call and response.
 
 - [ ] JSON schema `spec/extensions/read-sets/read-sets-0.1.0.schema.json`
 - [ ] Fixture schema and the eleven fixtures of SD-037 section 7
-- [ ] Rust admission with refusals, exported to Python and WASM
+- [ ] Rust admission with refusals, exported to Python
+- [ ] Rust GraphQL mapping and in-memory executor, exported to Python and to
+  WebAssembly with thin TypeScript wrappers, passing the same fixtures in Bun
+  and Chromium
+- [ ] Differential run across the Python and TypeScript bindings in CI
 - [ ] `umf_access` executor passing every fixture on PostgreSQL 18
 - [ ] Weft batched child lowering passing the same fixtures unchanged
-- [ ] GraphQL mapping fixture both ways
+- [ ] GraphQL mapping fixture both ways, through every binding
