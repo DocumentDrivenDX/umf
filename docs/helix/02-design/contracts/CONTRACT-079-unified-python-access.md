@@ -152,6 +152,8 @@ digest as `schema`; requests also carry `contract: "umf.access/1"`.
   INVALID, DENIED, CONFLICT, PRECONDITION_FAILED, TOO_MANY_ROWS, LIMIT_EXCEEDED, BUSY,
   UNSUPPORTED, SCHEMA_MISMATCH, WRITE_OUTCOME_UNKNOWN, NOT_YET_CURRENT and
   INVALID_CURSOR. Unknown/malformed responses fail closed.
+[CONTRACT-090](CONTRACT-090-declared-read-sets.md) proposes a third request kind,
+`readSet`, for declared trees of reads. It is not implemented.
 
 Integers and decimals use `integerToken` / `decimalToken` tagged strings;
 UUID uses `uuid`; bits128 uses exactly 16 bytes encoded as `bits128Hex`;
