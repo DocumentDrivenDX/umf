@@ -139,8 +139,8 @@ fn descriptor_read_preserves_malformed_wire_error_and_4m_boundary() {
 
     let exactly_at_limit = TempInput::new("max");
     let mut bytes = Vec::with_capacity(MAX_INPUT);
-    bytes.extend_from_slice(&[0x82, 0xb5, 0x18]); // unknown field 50000, length-delimited
-    bytes.extend_from_slice(&[0xf9, 0x91, 0xf4, 0x01]); // length 3,999,993
+    bytes.extend_from_slice(&[0x82, 0xb5, 0x18]);
+    bytes.extend_from_slice(&[0xf9, 0x91, 0xf4, 0x01]);
     bytes.resize(MAX_INPUT, 0);
     assert_eq!(bytes.len(), MAX_INPUT);
     exactly_at_limit.write(&bytes);

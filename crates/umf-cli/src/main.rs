@@ -13,17 +13,12 @@ use umf_core::serialization::Format;
 use umf_core::{Context, Utf16, Value};
 
 const MAX_REFERENCE_REQUEST_BYTES: usize = 32 * 1024 * 1024;
-// Whole-input transport cap for the metamodel CLI stdin and --input sources.
 const MAX_METAMODEL_TRANSPORT_BYTES: usize = 32 * 1024 * 1024;
-// `umf core` admits a batch of request lines in one stream, so its cap applies
-// per request line rather than to the whole stream. The line terminator does
-// not count toward the cap.
 const MAX_CORE_REQUEST_LINE_BYTES: usize = 256 * 1024 * 1024;
 const MAX_ICEBERG_REQUEST_BYTES: usize = 32 * 1024 * 1024;
 #[cfg(feature = "embedded-adapters")]
 const MAX_ARROW_SCHEMA_REQUEST_BYTES: usize = 32 * 1024 * 1024;
 #[cfg(feature = "embedded-adapters")]
-// A 1 MB source becomes 2 MB of hex, then expands as tagged UTF-16 units.
 const MAX_ARROW_IPC_REQUEST_BYTES: usize = 12 * 1024 * 1024;
 const MAX_PARQUET_CAPTURE_REQUEST_BYTES: usize = 12 * 1024 * 1024;
 const MAX_PROTOBUF_INSPECT_REQUEST_BYTES: usize = 32 * 1024 * 1024;
@@ -205,8 +200,6 @@ fn sec_run(args: &[String]) -> Result<String, (i32, String)> {
         ));
     }
     let input = sec_units(&frame[12..input_bytes]);
-    // Preserve core's parse/root-before-source-identity order without
-    // allocating the out-of-range source payload.
     let source = if source_units <= SEC_MAX_SOURCE_UNITS {
         sec_units(&frame[input_bytes + 4..source_end])
     } else {
@@ -462,8 +455,6 @@ fn codegen_operation(
     request: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Value, umf_core::EngineError> {
-    // Pack Tools is a self-contained source compiler and intentionally does not
-    // depend on the larger client-generator resource catalog.
     if operation == "pack-tools" {
         return umf_codegen::pack_tools::generate_pack_tools(request, ctx);
     }
@@ -624,9 +615,6 @@ fn parse_core_args(
     ))
 }
 
-/// Line-oriented conformance adapter for the host-independent core API.
-/// Every request and successful result uses the private tagged core-wire tree;
-/// semantic resources and documents are supplied by the caller.
 fn core_run(wire: &str, profile: umf_core::ResourceProfile, baseline_callback: bool) -> String {
     let mut capabilities = BaselineCapabilities {
         enabled: baseline_callback,
@@ -1539,8 +1527,6 @@ fn delta_ddl_run(args: &[String]) -> Result<(), String> {
     )
 }
 
-/// JSONL keeps a single Rust session alive while the external compiler is run
-/// by the caller. Each input line is a tagged wire request, each output an envelope.
 #[cfg(feature = "embedded-adapters")]
 fn typespec_session_run(args: &[String]) -> Result<(), String> {
     let mut session = umf_core_wire::typespec_binding::Session::new();
@@ -1643,7 +1629,6 @@ fn compiler_session_run(
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
     loop {
-        // Bound the allocation before read_until, including unterminated lines.
         let mut line = Vec::new();
         let read = input
             .by_ref()
@@ -1664,9 +1649,6 @@ fn compiler_session_run(
     Ok(())
 }
 
-/// Generic transport for every registered one-shot native adapter family.
-/// Capabilities are returned in the same tagged result envelope as host bindings;
-/// the Rust registry owns family profiles and operation names.
 #[cfg(feature = "embedded-adapters")]
 fn adapter_family_run(args: &[String]) -> Result<(), String> {
     let family = args.first().ok_or(
@@ -1831,8 +1813,6 @@ fn cardinality_run(args: &[String]) -> Result<(), String> {
     let started = std::time::Instant::now();
     let wire = String::from_utf8(read_limited(io::stdin(), MAX_CARDINALITY_REQUEST_BYTES)?)
         .map_err(|_| "Core Cardinality wire request is not valid UTF-8".to_owned())?;
-    // The deadline includes bounded stdin intake; max_work meters the native
-    // core-wire operation after intake, not transport bytes or UTF-8 decoding.
     let mut remaining = max_work.unwrap_or(u64::MAX);
     let mut control = |amount: usize| {
         let amount = amount as u64;
@@ -2009,8 +1989,6 @@ fn facets_run(args: &[String]) -> Result<(), String> {
     let started = std::time::Instant::now();
     let wire = String::from_utf8(read_limited(io::stdin(), MAX_FACETS_REQUEST_BYTES)?)
         .map_err(|_| "Core Facets wire request is not valid UTF-8".to_owned())?;
-    // The deadline includes bounded stdin intake; max_work meters Rust
-    // core-wire work after transport intake, not the bytes read from stdin.
     let mut remaining = max_work.unwrap_or(u64::MAX);
     let mut control = |amount: usize| {
         let amount = amount as u64;
@@ -2610,8 +2588,6 @@ fn protobuf_descriptor_run(args: &[String]) -> Result<(), String> {
     let input_path = input_path.ok_or("--input is required")?;
     let started = std::time::Instant::now();
     let mut file = fs::File::open(&input_path).map_err(|error| error.to_string())?;
-    // Check metadata before reserving or reading caller bytes, then cap the
-    // read itself as protection against a concurrent file growth.
     if file.metadata().map_err(|error| error.to_string())?.len()
         > MAX_PROTOBUF_DESCRIPTOR_INPUT_BYTES as u64
     {
@@ -3359,13 +3335,7 @@ fn parse_flags(args: &[String]) -> Result<std::collections::BTreeMap<String, Str
     }
     Ok(out)
 }
-/// Batched core requests share one stream, so the transport cap applies per
-/// request line instead of to the total stream size. Each line is read, answered,
-/// and released before the next line is read, so the process never buffers more
-/// than one request line no matter how large the total stream is. The trailing
-/// newline (or CRLF) is transport framing and does not count toward the cap. An
-/// oversized line receives its own coded refusal and the remainder of that line
-/// is discarded, so later responses stay aligned with their request lines.
+
 fn stream_core_requests(
     profile: umf_core::ResourceProfile,
     baseline_callback: bool,
@@ -3374,9 +3344,6 @@ fn stream_core_requests(
     let mut line: Vec<u8> = Vec::new();
     loop {
         line.clear();
-        // Bound the read at the cap plus two bytes: an oversized line is detected
-        // after at most cap + 2 buffered bytes, while a full-cap line that ends
-        // with its newline still fits.
         let read = (&mut reader)
             .take(MAX_CORE_REQUEST_LINE_BYTES as u64 + 2)
             .read_until(b'\n', &mut line)
@@ -3399,9 +3366,6 @@ fn stream_core_requests(
                     ),
                 ))
             );
-            // When the read stopped on the cap instead of the newline, drop the
-            // rest of this logical line without buffering it so the next read
-            // starts at a fresh request line.
             if line.last() != Some(&b'\n') {
                 reader
                     .skip_until(b'\n')
