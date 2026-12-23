@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Prepare paced, immutable local-use PDF batches; append newly discovered URLs."""
 import argparse
 import hashlib
 import json
@@ -51,7 +50,7 @@ def prepare(root, size=50):
     print(json.dumps({'pdf_urls':len(seen),'current_pdf_urls':len(by_url),'new_urls':len(order),'batches':len(plan)}))
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--root',required=True); p.add_argument('--size',type=int,default=50)
+    p=argparse.ArgumentParser(description='Prepare paced, immutable local-use PDF batches; append newly discovered URLs.'); p.add_argument('--root',required=True); p.add_argument('--size',type=int,default=50)
     a=p.parse_args()
     if not 1<=a.size<=1000: p.error('size must be 1..1000')
     prepare(a.root,a.size)

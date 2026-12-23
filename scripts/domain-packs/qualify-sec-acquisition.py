@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Qualify a released SEC pack without editing its frozen corpus.
-
-Run with the released TableSpec 0.0.9 and umf-core 0.8.1 on PYTHONPATH.
---preflight needs no contact or network. The full run needs the genuine
-UMF_LOADER_USER_AGENT, and retains originals and receipts in a new directory.
-"""
 
 import argparse
 import hashlib
@@ -28,7 +22,11 @@ def stamp():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=(
+        'Qualify a released SEC pack without editing its frozen corpus.\n\n'
+        'Run with the released TableSpec 0.0.9 and umf-core 0.8.1 on PYTHONPATH.\n'
+        '--preflight needs no contact or network. The full run needs the genuine\n'
+        'UMF_LOADER_USER_AGENT, and retains originals and receipts in a new directory.\n'))
     parser.add_argument('--pack', type=Path, required=True)
     parser.add_argument('--inventory', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
@@ -67,7 +65,6 @@ def main():
             else:
                 result['checks']['unchanged_refresh'] = first == revisions
                 result['checks']['changed_source_ids'] = [i for i in first if first[i] != revisions[i]]
-        # Explicitly block outbound TCP during replay, BagIt and publication.
         original_connect, original_connect_ex = socket.socket.connect, socket.socket.connect_ex
         def refuse_network(*_args, **_kwargs):
             raise RuntimeError('Offline stage attempted network access')
