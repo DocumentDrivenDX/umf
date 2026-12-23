@@ -105,7 +105,6 @@ def canonical_native(value: object) -> bytes:
 
 
 def installed_cohort_snapshot() -> dict[str, object]:
-    """Bounded byte inventory for a future ticket-authored expected manifest."""
     prefix = Path(sys.prefix).resolve(strict=True)
     packages: dict[str, object] = {}
     total_files = 0
@@ -210,7 +209,6 @@ def campaign_case_bindings(campaign_id: str, fixture: dict[str, object]) -> dict
 
 def validate_campaign_manifest(args: argparse.Namespace, fixture_bytes: bytes,
                                fixture: dict[str, object]) -> tuple[dict[str, object], str, dict[str, object]]:
-    """Validate fixed expected data. This file never authorizes or approves execution."""
     path = args.campaign_manifest
     if path is None:
         raise RuntimeError("campaign expected manifest is absent; no target effects are permitted")
@@ -565,7 +563,6 @@ def verify_default_plan(plan: dict[str, object], candidate: dict[str, object]) -
 
 
 def observe_admission_resources(connection: object, database: str, roles: list[str], schema: str) -> dict[str, object]:
-    """Read-only control observation for N04; does not create or connect to an owned target."""
     identity = connection.execute(
         "SELECT session_user,current_user,r.rolsuper,r.oid::pg_catalog.text,pg_catalog.current_database(),"
         "pg_catalog.inet_server_addr()::pg_catalog.text,pg_catalog.inet_server_port(),"
@@ -609,7 +606,6 @@ def _campaign_tag(campaign_id: str, scenario: str) -> str:
 
 def run_admission_refusal(args: argparse.Namespace, fixture: dict[str, object],
                           campaign_id: str | None = None) -> dict[str, object]:
-    """Prove only the required-drop source refusal and readonly target non-effects."""
     tag = uuid4().hex[:10] if campaign_id is None else _campaign_tag(campaign_id, "admission-refusal")
     database = "g03_" + tag
     schema = "g03s_" + tag
@@ -954,8 +950,6 @@ def run_chain(args: argparse.Namespace, fixture: dict[str, object], scenario: st
                 domain = scenario.removeprefix("domain-") if scenario.startswith("domain-") else None
                 semantic = scenario.removeprefix("semantic-") if scenario.startswith("semantic-") else None
                 if domain == "uuid":
-                    # Keep the adversarial shadow present during privilege verification, but
-                    # outside the plugin-role authority set; Alice alone can resolve its sentinel.
                     connection.execute(sql.SQL("CREATE SCHEMA {}").format(
                         sql.Identifier(shadow_schema)))
                     connection.execute(sql.SQL(
@@ -1104,7 +1098,6 @@ def run_chain(args: argparse.Namespace, fixture: dict[str, object], scenario: st
                 if scenario == "ordinary":
                     from g03_ordinary_native import run_ordinary_n12
                     def advance_ordinary_generation():
-                        """Exercise the normal G03 source-marker, host-approval and apply path."""
                         next_bundle = compile_bundle(
                             fixture["variants"]["ordinaryNativeOnly9"], configuration)
                         changes = [item for item in discover_table_migration_changes(
@@ -1216,7 +1209,6 @@ def run_chain(args: argparse.Namespace, fixture: dict[str, object], scenario: st
                             raise AssertionError("initial required target did not preserve default/explicit-value semantics")
                         initial_probes.append({"kind": suffix, "expected": expected, "actual": inserted})
                     report["initialRequiredWritesAsPerson"] = initial_probes
-                # Host connection returns to the owner only for the approved lifecycle API.
                 connection.execute(sql.SQL("SET ROLE {}").format(sql.Identifier(owner)))
                 connection.execute("SET search_path=pg_catalog")
                 current_bundle = initial_bundle
@@ -1363,7 +1355,6 @@ def run_chain(args: argparse.Namespace, fixture: dict[str, object], scenario: st
                                 "expectedHead": current_head,
                                 "dispatchDelta": report.get("defaultStatementDispatches", 0) - dispatches_before,
                             })
-                            # Retry the exact original plan, file digest and approval after the known rollback.
                             invocation = apply_migration_on_host(fault_host, plan, expected_head=current_head,
                                 file_digest=file_digest, qualification_profile="postgresql18/0.1",
                                 evidence_digest=evidence, approval_id=approval.receipt_id)
@@ -1383,7 +1374,6 @@ def run_chain(args: argparse.Namespace, fixture: dict[str, object], scenario: st
                                     or report.get("defaultStatementDispatches", 0) - dispatches_before != 1):
                                 raise AssertionError("finalization refusal did not retain the committed, unpublished fence") from error
                             report["committedUnpublishedFence"] = fence
-                            # Re-enter with the same plan, source head, file digest and original approval.
                             invocation = apply_migration_on_host(fault_host, plan, expected_head=current_head,
                                 file_digest=file_digest, qualification_profile="postgresql18/0.1",
                                 evidence_digest=evidence, approval_id=approval.receipt_id)
@@ -1525,7 +1515,6 @@ def run_chain(args: argparse.Namespace, fixture: dict[str, object], scenario: st
                 ],
             }
         finally:
-            # Retain cleanup errors in the report; never report a clean case if ownership is uncertain.
             cleanup_errors: list[str] = []
             writer_thread = runtime.get("writerThread")
             writer_done = runtime.get("writerDoneEvent")
@@ -1563,11 +1552,10 @@ def run_chain(args: argparse.Namespace, fixture: dict[str, object], scenario: st
                                 cleanup_errors.append("owned-database-identity-changed;drop-refused")
                             else:
                                 admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(database)))
-                    except Exception as error:  # cleanup evidence must survive the original failure
+                    except Exception as error:
                         cleanup_errors.append("drop-database:"+type(error).__name__)
             if writer_thread is not None:
                 if writer_thread.ident is not None and writer_thread in (runtime.get("writerThread"),):
-                    # A live thread is retained as a cleanup failure; never discard ownership after DROP FORCE.
                     writer_thread.join(16)
                     if writer_thread.is_alive() or writer_done is None or not writer_done.is_set():
                         cleanup_errors.append("owned-writer-thread-not-reaped-after-database-cleanup")

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Single-fact controls for the G03 campaign evidence conjunctions."""
 import copy
 import sys
 import unittest

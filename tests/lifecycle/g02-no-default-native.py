@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed-cohort G02 append-without-default public-host qualification."""
 from __future__ import annotations
 import argparse, hashlib, json
 from importlib.metadata import version
@@ -54,8 +53,6 @@ with psycopg.connect(a.dsn,autocommit=True) as admin:
    receipt.update(planDigest=plan['digest'],initialBundleDigest=initial_bundle['bundleDigest'],nextBundleDigest=next_bundle['bundleDigest'],approvalReceiptId=approval.receipt_id,approvalBindingDigest=approval.binding_digest,installationReference=applied.get('installationReference'))
    check('public host commits approved append/fill/tighten phase',applied['status']=='committed' and applied['generation']==2)
    connection.execute('RESET ROLE')
-   # The observer is a separate privileged session, and the complete historical
-   # rows are nonempty before evaluating the hand-authored output oracle.
    with psycopg.connect(dsn,autocommit=True) as observer:
     observer_identity=observer.execute('SELECT session_user,current_user,rolsuper FROM pg_roles WHERE rolname=current_user').fetchone()
     rows=observer.execute(sql.SQL('SELECT id,total::pg_catalog.text FROM {} ORDER BY id').format(table)).fetchall()
