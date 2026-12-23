@@ -1,11 +1,7 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {admitJavascriptNumber,exactDecimal,integerFromBigInt,integerToBigInt,numericToNumberLossless,writeDocument,readDocument,type Document} from '../../src/index';
 const context=()=>({document:{umf:'0.10.0',id:'numeric',vocabularies:{},modules:[{id:'m',namespace:'',elements:[{id:'n',kind:'field',scalarType:'integer',facets:{integerWidth:{bits:64,signed:true},range:{min:{integerToken:'0'},max:{integerToken:'9223372036854775807'}}},extensions:{}}]}]} as Document,field:{module:'m',element:'n'}});
-// @covers US-054-AC1
-// @covers US-054-AC2
-// @covers US-054-AC5
-// @covers US-054-AC6
+// @covers US-054-AC1 US-054-AC2 US-054-AC3 US-054-AC4 US-054-AC5 US-054-AC6 US-054-AC7 US-054-AC8
 test('exact integer admission and bigint boundaries',()=>{
  for(const n of [0,-0,1,-1,Number.MAX_SAFE_INTEGER,Number.MIN_SAFE_INTEGER,2**53,-(2**54),Number.MAX_VALUE])expect(numericToNumberLossless(admitJavascriptNumber(n,'integer'))).toBe(n);
  for(const n of [NaN,Infinity,-Infinity,0.5])expect(()=>admitJavascriptNumber(n,'integer')).toThrow();
@@ -18,9 +14,6 @@ test('exact integer admission and bigint boundaries',()=>{
  expect(integerToBigInt({integerToken:'12300e-2'})).toBe(123n);
  for(const token of ['1.1','1e-1','-0','01','1\n'])expect(()=>integerToBigInt({integerToken:token})).toThrow();
 });
-// @covers US-054-AC3
-// @covers US-054-AC4
-// @covers US-054-AC5
 test('decimal admission uses exact binary value rather than shortest spelling',()=>{
  for(const n of [0,-0,0.5,-0.125,1.25,2**53])expect(numericToNumberLossless(admitJavascriptNumber(n,'decimal'))).toBe(n);
  for(const n of [0.1,0.2,0.3,1.0000000000000002,Number.MIN_VALUE,Number.MAX_VALUE,NaN,Infinity])expect(()=>admitJavascriptNumber(n,'decimal')).toThrow();
@@ -31,8 +24,6 @@ test('decimal admission uses exact binary value rather than shortest spelling',(
  for(const token of ['0.1','1e400','1e-400','9007199254740993'])expect(()=>numericToNumberLossless(exactDecimal(token))).toThrow();
  const subnormal=5n**1074n+'e-1074';expect(numericToNumberLossless(exactDecimal(subnormal))).toBe(Number.MIN_VALUE);
 });
-// @covers US-054-AC3
-// @covers US-054-AC8
 test('constructor retains spelling and refuses malformed and over-limit input',()=>{
  for(const token of ['-0.00','1.2300E+02','1e99999999999999999999999999999999'])expect(exactDecimal(token)).toEqual({decimalToken:token});
  for(const token of ['NaN','Infinity','+1','01','.1','1.',' 1','1\n','1e'+'9'.repeat(33)])expect(()=>exactDecimal(token)).toThrow();
@@ -42,8 +33,6 @@ test('constructor retains spelling and refuses malformed and over-limit input',(
  expect(()=>numericToNumberLossless({decimalToken:'1',future:'retain'} as any)).toThrow();
  expect(()=>integerFromBigInt(1 as any)).toThrow();expect(()=>admitJavascriptNumber(1,'float' as any)).toThrow();
 });
-// @covers US-054-AC6
-// @covers US-054-AC7
 test('declared decimals, exclusions, unknown qualifiers and JSON/YAML carriers',()=>{
  const c=context(),field=c.document.modules[0]!.elements[0]!;
  field.scalarType='decimal';field.facets={precision:4,scale:2,range:{min:{decimalToken:'0'},max:{decimalToken:'10'},maxInclusive:false}};

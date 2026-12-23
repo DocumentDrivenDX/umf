@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {createValidator} from '../../src/validation/schema';
 import {classifyTableSpecKeys,recoverTableSpecKeySource} from "../../src/index-node-v4";

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type * as Umf from '../../src/index-browser-v4';
 import engine from '../../fixtures/access/commerce/engine-only.json';
 type PreparedInspectionApi=Pick<typeof Umf,'readDocument'|'prepareCoreInspection'|'inspectCoreKeys'|'inspectCoreFacets'|'inspectCoreSchemaProperties'>;

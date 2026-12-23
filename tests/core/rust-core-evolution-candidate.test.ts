@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {createCoreModelEngine,isNativeUmfCoreError} from '../../bindings/core/node/index.js';
 import frozen from '../../tests/rust-core/fixtures/r5-core-evolution/frozen-typescript-0.10.json';
