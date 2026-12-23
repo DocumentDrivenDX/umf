@@ -1,2 +1,3 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {PostgresqlRelationshipLayoutPolicy,PostgresqlRelationshipLayoutResult,PostgresqlLayoutType,PostgresqlLayoutField,PostgresqlLayoutKeyComponent,PostgresqlLayoutKey,PostgresqlLayoutKeyRef,PostgresqlLayoutEndpointComponent,PostgresqlRelationshipLayout} from '../ddd-postgresql-types';
 export type {PostgresqlLayoutType,PostgresqlLayoutField,PostgresqlLayoutKeyComponent,PostgresqlLayoutKey,PostgresqlLayoutKeyRef,PostgresqlLayoutEndpointComponent,PostgresqlRelationshipLayout,PostgresqlRelationshipLayoutPolicy,PostgresqlRelationshipLayoutResult} from '../ddd-postgresql-types';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document} from '../../model/types';
 import type {PostgresqlBackend} from '../../adapters/postgresql';
 import type {PostgresqlIndexProjection} from './indexes-types';

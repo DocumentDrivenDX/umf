@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {SmithyAssemblyBackend,SmithyAssemblyResult} from '../adapters/smithy/assembly';
 import type {Document} from '../model/types';
 import type {ProjectionIssue} from './projection-types';

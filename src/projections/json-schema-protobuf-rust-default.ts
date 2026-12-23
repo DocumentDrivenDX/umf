@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError,type Document,type Diagnostic} from '../model/types';
 import type {ProtobufProjection,ProtobufProjectionOptions} from './json-schema-protobuf-types';
 import type {ProtobufSourceCompiler} from '../adapters/protobuf/source-types';

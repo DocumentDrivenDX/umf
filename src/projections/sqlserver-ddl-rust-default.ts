@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError,type Document} from '../model/types';
 import type {SqlServerDdlPolicy,SqlServerDdlProjection} from './sqlserver-ddl-types';
 type Guard=(error:unknown)=>boolean;

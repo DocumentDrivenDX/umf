@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError,type Document} from '../model/types';
 import type {OpenapiJsonSchemaPolicy,OpenapiJsonSchemaProjection} from './openapi-json-schema-types';
 type Guard=(error:unknown)=>boolean;
