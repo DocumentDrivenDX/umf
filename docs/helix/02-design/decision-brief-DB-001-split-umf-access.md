@@ -136,6 +136,6 @@ The owner decided that UMF owns no execution or migration application
 ([ADR-010](adr/ADR-010-pure-functions-one-interface-per-language.md)). That rules
 out A and B. Raw-table execution and lifecycle execution leave UMF for the host;
 deployment generation and migration planning stay in UMF as pure functions.
-CONTRACT-081 §Scope and Boundaries is amended accordingly. Whether the code moves
-into one host or into a host-side table-engine repository (option C), and when,
-is ADR-010 open question 1.
+CONTRACT-081 §Scope and Boundaries is amended accordingly. The code moves to the
+host after the first read-only screen ships (ADR-010 question 1, decided by the
+owner on 2026-12-23).

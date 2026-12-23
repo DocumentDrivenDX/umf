@@ -174,16 +174,23 @@ migration"), and DB-001 left that conflict open.
   interface, which is in no slice yet.
 - Bun tests stop needing the addon once it is retired; until then `AGENTS.md`'s
   build step stays.
-- Recommended order of work, pending open question 2: first a read-only declared
+- Order of work (owner decision of 2026-12-23): first a read-only declared
   app screen on two tracks. One track is the `where` row rule first, then
   memberships and refusal codes. The other is read sets and the interpreter's
   validate, evaluate, derive and lowering of access and page data. Then `tx/2`
   writes and the rest of the interpreter.
 
+## Decided questions
+
+The owner decided these on 2026-12-23.
+
+| # | Question | Decision |
+| --- | --- | --- |
+| 1 | When and where does `umf_access` execution code move? | To the host, after the first read-only screen ships |
+| 2 | Is the order of work above the slice order? | Yes |
+
 ## Open questions
 
 | # | Question | Recommendation |
 | --- | --- | --- |
-| 1 | When and where does `umf_access` execution code move: into the host, or into one host-side table-engine repository (DB-001 option C)? | Option C, after the read-only screen ships |
-| 2 | Is the order of work above the slice order? | Yes |
 | 3 | Is a load-time target a gate for retiring the addon? | No. Record the measured time, then retire |
