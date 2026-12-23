@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Element,Document,CoreItemTypeReference,Validation} from './types';
 export interface CoreElementQuery {references:'none'|'transitive';modules?:string[];namespaces?:string[];names?:string[];scalarTypes?:string[];cardinalities?:string[];identities?:{module:string;element:string}[];}
 export interface CoreElementSelectionEntry {module:string;namespace:string;path:string;element:Element;includedBy:'match'|'reference';}

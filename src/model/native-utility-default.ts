@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError,type Document,type Json} from './types';
 import {inCatalogResourceScope} from './json';
 import type {Registry} from '../registry/registry';

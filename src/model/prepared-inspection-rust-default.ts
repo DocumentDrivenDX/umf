@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError} from './errors';
 import type {CoreModelPublicEngine} from './rust-public-default';
 import type {Document,Json} from './types';

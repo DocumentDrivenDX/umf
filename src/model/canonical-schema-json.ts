@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 export function canonicalSchemaJson(value: unknown): string {
   if (Array.isArray(value)) return '[' + value.map(canonicalSchemaJson).join(',') + ']';

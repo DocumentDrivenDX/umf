@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {CoreLiteral} from './schema-literals';
 import type {Document,Validation} from './types';
 

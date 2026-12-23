@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document} from './types';
 import type {CoreKeyDefinition} from '../validation/keys';
 import type {CoreKeyIdentity} from './key-tuple';

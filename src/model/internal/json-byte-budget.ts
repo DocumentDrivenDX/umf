@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {type Json,UmfError} from '../types';
 export function boundedJsonBytes(value:Json,maximum=4_000_000):number {
  let bytes=0;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {assertExactJsonNumber} from './json-number';
 import {UmfError} from '../errors';
 export function scanJsonFrame(text:string,maxNodes:number,maxDepth:number,onString:(value:string)=>void=()=>{}):void {

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError} from './errors';
 import type {Registry} from '../registry/registry';
 import type {ExtensionKindRuntime} from '../registry/kind-runtime';

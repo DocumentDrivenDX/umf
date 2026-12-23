@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 export {default as coreSchemaPropertiesSelectionSchema} from '../../spec/core/schema-properties-selection.schema.json';
 export {default as coreRelationshipSelectionSchema} from '../../spec/core/relationship-selection.schema.json';
 export {default as coreKeySelectionSchema} from '../../spec/core/key-selection.schema.json';

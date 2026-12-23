@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError} from './errors';
 import type {Document} from './types';
 import type {SemanticTypeAnnotation} from '../extensions/semantic-types';

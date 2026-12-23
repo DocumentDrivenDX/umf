@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 export {default as coreCardinalityOperationV4Schema} from '../../spec/core/cardinality-operation-v4.schema.json';
 import type {Document,Cardinality,CoreItemTypeReference} from './types';
 export interface CoreCardinalityIdentity {module:string;element:string}

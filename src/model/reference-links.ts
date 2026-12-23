@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Element} from './types';
 export {inspectCoreReferenceLinks} from '#umf-source';
 export interface CoreReferenceLinkIdentity {module:string;element:string}

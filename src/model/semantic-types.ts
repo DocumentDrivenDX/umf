@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,CoreSemanticTypeReference,Diagnostic} from './types';
 import type {SemanticTypeValueResult} from '../extensions/semantic-types';
 export interface CoreSemanticTypeIdentity {module:string;element:string}
