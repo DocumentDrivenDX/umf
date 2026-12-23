@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {projectRelationshipToAvro,verifyRelationshipAvroProjection,recoverRelationshipAvroIdeal,recoverRelationshipAvroNative} from '../../src/index-node-v4';
 import {relationshipAvroCase} from '../../scripts/core-ideals/relationship-avro-projection-cases';

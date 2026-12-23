@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {importSqlServerCatalog, exportSqlServerCatalog, getSqlServerColumnMetadata, getSqlServerConstraintMetadata, readJsonValue, writeJsonValue, copyJson} from '../../src/index-node-v4';
 import {classifySqlServerCardinality,recoverSqlServerCardinalitySource} from "../../src/index-node-v4";

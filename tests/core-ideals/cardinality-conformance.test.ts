@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @file-timeout-ms 1560000
 import {test,expect} from 'bun:test';
 import {cardinalitySystems,replayCurrentCardinalityAuthor,verifyCardinalityRoundTrips} from '../../scripts/core-ideals/cardinality-conformance';

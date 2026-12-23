@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {CURRENT_CORE_VERSION,declareCoreElementKind,projectFieldToPostgresql,recoverFieldFromPostgresql,projectRecordToPostgresql,recoverRecordFromPostgresql,type Document} from '../../src/index-node-v4';
 import type {RecordPostgresqlRequest} from '../../src/core-ideals/record-postgresql-projection';

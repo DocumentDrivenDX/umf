@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';import {avroFieldCases} from '../../scripts/core-ideals/avro-field-cases';import {classifyAvroRecord,recoverAvroRecordBundle} from "../../src/index-node-v4";import {avroRecords} from '../../scripts/core-ideals/avro-record-inventory';import {importAvroSchema,getAvroFieldMetadata} from "../../src/index-node-v4";import {declareCoreElementKind} from "../../src/index-node-v4";import {copyJson} from '../../src/model/json';import {readJsonValue, writeJsonValue} from '../../src/model/serialization';
 test('declared empty, nested, recursive and dependency records retain ordered direct members',()=>{
  for(const c of avroFieldCases){const source=importAvroSchema(c.schema,{id:c.id,dependencies:c.dependencies});

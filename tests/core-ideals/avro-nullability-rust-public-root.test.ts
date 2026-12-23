@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {projectNullabilityToAvro,recoverNullabilityFromAvro} from '../../src/index-node-v4';
 import {avroNullabilityProjectionCases} from '../../scripts/core-ideals/nullability-avro-projection-cases';

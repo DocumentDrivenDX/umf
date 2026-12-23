@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {inspectPostgresqlFacetType} from '../../scripts/core-ideals/postgresql-facet-typmod';
 import {parseNativeJson} from '../../src/model/native-json';

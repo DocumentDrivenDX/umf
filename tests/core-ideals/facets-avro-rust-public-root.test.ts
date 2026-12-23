@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {projectFacetsToAvro,recoverFacetsFromAvro} from '../../src/index-node-v4';
 import {facetsAvroProjectionCases} from '../../scripts/core-ideals/facets-avro-projection-cases';

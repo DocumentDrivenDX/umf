@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import evidence from '../../fixtures/validation/facets-postgresql-constraints-native.json';
 import {inspectPostgresqlFacetPredicate} from '../../scripts/core-ideals/postgresql-facet-predicate';

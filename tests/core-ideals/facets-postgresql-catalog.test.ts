@@ -1,4 +1,5 @@
 import * as core from '../../src/index-node-v4';
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {backend} from '../../native/postgresql/runtime';
 import evidence from '../../fixtures/validation/facets-postgresql-constraints-native.json';

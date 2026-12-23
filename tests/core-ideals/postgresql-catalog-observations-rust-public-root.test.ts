@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {backend} from '../../native/postgresql/runtime';
 import {correlatePostgresqlKeyCatalog,importPostgresqlCatalogCapture,inspectPostgresqlCardinalityCatalog,inspectPostgresqlKeyCatalog,correlatePostgresqlCardinalityCatalog,resolvePostgresqlCardinalityType} from '../../src/index-node-v4';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {classifyParquetRelationships,verifyParquetRelationshipClassification,recoverParquetRelationshipSource} from '../../src/index-node-v4';
 import {importParquetSchema} from "../../src/index-node-v4";

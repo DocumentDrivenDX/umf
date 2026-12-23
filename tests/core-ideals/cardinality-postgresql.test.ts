@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {importPostgresqlCatalogCapture, getPostgresqlColumnMetadata, readJsonValue, writeJsonValue, copyJson, declareCoreCardinality} from '../../src/index-node-v4';
 import {classifyPostgresqlCardinality,recoverPostgresqlCardinalitySource,verifyPostgresqlCardinalityClassification} from "../../src/index-node-v4";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {declareCoreNullability,projectNullabilityToPostgresql,recoverNullabilityFromPostgresql,type Document,type NullabilityPostgresqlRequest} from '../../src/index-node-v4';
 import {backend} from '../../native/postgresql/runtime';

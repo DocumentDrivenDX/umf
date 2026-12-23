@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {describe,test,expect} from 'bun:test';
 import {tableSpecRelationshipsPackage,TABLESPEC_RELATIONSHIPS_EXTENSION} from "../../src/core-ideals/relationship-tablespec";
 import {classifyTableSpecRelationships,verifyTableSpecRelationshipClassification,recoverTableSpecRelationshipSource} from "../../src/index-node-v4";

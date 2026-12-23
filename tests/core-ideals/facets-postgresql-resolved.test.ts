@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import datums from '../../fixtures/validation/facets-postgresql-resolved-native.json';
 import evidence from '../../fixtures/validation/facets-postgresql-constraints-native.json';

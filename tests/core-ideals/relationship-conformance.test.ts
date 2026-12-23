@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @test-exclusive
 // @file-timeout-ms 1500000
 import {test,expect} from 'bun:test';

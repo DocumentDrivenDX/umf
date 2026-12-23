@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';import {parquetRecordCases} from '../../scripts/core-ideals/record-parquet-projection-cases';import {projectRecordToParquet,recoverRecordFromParquet} from "../../src/index-node-v4";import {exportParquetCapture} from "../../src/index-node-v4";import {getParquetFieldMetadata} from "../../src/index-node-v4";import {copyJson} from '../../src/model/json';import {readJsonValue, writeJsonValue} from '../../src/model/serialization';
 test('Parquet records preserve member order, explicit native repetition and authored recovery',()=>{
  for(const c of parquetRecordCases()){const r=projectRecordToParquet(c.author,c.request),blocked=c.variant==='missing'||c.request.mode==='strict'&&['mismatch','metadata'].includes(c.variant);expect(r.status).toBe(blocked?'blocked':'projected');if(blocked){expect(r.target).toBeUndefined();expect(r.residuals.length).toBeGreaterThan(0);continue;}

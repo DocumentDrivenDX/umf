@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {classifyPostgresqlCardinality,verifyPostgresqlCardinalityClassification,recoverPostgresqlCardinalitySource,importPostgresqlCatalogCapture,getPostgresqlColumnMetadata} from '../../src/index-node-v4';
 const fixture=await Bun.file('fixtures/validation/cardinality-postgresql-catalog-native.json').json();

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 test('emitted PostgreSQL DDL and independent values have current pinned evidence',async()=>{
  const proof=await Bun.file('fixtures/validation/facets-postgresql-projection-native.json').json();

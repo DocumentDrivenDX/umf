@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {classifyPostgresqlNullability,verifyPostgresqlNullabilityClassification,recoverPostgresqlNullabilitySource} from '../../src/index-node-v4';
 import {postgresqlAvailabilitySource} from '../../scripts/core-ideals/nullability-postgresql-cases';

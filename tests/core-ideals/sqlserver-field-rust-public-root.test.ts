@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {classifySqlServerField,verifySqlServerFieldClassification,recoverSqlServerFieldCapture,importSqlServerCatalog,getSqlServerColumnMetadata,declareCoreElementKind} from '../../src/index-node-v4';
 const nativeSource=await Bun.file('fixtures/sqlserver/catalog.json').text();

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 test('native projected schemas recover authored facets or explicit residuals without inventing authorship',async()=>{
  const proof=await Bun.file('fixtures/validation/facets-sqlserver-composition.json').json();

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {declareCoreCardinality} from "../../src/index-node-v4";
 import type {Document, Cardinality} from '../../src/model/types';

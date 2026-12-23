@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {classifyAvroCardinality, recoverAvroCardinalityBundle} from '../../src/index-node-v4';
 import type {AvroCardinalityRequest} from '../../src/core-ideals/avro-cardinality-types';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {describe,expect,test} from 'bun:test';
 import {tableSpecKeysPackage,TABLESPEC_KEYS_EXTENSION} from "../../src/core-ideals/key-tablespec";
 import {classifyTableSpecKeys,verifyTableSpecKeyClassification,recoverTableSpecKeySource} from "../../src/index-node-v4";

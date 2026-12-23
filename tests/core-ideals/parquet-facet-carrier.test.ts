@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {type ParquetFacetFileRequest} from "../../scripts/core-ideals/parquet-facet-carrier";
 import {parquetFacetFile} from "../../scripts/core-ideals/parquet-facet-carrier";
