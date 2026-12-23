@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import * as u from '../../src/index-node-v4';
 import {sqlserverFacetsPackage,SQLSERVER_FACETS_EXTENSION} from "../../src/core-ideals/facets-sqlserver";

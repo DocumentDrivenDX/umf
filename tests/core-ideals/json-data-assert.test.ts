@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {importAvroSchema, getAvroNode, readDocument, writeDocument, copyJson} from '../../src/index-node-v4';
 import {parseNativeJson} from '../../src/model/native-json';
 import {test,expect} from 'bun:test';

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
-// About 480 s on an AWS-hosted runner and 1.6x that on an Azure-hosted one, past the default 10-minute file deadline.
 // @file-timeout-ms 1560000
 import {test,expect} from 'bun:test';
 import {cardinalitySystems,replayCurrentCardinalityAuthor,verifyCardinalityRoundTrips} from '../../scripts/core-ideals/cardinality-conformance';

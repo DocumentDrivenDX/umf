@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {sqlserverCardinalityProjectionCases} from '../../scripts/core-ideals/cardinality-sqlserver-projection-cases';
 import {projectCardinalityToSqlServer,recoverCardinalityFromSqlServer} from "../../src/index-node-v4";

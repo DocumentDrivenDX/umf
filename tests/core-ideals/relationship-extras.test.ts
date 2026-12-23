@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {relationshipExtraCases} from '../../scripts/core-ideals/relationship-extras-cases';
 import {projectRelationshipToExtra, classifyRelationshipExtra, importRelationshipExtraArchive, verifyRelationshipExtra, recoverRelationshipExtraIdeal, recoverRelationshipExtraNative, readJsonValue, writeJsonValue, declareCoreRelationship, type Document, type RelationshipExtraArchive, type RelationshipExtraProjection, type RelationshipExtraSystem} from '../../src/index-node-v4';
@@ -59,7 +58,7 @@ test('CONTRACT-041 extras every unsafe policy or unknown governing qualifier ref
  const mutations:((c:ReturnType<typeof graph>)=>void)[]=[c=>c.request.records.pop(),c=>c.request.records.push(c.request.records[0]!),c=>{(c.request as any).field='_umfRecord';},c=>{(c.request as any).root.typeName=c.request.records[0]!.name;},c=>{delete (c.request as any).inverseField;},c=>{c.request.records[0]!.element='missing';},c=>{(c.request as any).extra='ignored';}];
  for(const mutate of mutations){const c=graph();mutate(c);expect(()=>projectRelationshipToExtra(c.source,c.author,c.request)).toThrow();}
  const c=graph(),edited=structuredClone(c.source);(edited.modules[0]!.relationships as any[])[0].futureMeaning={unknown:true};
- const unknownAuthor=declareCoreRelationship(edited,{module:c.author.identity.module},c.author.request); // Presentation-only update retains unknown qualifiers.
+ const unknownAuthor=declareCoreRelationship(edited,{module:c.author.identity.module},c.author.request);
  const r=projectRelationshipToExtra(unknownAuthor.target as unknown as Document,unknownAuthor,c.request);expect(r.status).toBe('blocked');expect(r.nativeArchive).toBeUndefined();
  const undirected=structuredClone(cases.find(c=>c.name==='undirected-rdf-report')!);delete undirected.request.orientation;expect(projectRelationshipToExtra(undirected.source,undirected.author,undirected.request).status).toBe('blocked');
 });

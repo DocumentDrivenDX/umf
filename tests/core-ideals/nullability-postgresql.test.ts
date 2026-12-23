@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {postgresqlAvailabilitySource,postgresqlNullabilityCases} from '../../scripts/core-ideals/nullability-postgresql-cases';
 import {classifyPostgresqlNullability, verifyPostgresqlNullabilityClassification, recoverPostgresqlNullabilitySource, postgresqlNullabilityPackage, POSTGRESQL_NULLABILITY_EXTENSION, declareCoreNullability, copyJson, readJsonValue, writeJsonValue, Registry, validateDocument} from '../../src/index-node-v4';
@@ -16,7 +15,6 @@ test('native catalog availability matrix retains source and scope through both s
   expect(validateDocument(r.target!,registry).valid).toBe(true);
   for(const format of ['json','yaml'] as const){const back=readJsonValue(writeJsonValue(copyJson(r),format),format) as unknown as typeof r;expect(recoverPostgresqlNullabilitySource(back,back.target!)).toBe(text);}
  }
-// Every case validates a full target document natively: 160s on the nightly runner.
 },360000);
 test('domain NOT NULL, CHECK UNKNOWN, NOT VALID and generated expressions do not become column permission',()=>{
  for(const relation of ['domain_required','positive','checked_required','unvalidated','generated_value']){

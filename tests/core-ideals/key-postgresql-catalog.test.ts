@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {inspectPostgresqlKeyCatalog} from "../../src/index-node-v4";
 import proof from '../../fixtures/validation/key-postgresql-discovery-native.json';

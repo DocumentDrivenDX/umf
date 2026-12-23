@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import * as u from '../../src/index-node-v4';
 import {facetTableSpecCases,tableSpecFacetSource} from '../../scripts/core-ideals/facets-tablespec-cases';

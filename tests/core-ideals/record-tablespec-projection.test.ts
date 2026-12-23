@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {recordCase} from '../../scripts/core-ideals/record-tablespec-cases';
 import {projectRecordToTableSpec,recoverRecordFromTableSpec} from "../../src/index-node-v4";

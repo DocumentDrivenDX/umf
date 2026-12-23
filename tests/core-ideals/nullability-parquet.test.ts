@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {parquetAvailabilitySource,parquetNullabilityCases} from '../../scripts/core-ideals/nullability-parquet-cases';
 import {classifyParquetNullability, verifyParquetNullabilityClassification, recoverParquetNullabilityBytes, parquetNullabilityPackage, PARQUET_NULLABILITY_EXTENSION, declareCoreNullability, copyJson, readJsonValue, writeJsonValue, Registry, validateDocument} from '../../src/index-node-v4';

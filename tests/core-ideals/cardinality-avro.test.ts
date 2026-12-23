@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {classifyAvroCardinality, recoverAvroCardinalityBundle} from '../../src/index-node-v4';
 import type {AvroCardinalityRequest} from '../../src/core-ideals/avro-cardinality-types';
@@ -60,6 +59,6 @@ test('named dependencies retain exact text and qualified scalar item meaning wit
  expect(r.mapping.nodes[1]!.definitions).toEqual([{path:'',dependencyId:'shared'}]);
  expect(recoverAvroCardinalityBundle(r,r.target!)).toEqual({schema,dependencies});
  expect(()=>classifyAvroCardinality(source,{...request,dependencies:[]})).toThrow();
- const reformatted=structuredClone(r);reformatted.request.dependencies![0]!.schema+='\n';expect(recoverAvroCardinalityBundle(reformatted,r.target!).dependencies[0]!.schema).toBe(dependency+'\n'); // Consistency is not authentication.
+ const reformatted=structuredClone(r);reformatted.request.dependencies![0]!.schema+='\n';expect(recoverAvroCardinalityBundle(reformatted,r.target!).dependencies[0]!.schema).toBe(dependency+'\n');
  const forged=structuredClone(r);forged.request.dependencies![0]!.schema=dependency.replace('9007199254740993','9007199254740995');expect(()=>recoverAvroCardinalityBundle(forged,r.target!)).toThrow();
 });

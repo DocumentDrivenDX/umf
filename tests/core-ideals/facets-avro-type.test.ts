@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {inspectAvroFacetType} from '../../src/adapters/avro/facet-type';
 import {parseNativeJson, renderTree} from '../../src/model/native-json';

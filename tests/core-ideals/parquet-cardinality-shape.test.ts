@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {captureParquet, exportParquetCapture} from '../../src/index-node-v4';
 import {inspectParquetCardinalityShape} from "../../scripts/core-ideals/parquet-cardinality-shape";

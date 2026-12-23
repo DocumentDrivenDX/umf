@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {createValidator} from '../../src/validation/schema';
 import coreSchema from '../../spec/core/schema.json';
@@ -19,9 +18,6 @@ function currentDocument(source:Document):Document {
 function currentAuthor(author:any){
  return declareCoreElementKind(currentDocument(author.source),author.identity,author.provenance.kind);
 }
-// Re-execute the current authoring/projection APIs, never rewrite a retained
-// operation receipt's version or provenance. Native input equality below is a
-// functional regression check, not a fresh native execution observation.
 async function currentProjection(file:string,row:any){
  const author=currentAuthor(row.author),request=structuredClone(row.request);
  if(request.fields)request.fields=request.fields.map((field:any)=>({...field,author:currentAuthor(field.author)}));
@@ -33,8 +29,6 @@ async function currentProjection(file:string,row:any){
   default:throw Error('Unknown projection policy suite');
  }
 }
-// Namespaced records intentionally have residuals. Generate a separate honest
-// no-loss control rather than removing the residuals from a retained receipt.
 const control=recordCase();
 control.source.modules.forEach(module=>module.namespace='');
 control.request.fields=control.request.fields.map(field=>({...field,author:declareCoreElementKind(control.source,field.author.identity,'field')}));

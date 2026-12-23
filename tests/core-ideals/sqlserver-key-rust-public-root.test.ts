@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {classifySqlServerKeys,verifySqlServerKeyClassification,recoverSqlServerKeySource,importSqlServerCatalog} from '../../src/index-node-v4';
 import proof from '../../fixtures/validation/key-sqlserver-discovery-native.json';

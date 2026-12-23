@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {nullabilitySelectionCases} from '../../scripts/core-ideals/nullability-selection-cases';
 import {selectCoreElements} from '../../src/index-node-v4';

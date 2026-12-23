@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {buildAvroRelationshipCarrier, type AvroRelationshipCarrier} from '../../src/core-ideals/relationship-avro-carrier';
 import {importAvroSchema} from "../../src/index-node-v4";

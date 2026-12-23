@@ -1,11 +1,7 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {backend} from '../../native/postgresql/runtime';
 import {importPostgresqlCatalogCapture,classifyPostgresqlKeys,verifyPostgresqlKeyClassification,recoverPostgresqlKeySource} from '../../src/index-node-v4';
 import proof from '../../fixtures/validation/key-postgresql-discovery-native.json';
-// Derived focused input from existing evidence, not a fresh full native capture.
-// Select one complete relation; retain shared definitions, dependencies, query
-// and reconstruction without changing the original fixture.
 const capture=JSON.parse(await Bun.file('fixtures/validation/key-postgresql-catalog-capture.json').text());
 capture.snapshot.relations=capture.snapshot.relations.filter((relation:{schema:string;name:string})=>relation.schema==='umf_key_probe'&&relation.name==='enforced');
 if(capture.snapshot.relations.length!==1)throw new Error('Expected ordinary enforced relation');

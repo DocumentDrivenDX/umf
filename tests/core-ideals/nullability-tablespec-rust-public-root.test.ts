@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {classifyTableSpecField,classifyTableSpecNullability,declareCoreNullability,importTableSpec,recoverTableSpecNullabilitySource,verifyTableSpecNullabilityClassification} from '../../src/index-node-v4';
 

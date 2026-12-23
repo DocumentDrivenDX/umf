@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import proof from '../../fixtures/validation/key-sqlserver-encoding-native.json';
 import {sqlServerKeyEncodingCases} from '../../scripts/core-ideals/key-sqlserver-encoding-cases';

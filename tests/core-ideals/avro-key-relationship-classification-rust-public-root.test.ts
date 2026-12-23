@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {classifyAvroKeys,verifyAvroKeyClassification,recoverAvroKeySource,classifyAvroRelationships,verifyAvroRelationshipClassification,recoverAvroRelationshipSource,importAvroSchema} from '../../src/index-node-v4';
 

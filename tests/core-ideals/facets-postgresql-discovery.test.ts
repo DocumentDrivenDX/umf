@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {inspectPostgresqlFacetType} from '../../scripts/core-ideals/postgresql-facet-typmod';
 import {parseNativeJson} from '../../src/model/native-json';
@@ -31,7 +30,6 @@ test('signed numeric modifiers are decoded without importing misleading informat
  expect(inspect('decimal_precision_only').meaning).toMatchObject({precision:5,scale:0,coercesScale:true});expect(value('precision-only-rounds').value).toBe('2');
  for(const r of snapshot.relations){if(r.schema!=='facet')continue;const result=inspect(r.name);if(result.meaning?.family==='decimal'&&result.meaning.precision!==null)expect(r.columns[0].type).toBe(`numeric(${result.meaning.precision},${result.meaning.scale})`);}
  expect(inspect('decimal_exact').meaning).toEqual({family:'decimal',precision:null,scale:null,specials:'nan-and-infinities',coercesScale:false});
- // Native constraints are a separate interpretation; identical modifiers cannot prove identical domains.
  expect(inspect('decimal_pair').meaning).toEqual(inspect('decimal_finite').meaning);
  for(const [name,bits] of [['int16',16],['int32',32],['int64',64]] as const)expect(inspect(name).meaning).toEqual({family:'integer',signedBits:bits});
  expect(inspect('signed8').meaning).toEqual({family:'integer',signedBits:16});expect(inspect('unsigned8').meaning).toEqual({family:'integer',signedBits:16});

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import {classifyAvroField,recoverAvroFieldBundle,classifyAvroRecord,recoverAvroRecordBundle} from '../../src/index-node-v4';
 import {avroFieldCases} from '../../scripts/core-ideals/avro-field-cases';

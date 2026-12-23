@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {classifySqlServerFacets,verifySqlServerFacetClassification,recoverSqlServerFacetSource} from '../../src/index-node-v4';
 import {sqlserverFacetCase} from '../../scripts/core-ideals/facets-sqlserver-cases';

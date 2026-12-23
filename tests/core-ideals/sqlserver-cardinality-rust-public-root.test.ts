@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {importSqlServerCatalog,getSqlServerColumnMetadata,classifySqlServerCardinality,verifySqlServerCardinalityClassification,recoverSqlServerCardinalitySource} from '../../src/index-node-v4';
 const fixture=await Bun.file('fixtures/validation/cardinality-sqlserver-profile-native.json').json();

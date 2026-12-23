@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
 import * as u from '../../src/index-node-v4';
 function source():u.Document{return {umf:'0.10.0',id:'json-set',vocabularies:{},modules:[{id:'m',namespace:'',elements:[{id:'value',kind:'field',extensions:{}}]}]};}

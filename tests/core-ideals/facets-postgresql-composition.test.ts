@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 test('native emitted schemas recover authored facets or explicit residuals and retain native refinements',async()=>{
  const proof=await Bun.file('fixtures/validation/facets-postgresql-composition.json').json();
