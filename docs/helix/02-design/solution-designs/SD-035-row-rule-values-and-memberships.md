@@ -21,9 +21,9 @@ ddx:
 
 # SD-035: Row rules on field values, membership lookups and refusal codes
 
-**Status:** proposed, for the owner's review. Nothing is implemented. Acceptance
-waits for the native proofs in section 8, on PostgreSQL 18 and on one Lakebase
-project. If accepted, the normative text in sections 3 to 5 moves into CONTRACT-081.
+**Status:** proposed, for the owner's review. Nothing is implemented. The `where`
+rule and the classifier can start; the memberships slice is gated on the native
+proofs in section 8, on PostgreSQL 18 and on one Lakebase project. If accepted, the normative text in sections 3 to 5 moves into CONTRACT-081.
 
 UMF's pure-function rule, the binding forms, the C ABI, the fixture format and
 runner, the single failure classifier and the retirement of parallel code are
@@ -153,13 +153,24 @@ module declares at most 32 memberships.
 `team_members` has no `where`; `team_builders` has role `admin` or `builder`;
 `app_editors` is over `Share` with level `editor`, keyed by `share_app`.
 
-**The first admin.** A new team has no admin, so no person rule can admit its first
-member row. The host's team-creation action inserts the team as the person and the
-creator's admin row under the batch audience, in one transaction. The batch rule
-admits only admin rows. No person rule admits a self-insert, so a creator who is
-later removed cannot add themselves back (case `removed-creator-readds-self`). An
-earlier draft admitted the creator through `related(team, owner(team_by))`; that let
-a removed creator return, and it is withdrawn.
+**The first admin, and team creation.** A new team has no admin, so no person rule
+can admit its first member row. The rule, agreed with SD-911: team creation is a
+host operation in one transaction the host owns, with two audiences. The team row
+is inserted as the person and the creator's admin row under the batch audience; the
+batch rule admits only admin rows. It is not a `tx/2` action, because a `tx/2`
+action runs as one principal; SD-911 does not use team creation as a `tx/2`
+example. No person rule admits a self-insert, so a creator who is later removed
+cannot add themselves back (case `removed-creator-readds-self`). An earlier draft
+admitted the creator through `related(team, owner(team_by))`; that let a removed
+creator return, and it is withdrawn.
+
+**Insert without `RETURNING`.** The `team` select rule is `memberIn` only, and at
+the team insert no member row exists yet. PostgreSQL applies SELECT policies to the
+rows an `INSERT ... RETURNING` returns, so the person's team insert must not return
+the row; the host already holds the key it generated. Which insert form Weft emits
+for a table whose select rule does not admit the new row is open for Weft; case
+`creator-inserts-team` records both forms. This is from PostgreSQL's documentation,
+not a run.
 
 ### Why it cannot recurse
 
@@ -258,6 +269,13 @@ external-authority check exempts them by native id and nothing else. They are
 generated from source; an author cannot supply a body, so CONTRACT-081's refusal of
 author `SECURITY DEFINER` workarounds stands.
 
+**Who owns generated definer functions.** One rule for every generated `SECURITY
+DEFINER` function: it is part of the bundle, compared by every guard, never supplied
+by an author, and owned by the owner role, unless it reads a table under forced row
+security, in which case it is owned by `ruleRole`. Today that means CONTRACT-087's
+identity functions (owner role) and these lookups (`ruleRole`). Proof P5 decides
+whether Lakebase allows the second.
+
 ### Other targets
 
 | Target | `where` | `memberIn` |
@@ -290,12 +308,24 @@ failure does not parse the bundle.
 ### The classifier
 
 The classifier takes the SQLSTATE and constraint name the host read from the
-driver's error, and the refusal table, and returns `reason` (today's vocabulary:
-`DENIED`, `CONFLICT`, `PRECONDITION_FAILED`, `INVALID`, `LIMIT_EXCEEDED`, `BUSY` and
-the rest) with `constraint`, `code` and `message` when the constraint is declared.
-Native text never reaches the caller. ADR-010 decision 4 makes this the one
-classifier for every design; this section fixes its input, its output and the
-refusal table that row rules add.
+driver's error, and the refusal table. It returns a `reason`, a `retryable` flag, and
+`constraint`, `code` and `message` when the constraint is declared. Native text
+never reaches the caller. ADR-010 decision 4 makes this the one classifier for every
+design; this section fixes its input, its output and the refusal table that row
+rules add.
+
+| SQLSTATE | `reason` | `retryable` | Meaning for the host |
+| --- | --- | --- | --- |
+| 23505, 23503 | `CONFLICT` | false | A business rejection: the request conflicts with stored data. A `tx/2` host records it with its receipt |
+| 23514 | `PRECONDITION_FAILED` | false | A declared check refused the row |
+| 42501 | `DENIED` | false | A row rule or privilege refused |
+| 23502, 22001, 22003, 22P02 | `INVALID` | false | The value does not fit the column |
+| 40001, 40P01 | `SERIALIZATION_FAILURE` | true | The transaction lost a race. The host rolls back, records no receipt, and may retry |
+| 57014, 55P03 | `BUSY` | true | Cancelled or lock timeout |
+| anything else | `NATIVE_FAILURE` | false | Unknown. Not retried, so an unknown failure is never repeated blindly |
+
+Unique violation and serialization failure are two names because the host must
+treat them differently; an earlier draft gave both `CONFLICT`.
 
 The five Python copies listed in section 1 retire when the classifier lands; the
 host calls the classifier instead. The outcome carriers keep their versions: the
@@ -333,8 +363,16 @@ them.
 
 ## 8. Acceptance gate: native proofs
 
-Acceptance waits for these, run on PostgreSQL 18 and on one Lakebase project by a
-short spike before slice 1 starts. Until then each is from reading.
+Until run, each proof is from reading. Slice 1 (`where`) and the classifier do not
+depend on them and can start. The memberships slice is gated on P2 to P5. P6 is one
+query and every design assumes its answer, so it runs now.
+
+**Who runs them.** One test-only database harness in UMF's repository runs
+`native-cases.json` (and the other designs' database cases) in UMF's CI on
+PostgreSQL 18. Batten workers run the same harness at the same corpus version on a
+Lakebase project and attach the log to the PR that promotes the slice. Promotion
+and selectability of the memberships slice wait for those two runs, not for
+approval of this design.
 
 | Proof | What it shows | Case |
 | --- | --- | --- |
@@ -345,14 +383,15 @@ short spike before slice 1 starts. Until then each is from reading.
 | P5 | Lakebase allows the owner role's `SET` membership in `ruleRole`, the ownership transfer, and `CREATE` on the schema for `ruleRole` | install on Lakebase |
 | P6 | Lakebase's PostgreSQL version (`SELECT version()`) | recorded with the spike |
 
-If P2 to P4 fail on either target, memberships are withdrawn and member visibility
+If P2 to P5 fail on either target, memberships are withdrawn and member visibility
 stays as the proof left it; `where` and refusal codes do not depend on them.
 
 ## 9. Conformance fixtures
 
 All under `fixtures/table-lifecycle/row-rules/`, fabricated data only, in ADR-010's
 fixture format (operation, input, expected result or diagnostic codes) and run by
-its one runner through every interface. The tables below describe each case by its
+its one runner through every interface. The expected rows are written in the
+cases, so this design needs no in-memory reference store. The tables below describe each case by its
 edit of `teams.json` for readability; the committed case holds the full input.
 
 | File | Content | Needs a database |
@@ -361,7 +400,7 @@ edit of `teams.json` for readability; the committed case holds the full input.
 | `inspection-cases.json` | Edits of `teams.json` (JSON Pointer and value) with the exact expected diagnostics | No |
 | `vectors-0.1.json` | The exact policy, function and grant SQL, and the refusal table, for `teams.json` | No |
 | `classify-cases.json` | SQLSTATE, constraint name and refusal table, with the expected classifier output | No |
-| `native-cases.json` | People, seed rows, and per case the person, identity profile, SQL text and parameters, and the expected rows, SQLSTATE and classifier output | Yes. Run by whoever owns the connection: the acceptance spike, and the host's own tests |
+| `native-cases.json` | People, seed rows, and per case the person, identity profile, SQL text and parameters, and the expected rows, SQLSTATE and classifier output | Yes. Run by the one database harness (section 8) |
 
 ### Inspection cases
 
@@ -390,11 +429,12 @@ edit of `teams.json` for readability; the committed case holds the full input.
 | Case | Input | Expected |
 | --- | --- | --- |
 | `declared-check` | 23514, `team_name_present` | `PRECONDITION_FAILED`, `team_name_present`, `team_name_required`, the message |
-| `declared-unique` | 23505, a declared unique index | `CONFLICT` with its code |
+| `declared-unique` | 23505, a declared unique index | `CONFLICT` with its code, not retryable |
 | `undeclared-unique` | 23505, an undeclared constraint | `CONFLICT` alone |
 | `rls-with-check` | 42501, no constraint | `DENIED` |
-| `serialization` | 40001 | `CONFLICT`, as the action executor reports it today |
-| `unknown-sqlstate` | `XX000` | `BUSY` |
+| `serialization` | 40001 | `SERIALIZATION_FAILURE`, retryable |
+| `deadlock` | 40P01 | `SERIALIZATION_FAILURE`, retryable |
+| `unknown-sqlstate` | `XX000` | `NATIVE_FAILURE`, not retryable |
 
 ### Native cases
 
@@ -416,6 +456,7 @@ People: `admin`, `builder`, `viewer` (members of team T1), `outsider`, `editor` 
 | `builder-adds-member` | `builder` inserts a member of T1 | 42501, `DENIED` |
 | `builder-promotes-self` | `builder` sets own role to `admin` | no row changed |
 | `insert-sees-old-snapshot` | `outsider` inserts an admin row for themselves in T1 | 42501, `DENIED` |
+| `creator-inserts-team` | a person inserts team T2, once without and once with `RETURNING` | committed without; 42501 with |
 | `creator-first-admin` | batch audience inserts the creator's admin row of a new team T2 | committed |
 | `batch-non-admin-row` | batch audience inserts a `viewer` row | 42501, `DENIED` |
 | `removed-creator-readds-self` | T2's creator, removed by another admin, inserts an admin row for themselves | 42501, `DENIED` |
@@ -426,40 +467,60 @@ People: `admin`, `builder`, `viewer` (members of team T1), `outsider`, `editor` 
 | `bad-identity` | signed-identity profile, tampered value | no rows; inserts 42501 |
 | `team-name-blank` | insert team `"  "` | 23514, `PRECONDITION_FAILED`, `team_name_required` |
 
-## 10. Sizes for the smallest studio slice
+## 10. The smallest slice and sizes
 
-The smallest slice that serves the studio's records on the host with these rules.
-Rows 2, 3 and 7 belong to other designs (SD-911 and SD-037) and are sized there;
-they are listed so the total is honest. Estimates from reading.
+The first goal is a read-only declared app screen, on two tracks, with the `where`
+rule first. Writes through `tx/2` and the rest of the `umf.app` interpreter follow.
+The slice order is the owner's to confirm (section 11). Estimates are from reading;
+rows owned by other designs are sized there and listed so the plan is whole.
 
-| # | Work | Owner | Size |
-| --- | --- | --- | --- |
-| 0 | Acceptance spike: proofs P1 to P6 on PostgreSQL 18 and Lakebase | UMF | 2 to 3 days |
-| 1 | `where`: schema, inspector, `policy_sql`, signed-identity prefix, refusals, fixtures | UMF | 1 week |
-| 2 | `tx/2` insert and assert as pure functions (SD-911) | UMF | 2 to 2.5 weeks |
-| 3 | Statement program for exact-key effects, `insert/1` and `assert` | Weft | 1 to 1.5 weeks |
-| 4 | Memberships and `memberIn`, fresh installs: inspector, `ruleRole` admission, function and policy generation, lifecycle comparison, both identity profiles, fixtures | UMF | 2 to 3 weeks |
-| 5 | Refusal codes, refusal table, classifier, `trim`, `length`, fixtures; retiring the five Python copies | UMF | 1 to 1.5 weeks |
-| 6 | The host calls rows 2 to 5: team creation with the batch admin row, the classifier on failures, the last-admin `assert` | Host | 1 to 2 weeks |
-| 7 | Read sets per parent (SD-037) | UMF, Weft, host | 4 to 5 weeks, plus 3 to 5 days in the host |
+**Track A: rules and reads.**
 
-This design's own rows (0, 1, 4, 5) are about 4.5 to 6 weeks. The whole slice is
-about 12 to 15 weeks in UMF and Weft and 2 to 3 in the host.
+| # | Work | Design | Owner | Size |
+| --- | --- | --- | --- | --- |
+| A0 | P6 now; P1 to P5 on the database harness | this | UMF; batten workers on Lakebase | 2 to 3 days |
+| A1 | `where`: schema, inspector, `policy_sql`, signed-identity prefix, refusals, fixtures | this | UMF | 1 week |
+| A2 | Memberships and `memberIn`, fresh installs, after P2 to P5 | this | UMF | 2 to 3 weeks |
+| A3 | Read sets per parent | SD-037 | UMF, Weft, host | as sized there |
 
-## 11. Questions for the owner
+**Track B: the declared screen.** The `umf.app` interpreter's `validate`,
+`evaluate`, `lower` for access and read sets, and `derive` (SD-038 and ADR-009),
+as sized there.
 
-Questions about interfaces, bindings and parallel code are in ADR-010. These are
-specific to this design.
+**Then writes.** Refusal codes, the refusal table, the classifier, `trim` and
+`length` (this design, 1 to 1.5 weeks, retiring the five Python copies); `tx/2`
+insert and assert as functions (SD-911); Weft's statement programs; the host's team
+creation with the batch admin row, the classifier on failures, the last-admin
+`assert` (host, 1 to 2 weeks); then the interpreter's `bind`, `interpret` and checks.
+
+The studio's own records screen needs only A1 after A0, because its page and its
+team creation already run as host operations. This design's own work is about 4.5
+to 6 weeks. The work ADR-010 decisions 3 and 4 need before any fixture can run (the
+one dispatch through each interface, the runner and its comparison function) is
+not sized in this design.
+
+## 11. Decisions and questions
+
+Questions about interfaces, bindings and parallel code are in ADR-010.
+
+**Settled by this design, as recommended in review:**
+
+| # | Decision |
+| --- | --- |
+| D1 | The rule is called `where`, on the existing `Expr` |
+| D2 | Generated definer functions follow the ownership rule in section 4 (owner role, or `ruleRole` for tables under forced row security) |
+| D3 | Under per-person roles the `role` setting is a narrowing check inside the lookup, gated by proof P4 and `lookup-direct-other-person` on both targets |
+| D4 | Each membership needs a declared index; UMF emits no index the source did not declare |
+| D5 | Memberships match the person only, not group rows, until SD-034's group model exists |
+| D6 | Messages are in one language per source, with a stable `code`; clients localize by code |
+| D7 | Team creation is a host operation with two audiences, as in section 4, agreed with SD-911 |
+
+**For the owner:**
 
 | # | Question | Recommendation |
 | --- | --- | --- |
-| Q1 | Call the rule `where` (matching actions' `where`) or something narrower such as `fieldIn`? | `where`, on the existing `Expr` |
-| Q2 | A dedicated `ruleRole` for the lookups, with the installer's `SET` membership and `CREATE` on the schema it needs? | Yes. Who owns generated `SECURITY DEFINER` code (this, CONTRACT-087's identity functions, SD-911's receipt functions) should then be one rule across designs; ADR-010 does not settle it, so it stays open here |
-| Q3 | Under per-person roles, accept the `role` setting as a narrowing check inside the lookup? | Yes, gated by proof P4 and `lookup-direct-other-person` on both targets |
-| Q4 | Require a declared index for each membership, or generate it? | Require it; UMF emits no index the source did not declare |
-| Q5 | Should memberships also match group rows (`memberOf`)? | Not now; person only, until SD-034's group model exists |
-| Q6 | Messages: one language per source, or keyed by locale? | One language plus the stable `code`; clients localize by code |
-| Q7 | The first admin row: written by the host's team-creation action under the batch audience (as proposed), or a team state field a person rule can test? | The batch audience in the action. It needs no extra field and closes the re-add hole |
+| Q1 | The slice order in section 10: a read-only declared screen first on two tracks, then writes | Yes |
+| Q2 | Who runs the database harness for promotion: UMF's CI on PostgreSQL 18 plus batten workers on Lakebase, as in section 8 | Yes |
 
 ## 12. Alternatives rejected
 
