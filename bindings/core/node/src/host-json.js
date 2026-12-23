@@ -1,5 +1,3 @@
-// Private synchronous umf.host-json/1 dispatcher. User objects remain opaque
-// to Rust; only this invocation-local closure performs captured reflection.
 const hostJsonResponseErrors = new WeakSet();
 const weakSetAdd = Function.call.bind(WeakSet.prototype.add);
 const weakSetHas = Function.call.bind(WeakSet.prototype.has);
@@ -61,9 +59,6 @@ function transportRecord() { return NativeObjectCreate(null); }
 
 function transportArray(length = 0) {
   const result = new NativeArray(length);
-  // JSON.stringify consults inherited `toJSON` on arrays before serializing
-  // their entries. Source Proxy traps run between replies and can mutate the
-  // global prototypes, so transport arrays must not inherit from Array.prototype.
   setPrototypeOf(result, null);
   return result;
 }
@@ -191,23 +186,18 @@ function parseSparseArrayPath(path) {
   return segments;
 }
 
-// Private route probe. It does not alter either V4 package root selection.
 function coreElementSelectionHostInput(addon, resources, source, query, registry, ErrorType = Error) {
   return executeHostInput(addon, resources, 'executeCoreElementSelectionHostJson', [source, query, registry], ErrorType, undefined, [registry !== undefined], undefined, false, false, fromRustWire);
 }
 
-// Private R8 probe for a host-owned object returned from inside Rust. The
-// wrapper resolves the invocation-local handle before executeHostInput clears it.
 function coreOpaqueReturnHostInput(addon, fn, receiver, argument, ErrorType = Error) {
   return executeHostInput(addon, undefined, 'executeCoreOpaqueReturnHostJson', [fn, receiver, argument], ErrorType, undefined, [], undefined, true, false, fromRustWire, true);
 }
 
-// Private exact delegation stage for validateDocument's caller kindRuntime branch.
 function kindRuntimeValidationHostInput(addon, source, registry, ErrorType = Error) {
   return executeHostInput(addon, undefined, 'executeCoreKindRuntimeValidationHostJson', [source, registry], ErrorType, undefined, [registry !== undefined], undefined, true, false, fromRustWire, true, true);
 }
 
-/** Private reusable engine facade for the R8 Selection host-input route. */
 function createCoreElementSelectionHostInputEngine(addon, resources, ErrorType = Error) {
   if (typeof addon?.executeCoreElementSelectionHostJson !== 'function') throw new ErrorType('RUST_BINDING_MISSING', 'Binding does not expose umf.host-json/1 Core Element Selection');
   return Object.freeze({
@@ -345,7 +335,6 @@ function executeHostInput(addon, resources, operation, inputs, ErrorType, contro
     }
   }
 
-  // Root identity assignment is inert: no getters, proxy traps or conversion.
   const handlesForInputs = new NativeArray(inputs.length);
   setPrototypeOf(handlesForInputs, null);
   for (let index = 0; index < inputs.length; index++) handlesForInputs[index] = putHandle(inputs[index]);
@@ -531,7 +520,6 @@ function executeHostInput(addon, resources, operation, inputs, ErrorType, contro
               }
             }
           } catch (_) {
-            // IteratorClose with a pending throw preserves that original throw.
           }
           reply = {kind: 'iterator-closed'};
           break;
@@ -628,8 +616,6 @@ function executeHostInput(addon, resources, operation, inputs, ErrorType, contro
     }
     if (response.status !== 'ok' || typeof response.wire !== 'string') throw new NativeTypeError('Malformed umf.core-wire/1 result envelope');
     const result = parse(response.wire);
-    // The result is Rust-produced umf.core-wire/1. Convert it without passing
-    // any original argument through the existing eager host serializer.
     if (opaqueReturn) {
       const carrier = resultProjection(result);
       if (carrier && hasOwn(carrier, '__umf_host_opaque_return_v1')) {
@@ -694,8 +680,6 @@ function fromRustWire(value) {
   }
 }
 
-// Refusal diagnostics are reconstructed as ordinary JavaScript values because
-// inherited toJSON and ordinary JSON.stringify semantics are observable here.
 function fromRustWireOrdinary(value) {
   switch (value.kind) {
     case 'null': return null;

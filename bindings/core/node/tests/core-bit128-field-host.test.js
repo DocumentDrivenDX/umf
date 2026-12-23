@@ -91,8 +91,6 @@ test('raw wrong identity and scalar values keep complete refusal outcomes', () =
   try { rust.declareCoreBit128Field(uuidDocument('binary'), FIELD, 'string'); } catch (error) { bindingError = error; }
   expect(tsError).toBeInstanceOf(TypescriptUmfError);
   expect(bindingError).toBeInstanceOf(binding.UmfError);
-  // Separate modules have distinct constructors; the public envelope matches,
-  // while cross-module instanceof identity remains an explicit limitation.
   expect(bindingError).not.toBeInstanceOf(TypescriptUmfError);
   expect(scalarObjectReads).toBe(0);
 

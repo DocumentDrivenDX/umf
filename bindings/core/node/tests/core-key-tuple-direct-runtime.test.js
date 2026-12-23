@@ -164,8 +164,6 @@ test('receipt stage refuses before current is observed and carries Context usage
   expect(successReuse.ok).toBe(false);
   expect(successReuse.error.code).toBe('KEY_TUPLE_STAGE');
 
-  // The legacy byte-read stage is also one logical operation: receipt
-  // admission and current admission/output share the same Rust usage ledger.
   let byteReceipt = 0;
   let byteCurrent = 0;
   let bytePhase = 'receipt';

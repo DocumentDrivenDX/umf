@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-/**
- * Copy admission for the TypeScript `copyJson` boundary used by
- * declareCoreBit128Field. Keep the reflection order and refusal envelope in
- * sync with src/model/json.ts; this runs before values enter the Rust wire.
- */
 export function copyCoreJsonInput(input, ErrorType = Error) {
   const active = new Set();
   let values = 0;
@@ -45,7 +40,6 @@ export function copyCoreJsonInput(input, ErrorType = Error) {
   return visit(input, '', 0);
 }
 
-/** Publicly separate opt-in operation surface; never merged into the default root. */
 export function createCoreBit128FieldOperation(invoke) {
   return Object.freeze({declareCoreBit128Field(source, identity, scalarType) {
     return invoke(source, identity, scalarType);

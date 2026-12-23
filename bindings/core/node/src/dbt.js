@@ -2,7 +2,6 @@ import {UmfError} from './json-schema.js';
 
 export const DBT_PROFILE = 'umf-r9-dbt-preservation/0.1.0';
 
-/** Expose the opt-in bounded dbt preservation operations without changing TS defaults. */
 const CONTROL_CODES = new Set(['RESOURCE_LIMIT', 'CANCELLED', 'METER_FAILURE', 'CANCELLATION_CHECK_FAILURE', 'CLOCK_CAPABILITY_REQUIRED', 'DEADLINE']);
 const copyFailures = new WeakSet();
 const dbtHostErrors = new WeakSet();
@@ -57,7 +56,6 @@ function materializeResult(operation, value, work) {
   return value;
 }
 
-/** Expose the bounded DBT operations with predecessor host admission and result prototypes. */
 export function createDbtOperations(call, host = {}) {
   const run = (operation, fields, transaction) => call(operation, fields, transaction);
   const invoke = (operation, fields, transaction = {}) => materializeResult(operation, run(operation, fields, transaction), transaction.materializeWork);
@@ -93,8 +91,6 @@ export function createDbtOperations(call, host = {}) {
   const importDocument = (operation, text, options) => {
     const id = options.id; // Deliberately read once before native source parsing.
     const transaction = {};
-    // A non-JSON id is copied only after native source parsing, matching the
-    // predecessor's parseNativeJson-before-document-validation order.
     if (id === undefined || typeof id === 'function' || typeof id === 'symbol'
         || typeof id === 'bigint' || (id !== null && typeof id === 'object')) {
       run('prepareImportText', {text}, transaction);
@@ -120,7 +116,6 @@ export function createDbtOperations(call, host = {}) {
     if (options.roots.some(id => run('prepareManifestSelectionRootItem', {
       item: typeof id === 'string' ? id : null,
     }, transaction))) return invalidRoots();
-    // Keep the predecessor's two reads of each supplied optional property.
     const includeMacros = options.includeMacros === undefined ? undefined : options.includeMacros;
     const maxDepth = options.maxDepth === undefined ? undefined : options.maxDepth;
     const maxNodes = options.maxNodes === undefined ? undefined : options.maxNodes;

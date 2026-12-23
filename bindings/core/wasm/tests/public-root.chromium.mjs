@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Exercise the distributed browser entry point. Build it separately, then pass
-// its directory here; this harness neither compiles nor substitutes bindings.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';

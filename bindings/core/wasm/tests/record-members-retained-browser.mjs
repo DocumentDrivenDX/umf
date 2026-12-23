@@ -1,4 +1,3 @@
-// Chromium replay for retained WASM Core Record Members against the frozen packet.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {mkdir, readdir, readFile, writeFile} from 'node:fs/promises';

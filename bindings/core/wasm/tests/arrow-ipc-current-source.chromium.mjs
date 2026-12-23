@@ -1,4 +1,3 @@
-// Replay frozen Arrow IPC predecessor outcomes through a fresh WASM module in real Chromium.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';

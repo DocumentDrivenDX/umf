@@ -25,14 +25,10 @@ export function createSecurityCandidateConditionOperations(invoke,ErrorType=Erro
  }
  return Object.freeze({
   prepareCandidateCondition(expression){
-   // Admit the complete original request before retaining a detached snapshot.
-   // The template never escapes; every invocation still crosses the complete
-   // original native decoder and evaluator with its live callback and limits.
    const template=JSON.parse(encodeWire({profile:SECURITY_CANDIDATE_CONDITION_PROFILE,expression,resourceIndex:0}));
    const expressionWire=template.members[1].value,indexMember=template.members[2];
    return Object.freeze((resourceIndex,dispatch)=>{
     if(typeof dispatch!=='function')throw new TypeError('Condition callback must be callable');
-    // Preserve ordinary admission and diagnostics for invalid nonnumeric input.
     if(typeof resourceIndex!=='number')return call({expression:fromWire(expressionWire),resourceIndex},dispatch);
     indexMember.value=toWire(resourceIndex);
     return callWire(JSON.stringify(template),dispatch);

@@ -8,12 +8,8 @@ export function createDocumentComparisonOperations(executeWire, {snapshot, contr
   const CoreError = ErrorType ?? class extends Error { constructor(code, message, path = '') { super(message); Object.assign(this, {code, path}); } };
   return Object.freeze({
     compareDocuments(before, after) {
-      // This sequence intentionally mirrors the predecessor. In particular,
-      // after is untouched if the before snapshot refuses.
       const beforeSnapshot = snapshot(before);
       const afterSnapshot = snapshot(after);
-      // Work accounting is invocation-scoped. A refusal must not poison a
-      // later call on this engine, and maxWork must apply independently.
       const bridge = makeControlBridge(controls);
       const work = bridge ? (amount) => {
         const refusal = bridge(amount);
