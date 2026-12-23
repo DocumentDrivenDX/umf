@@ -155,7 +155,7 @@ can only grow through large values, and `maxBytes` refuses those.
 | `lowerReadSet` | Admitted source, read-set ID, inputs, optional decoded cursor | One statement text and its typed parameters | Weft |
 | `decodeReadSetResult` | Admitted source, read-set ID, inputs, the statement's single result value (bytes), cursor secret | Nested response with `next` cursors, or a refusal with a path | UMF core |
 | `encodeCursor`, `decodeCursor` | Cursor payload and secret, or token and secret | Token; or payload, or `INVALID_CURSOR` | UMF core |
-| Native-failure classification | Native error | The shared classifier's code. For `DENIED`, the node path from the lowering's table map | UMF core (shared classifier) |
+| Native-failure classification | Native error | The shared classifier's name and code. For `DENIED`, the node path from the lowering's table map. A serialization or recovery conflict (SQLSTATE `40001`, for example on a replica) gets the classifier's retryable-failure name and maps to `BUSY`; it is never confused with the unique-violation name, which a read cannot produce | UMF core (shared classifier) |
 
 None of these functions opens a connection, reads a clock or keeps state between
 calls. Each is one operation in the core's operation table, reached through the
@@ -179,7 +179,10 @@ state without a held lease. Whether Weft can lower this today is not verified
 (section 9).
 
 **A single read is a one-node read set.** The same lowering and decoder serve
-it, so there is one read path and one cursor token (question 3).
+it, so there is one read path and one cursor token. Until ADR-010 decision 6
+retires the Python read logic in `umf_access`, `umf.table-cursor/0.1` and the
+read-set cursor coexist; `umf.table-cursor/0.1` belongs on ADR-010's retirement
+list so its end is recorded in one place.
 
 ### 2.4 What the host does
 
@@ -298,8 +301,8 @@ ways to read the same tree is a cost with no current user.
 ## 5. Migration of the consumer's `studio_page`
 
 1. Add the read set of section 2.2 to the module. `list_teams`, `list_members`,
-   `list_apps` and `list_versions` are used as declared, once question 2 is
-   settled for the descending `list_versions`.
+   `list_apps` and `list_versions` are used as declared, including the
+   descending `list_versions` (decision 2 in section 11).
 2. Delete `studio_page` and its `DECLARED` entry; the host serves the read set.
 3. The page reads `data.teams.items[]` and `data.apps.items[]`, follows `next`
    past 50, and shows `latest.items[0].ver_number`.
@@ -335,8 +338,9 @@ There are two kinds of check:
   and on Lakebase:** install the rules, check `visible`, run the lowered statement, and
   compare its raw result with the oracle.
 
-These fixtures do not need ADR-010's reference store; the oracle results stand
-in for it.
+**No dependency on the reference store.** These fixtures carry their expected
+rows and raw statement results as oracles. Read sets add nothing to ADR-010's
+in-memory reference store, require none of it, and size none of it.
 
 | Fixture | What it proves | Example case |
 | --- | --- | --- |
@@ -358,33 +362,46 @@ in for it.
 
 ## 7. Sizes for the smallest studio slice
 
-Read sets are the last item of the studio's smallest slice: the `where` rule,
-`tx/2` insert and assert, memberships, refusal codes, and read sets. The sizes
-are estimates for one engineer, without review waits.
+The smallest slice is a read-only declared app screen first, on two tracks:
+
+- **Track 1, rules:** the `where` row rule first (SD-035), then memberships.
+- **Track 2, reads:** the lowering spike below, then read sets (this design).
+
+Then `tx/2` writes, then the `umf.app` interpreter. The order is the owner's
+to confirm (question 6). The sizes are estimates for one engineer, without review
+waits.
 
 | # | Work | Owner | Size |
 | --- | --- | --- | --- |
+| 0 | **Spike, before anything else.** Hand-write the one statement for `studio_page`. Run it on PostgreSQL 18 and on Lakebase as two people. Check that each table's row policy applies inside each `LATERAL` subquery and that the canonical carriers survive | UMF, with a batten worker for Lakebase | 2 to 3 days |
 | 1 | Contract text, schema, and the fifteen fixtures with oracle results | UMF | 4 to 5 days |
 | 2 | `admitReadSet` in the core, through the wheel and WebAssembly interfaces | UMF | 1 week |
 | 3 | `lowerReadSet`: one statement with `LATERAL`, `jsonb_agg`, `LIMIT page + 1` per node, canonical carriers, and cursor continuation | Weft | 1.5 to 2 weeks, the low end, since no such lowering exists today |
 | 4 | `decodeReadSetResult` and the cursor codec in the core | UMF | 1 week |
-| 5 | The gate runs (section 8) | UMF, with the consumer | 2 to 3 days |
+| 5 | The gate runs (section 8) | batten workers, with the one gate harness | 2 to 3 days |
 | 6 | Serve `readSet`, run the statement, call the decoder; migrate `studio_page` | batten | 3 to 5 days |
 
-That is about 4.5 to 5.5 weeks in UMF and Weft, and about 1 week in batten.
+That is about 4.5 to 5.5 weeks in UMF and Weft after the spike, if the spike
+passes, and about 1 week in batten.
 
-## 8. Acceptance gate
+## 8. Gates
 
-The design is not accepted, and the vocabulary is not selectable, until all of
-these pass, with their results kept as CI artifacts:
-
-1. Every database fixture on PostgreSQL 18.
-2. The same fixtures on a Lakebase project, through the connection path the
-   consumer host uses. This includes `carriers.json`, `migration-during-call.json`,
-   and a check that the one statement returns one consistent state under the
-   person's role and RLS.
-3. `migration-during-call.json` decides the statement order the host must use for
-   its lifecycle check. That order is then written into CONTRACT-090.
+- **Approval to build:** the design may be approved to build once the spike
+  (section 7, row 0) passes. It does not wait for the implementation.
+- **Selectable, and CONTRACT-090 promoted:** only when all of these pass:
+  1. Every database fixture on PostgreSQL 18.
+  2. The same fixtures on a Lakebase project, through the connection path the
+     consumer host uses. This includes `carriers.json`,
+     `migration-during-call.json`, and a check that the one statement returns one
+     consistent state under the person's role and RLS.
+  3. `migration-during-call.json` decides the statement order the host must use
+     for its lifecycle check. That order is then written into CONTRACT-090.
+- **Who runs them:** batten workers run the gates, on PostgreSQL 18 and on
+  Lakebase, with the one test-only database gate harness shared by all the
+  designs and the same corpus version. Where that harness lives is an open
+  question (question 7). CI cannot reach Lakebase, so the Lakebase result is a
+  recorded run attached to the PR, not a CI artifact. The PostgreSQL 18 result
+  is kept as a CI artifact once the harness runs in CI.
 
 ## 9. Risks
 
@@ -402,16 +419,26 @@ these pass, with their results kept as CI artifacts:
   not measured.
 - Whether the consumer's existing single reads have ever run on Lakebase with
   `REPEATABLE READ READ ONLY`. This design no longer needs that setting.
-- Nothing here has been run, and no fixture exists yet.
+- Nothing here has been run, and no fixture exists yet. The spike in section 7
+  is the first run.
 
-## 11. Questions for the owner
+## 11. Decisions and questions
 
 Questions that concern every design are in ADR-010.
 
+Settled by the authors, as the review recommended:
+
+| # | Decision |
+| --- | --- |
+| 1 | Read sets live in a new UMF vocabulary, `umf.read-sets` (section 2.1) |
+| 2 | Page direction follows CONTRACT-081's keyset rule: directions may mix, with the complete Key as suffix. The consumer's descending `list_versions` already runs that way. This change amends the CONTRACT-079 sentence that said "ascending" |
+| 3 | A single read is a one-node read set with one cursor token; `umf.table-cursor/0.1` retires with the Python read logic (section 2.3) |
+| 4 | Too many bytes refuses the whole response, with the path |
+| 5 | A page cannot narrow a read set at call time |
+
+Open, for the owner:
+
 | # | Question | Recommendation |
 | --- | --- | --- |
-| 1 | Where do read sets live: a new `umf.read-sets` vocabulary, a member of `umf.tables`, or the studio's page vocabulary? | A new UMF vocabulary (section 2.1) |
-| 2 | CONTRACT-079 says a `page` read "orders by its complete component list ascending". CONTRACT-081 says keyset ordering "MAY mix ascending and descending", with the complete Key as suffix. The consumer declares `list_versions` descending. Which governs? | Amend CONTRACT-079 to CONTRACT-081's rule. Until this is settled, `studio-page.json` and `more-omitted.json` cannot be written |
-| 3 | Should a single read become a one-node read set, with one cursor token, and `umf.table-cursor/0.1` retire when ADR-010 decision 6 retires the Python read logic in `umf_access`? | Yes: one read path and one token |
-| 4 | When there are too many bytes, refuse the whole response, or return a partial tree with cursors? | Refuse the whole response, with the path |
-| 5 | May a page narrow a read set at call time? | No. Every shape is reviewed source |
+| 6 | Slice order: a read-only declared app screen first, on two tracks (the `where` rule then memberships; the spike then read sets), then `tx/2` writes, then the `umf.app` interpreter? | Yes, as in section 7 |
+| 7 | Where does the one database gate harness live, given that batten workers run it on PostgreSQL 18 and Lakebase? | One test-only harness in UMF's repository, run by batten workers against the same corpus version |

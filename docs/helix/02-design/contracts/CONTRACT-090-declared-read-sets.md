@@ -143,14 +143,18 @@ and uses the same token.
 
 A native failure of the statement is classified by the shared native-failure
 classifier. A native `DENIED` names the first node whose table the error names,
-using the lowering's table map. Rows hidden by row rules are not failures.
+using the lowering's table map. A serialization or recovery conflict gets the
+classifier's retryable-failure name, distinct from its unique-violation name, and
+maps to `BUSY`. Rows hidden by row rules are not failures.
 Request-level codes are the existing `umf.access/1` codes.
 
 ## Conformance
 
 `fixtures/read-sets` (SD-037 section 6) uses ADR-010's one fixture format and
 runner. The pure checks run through every interface. The database checks run on
-PostgreSQL 18 and on Lakebase and form the acceptance gate (SD-037 section 8).
+PostgreSQL 18 and on Lakebase, run by batten workers with the one database gate
+harness, and gate selectability and promotion of this contract (SD-037 section 8).
+The Lakebase result is a recorded run attached to the PR.
 
 ## Precedence and Compatibility
 
