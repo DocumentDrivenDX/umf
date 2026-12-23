@@ -103,8 +103,6 @@ __all__ = [
 
 
 class DataType:
-    """Base class for data types."""
-
     def __repr__(self) -> str:
         return self.__class__.__name__ + "()"
 
@@ -131,23 +129,12 @@ class DataType:
         return json.dumps(self.jsonValue(), separators=(",", ":"), sort_keys=True)
 
     def needConversion(self) -> bool:
-        """
-        Does this type needs conversion between Python object and internal SQL object.
-
-        This is used to avoid the unnecessary conversion for ArrayType/MapType/StructType.
-        """
         return False
 
     def toInternal(self, obj: Any) -> Any:
-        """
-        Converts a Python object into an internal SQL object.
-        """
         return obj
 
     def fromInternal(self, obj: Any) -> Any:
-        """
-        Converts an internal SQL object into a native Python object.
-        """
         return obj
 
     def _as_nullable(self) -> "DataType":
@@ -155,41 +142,6 @@ class DataType:
 
     @classmethod
     def fromDDL(cls, ddl: str) -> "DataType":
-        """
-        Creates :class:`DataType` for a given DDL-formatted string.
-
-        .. versionadded:: 4.0.0
-
-        Parameters
-        ----------
-        ddl : str
-            DDL-formatted string representation of types, e.g.
-            :class:`pyspark.sql.types.DataType.simpleString`, except that top level struct
-            type can omit the ``struct<>`` for the compatibility reason with
-            ``spark.createDataFrame`` and Python UDFs.
-
-        Returns
-        -------
-        :class:`DataType`
-
-        Examples
-        --------
-        Create a StructType by the corresponding DDL formatted string.
-
-        >>> from pyspark.sql.types import DataType
-        >>> DataType.fromDDL("b string, a int")
-        StructType([StructField('b', StringType(), True), StructField('a', IntegerType(), True)])
-
-        Create a single DataType by the corresponding DDL formatted string.
-
-        >>> DataType.fromDDL("decimal(10,10)")
-        DecimalType(10,10)
-
-        Create a StructType by the legacy string format.
-
-        >>> DataType.fromDDL("b: string, a: int")
-        StructType([StructField('b', StringType(), True), StructField('a', IntegerType(), True)])
-        """
         return _parse_datatype_string(ddl)
 
     @classmethod
@@ -203,8 +155,6 @@ class DataType:
         if isinstance(dataType, (ArrayType, StructType, MapType)):
             dataType._build_formatted_string(prefix, stringConcat, maxDepth - 1)
 
-    # The method typeName() is not always the same as the Scala side.
-    # Add this helper method to make TreeString() compatible with Scala side.
     @classmethod
     def _get_jvm_type_name(cls, dataType: "DataType") -> str:
         if isinstance(
@@ -222,11 +172,7 @@ class DataType:
             return dataType.typeName()
 
 
-# This singleton pattern does not work with pickle, you will get
-# another object after pickle and unpickle
 class DataTypeSingleton(type):
-    """Metaclass for DataType"""
-
     _instances: ClassVar[Dict[Type["DataTypeSingleton"], "DataTypeSingleton"]] = {}
 
     def __call__(cls: Type[T]) -> T:
@@ -238,10 +184,6 @@ class DataTypeSingleton(type):
 
 
 class NullType(DataType, metaclass=DataTypeSingleton):
-    """Null type.
-
-    The data type representing None, used for the types that cannot be inferred.
-    """
 
     @classmethod
     def typeName(cls) -> str:
@@ -258,8 +200,6 @@ class NumericType(AtomicType):
 
 
 class IntegralType(NumericType, metaclass=DataTypeSingleton):
-    """Integral data types."""
-
     pass
 
 
@@ -268,14 +208,6 @@ class FractionalType(NumericType):
 
 
 class StringType(AtomicType):
-    """String data type.
-
-    Parameters
-    ----------
-    collation : str
-        name of the collation, default is UTF8_BINARY.
-    """
-
     providerSpark = "spark"
     providerICU = "icu"
     providers = [providerSpark, providerICU]
@@ -285,7 +217,6 @@ class StringType(AtomicType):
 
     @classmethod
     def collationProvider(cls, collationName: str) -> str:
-        # TODO: do this properly like on the scala side
         if collationName.startswith("UTF8"):
             return StringType.providerSpark
         return StringType.providerICU
@@ -309,14 +240,6 @@ class StringType(AtomicType):
 
 
 class CharType(AtomicType):
-    """Char data type
-
-    Parameters
-    ----------
-    length : int
-        the length limitation.
-    """
-
     def __init__(self, length: int):
         self.length = length
 
@@ -331,14 +254,6 @@ class CharType(AtomicType):
 
 
 class VarcharType(AtomicType):
-    """Varchar data type
-
-    Parameters
-    ----------
-    length : int
-        the length limitation.
-    """
-
     def __init__(self, length: int):
         self.length = length
 
@@ -353,20 +268,14 @@ class VarcharType(AtomicType):
 
 
 class BinaryType(AtomicType, metaclass=DataTypeSingleton):
-    """Binary (byte array) data type."""
-
     pass
 
 
 class BooleanType(AtomicType, metaclass=DataTypeSingleton):
-    """Boolean data type."""
-
     pass
 
 
 class DateType(AtomicType, metaclass=DataTypeSingleton):
-    """Date (datetime.date) data type."""
-
     EPOCH_ORDINAL = datetime.datetime(1970, 1, 1).toordinal()
 
     def needConversion(self) -> bool:
@@ -382,8 +291,6 @@ class DateType(AtomicType, metaclass=DataTypeSingleton):
 
 
 class TimestampType(AtomicType, metaclass=DataTypeSingleton):
-    """Timestamp (datetime.datetime) data type."""
-
     def needConversion(self) -> bool:
         return True
 
@@ -396,13 +303,10 @@ class TimestampType(AtomicType, metaclass=DataTypeSingleton):
 
     def fromInternal(self, ts: int) -> datetime.datetime:
         if ts is not None:
-            # using int to avoid precision loss in float
             return datetime.datetime.fromtimestamp(ts // 1000000).replace(microsecond=ts % 1000000)
 
 
 class TimestampNTZType(AtomicType, metaclass=DataTypeSingleton):
-    """Timestamp (datetime.datetime) data type without timezone information."""
-
     def needConversion(self) -> bool:
         return True
 
@@ -417,36 +321,16 @@ class TimestampNTZType(AtomicType, metaclass=DataTypeSingleton):
 
     def fromInternal(self, ts: int) -> datetime.datetime:
         if ts is not None:
-            # using int to avoid precision loss in float
             return datetime.datetime.fromtimestamp(ts // 1000000, datetime.timezone.utc).replace(
                 microsecond=ts % 1000000, tzinfo=None
             )
 
 
 class DecimalType(FractionalType):
-    """Decimal (decimal.Decimal) data type.
-
-    The DecimalType must have fixed precision (the maximum total number of digits)
-    and scale (the number of digits on the right of dot). For example, (5, 2) can
-    support the value from [-999.99 to 999.99].
-
-    The precision can be up to 38, the scale must be less or equal to precision.
-
-    When creating a DecimalType, the default precision and scale is (10, 0). When inferring
-    schema from decimal.Decimal objects, it will be DecimalType(38, 18).
-
-    Parameters
-    ----------
-    precision : int, optional
-        the maximum (i.e. total) number of digits (default: 10)
-    scale : int, optional
-        the number of digits on right side of dot. (default: 0)
-    """
-
     def __init__(self, precision: int = 10, scale: int = 0):
         self.precision = precision
         self.scale = scale
-        self.hasPrecisionInfo = True  # this is a public API
+        self.hasPrecisionInfo = True
 
     def simpleString(self) -> str:
         return "decimal(%d,%d)" % (self.precision, self.scale)
@@ -459,58 +343,38 @@ class DecimalType(FractionalType):
 
 
 class DoubleType(FractionalType, metaclass=DataTypeSingleton):
-    """Double data type, representing double precision floats."""
-
     pass
 
 
 class FloatType(FractionalType, metaclass=DataTypeSingleton):
-    """Float data type, representing single precision floats."""
-
     pass
 
 
 class ByteType(IntegralType):
-    """Byte data type, representing signed 8-bit integers."""
-
     def simpleString(self) -> str:
         return "tinyint"
 
 
 class IntegerType(IntegralType):
-    """Int data type, representing signed 32-bit integers."""
-
     def simpleString(self) -> str:
         return "int"
 
 
 class LongType(IntegralType):
-    """Long data type, representing signed 64-bit integers.
-
-    If the values are beyond the range of [-9223372036854775808, 9223372036854775807],
-    please use :class:`DecimalType`.
-    """
-
     def simpleString(self) -> str:
         return "bigint"
 
 
 class ShortType(IntegralType):
-    """Short data type, representing signed 16-bit integers."""
-
     def simpleString(self) -> str:
         return "smallint"
 
 
 class AnsiIntervalType(AtomicType):
-    """The interval type which conforms to the ANSI SQL standard."""
-
     pass
 
 
 class DayTimeIntervalType(AnsiIntervalType):
-    """DayTimeIntervalType (datetime.timedelta)."""
-
     DAY = 0
     HOUR = 1
     MINUTE = 2
@@ -527,7 +391,6 @@ class DayTimeIntervalType(AnsiIntervalType):
 
     def __init__(self, startField: Optional[int] = None, endField: Optional[int] = None):
         if startField is None and endField is None:
-            # Default matched to scala side.
             startField = DayTimeIntervalType.DAY
             endField = DayTimeIntervalType.SECOND
         elif startField is not None and endField is None:
@@ -571,13 +434,6 @@ class DayTimeIntervalType(AnsiIntervalType):
 
 
 class YearMonthIntervalType(AnsiIntervalType):
-    """YearMonthIntervalType, represents year-month intervals of the SQL standard
-
-    Notes
-    -----
-    This data type doesn't support collection: df.collect/take/head.
-    """
-
     YEAR = 0
     MONTH = 1
 
@@ -590,7 +446,6 @@ class YearMonthIntervalType(AnsiIntervalType):
 
     def __init__(self, startField: Optional[int] = None, endField: Optional[int] = None):
         if startField is None and endField is None:
-            # Default matched to scala side.
             startField = YearMonthIntervalType.YEAR
             endField = YearMonthIntervalType.MONTH
         elif startField is not None and endField is None:
@@ -619,9 +474,6 @@ class YearMonthIntervalType(AnsiIntervalType):
     jsonValue = _str_repr
 
     def needConversion(self) -> bool:
-        # If PYSPARK_YM_INTERVAL_LEGACY is not set, needConversion is true,
-        # 'df.collect' fails with PySparkNotImplementedError;
-        # otherwise, no conversion is needed, and 'df.collect' returns the internal integers.
         return not os.environ.get("PYSPARK_YM_INTERVAL_LEGACY") == "1"
 
     def toInternal(self, obj: Any) -> Any:
@@ -641,13 +493,6 @@ class YearMonthIntervalType(AnsiIntervalType):
 
 
 class CalendarIntervalType(DataType, metaclass=DataTypeSingleton):
-    """The data type representing calendar intervals.
-
-    The calendar interval is stored internally in three components:
-    - an integer value representing the number of `months` in this interval.
-    - an integer value representing the number of `days` in this interval.
-    - a long value representing the number of `microseconds` in this interval.
-    """
 
     @classmethod
     def typeName(cls) -> str:
@@ -670,31 +515,6 @@ class CalendarIntervalType(DataType, metaclass=DataTypeSingleton):
 
 
 class ArrayType(DataType):
-    """Array data type.
-
-    Parameters
-    ----------
-    elementType : :class:`DataType`
-        :class:`DataType` of each element in the array.
-    containsNull : bool, optional
-        whether the array can contain null (None) values.
-
-    Examples
-    --------
-    >>> from pyspark.sql.types import ArrayType, StringType, StructField, StructType
-
-    The below example demonstrates how to create class:`ArrayType`:
-
-    >>> arr = ArrayType(StringType())
-
-    The array can contain null (None) values by default:
-
-    >>> ArrayType(StringType()) == ArrayType(StringType(), True)
-    True
-    >>> ArrayType(StringType(), False) == ArrayType(StringType())
-    False
-    """
-
     def __init__(self, elementType: DataType, containsNull: bool = True):
         assert isinstance(elementType, DataType), "elementType %s should be an instance of %s" % (
             elementType,
@@ -710,35 +530,6 @@ class ArrayType(DataType):
         return ArrayType(self.elementType._as_nullable(), containsNull=True)
 
     def toNullable(self) -> "ArrayType":
-        """
-        Returns the same data type but set all nullability fields are true
-        (`StructField.nullable`, `ArrayType.containsNull`, and `MapType.valueContainsNull`).
-
-        .. versionadded:: 4.0.0
-
-        Returns
-        -------
-        :class:`ArrayType`
-
-        Examples
-        --------
-        Example 1: Simple nullability conversion
-
-        >>> ArrayType(IntegerType(), containsNull=False).toNullable()
-        ArrayType(IntegerType(), True)
-
-        Example 2: Nested nullability conversion
-
-        >>> ArrayType(
-        ...     StructType([
-        ...         StructField("b", IntegerType(), nullable=False),
-        ...         StructField("c", ArrayType(IntegerType(), containsNull=False))
-        ...     ]),
-        ...     containsNull=False
-        ... ).toNullable()
-        ArrayType(StructType([StructField('b', IntegerType(), True),
-        StructField('c', ArrayType(IntegerType(), True), True)]), True)
-        """
         return self._as_nullable()
 
     def __repr__(self) -> str:
@@ -795,39 +586,6 @@ class ArrayType(DataType):
 
 
 class MapType(DataType):
-    """Map data type.
-
-    Parameters
-    ----------
-    keyType : :class:`DataType`
-        :class:`DataType` of the keys in the map.
-    valueType : :class:`DataType`
-        :class:`DataType` of the values in the map.
-    valueContainsNull : bool, optional
-        indicates whether values can contain null (None) values.
-
-    Notes
-    -----
-    Keys in a map data type are not allowed to be null (None).
-
-    Examples
-    --------
-    >>> from pyspark.sql.types import IntegerType, FloatType, MapType, StringType
-
-    The below example demonstrates how to create class:`MapType`:
-
-    >>> map_type = MapType(StringType(), IntegerType())
-
-    The values of the map can contain null (``None``) values by default:
-
-    >>> (MapType(StringType(), IntegerType())
-    ...        == MapType(StringType(), IntegerType(), True))
-    True
-    >>> (MapType(StringType(), IntegerType(), False)
-    ...        == MapType(StringType(), FloatType()))
-    False
-    """
-
     def __init__(self, keyType: DataType, valueType: DataType, valueContainsNull: bool = True):
         assert isinstance(keyType, DataType), "keyType %s should be an instance of %s" % (
             keyType,
@@ -850,36 +608,6 @@ class MapType(DataType):
         )
 
     def toNullable(self) -> "MapType":
-        """
-        Returns the same data type but set all nullability fields are true
-        (`StructField.nullable`, `ArrayType.containsNull`, and `MapType.valueContainsNull`).
-
-        .. versionadded:: 4.0.0
-
-        Returns
-        -------
-        :class:`MapType`
-
-        Examples
-        --------
-        Example 1: Simple nullability conversion
-
-        >>> MapType(IntegerType(), StringType(), valueContainsNull=False).toNullable()
-        MapType(IntegerType(), StringType(), True)
-
-        Example 2: Nested nullability conversion
-
-        >>> MapType(
-        ...     StringType(),
-        ...     MapType(
-        ...         IntegerType(),
-        ...         ArrayType(IntegerType(), containsNull=False),
-        ...         valueContainsNull=False
-        ...     ),
-        ...     valueContainsNull=False
-        ... ).toNullable()
-        MapType(StringType(), MapType(IntegerType(), ArrayType(IntegerType(), True), True), True)
-        """
         return self._as_nullable()
 
     def __repr__(self) -> str:
@@ -950,30 +678,6 @@ class MapType(DataType):
 
 
 class StructField(DataType):
-    """A field in :class:`StructType`.
-
-    Parameters
-    ----------
-    name : str
-        name of the field.
-    dataType : :class:`DataType`
-        :class:`DataType` of the field.
-    nullable : bool, optional
-        whether the field can be null (None) or not.
-    metadata : dict, optional
-        a dict from string to simple type that can be toInternald to JSON automatically
-
-    Examples
-    --------
-    >>> from pyspark.sql.types import StringType, StructField
-    >>> (StructField("f1", StringType(), True)
-    ...      == StructField("f1", StringType(), True))
-    True
-    >>> (StructField("f1", StringType(), True)
-    ...      == StructField("f2", StringType(), True))
-    False
-    """
-
     def __init__(
         self,
         name: str,
@@ -1017,8 +721,6 @@ class StructField(DataType):
             return self.dataType.jsonValue()
 
         def removeCollations(dt: DataType) -> DataType:
-            # Only recurse into map and array types as any child struct type
-            # will have already been processed.
             if isinstance(dt, ArrayType):
                 return ArrayType(removeCollations(dt.elementType), dt.containsNull)
             elif isinstance(dt, MapType):
@@ -1036,8 +738,6 @@ class StructField(DataType):
             else:
                 return dt
 
-        # As we want to be backwards compatible we should remove all collations information from the
-        # json and only keep that information in the metadata.
         return removeCollations(self.dataType).jsonValue()
 
     @classmethod
@@ -1142,63 +842,6 @@ class StructField(DataType):
 
 
 class StructType(DataType):
-    """Struct type, consisting of a list of :class:`StructField`.
-
-    This is the data type representing a :class:`Row`.
-
-    Iterating a :class:`StructType` will iterate over its :class:`StructField`\\s.
-    A contained :class:`StructField` can be accessed by its name or position.
-
-    Examples
-    --------
-    >>> from pyspark.sql.types import *
-    >>> struct1 = StructType([StructField("f1", StringType(), True)])
-    >>> struct1["f1"]
-    StructField('f1', StringType(), True)
-    >>> struct1[0]
-    StructField('f1', StringType(), True)
-
-    >>> struct1 = StructType([StructField("f1", StringType(), True)])
-    >>> struct2 = StructType([StructField("f1", StringType(), True)])
-    >>> struct1 == struct2
-    True
-    >>> struct1 = StructType([StructField("f1", CharType(10), True)])
-    >>> struct2 = StructType([StructField("f1", CharType(10), True)])
-    >>> struct1 == struct2
-    True
-    >>> struct1 = StructType([StructField("f1", VarcharType(10), True)])
-    >>> struct2 = StructType([StructField("f1", VarcharType(10), True)])
-    >>> struct1 == struct2
-    True
-    >>> struct1 = StructType([StructField("f1", StringType(), True)])
-    >>> struct2 = StructType([StructField("f1", StringType(), True),
-    ...     StructField("f2", IntegerType(), False)])
-    >>> struct1 == struct2
-    False
-
-    The below example demonstrates how to create a DataFrame based on a struct created
-    using class:`StructType` and class:`StructField`:
-
-    >>> data = [("Alice", ["Java", "Scala"]), ("Bob", ["Python", "Scala"])]
-    >>> schema = StructType([
-    ...     StructField("name", StringType()),
-    ...     StructField("languagesSkills", ArrayType(StringType())),
-    ... ])
-    >>> df = spark.createDataFrame(data=data, schema=schema)
-    >>> df.printSchema()
-    root
-     |-- name: string (nullable = true)
-     |-- languagesSkills: array (nullable = true)
-     |    |-- element: string (containsNull = true)
-    >>> df.show()
-    +-----+---------------+
-    | name|languagesSkills|
-    +-----+---------------+
-    |Alice|  [Java, Scala]|
-    |  Bob|[Python, Scala]|
-    +-----+---------------+
-    """
-
     def __init__(self, fields: Optional[List[StructField]] = None):
         if not fields:
             self.fields = []
@@ -1209,7 +852,6 @@ class StructType(DataType):
             assert all(
                 isinstance(f, StructField) for f in fields
             ), "fields should be a list of StructField"
-        # Precalculated list of fields that need conversion with fromInternal/toInternal functions
         self._needConversion = [f.needConversion() for f in self]
         self._needSerializeAnyField = any(self._needConversion)
 
@@ -1234,47 +876,6 @@ class StructType(DataType):
         nullable: bool = True,
         metadata: Optional[Dict[str, Any]] = None,
     ) -> "StructType":
-        """
-        Construct a :class:`StructType` by adding new elements to it, to define the schema.
-        The method accepts either:
-
-            a) A single parameter which is a :class:`StructField` object.
-            b) Between 2 and 4 parameters as (name, data_type, nullable (optional),
-               metadata(optional). The data_type parameter may be either a String or a
-               :class:`DataType` object.
-
-        Parameters
-        ----------
-        field : str or :class:`StructField`
-            Either the name of the field or a :class:`StructField` object
-        data_type : :class:`DataType`, optional
-            If present, the DataType of the :class:`StructField` to create
-        nullable : bool, optional
-            Whether the field to add should be nullable (default True)
-        metadata : dict, optional
-            Any additional metadata (default None)
-
-        Returns
-        -------
-        :class:`StructType`
-
-        Examples
-        --------
-        >>> from pyspark.sql.types import IntegerType, StringType, StructField, StructType
-        >>> struct1 = StructType().add("f1", StringType(), True).add("f2", StringType(), True, None)
-        >>> struct2 = StructType([StructField("f1", StringType(), True),
-        ...     StructField("f2", StringType(), True, None)])
-        >>> struct1 == struct2
-        True
-        >>> struct1 = StructType().add(StructField("f1", StringType(), True))
-        >>> struct2 = StructType([StructField("f1", StringType(), True)])
-        >>> struct1 == struct2
-        True
-        >>> struct1 = StructType().add("f1", "string", True)
-        >>> struct2 = StructType([StructField("f1", StringType(), True)])
-        >>> struct1 == struct2
-        True
-        """
         if isinstance(field, StructField):
             self.fields.append(field)
             self.names.append(field.name)
@@ -1294,21 +895,17 @@ class StructType(DataType):
                 data_type_f = data_type
             self.fields.append(StructField(field, data_type_f, nullable, metadata))
             self.names.append(field)
-        # Precalculated list of fields that need conversion with fromInternal/toInternal functions
         self._needConversion = [f.needConversion() for f in self]
         self._needSerializeAnyField = any(self._needConversion)
         return self
 
     def __iter__(self) -> Iterator[StructField]:
-        """Iterate the fields"""
         return iter(self.fields)
 
     def __len__(self) -> int:
-        """Return the number of fields."""
         return len(self.fields)
 
     def __getitem__(self, key: Union[str, int]) -> StructField:
-        """Access fields by name or slice."""
         if isinstance(key, str):
             for field in self:
                 if field.name == key:
@@ -1347,38 +944,6 @@ class StructType(DataType):
         return StructType(fields)
 
     def toNullable(self) -> "StructType":
-        """
-        Returns the same data type but set all nullability fields are true
-        (`StructField.nullable`, `ArrayType.containsNull`, and `MapType.valueContainsNull`).
-
-        .. versionadded:: 4.0.0
-
-        Returns
-        -------
-        :class:`StructType`
-
-        Examples
-        --------
-        Example 1: Simple nullability conversion
-
-        >>> StructType([StructField("a", IntegerType(), nullable=False)]).toNullable()
-        StructType([StructField('a', IntegerType(), True)])
-
-        Example 2: Nested nullability conversion
-
-        >>> StructType([
-        ...     StructField("a",
-        ...         StructType([
-        ...             StructField("b", IntegerType(), nullable=False),
-        ...             StructField("c", StructType([
-        ...                 StructField("d", IntegerType(), nullable=False)
-        ...             ]))
-        ...         ]),
-        ...         nullable=False)
-        ... ]).toNullable()
-        StructType([StructField('a', StructType([StructField('b', IntegerType(), True),
-        StructField('c', StructType([StructField('d', IntegerType(), True)]), True)]), True)])
-        """
         return self._as_nullable()
 
     def __repr__(self) -> str:
@@ -1389,114 +954,12 @@ class StructType(DataType):
 
     @classmethod
     def fromJson(cls, json: Dict[str, Any]) -> "StructType":
-        """
-        Constructs :class:`StructType` from a schema defined in JSON format.
-
-        Below is a JSON schema it must adhere to::
-
-            {
-              "title":"StructType",
-              "description":"Schema of StructType in json format",
-              "type":"object",
-              "properties":{
-                 "fields":{
-                    "description":"Array of struct fields",
-                    "type":"array",
-                    "items":{
-                        "type":"object",
-                        "properties":{
-                           "name":{
-                              "description":"Name of the field",
-                              "type":"string"
-                           },
-                           "type":{
-                              "description": "Type of the field. Can either be
-                                              another nested StructType or primitive type",
-                              "type":"object/string"
-                           },
-                           "nullable":{
-                              "description":"If nulls are allowed",
-                              "type":"boolean"
-                           },
-                           "metadata":{
-                              "description":"Additional metadata to supply",
-                              "type":"object"
-                           },
-                           "required":[
-                              "name",
-                              "type",
-                              "nullable",
-                              "metadata"
-                           ]
-                        }
-                   }
-                }
-             }
-           }
-
-        Parameters
-        ----------
-        json : dict or a dict-like object e.g. JSON object
-            This "dict" must have "fields" key that returns an array of fields
-            each of which must have specific keys (name, type, nullable, metadata).
-
-        Returns
-        -------
-        :class:`StructType`
-
-        Examples
-        --------
-        >>> json_str = '''
-        ...  {
-        ...      "fields": [
-        ...          {
-        ...              "metadata": {},
-        ...              "name": "Person",
-        ...              "nullable": true,
-        ...              "type": {
-        ...                  "fields": [
-        ...                      {
-        ...                          "metadata": {},
-        ...                          "name": "name",
-        ...                          "nullable": false,
-        ...                          "type": "string"
-        ...                      },
-        ...                      {
-        ...                          "metadata": {},
-        ...                          "name": "surname",
-        ...                          "nullable": false,
-        ...                          "type": "string"
-        ...                      }
-        ...                  ],
-        ...                  "type": "struct"
-        ...              }
-        ...          }
-        ...      ],
-        ...      "type": "struct"
-        ...  }
-        ...  '''
-        >>> import json
-        >>> scheme = StructType.fromJson(json.loads(json_str))
-        >>> scheme.simpleString()
-        'struct<Person:struct<name:string,surname:string>>'
-        """
         return StructType([StructField.fromJson(f) for f in json["fields"]])
 
     def fieldNames(self) -> List[str]:
-        """
-        Returns all field names in a list.
-
-        Examples
-        --------
-        >>> from pyspark.sql.types import StringType, StructField, StructType
-        >>> struct = StructType([StructField("f1", StringType(), True)])
-        >>> struct.fieldNames()
-        ['f1']
-        """
         return list(self.names)
 
     def needConversion(self) -> bool:
-        # We need convert Row()/namedtuple into tuple()
         return True
 
     def toInternal(self, obj: Tuple) -> Tuple:
@@ -1507,7 +970,6 @@ class StructType(DataType):
             raise PySparkValueError("Rows cannot be of type VariantVal")
 
         if self._needSerializeAnyField:
-            # Only calling toInternal function for fields that need conversion
             if isinstance(obj, dict):
                 return tuple(
                     f.toInternal(obj.get(n)) if c else obj.get(n)
@@ -1547,12 +1009,10 @@ class StructType(DataType):
         if obj is None:
             return
         if isinstance(obj, Row):
-            # it's already converted by pickler
             return obj
 
         values: Union[Tuple, List]
         if self._needSerializeAnyField:
-            # Only calling fromInternal function for fields that need conversion
             values = [
                 f.fromInternal(v) if c else v
                 for f, v, c in zip(self.fields, obj, self._needConversion)
@@ -1593,12 +1053,6 @@ class StructType(DataType):
 
 
 class VariantType(AtomicType):
-    """
-    Variant data type, representing semi-structured values.
-
-    .. versionadded:: 4.0.0
-    """
-
     def needConversion(self) -> bool:
         return True
 
@@ -1615,10 +1069,6 @@ class VariantType(AtomicType):
 
 
 class UserDefinedType(DataType):
-    """User-defined type (UDT).
-
-    .. note:: WARN: Spark Internal Use Only
-    """
 
     @classmethod
     def typeName(cls) -> str:
@@ -1626,9 +1076,6 @@ class UserDefinedType(DataType):
 
     @classmethod
     def sqlType(cls) -> DataType:
-        """
-        Underlying SQL storage type for this UDT.
-        """
         raise PySparkNotImplementedError(
             errorClass="NOT_IMPLEMENTED",
             messageParameters={"feature": "sqlType()"},
@@ -1636,9 +1083,6 @@ class UserDefinedType(DataType):
 
     @classmethod
     def module(cls) -> str:
-        """
-        The Python module of the UDT.
-        """
         raise PySparkNotImplementedError(
             errorClass="NOT_IMPLEMENTED",
             messageParameters={"feature": "module()"},
@@ -1646,10 +1090,6 @@ class UserDefinedType(DataType):
 
     @classmethod
     def scalaUDT(cls) -> str:
-        """
-        The class name of the paired Scala UDT (could be '', if there
-        is no corresponding one).
-        """
         return ""
 
     def needConversion(self) -> bool:
@@ -1657,9 +1097,6 @@ class UserDefinedType(DataType):
 
     @classmethod
     def _cachedSqlType(cls) -> DataType:
-        """
-        Cache the sqlType() into class, because it's heavily used in `toInternal`.
-        """
         if not hasattr(cls, "_cached_sql_type"):
             cls._cached_sql_type = cls.sqlType()  # type: ignore[attr-defined]
         return cls._cached_sql_type  # type: ignore[attr-defined]
@@ -1674,18 +1111,12 @@ class UserDefinedType(DataType):
             return self.deserialize(v)
 
     def serialize(self, obj: Any) -> Any:
-        """
-        Converts a user-type object into a SQL datum.
-        """
         raise PySparkNotImplementedError(
             errorClass="NOT_IMPLEMENTED",
             messageParameters={"feature": "toInternal()"},
         )
 
     def deserialize(self, datum: Any) -> Any:
-        """
-        Converts a SQL datum into a user-type object.
-        """
         raise PySparkNotImplementedError(
             errorClass="NOT_IMPLEMENTED",
             messageParameters={"feature": "fromInternal()"},
@@ -1719,7 +1150,7 @@ class UserDefinedType(DataType):
 
     @classmethod
     def fromJson(cls, json: Dict[str, Any]) -> "UserDefinedType":
-        pyUDT = str(json["pyClass"])  # convert unicode to str
+        pyUDT = str(json["pyClass"])
         split = pyUDT.rfind(".")
         pyModule = pyUDT[:split]
         pyClass = pyUDT[split + 1 :]
@@ -1736,34 +1167,6 @@ class UserDefinedType(DataType):
 
 
 class VariantVal:
-    """
-    A class to represent a Variant value in Python.
-
-    .. versionadded:: 4.0.0
-
-    Parameters
-    ----------
-    value : bytes
-        The bytes representing the value component of the Variant.
-    metadata : bytes
-        The bytes representing the metadata component of the Variant.
-
-    Methods
-    -------
-    toPython()
-        Convert the VariantVal to a Python data structure.
-
-    Examples
-    --------
-    >>> from pyspark.sql import functions as sf
-    >>> df = spark.createDataFrame([ {'json': '''{ "a" : 1 }'''} ])
-    >>> v = df.select(sf.parse_json(df.json).alias("var")).head().var
-    >>> v.toPython()
-    {'a': 1}
-    >>> v.toJson()
-    '{"a":1}'
-    """
-
     def __init__(self, value: bytes, metadata: bytes):
         self.value = value
         self.metadata = metadata
@@ -1775,35 +1178,13 @@ class VariantVal:
         return "VariantVal(%r, %r)" % (self.value, self.metadata)
 
     def toPython(self) -> Any:
-        """
-        Convert the VariantVal to a Python data structure.
-
-        Returns
-        -------
-        Any
-            A Python object that represents the Variant.
-        """
         return VariantUtils.to_python(self.value, self.metadata)
 
     def toJson(self, zone_id: str = "UTC") -> str:
-        """
-        Convert the VariantVal to a JSON string. The zone ID represents the time zone that the
-        timestamp should be printed in. It is defaulted to UTC. The list of valid zone IDs can be
-        found by importing the `zoneinfo` module and running :code:`zoneinfo.available_timezones()`.
-
-        Returns
-        -------
-        str
-            A JSON string that represents the Variant.
-        """
         return VariantUtils.to_json(self.value, self.metadata, zone_id)
 
     @classmethod
     def parseJson(cls, json_str: str) -> "VariantVal":
-        """
-        Convert the VariantVal to a nested Python object of Python data types.
-        :return: Python representation of the Variant nested structure
-        """
         (value, metadata) = VariantUtils.parse_json(json_str)
         return VariantVal(value, metadata)
 
@@ -1841,12 +1222,6 @@ _all_complex_types: Dict[str, Type[Union[ArrayType, MapType, StructType]]] = {
     "struct": StructType,
 }
 
-# Datatypes that can be directly parsed by mapping a json string without regex.
-# This dict should be only used in json parsing.
-# Note that:
-# 1, CharType and VarcharType are not listed here, since they need regex;
-# 2, DecimalType can be parsed by both mapping ('decimal') and regex ('decimal(10, 2)');
-# 3, CalendarIntervalType is not an atomic type, but can be mapped by 'interval';
 _all_mappable_types: Dict[str, Type[DataType]] = {
     "string": StringType,
     "binary": BinaryType,
@@ -1890,49 +1265,6 @@ def _drop_metadata(d: Union[DataType, StructField]) -> Union[DataType, StructFie
 
 
 def _parse_datatype_string(s: str) -> DataType:
-    """
-    Parses the given data type string to a :class:`DataType`. The data type string format equals
-    :class:`DataType.simpleString`, except that the top level struct type can omit
-    the ``struct<>``. Since Spark 2.3, this also supports a schema in a DDL-formatted
-    string and case-insensitive strings.
-
-    Examples
-    --------
-    >>> _parse_datatype_string("int ")
-    IntegerType()
-    >>> _parse_datatype_string("INT ")
-    IntegerType()
-    >>> _parse_datatype_string("a: byte, b: decimal(  16 , 8   ) ")
-    StructType([StructField('a', ByteType(), True), StructField('b', DecimalType(16,8), True)])
-    >>> _parse_datatype_string("a DOUBLE, b STRING")
-    StructType([StructField('a', DoubleType(), True), StructField('b', StringType(), True)])
-    >>> _parse_datatype_string("a DOUBLE, b CHAR( 50 )")
-    StructType([StructField('a', DoubleType(), True), StructField('b', CharType(50), True)])
-    >>> _parse_datatype_string("a DOUBLE, b VARCHAR( 50 )")
-    StructType([StructField('a', DoubleType(), True), StructField('b', VarcharType(50), True)])
-    >>> _parse_datatype_string("a: array< short>")
-    StructType([StructField('a', ArrayType(ShortType(), True), True)])
-    >>> _parse_datatype_string(" map<string , string > ")
-    MapType(StringType(), StringType(), True)
-
-    >>> # Error cases
-    >>> _parse_datatype_string("blabla") # doctest: +IGNORE_EXCEPTION_DETAIL
-    Traceback (most recent call last):
-        ...
-    ParseException:...
-    >>> _parse_datatype_string("a: int,") # doctest: +IGNORE_EXCEPTION_DETAIL
-    Traceback (most recent call last):
-        ...
-    ParseException:...
-    >>> _parse_datatype_string("array<int") # doctest: +IGNORE_EXCEPTION_DETAIL
-    Traceback (most recent call last):
-        ...
-    ParseException:...
-    >>> _parse_datatype_string("map<int, boolean>>") # doctest: +IGNORE_EXCEPTION_DETAIL
-    Traceback (most recent call last):
-        ...
-    ParseException:...
-    """
     from pyspark.sql.utils import is_remote
 
     if is_remote():
@@ -1944,57 +1276,6 @@ def _parse_datatype_string(s: str) -> DataType:
 
 
 def _parse_datatype_json_string(json_string: str) -> DataType:
-    """Parses the given data type JSON string.
-
-    Examples
-    --------
-    >>> import pickle
-    >>> def check_datatype(datatype):
-    ...     pickled = pickle.loads(pickle.dumps(datatype))
-    ...     assert datatype == pickled
-    ...     scala_datatype = spark._jsparkSession.parseDataType(datatype.json())
-    ...     python_datatype = _parse_datatype_json_string(scala_datatype.json())
-    ...     assert datatype == python_datatype
-    ...
-    >>> for cls in _all_mappable_types.values():
-    ...     check_datatype(cls())
-
-    >>> # Simple ArrayType.
-    >>> simple_arraytype = ArrayType(StringType(), True)
-    >>> check_datatype(simple_arraytype)
-
-    >>> # Simple MapType.
-    >>> simple_maptype = MapType(StringType(), LongType())
-    >>> check_datatype(simple_maptype)
-
-    >>> # Simple StructType.
-    >>> simple_structtype = StructType([
-    ...     StructField("a", DecimalType(), False),
-    ...     StructField("b", BooleanType(), True),
-    ...     StructField("c", LongType(), True),
-    ...     StructField("d", BinaryType(), False)])
-    >>> check_datatype(simple_structtype)
-
-    >>> # Complex StructType.
-    >>> complex_structtype = StructType([
-    ...     StructField("simpleArray", simple_arraytype, True),
-    ...     StructField("simpleMap", simple_maptype, True),
-    ...     StructField("simpleStruct", simple_structtype, True),
-    ...     StructField("boolean", BooleanType(), False),
-    ...     StructField("chars", CharType(10), False),
-    ...     StructField("words", VarcharType(10), False),
-    ...     StructField("withMeta", DoubleType(), False, {"name": "age"})])
-    >>> check_datatype(complex_structtype)
-
-    >>> # Complex ArrayType.
-    >>> complex_arraytype = ArrayType(complex_structtype, True)
-    >>> check_datatype(complex_arraytype)
-
-    >>> # Complex MapType.
-    >>> complex_maptype = MapType(complex_structtype,
-    ...                           complex_arraytype, False)
-    >>> check_datatype(complex_maptype)
-    """
     return _parse_datatype_json_value(json.loads(json_string))
 
 
@@ -2085,7 +1366,6 @@ def _assert_valid_collation_provider(provider: str) -> None:
         )
 
 
-# Mapping Python types to Spark SQL DataType
 _type_mappings = {
     type(None): NullType,
     bool: BooleanType,
@@ -2095,25 +1375,14 @@ _type_mappings = {
     bytearray: BinaryType,
     decimal.Decimal: DecimalType,
     datetime.date: DateType,
-    datetime.datetime: TimestampType,  # can be TimestampNTZType
-    datetime.time: TimestampType,  # can be TimestampNTZType
+    datetime.datetime: TimestampType,
+    datetime.time: TimestampType,
     datetime.timedelta: DayTimeIntervalType,
     bytes: BinaryType,
 }
 
-# Mapping Python array types to Spark SQL DataType
-# We should be careful here. The size of these types in python depends on C
-# implementation. We need to make sure that this conversion does not lose any
-# precision. Also, JVM only support signed types, when converting unsigned types,
-# keep in mind that it require 1 more bit when stored as signed types.
-#
-# Reference for C integer size, see:
-# ISO/IEC 9899:201x specification, chapter 5.2.4.2.1 Sizes of integer types <limits.h>.
-# Reference for python array typecode, see:
-# https://docs.python.org/2/library/array.html
-# https://docs.python.org/3.6/library/array.html
-# Reference for JVM's supported integral types:
-# http://docs.oracle.com/javase/specs/jvms/se8/html/jvms-2.html#jvms-2.3.1
+# Typecode sizes depend on the C implementation; the JVM has no unsigned types. https://docs.python.org/3/library/array.html
+# The JVM stores unsigned values in the next larger signed type. http://docs.oracle.com/javase/specs/jvms/se8/html/jvms-2.html#jvms-2.3.1
 
 _array_signed_int_typecode_ctype_mappings = {
     "b": ctypes.c_byte,
@@ -2133,9 +1402,6 @@ _array_unsigned_int_typecode_ctype_mappings = {
 def _int_size_to_type(
     size: int,
 ) -> Optional[Union[Type[ByteType], Type[ShortType], Type[IntegerType], Type[LongType]]]:
-    """
-    Return the Catalyst datatype from the size of integers.
-    """
     if size <= 8:
         return ByteType
     elif size <= 16:
@@ -2148,27 +1414,18 @@ def _int_size_to_type(
         return None
 
 
-# The list of all supported array typecodes, is stored here
 _array_type_mappings: Dict[str, Type[DataType]] = {
-    # Warning: Actual properties for float and double in C is not specified in C.
-    # On almost every system supported by both python and JVM, they are IEEE 754
-    # single-precision binary floating-point format and IEEE 754 double-precision
-    # binary floating-point format. And we do assume the same thing here for now.
     "f": FloatType,
     "d": DoubleType,
 }
 
-# compute array typecode mappings for signed integer types
 for _typecode in _array_signed_int_typecode_ctype_mappings.keys():
     size = ctypes.sizeof(_array_signed_int_typecode_ctype_mappings[_typecode]) * 8
     dt = _int_size_to_type(size)
     if dt is not None:
         _array_type_mappings[_typecode] = dt
 
-# compute array typecode mappings for unsigned integer types
 for _typecode in _array_unsigned_int_typecode_ctype_mappings.keys():
-    # JVM does not have unsigned types, so use signed types that is at least 1
-    # bit larger to store
     size = ctypes.sizeof(_array_unsigned_int_typecode_ctype_mappings[_typecode]) * 8 + 1
     dt = _int_size_to_type(size)
     if dt is not None:
@@ -2181,7 +1438,6 @@ if sys.version_info[0] < 4:
 
 
 def _from_numpy_type(nt: "np.dtype") -> Optional[DataType]:
-    """Convert NumPy type to Spark data type."""
     import numpy as np
 
     if nt == np.dtype("bool"):
@@ -2211,7 +1467,6 @@ def _infer_type(
     infer_map_from_first_pair: bool = False,
     prefer_timestamp_ntz: bool = False,
 ) -> DataType:
-    """Infer the DataType from obj"""
     if obj is None:
         return NullType()
 
@@ -2220,7 +1475,6 @@ def _infer_type(
 
     dataType = _type_mappings.get(type(obj))
     if dataType is DecimalType:
-        # the precision and scale of `obj` may be different from row to row.
         return DecimalType(38, 18)
     if dataType is TimestampType and prefer_timestamp_ntz and obj.tzinfo is None:
         return TimestampNTZType()
@@ -2359,15 +1613,14 @@ def _infer_schema(
     infer_map_from_first_pair: bool = False,
     prefer_timestamp_ntz: bool = False,
 ) -> StructType:
-    """Infer the schema from dict/namedtuple/object"""
     items: Iterable[Tuple[str, Any]]
     if isinstance(row, dict):
         items = sorted(row.items())
 
     elif isinstance(row, (tuple, list)):
-        if hasattr(row, "__fields__"):  # Row
+        if hasattr(row, "__fields__"):
             items = zip(row.__fields__, tuple(row))
-        elif hasattr(row, "_fields"):  # namedtuple
+        elif hasattr(row, "_fields"):
             items = zip(row._fields, tuple(row))
         else:
             if names is None:
@@ -2376,7 +1629,7 @@ def _infer_schema(
                 names.extend("_%d" % i for i in range(len(names) + 1, len(row) + 1))
             items = zip(names, row)
 
-    elif hasattr(row, "__dict__"):  # object
+    elif hasattr(row, "__dict__"):
         items = sorted(row.__dict__.items())
 
     else:
@@ -2410,7 +1663,6 @@ def _infer_schema(
 
 
 def _has_nulltype(dt: DataType) -> bool:
-    """Return whether there is a NullType in `dt` or not"""
     if isinstance(dt, StructType):
         return any(_has_nulltype(f.dataType) for f in dt.fields)
     elif isinstance(dt, ArrayType):
@@ -2422,7 +1674,6 @@ def _has_nulltype(dt: DataType) -> bool:
 
 
 def _has_type(dt: DataType, dts: Union[type, Tuple[type, ...]]) -> bool:
-    """Return whether there are specified types"""
     if isinstance(dt, dts):
         return True
     elif isinstance(dt, StructType):
@@ -2489,13 +1740,11 @@ def _merge_type(
     elif isinstance(a, StringType) and isinstance(b, AtomicType):
         return a
     elif type(a) is not type(b):
-        # TODO: type cast (such as int -> long)
         raise PySparkTypeError(
             errorClass="CANNOT_MERGE_TYPE",
             messageParameters={"data_type1": type(a).__name__, "data_type2": type(b).__name__},
         )
 
-    # same type
     if isinstance(a, StructType):
         nfs = dict((f.name, f.dataType) for f in cast(StructType, b).fields)
         fields = [
@@ -2542,7 +1791,6 @@ def _need_converter(dataType: DataType) -> bool:
 
 
 def _create_converter(dataType: DataType) -> Callable:
-    """Create a converter to drop the names of fields in obj"""
     if not _need_converter(dataType):
         return lambda x: x
 
@@ -2561,7 +1809,6 @@ def _create_converter(dataType: DataType) -> Callable:
     elif not isinstance(dataType, StructType):
         return lambda x: x
 
-    # dataType must be StructType
     names = [f.name for f in dataType.fields]
     converters = [_create_converter(f.dataType) for f in dataType.fields]
     convert_fields = any(_need_converter(f.dataType) for f in dataType.fields)
@@ -2578,7 +1825,7 @@ def _create_converter(dataType: DataType) -> Callable:
 
         if isinstance(obj, dict):
             d = obj
-        elif hasattr(obj, "__dict__"):  # object
+        elif hasattr(obj, "__dict__"):
             d = obj.__dict__
         else:
             raise PySparkTypeError(
@@ -2638,63 +1885,6 @@ def _make_type_verifier(
     nullable: bool = True,
     name: Optional[str] = None,
 ) -> Callable:
-    """
-    Make a verifier that checks the type of obj against dataType and raises a TypeError if they do
-    not match.
-
-    This verifier also checks the value of obj against datatype and raises a ValueError if it's not
-    within the allowed range, e.g. using 128 as ByteType will overflow. Note that, Python float is
-    not checked, so it will become infinity when cast to Java float, if it overflows.
-
-    Examples
-    --------
-    >>> _make_type_verifier(StructType([]))(None)
-    >>> _make_type_verifier(StringType())("")
-    >>> _make_type_verifier(LongType())(0)
-    >>> _make_type_verifier(LongType())(1 << 64) # doctest: +IGNORE_EXCEPTION_DETAIL
-    Traceback (most recent call last):
-        ...
-    pyspark.errors.exceptions.base.PySparkValueError:...
-    >>> _make_type_verifier(ArrayType(ShortType()))(list(range(3)))
-    >>> _make_type_verifier(ArrayType(StringType()))(set()) # doctest: +IGNORE_EXCEPTION_DETAIL
-    Traceback (most recent call last):
-        ...
-    pyspark.errors.exceptions.base.PySparkTypeError:...
-    >>> _make_type_verifier(MapType(StringType(), IntegerType()))({})
-    >>> _make_type_verifier(StructType([]))(())
-    >>> _make_type_verifier(StructType([]))([])
-    >>> _make_type_verifier(StructType([]))([1]) # doctest: +IGNORE_EXCEPTION_DETAIL
-    Traceback (most recent call last):
-        ...
-    pyspark.errors.exceptions.base.PySparkValueError:...
-    >>> # Check if numeric values are within the allowed range.
-    >>> _make_type_verifier(ByteType())(12)
-    >>> _make_type_verifier(ByteType())(1234) # doctest: +IGNORE_EXCEPTION_DETAIL
-    Traceback (most recent call last):
-        ...
-    pyspark.errors.exceptions.base.PySparkValueError:...
-    >>> _make_type_verifier(ByteType(), False)(None) # doctest: +IGNORE_EXCEPTION_DETAIL
-    Traceback (most recent call last):
-        ...
-    pyspark.errors.exceptions.base.PySparkValueError:...
-    >>> _make_type_verifier(
-    ...     ArrayType(ShortType(), False))([1, None]) # doctest: +IGNORE_EXCEPTION_DETAIL
-    Traceback (most recent call last):
-        ...
-    pyspark.errors.exceptions.base.PySparkValueError:...
-    >>> _make_type_verifier(  # doctest: +IGNORE_EXCEPTION_DETAIL
-    ...     MapType(StringType(), IntegerType())
-    ...     )({None: 1})
-    Traceback (most recent call last):
-        ...
-    pyspark.errors.exceptions.base.PySparkValueError:...
-    >>> schema = StructType().add("a", IntegerType()).add("b", StringType(), False)
-    >>> _make_type_verifier(schema)((1, None)) # doctest: +IGNORE_EXCEPTION_DETAIL
-    Traceback (most recent call last):
-        ...
-    pyspark.errors.exceptions.base.PySparkValueError:...
-    """
-
     if name is None:
 
         def new_msg(msg: str) -> str:
@@ -2738,7 +1928,6 @@ def _make_type_verifier(
         )
 
     def verify_acceptable_types(obj: Any) -> None:
-        # subclass of them can not be fromInternal in JVM
         if type(obj) not in _acceptable_types[_type]:
             if name is not None:
                 raise PySparkTypeError(
@@ -2760,7 +1949,6 @@ def _make_type_verifier(
             )
 
     if isinstance(dataType, (StringType, CharType, VarcharType)):
-        # StringType, CharType and VarcharType can work with any types
         def verify_value(obj: Any) -> None:
             pass
 
@@ -2958,7 +2146,6 @@ def _make_type_verifier(
     elif isinstance(dataType, VariantType):
 
         def verify_variant(obj: Any) -> None:
-            # The variant data type can take in any type.
             pass
 
         verify_value = verify_variant
@@ -2978,7 +2165,6 @@ def _make_type_verifier(
     return verify
 
 
-# This is used to unpickle a Row from JVM
 def _create_row_inbound_converter(dataType: DataType) -> Callable:
     return lambda *a: dataType.fromInternal(a)
 
@@ -2993,60 +2179,6 @@ def _create_row(
 
 class Row(tuple):
 
-    """
-    A row in :class:`DataFrame`.
-    The fields in it can be accessed:
-
-    * like attributes (``row.key``)
-    * like dictionary values (``row[key]``)
-
-    ``key in row`` will search through row keys.
-
-    Row can be used to create a row object by using named arguments.
-    It is not allowed to omit a named argument to represent that the value is
-    None or missing. This should be explicitly set to None in this case.
-
-    .. versionchanged:: 3.0.0
-        Rows created from named arguments no longer have
-        field names sorted alphabetically and will be ordered in the position as
-        entered.
-
-    Examples
-    --------
-    >>> from pyspark.sql import Row
-    >>> row = Row(name="Alice", age=11)
-    >>> row
-    Row(name='Alice', age=11)
-    >>> row['name'], row['age']
-    ('Alice', 11)
-    >>> row.name, row.age
-    ('Alice', 11)
-    >>> 'name' in row
-    True
-    >>> 'wrong_key' in row
-    False
-
-    Row also can be used to create another Row like class, then it
-    could be used to create Row objects, such as
-
-    >>> Person = Row("name", "age")
-    >>> Person
-    <Row('name', 'age')>
-    >>> 'name' in Person
-    True
-    >>> 'wrong_key' in Person
-    False
-    >>> Person("Alice", 11)
-    Row(name='Alice', age=11)
-
-    This form can also be used to create rows as tuple values, i.e. with unnamed
-    fields.
-
-    >>> row1 = Row("Alice", 11)
-    >>> row2 = Row(name="Alice", age=11)
-    >>> row1 == row2
-    True
-    """
 
     @overload
     def __new__(cls, *args: str) -> "Row":
@@ -3063,42 +2195,13 @@ class Row(tuple):
                 messageParameters={"arg_list": "args and kwargs"},
             )
         if kwargs:
-            # create row objects
             row = tuple.__new__(cls, list(kwargs.values()))
             row.__fields__ = list(kwargs.keys())
             return row
         else:
-            # create row class or objects
             return tuple.__new__(cls, args)
 
     def asDict(self, recursive: bool = False) -> Dict[str, Any]:
-        """
-        Return as a dict
-
-        Parameters
-        ----------
-        recursive : bool, optional
-            turns the nested Rows to dict (default: False).
-
-        Notes
-        -----
-        If a row contains duplicate field names, e.g., the rows of a join
-        between two :class:`DataFrame` that both have the fields of same names,
-        one of the duplicate fields will be selected by ``asDict``. ``__getitem__``
-        will also return one of the duplicate fields, however returned value might
-        be different to ``asDict``.
-
-        Examples
-        --------
-        >>> from pyspark.sql import Row
-        >>> Row(name="Alice", age=11).asDict() == {'name': 'Alice', 'age': 11}
-        True
-        >>> row = Row(key=1, value=Row(name='a', age=2))
-        >>> row.asDict() == {'key': 1, 'value': Row(name='a', age=2)}
-        True
-        >>> row.asDict(True) == {'key': 1, 'value': {'name': 'a', 'age': 2}}
-        True
-        """
         if not hasattr(self, "__fields__"):
             raise PySparkTypeError(
                 errorClass="CANNOT_CONVERT_TYPE",
@@ -3130,9 +2233,7 @@ class Row(tuple):
         else:
             return super(Row, self).__contains__(item)
 
-    # let object acts like class
     def __call__(self, *args: Any) -> "Row":
-        """create new Row object"""
         if len(args) > len(self):
             raise PySparkValueError(
                 errorClass="TOO_MANY_VALUES",
@@ -3148,8 +2249,6 @@ class Row(tuple):
         if isinstance(item, (int, slice)):
             return super(Row, self).__getitem__(item)
         try:
-            # it will be slow when it has many fields,
-            # but this will not be used in normal cases
             idx = self.__fields__.index(item)
             return super(Row, self).__getitem__(idx)
         except IndexError:
@@ -3163,8 +2262,6 @@ class Row(tuple):
                 errorClass="ATTRIBUTE_NOT_SUPPORTED", messageParameters={"attr_name": item}
             )
         try:
-            # it will be slow when it has many fields,
-            # but this will not be used in normal cases
             idx = self.__fields__.index(item)
             return self[idx]
         except IndexError:
@@ -3187,14 +2284,12 @@ class Row(tuple):
     def __reduce__(
         self,
     ) -> Union[str, Tuple[Any, ...]]:
-        """Returns a tuple so Python knows how to pickle Row."""
         if hasattr(self, "__fields__"):
             return (_create_row, (self.__fields__, tuple(self)))
         else:
             return tuple.__reduce__(self)
 
     def __repr__(self) -> str:
-        """Printable representation of Row used in Python REPL."""
         if hasattr(self, "__fields__"):
             return "Row(%s)" % ", ".join(
                 "%s=%r" % (k, v) for k, v in zip(self.__fields__, tuple(self))
@@ -3285,12 +2380,9 @@ class NumpyArrayConverter:
     def _from_numpy_type_to_java_type(
         self, nt: "np.dtype", gateway: "JavaGateway"
     ) -> Optional["JavaClass"]:
-        """Convert NumPy type to Py4J Java type."""
         import numpy as np
 
         if nt in [np.dtype("int8"), np.dtype("int16")]:
-            # Mapping int8 to gateway.jvm.byte causes
-            #   TypeError: 'bytes' object does not support item assignment
             return gateway.jvm.short
         elif nt == np.dtype("int32"):
             return gateway.jvm.int
@@ -3338,14 +2430,11 @@ class NumpyArrayConverter:
 if not is_remote_only():
     from py4j.protocol import register_input_converter
 
-    # datetime is a subclass of date, we should register DatetimeConverter first
     register_input_converter(DatetimeNTZConverter())
     register_input_converter(DatetimeConverter())
     register_input_converter(DateConverter())
     register_input_converter(DayTimeIntervalTypeConverter())
     register_input_converter(NumpyScalarConverter())
-    # NumPy array satisfies py4j.java_collections.ListConverter,
-    # so prepend NumpyArrayConverter
     register_input_converter(NumpyArrayConverter(), prepend=True)
 
 
