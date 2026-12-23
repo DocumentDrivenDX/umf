@@ -13,9 +13,6 @@ import software.amazon.smithy.model.traits.PatternTrait;
 import software.amazon.smithy.model.validation.AbstractValidator;
 import software.amazon.smithy.model.validation.ValidationEvent;
 
-/**
- * Emits a validation event if a pattern trait is not anchored.
- */
 public final class PatternTraitValidator extends AbstractValidator {
 
     @Override

@@ -45,13 +45,8 @@ import software.amazon.smithy.utils.Pair;
 import software.amazon.smithy.utils.SmithyBuilder;
 import software.amazon.smithy.utils.StringUtils;
 
-/**
- * The default implementations use to convert Nodes into Objects through a {@link NodeMapper}.
- */
 final class DefaultNodeDeserializers {
 
-    // These are the kinds of types that can come back.
-    // This was informed by various other mappers, including jackson-jr:
     // https://github.com/FasterXML/jackson-jr/blob/ac845b88702a1f1b1b5a75a4791b08577f74e94d/jr-objects/src/main/java/com/fasterxml/jackson/jr/type/TypeResolver.java#L79
     static Class<?> classFromType(Type type) {
         if (type instanceof Class) {
@@ -61,7 +56,6 @@ final class DefaultNodeDeserializers {
         } else if (type instanceof WildcardType) {
             return classFromType(((WildcardType) type).getUpperBounds()[0]);
         } else if (type instanceof TypeVariable<?>) {
-            // TODO: implement this to enable improved builder detection
             throw new IllegalArgumentException("TypeVariable targets are not implemented: " + type);
         } else if (type instanceof GenericArrayType) {
             throw new IllegalArgumentException("GenericArrayType targets are not implemented: " + type);
@@ -70,7 +64,6 @@ final class DefaultNodeDeserializers {
         }
     }
 
-    // Deserialize an exact type if it matches (i.e., the setter expects a Node value).
     private static final ObjectCreatorFactory EXACT_CREATOR_FACTORY = (nodeType, targetType, nodeMapper) -> {
         Class<?> targetClass = classFromType(targetType);
         if (targetClass != null
@@ -82,7 +75,6 @@ final class DefaultNodeDeserializers {
         }
     };
 
-    // Creates booleans from BooleanNodes.
     private static final ObjectCreatorFactory BOOLEAN_CREATOR_FACTORY = (nodeType, targetType, nodeMapper) -> {
         if (nodeType == NodeType.BOOLEAN) {
             Class<?> targetClass = classFromType(targetType);
@@ -93,7 +85,6 @@ final class DefaultNodeDeserializers {
         return null;
     };
 
-    // Null nodes always return null values.
     private static final ObjectCreatorFactory NULL_CREATOR = (nodeType, targetType, nodeMapper) -> {
         if (nodeType == NodeType.NULL) {
             return (node, target, pointer, mapper) -> null;
@@ -101,7 +92,6 @@ final class DefaultNodeDeserializers {
         return null;
     };
 
-    // String nodes can create java.land.String or a Smithy ShapeId.
     private static final ObjectCreatorFactory STRING_CREATOR = (nodeType, targetType, nodeMapper) -> {
         if (nodeType == NodeType.STRING) {
             Class<?> targetClass = classFromType(targetType);
@@ -135,7 +125,6 @@ final class DefaultNodeDeserializers {
         NUMBER_MAPPERS.put(BigDecimal.class, n -> BigDecimal.valueOf(n.doubleValue()));
     }
 
-    // Creates numbers from NumberNodes.
     private static final ObjectCreatorFactory NUMBER_CREATOR = (nodeType, targetType, nodeMapper) -> {
         if (nodeType == NodeType.NUMBER) {
             Class<?> targetClass = classFromType(targetType);
@@ -153,7 +142,6 @@ final class DefaultNodeDeserializers {
         T get() throws ReflectiveOperationException;
     }
 
-    // Deserialize an ArrayNode into a Collection.
     private static final ObjectCreatorFactory COLLECTION_CREATOR = new ObjectCreatorFactory() {
         @Override
         public NodeMapper.ObjectCreator getCreator(NodeType nodeType, Type target, NodeMapper nodeMapper) {
@@ -176,11 +164,8 @@ final class DefaultNodeDeserializers {
                     throw NodeDeserializationException.fromReflectiveContext(targetType, pointer, node, e, message);
                 }
 
-                // Extract out the expected generic type of the collection.
                 Type memberType = Object.class;
 
-                // If given a Class, then attempt to find the generic superclass (e.g., extending ArrayList with a
-                // concrete generic type).
                 if (targetType instanceof Class) {
                     targetType = umf.RuntimeCompat.genericSuperclass((Class<?>) target);
                 }
@@ -204,7 +189,6 @@ final class DefaultNodeDeserializers {
         private ReflectiveSupplier<Collection<Object>> createSupplier(Type targetType) {
             Class<?> targetClass = classFromType(targetType);
             if (targetClass != null) {
-                // Create an ArrayList for most cases of lists or iterables.
                 if (targetClass == List.class
                         || targetClass == Collection.class
                         || targetClass == Object.class
@@ -214,7 +198,6 @@ final class DefaultNodeDeserializers {
                 } else if (targetClass == Set.class
                         || targetClass == HashSet.class
                         || targetClass == LinkedHashSet.class) {
-                    // Special casing for Set or HashSet.
                     return LinkedHashSet::new;
                 } else if (Collection.class.isAssignableFrom(targetClass)) {
                     return createSupplierFromReflection(targetClass);
@@ -227,14 +210,11 @@ final class DefaultNodeDeserializers {
         @SuppressWarnings("unchecked")
         private ReflectiveSupplier<Collection<Object>> createSupplierFromReflection(Class<?> into) {
             try {
-                // Create the collection type by assuming it has a public, zero-arg constructor.
                 Class<Collection<Object>> collectionTarget = (Class<Collection<Object>>) into;
                 Constructor<Collection<Object>> classCtor = collectionTarget.getDeclaredConstructor();
                 classCtor.setAccessible(true);
                 return classCtor::newInstance;
             } catch (NoSuchMethodException e) {
-                // We *could* pass here and try to let the next deserializer take a crack, but that would
-                // probably never work in practice and results in a less descriptive error message.
                 throw new NodeDeserializationException(
                         "Unable to find a zero-arg constructor for Collection " + into.getName(),
                         SourceLocation.NONE,
@@ -244,11 +224,9 @@ final class DefaultNodeDeserializers {
     };
 
     private static String getCauseMessage(Throwable e) {
-        // Don't pull back more than one layer since that context might be useful.
         return e.getCause() != null ? e.getCause().getMessage() : e.getMessage();
     }
 
-    // Deserialize an ObjectNode into a Map.
     private static final ObjectCreatorFactory MAP_CREATOR = new ObjectCreatorFactory() {
         @Override
         public NodeMapper.ObjectCreator getCreator(NodeType nodeType, Type target, NodeMapper nodeMapper) {
@@ -272,7 +250,6 @@ final class DefaultNodeDeserializers {
                     throw NodeDeserializationException.fromReflectiveContext(targetType, pointer, node, e, message);
                 }
 
-                // Extract out the expected generic types of the collection.
                 Type keyType = Object.class;
                 Type valueType = Object.class;
                 if (targetType instanceof ParameterizedType) {
@@ -320,13 +297,10 @@ final class DefaultNodeDeserializers {
         @SuppressWarnings("unchecked")
         private ReflectiveSupplier<Map<Object, Object>> createSupplierFromReflection(Class<?> into) {
             try {
-                // Try to create the map from an empty constructor.
                 Class<Map<Object, Object>> collectionTarget = (Class<Map<Object, Object>>) into;
                 Constructor<Map<Object, Object>> mapCtor = collectionTarget.getDeclaredConstructor();
                 return mapCtor::newInstance;
             } catch (NoSuchMethodException e) {
-                // We *could* pass here and try to let the next deserializer take a crack, but that would
-                // probably never work in practice and results in a less descriptive error message.
                 throw new NodeDeserializationException(
                         "Unable to find a zero-arg constructor for Map " + into.getName(),
                         SourceLocation.NONE,
@@ -335,7 +309,6 @@ final class DefaultNodeDeserializers {
         }
     };
 
-    // Creates an object from any type of Node using the #fromNode factory method.
     private static final ObjectCreatorFactory FROM_NODE_CREATOR = (nodeType, target, nodeMapper) -> {
         Class<?> targetClass = classFromType(target);
 
@@ -362,7 +335,6 @@ final class DefaultNodeDeserializers {
     };
 
     static final class BeanMapper {
-        // Cache of Pair<types, member-name> to a setter Method.
         private static final ConcurrentMap<Pair<Class<?>, String>, Method> SETTER_CACHE = new ConcurrentHashMap<>();
 
         static void apply(
@@ -387,7 +359,6 @@ final class DefaultNodeDeserializers {
             }
         }
 
-        // Return value is null or a setter method to invoke.
         private static Method findSetter(Type type, String memberName) {
             Class<?> targetType = classFromType(type);
 
@@ -408,15 +379,12 @@ final class DefaultNodeDeserializers {
             });
         }
 
-        // Strips special characters by removing special characters and converting the character
-        // after each special character to camel case (e.g., blah.blerg becomes "blahBlerg").
         private static String sanitizePropertyName(String value) {
             StringBuilder result = new StringBuilder(value.length());
             boolean nextUpper = false;
             for (int i = 0; i < value.length(); i++) {
                 char c = value.charAt(i);
                 if (!Character.isJavaIdentifierPart(c)) {
-                    // Shy away from fixing things like "foo..bar". At least for now.
                     if (nextUpper) {
                         return null;
                     }
@@ -441,18 +409,14 @@ final class DefaultNodeDeserializers {
                 return false;
             }
 
-            // Must either return the target class itself (like a builder) or void.
-            // Ideally we should attempt to resolve any generics and make an assertion of the concrete type.
             if (!(method.getReturnType() == void.class || method.getReturnType().isAssignableFrom(type))) {
                 return false;
             }
 
-            // x(x)
             if (method.getName().equals(propertyName)) {
                 return true;
             }
 
-            // setX(x)
             if (method.getName().equals("set" + StringUtils.capitalize(propertyName))) {
                 return true;
             }
@@ -461,7 +425,6 @@ final class DefaultNodeDeserializers {
         }
     }
 
-    // Creates an object from any type of Node using the #builder factory method.
     @SuppressWarnings("unchecked")
     private static final ObjectCreatorFactory FROM_BUILDER_CREATOR = (nodeType, target, nodeMapper) -> {
         Class<?> targetClass = classFromType(target);
@@ -499,7 +462,6 @@ final class DefaultNodeDeserializers {
         }
     }
 
-    // Attempts to create a Bean style POJO using a zero-value constructor.
     private static final ObjectCreatorFactory BEAN_CREATOR = (nodeType, target, nodeMapper) -> {
         Class<?> targetClass = classFromType(target);
         if (nodeType != NodeType.OBJECT || targetClass == null) {
@@ -507,7 +469,6 @@ final class DefaultNodeDeserializers {
         }
 
         try {
-            // TODO: we could potentially add support for this if it's not too complicated.
             if (targetClass.getEnclosingClass() != null && !Modifier.isStatic(targetClass.getModifiers())) {
                 throw new NodeDeserializationException(
                         "Cannot create non-static inner class: " + targetClass.getCanonicalName(),
@@ -532,14 +493,10 @@ final class DefaultNodeDeserializers {
                 }
             };
         } catch (NoSuchMethodException e) {
-            // Don't fail, and instead try the next deserializer.
             return null;
         }
     };
 
-    // Creates enums by checking each enum variant and detecting if the result of
-    // calling toString on the variant matches the given string.
-    // Mimic's Jackson's behavior when using READ_ENUMS_USING_TO_STRING
     // See https://github.com/FasterXML/jackson-databind/wiki/Deserialization-Features
     private static final ObjectCreatorFactory ENUM_CREATOR = (nodeType, target, nodeMapper) -> {
         Class<?> targetClass = classFromType(target);
@@ -556,7 +513,6 @@ final class DefaultNodeDeserializers {
                 }
             }
 
-            // Give an error message with suggestions.
             List<String> names = new ArrayList<>();
             for (Object constant : targetClass.getEnumConstants()) {
                 names.add(constant.toString());
@@ -574,8 +530,6 @@ final class DefaultNodeDeserializers {
         Object create(String input) throws Exception;
     }
 
-    // These types have special, built-in handling.
-    // This mirrors the simpler behaviors allowed in Jackson.
     // See https://github.com/FasterXML/jackson-databind/blob/ab583fb2319ee33ef6b548b720afec84265d40a7/src/main/java/com/fasterxml/jackson/databind/deser/std/FromStringDeserializer.java
     private static final Map<Type, FromStringClassFactory> FROM_STRING_CLASSES = MapUtils.of(
             URL.class,
@@ -605,7 +559,6 @@ final class DefaultNodeDeserializers {
         };
     };
 
-    // Creates a byte array from a base64-encoded string node.
     private static final ObjectCreatorFactory BYTES_CREATOR = (nodeType, target, nodeMapper) -> {
         if (nodeType != NodeType.STRING || target != byte[].class) {
             return null;
@@ -620,13 +573,6 @@ final class DefaultNodeDeserializers {
         };
     };
 
-    // The priority ordered list of default factories that NodeMapper uses.
-    // The priority is determined based on the specificity of each deserializer;
-    // the most specific ones should appear at the start of the list, and the
-    // most generic ones should appear at the end.
-    //
-    // If we ever open up the API, then we should consider making the priority
-    // more explicit by adding it to the ObjectCreatorFactory interface.
     private static final List<ObjectCreatorFactory> DEFAULT_FACTORIES = ListUtils.of(
             EXACT_CREATOR_FACTORY,
             NULL_CREATOR,
@@ -652,7 +598,6 @@ final class DefaultNodeDeserializers {
         return null;
     };
 
-    // Creates an ObjectCreatorFactory that caches the result of finding ObjectCreators.
     private static ObjectCreatorFactory cachedCreator(ObjectCreatorFactory delegate) {
         IdentityClassCache<String, NodeMapper.ObjectCreator> cache = new IdentityClassCache<>();
         return (nodeType, target, nodeMapper) -> {
@@ -661,7 +606,6 @@ final class DefaultNodeDeserializers {
         };
     }
 
-    // This is the default creator used to deserialize types.
     static final ObjectCreatorFactory DEFAULT_CACHED_CREATOR = cachedCreator(DEFAULT_CHAIN);
 
     private DefaultNodeDeserializers() {}

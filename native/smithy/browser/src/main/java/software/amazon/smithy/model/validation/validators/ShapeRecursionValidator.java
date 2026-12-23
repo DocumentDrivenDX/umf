@@ -25,17 +25,6 @@ import software.amazon.smithy.model.validation.AbstractValidator;
 import software.amazon.smithy.model.validation.ValidationEvent;
 import software.amazon.smithy.utils.FunctionalUtils;
 
-/**
- * Ensures that list, set, and map shapes are not directly recursive,
- * meaning that if they do have a recursive reference to themselves,
- * one or more references that form the recursive path travels through
- * a structure or union shape. And ensures that structure members are
- * not infinitely mutually recursive using the required trait.
- *
- * <p>This check removes an entire class of problems from things like
- * code generators where a list of itself or a list of maps of itself
- * is impossible to define.
- */
 public final class ShapeRecursionValidator extends AbstractValidator {
 
     @Override
@@ -100,7 +89,6 @@ public final class ShapeRecursionValidator extends AbstractValidator {
         StringJoiner joiner = new StringJoiner(" > ");
         List<Shape> shapes = path.getShapes();
         for (int i = 0; i < shapes.size(); i++) {
-            // Skip the first shape (the subject) to shorten the error message.
             if (i > 0) {
                 joiner.add(shapes.get(i).getId().toString());
             }
@@ -111,7 +99,6 @@ public final class ShapeRecursionValidator extends AbstractValidator {
     private void validateUnions(Model model, List<ValidationEvent> events) {
         UnionTerminatesVisitor visitor = new UnionTerminatesVisitor(model);
         for (UnionShape union : model.getUnionShapes()) {
-            // Don't evaluate empty unions since that's a different error.
             if (!union.members().isEmpty() && !union.accept(visitor)) {
                 events.add(error(union, "It is impossible to create instances of this recursive union"));
             }
@@ -143,14 +130,12 @@ public final class ShapeRecursionValidator extends AbstractValidator {
                 return true;
             }
 
-            // If the structure has any non-required members, then it terminates.
             for (MemberShape member : shape.members()) {
                 if (!member.isRequired()) {
                     return true;
                 }
             }
 
-            // Now check if any of the required members terminate.
             for (MemberShape member : shape.members()) {
                 if (member.isRequired()) {
                     if (memberShape(member)) {

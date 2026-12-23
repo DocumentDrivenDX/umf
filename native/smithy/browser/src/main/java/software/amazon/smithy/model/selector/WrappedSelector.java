@@ -18,12 +18,8 @@ import java.util.stream.Stream;
 import software.amazon.smithy.model.Model;
 import software.amazon.smithy.model.shapes.Shape;
 
-/**
- * Provides a toString method that prints the expression.
- */
 final class WrappedSelector implements Selector {
 
-    /** Uses parallel streams when the model size exceeds this number. */
     private static final int PARALLEL_THRESHOLD = 10000;
 
     private final String expression;
@@ -70,7 +66,6 @@ final class WrappedSelector implements Selector {
         if (isParallel(startingShapes)) {
             return shapes(model, startingContext).collect(Collectors.toSet());
         } else {
-            // This is more optimized than using shapes() for smaller models that aren't parallelized.
             Set<Shape> result = new HashSet<>();
             pushShapes(model, startingShapes, (ctx, s) -> {
                 result.add(s);
@@ -101,9 +96,6 @@ final class WrappedSelector implements Selector {
 
     @Override
     public void consumeMatches(Model model, StartingContext context, Consumer<ShapeMatch> shapeMatchConsumer) {
-        // This is more optimized than using matches() and collecting to a Set
-        // because it avoids creating streams and buffering the result of
-        // pushing each shape into internal selectors.
         Collection<? extends Shape> startingShapes = getStartingShapes(model, context);
         pushShapes(model, startingShapes, (ctx, s) -> {
             shapeMatchConsumer.accept(new ShapeMatch(s, ctx.getVars()));
@@ -139,7 +131,6 @@ final class WrappedSelector implements Selector {
         return isParallel(startingShapes) ? startingShapes.stream() : startingShapes.stream();
     }
 
-    // Eagerly compute roots over all model shapes before evaluating shapes one at a time.
     private List<Set<Shape>> computeRoots(Model model) {
         List<Set<Shape>> rootResults = new ArrayList<>(roots.size());
         for (InternalSelector selector : roots) {
@@ -149,7 +140,6 @@ final class WrappedSelector implements Selector {
         return rootResults;
     }
 
-    // Eagerly compute a root subexpression.
     private Set<Shape> evalRoot(
             Model model,
             InternalSelector selector,
@@ -177,10 +167,6 @@ final class WrappedSelector implements Selector {
         Objects.requireNonNull(startingShapes);
         Context context = new Context(model, null, computeRoots(model), variableIndices);
 
-        // When the selector's output is independent of the input shape (e.g., it begins with a
-        // ":root(...)" rooted subexpression), every starting shape produces the identical result.
-        // Pushing a single shape avoids re-deriving the same result once per starting shape, which
-        // is O(n^2) work for selectors like ":root(*)".
         if (delegate.isInputShapeIndependent() && !startingShapes.isEmpty()) {
             delegate.push(context, startingShapes.iterator().next(), acceptor);
             return;

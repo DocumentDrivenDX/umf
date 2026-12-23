@@ -33,16 +33,6 @@ import software.amazon.smithy.model.traits.StreamingTrait;
 import software.amazon.smithy.model.validation.AbstractValidator;
 import software.amazon.smithy.model.validation.ValidationEvent;
 
-/**
- * Validates the streaming trait.
- *
- * <p>Ensures that the targeted shapes are only referenced by top level input/output structures.
- *
- * <p>If the targeted shape is a union, ensures that all members are structures.
- *
- * <p>If used in the scope of any service that supports {@link software.amazon.smithy.model.traits.HttpPayloadTrait},
- * ensures that any blobs targeted also have @httpPayload applied.
- */
 public final class StreamingTraitValidator extends AbstractValidator {
     @Override
     public List<ValidationEvent> validate(Model model) {
@@ -111,7 +101,6 @@ public final class StreamingTraitValidator extends AbstractValidator {
 
     private void validateStreamingTargets(Model model, List<ValidationEvent> events) {
         NeighborProvider provider = NeighborProviderIndex.of(model).getReverseProvider();
-        // Find members that target streaming shapes and validate things that target their containers.
         for (Shape shape : model.getShapesWithTrait(StreamingTrait.class)) {
             for (Relationship rel : provider.getNeighbors(shape)) {
                 if (rel.getRelationshipType() == RelationshipType.MEMBER_TARGET) {
@@ -162,8 +151,6 @@ public final class StreamingTraitValidator extends AbstractValidator {
 
     private void validateAllEventStreamMembersTargetStructures(Model model, List<ValidationEvent> events) {
         for (UnionShape union : model.getUnionShapesWithTrait(StreamingTrait.class)) {
-            // Find members that don't reference a structure and combine
-            // these member names into a comma separated list.
             StringJoiner joiner = new StringJoiner(", ");
             for (MemberShape member : union.members()) {
                 Shape target = model.expectShape(member.getTarget());

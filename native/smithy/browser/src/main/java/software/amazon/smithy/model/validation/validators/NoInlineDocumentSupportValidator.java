@@ -23,10 +23,6 @@ import software.amazon.smithy.model.traits.Trait;
 import software.amazon.smithy.model.validation.AbstractValidator;
 import software.amazon.smithy.model.validation.ValidationEvent;
 
-/**
- * Detects when a protocol indicates that it does not support inline documents,
- * yet the protocol trait is attached to a service that uses inline documents.
- */
 public final class NoInlineDocumentSupportValidator extends AbstractValidator {
     @Override
     public List<ValidationEvent> validate(Model model) {
@@ -45,11 +41,8 @@ public final class NoInlineDocumentSupportValidator extends AbstractValidator {
         List<ValidationEvent> events = new ArrayList<>();
 
         for (ServiceShape service : services) {
-            // Find all service shapes that use a protocol that does not
-            // support documents.
             for (ShapeId protocol : noInlineDocumentSupport) {
                 if (service.findTrait(protocol).isPresent()) {
-                    // Find if the service uses a document.
                     Set<Shape> shapes = walker.walkShapes(service);
                     Set<Shape> foundDocuments = new TreeSet<>();
                     for (DocumentShape documentShape : documents) {
@@ -57,7 +50,6 @@ public final class NoInlineDocumentSupportValidator extends AbstractValidator {
                             foundDocuments.add(documentShape);
                         }
                     }
-                    // Only emit if a document was found in the closure.
                     if (!foundDocuments.isEmpty()) {
                         events.add(createEvent(service, service.findTrait(protocol).get(), foundDocuments));
                     }
