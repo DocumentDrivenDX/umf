@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..unified.signed_identity import (
+from .identity_profile import (
     MAX_LIFETIME_SECONDS,
     MAX_VALUE_BYTES,
     MEMBERS,

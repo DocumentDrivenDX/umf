@@ -433,10 +433,13 @@ jobs:
         run: python tests/lifecycle/prepared-native.py --dsn "host=127.0.0.1 port=5432 user=postgres dbname=postgres" --report "$RUNNER_TEMP/prepared-native.json"
       - name: Rounding column shape migrates on PostgreSQL 18
         run: python tests/lifecycle/column-shape-native.py --dsn "host=127.0.0.1 port=5432 user=postgres dbname=postgres"
+      - name: Every pure wheel ships the modules it imports
+        run: |
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/migration-wheels" ./python/umf_migration_runtime
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/pure-wheels" ./python/umf_access ./python/umf_codegen
+          python scripts/check_release_imports.py "$RUNNER_TEMP"/migration-wheels/*.whl "$RUNNER_TEMP"/pure-wheels/*.whl
       - name: Verify the prepared migration runtime installs without UMF authoring
         run: |
-          python -m pip wheel --no-deps \
-            --wheel-dir "$RUNNER_TEMP/migration-wheels" ./python/umf_migration_runtime
           python -m venv "$RUNNER_TEMP/migration-python"
           migration_python="$RUNNER_TEMP/migration-python/bin/python"
           "$migration_python" -m pip install --only-binary=:all: \
@@ -449,6 +452,12 @@ jobs:
           assert callable(apply_prepared_table_migration) and callable(inspect_prepared_table_history)
           assert all(find_spec(name) is None for name in ("umf", "umf_access", "umf_codegen", "umf_weft", "weft"))
           PYTHON
+      - name: The runtime wheel alone installs prepared tables on PostgreSQL 18, per-person and shared
+        run: |
+          python tests/lifecycle/prepared-runtime-native.py prepare "$RUNNER_TEMP/runtime-prepared"
+          cd "$RUNNER_TEMP" && "$RUNNER_TEMP/migration-python/bin/python" -I \
+            "$GITHUB_WORKSPACE/tests/lifecycle/prepared-runtime-native.py" apply "$RUNNER_TEMP/runtime-prepared" \
+            --dsn "host=127.0.0.1 port=5432 user=postgres dbname=postgres"
       # The README quickstart, exactly as the release workflow runs it against the built wheels.
       - name: README quickstart
         run: cd "$RUNNER_TEMP" && python "$GITHUB_WORKSPACE/scripts/smoke_quickstart.py"
