@@ -44,6 +44,11 @@ the SQL from Weft, the transaction driver in `umf_access`, and a fixture runner
 that ships in the wheel so a host can check its own adapter against the same
 corpus.
 
+There is one implementation, the Rust core, with language bindings: the Python
+wheel, and TypeScript over WebAssembly for browsers and other TypeScript
+consumers. The fixtures run against every binding, to show that each binding is
+faithful, and their expected results come from the contract text (section 2.8).
+
 ## 1. The problem, with evidence
 
 Read at `umf-v0.10.24` (`8d71759f`) and `main` (`460c8dbfe`); the wheels were
@@ -63,6 +68,17 @@ checked at 0.10.24 with Weft 0.4.59.
 | The corpus README names seven scenarios; the directory has ten (`composite-row-identities`, `step-cursor-composite`, `step-cursor-integers` are unlisted). No fixture uses `lookup`, and no fixture can name a principal, so receipt scope is untested | `fixtures/actions-tx/README.md`; `spec/extensions/actions/fixture-tx-v2.schema.json` |
 | CONTRACT-911 to CONTRACT-917 are `status: draft`, body "proposed". So is every other contract in the repository (103 of 103) | frontmatter |
 | The roadmap leaves native execution conformance to consumers | `ROADMAP.md:30` |
+| The TypeScript action surface is already a thin layer over Rust: plan, rule, selectors, manifest, authoring, registry, bulk and saga each come from a `*-rust-default.ts` module. Node uses the native addon and the browser uses WebAssembly. No `tx/2` function is bound, and no TypeScript code reads `fixtures/actions-tx` | `src/extensions/actions/`; `src/index-node-v4.ts:210`; `src/index-browser-v4.ts:67-74`, `:160` |
+| One TypeScript component reimplements action execution instead of binding it: the tx/1 reference consumer, host-only qualification tooling on PostgreSQL. It is about 1,700 lines in 40 files and implements no `tx/2` | `scripts/actions-reference/`, `tests/actions-reference/` |
+
+### Which corpora run on which binding today
+
+| Corpus | Rust | Python wheel | TypeScript |
+| --- | --- | --- | --- |
+| `fixtures/actions/cases.json`, `browser.json` | Through the TypeScript bindings | No | `tests/actions/corpus.test.ts` (Node addon), `scripts/actions-browser.ts` (browser build, WebAssembly) |
+| `fixtures/actions/approve.json` and the other declaration fixtures | Through both bindings | `python/tests/test_action_rule_native.py` | Rule tests through the bindings; execution through the reimplementing tx/1 reference consumer |
+| `fixtures/actions-binding/vectors.json` | `crates/umf-codegen/tests/single_set.rs` | `python/tests/test_action_fixture_vectors.py` | No |
+| `fixtures/actions-tx/*.json` (911 to 917) | The `#[cfg(test)]` simulator only | Schema checks only | No |
 
 ### What the downstream host does instead
 
@@ -122,10 +138,11 @@ message") and receives rows.
 Two stores answer those operations:
 
 - **In-memory store** (`machine::memory`). The current simulator's state,
-  promoted to library code. It is the reference adapter and the oracle for the
-  corpus. It compiles for every target, including WebAssembly, so browser
-  authoring can preview a `tx/2` action with the same semantics
-  (CONTRACT-905 territory; not in scope here).
+  promoted to library code. It is the reference adapter. It compiles for every
+  target, so through the WebAssembly binding a browser can preview a `tx/2`
+  action while authoring with the same code (browser-local execution itself is
+  CONTRACT-905's scope and is not part of this design). Fixture expectations
+  come from the contract text, not from this store's output.
 - **SQL store**. Each abstract operation maps to a statement Weft lowered at
   catalog build. The machine names the statement by effect and phase; the
   driver supplies its parameters and rows.
@@ -135,10 +152,12 @@ already yields `("query", sql, params)`, `("rollback",)` and `("commit", ...)`
 to a loop that owns the connection (`native_actions.py:652-680`). The new
 executor reuses the loop; only the producer of operations changes.
 
-### 2.2 Validators and IR exported to Python
+### 2.2 Validators and IR exported to Python and TypeScript
 
-Through `umf-core-wire` and `bindings/core/python`, as TD-910-03 does for
-workflows, export on `umf.CodegenEngine`:
+Through `umf-core-wire`, as TD-910-03 does for workflows, and from there
+through `bindings/core/python` (on `umf.CodegenEngine`) and
+`bindings/core/wasm` and `bindings/core/node` (as a `*-rust-default.ts` module
+in the TypeScript SDK, like the other action functions), export:
 
 | Function | Purpose |
 | --- | --- |
@@ -149,9 +168,10 @@ workflows, export on `umf.CodegenEngine`:
 | `derive_emit_ids(scope, key, issued_at, recipe_index)` | Section 2.5 |
 | `Tx2Run` | The machine: `start(...)`, `feed(rows)`, yielding operations and finally an outcome, a receipt row and outbox rows |
 
-Python does not reimplement any of these. The machine's JSON wire shape is
-versioned (`umf.actions.tx2-run/1`) so the WebAssembly and Node bindings can
-expose the same object later.
+No binding reimplements any of these; each one marshals JSON and bytes. The
+machine's JSON wire shape is versioned (`umf.actions.tx2-run/1`) and is the
+same in every binding. TypeScript consumers get validation, admission, ids and
+the in-memory store. The PostgreSQL executor in 2.3 is Python only.
 
 ### 2.3 The PostgreSQL executor
 
@@ -258,10 +278,29 @@ Two paths, both keyed.
 The existing repository-only `umf_access.conformance` read and bulk harnesses
 stay where they are; this design does not move them.
 
+### 2.8 Conformance on every binding
+
+The fixtures and vectors are language-neutral data and stay in
+`fixtures/actions-tx/`. Each consumer runs them through its own binding:
+
+| Runner | Binding | Adapters |
+| --- | --- | --- |
+| `cargo test` | Rust directly | In-memory store |
+| `umf_access.conformance.actions_tx` (`pytest`) | Python wheel, installed, not the source tree | `ReferenceAdapter`, `PostgresAdapter` |
+| `tests/actions-tx/corpus.test.ts` (Bun) and the browser corpus runner | TypeScript over the Node addon and over WebAssembly, from the built package | In-memory store through the binding |
+
+Every runner compares results with the fixture's expectations, which are
+written from the contract text. A binding that differs from Rust on the same
+case has a binding bug. A case on which the contract text is silent or
+ambiguous is a contract bug: the text is amended and the case is added as a
+fixture before any code changes.
+
 ## 3. Alternatives rejected
 
 | Alternative | Why not |
 | --- | --- |
+| Generate fixture expectations from the Rust reference's output | The expectations would then encode Rust's behavior, including its bugs (for example, the emit ids in section 1). They are written from the contract text |
+| A hand-written TypeScript `tx/2` implementation beside the Rust core | Not the owner's direction: TypeScript runs the Rust core through WebAssembly. A second implementation would need its own spec reading and its own upkeep (question 8) |
 | Keep the host's Python as the executor and specify UMF around it | It is one host's code, outside UMF's release and CI, with a global key, a global lock, no 914 to 917 and divergent ids. Every other host would write its own |
 | A pure Python port of the simulator inside `umf_access` | Two implementations of one semantics (Rust reference, Python executor) that must agree forever, and the browser would need a third. The repository's direction is Rust semantics with thin bindings (ADR-006, TD-910-03) |
 | Let Weft emit one SQL statement or a PL/pgSQL function per action | Rejection attribution, `on_unmet: "report"`, stepping and merge checks need per-effect control and results. A single statement cannot report them; a stored function moves semantics into SQL text that the in-memory reference cannot share |
@@ -274,8 +313,9 @@ stay where they are; this design does not move them.
 - **Additive for Python.** `tx/1`, `native-sql/0.1`, `PostgresActionExecutor`
   and their receipts are unchanged. New names: `PostgresTx2Executor`, its async
   twin, `lookup`, `keyed`, `umf_access.conformance.actions_tx`, the
-  `CodegenEngine` functions in 2.2. Shipped in a 0.10.x release on the shared
-  version line; the CHANGELOG entry lands with each stage's code.
+  `CodegenEngine` functions in 2.2. The TypeScript SDK gains the same functions
+  and the in-memory store as new exports. Both ship in a 0.10.x release on the
+  shared version line, and each stage's code adds its own CHANGELOG entry.
 - **Contracts.** CONTRACT-913 gains the derivation (2.5). CONTRACT-911 gains
   the receipt scope digest and names `native-sql/0.2`. CONTRACT-073 gains a
   0.2 section with the receipt obligations. The fixture schema gains an
@@ -323,6 +363,10 @@ the same run UMF's CI does.
 
 ## 6. Conformance fixtures that would prove it
 
+Every portable fixture and vector below runs on every binding (2.8): Rust, the
+Python wheel and TypeScript over WebAssembly. The native-only cases run on the
+Python PostgreSQL executor alone.
+
 Existing scenarios, all required: `submit-week`, `horizon-and-binding`,
 `sets-index-and-limits`, `emit-rollback`, `step-cursor-integers`,
 `composite-row-identities`, `step-cursor-composite`, `insert-and-merge`,
@@ -359,13 +403,15 @@ because a portable fixture cannot express them:
 
 ## 7. Staged plan
 
-Sizes are estimates from reading; they include tests and docs.
+Sizes are estimates from reading; they include tests and docs. From stage 2
+on, each gate also runs every portable fixture of that stage through the
+TypeScript runner on the built SDK.
 
 | Stage | Work | Size | Gate (CI, Linux) |
 | --- | --- | --- | --- |
 | 0 | Contract text: 913 derivation, 911 scope digest, 073 section 0.2 (proposed), fixture schema `principal`, README lists all scenarios. Vectors files. Rust vector test against the current functions, changed to the new derivation | 3 to 4 days | `cargo test --locked`; `python -m pytest python/tests` validates new fixtures and vectors against the schema |
 | 1 | Sans-IO machine and in-memory store out of `#[cfg(test)]`; the existing test becomes a thin caller | 2 weeks | All ten existing scenarios and the six new ones pass on the in-memory store under `cargo test --locked` |
-| 2 | Wire and PyO3 exports (2.2); `umf_access.conformance.actions_tx` with `ReferenceAdapter`; fixtures packaged in the `umf-core` wheel | 1 week | From an installed wheel (not the source tree), `ReferenceAdapter` passes the corpus in `pytest`; the wheel import check finds the new modules |
+| 2 | Wire exports (2.2) through PyO3, the Node addon and WebAssembly; `umf_access.conformance.actions_tx` with `ReferenceAdapter`; fixtures packaged in the `umf-core` wheel; the TypeScript corpus runner | 1.5 to 2 weeks | From an installed wheel (not the source tree), `ReferenceAdapter` passes the corpus in `pytest`; from the built SDK tarball, the TypeScript runner passes the same corpus on Bun and in the browser corpus job; the wheel import check and the tarball export check find the new names |
 | 3 | Weft `native-sql/0.2` lowering for `set`, `delete`, `assert`, `emit` with `where`, composite cursors and all predicates; `PostgresTx2Executor`; receipt, horizon and outbox install step; `prune`; `lookup` | 3 to 4 weeks, about half in Weft | `PostgresAdapter` passes `submit-week`, `horizon-and-binding`, `sets-index-and-limits`, `emit-rollback`, `step-cursor-integers`, `step-cursor-composite`, `composite-row-identities`, `receipt-scope`, `lookup`, `emit-recipe-order`, `keyless`, `capability-mismatch`, and all five native cases. Then 911 to 913 are promoted |
 | 4 | Lowering and machine paths for `insert` (914), `select` and `read` (915), `patch` (916), merge rules (917) | 2 to 3 weeks | `insert-and-merge`, `read-and-exists`, `json-patch`, `multi-record-insert` on PostgreSQL. Then 914 to 917 are promoted |
 | 5 | `executor.keyed` for host Python operations; outbox read and claim API for host delivery | 1 week | Native harness: a two-command `create_team` under `keyed` commits once and replays; a failure in the second command leaves no row and no receipt (host failure is not a business rejection unless the host maps it) |
@@ -413,3 +459,15 @@ weeks.
    Recommendation: `transaction_timestamp()`, one value per transaction, so
    admission and the receipt's time agree; the fixture runner injects the clock
    through the adapter, never through the executor's public API.
+8. **Assumption: TypeScript gets `tx/2` only through the WebAssembly binding,
+   with no hand-written TypeScript implementation kept in parallel.** This
+   design is written on that reading. If the owner wants a parallel TypeScript
+   implementation, it would be a separate stage of about 3 to 4 weeks, checked
+   against the same corpus as in 2.8.
+9. **The TypeScript tx/1 reference consumer (`scripts/actions-reference/`,
+   about 1,700 lines), which reimplements execution instead of binding it:
+   retire it or keep it?** Recommendation: do not extend it to `tx/2`. Keep it
+   as tx/1 qualification tooling until `umf_access` passes the same tx/1
+   receipt and lookup cases on PostgreSQL, then retire it with its tests in one
+   change. Its tests' receipt and lookup-horizon cases become portable fixtures
+   first, so no coverage is lost.
