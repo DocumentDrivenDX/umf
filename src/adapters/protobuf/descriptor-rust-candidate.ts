@@ -2,21 +2,15 @@
 import { UmfError } from '../../model/errors';
 import type { DescriptorNode } from './descriptor-types';
 
-/** Build the opt-in Rust-backed descriptor reader without changing the default adapter. */
 export function createReadDescriptorSetRustCandidate(
   engine: { readDescriptorSet(binary: Uint8Array): unknown },
   isNativeUmfCoreError: (error: unknown) => boolean,
 ): (binary: Uint8Array) => DescriptorNode {
   return function readDescriptorSetRustCandidate(binary: Uint8Array): DescriptorNode {
-    // Match the TypeScript predecessor's size-check precedence. In particular,
-    // the property read is before the parser catch and the LIMIT message is stable.
     if (binary.length > 4_000_000) {
       throw new UmfError('LIMIT', 'Descriptor input exceeds limit');
     }
     try {
-      // The bounded host profile includes Uint8Array-family views and empty
-      // DataView. Other view forms are rejected by snapshotViewBytes rather
-      // than being reinterpreted by the Rust binding.
       if (!ArrayBuffer.isView(binary)) {
         throw new TypeError('Expected ArrayBuffer for the first argument.');
       }
@@ -28,9 +22,6 @@ export function createReadDescriptorSetRustCandidate(
         const native = error as {code: string; message: string; path?: string};
         throw new UmfError(native.code, native.message, native.path ?? '');
       }
-      // The standalone Rust binding exposes its own UmfError constructor.
-      // Rebrand its structured diagnostic at this package boundary so callers
-      // using the public UMF root retain `instanceof` identity.
       if (error && typeof error === 'object' && typeof (error as {code?: unknown}).code === 'string') {
         const diagnostic = error as {code: string; message?: unknown; path?: unknown};
         throw new UmfError(diagnostic.code, String(diagnostic.message ?? error), typeof diagnostic.path === 'string' ? diagnostic.path : '');
