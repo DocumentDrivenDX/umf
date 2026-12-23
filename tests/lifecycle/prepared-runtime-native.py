@@ -4,7 +4,8 @@
 `prepare` runs where UMF authoring is installed and writes one prepared initial migration per
 profile: per-person and `umf.signed-identity/0.1`. `apply` runs in an environment holding only
 the `umf-migration-runtime` wheel and psycopg, applies each migration as its owner role,
-replays it, and inspects the committed head. Every check the runtime makes on the installed
+replays it, and inspects the committed head; on the shared profile it also writes, changes
+and refuses to write while logged, the signing key. Every check the runtime makes on the installed
 catalog runs, so a module missing from the wheel fails here.
 """
 from __future__ import annotations
@@ -50,7 +51,13 @@ def apply(directory: Path, dsn: str) -> None:
 
     import psycopg
     from psycopg import sql
-    from umf_migration_runtime import apply_prepared_table_migration, inspect_prepared_table_history
+    from umf_migration_runtime import (
+        CatalogError,
+        apply_prepared_table_migration,
+        inspect_prepared_table_history,
+        remove_identity_key,
+        write_identity_key,
+    )
 
     assert all(find_spec(name) is None for name in ("umf", "umf_access", "umf_codegen")), "authoring is installed"
     for path in sorted(directory.glob("*.json")):
@@ -87,6 +94,27 @@ def apply(directory: Path, dsn: str) -> None:
                 assert replay["status"] == "already-applied", (path.stem, replay)
                 history = run(inspect_prepared_table_history, expected_head=first["headDigest"])
                 assert history["headDigest"] == first["headDigest"], (path.stem, history)
+                if logins:
+                    keys = sql.SQL("SELECT key_id FROM {}.umf_identity_keys ORDER BY 1").format(
+                        sql.Identifier(cfg["schema"]))
+                    with admin.transaction():
+                        admin.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(cfg["ownerRole"])))
+                        write_identity_key(admin, cfg["schema"], "k1", bytes(range(32)))
+                        write_identity_key(admin, cfg["schema"], "k2", bytes(range(32, 64)))
+                        remove_identity_key(admin, cfg["schema"], "k1")
+                        assert admin.execute(keys).fetchall() == [("k2",)], path.stem
+                    admin.execute("SET log_parameter_max_length = -1")
+                    admin.execute("SET log_min_duration_statement = 0")
+                    try:
+                        with admin.transaction():
+                            admin.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(cfg["ownerRole"])))
+                            write_identity_key(admin, cfg["schema"], "k3", bytes(range(64, 96)))
+                    except CatalogError as error:
+                        assert str(error) == "identity-key-logged", error
+                    else:
+                        raise AssertionError("a key was written while statement logging could record it")
+                    admin.execute("RESET log_min_duration_statement")
+                    admin.execute("RESET log_parameter_max_length")
                 print(f"{path.stem}: installed, replayed and inspected with the runtime wheel alone")
             finally:
                 admin.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(sql.Identifier(cfg["schema"])))
