@@ -13,198 +13,90 @@ ddx:
       kind: references
     - id: CONTRACT-092
       kind: references
-    - id: CONTRACT-911
-      kind: references
 ---
 
 # CONTRACT-093: App vocabulary conformance corpus
 
-**Profile:** `umf.app.conformance/1`. **Status:** proposed. No fixture, schema or
-runner exists yet; this contract says what they will be.
+**Status:** proposed. No fixture or schema exists yet.
 
-The corpus is how an implementation of [CONTRACT-091](CONTRACT-091-app-expression-language.md)
-and [CONTRACT-092](CONTRACT-092-app-runtime-semantics.md) shows it conforms. UMF has
-one implementation, the Rust core, and one thin interface per language: Python (a
-package with native Rust binaries), TypeScript (a package with WebAssembly binaries,
-for Bun, Node and browsers), and Go (cgo over a C ABI to the native core), which is
-decided but not built yet. The
-same files run against the core and through every interface, to show that each
-interface is faithful to the core and the core to the contracts. Each language's
-adapter uses only that language's interface: no adapter calls another language. While
-the studio's JavaScript exists, the files also run against it as a reference. No implementation's output is the expected result. Expected
-results come from the contracts. Where the contracts do not settle a case, the case
-waits on a contract change.
+The corpus is data: inputs to the functions of
+[CONTRACT-092](CONTRACT-092-app-lowering-and-interpretation.md) and
+[CONTRACT-091](CONTRACT-091-app-expression-language.md), with their expected results.
+It uses the shared fixture format and is run by the one shared fixture runner that
+[ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md) defines, through every language interface. This contract adds
+only what is specific to `umf.app`. Expected results come from the contracts, never
+from an implementation's output.
 
 ## Layout
 
-| Path | Holds |
-| --- | --- |
-| `spec/extensions/app/conformance.schema.json` | The schema every file below validates against |
-| `fixtures/app/expr/<operator>.json` | Expression cases, one file per operator or topic |
-| `fixtures/app/runtime/<topic>.json` | Scenarios: a document, rows, an identity, a clock, and steps |
-| `fixtures/app/validation/<topic>.json` | Documents and the diagnostics the validator must give |
-| `fixtures/app/apps/<app>.umf.json` | Whole app documents used by scenarios |
-| `fixtures/app/README.md` | The adapter rules below, and a table of files |
-
-## Expression case
-
-```json
-{
-  "id": "round-negative-half",
-  "contract": "CONTRACT-091#arithmetic",
-  "expression": {"round": [-2.5]},
-  "scope": {"row": {}},
-  "clock": "2026-11-12T10:00:00Z",
-  "expect": {"value": -2}
-}
-```
-
-- `expression` is the tree, not the rule string. A case MAY instead give `rule`, the
-  full `{language, version, expression}` shape, to test parsing.
-- `scope` holds roots as JSON. A `rows` member, `{"<record>": [rows]}`, plus a
-  `relationships` member, give the data scope for `rows` and `related`; without them
-  the data scope is absent and those operators raise `EXPR_SCOPE`.
-- `expect` is exactly one of `{"value": v}`, `{"error": "EXPR_…"}` or
-  `{"invalid": [{"path": "…", "code": "EXPR_INVALID"}]}` for validation.
-- Values that JSON cannot carry use tokens: `{"$nan": true}` for NaN, `{"$missing":
-  true}` for a missing value. A literal object in JSON that is not a token is not
-  allowed in expected values.
-- `open` names an open item (`"O-14"`) when the case depends on it. Such a case also
-  carries `reference`, the value the studio's JavaScript gives today, and is not
-  scored until the owner decides the item. It then gets `expect` and loses `open`.
-
-## Runtime scenario
-
-```json
-{
-  "id": "step-update-where-bound",
-  "contract": "CONTRACT-092#action-steps",
-  "document": {"$ref": "../apps/steps-small.umf.json"},
-  "rows": {"entry": [{"id": "e1", "hours": 2}]},
-  "keys": "counter",
-  "clock": "2026-11-25T15:00:00Z",
-  "steps": [
-    {"as": {"id": "m1", "roles": ["member"], "key": "p1"},
-     "run": {"action": "approve-all", "params": {}},
-     "expect": {"outcome": {"ok": false, "code": "TOO_MANY_ROWS"},
-                "rows": {"entry": [{"id": "e1", "hours": 2}]}}},
-    {"as": {"id": "m1", "roles": ["member"], "key": "p1"},
-     "snapshot": true,
-     "expect": {"visible": {"entry": ["e1"]},
-                "derived": {"entry": {"e1": {"week": "2026-11-23"}}}}}
-  ]
-}
-```
-
-- A step is one of `run` (one action), `runEach` (several runs, all or nothing),
-  `snapshot` (the visible rows and derived values for that identity), `check` (run one
-  of the document's checks), `dataStep` (run one data step), or `setup` (write rows
-  directly, outside any action).
-- `expect.outcome` compares `ok`, `code`, `field`, `created`, `changed` and
-  `notifications`. Message text is never compared.
-- `expect.rows` is the full state of the named records after the step, in row order.
-- `keys: "counter"` makes the key source give `<record>-1`, `<record>-2`, and so on,
-  per record, in minting order. A scenario MAY name the keys it expects instead.
-- The clock is fixed per scenario and MAY change in a `setup` step.
-
-## Validation case
-
-A validation case gives a document (inline or by `$ref`) and the exact list of
-`{code, path, severity}` the semantic validator must give, in any order. Messages are
-not compared.
-
-## Adapter rules
-
-An adapter turns a file into calls on one implementation and compares the results.
-
-1. It validates the file against the schema, and fails on an unknown member.
-2. It supplies the clock, the key source and the identity from the file, and nothing
-   from the host: no host clock, time zone, locale, randomness or environment.
-3. It compares values exactly: numbers by IEEE equality with NaN equal to NaN, text by
-   code point, lists in order, rows by member set.
-4. For a store, it uses the implementation's in-memory store. A native adapter (Python
-   on PostgreSQL) runs the same scenarios on the database through the lowering of
-   CONTRACT-092 and must give the same outcomes and rows. A scenario MAY set
-   `"native": false` when it exercises something that is always interpreted.
-5. It reports per case: passed, failed (with both values), or skipped with the open
-   item's id. Nothing else may skip a case.
-
-## Implementations that run it
-
-| Runs on | How | Gate |
+| Path | Holds | Function under test |
 | --- | --- | --- |
-| The Rust core | `cargo test` reading the files | CI |
-| The Python interface | A `python/tests` adapter over the installed `umf-core` wheel | CI, Linux |
-| The TypeScript interface, in Bun and Node | A TypeScript adapter in `tests/app/` loading the package's WebAssembly entry, not the Node native addon | CI |
-| The TypeScript interface, in a browser | The same cases in Chromium, as the existing browser scripts do | CI |
-| The Go interface, once it exists | A Go adapter reading the same files through the Go interface only, over cgo | CI on Linux x86_64 when the interface ships; other targets nightly |
-| Python on PostgreSQL | The native adapter of rule 4 | Nightly, with the slow suites |
-| The studio's JavaScript | An adapter in the studio's repository, reporting `reference` values | The studio's CI; informative only, until it is retired |
+| `fixtures/app/expr/<topic>.json` | A rule, a scope, optional rows and clock; a value or an error code | `app.evaluate` |
+| `fixtures/app/validate/<topic>.json` | A document; the exact diagnostics `{code, path, severity}`, in any order | `app.validate` |
+| `fixtures/app/lower/<topic>.json` | A document; the expected row rules, constraints, `tx/2` actions, read sets and `APP_NOT_LOWERED` entries | `app.lower` |
+| `fixtures/app/bind/<topic>.json` | A document, an action, an identity, parameters, fresh keys, a clock; the expected invocation inputs or refusal | `app.bind` |
+| `fixtures/app/interpret/<topic>.json` | A `tx/2` outcome or a classified native failure; the expected app outcome | `app.interpret` |
+| `fixtures/app/derive/<topic>.json` | A document, an identity, a read-set response, a clock; the expected rows with derived values | `app.derive` |
+| `fixtures/app/apps/<app>.umf.json` | Whole app documents, whose checks become scenarios through `app.checks` on the shared in-memory reference store | `app.checks`, `app.samples` |
 
-The interfaces add no semantics: they convert values and errors. So an interface that
-passes fewer cases than the core has a conversion bug. The value tokens (`$nan`,
-`$missing`) exist so that conversion can be tested. The file format is plain JSON and
-the adapter rules name no language feature, so a Go adapter needs nothing new.
+Every case names the contract section it tests. A case that depends on a change in
+CONTRACT-091 (C-1 to C-14) or CONTRACT-092 (D-1 to D-11) names it and carries
+`reference`, the studio's JavaScript answer today. The case is scored by its expected
+value once the owner accepts the change list, and before that it is reported, not
+scored.
 
-**Differential runs.** Beyond the fixed cases, a generator produces random expression
-trees within the CONTRACT-091 limits and random scopes, and runs them through every
-interface and, while it exists, the studio's JavaScript. A difference between
-interfaces is an interface bug. A difference between UMF and the studio's JavaScript is triaged as a
-bug in one of them, or as a case the contracts do not settle, which becomes a new open
-item and a new fixture. A difference is never settled by taking either side's answer
-as right.
+## The first cases
 
-## Fixtures UMF already shares across languages
-
-For comparison, of the action corpora today:
-
-| Corpus | Run by Rust | Run through Python | Run by TypeScript |
-| --- | --- | --- | --- |
-| `fixtures/actions/approve.json` | Yes, `umf-codegen` unit tests | Yes, `test_action_rule_native.py` | Yes, by the TypeScript reference executor in `scripts/actions-reference` |
-| `fixtures/actions/create-link.json` | Yes, `umf-codegen` unit tests | No | Yes, the same reference executor |
-| `fixtures/actions/cases.json` | No | No | Yes, `tests/actions/case-corpus.ts` and its browser run |
-| `fixtures/actions-tx` | Yes, by a simulator inside a unit test | Schema validation only | No |
-| `fixtures/actions-binding` | Yes | Yes | No |
-| `fixtures/saga/portable.json` | No | No | Yes, `tests/saga/portable-oracle.test.ts` |
-| `docs/helix/03-test/fixtures/saga/supported-action.json` | Yes, `umf-cli` tests | Yes, `test_saga_runtime.py` | Not found |
-
-The app corpus starts with every row filled.
-
-## What the corpus starts with
-
-The first cases come from what the studio tests and ships today, not from new examples.
+The first cases come from what the studio already tests and ships:
 
 | Source in the studio | Becomes |
 | --- | --- |
-| The written-values test (`number`, `duration-hours`, `parse-date`, `split`, `trim`): 14 assertions | `fixtures/app/expr/written-values.json` |
-| The try-expression tests (unknown operator, arity, `$now`, `related` with derived values) | `expr/validation.json`, `runtime/try-expression.json` |
-| The engine test (deploy, read with access and derived values, actions with preconditions) | `runtime/read-and-act.json` |
-| The steps and board tests (17 tests) | `runtime/steps-*.json` |
-| The data-steps test (fill a new field once; a refusing step publishes nothing) | `runtime/data-steps.json` |
-| The check-messages test (which part of an assertion failed) | `runtime/checks.json`; messages are not compared, only the step that fails |
-| The work-queue and week-grid tests, for the steps they run | `runtime/queue.json`, `runtime/week-grid.json` |
-| The example timesheets app: 85 derived values, 25 access rules, 27 actions, 7 checks with 54 steps | `apps/timesheets.umf.json`, with the sample people's names replaced by role labels; one scenario per check, each step expected as the studio gives it today |
-| Each open item O-1 to O-17 and R-1 to R-18 | At least one case with `open` and `reference` |
+| The written-values test: 14 assertions on `number`, `duration-hours`, `parse-date`, `split` and `trim` | `expr/written-values.json` |
+| The try-expression tests: unknown operator, arity, `related` with derived values | `expr/validation.json`, `derive/related.json` |
+| The engine test: read with access and derived values; actions with preconditions | `lower/access.json`, `lower/actions.json`, `interpret/outcomes.json` |
+| The example timesheets app: 85 derived values, 25 access rules, 27 recipe actions, 7 checks with 54 steps | `apps/timesheets.umf.json`, with the sample people's names replaced by role labels and rewritten for `umf.app.expr/2` by the studio's migration; its 7 checks are scenarios |
 
-Named cases the first files hold, as examples of the coverage:
+Some of the named cases they hold:
 
 | File | Cases |
 | --- | --- |
-| `expr/equality.json` | `eq-number-text` (`"1.0" == 1` is true), `eq-exponent-text` (`"1e3" == 1000` is false), `eq-null-null`, `eq-lists-never` (O-5), `ne-nan` |
-| `expr/compare.json` | `lt-null-five` (true, O-7), `gt-text-digits` (`"10" > "9"` false, O-7), `lt-dates-text` |
-| `expr/arithmetic.json` | `plus-float` (`0.1 + 0.2`), `plus-text-nan` (`{"$nan": true}`), `div-zero-null`, `round-negative-half`, `round-epsilon` (`round(1.005, 2)` is 1.01) |
-| `expr/lists.json` | `distinct-bracket-text` (O-12, reference: throws), `min-mixed` (5), `count-null-list` (0), `all-empty-true`, `sum-field-path` |
-| `expr/dates.json` | `add-days-null` (O-14, reference `NaN-NaN-NaN`), `start-of-week-sunday`, `short-date-other-year` (`9 Nov 2025` under a 2026 clock), `parse-date-impossible` (`2/30/2026` is null), `parse-date-words` (O-15) |
-| `expr/scope.json` | `var-default-missing`, `var-default-null` (O-2), `var-dollar-now` (O-6), `var-object-member` (O-6, `row.constructor`), `outer-one-level` |
-| `runtime/derived.json` | `derived-same-row-order`, `derived-chain-depth-3`, `derived-chain-depth-4` (R-8), `derived-error-null`, `derived-reads-hidden-rows` (R-9) |
-| `runtime/access.json` | `no-rules-visible-anonymous`, `role-only`, `when-error-hidden`, `union-of-rules`, `entity-param-hidden-not-found` |
-| `runtime/steps.json` | `create-from-each`, `update-where-visible-only`, `step-sees-prior-step`, `created-row-hidden` (R-12), `bound-256-refuses`, `refusal-undoes-all`, `optional-input-skipped` (R-13), `where-error-drops-row` (R-7) |
-| `runtime/notify.json` | `notify-per-row`, `recipients-dedup-trim`, `recipients-over-256`, `value-too-long`, `no-messages-on-refusal` |
-| `runtime/order.json` | `rows-key-order` (R-3), `first-after-insert` |
+| `expr/compare.json` | `eq-decimal-scale` (`1.0 == 1`), `eq-text-number-type` (`EXPR_TYPE`, C-3), `lt-null` (null, C-3), `gt-text-code-point` |
+| `expr/logic.json` | `and-false-null` (false), `and-true-null` (null), `if-null-condition-else` |
+| `expr/arithmetic.json` | `plus-exact` (`0.1 + 0.2` is `0.3`, C-1), `round-negative-half` (`-3`, C-7), `div-zero-null` |
+| `expr/dates.json` | `add-days-invalid` (`EXPR_TYPE`, C-13), `short-date-other-year`, `parse-date-impossible`, `parse-date-words` (null, C-12), `now-without-clock` (`EXPR_SCOPE`, C-11) |
+| `expr/scope.json` | `var-unknown-root` (`EXPR_INVALID`, C-2), `var-default-null`, `outer-one-level` |
+| `lower/access.json` | `no-rules-allow-person`, `role-only`, `owner-from-user-key`, `existential-to-via`, `derived-inlined`, `when-with-coalesce-not-lowered` |
+| `lower/actions.json` | `create-to-insert`, `set-entity-expect-one`, `link-to-set-fk`, `precondition-to-assert`, `unique-precondition-to-constraint`, `optional-omitted` (D-8), `steps-not-lowered` (D-11) |
+| `bind/params.json` | `forbidden-role`, `required-empty`, `integer-not-whole`, `timestamp-rfc3339` (D-7), `create-key-from-host` |
+| `interpret/outcomes.json` | `assert-code`, `entity-not-visible-not-found`, `unique-refusal-code`, `native-failure-name` (D-6) |
+| `derive/order.json` | `dependency-order`, `chain-depth-4` (D-4), `cycle-refused`, `hidden-rows-not-summed` (D-2), `error-null`, `rows-key-order` (C-14) |
+
+## Runs
+
+| Run | Gate |
+| --- | --- |
+| The shared runner over every file, through the Python interface and the TypeScript interface (WebAssembly in Bun and in Chromium) | CI, on every pull request |
+| The same through the Go interface, once it exists | CI, once the interface exists |
+| The studio's JavaScript over the expression, derive and app files, reporting `reference` values and the change report | The studio's CI, informative, until the JavaScript is deleted |
+
+A difference between the studio's JavaScript and an expected value is either one of
+the listed changes or a gap in the contracts. A gap becomes a new case and a contract
+amendment. It is never settled by taking the JavaScript's answer.
+
+## The native gate
+
+The lowering is exact only if the database agrees. Before the owner accepts this
+design, the host runs the example app's seven checks on its own database, in its own
+harness, through the lowered row rules and `tx/2` actions, as two different signed
+people:
+
+1. on PostgreSQL 18;
+2. on Lakebase.
+
+Every outcome, and the visible rows after every step, must equal the in-memory
+scenario. Neither run has been done.
 
 ## Versioning
 
-The corpus is versioned with the contracts. A case's `contract` names the section it
-tests. Changing an expected value is a contract change, reviewed as one, with a
-`CHANGELOG.md` entry. Adding a case is not. Cases are never deleted; a withdrawn case is
-marked `withdrawn` with the reason.
+Changing an expected value is a contract change, with a `CHANGELOG.md` entry. Adding a
+case is not. A withdrawn case is marked `withdrawn` with its reason, not deleted.
