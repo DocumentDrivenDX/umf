@@ -17,8 +17,8 @@ use umf_core::{
     PythonCompiledSchema, PythonConsumerValue, PythonSchemaPathSegment, PythonSchemaResources,
 };
 
-// Keep the source-reviewed converter byte-identical. The inline directory
-// wrapper permits its disjoint cfg(test) child to test private path helpers.
+// Inline directory wrapper keeps the converter byte-identical and lets its
+// cfg(test) child test private path helpers.
 #[path = "."]
 mod python_value {
     include!("python_value.rs");
@@ -309,10 +309,6 @@ fn access_target_pin_matches(
     Ok(pin.matches(&identity))
 }
 
-// Opt-in seam for callers that need Python's live attribute-observation order.
-// Keep these reads explicit: TargetPin.matches builds both field tuples before
-// comparing, observes identity.platform and pin.platform for len(), then
-// observes identity.platform again before _matches_platform reads pin.platform.
 #[pyfunction]
 fn access_target_pin_matches_host(
     pin_value: &Bound<'_, PyAny>,
@@ -716,9 +712,8 @@ fn access_values_validate_string(py: Python<'_>, value: &Bound<'_, PyAny>) -> Py
         return Err(PyErr::fetch(py));
     }
     let mut index = 0;
-    // The exact string is immutable and `index` stays within the length just
-    // returned by CPython, so ReadChar has no expected failure case here. Keep
-    // the sentinel/PyErr check in case the C API nevertheless reports one.
+// SAFETY: `string` is immutable and `index < length`, so ReadChar has no expected
+// failure; the sentinel/PyErr check still honors the C API contract.
     let codepoints = std::iter::from_fn(|| {
         if index >= length {
             return None;
@@ -1128,7 +1123,6 @@ impl TypeSpecSession {
         {
             return Err(PyValueError::new_err("control must be callable"));
         }
-        // Callback reentry must return an envelope rather than borrow-panic or block.
         let Ok(mut session) = self.inner.try_lock() else {
             return Ok(umf_core_wire::typespec_binding::busy_session_envelope());
         };
@@ -1160,7 +1154,6 @@ impl TypeSpecSession {
     }
 }
 
-/// Per-instance transport; all pending state and admission live in Rust.
 /// Per-instance Rust-owned Action Plan continuation state.
 #[pyclass]
 struct ActionPlanSession {
@@ -1256,7 +1249,6 @@ impl SmithySession {
         {
             return Err(PyValueError::new_err("control must be callable"));
         }
-        // Callback reentry must return an envelope rather than borrow-panic or block.
         let Ok(mut session) = self.inner.try_lock() else {
             return Ok(umf_core_wire::smithy_binding::busy_session_envelope());
         };
@@ -1989,10 +1981,6 @@ fn avro_fields_derive(
         }
         let id_text =
             python_value::pytext_from_python(&pair.get_item(0)?, &mut context).map_err(py_error)?;
-        // `to_utf16` charges the complete UTF-16 length before allocating its
-        // unit vector. The preceding Python-text admission is also charged
-        // before its host-string conversion, so oversized IDs cannot bypass
-        // the invocation meter, budget, cancellation, or deadline checks.
         dependency_ids.push(id_text.to_utf16(&mut context).map_err(py_error)?);
         dependency_trees.push(admit_tree(&pair.get_item(1)?, &mut context)?);
     }
@@ -2042,8 +2030,6 @@ fn avro_fields_derive(
     Ok(output.unbind().into())
 }
 
-// R6 outcome-values shard. Python owns preimage construction and call ordering;
-// these bindings accept bytes only and never retain secret material.
 #[pyfunction]
 fn outcome_values_profile_version() -> &'static str {
     umf_core::outcome_values::PROFILE_VERSION
@@ -2366,8 +2352,6 @@ fn protobuf_write_descriptor_set(py: Python<'_>, node: &Bound<'_, PyAny>) -> PyR
     let mut count = 0usize;
     let admitted =
         python_value::from_python(py, node, &mut context, 0, &mut count).map_err(py_error)?;
-    // Projection uses the ordinary UMF value admission profile (safe exact
-    // numbers, finite floats, structural limits, and charged string copies).
     let value = admitted
         .project_schema_to_core(&mut context)
         .map_err(py_error)?;
@@ -2961,7 +2945,6 @@ fn execute_codegen_wire(
     if deadline_ms.is_some() && now.is_none() {
         return Err(PyValueError::new_err("now is required with deadline_ms"));
     }
-    // No artifact can install a semantic callback through this transport.
     struct NoCallbacks;
     impl Capabilities for NoCallbacks {
         fn validate_extension(
@@ -3507,7 +3490,6 @@ struct PythonCaptureGraphObserver<'py> {
 }
 
 /// Private shared accounting handle for one capture bridge operation.
-/// Python DTO encoding and Rust graph observation charge the same counter.
 #[pyclass]
 struct CaptureResourceSession {
     charged_work: u64,
@@ -4120,10 +4102,6 @@ fn access_capture_exact_empty_terminal_profile_version() -> &'static str {
     CAPTURE_EXACT_EMPTY_TERMINAL_PROFILE
 }
 
-// `Node` has two instance fields and `RecordRef` has eight. The profile scans
-// exact instance dictionaries to reject arbitrary Python keys before any
-// string-key lookup. Keep that scan bounded; larger dictionaries fall back
-// before graph accessors are observed.
 const CAPTURE_ADMISSION_MAX_DICT_KEYS: usize = 8;
 const CAPTURE_ADMISSION_MAX_KEY_CHARS: usize = 32;
 const CAPTURE_ADMISSION_MAX_OP_CHARS: usize = 16;
@@ -4135,11 +4113,8 @@ fn capture_exact_empty_terminal_response(py: Python<'_>, outcome: &str) -> PyRes
     Ok(result.into())
 }
 
-/// Validate exact built-in terminals with empty steps without a graph DTO.
-/// Admission reads exact-instance
-/// dictionaries through `object.__getattribute__`, rejecting arbitrary dict
-/// keys before lookup so custom `__hash__`/`__eq__` hooks cannot run. Only an
-/// admitted exact graph reaches the predecessor-ordered attribute reads.
+/// Validate exact built-in terminals with empty steps without a graph DTO;
+/// arbitrary dict keys are rejected before any string-key lookup.
 #[pyfunction]
 fn access_validate_capture_exact_empty_terminal_with_session(
     py: Python<'_>,
@@ -4158,9 +4133,6 @@ fn access_validate_capture_exact_empty_terminal_with_session(
     let record_ref_type = record_ref_type.bind(py);
     let outside = || capture_exact_empty_terminal_response(py, "outside-profile");
 
-    // The raw gate is deliberately side-effect free with respect to graph
-    // accessors. All dictionary keys are checked as exact strings before any
-    // string-key lookup is performed.
     let builtins = py.import_bound("builtins")?;
     let builtin_type = builtins.getattr("type")?;
     let builtin_getset_descriptor_type =
@@ -4316,8 +4288,6 @@ fn access_validate_capture_exact_empty_terminal_with_session(
         return outside();
     }
 
-    // `_validate_node`'s observable header pass. The admitted exact classes and
-    // tuple make these reads non-dispatching, but retain their order and count.
     charge!();
     if !matches!(
         node.getattr("op")?.extract::<String>()?.as_str(),
@@ -4343,22 +4313,17 @@ fn access_validate_capture_exact_empty_terminal_with_session(
     let steps_args = node.getattr("args")?;
     let steps = steps_args.get_item(1)?;
 
-    // Empty selection/group/join passes still create and exhaust their
-    // iterators in the Python predecessor; account for those work steps.
     for _ in 0..4 {
         charge!();
         if !steps.is_exact_instance_of::<PyTuple>() || steps.len()? != 0 {
             return outside();
         }
     }
-    // Root owner tuple construction reads module, element, alias in that order.
     for name in ["module", "element", "alias"] {
         charge!();
         let _ = record.getattr(name)?;
     }
 
-    // Full `visit(node)` tail: type-dispatch, op rules, args read, then visit
-    // the RecordRef and empty steps children in tuple order.
     for _ in 0..4 {
         charge!();
     }
@@ -4394,10 +4359,8 @@ fn access_capture_selected_key_observation_profile_version() -> &'static str {
     CAPTURE_SELECTED_KEY_OBSERVATION_PROFILE
 }
 
-/// Observe only the selected-key preflight stage after the caller has completed
-/// terminal/header and join-owner checks. The caller must not invoke this before
-/// that predecessor-ordered pass. It uses the original Python handles and one
-/// shared capture session; it deliberately does not construct a graph DTO.
+/// Observe only the selected-key preflight stage after the caller's terminal/header
+/// and join-owner checks; no graph DTO is constructed.
 #[pyfunction]
 fn access_observe_capture_selected_key_preflight(
     py: Python<'_>,
@@ -4422,9 +4385,6 @@ fn access_observe_capture_selected_key_preflight(
     let record = record.bind(py);
     let node_type = node_type.bind(py);
     let record_ref_type = record_ref_type.bind(py);
-    // Side-effect-free exact-shape admission precedes the observable getter
-    // schedule. An unsupported op must fall back without having consumed a
-    // stateful `key.op` read that Python would then repeat.
     let builtins = py.import_bound("builtins")?;
     let builtin_type = builtins.getattr("type")?;
     if !node_type.get_type().is(&builtin_type)
@@ -4503,9 +4463,6 @@ fn access_observe_capture_selected_key_preflight(
     {
         return Ok("outside-profile");
     }
-    // `_validate_node` first evaluates key.op, then key.args and its identity
-    // tuple. Preserve those live reads and let PyO3 propagate the original
-    // exception object unchanged.
     charge!();
     let key_op = key.getattr("op")?;
     let key_param_token = PyString::new_bound(py, "key_param");
@@ -4551,8 +4508,6 @@ fn access_observe_capture_selected_key_preflight(
             return Ok("foreign-record");
         }
     }
-    // Match Python's short-circuit reads: key_id, source, then expected source
-    // fields and the repeated root module/element/key_id reads.
     charge!();
     let key_id = record.getattr("key_id")?;
     if !key_id.is_none() {
@@ -5570,8 +5525,6 @@ impl NativeEngine {
             );
         }
         let mut count = 0;
-        // CONTRACT-001: validateDocument admits host graphs through ancestor-cycle
-        // detection, refusing cycles with the coded CYCLE error before validation.
         let document = match python_value::from_python_detecting_cycles(py, document, &mut ctx, 0, &mut count) {
             Ok(document) => document,
             Err(error) => return Err(py_error_preserving_origin(py, error, &mut ctx)),
@@ -5754,7 +5707,6 @@ impl NativeEngine {
                 deadline_ms.expect("clock hook requires deadline"),
             );
         }
-        // Preflight before reflection or conversion of the first caller value.
         ctx.charge_work(1, Utf16::default()).map_err(py_error)?;
 
         let convert = |index: usize, ctx: &mut Context<'_>| -> PyResult<Value> {
@@ -5784,8 +5736,6 @@ impl NativeEngine {
                 umf_core::core_semantic_types::get_core_semantic_types(&document, &identity, &self.engine, &registry, &mut no_capabilities, &mut ctx)
             }
             "declareCoreSemanticTypes" => {
-                // The TypeScript predecessor admits and validates the types
-                // request before reading source or identity.
                 let types = convert(2, &mut ctx)?;
                 let admit = |index: usize, ctx: &mut Context<'_>| -> Result<Value, EngineError> {
                     let item = args.get_item(index).map_err(|_| EngineError::new("PYTHON_VALUE", Utf16::default(), "Could not access semantic operation argument"))?;
@@ -6870,8 +6820,6 @@ fn domain_pack_schema(py: Python<'_>, version: String) -> PyResult<PyObject> {
     let schema = umf_core::domain_pack_schema::domain_pack_schema(&version)
         .map_err(|error| PyValueError::new_err(error.code))?;
     let mut context = Context::ordinary();
-    // Apply the ordinary tree/text/depth admission profile before allocating
-    // the fresh host object graph.
     let schema = umf_core::copy_json(&schema, &mut context).map_err(py_error)?;
     domain_pack_value_to_python(py, &schema, &mut context)
 }
