@@ -97,9 +97,9 @@ migration"), and DB-001 left that conflict open.
      operation through that interface and calls the core comparison; there are no
      per-fixture tests and no comparison in a language layer.
    - *Database gates.* One test-only database harness lives in UMF's repository and
-     runs database cases against a given connection. The host's workers run it, with
-     a stated corpus version, on PostgreSQL 18 and on the managed PostgreSQL service,
-     and attach the log. Promotion and selectability are gated on those runs, not on
+     runs database cases against a given connection. The host's workers run the
+     gates with it, with a stated corpus version, on PostgreSQL 18 and on the managed
+     PostgreSQL service, and attach the log (owner decision of 2026-12-23). Promotion and selectability are gated on those runs, not on
      design approval.
    - *Native failures.* One classifier in the core turns what the host reports
      (SQLSTATE, constraint name, the compiled refusal table) into one of these
@@ -117,9 +117,12 @@ migration"), and DB-001 left that conflict open.
      When the violated constraint is declared with a refusal code, the refusal table
      supplies the code and message, for `CONFLICT` and `PRECONDITION_FAILED` alike.
      Every outcome that reports a native failure carries the classifier's output.
-   - *Reference store.* No fixture needs an in-memory store: fixtures carry their
-     expected rows. If one is needed later, there is one, data in and data out,
-     test-only.
+   - *Preview store.* Conformance fixtures carry their expected rows, so no
+     fixture needs a store. The studio previews an app with no server, in
+     WebAssembly (owner decision of 2026-12-23). For that, the `umf.app`
+     interpreter's package carries one in-memory store over sample rows, data in
+     and data out. SD-038 specifies and sizes it. It is never a host's store, and
+     no conformance result depends on it.
 5. **The `umf.app` interpreter is UMF, as its own pure Rust crate outside
    `umf-core`.** It follows rules 1 to 4. It computes and lowers: it reads the data
    the host gives it and returns values, lowered declarations and planned writes as
@@ -183,6 +186,4 @@ migration"), and DB-001 left that conflict open.
 | --- | --- | --- |
 | 1 | When and where does `umf_access` execution code move: into the host, or into one host-side table-engine repository (DB-001 option C)? | Option C, after the read-only screen ships |
 | 2 | Is the order of work above the slice order? | Yes |
-| 3 | Does the browser preview of an app need an in-memory store in WebAssembly? | No. Preview runs against the host's local PostgreSQL |
-| 4 | Does UMF's own CI also run the database harness on PostgreSQL 18, beside the host's runs? | Yes, so a UMF change cannot break a gate unseen |
-| 5 | Is a load-time target a gate for retiring the addon? | No. Record the measured time, then retire |
+| 3 | Is a load-time target a gate for retiring the addon? | No. Record the measured time, then retire |
