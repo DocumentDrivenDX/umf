@@ -1,0 +1,426 @@
+{
+  "profile": "umf.fixtures/1",
+  "corpus": "fixtures-selftest",
+  "version": "1",
+  "cases": [
+    {
+      "kind": "operation",
+      "id": "rows-equal",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "rows": [
+              {
+                "id": 1,
+                "n": 2
+              },
+              {
+                "id": 2,
+                "n": 3
+              }
+            ]
+          }
+        },
+        "observed": {
+          "rows": [
+            {
+              "id": 1,
+              "n": 2
+            },
+            {
+              "id": 2,
+              "n": 3
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": {
+          "pass": true,
+          "differences": []
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "rows-key-order-ignored",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "rows": [
+              {
+                "n": 2,
+                "id": 1
+              }
+            ]
+          }
+        },
+        "observed": {
+          "rows": [
+            {
+              "id": 1,
+              "n": 2
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": {
+          "pass": true,
+          "differences": []
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "rows-value-differs",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "rows": [
+              {
+                "id": 1,
+                "n": 2
+              },
+              {
+                "id": 2,
+                "n": 3
+              }
+            ]
+          }
+        },
+        "observed": {
+          "rows": [
+            {
+              "id": 1,
+              "n": 2
+            },
+            {
+              "id": 2,
+              "n": 4
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": {
+          "pass": false,
+          "differences": [
+            {
+              "path": "/rows/1/n",
+              "expected": 3,
+              "observed": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "rows-count-differs",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "rows": [
+              {
+                "id": 1,
+                "n": 2
+              },
+              {
+                "id": 2,
+                "n": 3
+              }
+            ]
+          }
+        },
+        "observed": {
+          "rows": [
+            {
+              "id": 1,
+              "n": 2
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": {
+          "pass": false,
+          "differences": [
+            {
+              "path": "/rows/1",
+              "expected": {
+                "id": 2,
+                "n": 3
+              },
+              "observed": "<absent>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "rows-order-matters",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "rows": [
+              {
+                "id": 1,
+                "n": 2
+              },
+              {
+                "id": 2,
+                "n": 3
+              }
+            ]
+          }
+        },
+        "observed": {
+          "rows": [
+            {
+              "id": 2,
+              "n": 3
+            },
+            {
+              "id": 1,
+              "n": 2
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": {
+          "pass": false,
+          "differences": [
+            {
+              "path": "/rows/0/id",
+              "expected": 1,
+              "observed": 2
+            },
+            {
+              "path": "/rows/0/n",
+              "expected": 2,
+              "observed": 3
+            },
+            {
+              "path": "/rows/1/id",
+              "expected": 2,
+              "observed": 1
+            },
+            {
+              "path": "/rows/1/n",
+              "expected": 3,
+              "observed": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "rows-unordered-passes",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "rows": [
+              {
+                "id": 1,
+                "n": 2
+              },
+              {
+                "id": 2,
+                "n": 3
+              }
+            ],
+            "unordered": true
+          }
+        },
+        "observed": {
+          "rows": [
+            {
+              "id": 2,
+              "n": 3
+            },
+            {
+              "id": 1,
+              "n": 2
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": {
+          "pass": true,
+          "differences": []
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "rows-expected-observed-failure",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "rows": [
+              {
+                "id": 1,
+                "n": 2
+              },
+              {
+                "id": 2,
+                "n": 3
+              }
+            ]
+          }
+        },
+        "observed": {
+          "failure": {
+            "sqlstate": "42501"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "pass": false,
+          "differences": [
+            {
+              "path": "/rows",
+              "expected": [
+                {
+                  "id": 1,
+                  "n": 2
+                },
+                {
+                  "id": 2,
+                  "n": 3
+                }
+              ],
+              "observed": {
+                "sqlstate": "42501"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "failure-subset-passes",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "failure": {
+              "sqlstate": "23505"
+            }
+          }
+        },
+        "observed": {
+          "failure": {
+            "sqlstate": "23505",
+            "constraint": "t_pkey",
+            "message": "duplicate key"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "pass": true,
+          "differences": []
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "failure-constraint-differs",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "failure": {
+              "sqlstate": "23505",
+              "constraint": "t_pkey"
+            }
+          }
+        },
+        "observed": {
+          "failure": {
+            "sqlstate": "23505",
+            "constraint": "t_key"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "pass": false,
+          "differences": [
+            {
+              "path": "/failure/constraint",
+              "expected": "t_pkey",
+              "observed": "t_key"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "failure-expected-observed-rows",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "failure": {
+              "sqlstate": "42501"
+            }
+          }
+        },
+        "observed": {
+          "rows": []
+        }
+      },
+      "expect": {
+        "result": {
+          "pass": false,
+          "differences": [
+            {
+              "path": "/failure",
+              "expected": {
+                "sqlstate": "42501"
+              },
+              "observed": []
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
