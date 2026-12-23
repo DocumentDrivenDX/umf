@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Compiler-capability protocol baseline; Python does not execute TeaVM."""
 import json
 import os
 import subprocess
