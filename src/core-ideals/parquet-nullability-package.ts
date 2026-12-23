@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {ExtensionPackage} from '../model/types';
 import manifest from '../../spec/extensions/parquet-nullability/package.json';
 export const PARQUET_NULLABILITY_EXTENSION='umf.parquet.nullability';

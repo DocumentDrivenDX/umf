@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Json,Diagnostic} from '../model/types';
 import type {TableSpecFieldClassification} from './tablespec-field';
 import type {PostgresqlFieldClassification} from './postgresql-field';

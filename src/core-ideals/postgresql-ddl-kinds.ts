@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Json,Diagnostic} from '../model/types';
 export {default as postgresqlDdlKindsSchema} from '../../spec/core/postgresql-ddl-kinds.schema.json';
 export interface PostgresqlDdlKindRequest {module:string;recordId:string;declaration:string;mode:'strict'|'report'}

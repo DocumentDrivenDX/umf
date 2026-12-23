@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError,type Document} from '../model/types';
 import type {CoreNullabilityDeclaration} from '../model/nullability';
 import type {NullabilitySqlServerProjection,NullabilitySqlServerRequest} from './nullability-sqlserver-projection';

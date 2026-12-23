@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {parquetCarriers} from './parquet-carriers';
 export type ParquetFacetCarrier=
  |{kind:'primitive';nativeType:keyof typeof parquetCarriers}

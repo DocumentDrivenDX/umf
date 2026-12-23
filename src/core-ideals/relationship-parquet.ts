@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Json,Diagnostic} from '../model/types';
 import schema from '../../spec/core/parquet-relationship-classification.schema.json';
 import type {PARQUET_RELATIONSHIPS_EXTENSION} from './relationship-parquet-package';

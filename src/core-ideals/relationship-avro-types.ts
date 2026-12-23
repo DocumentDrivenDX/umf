@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Json,Diagnostic} from '../model/types';
 import type {NativeJson} from '../model/native-json';
 export interface AvroRelationshipArchive {schema:string;dependencies:{id:string;schema:string}[]}

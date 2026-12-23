@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {CoreKindDeclaration} from '../model/field-kind';
 import type {ParquetRecordClassification,ParquetRecordRequest} from './parquet-record';
 export {default as parquetRecordTypeClassificationSchema} from '../../spec/core/parquet-record-type-classification.schema.json';

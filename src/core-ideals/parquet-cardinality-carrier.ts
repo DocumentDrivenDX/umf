@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
 import type {parquetCarriers} from './parquet-carriers';
 type Availability={nullable:boolean;fieldId?:number};
 export type ParquetCardinalityCarrier=Availability&(
