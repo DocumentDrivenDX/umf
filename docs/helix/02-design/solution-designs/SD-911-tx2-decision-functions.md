@@ -101,10 +101,14 @@ no separate byte encoding.
 are defined once in [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md).
 For `tx/2` they mean:
 
-- `CONFLICT`: a business rejection. The host rolls back to the savepoint and
-  writes the rejection receipt.
-- `RETRY`: no receipt. The host rolls back the whole transaction, and a retry
-  with the same binding is allowed.
+- `CONFLICT` and `PRECONDITION_FAILED`: business rejections, with the
+  classifier's code and message (911 "native constraint failures explicitly
+  mapped"). The host rolls back to the savepoint and writes the rejection
+  receipt.
+- `DENIED`: an authorization failure. Under 911 it creates no terminal
+  receipt, and the host rolls back.
+- `RETRY`: not committed and no receipt. The host rolls back the whole
+  transaction and may retry with the same key and binding.
 - `NATIVE_FAILURE`: no receipt, and no retry.
 
 ### 2.1 Effects: what Weft lowers and what UMF interprets
