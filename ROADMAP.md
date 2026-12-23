@@ -29,5 +29,7 @@ exercises it.
   (`docs/helix/02-design/solution-designs/SD-034-shared-role-signed-person.md`).
 - Saga and Actions: native execution conformance stays with the consumers; the vocabularies and assessment are here
   (`docs/helix/05-deploy/sagas.md`).
+- A `umf.actions.tx/2` executor for Python on PostgreSQL, with a shippable fixture runner: proposed, waiting for the
+  owner's review (`docs/helix/02-design/solution-designs/SD-911-python-tx2-executor.md`).
 - Domain packs and the Pack Tools generator: more pack inputs and targets (`docs/helix/01-frame/domain-pack-roadmap.md`).
 - Praxis lifecycle asks (`docs/helix/01-frame/praxis-lifecycle-roadmap.md`).

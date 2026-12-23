@@ -44,6 +44,9 @@ where this profile specifies a different rule. Exact-revision admission,
 typed inputs, current authorization, and single-store atomicity still apply.
 `tx/1` keeps its existing request shapes and semantics.
 
+[SD-911](../solution-designs/SD-911-python-tx2-executor.md) proposes an executor
+for this profile in `umf_access`, with a fixture runner shipped in the wheel.
+
 ## Keyed requests and receipt retention
 
 - Keyed `invoke` and `lookup` add a required `issued_at` field to the
