@@ -462,6 +462,17 @@ jobs:
       - name: README quickstart
         run: cd "$RUNNER_TEMP" && python "$GITHUB_WORKSPACE/scripts/smoke_quickstart.py"
       - run: ruff check --select E9,F63,F7,F82 python  # real errors only (syntax, undefined names); style rules are not gated
+      - name: Fixture self-test on PostgreSQL 18
+        run: |
+          python scripts/db-harness/run.py --dsn "host=127.0.0.1 port=5432 user=postgres dbname=postgres" \
+            --corpus fixtures/fixtures-selftest --lowerer scripts/db-harness/stub_providers.py \
+            --actions scripts/db-harness/stub_providers.py --log "$RUNNER_TEMP/fixtures-selftest.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fixtures-selftest-log-${{ matrix.python }}
+          path: ${{ runner.temp }}/fixtures-selftest.json
+          if-no-files-found: ignore
       # xdist, one worker per file: the serial run took 13-15 minutes.
       - run: python -m pytest -q -p no:cacheprovider -n 4 --dist loadfile python/tests python/umf_codegen/tests python/umf_access/tests tools/tests
       # The run above covers the D1 target on SQLite. This repeats it on the D1 that Wrangler runs locally,

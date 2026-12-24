@@ -197,6 +197,7 @@
           }
         },
         "observed": {
+          "rows": [],
           "steps": {
             "a": {
               "rows": [
@@ -573,14 +574,69 @@
     },
     {
       "kind": "operation",
-      "id": "codes-at-missing-path-is-empty",
+      "id": "codes-at-missing-path-differs",
       "operation": "fixtures/compare",
       "input": {
         "case": {
           "kind": "operation",
           "id": "c",
           "expect": {
-            "at": "/result/diagnostics",
+            "at": "/result/diagnostcs",
+            "codes": []
+          }
+        },
+        "observed": "{\"profile\":\"umf.core-wire/1\",\"status\":\"ok\",\"wire\":\"{\\\"kind\\\":\\\"object\\\",\\\"members\\\":[{\\\"key\\\":[111,107],\\\"value\\\":{\\\"kind\\\":\\\"boolean\\\",\\\"value\\\":true}},{\\\"key\\\":[114,101,115,117,108,116],\\\"value\\\":{\\\"kind\\\":\\\"object\\\",\\\"members\\\":[{\\\"key\\\":[100,105,97,103,110,111,115,116,105,99,115],\\\"value\\\":{\\\"kind\\\":\\\"array\\\",\\\"items\\\":[]}}]}}]}\"}"
+      },
+      "expect": {
+        "result": {
+          "pass": false,
+          "differences": [
+            {
+              "path": "/at",
+              "expected": "/result/diagnostcs",
+              "observed": "<no array there>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "codes-at-non-array-differs",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "operation",
+          "id": "c",
+          "expect": {
+            "at": "/pass",
+            "codes": []
+          }
+        },
+        "observed": "{\"profile\":\"umf.core-wire/1\",\"status\":\"ok\",\"wire\":\"{\\\"kind\\\":\\\"object\\\",\\\"members\\\":[{\\\"key\\\":[112,97,115,115],\\\"value\\\":{\\\"kind\\\":\\\"boolean\\\",\\\"value\\\":true}}]}\"}"
+      },
+      "expect": {
+        "result": {
+          "pass": false,
+          "differences": [
+            {
+              "path": "/at",
+              "expected": "/pass",
+              "observed": "<no array there>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "codes-default-missing-is-empty",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "operation",
+          "id": "c",
+          "expect": {
             "codes": []
           }
         },

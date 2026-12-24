@@ -210,6 +210,7 @@ fn compare_operation(
 ) -> Result<Vec<Value>, EngineError> {
     let outcome = read_outcome(observed, ctx)?;
     let mut out = Vec::new();
+    let at_given = field(expect, "at").is_some();
     let at = match field(expect, "at") {
         None => "/diagnostics".to_owned(),
         Some(value) => text(value)
@@ -225,6 +226,16 @@ fn compare_operation(
             "FIXTURE_CASE",
             "An operation case expects exactly one of result, codes or diagnostics",
         ));
+    }
+    if let (true, Outcome::Result(result)) = (at_given, &outcome) {
+        if !matches!(at_pointer(result, &at), Some(Value::Array(_))) {
+            out.push(difference(
+                "/at",
+                Some(&Value::string_utf8(&at)),
+                Some(&Value::string_utf8("<no array there>")),
+            ));
+            return Ok(out);
+        }
     }
     if let Some(want) = field(expect, "result") {
         match &outcome {
@@ -395,6 +406,227 @@ fn compare_database(expect: &Value, observed: &Value) -> Result<Vec<Value>, Engi
     Ok(out)
 }
 
+fn refuse_case(message: &str) -> EngineError {
+    fail("FIXTURE_CASE", message)
+}
+
+fn only_members(value: &Value, allowed: &[&str], what: &str) -> Result<(), EngineError> {
+    let Value::Object(members) = value else {
+        return Err(refuse_case(&format!("{what} must be an object")));
+    };
+    for (key, _) in members {
+        if !allowed.contains(&lossy(key).as_str()) {
+            return Err(refuse_case(&format!(
+                "{what} has an unknown member {}",
+                lossy(key)
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn string_list(value: Option<&Value>, what: &str) -> Result<(), EngineError> {
+    match value {
+        None => Ok(()),
+        Some(Value::Array(items)) if items.iter().all(|item| text(item).is_some()) => Ok(()),
+        _ => Err(refuse_case(&format!("{what} must be an array of strings"))),
+    }
+}
+
+fn typed(value: Option<&Value>, what: &str, ok: fn(&Value) -> bool) -> Result<(), EngineError> {
+    match value {
+        Some(value) if !ok(value) => Err(refuse_case(&format!("{what} has the wrong type"))),
+        _ => Ok(()),
+    }
+}
+
+fn is_string(value: &Value) -> bool {
+    matches!(value, Value::String(_))
+}
+fn is_bool(value: &Value) -> bool {
+    matches!(value, Value::Bool(_))
+}
+fn is_object(value: &Value) -> bool {
+    matches!(value, Value::Object(_))
+}
+fn is_array(value: &Value) -> bool {
+    matches!(value, Value::Array(_))
+}
+
+fn check_statement(statement: &Value, nested: bool) -> Result<(), EngineError> {
+    only_members(
+        statement,
+        &[
+            "sql",
+            "params",
+            "role",
+            "settings",
+            "session",
+            "observe",
+            "logged",
+            "commit",
+            "lowered",
+            "action",
+            "concurrent",
+        ],
+        "A statement",
+    )?;
+    if let Some(group) = field(statement, "concurrent") {
+        let Value::Array(members) = group else {
+            return Err(refuse_case("concurrent must be an array of statements"));
+        };
+        let Value::Object(own) = statement else {
+            unreachable!()
+        };
+        if nested || own.len() != 1 || members.is_empty() {
+            return Err(refuse_case(
+                "concurrent is the only member of a group and groups do not nest",
+            ));
+        }
+        return members
+            .iter()
+            .try_for_each(|member| check_statement(member, true));
+    }
+    let kinds = ["sql", "lowered", "action"]
+        .iter()
+        .filter(|name| field(statement, name).is_some())
+        .count();
+    if kinds != 1 {
+        return Err(refuse_case(
+            "A statement has exactly one of sql, lowered or action",
+        ));
+    }
+    typed(field(statement, "sql"), "sql", is_string)?;
+    typed(field(statement, "params"), "params", is_array)?;
+    typed(field(statement, "role"), "role", is_string)?;
+    typed(field(statement, "session"), "session", is_string)?;
+    typed(field(statement, "observe"), "observe", is_string)?;
+    typed(field(statement, "logged"), "logged", is_bool)?;
+    typed(field(statement, "commit"), "commit", is_bool)?;
+    typed(field(statement, "action"), "action", is_object)?;
+    if let Some(settings) = field(statement, "settings") {
+        match settings {
+            Value::Object(members) if members.iter().all(|(_, value)| is_string(value)) => {}
+            _ => return Err(refuse_case("settings must be an object of strings")),
+        }
+    }
+    if let Some(lowered) = field(statement, "lowered") {
+        only_members(
+            lowered,
+            &["module", "readSet", "inputs", "continue"],
+            "lowered",
+        )?;
+    }
+    Ok(())
+}
+
+fn check_outcome_expect(expect: &Value, what: &str) -> Result<(), EngineError> {
+    typed(field(expect, "rows"), "rows", is_array)?;
+    typed(field(expect, "unordered"), "unordered", is_bool)?;
+    if let Some(failure) = field(expect, "failure") {
+        only_members(failure, &["sqlstate", "constraint", "message"], "failure")?;
+    }
+    Ok(())
+}
+
+fn check_case(case: &Value, kind: &str, expect: &Value) -> Result<(), EngineError> {
+    only_members(
+        case,
+        &[
+            "kind",
+            "id",
+            "operation",
+            "input",
+            "resources",
+            "expect",
+            "statements",
+            "setup",
+            "teardown",
+            "targets",
+            "install",
+        ],
+        "A case",
+    )?;
+    string_list(field(case, "targets"), "targets")?;
+    string_list(field(case, "setup"), "setup")?;
+    string_list(field(case, "teardown"), "teardown")?;
+    typed(field(case, "operation"), "operation", is_string)?;
+    typed(field(case, "input"), "input", is_object)?;
+    typed(field(case, "install"), "install", is_object)?;
+    if let Some(resources) = field(case, "resources") {
+        match resources {
+            Value::Object(members) if members.iter().all(|(_, value)| is_string(value)) => {}
+            _ => return Err(refuse_case("resources must be an object of file paths")),
+        }
+    }
+    if kind == "operation" {
+        only_members(expect, &["result", "codes", "diagnostics", "at"], "expect")?;
+        return Ok(());
+    }
+    typed(field(case, "statements"), "statements", is_array)?;
+    if let Some(Value::Array(statements)) = field(case, "statements") {
+        statements
+            .iter()
+            .try_for_each(|statement| check_statement(statement, false))?;
+    }
+    only_members(
+        expect,
+        &["rows", "failure", "result", "unordered", "steps", "log"],
+        "expect",
+    )?;
+    check_outcome_expect(expect, "expect")?;
+    string_list(field(expect, "log"), "log")?;
+    if let Some(steps) = field(expect, "steps") {
+        let Value::Object(steps) = steps else {
+            return Err(refuse_case("expect.steps must be an object"));
+        };
+        steps.iter().try_for_each(|(_, step)| {
+            only_members(
+                step,
+                &["rows", "failure", "result", "unordered"],
+                "A step expectation",
+            )?;
+            check_outcome_expect(step, "A step expectation")
+        })?;
+    }
+    Ok(())
+}
+
+fn check_observation(observed: &Value) -> Result<(), EngineError> {
+    let refuse = |message: &str| fail("FIXTURE_OBSERVED", message);
+    let outcome = |value: &Value, steps_allowed: bool| -> Result<(), EngineError> {
+        let allowed: &[&str] = if steps_allowed {
+            &["rows", "failure", "steps", "log"]
+        } else {
+            &["rows", "failure"]
+        };
+        only_members(value, allowed, "An observation")
+            .map_err(|_| refuse("A database observation has unknown members"))?;
+        let rows = matches!(field(value, "rows"), Some(Value::Array(_)));
+        let failure = matches!(field(value, "failure"), Some(Value::Object(_)));
+        if rows == failure {
+            return Err(refuse(
+                "A database observation holds exactly one of rows or failure",
+            ));
+        }
+        Ok(())
+    };
+    outcome(observed, true)?;
+    if let Some(steps) = field(observed, "steps") {
+        let Value::Object(steps) = steps else {
+            return Err(refuse("steps must be an object of outcomes"));
+        };
+        steps
+            .iter()
+            .try_for_each(|(_, step)| outcome(step, false))?;
+    }
+    match field(observed, "log") {
+        None => Ok(()),
+        Some(Value::Array(items)) if items.iter().all(|item| text(item).is_some()) => Ok(()),
+        _ => Err(refuse("log must be an array of strings")),
+    }
+}
+
 fn compare(request: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     let case = field(request, "case").ok_or_else(|| fail("REQUEST", "case is required"))?;
     let observed =
@@ -402,9 +634,19 @@ fn compare(request: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError>
     let expect = field(case, "expect")
         .filter(|value| matches!(value, Value::Object(_)))
         .ok_or_else(|| fail("FIXTURE_CASE", "A case carries an expect object"))?;
-    let differences = match field(case, "kind").and_then(text).as_deref() {
+    let kind = field(case, "kind").and_then(text);
+    if let Some(kind) = kind
+        .as_deref()
+        .filter(|k| ["operation", "database"].contains(k))
+    {
+        check_case(case, kind, expect)?;
+    }
+    let differences = match kind.as_deref() {
         Some("operation") => compare_operation(expect, observed, ctx)?,
-        Some("database") => compare_database(expect, observed)?,
+        Some("database") => {
+            check_observation(observed)?;
+            compare_database(expect, observed)?
+        }
         _ => {
             return Err(fail("FIXTURE_CASE", "A case kind is operation or database"));
         }
