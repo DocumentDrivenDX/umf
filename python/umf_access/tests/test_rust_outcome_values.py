@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Focused parity and capability checks for the opt-in R6 crypto shard."""
-
 import hashlib
 import hmac
 from types import SimpleNamespace
@@ -74,8 +72,6 @@ def test_hmac_matches_rfc4231_and_hashlib_at_block_boundaries() -> None:
             message = bytes((index * 17) % 256 for index in range(message_length))
             assert rust_outcome_values.hmac_sha256(key, message) == hmac.new(key, message, hashlib.sha256).digest()
 
-    # Long single-call inputs exercise the native streaming implementation
-    # without introducing an application-level streaming protocol.
     long_key = bytes((index * 13) % 256 for index in range(4097))
     long_message = bytes((index * 29) % 256 for index in range(2 * 1024 * 1024 + 17))
     assert rust_outcome_values.hmac_sha256(long_key, long_message) == hmac.new(

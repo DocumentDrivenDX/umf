@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fixed query preparation stays outside per-principal/per-value invocations."""
 import json
 import sys
 import unittest

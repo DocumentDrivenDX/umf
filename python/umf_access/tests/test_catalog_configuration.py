@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Explicit source custody precedes declaration imports or compiler calls."""
-
 import hashlib
 import json
 import tempfile
@@ -95,7 +93,6 @@ class ConfigurationTests(unittest.TestCase):
 
 class CapturedCatalogSources(unittest.TestCase):
  def fixture(self, root, function, target_binding):
-  """Real capture/compiler/catalog path with a minimal generated package surface."""
   import types
 
   from pydantic import create_model
@@ -112,8 +109,6 @@ class CapturedCatalogSources(unittest.TestCase):
   (root/'source_declarations.py').write_text('# explicit trusted test declaration\n')
   function.__module__='source_declarations';declaration.read=function
   directory=root/'source_catalog'/'_umf';directory.mkdir(parents=True)
-  # Retain the actual authored physical document in this explicit unit fixture;
-  # native source checking must run before capture even for the minimal package.
   sources=[{'id':item['binding']['sourceId'],'text':item['binding']['documentJson']} for item in target_binding['nativeColumns']['sets']]
   source_bytes=json.dumps(sources).encode();(directory/'sources.json').write_bytes(source_bytes)
   inventory=[{'path':'source_catalog/_umf/sources.json','sha256':hashlib.sha256(source_bytes).hexdigest()}]

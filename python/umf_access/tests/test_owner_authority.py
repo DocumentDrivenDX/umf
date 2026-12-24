@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Configured owner signature, request custody, and durable replay controls."""
 from __future__ import annotations
 
 import base64
@@ -247,8 +246,6 @@ class OwnerAuthorityTests(unittest.TestCase):
         flags = {'canLogin': False, 'superuser': False, 'createDatabase': False,
                  'createRole': False, 'replication': False, 'bypassRls': False,
                  'inherit': False}
-        # Preserve an actual bootstrap observation, which can differ from the
-        # fixed post-alter role profile signed below.
         maintenance_flags = {**flags, 'canLogin': True, 'superuser': True,
                              'createDatabase': True, 'createRole': True, 'inherit': True}
         maintenance_after_flags = {**flags, 'canLogin': True, 'superuser': True}
@@ -716,10 +713,7 @@ class OwnerAuthorityTests(unittest.TestCase):
         envelope = self._envelope(request)
         first = self.authority.verify_approval(request, envelope)
         restarted = self._authority(self.config, self.root / 'approval-ledger.jsonl')
-        # Recreate the exact original request from the same scope and intent.
         replay_request = restarted.prepare_request('native-store-creation', self.intent_bytes, context=restarted.authority_context)
-        # Current implementation never substitutes a different request ID.
-        # A restarted authority must resolve from durable records, not mint one.
         self.assertEqual(replay_request._approval_id, first.approval_id)
 
     def test_recovery_resolves_only_original_request_without_creating_history(self):
@@ -755,8 +749,6 @@ class OwnerAuthorityTests(unittest.TestCase):
         recovered = restarted._recover_original_request(
             request.scope, self.intent_bytes, context=restarted.authority_context,
             expected_approval_id=request._approval_id)
-        # A prepared request alone is not a signed decision and cannot be
-        # promoted to an approval during recovery.
         with self.assertRaisesRegex(OwnerAuthorityError, 'owner-approval-original-approval-unavailable'):
             restarted._recover_verified_approval(recovered)
         self.assertEqual(restarted.observe_approval(recovered).approval_status, 'prepared')

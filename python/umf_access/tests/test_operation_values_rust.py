@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Independent stdlib oracle for the Rust operation-values subset."""
 import base64
 import hashlib
 import hmac

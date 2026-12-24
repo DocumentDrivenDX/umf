@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed Access identity admission using generated commerce and real Weft.
-
-The catalog is inert: this qualifies generated model/catalog identity only, not
-target dispatch, SQL execution, a native database, or a Truss distribution.
-"""
-
 import argparse
 import hashlib
 import importlib.metadata

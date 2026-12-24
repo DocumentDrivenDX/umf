@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Cache reuse never substitutes for fresh native identity and actor checks."""
-
 import unittest
 from datetime import timedelta
 from unittest.mock import patch
@@ -64,7 +62,6 @@ class VerificationCacheTests(unittest.TestCase):
             self.admission(bypass=True)
         with self.assertRaises(ReadObligationUnmet):
             self.admission(fingerprint="native-DDL-change", column_type="numeric")
-        # Without explicit native store/resolution proof every use refreshes.
         self.assertIn(read._COLUMNS, self.admission(context=None))
 
     def test_partial_or_foreign_native_fingerprint_inventory_refuses(self):

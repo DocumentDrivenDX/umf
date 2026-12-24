@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in related-Key parser parity at the existing Python codec boundary."""
-
 from __future__ import annotations
 
 import sys
@@ -130,8 +128,6 @@ class RustRelatedKeyParserTests(unittest.TestCase):
         self.assertEqual(error.__context__.pos, position)
 
     def test_surrogates_and_deep_parser_controls(self) -> None:
-        # The native parser preserves the JSON string code point. CONTRACT-049
-        # still requires generated String values to reject an unpaired surrogate.
         text = '{"items":[["\\ud800"]],"truncated":false}'
         if sys.implementation.name == "cpython" and sys.version_info[:2] in ((3, 11), (3, 14)):
             from umf_access.rust_related_keys import loads
@@ -151,7 +147,6 @@ class RustRelatedKeyParserTests(unittest.TestCase):
         else:
             self.skipTest("only the captured CPython 3.11 and 3.14 profiles are supported")
 
-        # A failed deep call must release every recursive-call guard.
         self.assertEqual(
             decode_related_keys_rust(
                 '{"items":[],"truncated":false}', self.metadata, OrderKey
@@ -187,16 +182,11 @@ class RustRelatedKeyParserTests(unittest.TestCase):
                 with self.assertRaises(RecursionError):
                     decode_related_keys_rust(low_limit, self.metadata, OrderKey)
             else:
-                # CPython 3.14 no longer maps this C recursion guard to the
-                # configurable Python recursion limit; the divergence is
-                # recorded in the R6 evidence and remains opt-in.
                 with self.assertRaisesRegex(CodecError, "closed related-Key JSON payload required"):
                     decode_related_keys_rust(low_limit, self.metadata, OrderKey)
         finally:
             sys.setrecursionlimit(original_limit)
 
-        # Both a later numeric token and unrelated trailing text remain behind
-        # the earlier parser outcome, even when they contain deep openers.
         with self.assertRaises(CodecError) as numeric:
             decode_related_keys_rust(
                 '{"items":[1],"truncated":false}' + "[" * 500,
@@ -216,7 +206,6 @@ class RustRelatedKeyParserTests(unittest.TestCase):
         self.assertEqual(type(malformed.exception.__context__).__name__, "JSONDecodeError")
 
     def test_direct_parser_recursion_threshold_tracks_json_loads(self) -> None:
-        """Keep the opt-in guard aligned at a high ambient Python stack depth."""
         original_limit = sys.getrecursionlimit()
         try:
             sys.setrecursionlimit(250)

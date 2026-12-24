@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Current core0.10 read compilation and catalog transport integrity controls.
-
-Synthetic old-format variants remove only additive transport members and reseal
-the original real compiler program. These tests do not qualify native execution.
-"""
 from __future__ import annotations
 
 import copy

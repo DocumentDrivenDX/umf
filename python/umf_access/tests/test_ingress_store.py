@@ -19,7 +19,6 @@ from umf_access.lifecycle.phase_policy import FieldReplacementExecutionPolicy
 
 @contextmanager
 def _synthetic_control_lease(operation_kind: str):
-    """Test-only token for source fixtures; it does not attest a native target."""
     del operation_kind
     lease = object()
     with patch('umf_access.lifecycle.owner_bootstrap._resolve_original_control_lease',
@@ -767,8 +766,6 @@ class G11IngressStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(CatalogError, 'ingress-record-invalid'):
             _original_authority(memberships=(tuple(rows[1]), tuple(rows[0])))
 
-        # Membership catalog order is numeric, while the contract's required
-        # two direct edges name controller before owner.
         reordered_oids = ((51001, 51000, False, True, False),
                           (51001, 51002, False, True, False))
         authority = _original_authority(memberships=reordered_oids,

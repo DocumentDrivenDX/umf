@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust source-inventory join against a frozen Python predecessor."""
-
 from __future__ import annotations
 
 import hashlib
@@ -21,7 +19,6 @@ ERROR_CODES = {
 
 
 def predecessor(case: dict[str, object]) -> dict[str, str]:
-    """Replay the actual filesystem-owning predecessor over packet inputs."""
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         path = root / "shop/_umf/sources.json"

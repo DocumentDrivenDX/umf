@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""D1 forward migrations keep rows, refuse unknown objects and roll back whole."""
-
 import json
 
 import pytest
@@ -52,7 +50,6 @@ def _rename(_module, tables):
 
 
 def _change_columns(module, tables):
-    """Drop enabled, add label, and swap the types of amount and payload."""
     fields = {item["id"]: item for item in module["elements"]}
     amount, payload = fields["amount"], fields["payload"]
     del amount["facets"]
@@ -84,7 +81,6 @@ def _change_columns(module, tables):
     tables[0]["columns"] = columns
 
 
-# Each case: source edit, column approvals, and the note after the migration.
 _CASES = {
     "add-table": (
         _add_queue,
@@ -109,8 +105,6 @@ _CASES = {
 
 
 class _Installed:
-    """A database at the previous source with one note, one task and one receipt."""
-
     def __init__(self, database, case):
         edit, changes, self.select, self.note = _CASES[case]
         self.database = database
@@ -190,7 +184,6 @@ def test_migration_applies_with_d1_internal_tables_present(installed):
         migrate(database, installed.migration, installed.head)
     assert inspect(database, installed.successor) == successor
 
-    # The receipt table stays usable by the successor's own write artifact.
     fields = sorted(set(installed.note))
     writes = json.loads(
         prepare_d1_writes(
@@ -230,7 +223,6 @@ def test_failed_migration_leaves_the_database_unchanged(installed):
     [
         ("CREATE VIEW outsider AS SELECT payload FROM notes", "DROP VIEW outsider"),
         ("CREATE TABLE outsider (id TEXT)", "DROP TABLE outsider"),
-        # Only the exact reserved prefix marks a D1 table.
         ("CREATE TABLE _cfx (id TEXT)", "DROP TABLE _cfx"),
         ("CREATE TABLE xcf_x (id TEXT)", "DROP TABLE xcf_x"),
         ("CREATE INDEX outsider ON notes(owner)", "DROP INDEX outsider"),
@@ -294,7 +286,6 @@ def test_rebuild_compares_every_copied_row(installed, damage):
         first_drop = next(
             index for index, sql in enumerate(statements) if sql.startswith("DROP")
         )
-        # The comparison is the statement before the staged tables are dropped.
         return await installed.database.batch(
             (*statements[: first_drop - 1], damage, *statements[first_drop - 1 :])
         )

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Packaging harness controls; these do not establish runtime behavior."""
-
 import json
 import sys
 import tempfile

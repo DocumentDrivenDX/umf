@@ -62,7 +62,7 @@ def main() -> int:
         raise ValueError("wheel changed after build")
     inspect_wheel(source_wheel, profile["runtimeAbi"])
     destination = args.snapshot_root.resolve() / "runtime" / digest
-    destination.mkdir(parents=True, exist_ok=False)  # Never mutate an old snapshot.
+    destination.mkdir(parents=True, exist_ok=False)
     wheel = destination / source_wheel.name
     shutil.copyfile(source_wheel, wheel)
     (destination / "build.json").write_text(json.dumps(build, indent=2) + "\n")

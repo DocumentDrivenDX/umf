@@ -82,7 +82,7 @@ def inspect_wheel(path: Path, pin: dict) -> dict[str, bytes]:
 def verify_installed_files(files: dict[str, bytes], site: Path) -> None:
     for name, expected in files.items():
         if name.endswith(".dist-info/RECORD"):
-            continue  # Installer adds INSTALLER/direct_url and rewrites RECORD.
+            continue
         path = site.joinpath(*safe_relative(name).parts)
         if path.is_symlink() or not path.is_file() or path.read_bytes() != expected:
             raise ValueError("installed wheel member differs: " + name)
@@ -134,8 +134,6 @@ def classify_import_open(value: str, flags: int, site: Path | None = None) -> st
         raise ValueError("import attempted file write")
     if Path(value).suffix in {".py", ".pyc", ".so", ".pyd"}:
         return "module"
-    # CPython macOS sysconfig initialization during zoneinfo/Pydantic loading.
-    # Retain this qualified exception; never claim a cold import opens no metadata.
     if value == "/System/Library/CoreServices/SystemVersion.plist":
         return "stdlib-loader-platform-metadata"
     path = Path(value)
@@ -211,7 +209,7 @@ def child(config: dict, *, runtime_only: bool = False) -> dict:
     if root is not None:
         sys.path.insert(
             0, str(root)
-        )  # Explicit generated output only; runtime already verified.
+        )
         generated = importlib.import_module(config["package"])
         if not Path(generated.__file__).resolve().is_relative_to(root):
             raise ValueError("generated package imported outside declared output")
@@ -257,7 +255,6 @@ def main() -> int:
             )
             print(json.dumps(result))
             return 0
-        # Retain native failure custody across cleanup, cancellation and audit boundaries.
         except Exception as error:  # noqa: BLE001
             print(json.dumps({"status": "refused", "reason": str(error)}))
             return 1
@@ -443,7 +440,6 @@ def main() -> int:
             ):
                 raise ValueError("wheel or manifest changed during replay")
             report["status"] = "pass"
-    # Retain native failure custody across cleanup, cancellation and audit boundaries.
     except Exception as error:  # noqa: BLE001
         report.update(status="refused", reason=str(error))
     args.report.parent.mkdir(parents=True, exist_ok=True)

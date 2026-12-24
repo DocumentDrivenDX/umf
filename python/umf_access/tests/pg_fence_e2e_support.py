@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Owned-local test deployment of exact original compiler fence programs.
-
-This is fixture setup, never SDK admission or production deployment machinery.
-"""
-
 from psycopg import sql
 
 CATALOGS = (
@@ -31,7 +26,6 @@ def deploy_owned_fence(admin, artifacts):
         raise ValueError('original fixture deployment prerequisites differ')
     admin.execute('CREATE ROLE fence_owner NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION')
     admin.execute('CREATE SCHEMA native_fence AUTHORIZATION fence_owner')
-    # These exact strings originate in the checked original compiler artifact.
     admin.execute(plan['createViewSql'])
     admin.execute(plan['alterOwnerSql'])
     for name in CATALOGS:

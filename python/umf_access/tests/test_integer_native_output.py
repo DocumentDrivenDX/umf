@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Integer result decoding follows compiler carriers, never numeric coercion."""
-
 import unittest
 from decimal import Decimal
 

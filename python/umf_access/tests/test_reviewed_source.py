@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Generated query cohorts cannot silently rebind to different model bytes."""
 import unittest
 from dataclasses import replace
 from typing import ClassVar
@@ -149,8 +148,6 @@ class CursorDispatch(unittest.TestCase):
                         step = program.send(response)
                         response = None
                         if step[0] == "many":
-                            # This unit drives the original compiler-owned
-                            # Boolean admission programs before cursor dispatch.
                             response = [(True,)]
                             admitted += 1
                         if step[:2] == ("execute", entry.artifact()["dbapiSql"]):

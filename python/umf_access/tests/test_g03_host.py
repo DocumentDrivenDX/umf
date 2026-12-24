@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""G03 host custody admission and required-phase recovery controls."""
 from __future__ import annotations
 
 import unittest

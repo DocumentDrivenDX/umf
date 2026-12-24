@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Generated self/repeated-owner aliases through installed compiler and PG18.
-
-Caller owns PG. Only the dedicated fixture schema is created and removed.
-"""
 from __future__ import annotations
 
 import hashlib

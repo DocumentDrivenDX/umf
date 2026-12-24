@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Assert frozen positive pre-Weft logical-render observations and their inputs."""
-
 import hashlib
 import json
 import unittest

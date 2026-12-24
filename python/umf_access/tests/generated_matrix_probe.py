@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed-wheel probe of actual generated golden models; never emits models."""
-
 import hashlib
 import importlib
 import importlib.metadata
@@ -23,8 +21,6 @@ def primitive(value):
         try:
             return bytes.fromhex(inner)
         except ValueError:
-            # Malformed hex has no bytes carrier; retain it as a wrong carrier
-            # rather than repairing or dropping the invalid input.
             return inner
     if kind == "array":
         return [primitive(item) for item in inner]
