@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Typed bounded ranked-search declarations. No native queries or embedders."""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -19,7 +17,6 @@ RANKED_MODEL_PROFILE = "umf.ranked-generated-model/0.1"
 
 
 def require_ranked_model_profile(actual: str, expected: str) -> None:
-    """Inert generated-module ABI admission; no capture or external work."""
     if actual != RANKED_MODEL_PROFILE or expected != RANKED_MODEL_PROFILE:
         raise RuntimeError(
             "RANKED_MODEL_PROFILE_MISMATCH: generated/runtime profile differs"
@@ -73,7 +70,6 @@ class SearchLeg(Generic[OutputT]):
     fusion: Fusion | None = None
 
     def _owner_type(self, value: OutputT) -> OutputT:
-        # Keep owner identity invariant even for a leg whose data is recursive.
         return value
 
 

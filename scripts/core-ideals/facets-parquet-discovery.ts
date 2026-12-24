@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Native scalar facet discovery and byte retention, not ideal/binding acceptance. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {importParquetSchema, exportParquetCapture, getParquetFieldMetadata, readDocument, writeDocument} from '../../src/index-node-v4';

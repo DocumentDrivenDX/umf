@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Rust orchestration for the bounded public ReadPlan.bind route."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -14,7 +12,7 @@ PROFILE = "umf-access-read-plan-bind/0.1.0"
 
 
 class ReadPlanBindRustUnavailable(RuntimeError):
-    """The installed UMF extension does not expose the bind profile."""
+    pass
 
 
 def _core() -> Any:
@@ -39,11 +37,6 @@ def bind(
     target: Any,
     values: Mapping[str, object],
 ) -> tuple[Any, BaseModel, Any]:
-    """Bind a plan through Rust-owned selection with lazy Python host callbacks.
-
-    Argument checking, continuation validation and final Pydantic construction
-    remain Python-owned.
-    """
     from .codec_support import revalidate_model
     from .dsl import Continuation
     from .pages import ReadContinuation, StaleContinuation

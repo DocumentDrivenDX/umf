@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Closed-value Rust candidate for CONTRACT-072 target pin matching.
-
-The public ``TargetPin.matches`` route uses the host-lazy bridge so Python
-protocol observations and exceptions retain their existing order. This module
-also exposes the narrower exact-tuple/string candidate for direct controls.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -16,7 +9,7 @@ from .rust_target_pin_host import PROFILE, TargetPinRustUnavailable
 
 
 class TargetPinRustUnsupported(TypeError):
-    """The supplied target identity uses a carrier outside this profile."""
+    pass
 
 
 def _core() -> Any:
@@ -33,7 +26,6 @@ def _core() -> Any:
 
 
 def matches(pin: TargetPin, identity: TargetIdentity) -> bool:
-    """Match two exact public DTOs through the opt-in native candidate."""
     if type(pin) is not TargetPin:
         raise TargetPinRustUnsupported("pin must be an exact TargetPin")
     if type(identity) is not TargetIdentity:

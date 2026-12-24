@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Managed execution mechanics; native authority and commit metadata remain owner ports."""
-
 from __future__ import annotations
 
 import json
@@ -14,7 +12,6 @@ from .protocols import ActionRefused, Receipt
 
 @contextmanager
 def preserve_body_failure(manager):
-    """A host cleanup cannot suppress or replace the original operation failure."""
     original = None
     try:
         with manager as value:
@@ -32,12 +29,6 @@ def preserve_body_failure(manager):
 
 
 def checked_receipt(receipt: Receipt, scope: NativeScope) -> Receipt:
-    """Validate the retained native receipt ABI; never infer native commit versions.
-
-    The admission owner must prove exact transaction metadata before dispatch.
-    This shape check cannot turn a ledger row, history tip or caller label into
-    that proof. A failure after COMMIT submission is uncertain settlement.
-    """
     try:
         if (
             type(receipt) is not Receipt
@@ -157,10 +148,4 @@ def net_changes(state):
 
 
 def require_atomic_dispatch(program):
-    """The historical interactive candidate is not CONTRACT-073 admission.
-
-    The source-owned atomic dispatcher is a separate ABI. Until its complete
-    native result/receipt interface is implemented and checked here, no new
-    program label can enable the preserved sequential candidate machinery.
-    """
     raise ActionRefused("MANAGED_ATOMIC_DISPATCH_ABI_UNQUALIFIED")

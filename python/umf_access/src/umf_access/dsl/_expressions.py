@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Typed, capture-only logical expressions."""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
@@ -158,8 +156,6 @@ class Column(Generic[OutputT, T]):
             )
         return Predicate(Node(op, (Node("column", (self.ref,)), right)))
 
-    # Symbolic equality intentionally replaces object’s bool result. The narrow
-    # operand/result types remain active in caller checks (including misuse).
     def __eq__(self, other: T | Param[T] | Column[OutputT, T]) -> Predicate[OutputT]:  # type: ignore[override]  # ty: ignore[invalid-method-override]
         return self._cmp("=", other)
 
@@ -192,7 +188,6 @@ class Column(Generic[OutputT, T]):
         self: Column[OutputT, str] | Column[OutputT, str | None],
         prefix: str | Param[str],
     ) -> Predicate[OutputT]:
-        """Binary Unicode prefix; %, _ and backslash are ordinary characters."""
         if not isinstance(prefix, (str, Param)):
             raise TypeError("prefix requires a string or named string parameter")
         return self._cmp("STARTS_WITH", prefix)
@@ -200,13 +195,11 @@ class Column(Generic[OutputT, T]):
     def is_distinct_from(
         self, other: T | None | Param[T | None] | Column[OutputT, T]
     ) -> Predicate[OutputT]:
-        """Null-safe inequality; the owner compiler preserves two-valued semantics."""
         return self._cmp("IS DISTINCT FROM", other)
 
     def is_not_distinct_from(
         self, other: T | None | Param[T | None] | Column[OutputT, T]
     ) -> Predicate[OutputT]:
-        """Null-safe equality, including two SQL null operands."""
         return self._cmp("IS NOT DISTINCT FROM", other)
 
     def matches_all_terms(self: Column[OutputT, str] | Column[OutputT, str | None], query: str | Param[str]) -> Predicate[OutputT]:
@@ -311,7 +304,7 @@ NonMissing = TypeVar(
 
 
 class InvalidOptionalFilter:
-    """Static marker for a no-MISSING parameter; never an admitted predicate."""
+    pass
 
 
 @overload
@@ -368,7 +361,7 @@ AliasTag = TypeVar("AliasTag")
 
 
 class AliasOwner(Generic[OutputT, AliasTag]):
-    """Static owner identity for one explicitly aliased original Record."""
+    pass
 
 
 def alias_token(tag: type[AliasTag]) -> str:
@@ -407,8 +400,6 @@ def _alias_target(relationship: Join[Any, Any, Any], target: RecordAlias[Any, An
         raise TypeError("alias target differs from original relationship Record/Key")
     if (target.ref.logical_namespace, target.ref.logical_name) != (relationship.target.logical_namespace, relationship.target.logical_name):
         raise TypeError("alias target differs from original generated relationship metadata")
-    # An owner alias is independent of which original Key this relationship
-    # selects. Keep that exact Key rather than substituting the root's default.
     return alias_record(relationship.target, target.tag)
 
 
@@ -566,7 +557,6 @@ def count_distinct(column: Column[O, T]) -> Agg[O, int]:
 
 
 def approx_count_distinct(column: Column[O, T]) -> Agg[O, int]:
-    """Preserve the requested owner form; no approximation profile is inferred."""
     return cast("Agg[O, int]", _aggregate(column, "approx_count_distinct"))
 
 
@@ -578,7 +568,6 @@ def bucket_width(column: object, width: int | Decimal) -> Bucket[Any, Any]:
         raise CaptureError("CAPTURE_UNSUPPORTED", "bucket width requires a finite positive literal int or Decimal")
     if type(width) is int and width.bit_length() > 13606:
         raise CaptureError("CAPTURE_UNSUPPORTED", "integer bucket width exceeds the 4096-digit resource bound")
-    # Keep exact coefficient/exponent; rendering never rounds or uses float.
     return Bucket(Node("bucket_width", (column.ref, width)))
 
 def count() -> Agg[Never, int]:
@@ -600,7 +589,6 @@ def alias_relationship(relationship: Any, tag: type[AliasTag]) -> Any:
 
 
 def nullable_join_owners(steps: tuple[Node, ...]) -> frozenset[tuple[str, str, str | None]]:
-    """Exact flattened-join null provenance, including inner ancestor refinement."""
     nullable: set[tuple[str, str, str | None]] = set()
     parents: dict[tuple[str, str, str | None], tuple[str, str, str | None]] = {}
     owners: set[tuple[str, str, str | None]] = set()

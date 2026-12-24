@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Optional compiler-free generated read runtime public surface."""
-
 from .unified import GeneratedNativeError
 from .unified.generated_binding import (
     AllowedConnectionFieldProfile,

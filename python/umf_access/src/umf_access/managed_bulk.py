@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Candidate bounded native managed bulk SET; no publication/Truss authority.
-
-All SQL is the original managed compiler program. Preview is advisory. Execution
-reselects and verifies the complete original population in one admitted native
-transaction, with the same original receipt/settlement requirements as actions.
-"""
-
 from __future__ import annotations
 
 import hashlib

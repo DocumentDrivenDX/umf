@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
-// Synthetic current-core fixture for active operation/projection behavior.
 import {declareCoreNullability} from "../../src/index-node-v4";
 import {carriers} from '../../src/core-ideals/postgresql-syntax';
 import type {Document, Nullability} from '../../src/model/types';

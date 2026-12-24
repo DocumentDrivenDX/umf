@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Typed command catalog dispatch. Plans are supplied by the selected target."""
-
 from __future__ import annotations
 
 from collections.abc import Awaitable, Mapping
@@ -13,7 +11,6 @@ from .catalog import Argument, CatalogError, NotCompiledForTarget, TargetPin
 from .native_program import NativeProgram
 from .types import MISSING, ActionRef
 
-# Preserve the published generic parameter spelling and variance.
 PlanT = TypeVar("PlanT", covariant=True)  # noqa: PLC0105
 
 

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Exact native operation values, bounded frames and opaque page tokens."""
 from __future__ import annotations
 
 import json
@@ -25,7 +24,6 @@ _READ_FRAME_REFUSALS={
 
 
 def _json_input(value):
-    """Serialize the explicitly supported Python JSON-like carrier for Rust."""
     def admit(item):
         kind = type(item)
         if item is None or kind in (bool, int, float, str):
@@ -86,7 +84,6 @@ def _native_result_classify(kind, token):
 
 
 def _count_token_nonnegative_rust(token):
-    """Private exact-token stage; the public result_frame route is unchanged."""
     if type(token) is not str:
         raise SessionError('exact native count token required')
     try:
@@ -118,7 +115,6 @@ def canonical(value):
 
 
 def bounded_size(value, limit=MAX_FRAME):
-    """Stop Rust canonical encoding as soon as the UTF-8 frame limit is crossed."""
     if type(limit) is int and limit < 0:
         raise SessionError("native wire frame bound exceeded")
     try:
@@ -194,7 +190,6 @@ def native_arguments(program, item=0):
 
 
 def native_batch_arguments(program):
-    """Serialize admitted input slots per item and fixed literal slots once."""
     sources = {slot['id']: slot['source'] for slot in program['parameterSources']}
     ordered = [sources[name] for name in program['parameterOrder']]
     inputs = [source['parameter'] for source in ordered if source['kind'] == 'input']
@@ -264,8 +259,6 @@ def value_from_native(value,output):
                 datetime.fromisoformat(value)
                 return {'timestamp':value}
         except ValueError:pass
-    # Dynamic carrier objects keep the predecessor's Python comparison path;
-    # exact built-in token kinds were decided by Rust above.
     if type(kind) is not str and kind=='integer' and re.fullmatch(r'-?(?:0|[1-9][0-9]*)',value):return {'integerToken':value}
     if type(kind) is not str and kind=='decimal' and re.fullmatch(r'-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?',value):
         try:
@@ -343,8 +336,6 @@ def result_frame(program,rows,scope,secret):
     if kind=='count':
         _read_frame_shape_rust(kind,0,rows)
         count=value_from_native(rows[0][0],outputs[0])
-        # Keep the predecessor's lookup/type failure order, then send only the
-        # exact built-in decoded integer-token DTO across the Rust boundary.
         integer_token=count['integerToken']
         if type(count) is not dict or set(count)!={'integerToken'} or type(integer_token) is not str:
             raise SessionError('native count result DTO is unsupported')
@@ -392,7 +383,6 @@ def _read_frame_rust():
 
 
 def _read_frame_shape_rust(kind, outputs, rows):
-    """Private post-host shape seam; host row reads and failures stay in Python."""
     native = _read_frame_rust()
     try:
         operation = native.access_stream_read_frame_shape
@@ -410,7 +400,6 @@ def _read_frame_shape_rust(kind, outputs, rows):
 
 
 def _read_frame_cardinality_rust(kind, row_count, bound):
-    """Private post-decode seam; callers must decode all rows before invoking."""
     native = _read_frame_rust()
     try:
         operation = native.access_stream_read_frame_cardinality
@@ -428,7 +417,6 @@ def _read_frame_cardinality_rust(kind, row_count, bound):
 
 
 def reason_code(error: BaseException) -> str:
-    """Map native failures to the fixed public response vocabulary."""
     if getattr(error, "public_code", None) == "WRITE_OUTCOME_UNKNOWN":
         return "WRITE_OUTCOME_UNKNOWN"
     current: BaseException | None = error
@@ -479,7 +467,6 @@ def reason_code(error: BaseException) -> str:
 
 
 def tagged_value_from_native(value, output):
-    """Return an exact UMF literal for positional generated-read frames."""
     decoded = value_from_native(value, output)
     if value is None:
         return None
@@ -490,7 +477,6 @@ def tagged_value_from_native(value, output):
 
 
 def generated_read_value_from_native(value, output, native_type, oid):
-    """Decode a direct PostgreSQL cell using its issued native type and exact OID."""
     if value is None:
         if output.get("nullable") is True:
             return None

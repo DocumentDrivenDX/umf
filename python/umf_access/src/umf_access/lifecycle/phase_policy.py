@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Trusted, source-independent G11 phase policy and accounting primitives.
-
-These are host-side building blocks only. They do not install PostgreSQL
-timeouts, authorize a provider, mint ingress capabilities, or qualify native
-enforcement. The concrete adapter must install and verify transaction_timeout
-before BEGIN, use :class:`PhaseDeadline` before every dispatch and COMMIT, and
-record the returned budget receipt in the effect transaction.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -30,9 +22,6 @@ _POLICY_FIELDS = {
 
 
 def _canonical_bytes(value: Any) -> bytes:
-    """RFC 8785 bytes for this closed integer/string/object subset."""
-    # JCS's UTF-8, lexically sorted object keys and compact separators match
-    # this subset; non-finite and non-JSON values are rejected.
     return json.dumps(value, ensure_ascii=False, sort_keys=True,
                       separators=(',', ':'), allow_nan=False).encode('utf-8')
 
@@ -48,8 +37,6 @@ def _valid_operation_id(value: object) -> bool:
 
 @dataclass(frozen=True, slots=True)
 class FieldReplacementExecutionPolicy:
-    """Immutable trusted host settings; never sourced from plan/options JSON."""
-
     phase_timeout_ms: int = 30_000
     aggregate_affected_rows: int = 100_000
     statement_timeout_ms: int = 30_000
@@ -68,7 +55,6 @@ class FieldReplacementExecutionPolicy:
 
     @classmethod
     def from_trusted_mapping(cls, value: dict[str, Any]) -> FieldReplacementExecutionPolicy:
-        """Build from a trusted host config, with closed keys and exact ints."""
         if type(value) is not dict or set(value) - _POLICY_FIELDS:
             raise CatalogError('phase-policy-invalid')
         try:
@@ -96,7 +82,6 @@ class FieldReplacementExecutionPolicy:
 
 def require_original_policy(policy: FieldReplacementExecutionPolicy,
                             original_digest: str) -> None:
-    """Refuse a resume whose trusted execution policy differs from approval."""
     if (type(policy) is not FieldReplacementExecutionPolicy
             or type(original_digest) is not str
             or len(original_digest) != 64
@@ -112,12 +97,6 @@ class DispatchTimeouts:
 
 
 class PhaseDeadline:
-    """Monotonic absolute phase deadline and per-dispatch timeout clamp.
-
-    Injected clocks support deterministic source controls only. Native timeout
-    behavior must be proven by the PostgreSQL adapter integration tests.
-    """
-
     __slots__ = ('_clock_ns', '_deadline_ns', '_policy', '_started_ns')
 
     def __init__(self, policy: FieldReplacementExecutionPolicy, *,
@@ -142,7 +121,6 @@ class PhaseDeadline:
 
     @property
     def native_transaction_timeout_ms(self) -> int:
-        """Value the adapter must set and verify before BEGIN."""
         return self._policy.phase_timeout_ms
 
     def remaining_ms(self) -> int:
@@ -169,8 +147,6 @@ class PhaseDeadline:
 
 @dataclass(frozen=True, slots=True)
 class _ValidatedMarkerRows:
-    """Private count created only after validating Weft's result marker rows."""
-
     count: int
     _seal: object
 
@@ -180,7 +156,6 @@ _MARKER_ROWS_SEAL = object()
 
 def _validated_marker_rows(column_names: list[str], expected_marker: str,
                            rows: list[tuple[Any, ...]], max_rows: int) -> _ValidatedMarkerRows:
-    """Validate the private affected marker shape and its per-fill bound."""
     if (type(expected_marker) is not str or not expected_marker
             or type(column_names) is not list or column_names != [expected_marker]
             or type(rows) is not list or type(max_rows) is not int
@@ -192,16 +167,6 @@ def _validated_marker_rows(column_names: list[str], expected_marker: str,
 
 
 class PhaseBudgetCounter:
-    """Whole-phase actual marker-row accounting, in dispatch order.
-
-    Charge only a validated private marker result after its own maxRows check.
-    Counts are per fill, so a business row affected by two fills is charged
-    twice. A rejected marker, identity, effect-count or aggregate check poisons
-    the phase, so no receipt/dispatch/commit is available afterward. This
-    bounded receipt is not authority for a selected plan: a concrete adapter
-    must bind each entry to the exact reviewed step order before recording it.
-    """
-
     __slots__ = (
         '_affected_rows',
         '_deadline',
@@ -229,8 +194,6 @@ class PhaseBudgetCounter:
             raise CatalogError('phase-budget-poisoned')
 
     def _poison(self) -> None:
-        # Keep any already-observed effects in memory for diagnostics, but never
-        # let a failed phase produce a receipt or continue dispatch/commit.
         self._poisoned = True
 
     @property
@@ -264,7 +227,6 @@ class PhaseBudgetCounter:
     def charge_marker(self, *, step_id: str, operation: str,
                       column_names: list[str], expected_marker: str,
                       rows: list[tuple[Any, ...]], max_rows: int) -> None:
-        """Validate and charge one actual marker result as one indivisible step."""
         self._require_usable()
         try:
             validated = _validated_marker_rows(
@@ -306,7 +268,6 @@ class PhaseBudgetCounter:
             raise
 
     def receipt(self) -> dict[str, Any]:
-        """Return the exact closed receipt; persist only in the effect transaction."""
         self._require_usable()
         receipt = {
             'profile': PHASE_BUDGET_PROFILE,
@@ -321,7 +282,6 @@ class PhaseBudgetCounter:
 
 def validate_phase_budget_receipt(receipt: dict[str, Any],
                                   policy: FieldReplacementExecutionPolicy) -> None:
-    """Verify the exact durable phase receipt shape and actual-count sum."""
     if (type(policy) is not FieldReplacementExecutionPolicy
             or type(receipt) is not dict
             or set(receipt) != {'profile', 'policyDigest', 'affectedRows',
@@ -360,15 +320,6 @@ def require_retry_after_confirmed_abort(policy: FieldReplacementExecutionPolicy,
                                        phase_binding_digest: str | None = None,
                                        target_identity_digest: str | None = None,
                                        attempt_id: str | None = None) -> None:
-    """Require a private native proof before a caller creates a fresh retry budget.
-
-    The proof issuer is intentionally not defined in this source slice. A real
-    provider must mint it only after positively observing rollback and absence
-    of the committed phase-completion record for the same original phase/target.
-    READY progress may remain after a known abort and must not be deleted or
-    treated as evidence of a completed phase. Dictionaries, booleans and
-    process-local errors are never proofs.
-    """
     require_original_policy(policy, original_policy_digest)
     if type(native_abort_proof) is not _ConfirmedAbortProof:
         raise CatalogError('phase-retry-native-proof-required')

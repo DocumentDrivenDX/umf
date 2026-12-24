@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Bounded process cache for already validated native shape fingerprints.
-
-Callers must observe the complete native fingerprint afresh under the owned
-read interval. This stores no role, grant, action or transaction authority.
-"""
-
 from __future__ import annotations
 
 import math
@@ -55,7 +49,6 @@ _process_cache = PostgresVerificationCache()
 
 
 def configure_postgres_verification_cache(*, max_entries: int = 256, lifetime: timedelta | None = None) -> None:
-    """Configure and clear process-local shape reuse; native proofs stay required."""
     global _process_cache
     _process_cache = PostgresVerificationCache(max_entries=max_entries, lifetime=lifetime)
 

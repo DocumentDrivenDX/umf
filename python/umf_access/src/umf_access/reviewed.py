@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Build-time reviewed reads and immutable catalog artifacts.
-
-The compiler is supplied explicitly at build time. Runtime never imports Weft.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -61,7 +56,6 @@ def _load(text: str) -> dict[str, object]:
 
 
 def _parameter_positions_python(sql: str) -> list[tuple[int, int, int]]:
-    """Lossless parameter-style lexing of compiler-owned SQL, never lowering."""
     positions: list[tuple[int, int, int]] = []
     i = 0
     while i < len(sql):
@@ -126,12 +120,6 @@ def _parameter_positions_python(sql: str) -> list[tuple[int, int, int]]:
 
 
 def _parameter_positions(sql: str) -> list[tuple[int, int, int]]:
-    """Scan legacy DB-API placeholders with Rust for exact builtin strings.
-
-    String subclasses retain the complete predecessor path because Python
-    method overrides on ``startswith``, ``find``, indexing, and ``isalnum``
-    are observable parts of that path.
-    """
     if type(sql) is not str:
         return _parameter_positions_python(sql)
 
@@ -143,8 +131,6 @@ def _parameter_positions(sql: str) -> list[tuple[int, int, int]]:
     if (not callable(profile) or profile() != "umf-access-reviewed-transport/0.1.0"
             or not callable(factory)):
         raise ReadBuildError("installed umf-core lacks reviewed parameter profile")
-    # The binding copies directly from CPython's Unicode representation into a
-    # fallibly reserved Vec<u32>; avoid a second, pointer-heavy Python list.
     scanner = factory(sql)
     reply: bool | None = None
     positions: list[tuple[int, int, int]] = []
@@ -171,8 +157,6 @@ def _parameter_positions(sql: str) -> list[tuple[int, int, int]]:
                     or sql[start + 1:end] != digits or not digits.isascii()
                     or not digits.isdigit() or digits[0] == "0"):
                 raise ReadBuildError("native reviewed scanner result differs")
-            # Keep Python's arbitrary precision and digit-limit semantics,
-            # and do so before asking Rust to scan beyond this placeholder.
             ordinal = int(digits) - 1
             positions.append((start, end, ordinal))
         elif kind == "error":
@@ -205,11 +189,6 @@ def _dbapi_order(sql: str, order: list[str]) -> list[str]:
 
 
 def _compiler_transport(artifact: Mapping[str, object], *, catalog: bool = False) -> bool:
-    """Retain transport sealed by the compiler; legacy catalogs keep their ABI.
-
-    This digest is an integrity check within trusted build/catalog custody, not
-    authentication of an arbitrary program supplied by a caller.
-    """
     structural = dict(artifact)
     structural.pop("generatedSource", None)
     structural.pop("stageOne", None)
@@ -226,9 +205,6 @@ def _compiler_transport(artifact: Mapping[str, object], *, catalog: bool = False
             or any(not isinstance(name, str) or name not in native_order for name in order)):
             raise ReadBuildError("compiler transport inventory invalid")
         return True
-    # Older SDK catalogs appended their own transport after compiler sealing.
-    # Only catalog loading permits that form; a build must not accept supplied
-    # but unsealed compiler transport and silently reinterpret it.
     if catalog and present[0]:
         structural.pop("dbapiSql")
         structural.pop("dbapiParameterOrder")
@@ -238,7 +214,6 @@ def _compiler_transport(artifact: Mapping[str, object], *, catalog: bool = False
 
 
 def parameter_style(sql: str, count: int) -> tuple[str, tuple[int, ...]]:
-    """Build-time DB-API conversion with explicit compiler slot ordinals."""
     positions = _parameter_positions(sql)
     if any(index >= count for _, _, index in positions):
         raise ReadBuildError("compiler parameter ordinal outside inventory")
@@ -278,7 +253,6 @@ def _carrier(annotation: object, *, projection: bool = False) -> tuple[str, bool
 
 
 def parameter_signature(annotation: object) -> dict[str, object]:
-    """Original list facets are local read-parameter metadata, not scalar widening."""
     from types import UnionType
     from typing import Annotated, Union, get_args, get_origin
 
@@ -299,7 +273,6 @@ def parameter_signature(annotation: object) -> dict[str, object]:
 
 
 def validate_list_parameters(parameters: object, values: Mapping[str, object]) -> None:
-    """Validate every original list facet before dispatch, preserving all values."""
     if type(parameters) is not list:
         raise ReadBuildError("original parameter inventory required")
     for descriptor in parameters:
@@ -392,7 +365,7 @@ def _generation(*models: type[BaseModel]) -> dict[str, object] | None:
         digest = getattr(model, "UMF_BUNDLE_INPUT_DIGEST", None)
         abi = getattr(model, "UMF_RUNTIME_ABI", None)
         if digest is None and abi is None:
-            continue  # Explicit standalone reviewed models have no stage one.
+            continue
         if (
             type(digest) is not str
             or not re.fullmatch("[0-9a-f]{64}", digest)
@@ -411,8 +384,6 @@ def _generation(*models: type[BaseModel]) -> dict[str, object] | None:
 
 @dataclass(frozen=True)
 class ReviewedSQL(Generic[P, R]):
-    """Fixed authored text, explicit generated parameter/result types, no execution."""
-
     sql: str
     parameters: type[P]
     result: type[R]
@@ -516,7 +487,6 @@ class ReviewedSQL(Generic[P, R]):
 
 
 def catalog_fence(artifact: Mapping[str, object]) -> dict[str, object] | None:
-    """Retain the original deployment and every selected configuration origin."""
     def refuse() -> NoReturn:
         raise ReadBuildError("NATIVE_TEXT_SEARCH_FENCE_REQUIRED")
     fenced_version = artifact.get("version") in ("weft.raw-read/0.2", "weft.native-action/0.2", "weft.native-bulk/0.2", "weft.search/0.2")
@@ -593,8 +563,6 @@ def catalog_fence(artifact: Mapping[str, object]) -> dict[str, object] | None:
         source = parameter.get("source") if isinstance(parameter, dict) else None
         if not isinstance(source, dict) or set(source) != {"literal"}:
             refuse()
-    # Retain this original owner deployment program as inert source metadata.
-    # Runtime never executes CREATE VIEW/ALTER OWNER or grants privileges.
     program = packet.get("deploymentProgram")
     if (not isinstance(program, dict)
         or set(program) != {"version", "createViewSql", "alterOwnerSql", "ownerPrerequisites", "readerPrerequisites"}
@@ -621,7 +589,6 @@ def catalog_fence(artifact: Mapping[str, object]) -> dict[str, object] | None:
 
 
 def _require_source_exact(artifact: Mapping[str, object]) -> None:
-    """Require original-owner native schema proof before promoting PG reads."""
     if artifact.get("target") not in ("postgresql18", "lakebase18"):
         return
     obligations = artifact.get("obligations")
@@ -639,8 +606,6 @@ def _require_source_exact(artifact: Mapping[str, object]) -> None:
 
 @dataclass(frozen=True)
 class CatalogRead(Generic[P, R]):
-    """Serialized checked-in artifact plus exact model types. No SQL builder."""
-
     artifact_json: str
     parameters: type[P]
     result: type[R]
@@ -694,7 +659,6 @@ class CatalogRead(Generic[P, R]):
 
 
 def captured_source(variant: object, *, binding: Mapping[str, object]) -> GeneratedSource:
-    """Validate every captured reference against its exact target model bytes."""
     from .capture import CapturedVariant
     if not isinstance(variant, CapturedVariant):
         raise ReadBuildError("captured query variant required")
@@ -731,7 +695,6 @@ def captured_source(variant: object, *, binding: Mapping[str, object]) -> Genera
 
 
 def build_query(declaration: object, compiler: ReadCompiler, *, parameters: type[P], result: type[R], target: str, binding: Mapping[str, object], row_cap: int = 1000) -> CatalogRead[P, R]:
-    """Capture one closed DSL read and compile it through the same Weft entrypoint."""
     from .capture import CapturedDeclaration
     from .dsl import render_logical, render_related_logical
 
@@ -762,7 +725,7 @@ def build_query(declaration: object, compiler: ReadCompiler, *, parameters: type
         related_relationship=related.relationship if related is not None else None,
     )
     artifact = compiled.artifact()
-    artifact.pop("catalogDigest", None)  # artifact() already excludes this local digest.
+    artifact.pop("catalogDigest", None)
     artifact["generatedSource"] = asdict(source)
     artifact["catalogDigest"] = hashlib.sha256(_json(artifact).encode()).hexdigest()
     return CatalogRead(_json(artifact), parameters, result, source)

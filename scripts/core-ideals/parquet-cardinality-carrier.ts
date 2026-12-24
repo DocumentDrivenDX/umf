@@ -12,7 +12,6 @@ export type ParquetCardinalityCarrier=Availability&(
  {kind:'map';keyType:keyof typeof parquetCarriers;value:ParquetCardinalityCarrier}|
  {kind:'record';fields:{name:string;type:ParquetCardinalityCarrier}[]}
 );
-/** Empty native schema file. Explicit carrier choice, never an implicit ideal or row conversion. */
 export function parquetCardinalityFile(recordName:string,fieldName:string,input:ParquetCardinalityCarrier):Uint8Array {
  const carrier=copyJson(input) as unknown as ParquetCardinalityCarrier;
  const fail=(message:string):never=>{throw new UmfError('PARQUET_CARDINALITY_CARRIER',message);};

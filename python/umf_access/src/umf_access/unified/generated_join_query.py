@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Typed per-client facade for the issued one-edge required join slice."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -66,8 +64,6 @@ def _unescape_component(value: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class RequiredJoinBinding:
-    """One concrete client-owned RequiredJoin and its issued disposition."""
-
     relationship: RequiredJoin[Any, Any, Any]
     relationship_module: str
     relationship_id: str
@@ -96,7 +92,6 @@ def build_required_join_bindings(
     root: Mapping[str, object],
     client_token: object,
 ) -> tuple[Mapping[str, object], Mapping[str, RequiredJoinBinding]]:
-    """Rebind original generated relationships to this facade's client token."""
     joins = root.get("requiredInnerJoins")
     if not isinstance(joins, Mapping) or joins.get("profile") != "weft.generated-required-inner-join-catalog/1":
         raise TypeError("generated required Relationship catalog is absent")
@@ -135,8 +130,6 @@ def build_required_join_bindings(
             or target.source != ref.source
             or original.ref.alias is not None
         ):
-            # Preserve this source member as an unsupported client-owned join
-            # token; Query.join will return a fixed unsupported error.
             status, reason = "unsupported", "relationship-outside-required-inner-join-profile"
         elif disposition.get("status") == "unsupported":
             status, reason = "unsupported", cast(str, disposition.get("reason", "unsupported"))

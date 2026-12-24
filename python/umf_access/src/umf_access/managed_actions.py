@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Managed raw Delta execution of original compiler programs.
-
-This is separate from Ashlar publication targets. The caller supplies a qualified
-native admission/transaction interval; no connection or authority is invented.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -35,8 +29,6 @@ from .protocols import (
 
 
 class ManagedNativeConflict(Exception):
-    """Only an independently verified original native serialization conflict."""
-
     def __init__(self, original):
         self.original = original
         super().__init__("Original managed native conflict; no retry")
@@ -88,8 +80,6 @@ class ManagedDeltaActionExecutor:
                     self.connection, state.program, state.request, deadline=deadline
                 )
             ) as native:
-                # The owner proves these native identities and holds their current
-                # source/role/identity fence through the original commit interval.
                 state.scope = NativeScope(
                     native.store,
                     native.epoch,
@@ -213,8 +203,6 @@ class ManagedDeltaActionExecutor:
                 )
                 native.recheck()
                 check_time()
-                # Owner commits data + these exact markers + original request in
-                # one native transaction and returns its exact retained receipt.
                 commit_started = True
                 state.receipt = checked_receipt(
                     native.commit(markers_json=markers), state.scope
