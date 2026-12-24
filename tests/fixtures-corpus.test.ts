@@ -20,11 +20,16 @@ test('every operation case passes',()=>{
  const files=(readdirSync(root,{recursive:true}) as string[]).filter(name=>name.endsWith('.cases.json')).sort();
  const failures:string[]=[];
  let ran=0;
- for(const file of files)for(const testCase of JSON.parse(readFileSync(join(root,file),'utf8')).cases){
+ for(const file of files){
+ const document=JSON.parse(readFileSync(join(root,file),'utf8'));
+ for(let testCase of document.cases){
   if(testCase.kind!=='operation')continue;
+  if(document.resources&&!testCase.resources)testCase={...testCase,resources:document.resources};
+  const resources=Object.fromEntries(Object.entries(testCase.resources??{}).map(([name,path])=>[name,JSON.parse(readFileSync(join(root,'..',path as string),'utf8'))]));
   ran++;
-  const report=verdict(testCase,call({op:testCase.operation,...testCase.input}));
+  const report=verdict(testCase,call({op:testCase.operation,...testCase.input,...(testCase.resources?{resources}:{})}));
   if(!report.pass)failures.push(`${file}#${testCase.id}: ${JSON.stringify(report.differences)}`);
+ }
  }
  expect(ran).toBeGreaterThan(0);
  expect(failures).toEqual([]);
