@@ -23,7 +23,6 @@ const CONTROL_CODES = new Set([
   "DEADLINE_EXCEEDED",
 ]);
 
-/** Synchronous public projection facade over its closed Rust wire family. */
 export function createAvroJsonSchemaRustDefault(
   engine: AvroJsonSchemaProjectionEngine,
   isNativeUmfCoreError: NativeErrorGuard = () => false,
