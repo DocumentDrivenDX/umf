@@ -1,0 +1,71 @@
+{
+  "profile": "umf.fixtures/1",
+  "corpus": "fixtures-selftest",
+  "version": "1",
+  "resources": {
+    "coreSchema": "spec/core/schema.json",
+    "referenceSchema": "spec/core/semantic-type-reference.schema.json",
+    "packageSchema": "spec/core/extension-package.schema.json",
+    "constraints": "spec/metamodel/generated/core-constraints.json",
+    "domainPolicy": "spec/metamodel/generated/domain-policy.json"
+  },
+  "cases": [
+    {
+      "kind": "operation",
+      "id": "file-level-resources",
+      "operation": "model/scalarTypesForVersion",
+      "input": {
+        "registry": [],
+        "version": "0.10.0"
+      },
+      "expect": {
+        "result": [
+          "boolean",
+          "integer",
+          "decimal",
+          "float",
+          "string",
+          "binary",
+          "date",
+          "time",
+          "timestamp",
+          "bits128",
+          "uuid",
+          "json"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "case-level-resources",
+      "operation": "model/scalarTypesForVersion",
+      "input": {
+        "registry": [],
+        "version": "0.10.0"
+      },
+      "expect": {
+        "result": [
+          "boolean",
+          "integer",
+          "decimal",
+          "float",
+          "string",
+          "binary",
+          "date",
+          "time",
+          "timestamp",
+          "bits128",
+          "uuid",
+          "json"
+        ]
+      },
+      "resources": {
+        "coreSchema": "spec/core/schema.json",
+        "referenceSchema": "spec/core/semantic-type-reference.schema.json",
+        "packageSchema": "spec/core/extension-package.schema.json",
+        "constraints": "spec/metamodel/generated/core-constraints.json",
+        "domainPolicy": "spec/metamodel/generated/domain-policy.json"
+      }
+    }
+  ]
+}

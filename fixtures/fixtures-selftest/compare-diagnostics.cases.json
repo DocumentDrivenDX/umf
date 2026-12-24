@@ -1,0 +1,124 @@
+{
+  "profile": "umf.fixtures/1",
+  "corpus": "fixtures-selftest",
+  "version": "1",
+  "cases": [
+    {
+      "kind": "operation",
+      "id": "unknown-kind",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "query",
+          "id": "c",
+          "expect": {
+            "rows": []
+          }
+        },
+        "observed": {
+          "rows": []
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_CASE"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "expect-missing",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c"
+        },
+        "observed": {
+          "rows": []
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_CASE"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "operation-expects-both",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "operation",
+          "id": "c",
+          "expect": {
+            "result": 1,
+            "codes": []
+          }
+        },
+        "observed": "{\"profile\":\"umf.core-wire/1\",\"status\":\"ok\",\"wire\":\"{\\\"kind\\\":\\\"number\\\",\\\"bits\\\":\\\"3ff0000000000000\\\"}\"}"
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_CASE"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "database-expects-neither",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {}
+        },
+        "observed": {
+          "rows": []
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_CASE"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "observed-not-envelope",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "operation",
+          "id": "c",
+          "expect": {
+            "result": 1
+          }
+        },
+        "observed": "not json"
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_OBSERVED"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "case-missing",
+      "operation": "fixtures/compare",
+      "input": {
+        "observed": {
+          "rows": []
+        }
+      },
+      "expect": {
+        "codes": [
+          "REQUEST"
+        ]
+      }
+    }
+  ]
+}
