@@ -1,0 +1,1010 @@
+diff -ruN a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml	2006-07-23 21:21:28
++++ b/Cargo.toml	2026-12-24 03:37:25
+@@ -46,6 +46,7 @@
+ async-tokio = ["dep:tokio"]
+ default = []
+ rdf-12 = ["oxrdf/rdf-12"]
++umf-deterministic-hash = []
+ 
+ [lib]
+ name = "oxttl"
+@@ -62,6 +63,7 @@
+ 
+ [dependencies.oxrdf]
+ version = "=0.3.5"
++default-features = false
+ 
+ [dependencies.thiserror]
+ version = ">=1.0.50, <3.0"
+diff -ruN a/Cargo.toml.orig b/Cargo.toml.orig
+--- a/Cargo.toml.orig	2006-07-23 21:21:28
++++ b/Cargo.toml.orig	2026-12-24 03:37:25
+@@ -13,12 +13,13 @@
+ 
+ [features]
+ default = []
+-rdf-12 = ["oxrdf/rdf-12"]
+ async-tokio = ["dep:tokio"]
++umf-deterministic-hash = []
++rdf-12 = ["oxrdf/rdf-12"]
+ 
+ [dependencies]
+ memchr.workspace = true
+-oxrdf.workspace = true
++oxrdf = { version = "=0.3.5", default-features = false }
+ oxiri.workspace = true
+ oxilangtag.workspace = true
+ thiserror.workspace = true
+diff -ruN a/LICENSE-APACHE b/LICENSE-APACHE
+--- a/LICENSE-APACHE	1969-12-31 19:00:00
++++ b/LICENSE-APACHE	2026-12-24 03:37:25
+@@ -0,0 +1,201 @@
++                              Apache License
++                        Version 2.0, January 2004
++                     http://www.apache.org/licenses/
++
++TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
++
++1. Definitions.
++
++   "License" shall mean the terms and conditions for use, reproduction,
++   and distribution as defined by Sections 1 through 9 of this document.
++
++   "Licensor" shall mean the copyright owner or entity authorized by
++   the copyright owner that is granting the License.
++
++   "Legal Entity" shall mean the union of the acting entity and all
++   other entities that control, are controlled by, or are under common
++   control with that entity. For the purposes of this definition,
++   "control" means (i) the power, direct or indirect, to cause the
++   direction or management of such entity, whether by contract or
++   otherwise, or (ii) ownership of fifty percent (50%) or more of the
++   outstanding shares, or (iii) beneficial ownership of such entity.
++
++   "You" (or "Your") shall mean an individual or Legal Entity
++   exercising permissions granted by this License.
++
++   "Source" form shall mean the preferred form for making modifications,
++   including but not limited to software source code, documentation
++   source, and configuration files.
++
++   "Object" form shall mean any form resulting from mechanical
++   transformation or translation of a Source form, including but
++   not limited to compiled object code, generated documentation,
++   and conversions to other media types.
++
++   "Work" shall mean the work of authorship, whether in Source or
++   Object form, made available under the License, as indicated by a
++   copyright notice that is included in or attached to the work
++   (an example is provided in the Appendix below).
++
++   "Derivative Works" shall mean any work, whether in Source or Object
++   form, that is based on (or derived from) the Work and for which the
++   editorial revisions, annotations, elaborations, or other modifications
++   represent, as a whole, an original work of authorship. For the purposes
++   of this License, Derivative Works shall not include works that remain
++   separable from, or merely link (or bind by name) to the interfaces of,
++   the Work and Derivative Works thereof.
++
++   "Contribution" shall mean any work of authorship, including
++   the original version of the Work and any modifications or additions
++   to that Work or Derivative Works thereof, that is intentionally
++   submitted to Licensor for inclusion in the Work by the copyright owner
++   or by an individual or Legal Entity authorized to submit on behalf of
++   the copyright owner. For the purposes of this definition, "submitted"
++   means any form of electronic, verbal, or written communication sent
++   to the Licensor or its representatives, including but not limited to
++   communication on electronic mailing lists, source code control systems,
++   and issue tracking systems that are managed by, or on behalf of, the
++   Licensor for the purpose of discussing and improving the Work, but
++   excluding communication that is conspicuously marked or otherwise
++   designated in writing by the copyright owner as "Not a Contribution."
++
++   "Contributor" shall mean Licensor and any individual or Legal Entity
++   on behalf of whom a Contribution has been received by Licensor and
++   subsequently incorporated within the Work.
++
++2. Grant of Copyright License. Subject to the terms and conditions of
++   this License, each Contributor hereby grants to You a perpetual,
++   worldwide, non-exclusive, no-charge, royalty-free, irrevocable
++   copyright license to reproduce, prepare Derivative Works of,
++   publicly display, publicly perform, sublicense, and distribute the
++   Work and such Derivative Works in Source or Object form.
++
++3. Grant of Patent License. Subject to the terms and conditions of
++   this License, each Contributor hereby grants to You a perpetual,
++   worldwide, non-exclusive, no-charge, royalty-free, irrevocable
++   (except as stated in this section) patent license to make, have made,
++   use, offer to sell, sell, import, and otherwise transfer the Work,
++   where such license applies only to those patent claims licensable
++   by such Contributor that are necessarily infringed by their
++   Contribution(s) alone or by combination of their Contribution(s)
++   with the Work to which such Contribution(s) was submitted. If You
++   institute patent litigation against any entity (including a
++   cross-claim or counterclaim in a lawsuit) alleging that the Work
++   or a Contribution incorporated within the Work constitutes direct
++   or contributory patent infringement, then any patent licenses
++   granted to You under this License for that Work shall terminate
++   as of the date such litigation is filed.
++
++4. Redistribution. You may reproduce and distribute copies of the
++   Work or Derivative Works thereof in any medium, with or without
++   modifications, and in Source or Object form, provided that You
++   meet the following conditions:
++
++   (a) You must give any other recipients of the Work or
++       Derivative Works a copy of this License; and
++
++   (b) You must cause any modified files to carry prominent notices
++       stating that You changed the files; and
++
++   (c) You must retain, in the Source form of any Derivative Works
++       that You distribute, all copyright, patent, trademark, and
++       attribution notices from the Source form of the Work,
++       excluding those notices that do not pertain to any part of
++       the Derivative Works; and
++
++   (d) If the Work includes a "NOTICE" text file as part of its
++       distribution, then any Derivative Works that You distribute must
++       include a readable copy of the attribution notices contained
++       within such NOTICE file, excluding those notices that do not
++       pertain to any part of the Derivative Works, in at least one
++       of the following places: within a NOTICE text file distributed
++       as part of the Derivative Works; within the Source form or
++       documentation, if provided along with the Derivative Works; or,
++       within a display generated by the Derivative Works, if and
++       wherever such third-party notices normally appear. The contents
++       of the NOTICE file are for informational purposes only and
++       do not modify the License. You may add Your own attribution
++       notices within Derivative Works that You distribute, alongside
++       or as an addendum to the NOTICE text from the Work, provided
++       that such additional attribution notices cannot be construed
++       as modifying the License.
++
++   You may add Your own copyright statement to Your modifications and
++   may provide additional or different license terms and conditions
++   for use, reproduction, or distribution of Your modifications, or
++   for any such Derivative Works as a whole, provided Your use,
++   reproduction, and distribution of the Work otherwise complies with
++   the conditions stated in this License.
++
++5. Submission of Contributions. Unless You explicitly state otherwise,
++   any Contribution intentionally submitted for inclusion in the Work
++   by You to the Licensor shall be under the terms and conditions of
++   this License, without any additional terms or conditions.
++   Notwithstanding the above, nothing herein shall supersede or modify
++   the terms of any separate license agreement you may have executed
++   with Licensor regarding such Contributions.
++
++6. Trademarks. This License does not grant permission to use the trade
++   names, trademarks, service marks, or product names of the Licensor,
++   except as required for reasonable and customary use in describing the
++   origin of the Work and reproducing the content of the NOTICE file.
++
++7. Disclaimer of Warranty. Unless required by applicable law or
++   agreed to in writing, Licensor provides the Work (and each
++   Contributor provides its Contributions) on an "AS IS" BASIS,
++   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
++   implied, including, without limitation, any warranties or conditions
++   of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
++   PARTICULAR PURPOSE. You are solely responsible for determining the
++   appropriateness of using or redistributing the Work and assume any
++   risks associated with Your exercise of permissions under this License.
++
++8. Limitation of Liability. In no event and under no legal theory,
++   whether in tort (including negligence), contract, or otherwise,
++   unless required by applicable law (such as deliberate and grossly
++   negligent acts) or agreed to in writing, shall any Contributor be
++   liable to You for damages, including any direct, indirect, special,
++   incidental, or consequential damages of any character arising as a
++   result of this License or out of the use or inability to use the
++   Work (including but not limited to damages for loss of goodwill,
++   work stoppage, computer failure or malfunction, or any and all
++   other commercial damages or losses), even if such Contributor
++   has been advised of the possibility of such damages.
++
++9. Accepting Warranty or Additional Liability. While redistributing
++   the Work or Derivative Works thereof, You may choose to offer,
++   and charge a fee for, acceptance of support, warranty, indemnity,
++   or other liability obligations and/or rights consistent with this
++   License. However, in accepting such obligations, You may act only
++   on Your own behalf and on Your sole responsibility, not on behalf
++   of any other Contributor, and only if You agree to indemnify,
++   defend, and hold each Contributor harmless for any liability
++   incurred by, or claims asserted against, such Contributor by reason
++   of your accepting any such warranty or additional liability.
++
++END OF TERMS AND CONDITIONS
++
++APPENDIX: How to apply the Apache License to your work.
++
++   To apply the Apache License to your work, attach the following
++   boilerplate notice, with the fields enclosed by brackets "[]"
++   replaced with your own identifying information. (Don't include
++   the brackets!)  The text should be enclosed in the appropriate
++   comment syntax for the file format. We also recommend that a
++   file or class name and description of purpose be included on the
++   same "printed page" as the copyright notice for easier
++   identification within third-party archives.
++
++Copyright [yyyy] [name of copyright owner]
++
++Licensed under the Apache License, Version 2.0 (the "License");
++you may not use this file except in compliance with the License.
++You may obtain a copy of the License at
++
++	http://www.apache.org/licenses/LICENSE-2.0
++
++Unless required by applicable law or agreed to in writing, software
++distributed under the License is distributed on an "AS IS" BASIS,
++WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++See the License for the specific language governing permissions and
++limitations under the License.
+diff -ruN a/LICENSE-MIT b/LICENSE-MIT
+--- a/LICENSE-MIT	1969-12-31 19:00:00
++++ b/LICENSE-MIT	2026-12-24 03:37:25
+@@ -0,0 +1,25 @@
++Copyright (c) 2018 Oxigraph developers
++
++Permission is hereby granted, free of charge, to any
++person obtaining a copy of this software and associated
++documentation files (the "Software"), to deal in the
++Software without restriction, including without
++limitation the rights to use, copy, modify, merge,
++publish, distribute, sublicense, and/or sell copies of
++the Software, and to permit persons to whom the Software
++is furnished to do so, subject to the following
++conditions:
++
++The above copyright notice and this permission notice
++shall be included in all copies or substantial portions
++of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
++ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
++TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
++PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
++SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
++CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
++OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
++IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
++DEALINGS IN THE SOFTWARE.
+diff -ruN a/PROVENANCE.md b/PROVENANCE.md
+--- a/PROVENANCE.md	1969-12-31 19:00:00
++++ b/PROVENANCE.md	2026-12-24 03:37:25
+@@ -0,0 +1,12 @@
++# Vendored `oxttl` source
++
++This directory starts from the published crates.io package `oxttl` 0.2.5.
++
++- Published crate checksum (SHA-256): `c2f5a5c0e82734bb66c9e2a82839bafca5cc129531c51b92f428a4f43405793d`
++- Upstream repository: <https://github.com/oxigraph/oxigraph/tree/master/lib/oxttl>
++- Upstream source revision recorded by the published package: `14813bfd1d41926af97875692ca46c3f97ed6d80`
++- Upstream package license expression, preserved in `Cargo.toml`: `MIT OR Apache-2.0`
++
++The published package's `README.md`, normalized `Cargo.toml`, original `Cargo.toml.orig`, and `src/` are preserved. Cargo cache bookkeeping files and the package's lockfile are intentionally omitted. UMF's local patch adds opt-in deterministic blank-node labels for Turtle/TriG parsing, an ordered inventory of declared TriG graph blocks, and a feature-gated deterministic standard-library hasher for parser lookup maps. The parser uses the published `oxrdf` crate. UMF selects its explicit blank-label mode for Turtle and TriG.
++
++The upstream LICENSE-MIT and LICENSE-APACHE texts are included from the same pinned revision. Local UMF parser hook changes are identified by the `umf_blank_labels` and `declared_graphs` APIs in terse.rs, turtle.rs and trig.rs; the deterministic hasher is selected by `umf-deterministic-hash` in lib.rs.
+diff -ruN a/src/lexer.rs b/src/lexer.rs
+--- a/src/lexer.rs	2006-07-23 21:21:28
++++ b/src/lexer.rs	2026-12-24 03:37:25
+@@ -9,7 +9,7 @@
+ use oxrdf::NamedNode;
+ use std::borrow::Cow;
+ use std::cmp::min;
+-use std::collections::HashMap;
++use crate::HashMap;
+ use std::ops::Range;
+ use std::str;
+ 
+diff -ruN a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs	2006-07-23 21:21:28
++++ b/src/lib.rs	2026-12-24 03:37:25
+@@ -4,6 +4,23 @@
+ #![doc(html_favicon_url = "https://raw.githubusercontent.com/oxigraph/oxigraph/main/logo.svg")]
+ #![doc(html_logo_url = "https://raw.githubusercontent.com/oxigraph/oxigraph/main/logo.svg")]
+ 
++#[cfg(feature = "umf-deterministic-hash")]
++pub(crate) type HashMap<K, V> = std::collections::HashMap<
++    K,
++    V,
++    std::hash::BuildHasherDefault<std::collections::hash_map::DefaultHasher>,
++>;
++#[cfg(not(feature = "umf-deterministic-hash"))]
++pub(crate) type HashMap<K, V> = std::collections::HashMap<K, V>;
++
++#[cfg(feature = "umf-deterministic-hash")]
++pub(crate) type HashSet<T> = std::collections::HashSet<
++    T,
++    std::hash::BuildHasherDefault<std::collections::hash_map::DefaultHasher>,
++>;
++#[cfg(not(feature = "umf-deterministic-hash"))]
++pub(crate) type HashSet<T> = std::collections::HashSet<T>;
++
+ mod chunker;
+ mod lexer;
+ mod line_formats;
+diff -ruN a/src/n3.rs b/src/n3.rs
+--- a/src/n3.rs	2006-07-23 21:21:28
++++ b/src/n3.rs	2026-12-24 03:37:25
+@@ -15,7 +15,7 @@
+ use oxrdf::{
+     BlankNode, GraphName, Literal, NamedNode, NamedNodeRef, NamedOrBlankNode, Quad, Term, Variable,
+ };
+-use std::collections::HashMap;
++use crate::HashMap;
+ use std::collections::hash_map::Iter;
+ use std::fmt;
+ use std::io::Read;
+diff -ruN a/src/terse.rs b/src/terse.rs
+--- a/src/terse.rs	2006-07-23 21:21:28
++++ b/src/terse.rs	2026-12-24 03:37:25
+@@ -1,15 +1,15 @@
+ //! Shared parser implementation for Turtle and TriG.
+ 
+-use crate::lexer::{N3Lexer, N3LexerMode, N3LexerOptions, N3Token, resolve_local_name};
++use crate::lexer::{resolve_local_name, N3Lexer, N3LexerMode, N3LexerOptions, N3Token};
+ use crate::toolkit::{Lexer, Parser, RuleRecognizer, RuleRecognizerError, TokenOrLineJump};
+ use crate::{MAX_BUFFER_SIZE, MIN_BUFFER_SIZE};
+ use oxiri::Iri;
++use oxrdf::vocab::{rdf, xsd};
+ #[cfg(feature = "rdf-12")]
+ use oxrdf::Triple;
+-use oxrdf::vocab::{rdf, xsd};
+ use oxrdf::{BlankNode, GraphName, Literal, NamedNode, NamedOrBlankNode, Quad, Term};
+-use std::collections::HashMap;
+ use std::collections::hash_map::Iter;
++use crate::{HashMap, HashSet};
+ 
+ pub struct TriGRecognizer {
+     stack: Vec<TriGState>,
+@@ -27,12 +27,47 @@
+     pub lexer_options: N3LexerOptions,
+     pub with_graph_name: bool,
+     prefixes: HashMap<String, Iri<String>>,
++    umf_blank_labels: bool,
++    next_generated_blank: usize,
++    declared_graphs: Vec<GraphName>,
++    declared_graphs_seen: HashSet<GraphName>,
+ }
+ 
+ impl TriGRecognizerContext {
+     pub fn prefixes(&self) -> Iter<'_, String, Iri<String>> {
+         self.prefixes.iter()
+     }
++
++    pub fn declared_graphs(&self) -> &[GraphName] {
++        &self.declared_graphs
++    }
++
++    fn generated_blank_node(&mut self) -> BlankNode {
++        if !self.umf_blank_labels {
++            return BlankNode::default();
++        }
++        let label = format!("g_{}", self.next_generated_blank);
++        self.next_generated_blank += 1;
++        BlankNode::new_unchecked(label)
++    }
++
++    fn explicit_blank_node(&self, label: &str) -> BlankNode {
++        if self.umf_blank_labels {
++            let scalar_hex = label
++                .chars()
++                .map(|scalar| format!("{:06x}", scalar as u32))
++                .collect::<String>();
++            BlankNode::new_unchecked(format!("e_{scalar_hex}"))
++        } else {
++            BlankNode::new_unchecked(label)
++        }
++    }
++
++    fn record_declared_graph(&mut self, graph: &GraphName) {
++        if *graph != GraphName::DefaultGraph && self.declared_graphs_seen.insert(graph.clone()) {
++            self.declared_graphs.push(graph.clone());
++        }
++    }
+ }
+ 
+ impl RuleRecognizer for TriGRecognizer {
+@@ -220,7 +255,7 @@
+                     N3Token::BlankNodeLabel(label) => {
+                         self.stack
+                             .push(TriGState::WrappedGraphOrPredicateObjectList {
+-                                term: BlankNode::new_unchecked(label).into(),
++                                term: context.explicit_blank_node(label).into(),
+                             });
+                         self
+                     }
+@@ -265,11 +300,11 @@
+                     if token == N3Token::Punctuation("]") {
+                         self.stack
+                             .push(TriGState::WrappedGraphOrPredicateObjectList {
+-                                term: BlankNode::default().into(),
++                                term: context.generated_blank_node().into(),
+                             });
+                         self
+                     } else {
+-                        self.cur_subject.push(BlankNode::default().into());
++                        self.cur_subject.push(context.generated_blank_node().into());
+                         self.stack.push(TriGState::ExpectDot);
+                         self.stack.push(TriGState::SubjectBlankNodePropertyListEnd);
+                         self.stack.push(TriGState::PredicateObjectList);
+@@ -301,7 +336,7 @@
+                         self.cur_subject.push(rdf::NIL.into());
+                         self
+                     } else {
+-                        let root = BlankNode::default();
++                        let root = context.generated_blank_node();
+                         self.cur_subject.push(root.clone().into());
+                         self.cur_subject.push(root.into());
+                         self.cur_predicate.push(rdf::FIRST.into());
+@@ -318,23 +353,30 @@
+                         results.push(Quad::new(old, rdf::REST, rdf::NIL, self.cur_graph.clone()));
+                         self
+                     } else {
+-                        let new = BlankNode::default();
+-                        results.push(Quad::new(
+-                            old,
+-                            rdf::REST,
+-                            new.clone(),
+-                            self.cur_graph.clone(),
+-                        ));
++                        let new = context.generated_blank_node();
++                        let rest = Quad::new(old, rdf::REST, new.clone(), self.cur_graph.clone());
+                         self.cur_subject.push(new.into());
+-                        self.stack.push(TriGState::ObjectCollectionPossibleEnd);
++                        self.stack.push(if context.umf_blank_labels {
++                            TriGState::SubjectCollectionPossibleEnd
++                        } else {
++                            TriGState::ObjectCollectionPossibleEnd { nested_list_item: false }
++                        });
+                         self.stack.push(TriGState::Object);
+-                        self.recognize_next(TokenOrLineJump::Token(token), context, results, errors)
++                        if context.umf_blank_labels {
++                            let recognizer = self.recognize_next(TokenOrLineJump::Token(token), context, results, errors);
++                            results.push(rest);
++                            recognizer
++                        } else {
++                            results.push(rest);
++                            self.recognize_next(TokenOrLineJump::Token(token), context, results, errors)
++                        }
+                     }
+                 }
+                 // [5]  wrappedGraph  ::=  '{' triplesBlock? '}'
+                 // [6]  triplesBlock  ::=  triples ('.' triplesBlock?)?
+                 TriGState::WrappedGraph => {
+                     if token == N3Token::Punctuation("{") {
++                        context.record_declared_graph(&self.cur_graph);
+                         self.stack.push(TriGState::WrappedGraphPossibleEnd);
+                         self.stack.push(TriGState::Triples);
+                         self
+@@ -372,7 +414,7 @@
+                         // Early end
+                     }
+                     N3Token::Punctuation("[") => {
+-                        self.cur_subject.push(BlankNode::default().into());
++                        self.cur_subject.push(context.generated_blank_node().into());
+                         self.stack
+                             .push(TriGState::TriplesBlankNodePropertyListCurrent);
+                         self
+@@ -401,7 +443,7 @@
+                     },
+                     N3Token::BlankNodeLabel(label) => {
+                         self.cur_subject
+-                            .push(BlankNode::new_unchecked(label).into());
++                            .push(context.explicit_blank_node(label).into());
+                         self.stack.push(TriGState::PredicateObjectList);
+                         self
+                     }
+@@ -457,7 +499,7 @@
+                         Err(e) => self.error(errors, e),
+                     },
+                     N3Token::BlankNodeLabel(label) => {
+-                        self.cur_graph = BlankNode::new_unchecked(label).into();
++                        self.cur_graph = context.explicit_blank_node(label).into();
+                         self
+                     }
+                     N3Token::Punctuation("[") => {
+@@ -468,7 +510,7 @@
+                 },
+                 TriGState::GraphNameAnonEnd => {
+                     if token == N3Token::Punctuation("]") {
+-                        self.cur_graph = BlankNode::default().into();
++                        self.cur_graph = context.generated_blank_node().into();
+                         self
+                     } else {
+                         self.error(errors, "Anonymous blank node with a property list are not allowed as graph name")
+@@ -558,7 +600,7 @@
+                         let reifier = if with_reifier {
+                             self.cur_reifier.last().unwrap().clone()
+                         } else {
+-                            let reifier = BlankNode::default();
++                            let reifier = context.generated_blank_node();
+                             results.push(Quad::new(
+                                 reifier.clone(),
+                                 rdf::REIFIES,
+@@ -660,7 +702,8 @@
+                         Err(e) => self.error(errors, e),
+                     },
+                     N3Token::BlankNodeLabel(label) => {
+-                        self.cur_object.push(BlankNode::new_unchecked(label).into());
++                        self.cur_object
++                            .push(context.explicit_blank_node(label).into());
+                         self.emit_quad(results);
+                         self
+                     }
+@@ -734,20 +777,35 @@
+                 },
+                 TriGState::ObjectBlankNodePropertyListCurrent => {
+                     if token == N3Token::Punctuation("]") {
+-                        self.cur_object.push(BlankNode::default().into());
++                        self.cur_object.push(context.generated_blank_node().into());
+                         self.emit_quad(results);
+                         self
+                     } else {
+-                        self.cur_subject.push(BlankNode::default().into());
+-                        self.stack.push(TriGState::ObjectBlankNodePropertyListEnd);
++                        let node = context.generated_blank_node();
++                        let linked = context.umf_blank_labels
++                            && matches!(
++                                self.stack.last(),
++                                Some(TriGState::ObjectCollectionPossibleEnd { .. }
++                                    | TriGState::SubjectCollectionPossibleEnd)
++                            );
++                        if linked {
++                            // The predecessor emitted rdf:first before the item's own properties.
++                            self.cur_object.push(node.clone().into());
++                            self.emit_quad(results);
++                        }
++                        self.cur_subject.push(node.into());
++                        self.stack.push(TriGState::ObjectBlankNodePropertyListEnd { linked });
+                         self.stack.push(TriGState::PredicateObjectList);
+                         self.recognize_next(TokenOrLineJump::Token(token), context, results, errors)
+                     }
+                 }
+-                TriGState::ObjectBlankNodePropertyListEnd => {
++                TriGState::ObjectBlankNodePropertyListEnd { linked } => {
+                     if token == N3Token::Punctuation("]") {
+-                        self.cur_object.push(self.cur_subject.pop().unwrap().into());
+-                        self.emit_quad(results);
++                        let node = self.cur_subject.pop().unwrap();
++                        if !linked {
++                            self.cur_object.push(node.into());
++                            self.emit_quad(results);
++                        }
+                         self
+                     } else {
+                         self.error(errors, "blank node property lists should end with a ']'")
+@@ -759,35 +817,71 @@
+                         self.emit_quad(results);
+                         self
+                     } else {
+-                        let root = BlankNode::default();
++                        let nested_list_item = matches!(
++                            self.stack.last(),
++                            Some(TriGState::ObjectCollectionPossibleEnd { .. } | TriGState::SubjectCollectionPossibleEnd)
++                        );
++                        let root = context.generated_blank_node();
+                         self.cur_object.push(root.clone().into());
+-                        self.emit_quad(results);
++                        if !context.umf_blank_labels {
++                            self.emit_quad(results);
++                        }
+                         self.cur_subject.push(root.into());
+                         self.cur_predicate.push(rdf::FIRST.into());
+-                        self.stack.push(TriGState::ObjectCollectionPossibleEnd);
++                        self.stack.push(TriGState::ObjectCollectionPossibleEnd { nested_list_item });
+                         self.stack.push(TriGState::Object);
+                         self.recognize_next(TokenOrLineJump::Token(token), context, results, errors)
+                     }
+                 }
+-                TriGState::ObjectCollectionPossibleEnd => {
++                TriGState::ObjectCollectionPossibleEnd { nested_list_item } => {
+                     let old = self.cur_subject.pop().unwrap();
+                     self.cur_object.pop();
+                     if let N3Token::Punctuation(")") = token {
+                         self.cur_predicate.pop();
+-                        results.push(Quad::new(old, rdf::REST, rdf::NIL, self.cur_graph.clone()));
++                        if !context.umf_blank_labels {
++                            results.push(Quad::new(old, rdf::REST, rdf::NIL, self.cur_graph.clone()));
++                            return self;
++                        }
++                        // Keep N3's streaming emission order for collection
++                        // links, while retaining the parser's creation labels.
++                        let link = Quad::new(
++                            self.cur_subject.last().unwrap().clone(),
++                            self.cur_predicate.last().unwrap().clone(),
++                            self.cur_object.last().unwrap().clone(),
++                            self.cur_graph.clone(),
++                        );
++                        let rest = Quad::new(old, rdf::REST, rdf::NIL, self.cur_graph.clone());
++                        if nested_list_item {
++                            results.push(rest);
++                            results.push(link);
++                        } else {
++                            results.push(link);
++                            results.push(rest);
++                        }
+                         self
+                     } else {
+-                        let new = BlankNode::default();
+-                        results.push(Quad::new(
++                        let new = context.generated_blank_node();
++                        let rest = Quad::new(
+                             old,
+                             rdf::REST,
+                             new.clone(),
+                             self.cur_graph.clone(),
+-                        ));
++                        );
+                         self.cur_subject.push(new.into());
+-                        self.stack.push(TriGState::ObjectCollectionPossibleEnd);
++                        self.stack.push(TriGState::ObjectCollectionPossibleEnd { nested_list_item });
+                         self.stack.push(TriGState::Object);
+-                        self.recognize_next(TokenOrLineJump::Token(token), context, results, errors)
++                        // The parser drains this buffer in reverse order.
++                        // Emit the link to a list cell before that cell's first item.
++                        if context.umf_blank_labels {
++                            let recognizer = self.recognize_next(
++                                TokenOrLineJump::Token(token), context, results, errors,
++                            );
++                            results.push(rest);
++                            recognizer
++                        } else {
++                            results.push(rest);
++                            self.recognize_next(TokenOrLineJump::Token(token), context, results, errors)
++                        }
+                     }
+                 }
+                 TriGState::LiteralPossibleSuffix { value, emit } => match token {
+@@ -838,10 +932,19 @@
+                     _ => {
+                         self.cur_object
+                             .push(Literal::new_simple_literal(value).into());
++                        let first = results.len();
+                         if emit {
+                             self.emit_quad(results);
+                         }
+-                        self.recognize_next(TokenOrLineJump::Token(token), context, results, errors)
++                        let recognizer = self.recognize_next(
++                            TokenOrLineJump::Token(token), context, results, errors,
++                        );
++                        if emit && context.umf_blank_labels {
++                            // The next token can close a list or property list. Drain
++                            // the completed literal before any links that close it.
++                            results[first..].rotate_left(1);
++                        }
++                        recognizer
+                     }
+                 },
+                 TriGState::LiteralExpectDatatype { value, emit } => match token {
+@@ -970,7 +1073,7 @@
+                         self.stack.push(TriGState::Reifier { triple });
+                         self
+                     } else {
+-                        let reifier = BlankNode::default();
++                        let reifier = context.generated_blank_node();
+                         results.push(Quad::new(
+                             reifier.clone(),
+                             rdf::REIFIES,
+@@ -1015,7 +1118,7 @@
+                             self
+                         }
+                         Err(e) => {
+-                            let reifier = BlankNode::default();
++                            let reifier = context.generated_blank_node();
+                             results.push(Quad::new(
+                                 reifier.clone(),
+                                 rdf::REIFIES,
+@@ -1027,7 +1130,7 @@
+                         }
+                     },
+                     N3Token::BlankNodeLabel(bnode) => {
+-                        let reifier = BlankNode::new_unchecked(bnode);
++                        let reifier = context.explicit_blank_node(bnode);
+                         results.push(Quad::new(
+                             reifier.clone(),
+                             rdf::REIFIES,
+@@ -1038,7 +1141,7 @@
+                         self
+                     }
+                     _ => {
+-                        let reifier = BlankNode::default();
++                        let reifier = context.generated_blank_node();
+                         results.push(Quad::new(
+                             reifier.clone(),
+                             rdf::REIFIES,
+@@ -1054,7 +1157,7 @@
+                 #[cfg(feature = "rdf-12")]
+                 TriGState::ReifiedTripleSubject { is_reified } => match token {
+                     N3Token::Punctuation("[") => {
+-                        self.cur_subject.push(BlankNode::default().into());
++                        self.cur_subject.push(context.generated_blank_node().into());
+                         self.stack.push(TriGState::QuotedAnonEnd);
+                         self
+                     }
+@@ -1080,7 +1183,7 @@
+                     },
+                     N3Token::BlankNodeLabel(label) => {
+                         self.cur_subject
+-                            .push(BlankNode::new_unchecked(label).into());
++                            .push(context.explicit_blank_node(label).into());
+                         self
+                     }
+                     N3Token::Punctuation("<<") if is_reified => {
+@@ -1103,7 +1206,7 @@
+                 #[cfg(feature = "rdf-12")]
+                 TriGState::ReifiedTripleObject { is_reified } => match token {
+                     N3Token::Punctuation("[") => {
+-                        self.cur_object.push(BlankNode::default().into());
++                        self.cur_object.push(context.generated_blank_node().into());
+                         self.stack.push(TriGState::QuotedAnonEnd);
+                         self
+                     }
+@@ -1128,7 +1231,8 @@
+                         Err(e) => self.error(errors, e),
+                     },
+                     N3Token::BlankNodeLabel(label) => {
+-                        self.cur_object.push(BlankNode::new_unchecked(label).into());
++                        self.cur_object
++                            .push(context.explicit_blank_node(label).into());
+                         self
+                     }
+                     N3Token::String(value) => {
+@@ -1243,6 +1347,7 @@
+         is_ending: bool,
+         with_graph_name: bool,
+         lenient: bool,
++        umf_blank_labels: bool,
+         base_iri: Option<Iri<String>>,
+         prefixes: HashMap<String, Iri<String>>,
+     ) -> Parser<B, Self> {
+@@ -1268,6 +1373,10 @@
+             TriGRecognizerContext {
+                 with_graph_name,
+                 prefixes,
++                umf_blank_labels,
++                next_generated_blank: 0,
++                declared_graphs: Vec::new(),
++                declared_graphs_seen: HashSet::default(),
+                 lexer_options: N3LexerOptions { base_iri },
+             },
+         )
+@@ -1341,9 +1450,9 @@
+     Verb,
+     Object,
+     ObjectBlankNodePropertyListCurrent,
+-    ObjectBlankNodePropertyListEnd,
++    ObjectBlankNodePropertyListEnd { linked: bool },
+     ObjectCollectionBeginning,
+-    ObjectCollectionPossibleEnd,
++    ObjectCollectionPossibleEnd { nested_list_item: bool },
+     LiteralPossibleSuffix {
+         value: String,
+         emit: bool,
+diff -ruN a/src/trig.rs b/src/trig.rs
+--- a/src/trig.rs	2006-07-23 21:21:28
++++ b/src/trig.rs	2026-12-24 03:37:25
+@@ -15,7 +15,8 @@
+ use std::borrow::Cow;
+ use std::cmp::Reverse;
+ use std::collections::hash_map::Iter;
+-use std::collections::{BTreeMap, HashMap};
++use crate::HashMap;
++use std::collections::BTreeMap;
+ use std::fmt;
+ use std::io::{self, Read, Write};
+ #[cfg(feature = "async-tokio")]
+@@ -51,6 +52,7 @@
+ #[must_use]
+ pub struct TriGParser {
+     lenient: bool,
++    umf_blank_labels: bool,
+     base: Option<Iri<String>>,
+     prefixes: HashMap<String, Iri<String>>,
+ }
+@@ -62,6 +64,14 @@
+         Self::default()
+     }
+ 
++    /// Uses deterministic `g_N`/`e_...` blank-node labels for UMF RDF
++    /// projection. The default parser keeps OxTTL's standard allocation.
++    #[inline]
++    pub fn with_umf_blank_labels(mut self) -> Self {
++        self.umf_blank_labels = true;
++        self
++    }
++
+     /// Assumes the file is valid to make parsing faster.
+     ///
+     /// It will skip some validations.
+@@ -201,6 +211,7 @@
+                 true,
+                 true,
+                 self.lenient,
++                self.umf_blank_labels,
+                 self.base,
+                 self.prefixes,
+             )
+@@ -253,6 +264,7 @@
+                 false,
+                 true,
+                 self.lenient,
++                self.umf_blank_labels,
+                 self.base,
+                 self.prefixes,
+             ),
+@@ -294,6 +306,12 @@
+ }
+ 
+ impl<R: Read> ReaderTriGParser<R> {
++    /// Named graphs whose opening `{` has been accepted so far, in first-use
++    /// order. Repeated graph names are listed once; the default graph is omitted.
++    pub fn declared_graphs(&self) -> &[GraphName] {
++        self.inner.parser.context.declared_graphs()
++    }
++
+     /// The list of IRI prefixes considered at the current step of the parsing.
+     ///
+     /// This method returns (prefix name, prefix value) tuples.
+@@ -401,6 +419,12 @@
+ 
+ #[cfg(feature = "async-tokio")]
+ impl<R: AsyncRead + Unpin> TokioAsyncReaderTriGParser<R> {
++    /// Named graphs whose opening `{` has been accepted so far, in first-use
++    /// order. Repeated graph names are listed once; the default graph is omitted.
++    pub fn declared_graphs(&self) -> &[GraphName] {
++        self.inner.parser.context.declared_graphs()
++    }
++
+     /// Reads the next triple or returns `None` if the file is finished.
+     pub async fn next(&mut self) -> Option<Result<Quad, TurtleParseError>> {
+         self.inner.next().await
+@@ -506,6 +530,12 @@
+ }
+ 
+ impl SliceTriGParser<'_> {
++    /// Named graphs whose opening `{` has been accepted so far, in first-use
++    /// order. Repeated graph names are listed once; the default graph is omitted.
++    pub fn declared_graphs(&self) -> &[GraphName] {
++        self.inner.parser.context.declared_graphs()
++    }
++
+     /// The list of IRI prefixes considered at the current step of the parsing.
+     ///
+     /// This method returns (prefix name, prefix value) tuples.
+@@ -618,6 +648,12 @@
+ }
+ 
+ impl LowLevelTriGParser {
++    /// Named graphs whose opening `{` has been accepted so far, in first-use
++    /// order. Repeated graph names are listed once; the default graph is omitted.
++    pub fn declared_graphs(&self) -> &[GraphName] {
++        self.parser.context.declared_graphs()
++    }
++
+     /// Adds some extra bytes to the parser. Should be called when [`parse_next`](Self::parse_next) returns [`None`] and there is still unread data.
+     pub fn extend_from_slice(&mut self, other: &[u8]) {
+         self.parser.extend_from_slice(other)
+@@ -1432,6 +1468,69 @@
+ mod tests {
+     use super::*;
+     use oxrdf::BlankNodeRef;
++
++    #[test]
++    fn umf_blank_labels_are_stable_and_disjoint_from_explicit_labels() {
++        let input = r#"<http://example/s> <http://example/p> [ <http://example/q> ( <http://example/a> <http://example/b> ) ] .
++_:g_0 <http://example/p> [] .
++_:g_0 <http://example/q> [] ."#;
++        let quads = TriGParser::new()
++            .with_umf_blank_labels()
++            .for_slice(input)
++            .collect::<Result<Vec<_>, _>>()
++            .unwrap();
++        let mut labels = std::collections::BTreeSet::new();
++        let mut explicit_subjects = 0;
++        for quad in &quads {
++            if let oxrdf::NamedOrBlankNode::BlankNode(node) = &quad.subject {
++                labels.insert(node.as_str().to_owned());
++                if node.as_str() == "e_00006700005f000030" {
++                    explicit_subjects += 1;
++                }
++            }
++            if let oxrdf::Term::BlankNode(node) = &quad.object {
++                labels.insert(node.as_str().to_owned());
++            }
++        }
++        assert!(labels.contains("g_0"));
++        assert!(labels.contains("g_1"));
++        assert!(labels.contains("g_2"));
++        assert!(labels.contains("e_00006700005f000030"));
++        assert_eq!(explicit_subjects, 2);
++
++        // The opt-in policy is per parser; the stock parser keeps explicit
++        // labels unchanged and does not reserve the generated namespace.
++        let stock = TriGParser::new()
++            .for_slice("_:g_0 <http://example/p> <http://example/o> .")
++            .next()
++            .unwrap()
++            .unwrap();
++        let oxrdf::NamedOrBlankNode::BlankNode(label) = stock.subject else {
++            panic!("expected explicit blank subject");
++        };
++        assert_eq!(label.as_str(), "g_0");
++    }
++
++    #[test]
++    fn declared_graph_inventory_tracks_accepted_unique_named_graph_blocks() {
++        let input = r#"<http://example/g1> {}
++<http://example/g2> { <http://example/s> <http://example/p> <http://example/o> . }
++<http://example/g1> { <http://example/s2> <http://example/p> <http://example/o> . }
++{ <http://example/default> <http://example/p> <http://example/o> . }"#;
++        let mut parser = TriGParser::new().low_level();
++        parser.extend_from_slice(input.as_bytes());
++        parser.end();
++        while let Some(quad) = parser.parse_next() {
++            quad.unwrap();
++        }
++        assert_eq!(
++            parser.declared_graphs(),
++            &[
++                GraphName::NamedNode(NamedNode::new_unchecked("http://example/g1")),
++                GraphName::NamedNode(NamedNode::new_unchecked("http://example/g2")),
++            ]
++        );
++    }
+ 
+     #[test]
+     fn test_write() -> io::Result<()> {
+diff -ruN a/src/turtle.rs b/src/turtle.rs
+--- a/src/turtle.rs	2006-07-23 21:21:28
++++ b/src/turtle.rs	2026-12-24 03:37:25
+@@ -12,7 +12,7 @@
+ use crate::trig::{LowLevelTriGSerializer, TriGSerializer, WriterTriGSerializer};
+ use oxiri::{Iri, IriParseError};
+ use oxrdf::{GraphNameRef, Triple, TripleRef};
+-use std::collections::HashMap;
++use crate::HashMap;
+ use std::collections::hash_map::Iter;
+ use std::io::{self, Read, Write};
+ #[cfg(feature = "async-tokio")]
+@@ -48,6 +48,7 @@
+ #[must_use]
+ pub struct TurtleParser {
+     lenient: bool,
++    umf_blank_labels: bool,
+     base: Option<Iri<String>>,
+     prefixes: HashMap<String, Iri<String>>,
+ }
+@@ -59,6 +60,14 @@
+         Self::default()
+     }
+ 
++    /// Uses deterministic `g_N`/`e_...` blank-node labels for UMF RDF
++    /// projection. The default parser keeps OxTTL's standard allocation.
++    #[inline]
++    pub fn with_umf_blank_labels(mut self) -> Self {
++        self.umf_blank_labels = true;
++        self
++    }
++
+     /// Assumes the file is valid to make parsing faster.
+     ///
+     /// It will skip some validations.
+@@ -198,6 +207,7 @@
+                 true,
+                 false,
+                 self.lenient,
++                self.umf_blank_labels,
+                 self.base,
+                 self.prefixes,
+             )
+@@ -313,6 +323,7 @@
+                 false,
+                 false,
+                 self.lenient,
++                self.umf_blank_labels,
+                 self.base,
+                 self.prefixes,
+             ),

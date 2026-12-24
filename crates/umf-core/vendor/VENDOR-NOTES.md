@@ -1,5 +1,18 @@
 # Vendored and patched dependencies
 
+## Approved exceptions
+
+Vendored code is read-only except for reverting to the pinned upstream and the patch files in
+`patches/rust/`, described in `patches/rust/README.md`. The trees below equal the pinned crates.io release plus
+that patch (`python scripts/check-vendor-patches.py`):
+
+- `hashbrown` 0.12.3: `patches/rust/hashbrown-0.12.3.patch`
+- `hashbrown` 0.13.2: `patches/rust/hashbrown-0.13.2.patch`
+- `oxttl` 0.2.5: `patches/rust/oxttl-0.2.5.patch`
+- `saphyr-parser` 0.1.0: `patches/rust/saphyr-parser-0.1.0.patch`
+
+The other crates below still carry direct edits and have no approved patch file yet.
+
 umf-core builds these crates from the source in this directory, not from
 crates.io. Original manifests and license files are retained.
 
