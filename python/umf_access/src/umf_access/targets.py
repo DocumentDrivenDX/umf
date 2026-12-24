@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Host-owned PostgreSQL/Lakebase sync and async read targets.
-
-Every call uses the same checked catalog program and native admission boundary.
-Connections, credentials and application schema selection remain with the host.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -33,10 +27,8 @@ from .postgres_read import (
     verify_read_async,
 )
 
-# Explicit public re-export is required by static consumers.
 from .protocols import AsyncReadTarget as AsyncReadTarget  # noqa: PLC0414
 
-# Explicit public re-export is required by static consumers.
 from .protocols import ReadTarget as ReadTarget  # noqa: PLC0414
 from .reviewed import CatalogRead
 

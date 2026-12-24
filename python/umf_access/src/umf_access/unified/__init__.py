@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Sync and async host bindings for the generated UMF access transport."""
 from __future__ import annotations
 
 import inspect
@@ -23,15 +22,12 @@ from .table_writes import AsyncTableWriter, SyncTableWriter, WriteOutcomeUnknown
 
 
 def valid_ordinary_page_result(result: object, call: object, executor: object) -> bool:
-    """Validate an ordinary Page result using the optional generated executor."""
     from .generated_page import valid_ordinary_page_result as validate
 
     return validate(result, call, executor)
 
 
 class WeftTableBinding(_TableBinding):
-    """Async Weft compiler binding with host-owned execution callbacks."""
-
     def __init__(
         self,
         binding: Mapping[str, object],
@@ -51,7 +47,6 @@ class WeftTableBinding(_TableBinding):
         self._at_least = at_least
 
     async def execute(self, request: Mapping[str, object]) -> Mapping[str, object]:
-        """Execute one generated request; all failures use the shared response shape."""
         if not isinstance(request, Mapping):
             return UnifiedAccessError("INVALID", "request object required").as_response(self.schema)
         try:
@@ -102,8 +97,6 @@ def _sync_result(value):
 
 
 class SyncWeftTableBinding(_TableBinding):
-    """Synchronous Weft binding; never runs an event loop."""
-
     def __init__(
         self,
         binding: Mapping[str, object],
@@ -126,7 +119,6 @@ class SyncWeftTableBinding(_TableBinding):
         self._at_least = at_least
 
     def execute(self, request: Mapping[str, object]) -> Mapping[str, object]:
-        """Execute one generated request; all failures use the shared response shape."""
         if not isinstance(request, Mapping):
             return UnifiedAccessError("INVALID", "request object required").as_response(self.schema)
         try:

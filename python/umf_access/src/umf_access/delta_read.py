@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Explicit local Spark4/Delta4 snapshot reads of original Weft programs.
-
-The host owns the Spark session and its single-tenant administrative deployment.
-No managed Unity Catalog, temporal or mutation claim is implied.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -107,7 +101,6 @@ def _numeric_token(value: object, carrier: str) -> str:
 
 
 def _numeric_parameters(artifact: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
-    """Execute only the original compiler's closed exact numeric text codec."""
     descriptor = artifact["obligations"].get("numericPredicateParameters")
     if descriptor is None:
         return values
@@ -219,9 +212,6 @@ def _native_projection(output: dict[str, Any], value: object) -> object:
 
 
 def _expired_snapshot_error(error: Exception) -> bool:
-    # Optional driver dependency: import only while handling a real Spark error.
-    # This exact native discriminator was witnessed after Delta4 VACUUM removed
-    # a pinned snapshot's files. Unknown driver errors retain their original type.
     try:
         from py4j.protocol import Py4JError, Py4JJavaError
     except ModuleNotFoundError as missing:
@@ -281,8 +271,6 @@ class SparkDeltaTarget:
                 raise TargetMismatch(
                     "native Spark settings differ from compiled profile"
                 )
-        # This public package manifest is observed on the driver JVM, rather
-        # than inferring Delta's version from a Python distribution label.
         version = (
             self.session._jvm.java.lang.Thread.currentThread()
             .getContextClassLoader()
@@ -547,8 +535,6 @@ class SparkDeltaTarget:
             vector = self._inventory(
                 artifact, continuation=after is not None, check_deadline=check_deadline
             )
-            # Live continuations still bind every configured native UUID. Versions
-            # are included only for compiler-owned snapshot programs.
             identities = [
                 (
                     item["native"],
@@ -615,8 +601,6 @@ class SparkDeltaTarget:
                     for index, value in enumerate(cursor_values)
                 }
             )
-            # Reserved cursor values keep their separately admitted physical
-            # codec; only original user numeric parameters use text transport.
             native_values.update({name: value for name, value in values.items() if name.startswith("__umf_")})
             bound = {
                 "p" + str(ordinal): native_values[name]

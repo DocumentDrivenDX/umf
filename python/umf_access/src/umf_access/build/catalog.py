@@ -186,7 +186,6 @@ def _native_binding_source(columns: Any) -> dict[str, str]:
 
 
 def _native_column_bindings(target: dict[str, Any]) -> tuple[dict[str, str], ...]:
-    """Collect original byte references only; native owners admit their meaning."""
     if target.get("version") == "weft.related-read/0.1":
         source, destination = target.get("source"), target.get("target")
         if (
@@ -266,11 +265,6 @@ def _resolve_schema_binding(target: dict[str, Any]) -> None:
 def resolve_configuration(
     configuration: dict[str, Any], root: Path
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Resolve only explicitly named local files, before importing declarations.
-
-    Compact inline configurations retain their experimental profile. The full
-    profile additionally pins the installed compiler and original UMF sources.
-    """
     root = root.resolve()
     compact = {"package", "modules", "targets"}
     if set(configuration) not in (compact, compact | {"weft", "umf"}):
@@ -356,7 +350,7 @@ def resolve_configuration(
                                    for action in registry["actions"])):
                         raise CatalogBuildError("manifest models must equal complete original pinned documents")
             if requests is None and manifests is not None:
-                pass  # Command-only target; read declarations still require their own owner request.
+                pass
             elif (
                 type(requests) is not dict
                 or not requests
@@ -480,8 +474,6 @@ def _compile_catalog_owned(
                     raise CatalogBuildError("duplicate public catalog name")
                 names.add(symbol)
                 declarations.append((symbol, capture(function)))
-    # Validate original capture before resolving aliases or manufacturing result
-    # classes: count/tuple projections otherwise erase their source provenance.
     for _, declaration in declarations:
         for variant in declaration.variants:
             for target in targets:
@@ -582,8 +574,7 @@ def _compile_catalog_owned(
         if target.get("manifestCommands") is not None and target["kind"] != "truss":
             raise CatalogBuildError("MANIFEST_TARGET_UNSUPPORTED")
         if target["kind"] in ("truss", "ashlar"):
-            # CONTRACT-071: engine action dispatch stays in the engine SDK;
-            # shared generated packages may still retain selected ActionRefs.
+            # CONTRACT-071
             if target.get("nativeActions"):
                 raise CatalogBuildError("engine targets have no native action catalog entries")
             continue
@@ -869,7 +860,6 @@ def _compile_catalog_owned(
                 result_expr = record.__name__
                 return_type = record.__name__
             else:
-                # Field names must be public Pydantic identifiers; preserve tuple order independently.
                 owner_fields = [(a.removeprefix("_"), o, f) for a, o, f in owner_fields]
                 nullable_fields = tuple(
                     a
@@ -1051,7 +1041,6 @@ def _compile_catalog_owned(
                     "",
                 ]
             )
-            # Every variant carries identical projections; only explicit presence changes predicates.
             current = variant
             if projection is None and terminal != "count":
                 current = replace(
@@ -1350,7 +1339,6 @@ def _compile_catalog_owned(
             ]
         )
         arguments = "{" + ", ".join(repr(n) + ": " + n for n in argument_names) + "}"
-        # Required parameters precede optional parameters without changing declaration binding.
         ordered = [s for s in signature if " = MISSING" not in s] + [
             s for s in signature if " = MISSING" in s
         ]

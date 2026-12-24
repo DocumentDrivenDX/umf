@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""SQLAlchemy Core session control through its own transaction and execution API."""
 from __future__ import annotations
 
 from .session_async import AsyncSession
@@ -37,8 +36,6 @@ class _State:
             status = int(self.driver.info.transaction_status)
         else:
             status = self.driver.get_transaction_status()
-        # An autobegun SQLAlchemy transaction may not yet have reached the
-        # server. Refuse it rather than guessing which layer owns its lifetime.
         if self.core.in_transaction() != (status in (2, 3)):
             raise SessionError("SQLAlchemy and native transaction states differ")
         return status
@@ -70,8 +67,6 @@ class _Cursor:
 
     @property
     def native_description(self):
-        # SQLAlchemy's key view omits DBAPI type OIDs. Retain the live native
-        # cursor metadata for the once-cold typed query description check.
         cursor=getattr(self.result,'cursor',None)
         if cursor is None or cursor.description is None:
             raise SessionError('declared query description unavailable')
@@ -136,14 +131,6 @@ class _AsyncConnection(_State):
 
 
 class SQLAlchemySession(SyncSession):
-    """Per-call SQLAlchemy 2 PostgreSQL Core leases, using Psycopg2 or Psycopg3.
-
-    Supply a factory such as ``lambda identity: engine.connect()`` or a context
-    manager lending an existing Core Connection. Caller ownership requires an
-    actual active native transaction. DBAPI autocommit is refused. ORM Sessions
-    and other dialects/drivers are outside this adapter's contract.
-    """
-
     def _prepare_connection(self, connection):
         return _SyncConnection(connection)
 
@@ -152,8 +139,6 @@ class SQLAlchemySession(SyncSession):
 
 
 class AsyncSQLAlchemySession(AsyncSession):
-    """Async SQLAlchemy 2 Core counterpart, using its PostgreSQL Psycopg3 driver."""
-
     def _prepare_connection(self, connection):
         return _AsyncConnection(connection)
 

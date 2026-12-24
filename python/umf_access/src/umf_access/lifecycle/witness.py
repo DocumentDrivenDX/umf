@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Native witnesses are captured only after source correspondence succeeds."""
 from __future__ import annotations
 
 import hashlib
@@ -13,9 +12,6 @@ from .probe import _Query, _run
 
 
 def _json_bytes(value: Any) -> bytes:
-    # All dictionary keys are fixed ASCII fields in this internal profile.
-    # Native values are arrays, strings, booleans, null and safe integers.
-    # This bounded subset is exactly RFC8785 without a second generic emitter.
     remaining = 200_000
     def check(item: Any, depth: int = 0) -> None:
         nonlocal remaining
@@ -50,8 +46,6 @@ def _capture_witness(connection: Any, source: dict[str, Any]) -> dict[str, Any]:
 
 def _witness_steps(source: dict[str, Any]) -> dict[str, Any]:
     schema, grantees = source['configuration']['schema'], _tolerated_grantees(source['configuration'])
-    # Native expression trees retain typed constants without locale/timezone deparsing.
-    # Keep existing non-domain witness0.1 bytes unchanged.
     exact_nodes=any(check['id'].startswith('domain:') for check in source['expectedCatalog']['checks'])
     column_query=_COLUMN_QUERY.replace('pg_catalog.pg_get_expr(d.adbin,d.adrelid)','d.adbin::pg_catalog.text') if exact_nodes else _COLUMN_QUERY
     constraint_query=_CONSTRAINTS.replace('pg_catalog.pg_get_constraintdef(co.oid,true)','CASE WHEN co.conbin IS NULL THEN pg_catalog.pg_get_constraintdef(co.oid,true) ELSE co.conbin::pg_catalog.text END') if exact_nodes else _CONSTRAINTS

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""DTO decoding and result validation for generated ordinary Page reads."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -13,7 +12,6 @@ from umf_access_generated_executor import fits_native_type as _fits_native_type
 
 
 def valid_ordinary_page_result(result: object, call: object, executor: object) -> bool:
-    """Purely validate a complete Page frame using fresh verified preparation."""
     try:
         from umf_access_generated_executor import (
             GeneratedOrdinaryPageCall,
@@ -124,7 +122,6 @@ def decode_page_result(
     call,
     expected_identity: bytes,
 ):
-    """Decode one complete, bounded generated Page callback result."""
     from umf_access_generated_executor import GeneratedOrdinaryPageCall
 
     if (
@@ -252,14 +249,10 @@ def decode_page_result(
         else:
             items.append(tuple(decoded))
     next_after = None
-    # Page/6 deliberately emits a continuation for an exact full visible page,
-    # even when the bounded lookahead query found no additional row.
     if len(visible) == call.size:
         key_value, key_literal, _decoded = visible[-1]
         from umf_access_generated_executor import GeneratedOrdinaryPagePosition
         try:
-            # Apply the same 128 KiB tagged-position preflight before issuing a
-            # public continuation. Never return a cursor that cannot be resumed.
             GeneratedOrdinaryPagePosition(expected_identity, key_literal, key_literal)
         except Exception as error:  # noqa: BLE001 -- fixed native bounds only
             from umf_access_generated_executor import GeneratedExecutionError

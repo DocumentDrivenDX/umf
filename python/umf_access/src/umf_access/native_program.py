@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Immutable source-frozen native programs; no execution or compiler discovery."""
-
 from __future__ import annotations
 
 import hashlib
@@ -44,7 +42,6 @@ def program_json(text: str) -> Any:
 def _bulk_list_custody(
     program: Mapping[str, Any], request: Mapping[str, Any] | None = None
 ) -> None:
-    """Require original list facets on every bound original bulk-input slot."""
     if program.get("version") not in ("weft.native-bulk/0.1", "weft.native-bulk/0.2"):
         return
     parameters = program.get("parameters", [])
@@ -55,7 +52,7 @@ def _bulk_list_custody(
         type(parameter) is dict and parameter.get("container") == "list"
         for parameter in [*requested, *selection]
     ):
-        return  # Preserve the established scalar program path byte-for-byte.
+        return
 
     def refuse() -> None:
         raise ActionRefused("NATIVE_BULK_LIST_SLOT_METADATA_REQUIRED")
@@ -101,15 +98,12 @@ def _bulk_list_custody(
             for child in value:
                 visit(child)
 
-    # A declared parameter may be unused or folded away by its original owner.
-    # Validate actual slots only; do not derive parameter use from native SQL.
     visit(program)
 
 
 def _search_parameter_custody(
     program: Mapping[str, Any], request: Mapping[str, Any] | None = None
 ) -> None:
-    """Preserve original selection facets on executed native input slots."""
     if program.get("version") not in ("weft.search/0.1", "weft.search/0.2"):
         return
     def refuse() -> None:
@@ -138,21 +132,19 @@ def _search_parameter_custody(
     requested = declarations(request) if request is not None else declared
     nondefault = {p["name"] for p in [*declared, *requested] if p.get("container") == "list" or p["nullable"] is True}
     if not nondefault:
-        return  # Valid established non-null scalar packets retain identical bytes.
+        return
     if canonical_json(declared) != canonical_json(requested):
         refuse()
     expected = {}
     for parameter in declared:
         slot = {"source": {"input": parameter["name"]}, **{key:value for key,value in parameter.items() if key != "name"}}
         if parameter.get("container") != "list" and parameter["nullable"] is False:
-            slot.pop("nullable")  # Original scalar slot ABI omits the default false.
+            slot.pop("nullable")
         expected[parameter["name"]] = slot
     preflights = program.get("preflights", [])
     if not isinstance(preflights, list):
         refuse()
     seen = set()
-    # These are the original statements actually executed by the search port;
-    # selectionTemplate inventories alone do not establish an executable slot.
     for statement in [program.get("statement"), *preflights]:
         if not isinstance(statement, dict) or not isinstance(statement.get("parameters"), list):
             refuse()
@@ -168,7 +160,6 @@ def _search_parameter_custody(
 
 
 def _mutation_index_custody(program: Mapping[str, Any]) -> None:
-    """Every original mutation-index guard is in the mandatory executed packet."""
     if program.get("target") not in ("postgresql18", "lakebase18") or program.get("version") not in ("weft.native-action/0.1", "weft.native-action/0.2", "weft.native-bulk/0.1", "weft.native-bulk/0.2"):
         return
     def refuse() -> NoReturn:
@@ -254,7 +245,6 @@ def _mutation_index_custody(program: Mapping[str, Any]) -> None:
 
 
 def mutation_locks(program: Mapping[str, Any]) -> tuple[str, ...]:
-    """Return only the validated original early mutation-lock statements."""
     if program.get("target") not in ("postgresql18", "lakebase18") or program.get("version") not in ("weft.native-action/0.1", "weft.native-action/0.2", "weft.native-bulk/0.1", "weft.native-bulk/0.2"):
         return ()
     _mutation_index_custody(program)
@@ -346,7 +336,6 @@ class NativeProgram:
     def build(
         cls, compiler: Any, request: Mapping[str, Any], *, bundle_input_digest: str
     ) -> NativeProgram:
-        """Explicit build-time compiler call; runtime never loads a compiler."""
         request = dict(program_json(canonical_json(dict(request))))
         version = request.get("version")
         if version == "weft.native-action/0.1" and request.get("target") in ("postgresql18", "lakebase18"):
@@ -538,7 +527,6 @@ class NativeProgram:
             catalog_fence(program)
         except ReadBuildError as error:
             raise ActionRefused("NATIVE_TEXT_SEARCH_FENCE_REQUIRED") from error
-        # Re-derive only parameter style, never SQL structure or semantics.
         expected: dict[str, Any] = {}
 
         def visit(value: Any, path: str) -> None:

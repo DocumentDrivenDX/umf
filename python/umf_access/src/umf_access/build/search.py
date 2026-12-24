@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Search capture -> original Weft owner programs. No execution or embedder calls."""
-
 from __future__ import annotations
 
 import hashlib
@@ -52,8 +50,6 @@ def emit_search(
         and tuple((m, f) for m, f, _ in k.UMF_FIELDS)
         == tuple((f.field_module, f.field) for f in key_fields)
     ]
-    # Same-component aliases have distinct source Key IDs; use the authored
-    # selectedKey from the original source view rather than a first-Key guess.
     for _vi, variant in enumerate(declaration.variants):
         leg = cast(SearchLeg[Any], variant.node.args[2])
         top = cast(int, variant.node.args[3])

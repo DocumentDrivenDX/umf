@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust projection of exact source references for catalog custody.
-
-The default catalog builder remains Python-owned. This facade only exposes the
-Rust structural projection for explicit parity experiments; stage-one file
-inventory and source membership checks remain in ``build.catalog``.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -17,7 +10,7 @@ _SOURCE_JOIN_PROFILE = "umf-access-catalog-source-join/0.1.0"
 
 
 class CatalogCustodyUnavailable(RuntimeError):
-    """The installed native catalog-custody profile is unavailable."""
+    pass
 
 
 def profile_version() -> str:
@@ -31,7 +24,6 @@ def profile_version() -> str:
 
 
 def evaluate(target: Any) -> dict[str, Any]:
-    """Return ordered references or a stable refusal without changing target."""
     profile_version()
     try:
         result = _core.native_column_bindings(target)
@@ -48,7 +40,6 @@ def evaluate(target: Any) -> dict[str, Any]:
 
 
 def check_sources(bindings: list[dict[str, str]], sources: Any) -> dict[str, Any]:
-    """Opt-in source-inventory membership check after Python file custody."""
     try:
         version = _core.catalog_source_join_profile_version()
     except (AttributeError, ImportError):

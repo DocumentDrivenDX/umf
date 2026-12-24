@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fixed PostgreSQL control store for the G11 generation-ingress provider.
-
-This is a finite native adapter, not a generic metadata API.  It is not yet
-selected by the migration host and its source controls do not qualify native
-ownership, ACL, transaction-hook, or external-custody enforcement.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -93,10 +87,6 @@ _TRANSITION_CONSTRAINTS = [
 
 
 def _canonical_bytes(value: Any) -> bytes:
-    # Closed receipts use JSON values, safe integer counters, and ASCII member
-    # names. Validate iteratively before encoding so hostile nesting, huge
-    # counters, lone surrogates, or Python-only values cannot escape as
-    # serializer errors or consume unbounded recursion.
     stack: list[tuple[Any, int]] = [(value, 0)]
     nodes = 0
     while stack:
@@ -557,8 +547,6 @@ def _create_table(connection: Any, schema: str, name: str,
     if not foreign_keys and columns == _EPOCH_COLUMNS:
         index_name = 'ingress_epochs_one_active'
         if name != 'epochs':
-            # Scratch relations use a unique physical name, but normalize
-            # their parsed index back to the frozen profile name.
             index_name = 'umf_verify_' + uuid.uuid4().hex
             aliases[index_name] = 'ingress_epochs_one_active'
         _execute(connection, 'CREATE UNIQUE INDEX ' + _q(index_name) + ' ON '
@@ -572,7 +560,6 @@ def _expected_schema_name(provider_id: str) -> str:
 
 
 def _literal(value: str) -> str:
-    """Quote a validated internal literal for a PostgreSQL utility command."""
     if type(value) is not str or '\x00' in value:
         raise CatalogError('ingress-record-invalid')
     return "'" + value.replace("'", "''") + "'"
@@ -602,13 +589,6 @@ WHERE n.nspname=%s AND c.relname=%s""", (schema, table)) != (0,):
 
 @dataclass(frozen=True, slots=True)
 class _OriginalStoreCreationAuthority:
-    """Opaque binding to original custody and its native maintenance actor.
-
-    Production issuance is deliberately absent until the native owner adapter
-    can authorize principal preparation and exact store creation.  The journal
-    registration alone proves target continuity, not PostgreSQL role authority.
-    """
-
     provider_id: str
     installation_id: str
     custodian: object
@@ -626,13 +606,7 @@ class _OriginalStoreCreationAuthority:
     controller_oid: int
     business_owner: str
     business_owner_oid: int
-    # Flags in role order maintenance/controller/business owner, each in
-    # canLogin, superuser, createDatabase, createRole, replication, bypassRls,
-    # inherit order.
     principal_flags: tuple[tuple[bool, ...], tuple[bool, ...], tuple[bool, ...]]
-    # Sorted tuples (member oid, role oid, inherit, set, admin).
-    # This is the complete native SET-reachable membership closure observed
-    # at original enrollment, not a caller-selected role name.
     membership_observations: tuple[tuple[int, int, bool, bool, bool], ...]
     required_settings: tuple[tuple[str, str], ...]
     database_name: str
@@ -731,8 +705,6 @@ class _OriginalStoreCreationAuthority:
 
 @dataclass(frozen=True, slots=True)
 class _PhaseTransactionBinding:
-    """Private lease binding for one host business-owner physical transaction."""
-
     connection: Any
     provider_id: str
     installation_id: str
@@ -760,7 +732,6 @@ def _bind_phase_transaction(connection: Any, *, provider_id: str,
                              installation_id: str, target_identity_digest: str,
                              session_user: str, session_user_oid: int, business_owner: str,
                              business_owner_oid: int, database_oid: int) -> _PhaseTransactionBinding:
-    """Private host hook; possession alone never substitutes for DB checks."""
     return _PhaseTransactionBinding(connection, provider_id, installation_id,
                                     target_identity_digest, session_user,
                                     session_user_oid, business_owner, business_owner_oid,
@@ -768,8 +739,6 @@ def _bind_phase_transaction(connection: Any, *, provider_id: str,
 
 
 class PgGenerationIngressStore:
-    """Fixed source-side adapter; does not establish issuer/custodian authority."""
-
     __slots__ = (
         '_connection',
         '_custodian',
@@ -827,7 +796,6 @@ class PgGenerationIngressStore:
             raise CatalogError('ingress-store-custody-mismatch')
 
     def create_original_store(self) -> int:
-        """Create once under original custody; never adopts by name or shape."""
         if self._custody.schema_oid is not None:
             raise CatalogError('ingress-store-already-created')
         self._require_active_transaction(self._connection)
@@ -854,7 +822,6 @@ class PgGenerationIngressStore:
         return self._schema_oid
 
     def verify_original_store(self) -> None:
-        """Verify only the externally pinned original schema incarnation."""
         expected_oid = self._schema_oid
         if expected_oid is None:
             raise CatalogError('ingress-store-custody-required')
@@ -915,7 +882,6 @@ FROM pg_catalog.pg_roles WHERE oid = ANY(%s::pg_catalog.oid[])""",
     @staticmethod
     def _set_membership_snapshot(connection: Any, member_oid: int
                                  ) -> tuple[tuple[int, int, int, bool, bool, bool], ...]:
-        """Read the complete SET-reachable native role-membership closure."""
         rows = _all(connection, """WITH RECURSIVE reachable(role_oid, path) AS (
  SELECT %s::pg_catalog.oid, ARRAY[%s::pg_catalog.oid]
  UNION ALL
@@ -1014,8 +980,6 @@ WHERE NOT r.rolsuper AND r.oid<>%s AND (
                          constraints: list[tuple[str, str]], foreign_keys: bool) -> None:
         actual_columns = _columns(connection, self.schema, name)
         _verify_relation_side_objects(connection, self.schema, name, len(columns))
-        # Create the reference in a SAVEPOINT-local unique relation name, then
-        # compare parsed native descriptors instead of trusting DDL strings.
         temporary = 'umf_verify_' + uuid.uuid4().hex
         aliases: dict[str, str] = {}
         _create_table(connection, self.schema, temporary, columns,
@@ -1053,7 +1017,6 @@ WHERE NOT r.rolsuper AND r.oid<>%s AND (
             raise CatalogError('ingress-record-write-failed')
 
     def insert_transition(self, record: dict[str, Any]) -> dict[str, Any]:
-        """Insert the original prepared transition once; exact replay is safe."""
         checked, digest = _validate_store_record(record, TRANSITION_PROFILE)
         request = checked['request']
         if (checked['state'] != 'prepared' or checked['phaseIndex'] != 0
@@ -1131,7 +1094,6 @@ WHERE NOT r.rolsuper AND r.oid<>%s AND (
 
     def advance_transition(self, transition_id: str, expected_state: str,
                            next_record: dict[str, Any]) -> dict[str, Any]:
-        """CAS one legal durable transition; caller owns outer controller xact."""
         checked, _ = _validate_store_record(next_record, TRANSITION_PROFILE)
         if expected_state == 'cutover' or checked['state'] in ('cutover', 'published'):
             raise CatalogError('ingress-publication-hook-required')
@@ -1167,8 +1129,6 @@ WHERE NOT r.rolsuper AND r.oid<>%s AND (
                        transition_id, expected_state))
         if result is None or result[0] != transition_id:
             raise CatalogError('ingress-transition-conflict')
-        # The DB columns are not mutable except the legal CAS fields. This
-        # tuple check also documents the duplicated identity binding.
         if columns[:7] != _record_columns(current)[:7]:
             raise CatalogError('ingress-transition-conflict')
         return checked
@@ -1184,11 +1144,6 @@ WHERE NOT r.rolsuper AND r.oid<>%s AND (
     def record_phase_in_transaction(self, phase_binding: _PhaseTransactionBinding, *,
                                     transition_id: str, expected_state: str,
                                     next_record: dict[str, Any]) -> dict[str, Any]:
-        """Persist phase receipt on the host's current business transaction.
-
-        The sealed binding belongs to a concrete private host lease. This
-        method executes only fixed controller DML on that same transaction.
-        """
         if type(phase_binding) is not _PhaseTransactionBinding:
             raise CatalogError('ingress-phase-connection-mismatch')
         phase_connection = phase_binding.connection
@@ -1210,7 +1165,6 @@ WHERE NOT r.rolsuper AND r.oid<>%s AND (
     def record_publication_in_transaction(self, phase_binding: _PhaseTransactionBinding, *,
                                           transition_id: str, expected_state: str,
                                           next_record: dict[str, Any]) -> dict[str, Any]:
-        """Persist final reference/active-epoch receipt in the same transaction."""
         if type(phase_binding) is not _PhaseTransactionBinding:
             raise CatalogError('ingress-publication-state-invalid')
         connection = phase_binding.connection
@@ -1305,7 +1259,6 @@ pg_catalog.current_database(),
 
     @staticmethod
     def _abort_and_close(connection: Any, binding: _PhaseTransactionBinding) -> None:
-        """Invalidate the lease, then attempt rollback and unconditional close."""
         object.__setattr__(binding, '_invalidated', True)
         try:
             connection.rollback()
@@ -1367,8 +1320,6 @@ pg_catalog.current_database(),
             result = self._advance_transition_on(connection, transition_id,
                                                  expected_state, next_record,
                                                  phase_binding=binding)
-        # Always restore the fixed business-owner role, never RESET ROLE (which
-        # would return to the distinct maintenance SESSION_USER).
         _execute(connection, 'SET LOCAL ROLE ' + _q(binding.business_owner))
         after = self._phase_identity(connection, binding)
         self._verify_business_owner_context(connection, binding)
@@ -1381,7 +1332,6 @@ pg_catalog.current_database(),
                                following: dict[str, Any], *,
                                phase_binding: _PhaseTransactionBinding | None = None
                                ) -> dict[str, Any]:
-        """Atomically publish the transition and swap its two admitted epochs."""
         self._require_effect_binding(connection, phase_binding)
         current = self._read_transition_on(connection, transition_id)
         if (current is None or current['state'] != expected_state

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Closed trusted policy profiles for G04 checked field conversion.
-
-The policy binds the complete G11 phase policy and conversion resource limits.
-Only trusted unsigned constructors supply defaults. Signed normal forms are
-parsed as complete closed records so a resume cannot invent or raise capacity.
-This module does not execute conversions or authorize a native provider.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -42,7 +35,6 @@ _PHASE_KEYS = frozenset({
 
 
 def _canonical_bytes(value: Any) -> bytes:
-    """Serialize the validated JSON-value subset in deterministic compact form."""
     try:
         return json.dumps(value, ensure_ascii=False, sort_keys=True,
                           separators=(',', ':'), allow_nan=False).encode('utf-8')
@@ -60,8 +52,6 @@ def _phase_policy_from_normal_form(value: object) -> FieldReplacementExecutionPo
     if (value['version'] != G11_EXECUTION_POLICY_PROFILE
             or value['derivedModuleProfile'] != DERIVED_ADMIN_MODULE_PROFILE):
         raise CatalogError('g04-execution-policy-invalid')
-    # The G11 policy constructor enforces exact integer types (not bools),
-    # complete fixed ranges and its timeout ordering.
     try:
         return FieldReplacementExecutionPolicy(
             phase_timeout_ms=value['phaseTimeoutMs'],
@@ -75,8 +65,6 @@ def _phase_policy_from_normal_form(value: object) -> FieldReplacementExecutionPo
 
 @dataclass(frozen=True, slots=True)
 class G04ExecutionPolicy:
-    """Validated immutable G04 policy; construction never supplies defaults."""
-
     version: str
     phase_policy: FieldReplacementExecutionPolicy
     conversion_entry_limit: int
@@ -108,7 +96,6 @@ class G04ExecutionPolicy:
         conversion_entry_limit: int = DEFAULT_CONVERSION_ENTRY_LIMIT,
         retained_logical_bytes_limit: int = DEFAULT_RETAINED_LOGICAL_BYTES_LIMIT,
     ) -> G04ExecutionPolicy:
-        """Construct the finite .1 profile from trusted host settings."""
         if phase_policy is None:
             phase_policy = FieldReplacementExecutionPolicy()
         return cls(
@@ -125,7 +112,6 @@ class G04ExecutionPolicy:
         retained_logical_bytes_limit: int = DEFAULT_RETAINED_LOGICAL_BYTES_LIMIT,
         max_issued_instances: int = DEFAULT_MAX_ISSUED_INSTANCES,
     ) -> G04ExecutionPolicy:
-        """Construct retained mode .2; capacity defaulting is trusted-only."""
         if phase_policy is None:
             phase_policy = FieldReplacementExecutionPolicy()
         return cls(
@@ -137,11 +123,6 @@ class G04ExecutionPolicy:
     def from_signed_normal_form(
         cls, value: object, *, retained_originals: bool,
     ) -> G04ExecutionPolicy:
-        """Validate a decoded signed policy without filling any missing member.
-
-        The caller verifies the enclosing owner signature and digest. This
-        method validates the exact closed policy shape and mode/profile match.
-        """
         if type(retained_originals) is not bool or type(value) is not dict:
             raise CatalogError('g04-execution-policy-invalid')
         version = value.get('version')
@@ -179,7 +160,6 @@ class G04ExecutionPolicy:
 
 
 def require_original_policy(policy: G04ExecutionPolicy, original_digest: str) -> None:
-    """Require the exact originally approved policy, including retained cap."""
     if (type(policy) is not G04ExecutionPolicy
             or type(original_digest) is not str
             or len(original_digest) != 64
