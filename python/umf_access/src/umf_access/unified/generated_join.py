@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Native ownership for one artifact-issued, ordinary joined read."""
 from __future__ import annotations
 
 import asyncio
@@ -27,7 +26,6 @@ from .session_policy import GeneratedNativeError, SessionError, SessionIdentity
 
 
 def _owned_json(value: object) -> object:
-    """Copy only after the public result codec has bounded this JSON tree."""
     if isinstance(value, Mapping):
         return {key: _owned_json(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
@@ -36,7 +34,6 @@ def _owned_json(value: object) -> object:
 
 
 def _owned_joined_response(schema: str, frame: Mapping[str, object]) -> dict[str, object]:
-    """Bound immutable executor metadata before producing an owned wire value."""
     try:
         checked = GeneratedJoinedReadResult.from_mapping(frame)
     except (TypeError, ValueError) as error:
@@ -54,7 +51,6 @@ def _owned_joined_response(schema: str, frame: Mapping[str, object]) -> dict[str
 async def execute_joined_read(
     binding: Any, call: object, *, identity: SessionIdentity, scope: ExecutionScope
 ) -> dict[str, object]:
-    """Rebind the call, check live authority, and close its sole native lease."""
     try:
         if (
             binding.read_profile != "weft.generated-read-algebra/8"

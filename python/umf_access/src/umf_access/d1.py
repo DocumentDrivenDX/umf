@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Compiler-free administration for prepared D1 installations and migrations."""
-
 from __future__ import annotations
 
 import hashlib
@@ -16,7 +14,7 @@ _MAX_ARTIFACT_BYTES = 256 * 1024
 
 
 class D1InstallationError(ValueError):
-    """Prepared artifact or installed D1 state did not match its trusted pin."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -87,12 +85,6 @@ def _prove(results: Sequence[D1Rows], count: int, head: str) -> str:
 async def install_prepared_d1(
     payload: bytes, *, expected_sha256: str, batch: D1AdminBatch
 ) -> str:
-    """Apply initial DDL once using one dedicated, atomic D1 primary batch.
-
-    The supplied batch must propagate all execution errors and return one row
-    sequence for each statement. The installer sends no retries. Inspect using
-    a fresh primary after an uncertain response before taking another action.
-    """
     artifact = _admit(payload, expected_sha256)
     statements = (*artifact.statements, artifact.guard)
     return _prove(await batch(statements), len(statements), artifact.head)
@@ -101,7 +93,6 @@ async def install_prepared_d1(
 async def inspect_prepared_d1(
     payload: bytes, *, expected_sha256: str, batch: D1AdminBatch
 ) -> str:
-    """Prove the known initial head and schema on a fresh D1 primary."""
     artifact = _admit(payload, expected_sha256)
     return _prove(await batch((artifact.guard,)), 1, artifact.head)
 
@@ -153,12 +144,6 @@ def _admit_migration(
 async def apply_prepared_d1_migration(
     payload: bytes, *, expected_sha256: str, expected_head: str, batch: D1AdminBatch
 ) -> str:
-    """Apply a trusted forward migration in one dedicated, atomic primary batch.
-
-    The independently retained predecessor head must match the live state
-    inside the batch. After an uncertain response, inspect the expected
-    successor or predecessor on the primary before taking another action.
-    """
     artifact = _admit_migration(payload, expected_sha256, expected_head)
     statements = (*artifact.statements, artifact.guard)
     return _prove(await batch(statements), len(statements), artifact.head)

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Run native TableSpec-generated availability expectations on local Spark rows."""
 import os,sys,json,hashlib,runpy
 from pathlib import Path
 os.environ.setdefault('SPARK_LOCAL_IP','127.0.0.1');os.environ['PYSPARK_PYTHON']=sys.executable
@@ -18,7 +17,6 @@ for ideal,context,profile in [('required',None,'runtime-model'),('absent-allowed
     row=next(r for r in corpus if r['variant']=='clean' and r['ideal']==ideal and r['request']['context']==context and r['request']['profile']==profile and r['request']['carrier']=='null-value' and r['request']['mode']=='strict')
     column=json.loads(row['nativeText'])['columns'][0]
     cases.append({'name':ideal+('-MD' if context else '-global'),'column':column,'contextColumn':'LOB' if context else None,'expectedUnexpected':2 if ideal=='required' and context else 4 if ideal=='required' else None,'expectedElements':4 if context else 7,'source':'generated-projection'})
-# Native consumer behavior controls: routing and normalization are separate execution choices.
 cases.extend([
  {'name':'context-without-routing','column':{'name':'value','data_type':'VARCHAR','nullable':{'MD':False,'MP':True}},'contextColumn':None,'expectedUnexpected':4,'expectedElements':7,'source':'native-control'},
  {'name':'null-context-raw','column':{'name':'value','data_type':'VARCHAR','nullable':{'MD':None}},'contextColumn':'LOB','expectedUnexpected':2,'expectedElements':4,'source':'native-control'},

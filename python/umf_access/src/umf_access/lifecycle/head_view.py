@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fixed metadata projection. Original plans and seed contents stay private."""
 from __future__ import annotations
 
 from typing import Any
@@ -15,7 +14,6 @@ HEAD = 'umf_lifecycle_head'
 def _create_head_view(connection: Any, source: dict[str, Any], name: str = HEAD) -> None:
     cfg = source['configuration']
     relation = _q(cfg['schema'])+'.'+_q(name)
-    # No user function, unqualified operator, original plan or seed projection.
     _execute(connection, 'CREATE VIEW '+relation+''' WITH (security_barrier=true,security_invoker=false) AS
 SELECT position AS generation,entry_digest AS head_digest,plan_digest,
 pg_catalog.jsonb_extract_path_text(payload,'plan','toBundleDigest') AS bundle_digest,
@@ -55,7 +53,6 @@ def _head_shape_steps(schema: str, grantees: list[str], name: str=HEAD):
 
 
 def _verify_head_view(connection: Any, source: dict[str, Any]) -> bool:
-    """Administrative source proof, not a first-observed definition fingerprint."""
     cfg = source['configuration']
     schema = cfg['schema']
     grantees = _tolerated_grantees(cfg)

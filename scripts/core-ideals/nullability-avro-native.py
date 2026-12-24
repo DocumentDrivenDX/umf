@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Independent native availability observations; no UMF classification is inferred here."""
 import hashlib,io,json,re,warnings
 from pathlib import Path
 import avro,avro.schema,avro.io,fastavro
@@ -41,7 +40,6 @@ for row in rows:
         checks.append({'id':row['id'],'codec':codec,'operation':'reader-missing-field',**observe(codec,json.dumps(empty),{},row['schema'])})
     checks.append({'id':row['id'],'codec':'fastavro','operation':'strict-omitted',**observe('fastavro',row['schema'],{},strict=True)})
 output={'versions':{'apache':avro.__version__,'fastavro':fastavro.__version__},'checks':checks,'scope':'Pinned Python binary datum writers/readers; API omission behavior is not schema-level optionality','fingerprints':{p:hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in [fixture,__file__]}}
-# Explicit behavioral expectations, independent of UMF's future classifier.
 nullable={'null-first','null-last','null-first-default-null','null-last-default-null','null-first-default-int','null-last-default-int','null-only','multiple-values','nullable-array','nullable-map','optional-parent'}
 defaults={'integer-default':7,'null-first-default-null':None,'null-last-default-null':None,'null-first-default-int':7,'null-last-default-int':7}
 for c in checks:
@@ -65,7 +63,6 @@ for c in checks:
     if op=='null' and accepted:
         if id=='null-only':assert c['hex']=='',c
         else:assert c['hex']==('02' if id in {'null-last','null-last-default-null','null-last-default-int','multiple-values'} else '00'),c
-# The full native tree and numeric tokens must survive scoped Nullability classification and recovery.
 recovered=json.loads(Path('fixtures/validation/nullability-avro-recovered.json').read_text())
 recovery_checks=0
 for r in recovered['rows']:
@@ -79,7 +76,6 @@ for r in recovered['rows']:
         actual=observe(c['codec'],json.dumps(empty) if op=='reader-missing-field' else r['schema'],datum,r['schema'] if op=='reader-missing-field' else None,op=='strict-omitted')
         assert actual=={k:v for k,v in c.items() if k not in {'id','codec','operation'}},(r,c,actual)
         recovery_checks+=1
-# Reader/writer union order is independent: preserve branch indices, resolve by type.
 union_checks=[]
 for codec in ['apache','fastavro']:
     for writer_id,reader_id in [('null-first','null-last'),('null-last','null-first')]:
@@ -87,7 +83,6 @@ for codec in ['apache','fastavro']:
         for value in [None,7]:
             o=observe(codec,w,{'value':value},r);assert o['status']=='accepted' and o['value']=={'value':value}
             union_checks.append({'codec':codec,'writer':writer_id,'reader':reader_id,**o})
-# Preserve the existing permanent floating-point counterexample.
 float_checks=[]
 for codec in ['apache','fastavro']:
     schema=json.dumps({'type':'record','name':'FloatExample','fields':[{'name':'value','type':'float'}]})

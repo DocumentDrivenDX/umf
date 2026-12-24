@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust renderer for a frozen logical-catalog DTO profile.
-
-This operation ends before Weft compilation. The Python catalog builder remains
-the default route and continues to own capture, source custody, and publishing.
-"""
-
 from __future__ import annotations
 
 import json
@@ -23,7 +17,7 @@ _MAX_CAPTURE_UTF8_BYTES = 8 * 1024 * 1024
 
 
 class CatalogLogicalRenderUnavailable(RuntimeError):
-    """The installed native logical-render profile is unavailable."""
+    pass
 
 
 def profile_version() -> str:
@@ -41,7 +35,6 @@ def profile_version() -> str:
 
 
 def render_variant(value: dict[str, Any]) -> dict[str, Any]:
-    """Render one admitted DTO or return a stable refusal response."""
     if type(value) is not dict:
         raise TypeError("captured logical render input must be an exact dict")
     profile_version()
@@ -75,11 +68,11 @@ _GRAPH_PROFILE = "umf-access-captured-graph-validation/0.1.0"
 
 
 class _AccessorDtoUnsupported(TypeError):
-    """A live subclass accessor cannot be represented by the value DTO."""
+    pass
 
 
 class _DtoBudgetExceeded(ValueError):
-    """DTO encoding crossed a private bridge resource limit."""
+    pass
 
 
 def _capture_budget_call(method: Any, *args: int) -> None:
@@ -92,7 +85,6 @@ def _capture_budget_call(method: Any, *args: int) -> None:
 
 
 def _validate_graph_variant(value: object, session: object | None = None) -> None:
-    """Opt-in validator for the narrow captured-DTO graph profile."""
     if type(value) is not dict:
         raise TypeError("captured graph input must be an exact dict")
     try:
@@ -136,7 +128,6 @@ def _capture_exact_empty_all_candidate(
     *,
     _session: object | None = None,
 ) -> tuple[object, object, int]:
-    """Private shared-session prototype for exact `.all()` with empty steps."""
     from umf import _rust
 
     from umf_access.capture import CapturedVariant
@@ -156,7 +147,6 @@ def _capture_exact_empty_all_candidate(
 
 
 def capture_with_rust_graph_validator(function: object) -> object:
-    """Private opt-in capture route; public ``capture`` stays Python-selected."""
     from umf import _rust
 
     from umf_access.capture import (
@@ -177,10 +167,6 @@ def capture_with_rust_graph_validator(function: object) -> object:
         )
 
         session_type = getattr(_rust._rust_core, "CaptureResourceSession", None)
-        # `_validate_node` first builds a parameter map by reading every
-        # parameter's `.name`; only an exact empty tuple makes that pass inert.
-        # Use the classes bound in the predecessor's globals so monkeypatched
-        # module exports cannot widen the accepted profile.
         capture_globals = _validate_node.__globals__
         node_type = capture_globals.get("Node")
         record_ref_type = capture_globals.get("RecordRef")
@@ -205,9 +191,6 @@ def capture_with_rust_graph_validator(function: object) -> object:
                 CapturedVariant(ordered_presence, node, parameters), budget
             )
         except _AccessorDtoUnsupported:
-            # Preserve Python's observable refusal and child order for
-            # accessor-bearing subclasses. If Python accepts the live
-            # object, the Rust value DTO still cannot represent it safely.
             _validate_node(node, parameters)
             raise
         except _DtoBudgetExceeded:
@@ -216,9 +199,6 @@ def capture_with_rust_graph_validator(function: object) -> object:
         try:
             budget.charge_output(dto)
         except _DtoBudgetExceeded:
-            # Python capture has no DTO budget. If encoding hit a bridge-only
-            # limit, establish whether the predecessor would already have
-            # refused this graph before exposing that narrower limit.
             _validate_node(node, parameters)
             raise
         validation_session_type = getattr(
@@ -432,7 +412,6 @@ class _EncodingBudget:
 
 
 def _encode_capture(value: object, budget: _EncodingBudget, depth: int = 0) -> object:
-    """Encode the frozen capture DTO tags without coercing unknown values."""
     from umf_access.types import MISSING
 
     budget.charge(value, depth)
@@ -517,12 +496,6 @@ _CAPTURED_GRAPH_TAGS = frozenset(
 
 
 def _captured_graph_base(value: object) -> type | None:
-    """Return a known graph base only for real Python subclasses.
-
-    The Rust profile consumes canonical DTO tags. Deriving those tags from
-    ``type.__mro__`` admits real subclasses while refusing spoofable module or
-    class-name metadata and ``isinstance``-style ``__class__`` masquerades.
-    """
     from umf_access.dsl import (
         FieldRef,
         Join,
@@ -534,8 +507,6 @@ def _captured_graph_base(value: object) -> type | None:
         SearchLeg,
     )
 
-    # Navigation classes precede their Join ancestry so Rust retains the
-    # closed navigation family and its selected source/target roots.
     known = (
         Node,
         FieldRef,
@@ -562,11 +533,6 @@ def _captured_graph_base(value: object) -> type | None:
         raise TypeError("captured graph class inherits unrelated trusted bases")
     graph_base = most_specific[0]
 
-    # The DTO is a value snapshot, while Python validation dispatches through
-    # the live subclass accessors. Retagging such an object as its base could
-    # serialize a different value (or trigger a second stateful read), so keep
-    # these cases out of the Rust route until the bridge carries an explicit
-    # accessor-preserving snapshot.
     base_fields = {field.name for field in fields(graph_base)}
     for cls in mro:
         if cls is graph_base:
@@ -587,12 +553,6 @@ def _captured_graph_base(value: object) -> type | None:
 
 
 def render_declaration(declaration: object) -> dict[str, Any]:
-    """Capture one explicit declaration in Python and render its variants in Rust.
-
-    This is an opt-in bridge only. It does not change catalog compilation or
-    make Rust responsible for Python imports, annotations, model identity, or
-    Weft compilation.
-    """
     from umf_access.capture import CaptureError, capture
 
     try:

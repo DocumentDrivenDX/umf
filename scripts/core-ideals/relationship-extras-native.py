@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Independent pinned native shape checks; native schema meaning is not authored intent."""
 import json
 import sys
 import platform
@@ -73,7 +72,6 @@ for case in corpus['cases']:
             assert (inverse, rdflib.OWL.inverseOf, predicate) in graph
             assert graph.value(inverse, rdflib.RDFS.domain) == range_
             assert graph.value(inverse, rdflib.RDFS.range) == domain
-        # Domain/range declarations carry neither SHACL cardinality nor graph-reference integrity.
         assert not any(str(q[1]).startswith('http://www.w3.org/ns/shacl#') for q in graph)
         results.append({'name': case['name'], 'system': 'rdf', 'domain': classes(domain), 'range': classes(range_), 'quads': len(graph), 'valid': True})
     else:

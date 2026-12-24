@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Pure in-memory capture of explicitly supplied declarations, never module scanning."""
-
 from __future__ import annotations
 
 import inspect
@@ -19,7 +17,6 @@ from .capture_types import CapturedParameter
 from .dsl import Join, Param, Terminal
 from .dsl._context import CURRENT, CaptureContext
 
-# Explicit public re-export is required by static consumers.
 from .dsl._context import CaptureError as CaptureError  # noqa: PLC0414
 from .dsl._nodes import (
     FieldRef,
@@ -127,14 +124,11 @@ def _parameters(function: Callable[..., Any]) -> tuple[CapturedParameter, ...]:
 
 
 def _canonical(value: object) -> object:
-    # Keep capture deterministic across Python's configurable int-to-text cap.
-    # Refuse oversized authored Integer tokens before the canonical JSON writer.
     if type(value) is int:
         if value.bit_length() > 13607 or len(format(Decimal(value), "f").removeprefix("-")) > 4096:
             raise CaptureError("CAPTURE_UNSUPPORTED", "Integer literal exceeds 4096-digit capture token profile")
         return value
     if isinstance(value, Decimal):
-        # Bucket widths retain the exact carrier/spelling in captured source.
         return ("decimal", str(value))
     if isinstance(value, frozenset):
         return tuple(sorted(cast(frozenset[str], value)))
@@ -379,7 +373,6 @@ def _capture_with_validator(
     _, used = twice(optional)
     if len(used) > 4:
         raise CaptureError("VARIANT_LIMIT", "optional filters exceed 16 variants")
-    # Declaration order, not set iteration, controls deterministic variant bytes.
     names = tuple(p.name for p in parameters if p.name in used)
     variants: list[CapturedVariant] = []
     for size in range(len(names) + 1):
@@ -406,15 +399,11 @@ def _capture_with_validator(
 
 
 def capture(function: Callable[..., Any]) -> CapturedDeclaration:
-    """Capture a declaration, using Rust for the exact empty terminal profile."""
-
     def validate(
         node: Node,
         parameters: tuple[CapturedParameter, ...],
         _presence: frozenset[str],
     ) -> None:
-        # The predecessor first builds a parameter map by reading every
-        # parameter's `.name`. Keep that path in Python unless it is empty.
         if type(parameters) is tuple and not parameters:
             try:
                 from umf import _rust
@@ -439,18 +428,12 @@ def capture(function: Callable[..., Any]) -> CapturedDeclaration:
                 and isinstance(node_type, type)
                 and isinstance(record_ref_type, type)
             ):
-                # The admitted shape has bounded raw dictionaries (Node <= 2
-                # keys, RecordRef <= 8 keys, short field/op strings). Keep the
-                # session effectively unbounded like Context::ordinary(); a
-                # smaller cap would add a refusal absent from public capture.
                 session = session_type((1 << 64) - 1)
                 if validate_exact_empty_terminal_profile(
                     node, session, node_type, record_ref_type
                 ):
                     return
 
-        # Outside-profile admission is side-effect free with respect to graph
-        # accessors, so the predecessor can decide the original result/order.
         _validate_node(node, parameters)
 
     return _capture_with_validator(

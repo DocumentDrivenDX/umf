@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Inert engine catalogs; native admission and compilation equality stay owned.
-
-A valid wrapper conveys source/type custody only. It never grants read or action
-permission, selects an engine connection, or interprets engine storage SQL.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -48,7 +42,6 @@ def _temporal_selection(method: str, profile: str | None) -> bool:
 
 
 def _temporal_fields(model: type[BaseModel], *, parameter: bool = False) -> list[dict[str, Any]]:
-    """Use generated validator metadata, never datetime annotation inference."""
     if model.model_config.get("extra") != "forbid" or model.model_config.get("strict") is not True:
         raise ReadBuildError("strict temporal engine model required")
 
@@ -102,7 +95,6 @@ def _temporal_identity(value: object) -> dict[str, str]:
 
 
 def _temporal_request(request: object) -> dict[str, Any]:
-    """Check the selected wire tuple; compiler owns token parsing and lowering."""
     if (type(request) is not dict or set(request) != {"interfaceVersion", "dialect", "modules", "sql",
         "parameters", "exactParameters", "options", "target", "temporalProfile", "temporalParameters"}
         or request["interfaceVersion"] != "weft-compile/0.2.10"
@@ -137,11 +129,6 @@ def _temporal_request(request: object) -> dict[str, Any]:
 
 
 def _temporal_program(program: dict[str, Any]) -> tuple[list[dict[str, Any]], list[int]]:
-    """Validate full original custody; independent recompilation stays Weft-owned.
-
-    This checks no SQL semantics and grants no target authority. The host must
-    shape-check and current-check the whole original with the selected compiler.
-    """
     page = program.get("version") == "weft.engine-page/0.4"
     pending = [program]
     while pending:
@@ -353,7 +340,6 @@ def _temporal_program(program: dict[str, Any]) -> tuple[list[dict[str, Any]], li
 
 def _temporal_plan_custody(program: dict[str, Any], record: dict[str, str], requirements: dict[str, Any],
                            visible: list[int], native_records: list[dict[str, Any]]) -> None:
-    """Compare complete resolved owner metadata, without resolving UMF or SQL."""
     artifact = program["artifact"]
     plan = artifact.get("logicalPlan")
     if (type(plan) is not dict or plan.get("record") != record or plan.get("modelPins") != artifact["modelPins"]
@@ -368,8 +354,7 @@ def _temporal_plan_custody(program: dict[str, Any], record: dict[str, str], requ
             or type(field.get("descriptor")) is not dict or field["descriptor"].get("identity") != field.get("identity")
             or field["descriptor"].get("availability") not in ("required", "absent-allowed")):
             raise ReadBuildError("complete resolved temporal source Field required")
-        # CONTRACT-070 requires F/F row presence for a required Field. An
-        # absent-allowed Field retains its separately admitted owner row view.
+        # CONTRACT-070
         if field["descriptor"]["availability"] == "required" and (field["missing"] or field["nullable"]):
             raise ReadBuildError("resolved temporal Field presence conflicts with required availability")
         identity = _temporal_identity(field.get("identity"))
@@ -465,7 +450,6 @@ def _temporal_typed_custody(program: dict[str, Any], parameters: type[BaseModel]
 
 
 def _engine_scalar_signature(annotation: object, *, allow_binary: bool = False) -> dict[str, object]:
-    """Keep absent and explicit null separate, including nested Annotated unions."""
     def members(value: object, depth: int = 0) -> list[object]:
         if depth > 32:
             raise ReadBuildError('bounded engine annotation required')
@@ -493,7 +477,6 @@ def _engine_scalar_signature(annotation: object, *, allow_binary: bool = False) 
 
 
 def _engine_fields(model: type[BaseModel], *, allow_binary: bool = False) -> list[dict[str, object]]:
-    """Engine output-only signature; original raw/parameter paths unchanged."""
     if model.model_config.get('extra') != 'forbid' or model.model_config.get('strict') is not True:
         raise ReadBuildError('strict engine output model required')
     related = transport_spec(model)
@@ -502,7 +485,6 @@ def _engine_fields(model: type[BaseModel], *, allow_binary: bool = False) -> lis
         if field.alias is not None:
             raise ReadBuildError('engine output aliases are unsupported')
         if related is not None and name == related[0]:
-            # A generated sealed transport owns this exact decoder/class pair.
             result.append({'name': name, 'carrier': 'related-keys', 'nullable': False,
                            'missing': False, 'decoder': related[2]})
         else:
@@ -513,11 +495,6 @@ def _engine_fields(model: type[BaseModel], *, allow_binary: bool = False) -> lis
 
 
 def _engine_output_custody(program: Mapping[str, Any], expected: list[dict[str, object]]) -> None:
-    """Match original direct-Field presence to its original graph and columns.
-
-    Native value decoding and integrity remain owned by the engine. A physical
-    envelope column's nullability is not the logical Field null domain.
-    """
     actual = program.get("outputs")
     artifact = program.get("artifact")
     if type(actual) is not list or len(actual) != len(expected) or type(artifact) is not dict:
@@ -675,7 +652,6 @@ def _truss_field_source(source: object, pins: list[Any], program: Mapping[str, A
 
 
 def _truss_binary_output_custody(program: Mapping[str, Any], expected: list[dict[str, object]]) -> None:
-    """Retain original Truss binary/state metadata; never decode its wire values."""
     artifact = program.get("artifact")
     actual = program.get("outputs")
     if type(artifact) is not dict or type(actual) is not list or len(actual) != len(expected):
@@ -762,7 +738,6 @@ def _selected_key(value: object) -> dict[str, str]:
 
 
 def _related_packet(request: Mapping[str, Any], source: object, relationship: object, method: str, page_size: int | None = None, selected_key: Mapping[str, str] | None = None, source_selected_key: Mapping[str, str] | None = None, order_key: Mapping[str, str] | None = None) -> dict[str, Any]:
-    """Retain both complete original requests; composition remains compiler-owned."""
     methods = ("truss-runtime", "ashlar-spark4", "ashlar-dbsql-20261016", "ashlar-spark4-pages", "ashlar-dbsql-20261016-pages") if page_size is None else ("truss-runtime", "ashlar-spark4-pages", "ashlar-dbsql-20261016-pages")
     successor = method in ("ashlar-spark4-sdk", "ashlar-spark4-sdk-pages")
     if successor:
@@ -824,7 +799,6 @@ class EngineRead(CatalogRead[P, R]):
         order_key: Mapping[str, str] | None = None,
         temporal_profile: str | None = None,
     ) -> str:
-        """Obtain one untouched owner program before choosing typed transport."""
         if _temporal_selection(method, temporal_profile):
             if any(value is not None for value in (related_source, relationship, source_selected_key, order_key)):
                 raise ReadBuildError("temporal navigation and order Key extensions are unsupported")
@@ -910,7 +884,6 @@ class EngineRead(CatalogRead[P, R]):
     def from_original(
         cls, original: str, *, parameters: type[P], result: type[R]
     ) -> EngineRead[P, R]:
-        """Wrap original bytes; artifact and native authority guards still apply."""
         if type(original) is not str or len(original.encode()) > 4_194_304:
             raise ReadBuildError("bounded original engine program required")
         parsed = program_json(original)

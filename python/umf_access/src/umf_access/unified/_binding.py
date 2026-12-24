@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Host binding for the generated UMF access transport.
-
-This module is deliberately an adapter boundary: generated clients send inert
-UMF requests, Weft compiles admitted reads, and the caller executes the returned
-compiler artifact. It never opens a connection or interprets action effects.
-"""
-
 from __future__ import annotations
 
 import base64
@@ -30,8 +23,6 @@ from ..generated_core import CURRENT_CORE_VERSION
 
 
 class UnifiedAccessError(RuntimeError):
-    """Stable, instance-data-free error returned to a generated client."""
-
     def __init__(self, code: str, message: str, *, field: str | None = None) -> None:
         self.code = code
         self.field = field
@@ -48,7 +39,6 @@ _WEFT_SCALAR_CARRIERS = frozenset({"string", "boolean", "integer", "decimal", "u
 
 
 def _weft_scalar_availability(field: Mapping[str, object], *, purpose: str) -> tuple[str, bool]:
-    """Admit only the scalar shape and availability this original Weft profile can represent."""
     scalar = field.get("scalarType")
     cardinality = field.get("cardinality")
     nullability = field.get("nullability")
@@ -95,7 +85,6 @@ def _source_index(model: Mapping[str, object]) -> tuple[dict[tuple[str, str], di
 
 
 def _wire_value(value: object, scalar: str) -> object:
-    """Decode only the documented exact wire carriers; never coerce by guess."""
     if value is None:
         return None
     if scalar == "integer":
@@ -185,8 +174,6 @@ def _digest_source(binding: Mapping[str, object]) -> tuple[str, dict[str, object
 
 
 class _TableBinding:
-    """Shared pure compilation, wire validation and cursor implementation."""
-
     def __init__(
         self,
         binding: Mapping[str, object],
@@ -346,8 +333,6 @@ class _TableBinding:
                 order.append(Ordering(key_field, "ASC"))
                 ordered.append(key_field)
         steps.append(Node("order", tuple(order)))
-        # A cursor carries the exact final ordering tuple, including key
-        # tie-breakers. Render the lexicographic predicate as inert DSL nodes.
         position = query.get("_after_position")
         if position is not None:
             if not isinstance(position, Mapping):
@@ -436,9 +421,6 @@ class _TableBinding:
         req: dict[str, object] = {"version": "weft.raw-read/0.1", "target": self.target,
                                   "sql": sql, "binding": self.binding, "parameters": params,
                                   "rowCap": size, "keyset": False}
-        # Source-exact checking is meaningful only when the original binding
-        # carries the native ColumnSet documents that establish those facts.
-        # Do not invent them from logical/native table mappings.
         native_columns = self.binding.get("nativeColumns")
         native_sets = native_columns.get("sets") if isinstance(native_columns, Mapping) else None
         if (self.target in ("postgresql18", "lakebase18")
@@ -448,9 +430,6 @@ class _TableBinding:
         if related_sql is not None:
             src = dict(req)
             src["sql"] = related_sql
-            # Weft's related-read contract requires the same original
-            # parameter inventory on both endpoint queries. Each SQL statement
-            # uses only its own markers; the shared inventory retains custody.
             return ({"version": "weft.related-read/0.1", "source": src, "target": req,
                      "relationship": relationship or {}}, values)
         return req, values
@@ -626,7 +605,6 @@ class _TableBinding:
         return dict(response)
 
     def encode_cursor(self, query: Mapping[str, object], position: Mapping[str, object]) -> str:
-        """Create an authenticated schema/query-bound cursor from ordered field values."""
         if not isinstance(position, Mapping) or not position:
             raise ValueError("cursor position must contain ordering values")
         payload = {"schema": self.schema, "query": hashlib.sha256(_canonical(query).encode()).hexdigest(), "position": dict(position)}
@@ -635,7 +613,6 @@ class _TableBinding:
         return base64.urlsafe_b64encode(_canonical(payload).encode()).decode().rstrip("=")
 
     def decode_cursor(self, token: str, query: Mapping[str, object]) -> Mapping[str, object]:
-        """Reject malformed, foreign-schema, and differently-scoped cursors."""
         try:
             raw = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
             payload = json.loads(raw)

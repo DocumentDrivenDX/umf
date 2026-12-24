@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Administrative table lifecycle and head observation; no implicit pool or driver."""
 from .approval import ApprovalBinding, ApprovalReceipt, TargetIdentity
 from .catalog import CatalogError, verify_native_catalog
 from .concurrent import apply_concurrent_indexes

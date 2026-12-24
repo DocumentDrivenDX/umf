@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
-// Synthetic current-core fixture for active operation/projection behavior.
 import type {Document, CoreElementQuery} from '../../src';
 export function nullabilitySelectionCases(){
  const source:Document={umf:CURRENT_CORE_VERSION,id:'availability-selection',vocabularies:{future:{version:'1.0.0'}},modules:[

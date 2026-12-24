@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Field codecs and issued columns shared by generated query forms."""
 from __future__ import annotations
 
 import math
@@ -43,7 +42,6 @@ _FLOAT_TOKEN = re.compile(
 
 
 def _ref_key(field: FieldRef) -> tuple[str, str]:
-    """Return the identity of the source Field, not its owning Record."""
     return cast(str, field.field_module), field.field
 
 
@@ -58,7 +56,6 @@ def _field_id(field: FieldRef) -> str:
 
 
 def _typed_literal(carrier: str, value: object) -> Mapping[str, object]:
-    """Mechanically wrap a concrete Python value; the issued codec decides meaning."""
     wrapper = _WRAPPERS.get(carrier)
     if wrapper is None:
         raise TypeError("this generated carrier has no issued query codec")
@@ -125,8 +122,6 @@ def _typed_literal(carrier: str, value: object) -> Mapping[str, object]:
 
 @dataclass(frozen=True, slots=True)
 class GeneratedFieldBinding:
-    """Exact source Field, output decoder and Rust-issued expression IDs."""
-
     field: FieldRef
     attribute: str
     carrier: str
@@ -179,8 +174,6 @@ class GeneratedFieldBinding:
 
 
 class GeneratedReadColumn(Column[R, T], Generic[R, T]):
-    """Per-client Column facade whose expression values retain issued IDs."""
-
     __slots__ = ("_binding", "_client_token")
     __hash__ = None
 

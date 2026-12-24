@@ -117,9 +117,6 @@ def _codec(field: dict[str, Any], column: dict[str, Any]) -> tuple[str, str]:
             f"{name} TEXT COLLATE BINARY NOT NULL CHECK (instr({name}, char(0)) = 0)",
         )
     if scalar == "boolean" and not facets and native == {"kind": "boolean"}:
-        # SQLite STRICT INTEGER converts 1.0 and text '1'/'0' to 1/0 before CHECK.
-        # An ANY column with a typeof() CHECK would refuse them, but changes the
-        # installed DDL and so needs a table rebuild on every existing database.
         return "boolean", f"{name} INTEGER NOT NULL CHECK ({name} IN (0, 1))"
     if (
         scalar == "decimal"
@@ -312,15 +309,12 @@ def _unique_object(items: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def prepare_d1_read(source_bytes: bytes, *, policy: str) -> bytes:
-    """Emit a read-only D1 target with explicit Worker-enforced person ownership."""
     _require(policy == "worker-owner/1", "D1 requires explicit Worker ownership policy")
     source = json.loads(source_bytes, object_pairs_hook=_unique_object)
     _require(validate_document(source).valid, "invalid UMF source")
     try:
         return _prepare(source, source_bytes, policy)
     except (AttributeError, IndexError, KeyError, TypeError):
-        # Extension content is outside core validation. An absent or differently
-        # shaped member is an unsupported declaration, never a default.
         raise ValueError("unsupported D1 source shape") from None
 
 
@@ -439,8 +433,6 @@ def _prepare(source: dict[str, Any], source_bytes: bytes, policy: str) -> bytes:
         for name, ddl in catalog.items()
     )
     tracked = ", ".join(map(_literal, catalog))
-    # All tracked objects are created unconditionally in the same initial batch.
-    # A preexisting tracked table or ledger aborts before the head can be written.
     schema = [
         *catalog.values(),
         (

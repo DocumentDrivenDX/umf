@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Closed exact scalar selections; no execution or backend SQL authority."""
 from __future__ import annotations
 
 from typing import Protocol, TypeVar
@@ -15,11 +14,6 @@ Jc_co = TypeVar("Jc_co", covariant=True)
 
 
 class Selection(Protocol[Oc_co, Tc_co]):
-    """Read-only nominal owner/value markers used by the pinned checkers.
-
-    Actual capture admits only the closed Column/Agg/Bucket runtime classes and
-    validates every original FieldRef; implementing this protocol grants nothing.
-    """
     def _selection_owner(self) -> Oc_co: ...
     def _selection_value(self) -> Tc_co: ...
 
@@ -80,7 +74,6 @@ def scalar_fields(value: FieldRef | Node) -> tuple[FieldRef, ...]:
 
 
 
-# Exact overloads deliberately exclude string, binary and bool summation.
 
 
 
@@ -135,8 +128,6 @@ ProjectionResult_co = TypeVar("ProjectionResult_co", covariant=True)
 
 
 class GeneratedProjection(Protocol[Oc_co, ProjectionResult_co]):
-    """Inert generated class witnesses; runtime still validates pinned Fields."""
-
     @property
     def UMF_PROJECTION_OWNER(self) -> type[Oc_co]: ...
 

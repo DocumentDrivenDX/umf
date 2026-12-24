@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Execute compiled reads on the host's existing PostgreSQL connection.
-
-No pools, credentials, compiler imports, role switches or runtime query lowering.
-The supplied connection must be idle; the read owns only its own transaction.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -51,7 +45,6 @@ class Cursor(Protocol):
     def execute(self, query: str, params: Sequence[object] | Mapping[str, object] | None = None) -> object: ...
     def fetchone(self) -> Any: ...
     def fetchmany(self, size: int = 1) -> list[Any]: ...
-    # A cursor context may return a compatible delegate.
     def __enter__(self) -> Cursor: ...  # noqa: PYI034
     def __exit__(self, *args: object) -> object: ...
 
@@ -106,8 +99,6 @@ _COLUMNS = """SELECT a.attname, tn.nspname, t.typname, a.attnotnull
 FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_type t ON t.oid = a.atttypid
 JOIN pg_catalog.pg_namespace tn ON tn.oid = t.typnamespace
 WHERE a.attrelid = %s AND a.attnum > 0 AND NOT a.attisdropped"""
-# Equality and ordering must agree with the operators used by the compiled SQL.
-# Attribute-number coincidence alone does not prove a to-one/keyset Key.
 _KEYS = """SELECT ARRAY(SELECT a.attname FROM pg_catalog.unnest(i.indkey) WITH ORDINALITY AS k(attnum, pos)
 JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
 WHERE k.pos <= i.indnkeyatts ORDER BY k.pos)
@@ -138,10 +129,6 @@ AND NOT EXISTS (
 _TYPES = {"integer": {"int2", "int4", "int8"}, "decimal": {"numeric"},
           "string": {"text", "varchar"}, "boolean": {"bool"}}
 
-# Native metadata only. Full rows here contain catalog scalars/arrays, never
-# application datums or a user-supplied expression to execute. Observe every
-# requested relation, including missing ones; a hash of a partial result is not
-# a verification proof. This fingerprint is not an authorization cache.
 _SHAPE = """SELECT c.oid, n.nspname, c.relname,
 pg_catalog.jsonb_build_object(
  'table', pg_catalog.jsonb_build_array(c.relkind,c.relowner,c.relrowsecurity,c.relforcerowsecurity),
@@ -244,7 +231,6 @@ def _observe_resolution(binding: dict[str, object], app_schema: str, mode: str, 
 def _catalog_fence_programs(
     artifact: Mapping[str, object],
 ) -> tuple[str, tuple[tuple[str, dict[str, object]], ...]] | None:
-    """Bind only original owner fence programs; deployment remains inert."""
     packet = catalog_fence(artifact)
     if packet is None:
         return None
@@ -253,7 +239,6 @@ def _catalog_fence_programs(
 
 
 def _snapshot_free_timeout(deadline: float) -> str:
-    """Session-control utility with a validated integer, before any snapshot."""
     if not math.isfinite(deadline):
         raise ValueError("finite absolute deadline required")
     milliseconds = math.ceil((deadline - time.monotonic()) * 1000)
@@ -265,7 +250,6 @@ def _snapshot_free_timeout(deadline: float) -> str:
 
 
 def _snapshot_free_search_path(app_schema: str) -> str:
-    """Preserve legacy host schema selection without assigning a snapshot."""
     try:
         valid = (type(app_schema) is str and "\x00" not in app_schema
                  and 1 <= len(app_schema.encode("utf-8")) <= 63)
@@ -279,7 +263,6 @@ def _snapshot_free_search_path(app_schema: str) -> str:
 def _early_relation_locks(
     binding: Mapping[str, object], lock_sql: Sequence[str], app_schema: str,
 ) -> Generator[tuple[Any, ...], Any, None]:
-    """Execute opaque original locks in their original binding context."""
     locks = tuple(dict.fromkeys(lock_sql))
     if locks and binding.get("schemaBinding") is None and binding.get("schema") is None:
         yield ("snapshot-free", _snapshot_free_search_path(app_schema))
@@ -290,7 +273,6 @@ def _early_relation_locks(
 def _term_admissions(
     obligations: dict[str, object], app_schema: str
 ) -> tuple[tuple[str, dict[str, object]], ...]:
-    """Bind retained compiler programs; never construct or lower admission SQL."""
     if "termFilter" not in obligations:
         return ()
     term = obligations["termFilter"]
@@ -393,7 +375,6 @@ def _native_relationship_admissions(
 def _compiled_admissions(
     descriptors: list[Any], app_schema: str
 ) -> tuple[tuple[str, dict[str, object]], ...]:
-    """Bind original owner metadata programs, shared by independent profiles."""
     result = []
     for index in descriptors:
         admission = index.get("nativeAdmission") if isinstance(index, dict) else None
@@ -446,7 +427,6 @@ def _verify_admissions(
 
 
 def _vector_output(value: object, output: Mapping[str, Any]) -> object:
-    """Decode the original pgvector native float32 text-output profile only."""
     decoder = output.get("decoder")
     if (
         not isinstance(decoder, dict)
@@ -467,8 +447,6 @@ def _vector_output(value: object, output: Mapping[str, Any]) -> object:
             or any(type(item) is not float for item in items)
         ):
             raise ValueError("native vector output inventory mismatch")
-        # pgvector's native text uses shortest float32 spellings. Reconstruct
-        # those native values; this decoder is never used for input vectors.
         result = tuple(struct.unpack("!f", struct.pack("!f", item))[0] for item in items)
         return validate_vector(result, dimensions=decoder["dimensions"])
     except (ValueError, OverflowError, struct.error) as error:
@@ -495,9 +473,6 @@ def _output_value(value: object, output: dict[str, object], *, key_model: type[S
         if output.get("decoder") != {"profile": "pg-bytea/0.1"} or type(value) not in (bytes, bytearray, memoryview):
             raise ReadObligationUnmet("native binary decoder profile mismatch")
         return bytes(value)
-    # PostgreSQL SUM(int8) and unbounded integer bucket expressions use NUMERIC.
-    # Decode only the compiler's Integer carrier, without rounding or allowing
-    # coercion of strings, floats, booleans or fractional/nonfinite NUMERICs.
     if output.get("carrier") == "integer" and type(value) is Decimal:
         if not value.is_finite() or value != value.to_integral_value():
             raise ReadObligationUnmet("native numeric output differs from Integer carrier")
@@ -524,13 +499,10 @@ def native_read_admission(
     binding: dict[str, object], app_schema: str, lock_sql: tuple[str, ...],
     *, cache_context: object | None = None, shape_proof: list[str] | None = None,
 ) -> Generator[tuple[Any, ...], Any, tuple[Any, list[object]]]:
-    """Shared native role/table/key admission inside the caller's read snapshot."""
     yield ("execute", _ROLE)
     before = yield ("one",)
     if before is None or before[2] or before[3]:
         raise ReadObligationUnmet("caller role bypasses native row security")
-    # Locks are compiled by Weft. They stabilize names and native facts
-    # until this transaction ends; none are constructed from call input.
     for sql in lock_sql:
         yield ("execute", sql)
     native_ids: list[object] = []
@@ -630,7 +602,6 @@ def _program(
         raise ReadObligationUnmet("catalog schema differs from app schema")
     if not _verify_only and type(params) is not entry.parameters:
         raise TypeError("parameters require the exact declared model")
-    # Revalidate raw attributes: model_construct/model_copy never bypass codecs.
     checked = None if _verify_only else revalidate_model(entry.parameters, params)
     values = {} if checked is None else {name: getattr(checked, name) for name in entry.parameters.model_fields}
     if checked is not None:
@@ -671,8 +642,6 @@ def _program(
     yield ("begin", deadline, isolation)
     if fence_programs is not None:
         lock_sql = fence_programs[0]
-        # Utility timeout and original LOCK precede every snapshot-taking query.
-        # A retained stream transaction keeps these locks across bounded pages.
         yield ("catalog-fence", lock_sql)
     yield from _early_relation_locks(binding, cast(list[str], artifact["lockSql"]), app_schema)
     native_context = None
@@ -685,8 +654,6 @@ def _program(
         (search_path,),
     )
     if fence_programs is not None:
-        # Preserve caller-resolution observations first; canonical view output
-        # is checked only under the established pg_catalog-first host context.
         yield from _verify_admissions(
             fence_programs[1], "native text-search catalog fence differs from deployment"
         )
@@ -836,7 +803,7 @@ def _execute(
         _verify_only=_verify_only,
         _page_size=_page_size,
     )
-    begin = next(program)  # All call/identity checks precede transaction entry.
+    begin = next(program)
     try:
         with (
             nullcontext() if _snapshot else connection.transaction(),
@@ -1123,12 +1090,6 @@ def execute_stream(
     target: str = "postgresql18",
     timeout_ms: int = 5000,
 ) -> Generator[R, None, None]:
-    """Bounded export in one repeatable-read snapshot, using compiled keyset pages.
-
-    Close the iterator when abandoning an export to release its transaction.
-    Each page receives its own finite deadline; exceptions never signal a
-    successfully completed export. The host retains ownership of the connection.
-    """
     stream_page_size(entry.artifact(), page_size)
     if type(max_rows) is not int or max_rows < 1:
         raise ValueError("max_rows must be a positive integer")
@@ -1161,8 +1122,6 @@ def _stream(
     target: str,
     timeout_ms: int,
 ) -> Generator[R, None, None]:
-    # Recheck at first iteration: a host may have started a transaction since
-    # constructing the iterator. Never nest inside host-owned work.
     if connection.info.transaction_status != 0:
         raise ReadObligationUnmet("caller connection must remain idle")
     with connection.transaction():

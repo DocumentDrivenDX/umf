@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust JSON parser for PostgreSQL related-Key payloads.
-
-This module owns only the ``json.loads`` parser boundary. The surrounding
-metadata, shape, bounds, Decimal, Pydantic, Key and driver behavior stays in
-``related_keys``. The Rust binding transports Python strings as UTF-32LE with
-``surrogatepass`` and reports parse failures as data so this facade can retain
-the predecessor's suppressed exception context.
-"""
-
 from __future__ import annotations
 
 import json
@@ -38,12 +29,6 @@ def _diagnostic_profile() -> str:
 
 
 def loads(text: str) -> Any:
-    """Parse JSON while preserving Python code points and frozen error context.
-
-    The caller retains the predecessor's ``except (ValueError, TypeError)``
-    wrapper. Consequently these inner exceptions become the same suppressed
-    ``CodecError.__context__`` as the original object/number hooks and decoder.
-    """
     try:
         profile = profile_version()
     except (AttributeError, ImportError):
@@ -71,30 +56,16 @@ def loads(text: str) -> Any:
     if failure_kind == "malformed":
         message, separator, _location = diagnostic.rpartition(": line ")
         if not separator:
-            # This indicates a binding/profile defect, not a source parse error.
             raise RuntimeError("Rust related-Key parser returned an invalid diagnostic")
         raise json.JSONDecodeError(message, text, offset)
     raise RuntimeError("Rust related-Key parser returned an unknown failure kind")
 
 
 def loads_default(text: str) -> Any:
-    """Model CPython 3.11's direct ``json.loads`` decoder call frame.
-
-    The iterative native parser needs one Python call level to reproduce the
-    3.11 JSON scanner's recursion accounting. This explicit call-topology
-    boundary is used only by the direct live default; opt-in callers retain
-    the original ``loads`` path and frame layout.
-    """
     return loads(text)
 
 
 def truss_component_type_matches(value: object, carrier: object) -> bool:
-    """Use Rust only for exact built-in JSON metadata trees without aliases.
-
-    Python's reference predicate can invoke custom equality or dict-subclass
-    behavior. The public default remains Python; this explicit opt-in refuses
-    such inputs and admits only data with the same meaning after JSON transport.
-    """
     if type(value) is not dict or type(carrier) is not str:
         raise RelatedKeyParserUnavailable(
             "Rust Truss component profile requires an exact dict and string carrier"

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Authenticated effect receipts; historical business rows are never stored."""
 from __future__ import annotations
 
 import hashlib
@@ -19,37 +18,25 @@ _HEX=re.compile('[a-f0-9]{64}')
 
 
 def _hmac_sha256(secret, message):
-    """Use the admitted Rust primitive while preserving hmac.new key errors."""
     if isinstance(secret, bytearray):
-        # Match the buffer-based bytearray handling in hmac.new without
-        # dispatching a subclass's overridable __bytes__ method.
         secret = memoryview(secret).tobytes()
     elif not isinstance(secret, bytes):
-        # Preserve the predecessor's precise bytes/bytearray admission and
-        # exception text. This call occurs only after the original preimage
-        # has been prepared, matching hmac.new's former position in the flow.
         hmac.new(secret, message, hashlib.sha256)
     return rust_outcome_values.hmac_sha256(secret, message)
 
 
 def outcome_invocation(secret, value, owner):
-    """Keep historical input fingerprints opaque to native receipt readers."""
     message=_version(owner).encode()+b'\0invocation\0'+canonical(value).encode('utf-8')
     return _hmac_sha256(secret, message).hex()
 
 
 def _version(owner):
-    """`owner` is the native principal's number, or `(kind, subject)` on the signed-identity
-    profile, whose rows belong to the signed subject (CONTRACT-087 Saved results)."""
     return _VERSION if type(owner) is int else _SUBJECT_VERSION
 
 
 def outcome_slot(identity, owner, context, operation, key):
     if type(key) is not str or not 1<=len(key.encode('utf-8'))<=256 or '\0' in key:
         raise SessionError('outcome key must contain1..256 UTF8 bytes')
-    # The slot is independent of secret rotation, inputs and deployment. A
-    # changed verifier or invocation must refuse the occupied slot, never miss
-    # it and execute a second write. Native current-role RLS protects its scope.
     if type(owner) is int:
         slot_value=[_VERSION,context['schema'],context['module'],identity.kind,
                     identity.subject,owner,operation,key]
@@ -113,14 +100,6 @@ def outcome_from_record(secret, owner, key_digest, stored, metadata, *, items, m
 
 
 def _outcome_effect_frame_admit_rust(value, items, max_rows):
-    """Opt-in effect-frame rule; call only after auth, loads, and metadata checks.
-
-    This profile accepts only exact JSON built-ins with no container aliases,
-    finite floats, UTF-8 scalar strings, and signed/unsigned 64-bit integers.
-    It intentionally refuses values outside that carrier instead of falling
-    back to Python. HMAC, canonicalization, parsing, and metadata equality stay
-    in their predecessor stages.
-    """
     if type(items) is not int or type(max_rows) is not int or not (0 <= items <= 2**63 - 1) or not (0 <= max_rows <= 2**63 - 1):
         raise SessionError('native outcome effect-frame profile refuses non-exact integer bounds')
 

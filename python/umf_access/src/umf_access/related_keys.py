@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Closed original relationship-Key output transport; no SQL or native discovery."""
 from __future__ import annotations
 
 import json
@@ -45,7 +44,6 @@ def validate_decoder(decoder: object, key_model: type[StrictModel]) -> dict[str,
 
 
 def validate_decoder_rust(decoder: object, key_model: type[StrictModel]) -> dict[str, object]:
-    """Opt into Rust for the closed Truss component-profile predicate only."""
     from .rust_related_keys import truss_component_type_matches
 
     return _validate_decoder(decoder, key_model, truss_component_type_matches)
@@ -73,7 +71,6 @@ def _validate_decoder(decoder: object, key_model: type[StrictModel], component_c
 
 
 def _engine_metadata(decoder: dict[str,object], key_model: type[StrictModel], descriptor: dict[str,object], component_check: object) -> None:
-    """Validate original metadata only; native engine values stay engine-owned."""
     source=getattr(key_model,"UMF_SOURCE",None)
     pins=decoder["modelPins"]
     if type(pins) is not list or not pins:
@@ -110,7 +107,6 @@ def _engine_metadata(decoder: dict[str,object], key_model: type[StrictModel], de
 
 
 def _truss_component_type(value: object, carrier: object) -> bool:
-    """Original Truss ordinary query decoder subset, not a native value decoder."""
     if type(value) is not dict or set(value)!={"family","facets","nullable"} or value["family"]!=carrier or value["nullable"] is not False or type(value["facets"]) is not dict:
         return False
     facets=value["facets"]
@@ -137,8 +133,6 @@ def _number(_: str) -> object:
 
 
 def decode_related_keys(value: object, decoder: object, key_model: type[StrictModel]) -> RelatedKeys[StrictModel]:
-    # Keep parsing in this frame: CPython's json.loads recursion behavior
-    # depends on ambient Python call depth, including this wrapper.
     metadata = validate_decoder(decoder,key_model)
     if metadata["profile"] != "pg-related-keys-json/0.1":
         raise CodecError("original engine related values require their owner adapter")
@@ -201,7 +195,6 @@ def decode_related_keys(value: object, decoder: object, key_model: type[StrictMo
 
 
 def decode_related_keys_rust(value: object, decoder: object, key_model: type[StrictModel]) -> RelatedKeys[StrictModel]:
-    """Opt in to the Rust parser while preserving all Python-owned decoding."""
     from .rust_related_keys import loads
 
     return _decode_related_keys(value, decoder, key_model, loads)
@@ -293,7 +286,6 @@ def make_related_result_model(
     decoder: dict[str, object],
     source_record: type[BaseModel],
 ) -> type[StrictModel]:
-    """Inert stage-two metadata copies exact row validators, never subclasses it."""
     from copy import copy
 
     from pydantic import create_model

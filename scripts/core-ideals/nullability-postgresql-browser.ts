@@ -16,7 +16,6 @@ try{
   const path='/umf.js',u=await import(path),f=await(await fetch('/cases')).json();
   const source=u.importPostgresqlCatalogCapture(f.nativeSource,{id:'browser-nullability-discovery'});
   const expected=u.exportPostgresqlCatalogCapture(source).json;
-  // Compare the retained native tree with the native oracle input, not merely with another library export.
   if(JSON.stringify(JSON.parse(expected))!==JSON.stringify(JSON.parse(f.nativeSource)))throw Error('Native tree changed on import');
   let recoveries=0;
   for(const format of ['json','yaml']){

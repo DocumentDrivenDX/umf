@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Private opt-in facade for the expanded Rust logical renderer.
-
-This module does not change the default catalog renderer or invoke Weft.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -16,7 +11,7 @@ _PROFILE = "umf-access-logical-render/0.2.0"
 
 
 class CatalogLogicalRenderV2Unavailable(RuntimeError):
-    """The installed native v0.2 logical-render profile is unavailable."""
+    pass
 
 
 def profile_version() -> str:
@@ -36,7 +31,6 @@ def profile_version() -> str:
 def render_variant(
     value: dict[str, Any], *, binding: object = None, owner_bound: bool = False
 ) -> dict[str, Any]:
-    """Render one captured variant with the explicitly selected v0.2 profile."""
     if type(value) is not dict:
         raise TypeError("captured logical render input must be an exact dict")
     if type(owner_bound) is not bool:
@@ -79,8 +73,6 @@ def render_variant(
 def render_captured_variant(
     value: object, *, binding: object = None, owner_bound: bool = False
 ) -> dict[str, Any]:
-    """Encode a captured dataclass variant and render it without selecting defaults."""
-    # Capability identity is checked before inspecting a live captured object.
     profile_version()
     budget = _EncodingBudget()
     encoded_variant = _encode_capture(value, budget)

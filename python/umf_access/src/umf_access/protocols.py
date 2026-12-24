@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Action execution ABI. Hosts supply executors; this module performs no I/O.
-
-Original JSON and transport bytes are retained exactly. Recovery custody is an
-opaque host object and never becomes serializable authority in this carrier.
-"""
-
 from __future__ import annotations
 
 import json
@@ -41,13 +35,11 @@ class OriginalOutcome:
             if type(text) is not str or len(text.encode("utf-8")) > 4_194_304:
                 raise ValueError("bounded original JSON required")
             if not isinstance(json.loads(text), dict):
-                # The protocol reports invalid JSON carrier values uniformly as ValueError.
                 raise ValueError("original object required")  # noqa: TRY004
         if self.transport is not None and type(self.transport) is not bytes:
             raise TypeError("immutable original transport required")
 
     def result(self) -> dict[str, object]:
-        # A fresh view cannot mutate the retained original bytes/string.
         return cast(dict[str, object], json.loads(self.result_json))
 
 
@@ -66,8 +58,6 @@ class Receipt:
 
 @dataclass(frozen=True)
 class NativeOutcomeDetails:
-    """Original native-profile evidence; never a tx/1 result or replay authority."""
-
     action: ActionRef[StrictModel, object]
     profile: str
     markers_json: str = field(repr=False)
@@ -126,8 +116,6 @@ class Committed(Generic[OutputT]):
         _created: tuple[StrictModel, ...] | None = None,
         _changed: tuple[StrictModel, ...] | None = None,
     ):
-        # dataclasses.replace supplies stored field names; preserve its complete
-        # Key inventory as well as the public constructor's positional ABI.
         if original is None:
             raise TypeError("complete original outcome required")
         if _created is not None:
@@ -275,11 +263,9 @@ class AsyncReplayingActionExecutor(AsyncActionExecutor, Protocol):
     ) -> ActionOutcome: ...
 
 
-# Preserve the published generic parameter spelling and variance.
 ExecutorT = TypeVar(  # noqa: PLC0105
     "ExecutorT", bound=ActionExecutor | AsyncActionExecutor, covariant=True
 )
-# Preserve the published generic parameter spelling and variance.
 ReplayingExecutorT = TypeVar(  # noqa: PLC0105
     "ReplayingExecutorT",
     bound=ReplayingActionExecutor | AsyncReplayingActionExecutor,
@@ -333,7 +319,7 @@ class ActionRejected(ActionError):
 
 def _timeout(value: timedelta | None) -> None:
     if value is None:
-        return  # Executor is required to apply its finite configured default.
+        return
     if (
         type(value) is not timedelta
         or not isfinite(value.total_seconds())
@@ -351,8 +337,6 @@ def _input(
     if action.source is None:
         raise ActionRefused("ACTION_SOURCE_REQUIRED")
     checked = revalidate_model(action.input_type, value)
-    # Local ABI carriers, not an invented engine/native wire encoding. Adapters
-    # own profile-specific transport, including exact Key/source correspondence.
     return {name: item for name, item in checked if item is not MISSING}
 
 
@@ -449,7 +433,6 @@ async def _await_project(
     rejection: type[ActionRejected],
     result_type: type[C] | None,
 ) -> C:
-    # Cancellation/settlement belong to the original executor, never a new call.
     return make_committed_view(
         action, _project(action, await outcome, rejection), result_type
     )

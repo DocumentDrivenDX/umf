@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""`umf.signed-identity/0.1` signer (CONTRACT-087, SD-034 slices 1 and 3).
-
-The host states who a transaction is for and signs it. A PostgreSQL setting carries the
-value; only the installation's verifying functions (`lifecycle.identity_functions`) decide
-whether it identifies anyone. Nothing in the per-person session model uses this module.
-
-The owner's answers that shape it (SD-034 section 12) each live in one place:
-
-* question 1, tie the value to its transaction: `TRANSACTION_MEMBERS` in
-  `lifecycle.identity_profile`, shared with the verifying functions;
-* question 3, the signature primitive: `_signature` here and `_SIGNATURE_SQL` there;
-* question 7, the lifetime: `DEFAULT_LIFETIME_SECONDS` and `MAX_LIFETIME_SECONDS`, also there.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -51,8 +38,6 @@ _VXID = re.compile(r"-?[0-9]{1,10}/[0-9]{1,20}")
 
 @dataclass(frozen=True)
 class IdentityStatement:
-    """Who a transaction is for, as the host authenticated it. Never taken from a wire request."""
-
     kind: Literal["person", "batch"]
     subject: str
     roles: tuple[str, ...] = ()
@@ -61,8 +46,6 @@ class IdentityStatement:
 
 @dataclass(frozen=True)
 class TransactionFacts:
-    """The database's own answers, read inside the transaction (`identity_functions.FACTS_SQL`)."""
-
     pid: str
     started: str
     vxid: str
@@ -93,7 +76,6 @@ def _names(values: Iterable[str], name: str, count: int, limit: int) -> list[str
 
 
 def statement_members(statement: IdentityStatement) -> dict[str, Any]:
-    """The kind, subject, roles and groups of a statement, checked as the signer checks them."""
     if not isinstance(statement, IdentityStatement) or statement.kind not in ("person", "batch"):
         raise SignedIdentityError("an explicit person or batch statement is required")
     roles = _names(statement.roles, "roles", MAX_ROLES, MAX_ROLE_BYTES)
@@ -105,7 +87,6 @@ def statement_members(statement: IdentityStatement) -> dict[str, Any]:
 
 
 def body(statement: IdentityStatement, schema: str, facts: TransactionFacts, expires: str) -> str:
-    """RFC 8785 JSON of the signed members: an object of strings and arrays of strings only."""
     stated = statement_members(statement)
     if not isinstance(facts, TransactionFacts):
         raise SignedIdentityError("transaction facts from the database are required")
@@ -121,13 +102,10 @@ def body(statement: IdentityStatement, schema: str, facts: TransactionFacts, exp
         "expires": expires,
     }
     members = {name: members[name] for name in MEMBERS}
-    # For these ASCII member names and string-only values, sorted keys, no whitespace and
-    # literal non-ASCII text are exactly RFC 8785; control characters were refused above.
     return json.dumps(members, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
 def expires_at(started: str, lifetime_seconds: int) -> str:
-    """`started` plus the lifetime, rounded up to a whole second, from the database's clock."""
     if type(lifetime_seconds) is not int or not 1 <= lifetime_seconds <= MAX_LIFETIME_SECONDS:
         raise SignedIdentityError(f"the lifetime must be 1 to {MAX_LIFETIME_SECONDS} seconds")
     try:
@@ -142,13 +120,11 @@ def message(key_id: str, text: str) -> bytes:
 
 
 def _signature(key: bytes, data: bytes) -> str:
-    # SD-034 question 3 (answered by the owner: HMAC-SHA-256, verifiable with PostgreSQL's built-in sha256).
     return hmac.new(key, data, hashlib.sha256).hexdigest()
 
 
 def sign_identity(key_id: str, key: bytes, statement: IdentityStatement, *, schema: str,
                   facts: TransactionFacts, lifetime_seconds: int = DEFAULT_LIFETIME_SECONDS) -> str:
-    """Return the `umf.identity` value `keyId.signature.body` for one transaction."""
     if type(key_id) is not str or not _KEY_ID.fullmatch(key_id):
         raise SignedIdentityError("the key name must match [a-z0-9_-]{1,32}")
     if type(key) is not bytes or len(key) < MIN_KEY_BYTES:
@@ -162,12 +138,6 @@ def sign_identity(key_id: str, key: bytes, statement: IdentityStatement, *, sche
 
 @dataclass(frozen=True)
 class IdentitySigner:
-    """The host's signing key under its name, and the lifetime it gives each value.
-
-    A key change adds the new key to the key table, gives the host a signer with it, and
-    then removes the old key (CONTRACT-087 Key).
-    """
-
     key_id: str
     key: bytes = field(repr=False)
     lifetime_seconds: int = DEFAULT_LIFETIME_SECONDS

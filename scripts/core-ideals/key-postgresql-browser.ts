@@ -41,7 +41,6 @@ try{
   const stale=structuredClone(r.target);stale.id='stale';await refuse(()=>u.verifyPostgresqlKeyClassification(r,stale,backend));
   const mismatch=JSON.parse(request.supplement);mismatch.indexes.find((i:any)=>i.table==='partial').predicate=null;await refuse(()=>u.classifyPostgresqlKeys(source(),{...request,supplement:JSON.stringify(mismatch)},backend));
   let reads=0;await refuse(()=>u.classifyPostgresqlKeys(source(),{...request,get mode(){reads++;return 'report';}},backend));if(reads)throw Error('Accessor executed');
-  // Retained unknown JSON must not grow exponentially during receipt comparison.
   let deep:any={quoted:'"\\',array:['a','b']};for(let i=0;i<40;i++)deep={nested:deep};
   const text=JSON.stringify({version:'1.0',table_name:'Deep',columns:[{name:'id',data_type:'INTEGER'}],primary_key:['id'],future:deep});
   const tablespec=u.classifyTableSpecKeys(u.importTableSpec(text,{id:'deep',format:'json'}),{mode:'report',profile:'declared-metadata'});

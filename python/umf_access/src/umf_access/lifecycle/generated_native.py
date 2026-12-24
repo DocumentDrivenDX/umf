@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Compiler-free table lifecycle probes over an admitted native projection."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -45,7 +43,6 @@ def prepare_generated_table_head(
     statement_timeout_ms: int = 30_000,
     lock_timeout_ms: int = 5_000,
 ) -> TableHeadProbe:
-    """Prepare the existing fixed head probe without loading UMF source/compiler."""
     for timeout in (statement_timeout_ms, lock_timeout_ms):
         if type(timeout) is not int or not 1 <= timeout <= 300_000:
             raise ValueError("head timeouts must be 1..300000 milliseconds")
@@ -66,7 +63,6 @@ def prepare_generated_table_correspondence(
     statement_timeout_ms: int = 30_000,
     lock_timeout_ms: int = 5_000,
 ) -> TableCorrespondenceProbe:
-    """Prepare the existing fixed source-derived correspondence observations."""
     _principal(principal_role, audience)
     head = prepare_generated_table_head(
         admitted,

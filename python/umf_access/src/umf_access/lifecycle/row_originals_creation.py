@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fixed native inventory and public creation receipt for the G04 store.
-
-The receipt is deliberately only a catalog witness. Original custody remains
-in the external supervisor/custodian registry and is required separately.
-"""
 from __future__ import annotations
 
 import base64
@@ -68,7 +63,6 @@ def _dependencies(connection: Any, class_id: int, object_id: int,
 
 def _column_address(classes: dict[str, int], relation_oid: int,
                     attnum: int) -> dict[str, int]:
-    """Use pg_class/relation OID plus pg_depend's column-number sub-ID."""
     return {'classId': classes['pg_class'], 'objectId': relation_oid, 'subId': attnum}
 
 
@@ -109,12 +103,6 @@ def _add_object(output: list[dict[str, Any]], *, class_id: int, object_id: int,
 
 def observe_creation_objects(connection: Any, schema: str, schema_oid: int,
                              controller_oid: int) -> list[dict[str, Any]]:
-    """Observe the exact fixed G04 store's created objects and native closure.
-
-    This function refuses anything outside the three-table .1 constructor,
-    including unmanaged triggers, parentless TOAST objects, and foreign RI
-    triggers. Native acceptance still requires real PG18.6 execution.
-    """
     if (type(schema) is not str or not schema.startswith('umf_originals_')
             or '\x00' in schema):
         _fail('row-originals-creation-catalog-unsupported')
@@ -148,9 +136,6 @@ def observe_creation_objects(connection: Any, schema: str, schema_oid: int,
     if len(relation_rows) > MAX_OBJECTS:
         _fail('row-originals-creation-receipt-capacity')
     table_names = {'row_tables', 'archives', 'issued_instances'}
-    # A schema containing an extra view, sequence, materialized view, or
-    # unowned index is not the fixed constructor, even if the three expected
-    # heaps are also present.
     if any(row[3] not in ('r', 'i') for row in relation_rows):
         _fail('row-originals-creation-catalog-mismatch')
     base_rows = [row for row in relation_rows if row[3] == 'r']
@@ -196,14 +181,12 @@ def observe_creation_objects(connection: Any, schema: str, schema_oid: int,
                               member=None, parent=schema_address, definition=definition)
         by_relation_oid[oid] = {'row': row, 'address': address, 'indexes': index_ids}
 
-    # Reject additional indexes not owned by one of the three fixed heaps.
     expected_index_ids = {index_oid for info in by_relation_oid.values()
                           for index_oid in info['indexes']}
     actual_index_ids = {row[0] for row in relation_rows if row[3] == 'i'}
     if actual_index_ids != expected_index_ids:
         _fail('row-originals-creation-catalog-mismatch')
 
-    # Constraint records also define the exact expected internal FK-trigger set.
     constraints_by_oid: dict[int, dict[str, Any]] = {}
     fk_rows: list[tuple[Any, ...]] = []
     for relation_oid, info in by_relation_oid.items():
@@ -234,7 +217,6 @@ def observe_creation_objects(connection: Any, schema: str, schema_oid: int,
                     inh_count=inh_count, update_action=update_action,
                     delete_action=delete_action, match_type=match_type,
                     definition_text=definition_text)
-                # These FK-only char fields are catalog NULs for a NOT NULL row.
                 update_action = delete_action = match_type = None
             elif kind not in {'p', 'u', 'c', 'f'}:
                 _fail('row-originals-creation-catalog-mismatch')
@@ -342,7 +324,6 @@ def observe_creation_objects(connection: Any, schema: str, schema_oid: int,
     if indexes_by_table_name != expected_index_names:
         _fail('row-originals-creation-catalog-mismatch')
 
-    # User columns and their auto-created composite row and array types.
     row_type_addresses: dict[int, dict[str, int]] = {}
     for relation_oid, info in by_relation_oid.items():
         name = info['row'][1]
@@ -391,7 +372,6 @@ def observe_creation_objects(connection: Any, schema: str, schema_oid: int,
                 _add_type_object(connection, output, classes, array_oid, schema,
                                  '_' + name, 'array-type', type_address)
 
-    # Exact PostgreSQL TOAST child closure; no schema-name prefix inference.
     toast_by_oid: dict[int, dict[str, Any]] = {}
     for relation_oid, info in by_relation_oid.items():
         toast_oid = info['row'][15]
@@ -523,7 +503,6 @@ def observe_creation_objects(connection: Any, schema: str, schema_oid: int,
                         'dependencies': _dependencies(connection, classes['pg_class'],
                                                      index_oid)})
 
-    # PostgreSQL creates exactly four internal RI triggers per declared FK.
     fk_trigger_addresses: list[dict[str, int]] = []
     for fk in fk_rows:
         constraint_oid, _constraint_name, _kind, relid, confrelid, conindid = fk[:6]
@@ -593,7 +572,6 @@ def observe_creation_objects(connection: Any, schema: str, schema_oid: int,
             observed_signatures, referencing_oid=relid, referenced_oid=confrelid,
             index_oid=conindid, constraint_oid=constraint_oid)
 
-    # Reject any trigger not accounted for by the exact two fixed FKs.
     all_triggers = _all(connection, '''SELECT t.oid,t.tgname,t.tgconstraint,t.tgisinternal
  FROM pg_catalog.pg_trigger t WHERE t.tgrelid=ANY(%s) ORDER BY t.oid LIMIT 1025''',
                         (list(by_relation_oid),))
@@ -648,7 +626,6 @@ def _add_type_object(connection: Any, output: list[dict[str, Any]],
 
 def observe_and_write_receipt(connection: Any, schema: str, schema_oid: int,
                               controller_oid: int, fields: dict[str, Any]) -> dict[str, Any]:
-    """Build the public comment after DDL; caller still must externally confirm COMMIT."""
     objects = observe_creation_objects(connection, schema, schema_oid, controller_oid)
     receipt = validate_receipt({**fields, 'profile': RECEIPT_PROFILE,
                                 'storeProfile': 'umf.native-row-originals-store/0.1',
@@ -687,7 +664,6 @@ def verify_creation_receipt(connection: Any, schema: str, expected: dict[str, An
 def recover_creation_receipt(connection: Any, schema: str,
                              expected_fields: dict[str, Any],
                              controller_oid: int) -> dict[str, Any]:
-    """Read and fully re-observe a committed receipt without repeating DDL."""
     if (type(schema) is not str or type(expected_fields) is not dict
             or type(controller_oid) is not int or controller_oid <= 0):
         _fail('row-originals-creation-receipt-unavailable')
@@ -711,7 +687,6 @@ def observe_absent_creation_schema(connection: Any, schema: str,
                                    expected_native: dict[str, Any],
                                    controller_oid: int, *,
                                    readonly: bool = False) -> dict[str, Any] | None:
-    """Prove absence on the original controller session without changing mode."""
     if (type(schema) is not str or type(expected_native) is not dict
             or type(controller_oid) is not int or controller_oid <= 0):
         _fail('row-originals-creation-absence-unverified')

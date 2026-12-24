@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Native set-based bulk driver over the original action settlement machinery."""
-
 from __future__ import annotations
 
 import json
@@ -42,7 +40,6 @@ from .types import ActionRef, StrictModel
 def _validate_parameters(
     parameters: list[Any], inputs: Mapping[str, object], action_inputs: Mapping[str, str]
 ) -> None:
-    """Check original parameter values without granting execution authority."""
     from decimal import Decimal
 
     carriers = {"string": str, "boolean": bool, "integer": int, "decimal": Decimal}
@@ -59,7 +56,6 @@ def _validate_parameters(
 
 
 def _bulk_input_value(value: object) -> Any:
-    """Retain bounded selection lists; action scalar conversion stays unchanged."""
     return (
         [native_input_value(item) for item in value]
         if type(value) is list
@@ -91,8 +87,6 @@ class _BulkState(_State):
         if set(inputs) != {p["name"] for p in parameters}:
             raise ActionRefused("NATIVE_BULK_PARAMETER_INVENTORY")
         _validate_parameters(parameters, inputs, self.program["actionInputs"])
-        # Mutation inputs use their original generated Field validators, including
-        # constraints, rather than only the SQL scalar carrier.
         for source, name in self.program["actionInputs"].items():
             python_name = next(
                 python for original, python in action.input_fields if original == source

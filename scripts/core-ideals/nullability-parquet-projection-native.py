@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Validate generated schema files and exercise native writer behavior separately."""
 import datetime, hashlib, io, json, pathlib
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -37,7 +36,6 @@ for row in corpus['rows']:
             checks.append({'id': row['id'], 'case': case, 'outcome': 'rejected', 'error': str(error)})
             continue
         assert not expected_failure, (row['id'], case)
-        # Read the single file directly: no dataset scanner or background reader is needed.
         decoded = pq.ParquetFile(io.BytesIO(output.getvalue())).read(use_threads=False).to_pylist()[0][name]
         expected = (1.0 if kind == 'float32' else values[kind]) if case == 'present' else None
         assert decoded == expected, (row['id'], case, decoded, expected)
@@ -45,7 +43,6 @@ for row in corpus['rows']:
         if narrowing:
             assert decoded != values[kind]
             narrowed += 1
-        # ISO serialization avoids timezone-object addresses in evidence.
         value = decoded.isoformat() if isinstance(decoded, (datetime.date, datetime.time)) else decoded.hex() if isinstance(decoded, bytes) else decoded
         checks.append({'id': row['id'], 'case': case, 'outcome': 'accepted', 'decoded': value, 'narrowed': narrowing})
 paths = ['scripts/core-ideals/nullability-parquet-projection-native.py', 'fixtures/validation/nullability-parquet-projection-corpus.json']

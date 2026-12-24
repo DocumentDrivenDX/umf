@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Closed original Spark HLL++ metadata admission; no statistical guarantee added."""
-
 from ..native_program import canonical_json
 from ..reviewed import ReadBuildError
 
@@ -14,7 +12,6 @@ SPARK_HLL = {
 
 
 def require_approximate_profile(program: object, profile: str | None) -> None:
-    """Preserve the owner descriptor, including its explicit absence of a hard bound."""
     reason = "WEFT_BLOCKED: WR-A10 qualified original approximate output profile required"
     if profile != "spark-delta4" or type(program) is not dict or program.get("version") != "weft.raw-read/0.1" or program.get("target") != profile:
         raise ReadBuildError(reason)

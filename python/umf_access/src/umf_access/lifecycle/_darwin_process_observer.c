@@ -1,10 +1,4 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
-/*
- * Source for the pinned Darwin process observer used by the local G11
- * PostgreSQL supervisor.  It is deliberately a tiny native helper instead of
- * a ctypes layout guess.  Build identity and this source are qualified
- * separately before the production adapter can be enabled.
- */
 #include <errno.h>
 #include <arpa/inet.h>
 #include <libproc.h>
@@ -58,7 +52,7 @@ static int process_args(pid_t pid, char ***out, int *count, char **storage) {
         return -1;
     }
     char *cursor = buffer + sizeof(int), *end = buffer + size;
-    while (cursor < end && *cursor) ++cursor; /* executable path */
+    while (cursor < end && *cursor) ++cursor;
     while (cursor < end && !*cursor) ++cursor;
     char **args = calloc((size_t)argc + 1, sizeof(char *));
     if (!args) {
@@ -150,7 +144,7 @@ static int emit_group(pid_t pgid) {
         struct proc_bsdinfo info;
         memset(&info, 0, sizeof(info));
         int got = proc_pidinfo(pids[i], PROC_PIDTBSDINFO, 0, &info, sizeof(info));
-        if (got == 0) continue; /* process exited between enumeration and read */
+        if (got == 0) continue;
         if (got != (int)sizeof(info)) {
             free(pids);
             return 4;

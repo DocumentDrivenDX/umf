@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Source-bound native statement execution. Weft owns all business SQL.
-
-The host admission port owns the original native deployment/authority fence and
-writer incarnation. A descriptor is never authentication or a fence credential.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -262,7 +256,6 @@ class _State:
             if (k.module, k.element, k.key)
             == (ref["module"], ref["element"], ref["key"])
         )
-        # Explicit source Field mapping, never a guessed primary Key/order.
         values = {
             _field_key(f["reference"]): self.resolve(v)
             for f, v in zip(entity["key"]["fields"], entity["components"], strict=True)
@@ -366,9 +359,6 @@ class _State:
         return failures
 
     def schema_admissions(self) -> Generator[Any, Any, None]:
-        # The original action owner binds qualified schemas literally or resolves
-        # its exact unqualified relation with to_regclass. This port has no read-target schema
-        # configuration and cannot reinterpret an appSchema placeholder.
         from .postgres_read import _compiled_admissions
 
         fence = _catalog_fence_programs(self.program)
@@ -557,8 +547,6 @@ class _State:
 
 
 class PostgresActionExecutor:
-    """One caller-owned idle connection, no retry, explicit host fence/custody."""
-
     def __init__(
         self,
         connection: Any,
@@ -707,7 +695,6 @@ class PostgresActionExecutor:
                             )
                     except ActionFailed:
                         raise
-                    # Retain native failure custody across cleanup, cancellation and audit boundaries. Preserve the original failure without automatically logging native private details.
                     except BaseException:  # noqa: BLE001, S110
                         pass
                     finally:
@@ -717,7 +704,6 @@ class PostgresActionExecutor:
             if began:
                 try:
                     self.connection.rollback()
-                # Retain native failure custody across cleanup, cancellation and audit boundaries.
                 except BaseException:  # noqa: BLE001
                     return self._quarantine(state)
             details = state.details("rolled-back")
@@ -768,8 +754,6 @@ class AsyncNativeAdmission(Protocol):
 
 
 class AsyncPostgresActionExecutor:
-    """Native async driver for the same statement/state program; no worker thread."""
-
     def __init__(
         self,
         connection: Any,
@@ -818,7 +802,6 @@ class AsyncPostgresActionExecutor:
         try:
             async with asyncio.timeout(1):
                 await self.admission.quarantine(self.connection, state.scope)
-        # Retain native failure custody across cleanup, cancellation and audit boundaries. Preserve the original failure without automatically logging native private details.
         except BaseException:  # noqa: BLE001, S110
             pass
         return Indeterminate(state.details("indeterminate"))
@@ -896,9 +879,7 @@ class AsyncPostgresActionExecutor:
                         await self.connection.commit()
                         began = False
                         result = None
-        # Retain native failure custody across cleanup, cancellation and audit boundaries.
         except BaseException as error:  # noqa: BLE001
-            # Settlement has its own finite bound and survives caller cancellation.
             async def settle(
                 original_error: BaseException = error,
             ) -> ActionOutcome | ValidationResult:
@@ -932,7 +913,6 @@ class AsyncPostgresActionExecutor:
                                 )
                         except ActionFailed:
                             raise
-                        # Retain native failure custody across cleanup, cancellation and audit boundaries. Preserve the original failure without automatically logging native private details.
                         except BaseException:  # noqa: BLE001, S110
                             pass
                         finally:
@@ -942,7 +922,6 @@ class AsyncPostgresActionExecutor:
                 if began:
                     try:
                         await self.connection.rollback()
-                    # Retain native failure custody across cleanup, cancellation and audit boundaries.
                     except BaseException:  # noqa: BLE001
                         return await self._quarantine(state)
                 details = state.details("rolled-back")
@@ -983,8 +962,6 @@ class AsyncPostgresActionExecutor:
                 try:
                     return await asyncio.shield(task)
                 except asyncio.CancelledError:
-                    # Repeated caller cancellation still awaits this one finite
-                    # original settlement; it never starts another operation.
                     if task.done():
                         return task.result()
 
