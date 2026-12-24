@@ -26,15 +26,29 @@ def observe_operation(case: dict) -> str:
 
 
 def load_cases(root: Path, kind: str | None = None) -> list[tuple[str, dict]]:
+    root = Path(root)
     cases = []
     for path in sorted(Path(root).rglob("*.cases.json")):
         document = json.loads(path.read_text(encoding="utf-8"))
         for case in document["cases"]:
             if "resources" in document and "resources" not in case:
                 case = {**case, "resources": document["resources"]}
+            if case["kind"] == "database":
+                install = {name: document[name] for name in ("model", "rows", "teardown") if name in document}
+                if install:
+                    case = {**case, "install": install}
             if kind is None or case["kind"] == kind:
-                cases.append((f"{path.name}#{case['id']}", case))
+                cases.append((f"{path.relative_to(root).as_posix()}#{case['id']}", case))
     return cases
+
+
+def corpora(root: Path) -> list[dict]:
+    root = Path(root)
+    found = []
+    for path in sorted(Path(root).rglob("*.cases.json")):
+        document = json.loads(path.read_text(encoding="utf-8"))
+        found.append({"file": path.relative_to(root).as_posix(), "corpus": document.get("corpus"), "version": document.get("version")})
+    return found
 
 
 def run_operation_cases(root: Path) -> list[str]:
@@ -44,3 +58,22 @@ def run_operation_cases(root: Path) -> list[str]:
         if not report["pass"]:
             failures.append(f"{name}: {report['differences']}")
     return failures
+
+
+def needs(case: dict) -> set[str]:
+    steps = [member for item in case.get("statements", []) for member in item.get("concurrent", [item])]
+    return {name for name, key in (("lowerer", "lowered"), ("actions", "action")) if any(key in step for step in steps)}
+
+
+def plan(cases: list[tuple[str, dict]], target: str, providers: frozenset[str] = frozenset()) -> tuple[list[tuple[str, dict]], list[dict]]:
+    run, skipped = [], []
+    for name, case in cases:
+        targets = case.get("targets")
+        missing = sorted(needs(case) - providers)
+        if targets is not None and target not in targets:
+            skipped.append({"case": name, "skipped": f"target {target} is not in {targets}"})
+        elif missing:
+            skipped.append({"case": name, "skipped": "needs " + " and ".join(f"--{name}" for name in missing) + ", which was not given"})
+        else:
+            run.append((name, case))
+    return run, skipped

@@ -1,0 +1,143 @@
+{
+  "profile": "umf.fixtures/1",
+  "corpus": "fixtures-selftest",
+  "version": "1",
+  "model": [
+    "CREATE SCHEMA umf_fixtures_provided",
+    "CREATE TABLE umf_fixtures_provided.items (id integer PRIMARY KEY, label text NOT NULL, doc jsonb)"
+  ],
+  "rows": {
+    "umf_fixtures_provided.items": [
+      {
+        "id": 1,
+        "label": "a",
+        "doc": {
+          "k": [
+            1
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "label": "b"
+      }
+    ]
+  },
+  "teardown": [
+    "DROP SCHEMA IF EXISTS umf_fixtures_provided CASCADE"
+  ],
+  "cases": [
+    {
+      "kind": "database",
+      "id": "installed-rows",
+      "statements": [
+        {
+          "sql": "SELECT id, label, doc FROM umf_fixtures_provided.items ORDER BY id"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "id": 1,
+            "label": "a",
+            "doc": {
+              "k": [
+                1
+              ]
+            }
+          },
+          {
+            "id": 2,
+            "label": "b",
+            "doc": null
+          }
+        ]
+      }
+    },
+    {
+      "kind": "database",
+      "id": "lowered-statement",
+      "statements": [
+        {
+          "lowered": {
+            "module": "m",
+            "readSet": "stub",
+            "inputs": {
+              "n": 3
+            }
+          },
+          "logged": true
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "n": 3
+          }
+        ],
+        "log": [
+          "SELECT %s::integer AS n"
+        ]
+      }
+    },
+    {
+      "kind": "database",
+      "id": "action-commits",
+      "statements": [
+        {
+          "session": "a",
+          "sql": "INSERT INTO umf_fixtures_provided.items VALUES (3, 'c')"
+        },
+        {
+          "session": "a",
+          "action": {
+            "name": "commit"
+          }
+        },
+        {
+          "session": "b",
+          "sql": "SELECT count(*)::integer AS n FROM umf_fixtures_provided.items"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "n": 3
+          }
+        ]
+      },
+      "teardown": [
+        "DELETE FROM umf_fixtures_provided.items WHERE id = 3"
+      ]
+    },
+    {
+      "kind": "database",
+      "id": "failing-action-keeps-session",
+      "statements": [
+        {
+          "action": {
+            "name": "fail"
+          },
+          "observe": "action"
+        },
+        {
+          "sql": "SELECT 1 AS n"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "n": 1
+          }
+        ],
+        "steps": {
+          "action": {
+            "failure": {
+              "sqlstate": "22012"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
