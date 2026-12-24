@@ -141,8 +141,10 @@ change.
 - No host control: no work callback, no cancellation, no deadline.
 - A `NoCapabilities` set that refuses every compiler-extension callback with the
   message the wheel's `NoCallbacks` uses ("No compiler extension callback is
-  registered"). The core reports it under the code its capability errors use
-  (`HOST_CALLBACK`); slice 3 pins the code with a fixture. Operations that need an
+  registered"). The core reports it under the family's capability code, which
+  differs by family (`HOST_CALLBACK` in the Delta, Spark and Iceberg families,
+  `ARROW_EXTENSION_CAPABILITY` in the Arrow schema family); slice 3 pins each
+  family's code with a fixture. Operations that need an
   extension callback therefore refuse from Go.
 
 **The JSON transport codec.** `umf-tagged-wire` gains a JSON reader and a compact
@@ -509,7 +511,7 @@ the `unsafe` code in slices 1 and 2 line by line. Sizes are agent-days.
 | --- | --- | --- | --- |
 | 1 | **Hello on three platforms.** The `Value`-level split of section 3.2, so `execute_request` and `execute_json` are thin codecs over one `dispatch` from the first slice, with the existing loops passing unchanged; the JSON transport codec for ordinary values; `core/hello` in the dispatch; `umf-core-c` with the three symbols; `umf.h`; the Go package with `Call` and the ABI check; `scripts/go-interface.sh`; a CI job running it on `ubuntu-24.04`, `ubuntu-24.04-arm` and `macos-15` (the two non-Linux-amd64 legs are manually dispatched and nightly, per `AGENTS.md`). Records the library sizes with the release features and the `native-static-libs` lists | M, 4 to 5 | ADR-010 merged |
 | 2 | **ABI hardening.** Every status code with a test: null pointers, zero length, invalid UTF-8, non-JSON, over-limit, an injected panic (a test-only operation behind a feature that release builds refuse), raised after the caches and memos are warm and followed by a full fixture run in the same process; the header check; concurrent calls under `go test -race`; the maximum-depth request on a goroutine thread on each platform; the exported-symbol check | S, 2 | 1 |
-| 3 | **The full JSON face and conformance.** The codec's edge cases (lone surrogates refused, `-0`, extreme doubles, depth, duplicate keys) with their fixture file; the `HOST_CALLBACK` refusal pinned by a fixture; `fixtures/compare` reading `umf.core-json/1`; the Go fixture loop; byte-identity digests; the loop in `ci.yml` on linux/amd64 | M, 3 | 1 |
+| 3 | **The full JSON face and conformance.** The codec's edge cases (lone surrogates refused, `-0`, extreme doubles, depth, duplicate keys) with their fixture file; each family's capability refusal code pinned by a fixture; `fixtures/compare` reading `umf.core-json/1`; the Go fixture loop; byte-identity digests; the loop in `ci.yml` on linux/amd64 | M, 3 | 1 |
 | 4 | **Release.** The qualify, finalize and consumer-smoke steps of section 4.6, the size budget, `lib/SHA256SUMS`, the distribution repository if question 2 says so, the README for Go consumers | M, 3 to 4 | 2, 3, question 2 |
 | 5 | **Cross toolchain.** The `zig cc` recipe in the README and its two CI checks (section 4.7) | S, 1 to 2 | 4 |
 | 6 | **Weft and Truss inside.** The `truss` feature, Weft's four published crates at exact versions, the single-`umf-core` check, and the release build switched to `native-postgresql,truss` once slice 4 exists | S, 2 | 1; the Truss storage crate in the dispatch (Truss family L0) |
