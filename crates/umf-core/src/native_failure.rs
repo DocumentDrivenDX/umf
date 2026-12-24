@@ -38,7 +38,7 @@ pub fn classify(sqlstate: &str) -> Classified {
     }
 }
 
-pub fn to_json(sqlstate: &str, node: Option<&str>) -> Value {
+pub fn to_json(sqlstate: &str, path: Option<&str>) -> Value {
     let classified = classify(sqlstate);
     let mut map = Map::new();
     map.insert("reason".into(), classified.reason.into());
@@ -46,8 +46,8 @@ pub fn to_json(sqlstate: &str, node: Option<&str>) -> Value {
     map.insert("message".into(), classified.message.into());
     map.insert("retryable".into(), classified.retryable.into());
     map.insert("sqlstate".into(), sqlstate.into());
-    if let Some(node) = node {
-        map.insert("path".into(), node.into());
+    if let (Some(path), "DENIED") = (path, classified.reason) {
+        map.insert("path".into(), path.into());
     }
     Value::Object(map)
 }

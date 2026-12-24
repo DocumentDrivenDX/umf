@@ -4,16 +4,21 @@ use serde_json::{Map, Value};
 
 use super::admit::{Bind, FieldOut, Plan, ResultKind};
 use super::cursor;
-use super::{canonical, digest_of, is_hex, pointer, Diag};
+use super::{canonical, digest_of, is_hex, pointer, valid_text, Diag};
 
 const FRAME_LIMIT: usize = 8_388_608;
+
+pub struct Verified {
+    pub node: usize,
+    pub parent: Option<Map<String, Value>>,
+    pub after: Map<String, Value>,
+}
 
 pub struct Call<'a> {
     pub plan: &'a Plan,
     pub inputs: &'a Value,
     pub raw: &'a Value,
-    pub path: Option<&'a str>,
-    pub parent: Option<&'a Map<String, Value>>,
+    pub continuation: Option<&'a Verified>,
     pub binding: &'a Map<String, Value>,
     pub secret: &'a [u8],
 }
@@ -28,70 +33,12 @@ fn result_error(path: &str, message: &str) -> Diag {
     Diag::new("READ_SET_RESULT", path, message.to_owned())
 }
 
-fn digits(text: &str) -> bool {
-    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
-}
-
-fn integer_token(text: &str) -> bool {
-    let body = text.strip_prefix('-').unwrap_or(text);
-    digits(body) && (body == "0" || !body.starts_with('0'))
-}
-
-fn decimal_token(text: &str) -> bool {
-    let (mantissa, exponent) = match text.find(['e', 'E']) {
-        Some(index) => (&text[..index], Some(&text[index + 1..])),
-        None => (text, None),
-    };
-    let body = mantissa.strip_prefix('-').unwrap_or(mantissa);
-    let (whole, fraction) = match body.split_once('.') {
-        Some((whole, fraction)) => (whole, Some(fraction)),
-        None => (body, None),
-    };
-    integer_token(whole)
-        && fraction.is_none_or(digits)
-        && exponent
-            .is_none_or(|exponent| digits(exponent.strip_prefix(['+', '-']).unwrap_or(exponent)))
-}
-
-fn float_token(text: &str) -> bool {
-    let body = text.strip_prefix(['+', '-']).unwrap_or(text);
-    let (mantissa, exponent) = match body.find(['e', 'E']) {
-        Some(index) => (&body[..index], Some(&body[index + 1..])),
-        None => (body, None),
-    };
-    let (whole, fraction) = match mantissa.split_once('.') {
-        Some((whole, fraction)) => (whole, Some(fraction)),
-        None => (mantissa, None),
-    };
-    let mantissa_ok = match (whole.is_empty(), fraction) {
-        (true, Some(fraction)) => digits(fraction),
-        (false, Some(fraction)) => digits(whole) && (fraction.is_empty() || digits(fraction)),
-        (false, None) => digits(whole),
-        (true, None) => false,
-    };
-    mantissa_ok
-        && exponent
-            .is_none_or(|exponent| digits(exponent.strip_prefix(['+', '-']).unwrap_or(exponent)))
-}
-
-fn uuid_text(text: &str) -> bool {
-    let parts: Vec<&str> = text.split('-').collect();
-    parts.len() == 5
-        && [8, 4, 4, 4, 12]
-            .iter()
-            .zip(&parts)
-            .all(|(length, part)| part.len() == *length && is_hex(part))
-}
-
-fn date_text(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    bytes.len() == 10
-        && bytes[4] == b'-'
-        && bytes[7] == b'-'
-        && bytes
-            .iter()
-            .enumerate()
-            .all(|(index, byte)| index == 4 || index == 7 || byte.is_ascii_digit())
+fn float_text(text: &str) -> Option<String> {
+    if text.len() != 16 || !is_hex(text) || text.bytes().any(|byte| byte.is_ascii_uppercase()) {
+        return None;
+    }
+    let value = f64::from_bits(u64::from_str_radix(text, 16).ok()?);
+    value.is_finite().then(|| format!("{value:?}"))
 }
 
 fn carrier(field: &FieldOut, raw: &Value) -> Result<(Value, u64), &'static str> {
@@ -102,37 +49,49 @@ fn carrier(field: &FieldOut, raw: &Value) -> Result<(Value, u64), &'static str> 
             Err("A required Field is null")
         };
     }
-    let (tag, text) = match (field.scalar.as_str(), raw) {
-        ("boolean", Value::Bool(flag)) => {
+    let mismatch = "The value does not match its Field's carrier";
+    let tag = match field.scalar.as_str() {
+        "boolean" => {
+            let Value::Bool(flag) = raw else {
+                return Err(mismatch);
+            };
             let mut map = Map::new();
             map.insert("boolean".into(), Value::Bool(*flag));
             return Ok((Value::Object(map), if *flag { 4 } else { 5 }));
         }
-        ("string", Value::String(text)) => ("string", text),
-        ("integer", Value::String(text)) if integer_token(text) => ("integerToken", text),
-        ("decimal", Value::String(text)) if decimal_token(text) => ("decimalToken", text),
-        ("float", Value::String(text)) if float_token(text) => ("floatToken", text),
-        ("date", Value::String(text)) if date_text(text) => ("date", text),
-        ("timestamp", Value::String(text)) if !text.is_empty() => ("timestamp", text),
-        ("uuid", Value::String(text)) if uuid_text(text) => ("uuid", text),
-        ("bits128", Value::String(text)) if text.len() == 32 && is_hex(text) => {
-            ("bits128Hex", text)
-        }
-        ("binary", Value::String(text)) if text.len() % 2 == 0 && is_hex(text) => {
-            ("binaryHex", text)
-        }
-        _ => return Err("The value does not match its Field's carrier"),
+        "string" => "string",
+        "integer" => "integerToken",
+        "decimal" => "decimalToken",
+        "float" => "floatToken",
+        "date" => "date",
+        "timestamp" => "timestamp",
+        "uuid" => "uuid",
+        "bits128" => "bits128Hex",
+        "binary" => "binaryHex",
+        _ => return Err(mismatch),
     };
+    let Value::String(text) = raw else {
+        return Err(mismatch);
+    };
+    let text = if field.scalar == "float" {
+        float_text(text).ok_or(mismatch)?
+    } else if valid_text(&field.scalar, text) {
+        text.clone()
+    } else {
+        return Err(mismatch);
+    };
+    let octets = text.len() as u64;
     let mut map = Map::new();
-    map.insert(tag.into(), Value::String(text.clone()));
-    Ok((Value::Object(map), text.len() as u64))
+    map.insert(tag.into(), Value::String(text));
+    Ok((Value::Object(map), octets))
 }
 
 fn rows_of<'a>(raw: &'a Value, path: &str) -> Result<&'a Vec<Value>, Diag> {
     raw.as_object()
+        .filter(|map| map.len() == 1)
         .and_then(|map| map.get("rows"))
         .and_then(Value::as_array)
-        .ok_or_else(|| result_error(path, "A node result is an object with a rows array"))
+        .ok_or_else(|| result_error(path, "A node result is an object with only a rows array"))
 }
 
 impl State<'_> {
@@ -149,22 +108,26 @@ impl State<'_> {
         let limit = if node.result.is_collection() {
             node.page as usize + 1
         } else {
-            1
+            2
         };
         if rows.len() > limit {
             return Err(result_error(
                 &pointer(raw_path, "rows"),
-                "The statement returned more rows than page + 1",
+                "The statement returned more rows than its fetch limit",
             ));
         }
-        match node.result {
-            ResultKind::One if rows.len() != 1 => {
-                return Err(result_error(
-                    &pointer(raw_path, "rows"),
-                    "A one read returned no row",
-                ))
+        if !node.result.is_collection() {
+            let wrong = match node.result {
+                ResultKind::One => rows.len() != 1,
+                _ => rows.len() > 1,
+            };
+            if wrong {
+                return Err(Diag::new(
+                    "READ_SET_CARDINALITY",
+                    out_path,
+                    "A one or optional read returned the wrong number of rows",
+                ));
             }
-            _ => {}
         }
         let more = node.result.is_collection() && rows.len() > node.page as usize;
         let kept = if more { node.page as usize } else { rows.len() };
@@ -234,19 +197,18 @@ impl State<'_> {
             self.octets += octets;
             item.insert(field.name.clone(), decoded);
         }
-        if self.octets > plan.bytes {
+        if self.octets > plan.max_bytes {
             return Err(Diag::new(
                 "LIMIT_EXCEEDED",
                 out_path,
-                "The response crossed limits.bytes",
+                "The response crossed maxBytes",
             ));
         }
         for child in &node.children {
             let child_node = &plan.nodes[*child];
-            let child_raw = &map[&child_node.name];
             let value = self.node_value(
                 *child,
-                child_raw,
+                &map[&child_node.name],
                 Some(&item),
                 &pointer(raw_path, &child_node.name),
                 &pointer(out_path, &child_node.name),
@@ -267,26 +229,30 @@ impl State<'_> {
         let node = &plan.nodes[node_index];
         let mut parent = Map::new();
         for bind in node.binds.values() {
-            if let (Bind::Parent(name), Some(row)) = (bind, parent_row) {
-                let value = row.get(name).ok_or_else(|| {
+            if let Bind::Parent(name) = bind {
+                let source = parent_row.or(self
+                    .call
+                    .continuation
+                    .filter(|verified| verified.node == node_index)
+                    .and_then(|verified| verified.parent.as_ref()));
+                let value = source.and_then(|row| row.get(name)).ok_or_else(|| {
                     Diag::new(
                         "INVALID",
-                        "/parent",
-                        "The parent tuple does not match the node's binds",
+                        "/cursor",
+                        "The parent tuple does not match the binds",
                     )
                 })?;
                 parent.insert(name.clone(), value.clone());
             }
         }
         let mut after = Map::new();
-        for name in &node.key {
+        for name in &node.after {
             after.insert(name.clone(), last[name].clone());
         }
         let mut payload = Map::new();
         payload.insert("contract".into(), cursor::CONTRACT.into());
         payload.insert("module".into(), plan.module.clone().into());
         payload.insert("readSet".into(), plan.id.clone().into());
-        payload.insert("version".into(), plan.version.into());
         payload.insert("path".into(), node.path.clone().into());
         payload.insert(
             "parent".into(),
@@ -345,6 +311,86 @@ pub fn check_binding(binding: &Value) -> Result<&Map<String, Value>, Vec<Diag>> 
     }
 }
 
+fn carrier_object(value: &Value) -> bool {
+    value.as_object().is_some_and(|map| map.len() == 1)
+}
+
+pub fn verify(
+    plan: &Plan,
+    inputs: &Value,
+    binding: &Map<String, Value>,
+    secret: &[u8],
+    token: &str,
+    path: Option<&str>,
+) -> Result<Verified, Diag> {
+    let invalid = || {
+        Diag::new(
+            "INVALID_CURSOR",
+            "/cursor",
+            "The cursor is not valid for this call",
+        )
+    };
+    let payload = cursor::open(secret, token)?;
+    let map = payload.as_object().ok_or_else(invalid)?;
+    let same = |name: &str, want: &Value| map.get(name) == Some(want);
+    let node = map
+        .get("path")
+        .and_then(Value::as_str)
+        .and_then(|found| plan.node_at(found))
+        .ok_or_else(invalid)?;
+    let spec = &plan.nodes[node];
+    let parent_names: std::collections::BTreeSet<&String> = spec
+        .binds
+        .values()
+        .filter_map(|bind| match bind {
+            Bind::Parent(name) => Some(name),
+            _ => None,
+        })
+        .collect();
+    let parent = match map.get("parent") {
+        Some(Value::Object(found)) => Some(found.clone()),
+        Some(Value::Null) => None,
+        _ => return Err(invalid()),
+    };
+    let parent_ok = match &parent {
+        None => parent_names.is_empty(),
+        Some(found) => {
+            found.len() == parent_names.len()
+                && parent_names.iter().all(|name| found.contains_key(*name))
+                && found.values().all(carrier_object)
+        }
+    };
+    let after = map
+        .get("after")
+        .and_then(Value::as_object)
+        .cloned()
+        .ok_or_else(invalid)?;
+    let after_ok = after.len() == spec.after.len()
+        && spec.after.iter().all(|name| after.contains_key(name))
+        && after.values().all(carrier_object);
+    let bound = cursor::BINDING
+        .iter()
+        .all(|name| same(name, &binding[*name]));
+    if !(spec.result.is_collection()
+        && spec.cursor
+        && same("module", &plan.module.clone().into())
+        && same("readSet", &plan.id.clone().into())
+        && same("inputs", &digest_of(inputs).into())
+        && same("page", &spec.page.into())
+        && path.is_none_or(|found| found == spec.path)
+        && parent_ok
+        && after_ok
+        && bound)
+    {
+        return Err(invalid());
+    }
+    Ok(Verified {
+        node,
+        parent,
+        after,
+    })
+}
+
 pub fn decode(call: &Call<'_>) -> Result<Value, Diag> {
     let plan = call.plan;
     let mut state = State {
@@ -355,9 +401,8 @@ pub fn decode(call: &Call<'_>) -> Result<Value, Diag> {
     let mut response = Map::new();
     response.insert("schema".into(), call.binding["source"].clone());
     response.insert("readSet".into(), plan.id.clone().into());
-    response.insert("version".into(), plan.version.into());
     let mut data = Map::new();
-    match call.path {
+    match call.continuation {
         None => {
             let roots = plan.roots();
             let Some(map) = call.raw.as_object() else {
@@ -383,36 +428,18 @@ pub fn decode(call: &Call<'_>) -> Result<Value, Diag> {
             }
             response.insert("consistency".into(), "snapshot".into());
         }
-        Some(path) => {
-            let Some(index) = plan.node_at(path) else {
-                return Err(Diag::new("INVALID", "/path", "The path names no node"));
-            };
-            let node = &plan.nodes[index];
-            if !node.result.is_collection() {
-                return Err(Diag::new("INVALID", "/path", "Only a collection continues"));
-            }
-            let visible = call
-                .raw
-                .get("parentVisible")
-                .and_then(Value::as_bool)
-                .unwrap_or(node.parent.is_none());
-            if !visible {
-                return Err(Diag::new(
-                    "INVALID_CURSOR",
-                    "/path",
-                    "The parent row is no longer visible",
-                ));
-            }
+        Some(verified) => {
+            let node = &plan.nodes[verified.node];
             let value = state.node_value(
-                index,
+                verified.node,
                 call.raw,
-                call.parent,
+                None,
                 "/raw",
                 &pointer("", &node.name),
             )?;
             data.insert(node.name.clone(), value);
             response.insert("consistency".into(), "continuation".into());
-            response.insert("path".into(), path.into());
+            response.insert("path".into(), node.path.clone().into());
         }
     }
     let data = Value::Object(data);

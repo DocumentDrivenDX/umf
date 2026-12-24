@@ -73,3 +73,20 @@ A malformed case refuses with `FIXTURE_CASE` and a malformed observation with `F
 
 `fixtures/fixtures-selftest/` tests the comparison with itself: its operation cases call `fixtures/compare`.
 Its `database.cases.json` is for the harness.
+
+## Read-set fixtures
+
+`fixtures/read-sets/` and `fixtures/failures/classify-cases.cases.json` hold the CONTRACT-090 cases.
+
+- **Operation cases** (`readSets/admit`, `readSets/decode`, `readSets/decodeCursor`, `readSets/encodeCursor`,
+  `failures/classify`) run in the three generic loops. Their expectations are reviewed data: a refusal is
+  `expect.diagnostics` as `[{code, path}]`, a success is `expect.result`.
+- **Database cases** carry the raw-result oracle of the one lowered statement. A statement has a `lowered` member
+  (`module`, `readSet`, `inputs`, optional `continue`) in place of `sql`, because the lowering is a separate
+  deliverable, and the harness installs the file's `model` and `rows` first. A statement with an `action` member
+  names a step the harness performs (committing a migration). These oracles are unverified: they come from a
+  reviewed simulation of the contract, not from PostgreSQL, and stay provisional until the database gate has run
+  and compared the raw results. A difference is resolved by correcting the oracle or the contract.
+- **Collation.** Ordering and cursor comparison are by the database's collation. The lowering pins one collation
+  for string ordering Fields and uses it in the `ORDER BY` and in the cursor predicate; the fixtures use ASCII
+  values that sort the same under any collation.

@@ -156,7 +156,6 @@ impl Plan {
     }
 }
 
-
 struct Element {
     kind: String,
     name: String,
@@ -181,15 +180,8 @@ fn closed(map: &Map<String, Value>, allowed: &[&str], path: &str, diags: &mut Ve
     }
 }
 
-fn literal_matches(scalar: &str, literal: &Value) -> bool {
-    let Some(map) = literal.as_object() else {
-        return false;
-    };
-    if map.len() != 1 {
-        return false;
-    }
-    let (key, value) = map.iter().next().unwrap();
-    let expected = match scalar {
+fn carrier_tag(scalar: &str) -> Option<&'static str> {
+    Some(match scalar {
         "boolean" => "boolean",
         "string" => "string",
         "integer" => "integerToken",
@@ -200,14 +192,22 @@ fn literal_matches(scalar: &str, literal: &Value) -> bool {
         "uuid" => "uuid",
         "bits128" => "bits128Hex",
         "binary" => "binaryHex",
-        _ => return false,
+        _ => return None,
+    })
+}
+
+pub fn literal_matches(scalar: &str, literal: &Value) -> bool {
+    let Some(map) = literal.as_object().filter(|map| map.len() == 1) else {
+        return false;
     };
-    if key != expected {
+    let (key, value) = map.iter().next().unwrap();
+    if Some(key.as_str()) != carrier_tag(scalar) {
         return false;
     }
-    match expected {
-        "boolean" => value.is_boolean(),
-        _ => value.is_string(),
+    match value {
+        Value::Bool(_) => scalar == "boolean",
+        Value::String(text) => scalar != "boolean" && valid_text(scalar, text),
+        _ => false,
     }
 }
 
@@ -231,7 +231,7 @@ struct ModuleCtx<'a> {
     module: &'a str,
     elements: &'a HashMap<(String, String), Element>,
     records: &'a HashMap<(String, String), &'a Value>,
-    commands: HashMap<String, &'a Value>,
+    commands: HashMap<String, (usize, &'a Value)>,
     tables: HashMap<String, &'a Value>,
 }
 
@@ -242,9 +242,11 @@ struct SetCtx<'a, 'b> {
     used: BTreeSet<String>,
     nodes: Vec<Node>,
     page_products: Vec<u64>,
+    table_errors: &'b [String],
+    tables_base: &'b str,
 }
 
-pub fn admit(document: &Value, installed: &[Installed]) -> (Vec<Diag>, Vec<Plan>) {
+pub fn admit(document: &Value, table_errors: &[String]) -> (Vec<Diag>, Vec<Plan>) {
     let mut diags = Vec::new();
     let mut plans = Vec::new();
     let Some(modules) = document.get("modules").and_then(Value::as_array) else {
@@ -324,7 +326,10 @@ pub fn admit(document: &Value, installed: &[Installed]) -> (Vec<Diag>, Vec<Plan>
                 .and_then(Value::as_array)
                 .into_iter()
                 .flatten()
-                .filter_map(|command| text(command, "id").map(|id| (id.to_owned(), command)))
+                .enumerate()
+                .filter_map(|(index, command)| {
+                    text(command, "id").map(|id| (id.to_owned(), (index, command)))
+                })
                 .collect(),
             tables: tables
                 .get("tables")
@@ -354,33 +359,32 @@ pub fn admit(document: &Value, installed: &[Installed]) -> (Vec<Diag>, Vec<Plan>
                 "At most 256 read sets per module",
             ));
         }
+        let tables_base = format!("/modules/{module_index}/extensions/umf.tables");
+        let outside_commands = table_errors.iter().any(|error| {
+            error.starts_with(&tables_base)
+                && !error.starts_with(&format!("{tables_base}/commands/"))
+        });
         let mut seen = BTreeSet::new();
         for (index, set) in sets.iter().enumerate() {
             let path = pointer(&pointer(&base, "readSets"), &index.to_string());
             let before = diags.len();
-            let plan = admit_set(&context, set, &path, &mut diags);
-            if let Some(mut plan) = plan {
-                if !seen.insert((plan.id.clone(), plan.version)) {
+            if outside_commands {
+                diags.push(Diag::new(
+                    "READ_SET_REFERENCE",
+                    &tables_base,
+                    "The module's umf.tables admission reports errors",
+                ));
+            }
+            let plan = admit_set(&context, set, &path, &mut diags, table_errors, &tables_base);
+            if let Some(plan) = plan {
+                if !seen.insert(plan.id.clone()) {
                     diags.push(Diag::new(
                         "READ_SET_SHAPE",
                         &path,
-                        "A read set id and version are unique in the module",
-                    ));
-                }
-                if installed.iter().any(|entry| {
-                    entry.module == plan.module
-                        && entry.id == plan.id
-                        && entry.version == plan.version
-                        && entry.digest != plan.digest
-                }) {
-                    diags.push(Diag::new(
-                        "READ_SET_VERSION_REUSED",
-                        &path,
-                        "Different content under an installed id and version",
+                        "A read set id is unique in the module",
                     ));
                 }
                 if diags.len() == before {
-                    plan.module = module_id.to_owned();
                     plans.push(plan);
                 }
             }
@@ -394,38 +398,20 @@ fn admit_set(
     set: &Value,
     path: &str,
     diags: &mut Vec<Diag>,
+    table_errors: &[String],
+    tables_base: &str,
 ) -> Option<Plan> {
     let Some(map) = set.as_object() else {
         diags.push(Diag::new("READ_SET_SHAPE", path, "A read set is an object"));
         return None;
     };
-    closed(
-        map,
-        &["id", "version", "parameters", "audience", "nodes", "limits"],
-        path,
-        diags,
-    );
+    closed(map, &["id", "parameters", "nodes", "maxBytes"], path, diags);
     let id = map.get("id").and_then(Value::as_str);
     if !id.is_some_and(|id| !id.is_empty() && id.len() <= MAX_ID_BYTES && !id.contains('\0')) {
         diags.push(Diag::new(
             "READ_SET_SHAPE",
             pointer(path, "id"),
             "An id is 1 to 63 UTF-8 bytes without NUL",
-        ));
-    }
-    let version = map.get("version").and_then(positive);
-    if version.is_none() {
-        diags.push(Diag::new(
-            "READ_SET_SHAPE",
-            pointer(path, "version"),
-            "A version is a positive integer",
-        ));
-    }
-    if map.get("audience").and_then(Value::as_str) != Some("person") {
-        diags.push(Diag::new(
-            "READ_SET_SHAPE",
-            pointer(path, "audience"),
-            "The only audience in 0.1.0 is person",
         ));
     }
     let mut context = SetCtx {
@@ -435,13 +421,19 @@ fn admit_set(
         used: BTreeSet::new(),
         nodes: Vec::new(),
         page_products: Vec::new(),
+        table_errors,
+        tables_base,
     };
     parameters(
         &mut context,
         map.get("parameters"),
         &pointer(path, "parameters"),
     );
-    let (rows, bytes) = limits(&mut context, map.get("limits"), &pointer(path, "limits"));
+    let max_bytes = max_bytes(
+        &mut context,
+        map.get("maxBytes"),
+        &pointer(path, "maxBytes"),
+    );
     let nodes_path = pointer(path, "nodes");
     match map.get("nodes").and_then(Value::as_array) {
         Some(nodes) if !nodes.is_empty() => {
@@ -466,11 +458,11 @@ fn admit_set(
         .page_products
         .iter()
         .fold(0u64, |sum, product| sum.saturating_add(*product));
-    if rows > 0 && row_bound > rows {
+    if row_bound > MAX_ROWS {
         context.diags.push(Diag::new(
             "READ_SET_BOUND",
-            format!("{path}/limits/rows"),
-            format!("Static row bound {row_bound} exceeds limits.rows {rows}"),
+            pointer(path, "nodes"),
+            format!("Static row bound {row_bound} exceeds {MAX_ROWS}"),
         ));
     }
     let parameters = context
@@ -485,12 +477,9 @@ fn admit_set(
     Some(Plan {
         module: module.module.to_owned(),
         id: id.unwrap_or_default().to_owned(),
-        version: version.unwrap_or_default(),
-        digest: digest_of(set),
         row_bound,
         parameters,
-        rows,
-        bytes,
+        max_bytes,
         nodes,
     })
 }
@@ -555,31 +544,21 @@ fn parameters(context: &mut SetCtx<'_, '_>, value: Option<&Value>, path: &str) {
     }
 }
 
-fn limits(context: &mut SetCtx<'_, '_>, value: Option<&Value>, path: &str) -> (u64, u64) {
-    let Some(map) = value.and_then(Value::as_object) else {
-        context
-            .diags
-            .push(Diag::new("READ_SET_SHAPE", path, "limits is an object"));
-        return (0, 0);
-    };
-    closed(map, &["rows", "bytes"], path, context.diags);
-    let mut read = |name: &str, max: u64| {
-        let found = map.get(name).and_then(positive);
-        match found {
-            Some(number) if number <= max => number,
-            _ => {
+fn max_bytes(context: &mut SetCtx<'_, '_>, value: Option<&Value>, path: &str) -> u64 {
+    match value {
+        None => MAX_BYTES,
+        Some(value) => match positive(value).filter(|number| *number <= MAX_BYTES) {
+            Some(number) => number,
+            None => {
                 context.diags.push(Diag::new(
                     "READ_SET_BOUND",
-                    pointer(path, name),
-                    format!("limits.{name} is 1 to {max}"),
+                    path,
+                    "maxBytes is 1 to 8388608",
                 ));
-                0
+                MAX_BYTES
             }
-        }
-    };
-    let rows = read("rows", MAX_ROWS);
-    let bytes = read("bytes", MAX_BYTES);
-    (rows, bytes)
+        },
+    }
 }
 
 fn walk(
@@ -685,7 +664,7 @@ fn read_node(
 ) -> Option<usize> {
     let read_id = map.get("read").and_then(Value::as_str);
     let command = read_id.and_then(|id| context.module.commands.get(id).copied());
-    let Some(command) = command else {
+    let Some((command_index, command)) = command else {
         context.diags.push(Diag::new(
             "READ_SET_REFERENCE",
             pointer(node_path, "read"),
@@ -693,6 +672,19 @@ fn read_node(
         ));
         return None;
     };
+    let command_base = format!("{}/commands/{command_index}", context.tables_base);
+    if context
+        .table_errors
+        .iter()
+        .any(|error| error.starts_with(&command_base))
+    {
+        context.diags.push(Diag::new(
+            "READ_SET_REFERENCE",
+            pointer(node_path, "read"),
+            "The read is not admitted by umf.tables",
+        ));
+        return None;
+    }
     let body = command.get("body").unwrap_or(&Value::Null);
     let result = text(body, "result").unwrap_or_default();
     let kind = match result {
@@ -725,10 +717,26 @@ fn read_node(
         .filter_map(reference)
         .collect();
     let mut key_refs: Vec<(String, String)> = Vec::new();
+    let mut order_refs: Vec<(String, String)> = Vec::new();
     if kind == ResultKind::Page {
-        if let Some(keys) = cursor_key(context.module, body) {
-            key_refs = keys;
+        match cursor_key(context.module, body) {
+            Some(keys) => key_refs = keys,
+            None => {
+                context.diags.push(Diag::new(
+                    "READ_SET_REFERENCE",
+                    pointer(node_path, "read"),
+                    "The page read's cursorKey does not resolve to a Key",
+                ));
+                return None;
+            }
         }
+        order_refs = body
+            .get("orderBy")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|item| item.get("field").and_then(reference))
+            .collect();
     }
     let mut returned: Vec<(String, String)> = Vec::new();
     match map.get("fields") {
@@ -759,9 +767,13 @@ fn read_node(
             }
         }
     }
-    for key in &key_refs {
-        if !returned.contains(key) {
-            returned.push(key.clone());
+    let mut after_refs: Vec<(String, String)> = Vec::new();
+    for found in order_refs.iter().chain(&key_refs) {
+        if !after_refs.contains(found) {
+            after_refs.push(found.clone());
+        }
+        if !returned.contains(found) {
+            returned.push(found.clone());
         }
     }
     let mut fields = Vec::new();
@@ -843,8 +855,8 @@ fn read_node(
             "A many read has no cursor key; declare more as omit",
         ));
     }
-    let key = if kind == ResultKind::Page {
-        key_refs
+    let after = if kind == ResultKind::Page {
+        after_refs
             .iter()
             .filter_map(|found| context.module.elements.get(found).map(|e| e.name.clone()))
             .collect()
@@ -872,7 +884,8 @@ fn read_node(
         page,
         cursor,
         fields,
-        key,
+        after,
+        returned,
         binds,
         children: Vec::new(),
     });
@@ -977,13 +990,8 @@ fn binds(
                     continue;
                 };
                 let found = reference(source)
-                    .and_then(|found| context.module.elements.get(&found))
-                    .filter(|element| {
-                        context.nodes[parent_index]
-                            .fields
-                            .iter()
-                            .any(|field| field.name == element.name)
-                    });
+                    .filter(|found| context.nodes[parent_index].returned.contains(found))
+                    .and_then(|found| context.module.elements.get(&found));
                 let Some(element) = found else {
                     context.diags.push(Diag::new(
                         "READ_SET_BIND",

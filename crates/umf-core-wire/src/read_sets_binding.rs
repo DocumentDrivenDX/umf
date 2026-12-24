@@ -4,10 +4,7 @@
 //! are `diagnostics` entries with a code and a path, not transport errors.
 use serde_json::{Map, Value as Json};
 use umf_core::{
-    read_sets::{
-        admit::{self, Installed},
-        cursor, decode, Diag,
-    },
+    read_sets::{admit, cursor, decode, Diag},
     serialization::{read_json_value, stringify_compact, Format},
     Context, EngineError, Value,
 };
@@ -17,8 +14,8 @@ use crate::{encode, fail};
 pub const OPERATIONS: &[&str] = &[
     "readSets/admit",
     "readSets/decode",
-    "readSets/encodeCursor",
     "readSets/decodeCursor",
+    "readSets/encodeCursor",
     "failures/classify",
 ];
 
@@ -49,73 +46,89 @@ fn result(name: &str, value: Json) -> Json {
     Json::Object(map)
 }
 
-fn installed(request: &Json) -> Result<Vec<Installed>, EngineError> {
-    let Some(items) = request.get("installed") else {
-        return Ok(Vec::new());
-    };
-    let bad = || {
-        fail(
-            "REQUEST",
-            "installed is a list of module, id, version and digest",
-        )
-    };
-    items
-        .as_array()
-        .ok_or_else(bad)?
-        .iter()
-        .map(|item| {
-            Ok(Installed {
-                module: item
-                    .get("module")
-                    .and_then(Json::as_str)
-                    .ok_or_else(bad)?
-                    .into(),
-                id: item
-                    .get("id")
-                    .and_then(Json::as_str)
-                    .ok_or_else(bad)?
-                    .into(),
-                version: item.get("version").and_then(Json::as_u64).ok_or_else(bad)?,
-                digest: item
-                    .get("digest")
-                    .and_then(Json::as_str)
-                    .ok_or_else(bad)?
-                    .into(),
-            })
-        })
-        .collect()
+#[cfg(feature = "codegen")]
+fn table_errors(source: &Value, ctx: &mut Context<'_>) -> Result<Vec<String>, EngineError> {
+    let handle = crate::CodegenResourcesHandle::from_installed_with_context(ctx)?;
+    let inspection =
+        umf_codegen::CodegenEngine::new(handle.resources()).inspect_table_lifecycle(source, ctx)?;
+    let mut paths = Vec::new();
+    if let Some(Value::Array(items)) = crate::field(&inspection, "diagnostics") {
+        for item in items {
+            let error = matches!(
+                crate::field(item, "severity"),
+                Some(Value::String(severity)) if severity == &umf_core::Utf16::from("error")
+            );
+            if let (true, Some(Value::String(path))) = (error, crate::field(item, "path")) {
+                paths.push(path.to_utf8().unwrap_or_default());
+            }
+        }
+    }
+    Ok(paths)
+}
+
+#[cfg(not(feature = "codegen"))]
+fn table_errors(_: &Value, _: &mut Context<'_>) -> Result<Vec<String>, EngineError> {
+    Err(fail(
+        "REQUEST",
+        "readSets/admit requires the codegen feature",
+    ))
 }
 
 fn named<'a>(plans: &'a [admit::Plan], request: &Json) -> Result<&'a admit::Plan, Vec<Diag>> {
     let module = request.get("module").and_then(Json::as_str);
     let id = request.get("readSet").and_then(Json::as_str);
-    let version = request.get("version").and_then(Json::as_u64);
     plans
         .iter()
-        .find(|plan| {
-            Some(plan.module.as_str()) == module
-                && Some(plan.id.as_str()) == id
-                && Some(plan.version) == version
-        })
+        .find(|plan| Some(plan.module.as_str()) == module && Some(plan.id.as_str()) == id)
         .ok_or_else(|| {
             vec![Diag::new(
                 "SCHEMA_MISMATCH",
-                "/version",
-                "The installation has no such admitted read set and version",
+                "/readSet",
+                "The installation has no such admitted read set",
             )]
         })
 }
 
-fn run(operation: &str, request: &Json) -> Result<Json, EngineError> {
-    let source = || {
+struct Call<'a> {
+    plan: &'a admit::Plan,
+    inputs: &'a Json,
+    binding: &'a Map<String, Json>,
+    secret: Vec<u8>,
+}
+
+fn call<'a>(plans: &'a [admit::Plan], request: &'a Json) -> Result<Call<'a>, Vec<Diag>> {
+    let plan = named(plans, request)?;
+    let inputs = request.get("inputs").unwrap_or(&Json::Null);
+    let invalid = admit::validate_inputs(plan, inputs);
+    if !invalid.is_empty() {
+        return Err(invalid);
+    }
+    let binding = decode::check_binding(request.get("binding").unwrap_or(&Json::Null))?;
+    let secret = cursor::parse_secret(request.get("secret")).map_err(|found| vec![found])?;
+    Ok(Call {
+        plan,
+        inputs,
+        binding,
+        secret,
+    })
+}
+
+fn run(
+    operation: &str,
+    source: &Value,
+    request: &Json,
+    ctx: &mut Context<'_>,
+) -> Result<Json, EngineError> {
+    let document = || {
         request
             .get("source")
-            .filter(|source| source.is_object())
+            .filter(|document| document.is_object())
             .ok_or_else(|| fail("REQUEST", "source is required"))
     };
     match operation {
         "readSets/admit" => {
-            let (mut diags, plans) = admit::admit(source()?, &installed(request)?);
+            let errors = table_errors(source_value(source)?, ctx)?;
+            let (mut diags, plans) = admit::admit(document()?, &errors);
             if let Some(call) = request.get("call") {
                 match named(&plans, call) {
                     Err(found) => diags.extend(found),
@@ -136,38 +149,51 @@ fn run(operation: &str, request: &Json) -> Result<Json, EngineError> {
             );
             Ok(Json::Object(map))
         }
-        "readSets/decode" => {
-            let (diags, plans) = admit::admit(source()?, &[]);
-            let plan = match named(&plans, request) {
-                Ok(plan) => plan,
-                Err(found) => return Ok(diagnostics(&[diags, found].concat())),
-            };
-            let inputs = request.get("inputs").unwrap_or(&Json::Null);
-            let invalid = admit::validate_inputs(plan, inputs);
-            if !invalid.is_empty() {
-                return Ok(diagnostics(&invalid));
-            }
-            let binding = match decode::check_binding(request.get("binding").unwrap_or(&Json::Null))
-            {
-                Ok(binding) => binding,
+        "readSets/decode" | "readSets/decodeCursor" => {
+            let errors = table_errors(source_value(source)?, ctx)?;
+            let (_, plans) = admit::admit(document()?, &errors);
+            let call = match call(&plans, request) {
+                Ok(call) => call,
                 Err(found) => return Ok(diagnostics(&found)),
             };
-            let secret = match cursor::parse_secret(request.get("secret")) {
-                Ok(secret) => secret,
-                Err(found) => return Ok(diagnostics(&[found])),
+            let token = request.get("cursor").and_then(Json::as_str);
+            let verified = match token {
+                None => None,
+                Some(token) => match decode::verify(
+                    call.plan,
+                    call.inputs,
+                    call.binding,
+                    &call.secret,
+                    token,
+                    request.get("path").and_then(Json::as_str),
+                ) {
+                    Ok(verified) => Some(verified),
+                    Err(found) => return Ok(diagnostics(&[found])),
+                },
             };
-            let path = request.get("path").and_then(Json::as_str);
-            let parent = request.get("parent").and_then(Json::as_object);
-            let call = decode::Call {
-                plan,
-                inputs,
+            if operation == "readSets/decodeCursor" {
+                return Ok(match (token, verified) {
+                    (Some(token), Some(_)) => {
+                        let payload =
+                            cursor::open(&call.secret, token).expect("a verified token opens");
+                        result("payload", payload)
+                    }
+                    _ => diagnostics(&[Diag::new(
+                        "INVALID_CURSOR",
+                        "/cursor",
+                        "A cursor is required",
+                    )]),
+                });
+            }
+            let decoded = decode::decode(&decode::Call {
+                plan: call.plan,
+                inputs: call.inputs,
                 raw: request.get("raw").unwrap_or(&Json::Null),
-                path,
-                parent,
-                binding,
-                secret: &secret,
-            };
-            Ok(match decode::decode(&call) {
+                continuation: verified.as_ref(),
+                binding: call.binding,
+                secret: &call.secret,
+            });
+            Ok(match decoded {
                 Ok(response) => result("response", response),
                 Err(found) => diagnostics(&[found]),
             })
@@ -183,29 +209,6 @@ fn run(operation: &str, request: &Json) -> Result<Json, EngineError> {
                 Err(found) => diagnostics(&[found]),
             })
         }
-        "readSets/decodeCursor" => {
-            let secret = match cursor::parse_secret(request.get("secret")) {
-                Ok(secret) => secret,
-                Err(found) => return Ok(diagnostics(&[found])),
-            };
-            let token = request
-                .get("cursor")
-                .and_then(Json::as_str)
-                .unwrap_or_default();
-            let expect = request.get("expect").and_then(Json::as_object);
-            let outcome = cursor::open(&secret, token).and_then(|payload| match expect {
-                Some(expect) if cursor::matches(&payload, expect) => Ok(payload),
-                _ => Err(Diag::new(
-                    "INVALID_CURSOR",
-                    "/cursor",
-                    "The cursor is not valid for this call",
-                )),
-            });
-            Ok(match outcome {
-                Ok(payload) => result("payload", payload),
-                Err(found) => diagnostics(&[found]),
-            })
-        }
         "failures/classify" => {
             let sqlstate = request
                 .get("sqlstate")
@@ -218,14 +221,21 @@ fn run(operation: &str, request: &Json) -> Result<Json, EngineError> {
                     "A SQLSTATE is five digits or uppercase letters",
                 )]));
             }
-            let node = request.get("node").and_then(Json::as_str);
+            let path = request
+                .get("table")
+                .and_then(Json::as_str)
+                .and_then(|table| request.get("tableMap")?.get(table)?.as_str());
             Ok(result(
                 "failure",
-                umf_core::native_failure::to_json(sqlstate, node),
+                umf_core::native_failure::to_json(sqlstate, path),
             ))
         }
         _ => Err(fail("REQUEST", "Unknown read-set operation")),
     }
+}
+
+fn source_value(source: &Value) -> Result<&Value, EngineError> {
+    crate::field(source, "source").ok_or_else(|| fail("REQUEST", "source is required"))
 }
 
 pub(crate) fn execute(
@@ -233,8 +243,8 @@ pub(crate) fn execute(
     request: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<String, EngineError> {
-    let request = to_json(request)?;
-    let output = run(operation, &request)?;
+    let json = to_json(request)?;
+    let output = run(operation, request, &json, ctx)?;
     let value = from_json(&output, ctx)?;
     encode(&value, ctx)
 }

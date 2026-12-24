@@ -436,6 +436,10 @@ enum InstalledFactoryStage<'a> {
 
 #[cfg(feature = "codegen")]
 impl CodegenResourcesHandle {
+    pub(crate) fn resources(&self) -> &umf_codegen::CodegenResources {
+        &self.resources
+    }
+
     pub const RESOURCE_NAMES: &'static [&'static str] = &[
             "coreSchema",
             "referenceSchema",

@@ -8,7 +8,7 @@
 {"kind":"operation","id":"serialization","operation":"failures/classify","input":{"sqlstate":"40001"},"expect":{"result":{"failure":{"reason":"RETRY","code":"RETRY","message":"Not committed; safe for the host to retry","retryable":true,"sqlstate":"40001"}}}},
 {"kind":"operation","id":"deadlock","operation":"failures/classify","input":{"sqlstate":"40P01"},"expect":{"result":{"failure":{"reason":"RETRY","code":"RETRY","message":"Not committed; safe for the host to retry","retryable":true,"sqlstate":"40P01"}}}},
 {"kind":"operation","id":"unknown-sqlstate","operation":"failures/classify","input":{"sqlstate":"XX000"},"expect":{"result":{"failure":{"reason":"NATIVE_FAILURE","code":"NATIVE_FAILURE","message":"An unclassified native failure","retryable":false,"sqlstate":"XX000"}}}},
-{"kind":"operation","id":"malformed-sqlstate","operation":"failures/classify","input":{"sqlstate":"42501 "},"expect":{"result":{"diagnostics":[{"code":"INVALID","path":"/sqlstate"}]}}},
-{"kind":"operation","id":"lowercase-sqlstate","operation":"failures/classify","input":{"sqlstate":"40p01"},"expect":{"result":{"diagnostics":[{"code":"INVALID","path":"/sqlstate"}]}}}
+{"kind":"operation","id":"malformed-sqlstate","operation":"failures/classify","input":{"sqlstate":"42501 "},"expect":{"diagnostics":[{"code":"INVALID","path":"/sqlstate"}]}},
+{"kind":"operation","id":"lowercase-sqlstate","operation":"failures/classify","input":{"sqlstate":"40p01"},"expect":{"diagnostics":[{"code":"INVALID","path":"/sqlstate"}]}}
 ]
 }

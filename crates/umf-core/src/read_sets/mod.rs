@@ -100,3 +100,62 @@ pub(crate) fn reference(value: &Value) -> Option<(String, String)> {
 pub(crate) fn is_hex(text: &str) -> bool {
     text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
+
+fn digits(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+fn integer_text(text: &str) -> bool {
+    let body = text.strip_prefix('-').unwrap_or(text);
+    digits(body) && (body == "0" || !body.starts_with('0'))
+}
+
+fn decimal_text(text: &str) -> bool {
+    let (mantissa, exponent) = match text.find(['e', 'E']) {
+        Some(index) => (&text[..index], Some(&text[index + 1..])),
+        None => (text, None),
+    };
+    let body = mantissa.strip_prefix('-').unwrap_or(mantissa);
+    let (whole, fraction) = match body.split_once('.') {
+        Some((whole, fraction)) => (whole, Some(fraction)),
+        None => (body, None),
+    };
+    integer_text(whole)
+        && fraction.is_none_or(digits)
+        && exponent
+            .is_none_or(|exponent| digits(exponent.strip_prefix(['+', '-']).unwrap_or(exponent)))
+}
+
+fn uuid_text(text: &str) -> bool {
+    let parts: Vec<&str> = text.split('-').collect();
+    parts.len() == 5
+        && [8, 4, 4, 4, 12]
+            .iter()
+            .zip(&parts)
+            .all(|(length, part)| part.len() == *length && is_hex(part))
+}
+
+fn date_text(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.len() == 10
+        && bytes[4] == b'-'
+        && bytes[7] == b'-'
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(index, byte)| index == 4 || index == 7 || byte.is_ascii_digit())
+}
+
+pub(crate) fn valid_text(scalar: &str, text: &str) -> bool {
+    match scalar {
+        "string" => true,
+        "integer" => integer_text(text),
+        "decimal" | "float" => decimal_text(text),
+        "date" => date_text(text),
+        "timestamp" => !text.is_empty(),
+        "uuid" => uuid_text(text),
+        "bits128" => text.len() == 32 && is_hex(text),
+        "binary" => text.len() % 2 == 0 && is_hex(text),
+        _ => false,
+    }
+}
