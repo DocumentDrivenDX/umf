@@ -1,5 +1,3 @@
-"""Repository-only SDK conformance tooling; never native adoption authority."""
-
 from .actions import (
     ACTION_CASES,
     ActionFixture,
