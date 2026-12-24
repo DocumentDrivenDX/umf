@@ -5,8 +5,6 @@ import {importPostgresqlCatalogCapture,classifyPostgresqlFacets,verifyPostgresql
 import {postgresqlFacetRequest} from '../../scripts/core-ideals/facets-postgresql-cases';
 import evidence from '../../fixtures/validation/facets-postgresql-constraints-native.json';
 
-// Derived focused input keeps the complete signed8 relation and matching supplement inventory;
-// the original native capture remains unchanged.
 const nativeCapture=JSON.parse(evidence.sourceText);
 nativeCapture.snapshot.relations=nativeCapture.snapshot.relations.filter((relation:{name:string})=>relation.name==='signed8');
 if(nativeCapture.snapshot.relations.length!==1)throw new Error('Expected the focused signed8 fixture relation');
