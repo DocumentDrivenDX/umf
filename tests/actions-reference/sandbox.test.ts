@@ -15,7 +15,6 @@ describe('actual isolated handler foundation',()=>{
    inputs.value=99;
    return {value,writable,interfaces:Object.keys(os.networkInterfaces()),routes:routes.length,uid:process.getuid(),credentials:Object.keys(process.env).filter(key=>/DATABASE|POSTGRES|PGPASSWORD|TOKEN|SECRET/i.test(key)),mounts:fs.readFileSync('/proc/mounts','utf8').trim().split('\\n').map(line=>line.split(' ')[1])};
   `),inputs,(operation,args)=>{calls.push([operation,args]);return operation==='read'?7:'changed';}) as {mounts:string[]};
-  // Only the image root, kernel filesystems and the three files Docker generates; any bind mount or volume adds a path.
   const {mounts,...observed}=result;expect(mounts).toContain('/');
   expect(mounts.filter(path=>!/^\/(?:(?:proc|dev|sys)(?:\/.*)?|etc\/(?:hostname|hosts|resolv\.conf))?$/.test(path))).toEqual([]);
   expect(observed).toEqual({value:7,writable:false,interfaces:['lo'],routes:1,uid:65534,credentials:[]});expect(inputs.value).toBe(7);expect(calls).toEqual([['read',['read-frame',{module:'m',element:'value'}]],['set',['write-frame',[{field:{module:'m',element:'value'},value:{type:'integer',value:'7'}}]]]]);

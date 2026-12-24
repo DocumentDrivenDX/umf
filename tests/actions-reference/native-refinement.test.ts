@@ -10,8 +10,6 @@ import {alphabet,trace,NativeRefinementMismatch,type Step} from './native-refine
 /** @covers US-901-AC2 @covers US-901-AC4 @covers US-901-AC5 @covers US-901-AC6 @covers US-901-AC11 */
 test('native bounded traces refine independent authorization, token, retirement and atomic-state semantics',async()=>{
  await withReferenceStore(async(store,version)=>{
-  // Independent stores use four processes; every transition inside each trace
-  // stays serial. This file reserves the packet's existing four worker slots.
   const children=Array.from({length:4},(_,part)=>Bun.spawn([process.execPath,new URL('./native-refinement-worker.ts',import.meta.url).pathname,String(part),'4'],{env:{...process.env,UMF_NATIVE_REFINEMENT_URL:store.url},stdin:'ignore',stdout:'pipe',stderr:'pipe',ipc(){}}));
   try{
    const packets=await Promise.all(children.map(async(child,part)=>{const [out,err,code]=await Promise.all([new Response(child.stdout).text(),new Response(child.stderr).text(),child.exited]);if(code!==0)throw Error('Native refinement worker failed: '+err);const packet=JSON.parse(out);expect(packet.part).toBe(part);expect(packet.checked).toBe(54);expect(packet.transitions).toBe(162);return packet;}));
@@ -20,8 +18,6 @@ test('native bounded traces refine independent authorization, token, retirement 
   }finally{for(const child of children)child.kill();}
  });
 },180000);
-/** Execute real copied consumer mutations; only a semantic mismatch kills a mutant.
- * Import/setup/runtime failures before trace execution are qualification failures. */
 test('native refinement kills replay, authorization and terminal-audit implementation mutants',async()=>{
  const root=new URL('../../',import.meta.url).pathname,directory=root+'.cache/action-refinement-mutants/'+crypto.randomUUID();await mkdir(directory,{recursive:true});const definitions=[
   {id:'skip-replay',file:'executor.ts',from:'if(request.key){const replay=',to:'if(false&&request.key){const replay=',word:['invoke-A','invoke-A'] as Step[],reason:'invoke-A → invoke-A exact replay'},
