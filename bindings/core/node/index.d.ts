@@ -17,16 +17,20 @@ export interface DefaultSemanticTypeRegistry extends Omit<UmfSemanticTypeRegistr
   register(reference: SemanticTypeReference, definition: Record<string, unknown>, validator?: (value: unknown, definition: Record<string, unknown>) => unknown): this;
 }
 export declare function createDefaultSemanticTypeRegistry(options?: {profile?: 'cooperative'|'hard-isolated'; controls?: UmfCoreControls}): DefaultSemanticTypeRegistry;
+/** Semantic refusals from the opt-in JSON Schema adapter retain the TypeScript UmfError name. */
 export declare class UmfError extends Error { readonly code: string; readonly path: string }
 export declare function copyJson(value: unknown, limits?: {maxDepth?: number; maxValues?: number}, catalog?: boolean): unknown;
 /** Run artifactReferences/inspect over umf.core-wire/1. The pack must be structurally validated before this call. */
 export declare function executeArtifactReferencesBindingWire(wireJson: string, controlDispatcher?: (work: number) => string): string;
 export declare const engineVersion: string;
+/** Rust-computed schema graph JSON with alias groups for Node V4 defaults. */
 export declare function domainPackSchemaGraphJson(): string;
 export declare function datasetSourceSchemaGraphJson(): string;
 export declare function artifactCollectionSchemaGraphJson(): string;
 export declare function domainPackLoaderSchemaGraphJson(): string;
+/** Pure Rust CONTRACT-057 metadata inspection over JSON text admitted by the host wrapper. */
 export declare function inspectDomainPackLoaderWire(inputJson: string): string;
+/** Pure Rust CONTRACT-052/053 profile inspection over JSON text admitted by the host wrapper. */
 export declare function inspectDomainPackProfileWire(inputJson: string): string;
 export declare function projectSecSubmissionsUtf16Wire(input: Buffer, sourceId: Buffer): string;
 export declare function projectSecCompanyFactsUtf16Wire(input: Buffer, sourceId: Buffer): string;
@@ -172,10 +176,13 @@ export interface SecurityProtectionFunctionResult {
 export interface UmfSecurityFunctionsEngine {
   inspectProtectionFunction(policy: unknown, catalog: unknown, closure: unknown, selection: unknown): SecurityProtectionFunctionResult;
   evaluateProtectionValue(policy: unknown, catalog: unknown, closure: unknown, selection: unknown): SecurityProtectionFunctionResult;
+  /** Internal candidate support; not re-exported by either UMF SDK root. */
   prepareCandidateLiteralSource(source: unknown, controls?: UmfCoreControls): {inspectCandidateLiteral(field: {documentId:string;moduleId:string;elementId:string}, value: unknown, limits: {includeIdentity:boolean;workLimit:number;textLimit:number}): {identity:string|null;identityUnits:number;textUnits:number;workUnits:number}};
   inspectCandidateLiteral(source: unknown, field: {documentId:string;moduleId:string;elementId:string}, value: unknown, limits: {includeIdentity:boolean;workLimit:number;textLimit:number}): {identity:string|null;identityUnits:number;textUnits:number;workUnits:number};
   catalogRecipe(input: unknown): unknown;
+  /** Private actions-reference comparison under ordinary core value limits. */
   inspectCoreCandidateLiteral(source: unknown, field: {documentId:string;moduleId:string;elementId:string}, value: unknown, limits: {includeIdentity:boolean;workLimit:number;textLimit:number}): {identity:string|null;identityUnits:number;textUnits:number;workUnits:number};
+  /** Private normalized catalog write snapshot comparison. */
   compareCatalogWrite(input: unknown): {mutations:readonly {key:string;operation:'create'|'update'|'delete';changed:readonly string[];ownership:boolean;policy:boolean}[];workUnits:number;literalUnits:number};
   foldCatalogWriteDecisions(decisions: readonly ('permit'|'deny'|'indeterminate'|'conflict')[]): 'permit'|'deny'|'indeterminate';
   planCatalogWriteIncidence(input: unknown): {mutations: readonly {key:string;ownership:boolean;policy:boolean}[];workUnits:number};
@@ -406,6 +413,7 @@ export interface CoreDatasetValuesReceipt {
   residuals: unknown[];
 }
 
+/** Opt-in Rust host-admission operations for full Dataset values. */
 export interface CoreDatasetValuesHostInputEngine {
   validateCoreDatasetValues(source: unknown, input: CoreDatasetCompactInput): CoreDatasetValuesReceipt;
   verifyCoreDatasetValues(receipt: CoreDatasetValuesReceipt, current: unknown, expectedInput: CoreDatasetCompactInput): CoreDatasetValuesReceipt;
@@ -416,12 +424,15 @@ export interface CoreKeyTupleReceipt {operation: 'encode-core-key-tuple'; versio
 export interface PreparedCoreKeyTuples {readonly profile: 'umf.core.key-tuples.prepared/1'; readonly source: unknown; encode(identity: CoreKeyIdentity, values: CoreKeyTupleValue[]): CoreKeyTupleReceipt; encodeHex(identity: CoreKeyIdentity, values: CoreKeyTupleValue[]): string; verify(receipt: CoreKeyTupleReceipt): CoreKeyTupleReceipt}
 export declare function createCoreModelEngine(resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; resourceControls?: UmfCoreControls}): UmfCoreEngine & UmfCoreModelEngine;
 export declare function createCoreRecordTypeEngine(resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; setupControls?: UmfCoreControls}): UmfCoreRecordTypeEngine;
+/** Create an opt-in retained Rust inspector with pinned resources and fresh per-call controls. */
 export declare function createCoreRecordMembersEngine(resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; setupControls?: UmfCoreControls}): {
   inspectCoreRecordMembers(source: unknown, identity: {module: string; element: string}): unknown;
   dispose(): void;
 };
+/** @internal Default-root facade while Key tuple exports remain on TypeScript. */
 export declare function createCoreModelRootEngine(resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; resourceControls?: UmfCoreControls}): UmfCoreEngine & UmfCoreRootModelEngine;
 export declare function createCoreModelRootKeyTupleEngine(resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; resourceControls?: UmfCoreControls}): UmfCoreRootModelEngine & Pick<UmfCoreModelEngine, 'readCoreKeyTupleBytes' | 'prepareCoreKeyTuples'>;
+/** Private opt-in shared retained Engine for model and Kind/Nullability operations. */
 export declare function createCoreModelRootKindNullabilityEngine(resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; resourceControls?: UmfCoreControls}): UmfCoreEngine & UmfCoreRootModelEngine & Pick<UmfCoreModelEngine, 'readCoreKeyTupleBytes' | 'prepareCoreKeyTuples'> & {
   inspectCoreElementKind(source: unknown, identity: unknown): unknown;
   declareCoreElementKind(source: unknown, identity: unknown, kind: unknown): unknown;
@@ -434,7 +445,9 @@ export declare function createCoreModelRootKindNullabilityEngine(resources: UmfC
   inspectSemanticTypePayload(payload: unknown, path: string): unknown;
 };
 export declare function createCoreKeyTupleEngine(resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; resourceControls?: UmfCoreControls}): Pick<UmfCoreModelEngine, 'encodeCoreKeyTuple' | 'verifyCoreKeyTuple' | 'readCoreKeyTupleBytes' | 'prepareCoreKeyTuples'>;
+/** Create the opt-in Rust-owned umf.host-json/1 schema-property declaration route. */
 export declare function createCoreSchemaPropertiesHostInputEngine(resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): UmfCoreEngine & UmfCoreModelEngine;
+/** Create the private Rust-owned umf.host-json/1 Core Cardinality admission engine. */
 export declare function createCoreCardinalityHostInputEngine(resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): {
   inspectCoreCardinality(source: unknown, identity: unknown): unknown;
   declareCoreCardinality(source: unknown, identity: unknown, request: unknown): unknown;
@@ -444,6 +457,7 @@ export declare function createCoreCardinalityHostInputEngine(resources: UmfCoreR
 export declare function createCoreBit128FieldEngine(resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): {
   declareCoreBit128Field(source: unknown, identity: {module: string; element: string}, scalarType: 'bits128' | 'uuid'): unknown;
 };
+/** Create the opt-in Rust-owned umf.host-json/1 logical Record-value admission route. */
 export declare function createCoreRecordValuesHostInputEngine(resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): {validateCoreRecordValues(source: unknown, identity: unknown, values: unknown): unknown};
 export declare function createCoreKindNullabilityHostInputEngine(resources: UmfCoreResources, options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; resourceControls?: UmfCoreControls}): {
   inspectCoreElementKind(source: unknown, identity: unknown): unknown;
@@ -494,7 +508,8 @@ export interface DocumentComparisonEngine { compareDocuments(before: unknown, af
 export declare function createDocumentComparisonEngine(options: {snapshot: (value: unknown) => unknown; profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): DocumentComparisonEngine;
 export interface ProtobufInspectDiagnostic {code: string; path: string; message: string; severity: 'error' | 'warning'}
 export interface ProtobufInspectResult {valid: boolean; complete: boolean; diagnostics: ProtobufInspectDiagnostic[]}
-export interface ProtobufInspector {inspect(document: unknown): ProtobufInspectResult}
+export interface ProtobufInspector {/** Inspect a UMF document containing a tagged Protobuf descriptor extension. */ inspect(document: unknown): ProtobufInspectResult}
+/** Create the opt-in bounded Rust Protobuf descriptor inspector. */
 export declare function createProtobufInspector(options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): ProtobufInspector;
 export interface ProtobufDescriptorDocumentEngine {
   readDescriptorSet(binary: Uint8Array): unknown;
@@ -507,6 +522,7 @@ export interface ProtobufDescriptorDocumentEngine {
   inspectProtobuf(document: unknown): ProtobufInspectResult;
   inspectProtobufPayload(payload: unknown): ProtobufInspectResult;
 }
+/** Create the opt-in descriptor/document operation packet; source compiler callbacks remain separate. */
 export declare function createProtobufDescriptorDocumentEngine(options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): ProtobufDescriptorDocumentEngine;
 export declare const PROTOBUF_SOURCE_IMPORT_PROFILE: 'umf-r8-protobuf-source-import/0.1.0';
 export interface ProtobufSourceCompilerResult {descriptorSet: Uint8Array; compiler: string}
@@ -525,9 +541,11 @@ export interface ProtobufSourceExportEngine {
 export declare function createProtobufSourceExportEngine(options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): ProtobufSourceExportEngine;
 export interface AvroFieldMetadata {dependencyId?: string; path: string; record: string; nativeField: unknown; element: {id: string; name: string; description?: string; scalarType?: 'boolean' | 'integer' | 'float' | 'binary' | 'string' | 'date' | 'time' | 'timestamp' | 'decimal'; extensions: Record<string, never>}}
 export interface AvroFieldsEngine {deriveAvroFields(root: unknown, dependencies?: {id: string; root: unknown}[]): AvroFieldMetadata[]}
+/** Create the opt-in bounded Avro field-metadata projection. */
 export interface AvroInspectDiagnostic {code: string; path: string; message: string; severity: 'error' | 'warning'}
 export interface AvroInspectResult {valid: boolean; complete: false; diagnostics: AvroInspectDiagnostic[]}
 export interface AvroInspector {inspect(root: unknown, dependencies?: {id: string; root: unknown}[]): AvroInspectResult}
+/** Create the opt-in incomplete Avro structural inspector. */
 export declare function createAvroInspector(options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): AvroInspector;
 export interface AvroDocumentInspectResult {
   profile: typeof AVRO_DOCUMENT_INSPECT_PROFILE;
@@ -536,6 +554,7 @@ export interface AvroDocumentInspectResult {
   payloadPath?: string;
 }
 export interface AvroDocumentInspector {inspect(document: unknown): AvroDocumentInspectResult}
+/** Create the opt-in bounded Rust inspector for a whole UMF Avro document. */
 export declare function createAvroDocumentInspector(options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): AvroDocumentInspector;
 export declare function createAvroFieldsEngine(options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): AvroFieldsEngine;
 export declare const RECORD_TYPE_BINDING_PROFILE: 'umf.record-type-binding/1.0.0';
@@ -551,8 +570,10 @@ export interface AvroCandidateEditReport {
   nativeInspection: {source: AvroCandidateAdmission; candidate: AvroCandidateAdmission};
 }
 export interface AvroCandidateEditor {
+  /** Propose a detached candidate; replacementJson is exact JSON text and is parsed only by Rust. */
   proposeNodeEdit(document: unknown, path: string, replacementJson: string, dependencyId?: string): AvroCandidateEditReport;
 }
+/** Create the opt-in Avro document candidate editor; this does not activate the default adapter. */
 export declare function createAvroCandidateEditor(options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): AvroCandidateEditor;
 export interface IcebergSchemaValidation {
   valid: boolean;
@@ -560,13 +581,20 @@ export interface IcebergSchemaValidation {
   diagnostics: {code: string; path: string; message: string; severity: 'error' | 'warning'}[];
 }
 export interface IcebergSchemaEngine {
+  /** Import standalone Iceberg schema JSON as a tagged UMF extension document. */
   importSchema(source: string, id: string): unknown;
+  /** Export a validated schema without dropping unknown representation content. */
   exportSchema(document: unknown): string;
+  /** Inspect the pinned standalone schema subset; completeness remains false. */
   inspect(document: unknown): IcebergSchemaValidation;
+  /** Inspect an Iceberg payload through the native package validator for Registry use. */
   inspectPayload(payload: unknown): {code: string; path: string; message: string; severity: 'error' | 'warning'}[];
+  /** Return a copied tagged native JSON node at an RFC 6901 pointer. */
   getNode(document: unknown, pointer: string): unknown;
+  /** Return a validated candidate document; this does not commit or mutate input. */
   proposeNodeEdit(document: unknown, pointer: string, replacementJson: string): {document: unknown; validation: IcebergSchemaValidation};
 }
+/** Create the opt-in standalone Iceberg schema JSON engine using embedded pinned resources. */
 export declare function createIcebergSchemaEngine(options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): IcebergSchemaEngine;
 
 export interface ArrowSchemaValidation {
@@ -575,21 +603,30 @@ export interface ArrowSchemaValidation {
   diagnostics: {code: string; path: string; message: string; severity: 'error' | 'warning'}[];
 }
 export interface ArrowSchemaEngine {
+  /** Dispose the prepared schema resources retained by this opt-in engine. */
   dispose(): void;
+  /** Import exact Arrow integration-schema JSON into a tagged UMF document. */
   importSchema(source: string, id: string): unknown;
+  /** Export schema JSON while preserving source number lexemes and unknown fields. */
   exportSchema(document: unknown): string;
   inspect(document: unknown): ArrowSchemaValidation;
   validatePayload(payload: unknown, document: unknown, path: string, scope: string): ArrowSchemaValidation['diagnostics'];
+  /** Return a copied tagged native JSON subtree at an RFC 6901 pointer. */
   getNode(document: unknown, pointer: string): unknown;
+  /** Return a detached candidate document after validating a replacement JSON string. */
   proposeNodeEdit(document: unknown, pointer: string, replacementJson: string): {document: unknown; validation: ArrowSchemaValidation};
 }
+/** Create the opt-in Arrow integration-schema JSON preservation engine; this does not activate a default route. */
 export declare function createArrowSchemaEngine(options?: {profile?: 'cooperative' | 'hard-isolated'; setupControls?: UmfCoreControls; controls?: UmfCoreControls}): ArrowSchemaEngine;
 
 export interface ArrowIpcEngine {
   readonly profile: typeof ARROW_IPC_PROFILE;
   readonly capabilities: Readonly<{profile: typeof ARROW_IPC_PROFILE; maxBytes: 1_000_000; exactSource: true; complete: false}>;
+  /** Capture an exact copy of up to one million source bytes, including invalid or unsupported content. */
   captureArrowIpc(bytes: Uint8Array, options: {id: string}): unknown;
+  /** Return an owned copy of the exact captured source bytes. */
   exportArrowIpcCapture(document: unknown): Uint8Array;
+  /** Validate capture representation and report incomplete interpretation. */
   inspectArrowIpcCapture(document: unknown): unknown;
   prepareArrowIpcObservation(document: unknown): unknown;
   completeArrowIpcObservation(prepared: unknown, outcome: unknown): unknown;
@@ -632,9 +669,10 @@ export interface ParquetCaptureEngine {
   renameParquetField(document: unknown, index: number, name: string): unknown;
 }
 export declare const ACCESS_RRF_PROFILE: 'umf-r8-access-rrf/0.1.0';
-export interface AccessRrfRequest { constant: string; topK: number; keyCount: number; keyOrder: number[]; legs: number[][] }
+export interface AccessRrfRequest { constant: string; topK: number; keyCount: number; /** Identity indexes ordered by ascending complete key for tie breaking. */ keyOrder: number[]; legs: number[][] }
 export interface AccessRrfResult { ordered: {identity: number; score: number}[] }
 export interface AccessRrfEngine { readonly profile: typeof ACCESS_RRF_PROFILE; score(request: AccessRrfRequest): AccessRrfResult }
+/** Create the opt-in pure RRF scorer; no default search route is changed. */
 export declare function createAccessRrfEngine(options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): AccessRrfEngine;
 export declare const ACCESS_TEMPORAL_PROFILE: 'umf-access-temporal/0.1.0';
 export type AccessTemporalKind = 'date' | 'instant' | 'local';
@@ -644,8 +682,11 @@ export interface AccessLocal extends AccessTemporalBase { readonly kind: 'local'
 export interface AccessInstant extends AccessTemporalBase { readonly kind: 'instant'; readonly microsecond: number; readonly utcSeconds: string; readonly originalOffset: string }
 export type AccessTemporal = AccessDate | AccessLocal | AccessInstant;
 export interface AccessTemporalEngine { readonly profile: typeof ACCESS_TEMPORAL_PROFILE; parseAccessTemporal(kind: AccessTemporalKind, token: string): AccessTemporal }
+/** Create the opt-in CONTRACT-075 temporal parser; no default route is changed. */
 export declare function createAccessTemporalEngine(): AccessTemporalEngine;
+/** Create the opt-in exact-source Arrow IPC capture engine; no default route is changed. */
 export declare function createArrowIpcEngine(options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): ArrowIpcEngine;
+/** Create the opt-in bounded Parquet capture/inspection engine; no default route is changed. */
 export declare function createParquetCaptureEngine(options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): ParquetCaptureEngine;
 
 export interface JsonSchemaResource {uri: string; source: string}
@@ -668,9 +709,11 @@ export interface JsonSchemaEngine {
   getJsonSchemaNode(document: unknown, pointer: string): unknown;
   walkJsonSchema(document: unknown): {pointer: string; node: unknown}[];
   parseNativeJson(source: string): JsonSchemaNativeJson;
+  /** Parse bounded JSON-compatible YAML profiles; YAML 1.1 options cover only the separately qualified subset. */
   parseNativeYaml(source: string, options?: {version?: '1.1' | '1.2'; dateOnly?: 'string'; booleanLexicon?: 'pyyaml'}): JsonSchemaNativeJson;
   editJsonSchemaNode(document: unknown, pointer: string, replacement: string): unknown;
 }
+/** Create the opt-in CONTRACT-002 Rust binding. */
 export declare function createJsonSchemaEngine(options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): JsonSchemaEngine;
 export declare function createPreparedJsonSchemaEngine(options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls; resourceControls?: UmfCoreControls}): PreparedJsonSchemaEngine;
 
@@ -727,11 +770,14 @@ export declare function createRetainedCodegenEngine(resources: UmfCodegenResourc
 export interface UmfCorePackage { manifest: unknown; kinds?: boolean; nativeValidator?: string; semantics?: (payload: unknown, context: {document: unknown; path: string; scope: string}) => {code:string;path:string;message:string;severity:"error"|"warning"}[]; }
 export type UmfCoreRegistration = UmfCoreExtension | UmfCorePackage;
 
+/** Private opt-in staged Rust import profile; source parity is limited to string inputs and remains unqualified. */
 export declare const JSON_SCHEMA_STAGED_IMPORT_PROFILE: 'umf-r8-json-schema-staged-node-private/0.1.0';
 export interface JsonSchemaStagedImportSessionEngine {
   importJsonSchema(source: string, options: {id: string; baseUri: string; resources?: Record<string, string>}): unknown;
+  /** Private finite host-coercion profile; unsupported non-string inputs fail closed. */
   importJsonSchemaHostCoercion(source: unknown, options: {id: string; baseUri: string; resources?: Record<string, unknown>}): unknown;
 }
+/** Create a private opt-in staged importer. The default JSON Schema route is unchanged. */
 export declare function createJsonSchemaStagedImportSessionEngine(): JsonSchemaStagedImportSessionEngine;
 
 export declare const AVRO_CARDINALITY_BINDING_PROFILE: 'umf.avro-cardinality-binding/1.0.0';
@@ -970,7 +1016,11 @@ export interface PreparedWorkflow {
   loweredSource: string; effectRevisions: [action: string, revision: string][];
   steps: WorkflowStep[];
 }
-/** `successors` lists outcome routes in declaration order without repeats; a due guard can also send steps to a `suppressed` exit. */
+/**
+ * One declared step. `successors` lists outcome routes, branch cases then `else`, a wait's timeout then its event
+ * successor, or a set's or unawaited effect's `next`, in declaration order without repeats. Guard exits are not listed:
+ * a due guard can additionally send any non-suppressed step to a `suppressed` exit.
+ */
 export interface WorkflowStep { id: string; kind: 'effect' | 'wait' | 'branch' | 'set' | 'exit'; successors: string[]; disposition: string | null }
 export interface ElapsedDuration {
   profile: 'umf.exact-duration/1'; originalText: string; nanoseconds: string;
@@ -984,7 +1034,11 @@ export type WorkflowScalar =
   /** RFC 3339 text; results return the original spelling. */
   | { type: 'instant'; value: string };
 export type WorkflowRecord = Record<string, WorkflowScalar>;
-/** A pin names exact source bytes via `sourceDigest`; a request pin carrying a lowered `definitionDigest` is refused. */
+/**
+ * The exact pinned definition and identity of one enrollment. `sourceDigest` is the digest of the exact source bytes
+ * (`PreparedWorkflow.sourceDigest`). A pin has no `definitionDigest`: that name is the lowered digest in compile results and
+ * evidence, and a request pin carrying it is refused.
+ */
 export interface WorkflowEnrollment { workflow: string; version: string; sourceDigest: string; record: string; id: string }
 export interface AdmitRequest {
   candidates: { record: string; enrollmentId: string }[];
@@ -1008,7 +1062,11 @@ export interface GuardResult { match: { index: number; exit: string } | null }
 export interface StepRequest { step: string; entering: boolean; snapshot: WorkflowRecord }
 export interface BranchResult { next: string }
 export type SetResult = { kind: 'suppressed'; exit: string } | { kind: 'update'; target: string; value: WorkflowScalar; next: string };
-/** `fresh` carries the definition-declared effect facts; with run state, `record` is the merged snapshot and findings point into it. */
+/**
+ * `fresh` carries the effect facts the definition declares; omit it when it declares none. `record` is the record snapshot;
+ * for a workflow with run state it is the merged snapshot (record fields plus every run-state value, as
+ * `snapshotWorkflowRunState` returns it), and run-state findings point into it (`/record/<id>`).
+ */
 export interface EffectRequest { step: string; entering: boolean; record: WorkflowRecord; fresh?: WorkflowRecord; enrollment: WorkflowEnrollment }
 export type EffectIntent =
   | { kind: 'suppressed'; exit: string }
@@ -1018,7 +1076,11 @@ export type EffectIntent =
     /** The record to store: send it back as `original` to `compareWorkflowEffect`. */
     durable: DurableIntent;
   };
-/** Store verbatim; `digest` (SHA-256 of `[format, identity, bodyDigest, action, actionRevision]`) detects corruption, not authentication. */
+/**
+ * The `durable` record `prepareWorkflowEffect` returned; store it verbatim. `digest` is the SHA-256 of
+ * `[format, identity, bodyDigest, action, actionRevision]` as compact JSON. An unknown `format` is a `FORMAT` finding and a
+ * mismatched `digest` an `INTEGRITY` finding; the digest detects corruption, it does not authenticate storage.
+ */
 export interface DurableIntent { format: 'umf.workflow.intent/1'; identity: string; bodyDigest: string; action: string; actionRevision: string; digest: string }
 export interface CompareEffectRequest {
   current: EffectRequest;
@@ -1030,7 +1092,10 @@ export interface EffectComparison { replay: 'differentIdentity' | 'sameBody' | '
 export type EffectObservation =
   | { at: string; kind: 'acceptance' | 'watermark' }
   | { at: string; kind: 'outcome'; id: string; output: WorkflowScalar };
-/** Guards were decided by `prepareWorkflowEffect` and are not re-evaluated; a mismatched enrollment pin is a `PIN` finding. */
+/**
+ * `at` is the durable intent time and `enrollment` the pin the intent was prepared under (a pin of another definition is a
+ * `PIN` finding). No guard is re-evaluated: guards were decided by `prepareWorkflowEffect`.
+ */
 export interface ObserveEffectRequest { step: string; at: string; enrollment: WorkflowEnrollment; observations: EffectObservation[] }
 export interface WorkflowDeadline { utcSeconds: string; fractionalDigits: string }
 export type EffectResolution =
@@ -1042,7 +1107,12 @@ export interface RegisterWaitRequest {
   step: string; entering: boolean; record: WorkflowRecord; enrollment: WorkflowEnrollment;
   ordinal: number; previous: string; registered: string;
 }
-/** Store verbatim; `digest` covers the registration tuple as compact JSON, with mismatches reported as FORMAT or INTEGRITY findings. */
+/**
+ * The durable record of a registered wait; store it verbatim and send it back to `resolveWorkflowWait`. `digest` is the
+ * SHA-256 of `[format, step, [workflow, version, sourceDigest, record, id], ordinal, previous, registered, key]` as compact
+ * JSON, where `key` is null or `[type, canonical]`. An unknown `format` is a `FORMAT` finding and a mismatched `digest` an
+ * `INTEGRITY` finding.
+ */
 export interface WaitRegistration {
   format: 'umf.workflow.wait-registration/1';
   step: string; enrollment: WorkflowEnrollment; ordinal: number; previous: string; registered: string;
@@ -1066,7 +1136,11 @@ export interface EffectOutcomeRoute { next: string | null }
 export interface InterventionTarget { source: string; profile: WorkflowProfile }
 /** `id` is `name@record`; `queued` is true only before entry has started. With a `target` the request is a repin, otherwise a cancel. */
 export interface InterventionRequest { id: string; enrollment: WorkflowEnrollment; queued: boolean; target?: InterventionTarget | null }
-/** Store verbatim; `digest` covers format, id, kind, the original enrollment and target as compact JSON. */
+/**
+ * The durable intervention record; store it verbatim. `digest` is the SHA-256 of
+ * `[format, id, kind, [workflow, version, sourceDigest, record, id], target]` as compact JSON, with `target` null or the same
+ * five-part array.
+ */
 export interface Intervention {
   format: 'umf.workflow.intervention/1'; id: string; kind: 'cancel' | 'repin';
   original: WorkflowEnrollment; target: WorkflowEnrollment | null; digest: string;
@@ -1081,6 +1155,7 @@ export interface SuppressionResult {
   } | null;
 }
 export interface EvidenceOutcome { status: 'passed' | 'failed' | 'inconclusive'; counterexample?: string; reason?: string }
+/** The serialized `umf.workflow.evidence/1` record. */
 export interface WorkflowEvidence {
   profile: 'umf.workflow.evidence/1'; property: string;
   kind: 'static-check' | 'bounded-model-check' | 'differential-test' | 'mutation-control' | 'runtime-run';
