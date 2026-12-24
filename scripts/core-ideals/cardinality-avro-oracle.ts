@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 const commands=[['.venv/bin/python','scripts/core-ideals/cardinality-avro-native.py'],['bun','scripts/core-ideals/cardinality-avro-projection-oracle.ts']];

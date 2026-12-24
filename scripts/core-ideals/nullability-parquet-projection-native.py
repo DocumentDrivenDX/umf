@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
 import datetime, hashlib, io, json, pathlib
 import pyarrow as pa
 import pyarrow.parquet as pq

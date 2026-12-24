@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import assert from 'node:assert/strict';
 import {importTableSpec, exportTableSpec, getTableSpecColumn, classifyTableSpecField, inspectCoreNullability, readDocument, writeDocument, writeJsonValue} from '../../src/index-node-v4';
 const native=await Bun.file('fixtures/validation/nullability-tablespec-profile-native.json').json(),rows=[];

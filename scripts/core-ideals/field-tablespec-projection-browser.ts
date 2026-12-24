@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {recordCase} from './record-tablespec-cases';
 import {projectRecordToTableSpec} from "../../src/index-node-v4";
 import {chromium} from 'playwright';

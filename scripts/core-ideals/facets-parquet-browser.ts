@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 const runs=[],paths=['scripts/core-ideals/facets-parquet-browser.ts'];let browserVersion:string|undefined;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
 import {declareCoreElementKind} from "../../src/index-node-v4";
 import {type Document} from '../../src/model/types';

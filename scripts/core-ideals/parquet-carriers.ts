@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {encodeParquetWire} from '../../src/index-node-v4';
 import type {ParquetWireValue} from '../../src/adapters/parquet/footer';
 import {UmfError} from '../../src/model/types';

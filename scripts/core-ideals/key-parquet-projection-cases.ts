@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {avroKeyProjectionCases} from './key-avro-projection-cases';
 import type {KeyParquetRequest} from '../../src/core-ideals/key-parquet-projection';
 import type {ParquetFacetCarrier} from './parquet-facet-carrier';

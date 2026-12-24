@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
 import {declareCoreElementKind} from "../../src/index-node-v4";import {type Document} from '../../src/model/types';import {type FieldAvroRequest} from '../../src/core-ideals/field-avro-projection';
 export function avroProjectionCases(){return (['null','boolean','int','long','float','double','bytes','string','date','time-millis','time-micros','timestamp-millis','timestamp-micros','local-timestamp-micros','decimal(38,9)'] as const).map(nativeType=>{

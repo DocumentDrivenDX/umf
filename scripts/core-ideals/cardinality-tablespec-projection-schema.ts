@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import base from '../../spec/core/field-tablespec-projection.schema.json';
 const check=process.argv.includes('--check');
 const schema:any=structuredClone(base);

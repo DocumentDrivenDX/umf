@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import assert from 'node:assert/strict';
 import {projectRelationshipToTableSpec} from '../../src/index-node-v4';
 import {getTableSpecTable,exportTableSpec,exportTableSpecBundle} from "../../src/index-node-v4";

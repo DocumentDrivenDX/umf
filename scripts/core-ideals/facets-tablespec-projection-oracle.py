@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
 import json,hashlib,runpy,importlib.metadata
 from pathlib import Path
 import jsonschema,tablespec.type_mappings,tablespec.format_utils

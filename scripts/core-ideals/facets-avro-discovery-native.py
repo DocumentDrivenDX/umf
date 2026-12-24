@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
 import io, json, decimal, warnings, hashlib
 from pathlib import Path
 import avro, avro.io, avro.schema, fastavro, fastavro.validation

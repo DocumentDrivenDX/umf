@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 export function enforceProjectionPolicy(schema:any,success:'projected'|'classified'='projected'){
  const exact={type:'object',properties:{outcome:{const:'exact'}}};
  const mapping=schema.properties.mapping?{mapping:exact}:{mappings:{type:'array',items:exact}};

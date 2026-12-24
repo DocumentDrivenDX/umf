@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {classifyPostgresqlComposite,recoverPostgresqlCompositeCapture} from "../../src/index-node-v4";
 import {classifyPostgresqlRecord,recoverPostgresqlRecordCapture} from "../../src/index-node-v4";
 import {randomUUID,createHash} from 'node:crypto';

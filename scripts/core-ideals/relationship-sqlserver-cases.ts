@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
 import {relationshipCandidate} from '../core-relationship-cases';
 import {declareCoreRelationship} from "../../src/index-node-v4";

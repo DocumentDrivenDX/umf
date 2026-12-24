@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
 import hashlib, importlib.metadata, json, runpy
 from copy import deepcopy
 from pathlib import Path

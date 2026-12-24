@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 const commands=[['bun','scripts/core-ideals/cardinality-sqlserver-profile-oracle.ts'],['bun','scripts/core-ideals/cardinality-sqlserver-projection-oracle.ts']];

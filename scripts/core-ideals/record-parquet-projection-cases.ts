@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
 import {declareCoreElementKind} from "../../src/index-node-v4";import type {Document} from '../../src/model/types';import type {RecordParquetRequest} from '../../src/core-ideals/record-parquet-projection';
 export function parquetRecordCases(){const cases=(['strict','report'] as const).flatMap(mode=>(['clean','mismatch','missing','metadata'] as const).map(variant=>{

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {avroRecords} from './avro-record-inventory';
 import {classifyAvroRecord} from "../../src/index-node-v4";
 import {avroFieldCases} from './avro-field-cases';import {importAvroSchema,getAvroFieldMetadata} from "../../src/index-node-v4";import {classifyAvroField} from "../../src/index-node-v4";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {classifyAvroKeys,recoverAvroKeySource} from '../../src/index-node-v4';
 import assert from 'node:assert/strict';
 import {assertJsonDataEqual,assertNativeRepresentationEqual} from './json-data-assert';

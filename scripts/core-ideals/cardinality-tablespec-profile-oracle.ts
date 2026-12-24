@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 const python=process.env.UMF_TABLESPEC_PYTHON??'/home/user/Projects/tablespec/.venv/bin/python';

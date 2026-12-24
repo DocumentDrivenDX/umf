@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../../src/model/json';
 import {UmfError} from '../../src/model/types';
 import {parquetFacetFile,type ParquetFacetCarrier} from './parquet-facet-carrier';

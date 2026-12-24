@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../../src/model/json';
 import {readJsonValue} from '../../src/model/serialization';
 import {type NativeJson} from '../../src/model/native-json';

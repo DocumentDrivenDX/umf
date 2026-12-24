@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
 import {declareCoreCardinality, copyJson, type Document, type CoreCardinalityDeclaration, type CardinalityTableSpecRequest} from '../../src/index-node-v4';
 export function cardinalityTableSpecProjectionCases(){

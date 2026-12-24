@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 export interface PgFacetNode {tag:string;fields:Record<string,PgFacetValue>}
 export type PgFacetValue=string|PgFacetValue[]|PgFacetNode;
 export function readFacetNodeTree(text:string):PgFacetNode|undefined{

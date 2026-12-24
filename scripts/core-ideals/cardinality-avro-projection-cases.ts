@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
 import {type CoreCardinalityDeclaration} from "../../src/model/cardinality";
 import {declareCoreCardinality} from "../../src/index-node-v4";

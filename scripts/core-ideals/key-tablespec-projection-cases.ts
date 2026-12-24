@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
 import {type CoreKeyDeclaration} from "../../src/model/keys";
 import {declareCoreKey,declareCoreRecordMembers} from "../../src/index-node-v4";

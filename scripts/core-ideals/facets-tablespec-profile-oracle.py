@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
 import os,sys,json,hashlib,runpy,importlib,importlib.metadata
 from decimal import Decimal
 from pathlib import Path

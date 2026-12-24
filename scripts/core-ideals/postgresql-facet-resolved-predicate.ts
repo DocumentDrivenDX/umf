@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson} from '../../src/model/json';
 import type {Json} from '../../src/model/types';
 import {readFacetNodeTree,decodeFacetConstant,type PgFacetNode,type PgFacetValue} from './postgresql-facet-node-tree';

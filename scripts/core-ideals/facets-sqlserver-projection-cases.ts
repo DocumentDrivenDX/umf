@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
 import {declareCoreFacets, declareCoreElementKind, type Document, type CoreFacetPatch, type CoreFacetDeclaration, type CoreKindDeclaration} from '../../src/index-node-v4';
 import type {FacetsSqlServerRequest} from '../../src/core-ideals/facets-sqlserver-projection';

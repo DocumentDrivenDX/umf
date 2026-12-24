@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import {getAvroNode,exportAvroBundle} from '../../src/index-node-v4';
 import {type Document} from '../../src/model/types';import {type NativeJson} from '../../src/model/native-json';
 export function avroRecords(source:Document){
