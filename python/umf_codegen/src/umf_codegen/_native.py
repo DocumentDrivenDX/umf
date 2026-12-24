@@ -395,19 +395,22 @@ _engine: Any = None
 _engine_lock = threading.Lock()
 
 
-def _strided_clock() -> Callable[[], int]:
-    """Millisecond clock that reads the system clock once per stride of native work charges."""
-    calls = 0
-    last = int(time.monotonic() * 1000)
+def _now_ms() -> int:
+    return int(time.monotonic() * 1000)
 
-    def now() -> int:
-        nonlocal calls, last
-        calls += 1
-        if calls % _CLOCK_STRIDE == 0:
-            last = int(time.monotonic() * 1000)
-        return last
 
-    return now
+def preload(timeout_seconds: float = 60) -> None:
+    """Load the in-process engine so later checks start warm."""
+    if type(timeout_seconds) not in (int, float) or not 0 < timeout_seconds <= 60:
+        raise ValueError("timeout_seconds must be greater than zero and at most 60")
+    deadline = time.monotonic() + timeout_seconds
+    _, core_error = _verify_native()
+    try:
+        _installed_engine(_now_ms, int(deadline * 1000))
+    except core_error as error:
+        if getattr(error, "code", None) == "DEADLINE":
+            raise GenerationError("GENERATION_TIMEOUT", "Generation deadline expired") from error
+        raise GenerationError("GENERATION_FAILED", str(error)) from error
 
 
 def _check_engine_resources(engine: Any) -> None:
@@ -431,11 +434,11 @@ def _installed_engine(now: Callable[[], int], deadline_ms: int) -> Any:
             if _engine is None:
                 from umf.rust_codegen import CodegenEngine
 
-                loaded = CodegenEngine.from_installed(now=now, deadline_ms=deadline_ms)
+                loaded = CodegenEngine.from_installed(now=now, deadline_ms=deadline_ms, clock_stride=_CLOCK_STRIDE)
                 _check_engine_resources(loaded)
                 _engine = loaded
             base = _engine
-    return base.with_deadline(now, deadline_ms)
+    return base.with_deadline(now, deadline_ms, _CLOCK_STRIDE)
 
 
 def _execute_in_process(operation: str, request: dict[str, object], deadline: float) -> dict[str, object]:
@@ -450,7 +453,7 @@ def _execute_in_process(operation: str, request: dict[str, object], deadline: fl
     if time.monotonic() >= deadline:
         raise GenerationError("GENERATION_TIMEOUT", "Generation deadline expired")
     try:
-        engine = _installed_engine(_strided_clock(), int(deadline * 1000))
+        engine = _installed_engine(_now_ms, int(deadline * 1000))
         response = engine.call(_IN_PROCESS_OPERATIONS[operation], request)
     except core_error as error:
         code = getattr(error, "code", None)

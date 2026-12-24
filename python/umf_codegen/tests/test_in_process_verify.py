@@ -85,3 +85,47 @@ class CliParity(unittest.TestCase):
         for bundle in [*_bundles(), *mutations]:
             with self.subTest(bundle=sorted(map(str, bundle))[:2]):
                 self.assertEqual(_outcome(bundle), _cli_outcome(bundle))
+
+
+_LARGE = Path(__file__).resolve().parents[3] / "tests/rust-core/fixtures/r3/sol-final-migration-meter-review/scan-inputs.json"
+
+
+def _large_bundles() -> list[dict]:
+    found: list[dict] = []
+
+    def walk(value):
+        if isinstance(value, dict):
+            if str(value.get("version", "")).startswith("umf.table-deployment/") and len(json.dumps(value)) > 200_000:
+                found.append(value)
+                return
+            for item in value.values():
+                walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+
+    walk(json.loads(_LARGE.read_text(encoding="utf-8")))
+    return found
+
+
+class LargeBundles(unittest.TestCase):
+    def test_in_process_is_not_slower_than_the_cli(self):
+        bundles = _large_bundles()
+        self.assertGreaterEqual(len(bundles), 2)
+        _native.preload()
+        for bundle in bundles:
+            started = time.monotonic()
+            local = verify_table_deployment(bundle)
+            in_process = time.monotonic() - started
+            with patch.dict(_native._IN_PROCESS_OPERATIONS, clear=True):
+                started = time.monotonic()
+                via_cli = verify_table_deployment(bundle)
+                subprocess_time = time.monotonic() - started
+            self.assertEqual(local, via_cli)
+            self.assertLess(in_process, subprocess_time * 1.25 + 0.25)
+
+    def test_preload_warms_the_engine(self):
+        _native.preload()
+        started = time.monotonic()
+        verify_table_deployment(_bundle(), timeout_seconds=1)
+        self.assertLess(time.monotonic() - started, 1)
