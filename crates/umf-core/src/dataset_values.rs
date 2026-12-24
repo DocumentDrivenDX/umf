@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Opt-in finite supplied-dataset checks for current core 0.10.0 documents.
-//!
-//! The operation composes the existing public Record and Key evaluators. Its
-//! scope is caller-supplied values only; it does not certify native storage,
-//! global uniqueness, authorization, or physical coverage.
 use crate::{
     context::Context,
     core_key_tuple::{encode_core_key_tuple, encode_core_key_tuple_compact_body},
@@ -203,9 +199,6 @@ pub(crate) fn tree_values(v: &Value) -> usize {
     }
 }
 
-/// Invocation-local mirror of the compact predecessor's ValueWork ledger.
-/// Context host-meter charges remain separate; this ledger governs the
-/// TypeScript-compatible 1,000,000-unit compact work ceiling.
 #[derive(Default, Debug)]
 struct CompactWorkLedger {
     used: usize,
@@ -250,11 +243,6 @@ impl CompactWorkLedger {
         Ok(())
     }
 
-    /// Charge the compact ledger with the same immediate refusal point as the
-    /// TypeScript `ValueWork` owner. The selected validation route keeps its
-    /// historical phase accounting; verification uses `checked = true` so
-    /// receipt admission, recomputation and final comparison share one
-    /// fail-fast ledger.
     fn charge_mode(
         &mut self,
         category: impl Into<String>,
@@ -350,9 +338,6 @@ impl CompactWorkLedger {
         Ok(())
     }
 
-    /// Reserve the predecessor's complete canonical-string traversal before
-    /// performing equality. TypeScript materializes each canonical string in
-    /// full, so a later mismatch does not reduce this work charge.
     fn reserve_verify_canonical(&mut self, value: &Value) -> Result<(), EngineError> {
         fn visit(value: &Value, ledger: &mut CompactWorkLedger) -> Result<(), EngineError> {
             ledger.charge_checked("verify-canonical-visit", 1)?;
@@ -405,8 +390,6 @@ impl CompactWorkLedger {
         Ok(())
     }
 
-    /// Match `preflightBytes`: count one traversal visit per node while
-    /// measuring compact JSON UTF-8 bytes, including lone-surrogate escapes.
     fn preflight_bytes(&mut self, value: &Value) -> usize {
         fn string_bytes(text: &Utf16) -> usize {
             let units = text.units();
@@ -1214,12 +1197,6 @@ mod compact_work_ledger_tests {
         let current = get(&frozen, "current").unwrap().clone();
         let mut expected_input = get(&frozen, "expectedInput").unwrap().clone();
 
-        // One additional valid record lets standalone validation complete at
-        // 787,808 ValueWork units, while verification's receipt,
-        // copy and comparison overhead crosses the shared 1,000,000 limit.
-        // The deliberately stale result flag supplies a second simultaneous
-        // fault: without a cumulative verify ledger the final refusal would be
-        // CORE_DATASET_COMPACT_RECEIPT instead of the predecessor's LIMIT.
         let instance_id = Utf16::from("compact-near-new");
         let mut input_records = arr(Some(get(&expected_input, "records").unwrap()))
             .unwrap()
@@ -1400,7 +1377,6 @@ mod compact_work_ledger_tests {
                 .unwrap_or(0)
                 > 0
         );
-        // This partial ledger intentionally has no threshold/admission effect.
         assert!(ledger.used < 1_000_000);
     }
 
@@ -1749,9 +1725,6 @@ fn compact_child_path(path: &Utf16, segment: &Utf16) -> Utf16 {
     Utf16::new(units)
 }
 
-/// Inspect caller-owned JSON depth without recursing before ledger walks. The
-/// frame stack grows with nesting depth, not collection width; max_depth is
-/// supplied by the same Context used by the subsequent compact copy.
 fn preflight_compact_depth(
     value: &Value,
     max_depth: usize,
@@ -1843,8 +1816,6 @@ fn preflight_compact_depth(
         };
         values = values.saturating_add(1);
         if values.is_multiple_of(1024) {
-            // The control poll is deliberately pathless so a valid tree with
-            // a very large member name does not copy that name merely to poll.
             context.check_cancelled(Utf16::default())?;
             context.check_deadline(Utf16::default())?;
         }
@@ -1951,9 +1922,6 @@ fn preflight(
     let sv = tree_values(source);
     let iv = tree_values(input);
     if compact {
-        // Compact receipts retain the complete source/input once, then retain
-        // only selected Record/Key bodies. Bound work from those exact source
-        // subtrees rather than multiplying the whole source by every row.
         let modules = arr(get(source, "modules")).unwrap_or(&[]);
         let mut work = sv.saturating_add(iv).saturating_mul(16);
         let mut retained = sv.saturating_add(iv).saturating_mul(2);
@@ -2154,7 +2122,6 @@ fn compact_schemas(
     Ok((input, receipt))
 }
 
-/// Reusable compiled admission/result schemas for repeated dataset calls.
 pub struct CoreDatasetValueValidator {
     input_schema: CompiledSchema,
     receipt_schema: CompiledSchema,
@@ -2189,10 +2156,6 @@ impl CoreDatasetValueValidator {
         )
     }
 
-    /// Continue validation after an opaque host adapter has completed the
-    /// predecessor-ordered JSON copy of source and input. This skips the
-    /// duplicate Rust-value copy while keeping schema, semantic and receipt
-    /// work on the caller's same Context.
     pub(crate) fn validate_admitted(
         &self,
         source: &Value,
@@ -2219,8 +2182,6 @@ impl CoreDatasetValueValidator {
         )
     }
 
-    /// Verify a complete dataset receipt against independently retained source
-    /// and request data, then return the freshly recomputed receipt.
     pub fn verify(
         &self,
         receipt_input: &Value,
@@ -2242,10 +2203,6 @@ impl CoreDatasetValueValidator {
         )
     }
 
-    /// Finish verification from an already copied receipt while admitting the
-    /// independent current source and expected input only at the predecessor
-    /// checkpoints. The callbacks preserve the observable order for host
-    /// objects; all phases share the caller's Context.
     pub(crate) fn verify_admitted_with<Admit>(
         &self,
         receipt: Value,
@@ -2307,11 +2264,6 @@ impl CoreDatasetValueValidator {
 }
 
 /// Validate one finite dataset under the supplied-dataset-only contract.
-///
-/// This first Rust operation profile implements the current directed,
-/// monomorphic, independent-lifecycle relationship subset. Unsupported source
-/// relationship meaning is retained as a residual and makes the result
-/// incomplete. Inputs and source are copied before any receipt is produced.
 pub fn validate_core_dataset_values(
     source_input: &Value,
     input_input: &Value,
@@ -2324,8 +2276,7 @@ pub fn validate_core_dataset_values(
     validator.validate(source_input, input_input, e, r, c, x)
 }
 
-/// Verify a complete full-source dataset receipt by validating and comparing
-/// the complete recomputed result under the same caller-owned context.
+/// Verify a complete full-source dataset receipt by validating and comparing the recomputed result.
 pub fn verify_core_dataset_values(
     receipt: &Value,
     current: &Value,
@@ -2339,7 +2290,6 @@ pub fn verify_core_dataset_values(
     validator.verify(receipt, current, expected_input, e, r, c, x)
 }
 
-/// Reusable compact admission/result schemas for repeated opt-in calls.
 pub struct CoreDatasetValueCompactValidator {
     input_schema: CompiledSchema,
     receipt_schema: CompiledSchema,
@@ -2474,9 +2424,6 @@ impl CoreDatasetValueCompactValidator {
         let copied_expected_input = copy_json(expected_input, x)?;
         let receipt_source = get(&receipt, "source").expect("compact schema requires source");
         let receipt_input = get(&receipt, "input").expect("compact schema requires input");
-        // TypeScript copies both host arguments before testing either against
-        // the retained receipt. Keep this order so an over-limit expectedInput
-        // can refuse before a stale-current result.
         compact_work.reserve_verify_canonical(receipt_source)?;
         compact_work.reserve_verify_canonical(&copied_current)?;
         compact_work.enforce()?;
@@ -2497,8 +2444,6 @@ impl CoreDatasetValueCompactValidator {
                 "",
             ));
         }
-        // TypeScript createValueContext copies both already-admitted arguments
-        // again before counting, schema reservation, and recomputation.
         compact_work.copy_tree_checked(&copied_current)?;
         compact_work.copy_tree_checked(&copied_expected_input)?;
         let expected = validate_with_schemas_and_ledger(
@@ -2515,8 +2460,6 @@ impl CoreDatasetValueCompactValidator {
             true,
             true,
         )?;
-        // Verification's single ValueWork ledger also covers the complete
-        // current-source recomputation before receipt-result comparison.
         compact_work.enforce()?;
         compact_work.reserve_verify_canonical_receipt_result(&receipt)?;
         compact_work.reserve_verify_canonical_receipt_result(&expected)?;
@@ -2531,9 +2474,6 @@ impl CoreDatasetValueCompactValidator {
         Ok(expected)
     }
 
-    /// First staged prefix for the host verify adapter. This deliberately
-    /// touches only the receipt so a malformed receipt refuses before host
-    /// getters for `current` or `expectedInput` are visited.
     pub fn prepare_verification_receipt(
         &self,
         receipt_input: &Value,
@@ -2581,7 +2521,6 @@ pub fn verify_core_dataset_values_compact(
     )
 }
 
-/// Prepare receipt-only verification admission before a host reads later args.
 pub fn prepare_core_dataset_values_compact_verification(
     receipt: &Value,
     e: &Engine,
@@ -2650,8 +2589,6 @@ fn json_data_equal(a: &Value, b: &Value, x: &mut Context<'_>) -> Result<bool, En
     }
 }
 
-/// Compare the recomputed result surface while leaving the retained source and
-/// input checks to the earlier canonical comparisons, matching TS's destructure.
 fn json_data_equal_receipt_result(
     actual: &Value,
     expected: &Value,
@@ -2726,8 +2663,6 @@ mod verification_comparison_tests {
             )
             .unwrap()
         );
-        // root visit (1), both three-key sorts (12), key equality (6), and
-        // three recursive null comparisons (3).
         assert_eq!(three_key_charge, 22);
 
         const COUNT: usize = 64;
@@ -2874,13 +2809,9 @@ fn validate_with_schemas_and_ledger(
     verify_recompute: bool,
 ) -> Result<Value, EngineError> {
     if compact {
-        // Caller-owned Values can be assembled directly, without passing the
-        // serialization/copy admission path. Bound depth before recursive
-        // ValueWork/schema helpers inspect those trees.
         let limits = x.limits();
         preflight_compact_depth(source_input, limits.max_depth, limits.max_values, x)?;
         preflight_compact_depth(input_input, limits.max_depth, limits.max_values, x)?;
-        // ValueWork.copy charges before constructing each copied subtree.
         if !inputs_already_copied {
             compact_work.copy_tree_checked(source_input)?;
             compact_work.copy_tree_checked(input_input)?;
@@ -2902,9 +2833,6 @@ fn validate_with_schemas_and_ledger(
     };
     let mut compact_core_schema: Option<Value> = None;
     if compact {
-        // Mirror createValueContext's source/input admission order. This is an
-        // invocation-local ValueWork ledger; Context remains the host resource
-        // meter and is deliberately not charged a second time here.
         let source_count = if verify_recompute {
             compact_work.count_checked(&source)?
         } else {
@@ -3530,9 +3458,6 @@ fn validate_with_schemas_and_ledger(
             verify_recompute,
         )?;
     }
-    // TypeScript emits declaration residuals after supplied-record/key
-    // diagnostics, while their support flags are computed before occurrence
-    // traversal. Keep classification and output ordering separate.
     for identity in &declaration_order {
         if !unsupported_declarations.contains(identity) {
             continue;
@@ -3556,8 +3481,6 @@ fn validate_with_schemas_and_ledger(
             ("severity", s("warning")),
         ]));
     }
-    // Relationship occurrences resolve exact declared target Keys. Parallel
-    // occurrences remain in the output while multiplicity counts distinct peers.
     let mut relationship_receipts = Vec::new();
     let mut seen = BTreeSet::new();
     let mut outgoing: BTreeMap<(Utf16, Utf16, Utf16), BTreeSet<Utf16>> = BTreeMap::new();
@@ -3733,11 +3656,6 @@ fn validate_with_schemas_and_ledger(
                 if error.is_control_failure() || error.code == "LIMIT" {
                     return Err(error);
                 }
-                // The target Key uses the same encoder and obligation state as
-                // record-owned Keys in the TypeScript composition. A failed
-                // target tuple therefore affects dataset.keys as well as the
-                // relationship obligation; unknown equality must also suppress
-                // inferred multiplicity failures for this Key.
                 let unresolved = error.code == "KEY_TUPLE_UNKNOWN";
                 if unresolved {
                     key_unresolved = true;
@@ -3971,13 +3889,10 @@ fn validate_with_schemas_and_ledger(
         ("residuals", Value::Array(residuals)),
     ]);
     if compact {
-        // ValueWork.copy charges each node before allocating the copied tree.
         compact_work.copy_tree_checked(&result)?;
     }
     let result = copy_receipt(&result, x)?;
     if compact {
-        // `retainBudget` charges each retained collection member before the
-        // final result copy; `bytes(result)` then walks the complete envelope.
         for key in [
             "records",
             "keys",
@@ -4004,8 +3919,6 @@ fn validate_with_schemas_and_ledger(
             get(&result, "datasetValidation").unwrap_or(&Value::Null),
             "diagnostics",
         ) {
-            // `add()` calls retainBudget on every diagnostic before the
-            // enclosing result is copied and byte-counted.
             for item in items {
                 if verify_recompute {
                     compact_work.aggregate_byte_traversal_checked(item)?;

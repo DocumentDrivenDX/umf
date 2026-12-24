@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Source-preserving values for Python's JSON Schema consumer profile.
-//!
-//! These values deliberately keep Python code points (including isolated
-//! surrogate code points), arbitrary-precision integers, and IEEE-754 float
-//! bits separate from UMF's interoperable `Value` representation.
 
 use crate::{
     context::Context,
@@ -49,7 +45,6 @@ impl PyText {
         self.0.is_empty()
     }
 
-    /// Return the code-unit count used by the operation text budget.
     pub fn utf16_unit_len(&self) -> usize {
         self.0
             .iter()
@@ -57,9 +52,6 @@ impl PyText {
             .sum()
     }
 
-    /// Project Python code points to core UTF-16 units. The projection does
-    /// not preserve the distinction between an astral scalar and an explicit
-    /// surrogate pair; callers must retain this `PyText` as the source value.
     pub fn to_utf16(&self, ctx: &mut Context<'_>) -> Result<Utf16, EngineError> {
         ctx.with_constructor_site("ctor.utf16", |ctx| {
         ctx.charge_work(self.utf16_unit_len(), Utf16::default())?;
@@ -84,7 +76,6 @@ pub enum PythonConsumerValue {
     Null,
     Bool(bool),
     Integer(BigInt),
-    /// Exact IEEE-754 payload, including signed zero, infinities, and NaNs.
     Float(u64),
     String(PyText),
     Array(Vec<PythonConsumerValue>),
@@ -92,18 +83,10 @@ pub enum PythonConsumerValue {
 }
 
 impl PythonConsumerValue {
-    /// Project a Python schema value into the admitted UMF schema carrier.
-    /// Arbitrary precision schema numbers outside the interoperable profile
-    /// are refused. Use `project_schema_source` when source text identity must
-    /// remain available to the Python-profile compiler.
     pub fn project_schema_to_core(&self, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
         self.project_schema_source(ctx).map(|(value, _)| value)
     }
 
-    /// Project a schema into the ordinary core numeric/structural profile,
-    /// retaining source code-point origins for schema evaluation. This lets
-    /// Python regex and key behavior distinguish explicit surrogate code
-    /// points from astral scalars while the core snapshot remains validated.
     pub fn project_schema_source(
         &self,
         ctx: &mut Context<'_>,
@@ -162,11 +145,6 @@ impl PythonConsumerValue {
                         let item_path = projection_path(path, &Utf16::from(index.to_string()));
                         let mut converted =
                             visit(item, &item_path, depth + 1, values, origins, ctx)?;
-                        // The Python metaschema sees Python code-point string
-                        // identity for `required`'s uniqueItems assertion.
-                        // Give a colliding UTF-16 projection a private unique
-                        // validation spelling; evaluation reads the retained
-                        // source text at the same item pointer.
                         if required_array {
                             if let PythonConsumerValue::String(source) = item {
                                 let Value::String(projected) = &mut converted else {
@@ -213,9 +191,6 @@ impl PythonConsumerValue {
         Ok((value, origins))
     }
 
-    /// Admit an owned Python value through the ordinary UMF profile while
-    /// keeping the exact source tree available for callbacks and diagnostics.
-    /// Distinct source keys that collapse to the same UTF-16 key are refused.
     pub fn admit_core_snapshot(&self, ctx: &mut Context<'_>) -> Result<(Value, Self), EngineError> {
         self.admit(ctx)?;
         fn project(
@@ -302,9 +277,6 @@ impl PythonConsumerValue {
         Ok(self.clone())
     }
 
-    /// Resolve a JSON Pointer against the Python source tree. Object-key
-    /// comparison uses the checked core UTF-16 projection, while the returned
-    /// value preserves Python's original code points and numeric kind.
     pub fn pointer_get<'a>(
         &'a self,
         pointer: &Utf16,
@@ -481,9 +453,6 @@ pub struct PythonStructuralError {
     pub physical_instance_path: PyText,
     pub instance_override: Option<PythonConsumerValue>,
     pub schema_path: PyText,
-    /// Typed schema pointer segments from the evaluated rule location.
-    /// Object keys remain strings even when they contain only decimal digits;
-    /// array positions remain integers. This is host-local metadata.
     pub schema_path_segments: Vec<PythonSchemaPathSegment>,
     pub keyword: Option<PyText>,
     pub validator_value: PythonConsumerValue,
@@ -506,14 +475,9 @@ pub enum PythonSchemaEvaluationMode {
 #[derive(Clone, Debug)]
 pub struct PythonSchemaEvaluation {
     pub errors: Vec<PythonStructuralError>,
-    /// Only Python consumer arithmetic failures are deferred by the iterator
-    /// compatibility API. Operational failures remain the outer `Err`.
     pub terminal_error: Option<EngineError>,
 }
 
-/// Compiled consumer profile backed by source-preserving Python values.
-/// Construction is private so an unfinished evaluator cannot be mistaken for
-/// a successful schema compilation.
 #[derive(Debug)]
 pub struct PythonCompiledSchema {
     pub(crate) compiled: Box<crate::schema::CompiledSchema>,
@@ -545,9 +509,6 @@ impl PythonCompiledSchema {
             .errors
             .into_iter()
             .map(|error| {
-                // These are private typed-result copies, not a serialized text
-                // boundary. Meter paths and source text before decoding them
-                // into Python codepoint buffers.
                 let metadata = error.python_error.as_ref();
                 let physical_path = error
                     .python_physical_instance_path
@@ -616,8 +577,6 @@ impl PythonCompiledSchema {
     }
 }
 
-/// Recover typed path tokens from the internal schema pointer. Python object
-/// keys are source-marked (`~p`); an unmarked numeric token is an array index.
 pub(crate) fn python_schema_path_segments_from_internal(
     path: &Utf16,
     ctx: &mut Context<'_>,
@@ -672,9 +631,6 @@ pub(crate) fn python_schema_path_segments_from_internal(
                     valid = false;
                     break;
                 }
-                // The fixed-width marker encodes source code points directly;
-                // pointer escaping applies only to the display pointer, not a
-                // typed Python object-key segment.
                 points.push(point);
             }
             if valid {
@@ -734,8 +690,6 @@ pub(crate) fn py_text_from_utf16(text: &Utf16) -> PyText {
     PyText(Codepoints::new(InstanceText::Utf16(text)).collect())
 }
 
-/// Decode the source-preserving path representation emitted by Python-profile
-/// schema evaluation into a JSON Pointer string retaining Python codepoints.
 pub fn python_path_from_internal(path: &Utf16) -> PyText {
     fn hex(unit: u16) -> Option<u32> {
         match unit {
@@ -746,9 +700,6 @@ pub fn python_path_from_internal(path: &Utf16) -> PyText {
     }
     let units = path.units();
     let mut output = Vec::new();
-    // A schema location may start with an absolute resource URI. Only the
-    // fragment (or a root instance pointer) uses our internal pointer marker
-    // encoding; resource identifiers are source data and must remain literal.
     let pointer_start =
         if units.first() == Some(&(b'#' as u16)) || units.first() == Some(&(b'/' as u16)) {
             0
@@ -850,9 +801,6 @@ impl PythonConsumerValue {
         f64::from_bits(bits)
     }
 
-    /// Meter an already-owned source tree and enforce the shared structural
-    /// limits. Typed bindings should use the same Context while decoding so a
-    /// denied allocation can be rejected before constructing the value.
     pub fn admit(&self, ctx: &mut Context<'_>) -> Result<(), EngineError> {
         fn walk(
             value: &PythonConsumerValue,
@@ -1028,9 +976,6 @@ pub enum InstanceNumber<'a> {
 }
 
 impl InstanceNumber<'_> {
-    /// Compare this number to an interoperable binary64 value without
-    /// rounding Python integers through `f64`. `None` is the unordered result
-    /// for NaN, as required by Python numeric equality and ordering.
     pub fn partial_cmp_f64(
         self,
         other: f64,
@@ -1111,9 +1056,6 @@ fn compare_bigint_f64(
     } else {
         integer_bytes
     };
-    // Charge storage for the arbitrary-precision operand and at most 1074
-    // shifted bits plus the bounded binary64 significand before constructing
-    // either BigInt intermediate.
     ctx.charge_work_u64(
         integer_bytes
             .saturating_add(shifted_integer_bytes)
@@ -1140,9 +1082,6 @@ fn compare_bigint_f64(
     })
 }
 
-/// Read-only generic view consumed by the shared schema evaluator. Implementors
-/// expose storage directly; the evaluator owns profile-specific text/number
-/// comparison and never requires a conversion to `Value`.
 pub trait InstanceView: Sized {
     fn kind(&self) -> InstanceKind;
     fn bool_value(&self) -> Option<bool>;
@@ -1294,8 +1233,6 @@ fn text_storage_len(text: InstanceText<'_>) -> usize {
     }
 }
 
-/// JSON equality between a schema const/enum member and an instance in either
-/// the interoperable UMF representation or source-preserving Python form.
 pub fn value_equals_instance<T: InstanceView>(
     expected: &Value,
     actual: &T,

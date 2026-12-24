@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Opt-in Avro schema document preservation operations.
-//!
-//! This module preserves Avro 1.12 schema JSON as an exact tagged native tree.
-//! It does not validate Avro semantics or implement datum, IDL, protocol, or
-//! object-container operations.
 
 use crate::{
     avro_defaults::check_field_defaults,
@@ -23,10 +19,6 @@ pub const AVRO_CANDIDATE_PROFILE: &str = "umf-r5-avro-candidate/0.1.0";
 const CORE_VERSION: &str = "0.10.0";
 const EXTENSION_VERSION: &str = "0.1.0";
 const AVRO_VERSION: &str = "1.12.0";
-/// Host capability token for the Avro extension instance validator. The
-/// extension package declares `capabilities.validation: "semantic"`, so
-/// admission must invoke its registered validator instead of reporting the
-/// generic unchecked-semantics placeholder.
 const AVRO_EXTENSION_TOKEN: u64 = 0x4156_524F_5F31_2803;
 
 #[derive(Clone, Debug)]
@@ -39,16 +31,12 @@ pub struct AvroDependencySource<'a> {
 pub struct AvroBundle {
     pub schema_json: Utf16,
     pub dependencies: Vec<(Utf16, Utf16)>,
-    /// A detached copy retaining unrelated UMF content and extensions.
     pub source: Value,
 }
 
-/// Separate generic UMF admission from the bounded native Avro structure
-/// report. Native inspection is absent when generic admission fails.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AvroDocumentInspection {
     pub admission: Validation,
-    /// Native diagnostic paths are relative to the Avro root/dependency tree.
     pub native_inspection: Option<Validation>,
     pub payload_path: Option<Utf16>,
 }
@@ -59,19 +47,12 @@ struct Payload {
     unknown_envelope: bool,
 }
 
-/// Internal result of generic UMF admission for an Avro document. The
-/// validation report is retained verbatim so callers can preserve diagnostic
-/// order and source paths; a payload path is present only when admission
-/// succeeds and the registered Avro payload can be located.
 #[derive(Clone, Debug)]
 pub(crate) struct AvroDocumentAdmission {
     pub(crate) validation: Validation,
     pub(crate) payload_path: Option<Utf16>,
 }
 
-/// Run the registered generic UMF validator without collapsing its report to
-/// the first error. This is an internal prerequisite for a future document
-/// inspector; it does not interpret Avro schema semantics.
 pub(crate) fn admit_document(
     document: &Value,
     ctx: &mut Context<'_>,
@@ -88,9 +69,6 @@ pub(crate) fn admit_document(
     })
 }
 
-/// Inspect an Avro-bearing UMF document in two explicit phases. Generic UMF
-/// admission always runs first; Avro structure inspection runs only for an
-/// admitted document. The source value is never modified.
 pub fn inspect_avro_document(
     document: &Value,
     ctx: &mut Context<'_>,
@@ -124,9 +102,6 @@ pub fn inspect_avro_document(
     })
 }
 
-/// Import schema JSON and ordered, caller-supplied named-schema dependencies.
-/// Import performs JSON/tree preservation and field metadata derivation only;
-/// it does not resolve external files or certify Avro validity.
 pub fn import_schema(
     id: &Utf16,
     schema_json: &[u16],
@@ -207,8 +182,6 @@ pub fn import_schema(
     Ok(document)
 }
 
-/// Export the primary schema as compact JSON plus a newline. Dependencies and
-/// unknown tagged-representation fields block this lossy root-only operation.
 pub fn export_schema(document: &Value, ctx: &mut Context<'_>) -> Result<Utf16, EngineError> {
     let payload = payload_from_document(document, ctx)?;
     if !payload.dependencies.is_empty() {
@@ -222,8 +195,6 @@ pub fn export_schema(document: &Value, ctx: &mut Context<'_>) -> Result<Utf16, E
     render_line(&payload.root, ctx)
 }
 
-/// Export root and ordered dependency artifacts alongside a detached source
-/// document. Unrelated UMF extensions remain available in `source`.
 pub fn export_bundle(document: &Value, ctx: &mut Context<'_>) -> Result<AvroBundle, EngineError> {
     let payload = payload_from_document(document, ctx)?;
     check_field_metadata(document, &payload, ctx)?;
@@ -241,8 +212,6 @@ pub fn export_bundle(document: &Value, ctx: &mut Context<'_>) -> Result<AvroBund
     })
 }
 
-/// Return an isolated native tree selected by an RFC 6901 pointer. Dependency
-/// IDs are artifact IDs and never trigger implicit file or URL resolution.
 pub fn get_node(
     document: &Value,
     pointer: &Utf16,
@@ -262,11 +231,6 @@ pub fn get_node(
     tree.subtree_clone(pointer, ctx)
 }
 
-/// Propose an explicit, lossless node edit to an admitted Avro document.
-///
-/// Successful UMF/payload admission is reported separately from bounded native
-/// schema inspection. Inspector findings, including errors, do not turn an
-/// admitted candidate into an operation failure.
 pub fn propose_avro_node_edit(
     input: &Value,
     path: &Utf16,
@@ -279,9 +243,6 @@ pub fn propose_avro_node_edit(
     check_field_metadata(&source, &payload, ctx)?;
     ensure_candidate_editable(&payload, ctx)?;
 
-    // The TypeScript operation validates pointer syntax before parsing the
-    // replacement JSON. replace_node repeats pointer parsing while resolving
-    // and copying the selected native tree; both passes are charged.
     crate::native_json::native_pointer(path, ctx)?;
     let replacement = NativeJsonTree::parse_json(replacement_json, ctx)?;
     let mut candidate_payload = payload;
@@ -1037,9 +998,6 @@ impl Capabilities for NoAvroExtensionCallbacks {
         _payload: &Value,
         _context: &SemanticContext,
     ) -> Result<Vec<Diagnostic>, Utf16> {
-        // The metered context-aware path owns the Avro semantic checks; a
-        // context-free call cannot interpret field defaults honestly, so it is
-        // refused instead of silently dropping present semantics.
         if token == AVRO_EXTENSION_TOKEN {
             Err(Utf16::from("Avro semantic validation requires the context-aware validator"))
         } else {
@@ -1064,11 +1022,8 @@ impl Capabilities for NoAvroExtensionCallbacks {
     }
 }
 
-/// Report every field default the bounded avsc 5.7.9 profile cannot compile as
-/// `AVRO_VALIDATOR_LIMIT` data (CONTRACT-007 reserves that code for validator
-/// failures). Non-conforming defaults keep SDK reports incomplete so
-/// conservative edits refuse them; nothing here mutates or certifies source
-/// content, and uninterpretable defaults stay retained exactly.
+/// CONTRACT-007 reserves AVRO_VALIDATOR_LIMIT for validator failures; unsupported defaults stay retained.
+
 pub fn default_conformance_diagnostics(
     payload: &Value,
     base: &[u16],
@@ -1122,8 +1077,6 @@ pub fn default_conformance_diagnostics(
     Ok(diagnostics)
 }
 
-/// Validate the complete current-core document envelope and its registered
-/// Avro payload shape. Avro semantic interpretation is intentionally deferred.
 fn validate_document(document: &Value, ctx: &mut Context<'_>) -> Result<(), EngineError> {
     let result = validate_document_report(document, ctx)?;
     if result.valid {
@@ -1159,8 +1112,6 @@ fn validation_resources(
             return Ok(Arc::clone(resources));
         }
     }
-    // Callbacks may reenter. Never hold a cache-initialization lock while
-    // admitting resources, and never cache an interrupted construction.
     let resources = Arc::new(build_validation_resources(ctx)?);
     if ordinary {
         return Ok(crate::resource_cache::publish_completed(&RESOURCES, resources));
@@ -1298,8 +1249,6 @@ fn render_line(tree: &NativeJsonTree, ctx: &mut Context<'_>) -> Result<Utf16, En
     if final_length > ctx.limits().max_text_units {
         return Err(err("LIMIT", "Serialized text limit exceeded"));
     }
-    // The compact rendering has already charged its own length. Charge the
-    // appended newline before extending the final output allocation.
     ctx.charge_work(1, Utf16::default())?;
     let mut rendered = compact.into_units();
     rendered.push(b'\n' as u16);
@@ -1529,9 +1478,6 @@ mod resource_tests {
             report.payload_path.as_ref().unwrap().to_utf8().unwrap(),
             "/modules/0/elements/0/extensions/umf.avro"
         );
-        // The umf.avro extension declares semantic validation and its token is
-        // registered, so admission reports only the genuinely unknown
-        // vocabulary; the generic unchecked placeholder must not reappear.
         assert_eq!(
             report
                 .validation
