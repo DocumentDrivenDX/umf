@@ -105,6 +105,7 @@
           }
         },
         "observed": {
+          "rows": [],
           "steps": {
             "a": {
               "rows": []
@@ -115,6 +116,406 @@
       "expect": {
         "codes": [
           "FIXTURE_CASE"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "expect-unknown-member",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "rows": [],
+            "unorderd": true
+          }
+        },
+        "observed": {
+          "rows": []
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_CASE"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "operation-expect-unknown-member",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "operation",
+          "id": "c",
+          "expect": {
+            "result": 1,
+            "unorderd": true
+          }
+        },
+        "observed": "{\"profile\":\"umf.core-wire/1\",\"status\":\"ok\",\"wire\":\"{\\\"kind\\\":\\\"number\\\",\\\"bits\\\":\\\"3ff0000000000000\\\"}\"}"
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_CASE"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "statement-unknown-member",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "statements": [
+            {
+              "sql": "SELECT 1",
+              "rolee": "nobody"
+            }
+          ],
+          "expect": {
+            "rows": []
+          }
+        },
+        "observed": {
+          "rows": []
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_CASE"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "statement-needs-one-kind",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "statements": [
+            {
+              "role": "x"
+            }
+          ],
+          "expect": {
+            "rows": []
+          }
+        },
+        "observed": {
+          "rows": []
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_CASE"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "statement-two-kinds",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "statements": [
+            {
+              "sql": "SELECT 1",
+              "action": {}
+            }
+          ],
+          "expect": {
+            "rows": []
+          }
+        },
+        "observed": {
+          "rows": []
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_CASE"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "concurrent-nested",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "statements": [
+            {
+              "concurrent": [
+                {
+                  "concurrent": [
+                    {
+                      "sql": "SELECT 1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "rows": []
+          }
+        },
+        "observed": {
+          "rows": []
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_CASE"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "case-unknown-member",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "target": [
+            "postgresql"
+          ],
+          "expect": {
+            "rows": []
+          }
+        },
+        "observed": {
+          "rows": []
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_CASE"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "failure-true",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "failure": true
+          }
+        },
+        "observed": {
+          "failure": {
+            "sqlstate": "23505"
+          }
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_CASE"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "failure-unknown-member",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "failure": {
+              "sqlstat": "23505"
+            }
+          }
+        },
+        "observed": {
+          "failure": {
+            "sqlstate": "23505"
+          }
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_CASE"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "targets-string",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "targets": "postgresql-17",
+          "expect": {
+            "rows": []
+          }
+        },
+        "observed": {
+          "rows": []
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_CASE"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "observed-garbage",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "rows": []
+          }
+        },
+        "observed": "garbage"
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_OBSERVED"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "observed-neither",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "rows": []
+          }
+        },
+        "observed": {
+          "steps": {}
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_OBSERVED"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "observed-both",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "rows": []
+          }
+        },
+        "observed": {
+          "rows": [],
+          "failure": {}
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_OBSERVED"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "observed-unknown-member",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "rows": []
+          }
+        },
+        "observed": {
+          "rows": [],
+          "extra": 1
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_OBSERVED"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "observed-step-malformed",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "rows": []
+          }
+        },
+        "observed": {
+          "rows": [],
+          "steps": {
+            "a": {
+              "x": 1
+            }
+          }
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_OBSERVED"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "observed-log-malformed",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "database",
+          "id": "c",
+          "expect": {
+            "rows": []
+          }
+        },
+        "observed": {
+          "rows": [],
+          "log": [
+            1
+          ]
+        }
+      },
+      "expect": {
+        "codes": [
+          "FIXTURE_OBSERVED"
         ]
       }
     }

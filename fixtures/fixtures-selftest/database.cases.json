@@ -142,19 +142,57 @@
     },
     {
       "kind": "database",
-      "id": "concurrent-steps",
+      "id": "target-postgresql",
+      "targets": [
+        "postgresql"
+      ],
+      "statements": [
+        {
+          "sql": "SELECT 1 AS n"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "kind": "database",
+      "id": "target-other-is-skipped",
+      "targets": [
+        "other"
+      ],
+      "statements": [
+        {
+          "sql": "SELECT this is not sql"
+        }
+      ],
+      "expect": {
+        "rows": []
+      }
+    },
+    {
+      "kind": "database",
+      "id": "concurrent-steps-really-overlap",
       "statements": [
         {
           "concurrent": [
             {
               "session": "a",
-              "sql": "SELECT pg_advisory_xact_lock(7), 'a' AS who",
-              "observe": "a"
+              "sql": "SELECT pg_advisory_xact_lock(7), pg_sleep(1.5)",
+              "commit": true,
+              "observe": "holder"
             },
             {
               "session": "b",
-              "sql": "SELECT pg_advisory_xact_lock(8), 'b' AS who",
-              "observe": "b"
+              "sql": "SELECT pg_sleep(0.5), pg_advisory_xact_lock(7)",
+              "settings": {
+                "lock_timeout": "400ms"
+              },
+              "observe": "waiter"
             }
           ]
         },
@@ -170,23 +208,120 @@
           }
         ],
         "steps": {
-          "a": {
+          "holder": {
             "rows": [
               {
                 "pg_advisory_xact_lock": "",
-                "who": "a"
+                "pg_sleep": ""
               }
             ]
           },
-          "b": {
+          "waiter": {
+            "failure": {
+              "sqlstate": "55P03"
+            }
+          }
+        }
+      }
+    },
+    {
+      "kind": "database",
+      "id": "settings-do-not-leak",
+      "statements": [
+        {
+          "sql": "SELECT current_setting('umf.who') AS who",
+          "settings": {
+            "umf.who": "admin"
+          },
+          "observe": "first"
+        },
+        {
+          "sql": "SELECT coalesce(nullif(current_setting('umf.who', true), ''), '<unset>') AS who"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "who": "<unset>"
+          }
+        ],
+        "steps": {
+          "first": {
             "rows": [
               {
-                "pg_advisory_xact_lock": "",
-                "who": "b"
+                "who": "admin"
               }
             ]
           }
         }
+      }
+    },
+    {
+      "kind": "database",
+      "id": "observed-failure-keeps-session",
+      "statements": [
+        {
+          "sql": "CREATE TEMP TABLE t (id integer CONSTRAINT t_pkey PRIMARY KEY) ON COMMIT DROP"
+        },
+        {
+          "sql": "INSERT INTO t VALUES (1)"
+        },
+        {
+          "sql": "INSERT INTO t VALUES (1)",
+          "observe": "duplicate"
+        },
+        {
+          "sql": "SELECT count(*)::integer AS n FROM t"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "n": 1
+          }
+        ],
+        "steps": {
+          "duplicate": {
+            "failure": {
+              "sqlstate": "23505",
+              "constraint": "t_pkey"
+            }
+          }
+        }
+      }
+    },
+    {
+      "kind": "database",
+      "id": "broken-session-still-tears-down",
+      "setup": [
+        "CREATE SCHEMA umf_fixtures_broken"
+      ],
+      "teardown": [
+        "DROP SCHEMA IF EXISTS umf_fixtures_broken CASCADE"
+      ],
+      "statements": [
+        {
+          "sql": "SELECT pg_terminate_backend(pg_backend_pid())"
+        }
+      ],
+      "expect": {
+        "failure": {}
+      }
+    },
+    {
+      "kind": "database",
+      "id": "teardown-ran-after-broken-session",
+      "statements": [
+        {
+          "sql": "SELECT to_regnamespace('umf_fixtures_broken') IS NULL AS gone"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "gone": true
+          }
+        ]
       }
     }
   ]
