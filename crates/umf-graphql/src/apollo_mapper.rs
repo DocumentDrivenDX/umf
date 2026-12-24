@@ -171,8 +171,6 @@ fn value(node: &apollo_compiler::Node<g::Value>, source: &str) -> Result<Value, 
     })
 }
 
-/// Optional GraphQL lists are omitted when empty so the retained AST stays
-/// compact; readers treat absence and emptiness identically for these keys.
 const OPTIONAL_LIST_KEYS: &[&str] = &["directives", "interfaces", "arguments"];
 fn strip_nulls(v: Value) -> Value {
     match v {
@@ -220,7 +218,6 @@ fn arr<'a>(v: &'a Value, k: &str) -> Result<&'a [Value], String> {
         .map(Vec::as_slice)
         .ok_or_else(|| format!("{k} must be an array"))
 }
-/// Optional list reader: an omitted key means the same empty list.
 fn opt_arr<'a>(v: &'a Value, k: &str) -> Result<&'a [Value], String> {
     match get(v, k) {
         None => Ok(&[]),
