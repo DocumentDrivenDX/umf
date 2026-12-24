@@ -202,7 +202,6 @@ def verify_native_privileges(connection: Any, bundle: dict[str, object], *,
                              statement_timeout_ms: int = 30_000,
                              lock_timeout_ms: int = 5_000,
                              _approval_profile: dict[str, object] | None = None) -> dict[str, object]:
-    """Verify source ACLs and selected roles without admitting operations or repairing privileges."""
     return _verify_native_privileges(
         connection, bundle, person_roles=person_roles,
         statement_timeout_ms=statement_timeout_ms, lock_timeout_ms=lock_timeout_ms,

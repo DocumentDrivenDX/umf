@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Per-client typed facade for Rust-issued single-root read algebra."""
-
 from __future__ import annotations
 
 import hashlib
@@ -51,8 +49,6 @@ def _canonical_bytes(value: object) -> bytes:
 
 
 class _FrozenNamespace:
-    """Attribute namespace whose names and values cannot be replaced."""
-
     __slots__ = ("_values",)
 
     def __init__(self, values: Mapping[str, object]):
@@ -93,7 +89,6 @@ def _field_key(module: str, element: str) -> str:
 
 
 def _expression_parts(node: Node, record: Any, kind: str) -> tuple[object, ...]:
-    """Check successor expression provenance before dropping owner-only metadata."""
     legacy_count = 3 if kind == "predicate" else 2
     if node.op == f"generated.read.{kind}/1":
         if record.client.read_profile == "weft.generated-read-algebra/8":
@@ -168,8 +163,6 @@ class _GeneratedRowFacade(Generic[R]):
 
 @dataclass(frozen=True, slots=True)
 class GeneratedReadQuery(Generic[R, ResultT_co]):
-    """Immutable fluent query; terminals contain data but acquire no native lease."""
-
     _client: GeneratedClient
     _record: _GeneratedRowFacade[R]
     _selection: tuple[FieldRef, ...] | None = None
@@ -331,7 +324,6 @@ class GeneratedReadQuery(Generic[R, ResultT_co]):
     def page(
         self, *, size: int, after: Continuation[Any] | None = None, snapshot: bool = False
     ) -> Terminal[Page[ResultT_co, Any]]:
-        """Create an inert Page/6 terminal; no native lease is opened here."""
         from umf_access_generated_executor import GeneratedOrdinaryPageCall, GeneratedOrdinaryPagePosition
 
         if type(size) is not int or not 1 <= size <= 1000:
@@ -598,8 +590,6 @@ ReadInvoker = Callable[[object], Awaitable[Mapping[str, object]]]
 
 
 class GeneratedClient:
-    """Per-artifact client; the host supplies the only execution callback."""
-
     __slots__ = ("_invoke", "_models", "_models_frozen", "_native", "_token", "_record_facades")
 
     def __init__(
@@ -642,7 +632,6 @@ class GeneratedClient:
         *,
         model_factory: Callable[[GeneratedClient], object] | None = None,
     ) -> GeneratedClient:
-        """Construct a per-artifact facade with the host's request-bound invoker."""
         return cls(native_binding, invoke, model_factory)
 
     @property
@@ -1075,7 +1064,6 @@ class GeneratedClient:
 
 
 def _decode_joined_read_result(response: Mapping[str, object], query: object) -> list[object]:
-    """Materialize a pure validated joined frame through issued Field codecs."""
     from .generated_join_query import GeneratedJoinedReadQuery
 
     if type(query) is not GeneratedJoinedReadQuery:

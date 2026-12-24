@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Durable, source-bound runner for ordered mixed transactional phases."""
 from __future__ import annotations
 
 import hashlib
@@ -53,7 +52,6 @@ def _phase_hash(plan, phase):
 
 
 def _source_at_phase_prefix(plan, phase_index):
-    """Select the source image represented by a durable G11 phase prefix."""
     if plan.get('options', {}).get('version') == 'umf.table-migration-options/0.6':
         if phase_index == 0:
             source = plan.get('previous')
@@ -68,19 +66,12 @@ def _source_at_phase_prefix(plan, phase_index):
 
 def _verify_phase_source_boundary(connection, plan, person_roles, source, *,
                                   progress_required=True):
-    """Verify a source-bound catalog side under the phase locks."""
     _verify_native_source_boundary(
         connection, source, plan.get('approvalProfile'), person_roles,
         progress_required=progress_required)
 
 
 def _verify_mixed_prefix(connection, plan, receipt):
-    """Verify the source-derived completed phase prefix before any resume work.
-
-    The first receipt is admitted only after full predecessor verification. Each
-    later receipt commits atomically with its exact source-regenerated phase;
-    equality to its captured native witness detects any intervening drift.
-    """
     phases = _verified_phases(plan)
     index = receipt['phaseIndex']
     if type(index) is not int or not 0 <= index <= len(phases):
@@ -104,8 +95,6 @@ def _verify_mixed_prefix(connection, plan, receipt):
     if type(receipt['prefixWitness']) is not dict or expected_witness != receipt['prefixWitness']:
         raise CatalogError('progress-prefix-mismatch')
     bundle = _source_at_phase_prefix(plan, index)
-    # The fixed metadata relation set is explicit. App relations may only be
-    # names in the source image represented by this durable phase prefix.
     _verify_source_metadata_inventory(connection, bundle,
                                       plan.get('approvalProfile'))
     if plan.get('approvalProfile') == APPROVAL_PROFILE:
@@ -144,7 +133,6 @@ def _verify_source_metadata_inventory(connection, bundle, approval_profile, *,
 
 
 def _without_concurrent_effect(witness, plan, phase):
-    """Remove only the selected source index from a prefix snapshot."""
     result = json.loads(json.dumps(witness))
     bundle = plan['next']
     for step in _phase_steps(plan, phase):
@@ -161,7 +149,6 @@ def _without_concurrent_effect(witness, plan, phase):
 
 
 def _verify_index_shape(connection, bundle, step):
-    """Require the exact valid native index selected by the source step."""
     from uuid import uuid4
 
     parts = step['sourcePath'].split('/')
@@ -200,13 +187,6 @@ def _lock_phase_tables(connection, plan):
 
 def _verify_phase_execution_boundary(connection, plan, person_roles, *,
                                      progress_required=True):
-    """Recheck source-independent execution and authority boundaries under locks.
-
-    The phase witness binds the intentional partial source prefix. This check
-    independently rejects native triggers/rules, external incoming references,
-    changed schema ACLs, unexpected app relations, and newly widened role
-    authority before any next source-authored data or DDL effect can run.
-    """
     return _verify_native_source_boundary(
         connection, plan['next'], plan.get('approvalProfile'), person_roles,
         progress_required=progress_required)
@@ -214,7 +194,6 @@ def _verify_phase_execution_boundary(connection, plan, person_roles, *,
 
 def _verify_native_source_boundary(connection, bundle, approval_profile,
                                    person_roles, *, progress_required=True):
-    """Verify native boundaries against exactly one typed source bundle."""
     schema = bundle['configuration']['schema']
     cfg = bundle['configuration']
     _verify_source_metadata_inventory(connection, bundle, approval_profile,
@@ -288,7 +267,6 @@ def _run_required_phase(connection, plan, phase, person_roles, *, statement_time
 
 
 def _verify_backfill_tighten_target(plan, phase):
-    """Bind the paired data fill and NOT NULL step to one selected source Field."""
     steps = _phase_steps(plan, phase)
     if len(steps) != 2:
         raise CatalogError('mixed-phase-profile')
@@ -317,7 +295,6 @@ def _verify_backfill_tighten_target(plan, phase):
 
 
 def _verify_backfill_add_target(plan, phase):
-    """Bind the atomic add/fill/tighten correspondence to one new required Field."""
     steps = _phase_steps(plan, phase)
     options = plan.get('options', {})
     if (plan.get('version') != 'umf.table-migration/0.4'
@@ -377,13 +354,6 @@ def apply_mixed_migration(connection, plan, *, approved_digest, expected_head, p
                           after_concurrent_effect_before_receipt=False,
                           after_phase_commit_unknown=False,
                           statement_timeout_ms=30_000, lock_timeout_ms=5_000):
-    """Apply or resume a v0.2 mixed plan on a caller-supplied idle autocommit session.
-
-    The runner persists a fixed private progress row. Required phase effects and
-    their prefix witness commit atomically. Concurrent index intent commits
-    before dispatch and is reconciled against native validity and exact shape.
-    An interrupted head remains fenced until final history publication.
-    """
     from psycopg import Error as NativeError
 
     source_plan = _verified_plan(plan)
@@ -459,7 +429,6 @@ def apply_mixed_migration(connection, plan, *, approved_digest, expected_head, p
                            'completedSteps':[],'prefixWitness':_capture_witness(connection,bundle)}
                 _head_grants(connection, bundle, False)
                 _write_progress(connection, schema, receipt)
-        # Keep person/batch generation admission fenced across every return and failure.
         with connection.transaction():
             _verify_phase_head(connection, bundle)
             _head_grants(connection, bundle, False)
@@ -582,9 +551,6 @@ def apply_mixed_migration(connection, plan, *, approved_digest, expected_head, p
             _head_grants(connection, bundle, True)
             _delete_progress(connection, schema, source_plan['id'])
             _drop_progress(connection, schema)
-            # The private finalizer performs full catalog and privilege
-            # verification before recording history. Avoid a second complete
-            # source probe while preserving its atomic publication boundary.
             result = _finalize_phased_migration(connection, source_plan, approved_digest=approved_digest,
                 expected_head=expected_head, person_roles=person_roles,
                 statement_timeout_ms=statement_timeout_ms, lock_timeout_ms=lock_timeout_ms,

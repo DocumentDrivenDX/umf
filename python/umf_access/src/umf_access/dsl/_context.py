@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Capture-only evaluation, isolated from host I/O and execution."""
-
 from __future__ import annotations
 
 from contextvars import ContextVar
@@ -8,7 +6,7 @@ from dataclasses import dataclass, field
 
 
 class QueryOutsideCatalog(RuntimeError):
-    """An expression was evaluated outside a catalog capture."""
+    pass
 
 
 class CaptureError(ValueError):

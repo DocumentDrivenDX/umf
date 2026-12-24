@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Native column description and request authority checks for generated reads."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -12,7 +11,6 @@ from .session_policy import SessionError
 def _check_native_description(
     cursor, program, native_types: tuple[Mapping[str, object], ...] | None = None
 ) -> tuple[tuple[object, object], ...]:
-    """Reuse the runtime's exact name/OID gate without per-binding cache state."""
     allowed = {
         "boolean": {16},
         "integer": {20, 21, 23},

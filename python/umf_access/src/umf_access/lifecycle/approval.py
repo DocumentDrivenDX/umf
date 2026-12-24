@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Source-bound approval values for host-owned migration custody.
-
-These values describe an approval binding; constructing them is not approval.
-Only a host-authenticated adapter may persist and return an approval receipt.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -91,8 +86,6 @@ def _require_digest(value: Any, *, nullable: bool = False) -> str | None:
 
 @dataclass(frozen=True, slots=True)
 class TargetIdentity:
-    """Stable non-secret identity for one installed database target."""
-
     engine: str
     profile: str
     installation_id: str
@@ -126,8 +119,6 @@ class TargetIdentity:
 
 @dataclass(frozen=True, slots=True)
 class ApprovalBinding:
-    """Exact plan and predecessor binding presented for host approval."""
-
     target: TargetIdentity
     migration_id: str
     plan_digest: str
@@ -164,13 +155,6 @@ class ApprovalBinding:
 
 @dataclass(frozen=True, slots=True)
 class ApprovalReceipt:
-    """Receipt returned from a protected host-owned approval store.
-
-    Values copied from a migration source are never accepted as a receipt.
-    The host adapter verifies catalog ownership/ACL before constructing this
-    value and obtains decider/time from the authenticated database session.
-    """
-
     receipt_id: str
     binding_digest: str
     decision: str
@@ -210,7 +194,6 @@ def _create_approval_relation(connection: Any, schema: str,
 
 def _verify_approval_relation(connection: Any, source: dict[str, Any], *,
                               create: bool = False) -> bool:
-    """Verify exact selected receipt schema, owner-only ACL and catalog shape."""
     schema, owner = source["configuration"]["schema"], source["configuration"]["ownerRole"]
     grantees = _tolerated_grantees(source["configuration"])
     relation = APPROVAL_PROFILE["relation"]
@@ -256,7 +239,6 @@ LATERAL pg_catalog.aclexplode(a.attacl) x WHERE a.attrelid=%s""" + _UNTOLERATED,
 
 
 def _approval_shape(connection: Any, source: dict[str, Any]) -> dict[str, Any]:
-    """Return read-only native shape after the trusted scratch-schema proof."""
     from .catalog import _COLUMNS, _CONSTRAINTS, _INDEXES
 
     schema, relation = source["configuration"]["schema"], APPROVAL_PROFILE["relation"]
@@ -284,7 +266,6 @@ WHERE a.attrelid=%s""" + _UNTOLERATED + " ORDER BY 1,2,3,4,5", (relation_oid, gr
 
 
 def _approval_shape_steps(schema: str, grantees: list[str]):
-    """Read-only pg_catalog observer for ordinary generated head clients."""
     from .catalog import _COLUMNS, _CONSTRAINTS, _INDEXES
     from .probe import _Query
 
@@ -312,7 +293,6 @@ WHERE a.attrelid=%s""" + _UNTOLERATED + " ORDER BY 1,2,3,4,5", (relation_oid, gr
 def _record_approval(connection: Any, source: dict[str, Any], binding: ApprovalBinding, *,
                      decision: str, qualification_profile: str,
                      evidence_digest: str) -> ApprovalReceipt:
-    """Persist an immutable decision under the authenticated owner session."""
     from psycopg.types.json import Jsonb
 
     if decision not in {"approved", "denied"}:

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Strict Python carriers and explicit, resolved constraint helpers.
-
-No native transport is guessed here. temporal_token implements only the selected
-CONTRACT-075 oracle serialization, not a backend or permissive token parser.
-"""
-
 from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Literal, TypeVar, cast
@@ -66,8 +60,6 @@ def validate_decimal(
     ):
         raise ValueRuleError("invalid authored decimal precision or scale")
     _, digits, exponent = value.as_tuple()
-    # Python retains Decimal carrier and tuple extraction. Rust owns all
-    # coefficient/exponent comparisons and never constructs 10**exponent.
     native = _native_values_bridge()
     try:
         result = native.access_values_validate_decimal(
@@ -88,7 +80,6 @@ def validate_decimal(
 
 
 def _native_values_bridge() -> Any:
-    """Require the exact installed core capability; never use a Python fallback."""
     try:
         from umf import rust_values
     except ImportError:
@@ -109,8 +100,6 @@ def validate_string(value: object) -> str:
     if not isinstance(value, str):
         raise ValueRuleError("string carrier required")
     if type(value) is not str:
-        # Subclasses can replace iteration. Keep their Python protocol,
-        # short-circuiting, and original exceptions exactly as before.
         if any(0xD800 <= ord(char) <= 0xDFFF for char in value):
             raise ValueRuleError("string contains unpaired surrogate")
         return value
@@ -124,7 +113,6 @@ def validate_string(value: object) -> str:
 
 
 def _native_string_bridge() -> Any:
-    """Require the exact installed Rust string profile; never use a fallback."""
     try:
         from umf import rust_values
     except ImportError:
@@ -154,8 +142,6 @@ def validate_date(value: object) -> date:
 
 def validate_instant(value: object) -> datetime:
     instant, offset_microseconds = _instant_carrier_fields(value)
-    # Range validation belongs to the shared native temporal profile. This
-    # still preserves the validator's public refusal for unrepresentable UTC.
     _native_temporal_token("instant", instant, offset_microseconds)
     return instant
 
@@ -190,7 +176,6 @@ def _native_temporal_token(
     value: date | datetime,
     offset_microseconds: int | None = None,
 ) -> str:
-    """Delegate canonicalization to the installed shared Rust engine."""
     try:
         from umf import rust_temporal
     except ImportError:
@@ -229,7 +214,6 @@ def _native_temporal_token(
 
 
 def temporal_token(kind: Literal["date", "instant", "local"], value: object) -> str:
-    """Serialize an admitted carrier canonically for umf-access-temporal/0.1.0."""
     if kind == "date":
         day = validate_date(value)
         return _native_temporal_token("date", day)
@@ -244,7 +228,6 @@ def temporal_token(kind: Literal["date", "instant", "local"], value: object) -> 
 
 
 def normalize_instant(value: object) -> datetime:
-    """Return the codec's UTC datetime carrier from Rust-canonical token fields."""
     instant, offset_microseconds = _instant_carrier_fields(value)
     token = _native_temporal_token("instant", instant, offset_microseconds)
     separators = ((4, "-"), (7, "-"), (10, "T"), (13, ":"), (16, ":"), (19, "."), (26, "Z"))
@@ -276,7 +259,6 @@ def normalize_instant(value: object) -> datetime:
 def validate_length(
     value: T, *, minimum: int | None = None, maximum: int | None = None
 ) -> T:
-    """Length for resolved string/bytes/array/map constraints; no coercion."""
     if type(value) not in (str, bytes, tuple, list, dict):
         raise ValueRuleError("length requires a supported carrier")
     size = len(
@@ -285,9 +267,6 @@ def validate_length(
             value,
         )
     )
-    # Preserve Python's exact comparison protocol for unusual bounds. Exact
-    # integer bounds use Rust, one at a time, so minimum failure still prevents
-    # even inspecting/comparing maximum.
     if minimum is not None:
         if type(minimum) in (int, bool):
             native = _native_constraints_bridge()
@@ -349,7 +328,6 @@ def validate_range(
 
 
 def _native_range_bridge() -> Any:
-    """Require the exact installed Rust range capability; never fall back."""
     try:
         from umf import rust_values
     except ImportError:
@@ -367,7 +345,6 @@ def _native_range_bridge() -> Any:
 
 
 def _native_constraints_bridge() -> Any:
-    """Require the exact installed Rust constraint capability; never fall back."""
     try:
         from umf import rust_values
     except ImportError:
@@ -440,8 +417,6 @@ def validate_allowed(value: T, allowed: tuple[T, ...]) -> T:
             equal = native.access_constraints_equal_decimal
             arguments = (candidate.as_tuple(), value.as_tuple())
         else:
-            # Preserve candidate.__eq__(value), its truth conversion and any
-            # host exception for custom, nested, float, non-finite or exotic data.
             if candidate == value:
                 return value
             continue
@@ -501,8 +476,6 @@ def _float32_bridge() -> Any:
     return rust_values
 
 
-# Generated packages carry instances of this metadata-driven callable, not
-# private copies of validation algorithms.
 from dataclasses import dataclass
 from typing import Any
 

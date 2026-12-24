@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Host-neutral G11 generation-ingress capability interfaces.
-
-This module defines typing boundaries only. Structural protocol conformance or
-an instance of an opaque handle is not trusted provider/custodian evidence and
-does not authorize native .6 execution. The production host remains fail-closed
-until a concrete provider verifies issuer identity, target custody, native
-receipts and the selected execution profile.
-"""
 from __future__ import annotations
 
 from contextlib import AbstractContextManager
@@ -16,8 +8,6 @@ _CAPABILITY_SEAL = object()
 
 
 class _OpaqueCapability:
-    """Non-serializable handle base; no public/dictionary minting constructor."""
-
     __slots__ = ('__issuer', '__kind')
 
     def __init__(self, seal: object, issuer: object, kind: str):
@@ -41,67 +31,55 @@ class _OpaqueCapability:
 
 
 class TargetCustody(_OpaqueCapability):
-    """Opaque external registration for one physical installation incarnation."""
+    pass
 
 
 class OwnerEnrollmentRequest(_OpaqueCapability):
-    """Trusted owner-side request used before a custodian issues TargetCustody.
-
-    This is not a native enrollment or a custody capability. A future concrete
-    owner-side issuer must create it from authenticated registration intent;
-    caller dictionaries and structural protocol conformance cannot mint it.
-    """
+    pass
 
 
 class TargetReservation(_OpaqueCapability):
-    """Opaque durable reservation of the original transition intent."""
+    pass
 
 
 class GenerationEnrollment(_OpaqueCapability):
-    """Opaque enrollment of exact stable subject identities and target."""
+    pass
 
 
 class EpochProvisionRequest(_OpaqueCapability):
-    """Custodian-bound original disabled-epoch request and separate approval.
-
-    A concrete provider may issue this handle only after validating and
-    retaining the exact closed provisioning request and its approval binding.
-    It is a distinct pre-OID authority, not a final transition request.
-    """
+    pass
 
 
 class EpochProvisionReservation(_OpaqueCapability):
-    """External reservation of one original epoch-provision request/approval."""
+    pass
 
 
 class PreparedGenerationEpoch(_OpaqueCapability):
-    """Opaque receipt for an exact newly provisioned disabled login epoch."""
+    pass
 
 
 class GenerationIngressRequest(_OpaqueCapability):
-    """Opaque source/plan/approval/policy binding for one transition."""
+    pass
 
 
 class GenerationTransition(_OpaqueCapability):
-    """Opaque original intent/reservation pair; never author-serializable."""
+    pass
 
 
 class GenerationFenceReceipt(_OpaqueCapability):
-    """Opaque native proof of a committed admission fence and retirement."""
+    pass
 
 
 class GenerationAdmission(_OpaqueCapability):
-    """Opaque fresh credential/factory admission for a committed generation."""
+    pass
 
 
 class GenerationObservation(Protocol):
-    """Read-only status whose concrete issuer must be independently checked."""
+    pass
 
 
 @runtime_checkable
 class GenerationIngressLease(Protocol):
-    """One provider lease for fencing, per-phase hooks, and publication hooks."""
-
     def observe(self) -> GenerationObservation: ...
 
     def fence_and_retire(self, deadline: object) -> GenerationFenceReceipt: ...
@@ -118,8 +96,6 @@ class GenerationIngressLease(Protocol):
 
 @runtime_checkable
 class GenerationIngressProvider(Protocol):
-    """Trusted provider API; the Protocol is not itself a capability check."""
-
     @property
     def provider_id(self) -> str: ...
 
@@ -130,9 +106,6 @@ class GenerationIngressProvider(Protocol):
             self, enrollment: GenerationEnrollment, closed_request: object,
             provisioning_approval: object) -> EpochProvisionRequest: ...
 
-    # The custodian reservation is required before this method can perform
-    # native work; its separate authority is not interchangeable with the
-    # later GenerationIngressRequest/TargetReservation pair.
     def provision_disabled_epoch(self, enrollment: GenerationEnrollment,
                                  provision_request: EpochProvisionRequest,
                                  reservation: EpochProvisionReservation,
@@ -155,8 +128,6 @@ class GenerationIngressProvider(Protocol):
 
 @runtime_checkable
 class TargetCustodian(Protocol):
-    """External physical-target custody and append-only transition authority."""
-
     @property
     def custodian_id(self) -> str: ...
 
@@ -166,8 +137,6 @@ class TargetCustodian(Protocol):
             self, request: EpochProvisionRequest,
             provisioning_approval: object) -> EpochProvisionReservation: ...
 
-    # These methods reconcile the original pre-OID reservation. They must not
-    # be implemented by wrapping the later transition observation API.
     def observe_epoch_provision(
             self, target: TargetCustody,
             reservation: EpochProvisionReservation) -> GenerationObservation: ...

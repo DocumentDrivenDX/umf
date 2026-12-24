@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
-// Synthetic current-core fixture for active operation/projection behavior.
 import {sqlServerCarriers} from '../../src/core-ideals/sqlserver-syntax';
 import {declareCoreCardinality} from "../../src/index-node-v4";
 import type {Document} from '../../src/model/types';

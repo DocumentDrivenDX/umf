@@ -9,7 +9,6 @@ from umf_access.unified.operation_values import canonical, loads
 def prepare_postgres_writes(
     bundle: dict, binding: dict, operations: tuple[str, ...]
 ) -> bytes:
-    """Prepare single-row commands with required, unconstrained text parameters."""
     from umf_codegen import verify_table_deployment
     from weft import prepare_table_operation_module_json
 

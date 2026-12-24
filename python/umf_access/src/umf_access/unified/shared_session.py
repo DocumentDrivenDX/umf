@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Sessions on the `umf.signed-identity/0.1` profile: many people, one role (CONTRACT-087 Session).
-
-`SharedRolePolicy` names the person role, the batch role and a signer, and has no list of
-people. Each lease reads the transaction's facts in the statement that sets the role, signs the
-host's statement for that transaction, has the database verify it before any operation, and
-checks at the end that the role, the settings and the value are unchanged.
-
-The lease is a generator of `(statement, parameters)` pairs that receives each statement's one
-row, so the synchronous and asynchronous adapters run the same steps.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -45,14 +35,6 @@ Step = tuple[str, tuple[Any, ...]]
 
 @dataclass(frozen=True)
 class SharedRolePolicy:
-    """One person role and one batch role for everybody, the host's logins and signer; no list of people.
-
-    `host_login` and `batch_login` are the installation's `identityHostLogin` and
-    `identityBatchLogin`. A lease compares the session user with them before it signs; the
-    installed functions refuse a value used on any login other than the installed ones, so a
-    policy naming other logins gets no access.
-    """
-
     person_role: str
     batch_role: str
     schema: str
@@ -93,7 +75,6 @@ class SharedRolePolicy:
             raise SessionError("trusted signed identity required") from error
 
     def login(self, identity: IdentityStatement) -> str:
-        """The login a lease for this identity must run on."""
         if self.members(identity)["kind"] == "batch" and self.batch_login is not None:
             return self.batch_login
         return self.host_login
@@ -111,7 +92,6 @@ class SharedRolePolicy:
         }
 
     def cursor_secret(self, identity: IdentityStatement, secret: bytes) -> bytes:
-        """Bind page tokens to the kind, subject, roles and groups, as the sorted arrays that are signed."""
         if type(secret) is not bytes or len(secret) < 32:
             raise ValueError("cursor root secret requires at least 256 bits")
         members = self.members(identity)
@@ -121,7 +101,6 @@ class SharedRolePolicy:
 
 
 def _start_sql(read_only: bool) -> str:
-    # Lazy: `lifecycle` imports `unified` through the signer.
     from ..lifecycle.identity_functions import FACTS_COLUMNS
 
     only = ",pg_catalog.set_config('transaction_read_only','on',true)" if read_only else ""
@@ -136,8 +115,6 @@ def _check_sql(schema: str) -> str:
 
 @dataclass
 class SharedLease:
-    """What a shared lease set, so its end can be checked and a caller's transaction restored."""
-
     session_user: str
     effective: dict[str, str]
     value: str
@@ -145,8 +122,6 @@ class SharedLease:
 
 
 class TransactionIdentities:
-    """One identity per transaction for one session object (CONTRACT-087 Session)."""
-
     def __init__(self) -> None:
         self._seen: dict[int, tuple[str, str, str]] = {}
 
@@ -164,11 +139,6 @@ class TransactionIdentities:
 def start(policy: SharedRolePolicy, identity: IdentityStatement, *, owned: bool, read_only: bool,
           set_read_only: bool, identities: TransactionIdentities,
           connection_key: int) -> Generator[Step, Any, SharedLease]:
-    """Set the role and settings, sign for this transaction, and have the database verify it.
-
-    `set_read_only` makes the transaction read-only in the same statement; an adapter that set a
-    repeatable-read snapshot has already made it read-only.
-    """
     members = policy.members(identity)
     settings = policy.settings(identity)
     previous = None
@@ -197,7 +167,6 @@ def start(policy: SharedRolePolicy, identity: IdentityStatement, *, owned: bool,
 
 def finish(policy: SharedRolePolicy, identity: IdentityStatement,
            lease: SharedLease) -> Generator[Step, Any, None]:
-    """Require the role, settings and value unchanged; restore a caller's previous values."""
     row = yield END_SQL, ()
     _, observed = _effective_settings(row[:-1], policy.settings(identity)["role"], lease.session_user)
     if observed != lease.effective or row[-1] != lease.value:
@@ -207,5 +176,4 @@ def finish(policy: SharedRolePolicy, identity: IdentityStatement,
 
 
 def refused(error: BaseException) -> bool:
-    """Whether a database error is the session function's refusal (SQLSTATE 28000)."""
     return getattr(error, "sqlstate", None) == "28000"

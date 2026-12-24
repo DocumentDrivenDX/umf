@@ -7,8 +7,6 @@ import {backend} from '../../native/postgresql/runtime';
 
 type NativeCase = {system:string; name:string; source:u.Document; native:unknown; classify:(source:u.Document, mode:'strict'|'report')=>any; recover:(r:any,target:any)=>any; blocked?:boolean};
 
-/** Replays independent captures and generated native schemas. Classification
- * never infers the retained author declarations used by ideal recovery. */
 export async function verifyKeyNativeRoundTrips() {
  const rows: NativeCase[] = [];
  const ts = await Bun.file('fixtures/validation/key-tablespec-discovery-native.json').json();

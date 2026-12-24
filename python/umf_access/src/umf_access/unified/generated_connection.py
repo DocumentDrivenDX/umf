@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Typed native cursor scope, canonical field profile and token framing."""
 from __future__ import annotations
 
 import base64
@@ -19,8 +18,6 @@ _PREPARED_ISSUER = object()
 
 @dataclass(frozen=True, slots=True)
 class GeneratedCursorScope:
-    """Trusted host-composition pins for one forward connection route."""
-
     application_id: str
     application_digest: str
     api_digest: str
@@ -50,8 +47,6 @@ class GeneratedCursorScope:
 
 @dataclass(frozen=True, slots=True)
 class GeneratedConnectionRoute:
-    """One immutable Host operation to issued Record and Field profile join."""
-
     module: str
     record: str
     cursor_scope: GeneratedCursorScope
@@ -94,8 +89,6 @@ def _json_value(value: object) -> object:
 
 
 def _decode_connection_cursor(secret: bytes, token: str) -> dict[str, object]:
-    # Bound framing before base64/JSON allocation. This accommodates the pure
-    # 128 KiB Key and 1 MiB call limits plus a compact stable context.
     if type(token) is not str or not token or len(token) > 2_000_000:
         raise ValueError("cursor framing differs")
     try:
@@ -178,8 +171,6 @@ def _encode_connection_cursor(secret: bytes, context_digest: str, after: str) ->
 
 @dataclass(frozen=True, slots=True, init=False)
 class AllowedConnectionFieldProfile:
-    """Immutable canonical join of issued Fields and prepared API exposure."""
-
     body: Mapping[str, object]
     digest: str
 
@@ -252,8 +243,6 @@ class AllowedConnectionFieldProfile:
 
 @dataclass(frozen=True, slots=True)
 class GeneratedForwardConnectionRequest:
-    """Immutable UMF route input; it contains no SQL or native authority."""
-
     operation_id: str
     module: str
     record: str
@@ -302,8 +291,6 @@ class GeneratedForwardConnectionRequest:
 
 @dataclass(frozen=True, slots=True, init=False, weakref_slot=True)
 class PreparedForwardConnection:
-    """Nominal immutable connection work issued by one native binding."""
-
     _binding: object
     _scope: object
     _identity: SessionIdentity

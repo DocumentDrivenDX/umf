@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Pure closed receipt representation for the native row-originals store."""
 from __future__ import annotations
 
 import json
@@ -77,7 +76,6 @@ def _digest(value: Any) -> str:
 
 
 def canonical_bytes(value: Any) -> bytes:
-    """Encode the closed JSON subset used by this receipt, with hard bounds."""
     stack: list[tuple[Any, int]] = [(value, 0)]
     nodes = 0
     while stack:
@@ -128,7 +126,6 @@ def _constraint_definition(*, kind: str, conrelid: int, confrelid: int,
                            match_type: str, is_local: bool, inh_count: int,
                            definition_text: str,
                            dependencies: list[dict[str, Any]]) -> dict[str, Any]:
-    """Retain every catalog field used to define a fixed-store constraint."""
     return {
         'contype': kind, 'conrelid': conrelid, 'confrelid': confrelid,
         'conindid': conindid, 'conkey': conkey, 'confkey': confkey,
@@ -150,7 +147,6 @@ def _validate_not_null_constraint(*, relation_name: str, constraint_name: str,
                                   inh_count: int, update_action: str,
                                   delete_action: str, match_type: str,
                                   definition_text: str) -> None:
-    """Admit only the PG18 NOT NULL rows emitted by the fixed table DDL."""
     columns = _FIXED_NOT_NULL_COLUMNS.get(relation_name)
     if columns is None:
         _fail('row-originals-creation-catalog-mismatch')
@@ -162,8 +158,6 @@ def _validate_not_null_constraint(*, relation_name: str, constraint_name: str,
             or conkey != [attnum] or confkey is not None
             or deferrable or deferred or not validated or not enforced
             or noinherit or period or not is_local or inh_count != 0
-            # StoreRelNotNull calls CreateConstraintEntry with spaces for the
-            # FK-only catalog fields.  Keep this exact PG18 row shape closed.
             or update_action != ' ' or delete_action != ' '
             or match_type != ' '
             or definition_text != f'NOT NULL {column}'):
@@ -171,7 +165,6 @@ def _validate_not_null_constraint(*, relation_name: str, constraint_name: str,
 
 
 def _expected_ri_trigger(relation_is_referencing: bool) -> dict[str, int]:
-    """Return PG18's exact function/event pairs for fixed RESTRICT FKs."""
     if relation_is_referencing:
         return {'RI_FKey_check_ins': 5, 'RI_FKey_check_upd': 17}
     return {'RI_FKey_restrict_del': 9, 'RI_FKey_restrict_upd': 17}
@@ -180,7 +173,6 @@ def _expected_ri_trigger(relation_is_referencing: bool) -> dict[str, int]:
 def _expected_fk_trigger_signatures(*, referencing_oid: int,
                                     referenced_oid: int, index_oid: int,
                                     constraint_oid: int) -> list[tuple[int, str, int, int, int, int]]:
-    """Return the complete fixed PG18 RI trigger multiset for one FK."""
     return [
         (referencing_oid, 'RI_FKey_check_ins', 5, referenced_oid,
          index_oid, constraint_oid),
@@ -331,7 +323,6 @@ def validate_objects(value: Any, schema: str, schema_oid: int) -> list[dict[str,
                 _fail()
         elif child_schema != parent_schema:
             _fail()
-        # Every edge must eventually terminate at the one root schema.
         seen = {address}
         cursor = parent_item
         while cursor['kind'] != 'schema':

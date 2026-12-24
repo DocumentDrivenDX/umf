@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Build-time lowering for guarded D1 column migrations."""
-
 from __future__ import annotations
 
 import json
@@ -145,7 +143,6 @@ def prepare_column_rebuild(
     successor_schema: list[str],
     approvals: Mapping[str, Any],
 ) -> tuple[list[str], list[str], list[str], list[str]]:
-    """Rebuild a closed acyclic catalog with all retained values asserted."""
     old_source, old = _inventory(previous)
     new_source, new = _inventory(successor)
     _require(

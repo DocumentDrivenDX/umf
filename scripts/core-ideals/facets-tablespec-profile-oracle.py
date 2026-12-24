@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Pinned TableSpec facet discovery. Explicit native expectations precede observations."""
 import os,sys,json,hashlib,runpy,importlib,importlib.metadata
 from decimal import Decimal
 from pathlib import Path
@@ -13,7 +12,6 @@ for path in paths:
     manifest=json.loads(path.read_text());assert manifest['commit']=='647e8e566ad78b864282ec65c0b0b2237aa63084'
     for f in manifest['files']:
         assert hashlib.sha256(Path(f['path']).read_bytes()).hexdigest()==f['sha256'],f['path']
-# Installed imports must match the pinned code whose semantics are being measured.
 for module,file in [('tablespec.format_utils','nullability-runtime/format_utils.py'),('tablespec.type_mappings','sources/src/tablespec/type_mappings.py'),('tablespec.models.umf','sources/src/tablespec/models/umf.py'),('tablespec.schemas.generators','cardinality-runtime/generators.py'),('tablespec.casting_utils','facets-runtime/casting_utils.py'),('tablespec.dialects','facets-runtime/dialects.py'),('tablespec.date_formats','facets-runtime/date_formats.py')]:
     p=Path('native/tablespec')/file;assert Path(importlib.import_module(module).__file__).read_bytes()==p.read_bytes(),module;paths.append(p)
 root=Path('native/tablespec/sources');UMF=runpy.run_path(str(root/'src/tablespec/models/umf.py'))['UMF']
@@ -48,7 +46,6 @@ for row in cases:
     try:normalized=UMF.model_validate(source).model_dump(mode='json');accepted=True
     except pydantic.ValidationError:normalized=None;accepted=False
     schema_ok=validator.is_valid(source);assert (accepted,schema_ok)==(row['expectedRuntime'],row['expectedSchema']),(row['case'],accepted,schema_ok)
-    # Numeric lexemes remain text, including exact integers beyond the JS metadata profile.
     result={k:v for k,v in row.items() if k!='column'};result.update(sourceText=json.dumps(source),runtimeAccepted=accepted,checkedSchemaAccepted=schema_ok)
     raw=render(source);result['raw']=raw;generated[row['case']]=raw
     if normalized is not None:result['normalizedText']=json.dumps(normalized);result['normalized']=render(normalized)
@@ -107,7 +104,6 @@ try:
             if not expect_error:assert (None if actual is None else str(actual))==expected,(name,ansi,actual,expr)
             cast_results.append({'case':name,'ansiEnabled':ansi,'input':text,'profile':target,'expression':expr,'output':None if actual is None else str(actual),'errorType':error})
     spark.conf.set('spark.sql.ansi.enabled','true')
-    # Execute the actual baseline-generated length expectation; generation alone is not enforcement.
     context=gx.get_context(mode='ephemeral',project_config=DataContextConfig(config_version=4,analytics_enabled=False,store_backend_defaults=InMemoryStoreBackendDefaults(),progress_bars={'globally':False}))
     source=context.data_sources.add_spark(name='facet_probe');asset=source.add_dataframe_asset(name='values');batchdef=asset.add_batch_definition_whole_dataframe('whole')
     gx_rows=[]

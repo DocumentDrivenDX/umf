@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Inert original CONTRACT-902 programs and engine-owned manifest dispatch.
-
-Registry JSON contains original artifacts only. Native registration, actual-value
-recompilation, attempts, publication and recovery belong to the engine provider.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -23,18 +18,16 @@ PlanT = TypeVar("PlanT", covariant=True)  # noqa: PLC0105
 
 
 class ManifestBuildError(ValueError):
-    """Original manifest compilation or retained-source custody refused."""
+    pass
 
 
 class ManifestCompilationError(ManifestBuildError):
-    """Exact bounded original compiler refusal, including its diagnostics."""
     def __init__(self, original_json: str):
         self.original_json = original_json
         super().__init__("WEFT_BLOCKED: " + original_json)
 
 
 def _framing(text: str) -> None:
-    """Bound JSON nesting and Unicode framing before the first JSON parse."""
     stack: list[str] = []
     quoted = False
     index = 0
@@ -114,7 +107,6 @@ def _artifact(value: Any) -> dict[str, Any]:
 
 
 def manifest_registry(text: str) -> dict[str, Any]:
-    """Closed original in-memory registry data, never executable host code."""
     registry = _object(text)
     if (set(registry) != {"actions", "selectionBackends"}
             or type(registry["actions"]) is not list or registry["selectionBackends"] != []):
@@ -201,7 +193,6 @@ class ManifestProgram:
             raise ManifestBuildError("MANIFEST_ACTION_SOURCE_DIFFERS")
 
     def verify_original(self, compiler: Any) -> None:
-        """Recompile retained witness inputs; this still grants no authority."""
         self.checked()
         factory = getattr(compiler, "MutationCompiler", None)
         if not callable(factory) or factory(self.configuration_json).compile_json(self.request_json) != self.response_json:
@@ -218,17 +209,11 @@ class ManifestCommandVariant:
 
 
 class ManifestBulkTarget(Protocol[PlanT]):
-    """Engine provider; recompile original source with actual validated params.
-
-    A retained witness plan is never patched or submitted as actual intent.
-    Native attempts and the returned plan lifecycle remain engine-owned.
-    """
     def identity(self) -> TargetIdentity: ...
     def plan(self, entry: ManifestCommandVariant, params: Mapping[str, object], *, timeout: timedelta | None = None) -> PlanT: ...
 
 
 class AsyncManifestBulkTarget(Protocol[PlanT]):
-    """Async engine provider with the same original-value compilation contract."""
     def identity(self) -> TargetIdentity: ...
     async def plan(self, entry: ManifestCommandVariant, params: Mapping[str, object], *, timeout: timedelta | None = None) -> PlanT: ...
 
@@ -249,7 +234,6 @@ class ManifestCommandPlan:
 
 @dataclass(frozen=True)
 class MixedManifestCommandPlan:
-    """One catalog dispatching distinct original raw and manifest variants."""
     name: str
     arguments: tuple[Argument, ...]
     variants: tuple[CommandVariant | ManifestCommandVariant, ...]

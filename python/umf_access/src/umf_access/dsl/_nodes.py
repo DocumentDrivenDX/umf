@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Immutable logical identity and expression data; no backend names or handles."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -203,5 +201,4 @@ class JoinProjection(Generic[OutputT, ProjectionModel]):
 
 
 def owner_identity(ref: FieldRef | RecordRef) -> tuple[str, str, str | None]:
-    """Query-local owner identity, distinct from original schema identity."""
     return ref.module, ref.element, ref.alias

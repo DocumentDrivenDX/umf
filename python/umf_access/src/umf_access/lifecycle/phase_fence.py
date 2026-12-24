@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Durable fail-closed fence for interrupted nontransactional migrations.
-
-The fixed metadata head view is the ingress for every lifecycle data call.
-Revoking its exact person/batch SELECT grants prevents using old references
-between phases. The administrative source proof remains independent of clients.
-"""
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -22,7 +16,6 @@ def _head_grants(connection, source, enabled):
 
 
 def _verify_phase_head(connection, source):
-    """Accept only original fixed head shape, either live or exactly fenced."""
     cfg=source['configuration'];schema=cfg['schema']
     grantees=_tolerated_grantees(cfg)
     actual=_head_shape(connection,schema,grantees)
@@ -41,7 +34,6 @@ def _verify_phase_head(connection, source):
 
 @contextmanager
 def _unfenced_verification(connection, source):
-    """Grant only inside an always-rolled-back savepoint; other sessions stay fenced."""
     class _RollbackVerification(Exception):
         pass
     try:

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Run both qualified TableSpec Cardinality browser matrices against the current build. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 const runs=[],checks:Record<string,unknown>={},paths=['scripts/core-ideals/cardinality-tablespec-browser.ts','dist/umf.js'];let browser='';

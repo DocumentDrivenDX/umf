@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Native same-table search: shared sync/async snapshot, admission and decoding."""
-
 from __future__ import annotations
 
 import asyncio
@@ -227,7 +225,6 @@ def _schema_admissions(program: Mapping[str, Any], app_schema: str):
 
 
 def _filter_parameters(program: Mapping[str, Any], values: Mapping[str, object]) -> None:
-    """Validate retained source selection descriptors before native binding."""
     descriptors = program["request"]["selection"].get("parameters", [])
     validate_list_parameters(descriptors, values)
     carriers = {"string": str, "integer": int, "decimal": Decimal, "boolean": bool}
@@ -293,7 +290,6 @@ def _program(
                 if type(value) is not str:
                     raise SearchError("plain keyword text required")
                 params[program["queryParameter"]] = value
-        # Parse the original packet before BEGIN or native search SQL.
         _metadata_programs(program, configuration.app_schema)
         binding = program["binding"]
         selection = program["selectionTemplate"]
@@ -468,7 +464,6 @@ class PostgresSearchTarget(PostgresTarget):
             if began:
                 try:
                     self.connection.rollback()
-                # Retain native failure custody across cleanup, cancellation and audit boundaries.
                 except BaseException:  # noqa: BLE001
                     self.connection.close()
                     raise ReadObligationUnmet("search cleanup failed") from error
@@ -597,7 +592,6 @@ class AsyncPostgresSearchTarget(AsyncPostgresTarget):
                 task = asyncio.create_task(cleanup())
                 try:
                     await asyncio.shield(task)
-                # Retain native failure custody across cleanup, cancellation and audit boundaries.
                 except BaseException:  # noqa: BLE001
                     await self.connection.close()
                     raise ReadObligationUnmet("search cleanup failed") from error

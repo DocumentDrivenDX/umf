@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Issue unsigned generated-execution artifacts from verified table builds.
-
-This is build-side glue.  It delegates deployment verification to the original
-UMF verifier and accepts Weft-exported programs as opaque canonical bytes; it
-does not compile queries or grant trust to an artifact.  A host-supplied
-verified receipt is required before a final installable manifest can be made.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -85,8 +77,6 @@ class GeneratedArtifactContext:
 
 @dataclass(frozen=True, slots=True)
 class UnsignedGeneratedArtifact:
-    """Payload and files awaiting an independently verified receipt."""
-
     payload_json: bytes
     payload_digest: str
     files: tuple[tuple[str, bytes], ...]
@@ -95,8 +85,6 @@ class UnsignedGeneratedArtifact:
 
 @dataclass(frozen=True, slots=True)
 class VerifiedBuildReceipt:
-    """Receipt facts supplied by the host's external trust verifier."""
-
     receipt_digest: str
     issuer: str
     build_id: str
@@ -121,15 +109,12 @@ class VerifiedBuildReceipt:
 
 @dataclass(frozen=True, slots=True)
 class FinalGeneratedArtifact:
-    """Receipt-bound manifest bytes; Rust readiness still controls execution."""
-
     manifest_json: bytes
     files: tuple[tuple[str, bytes], ...]
     artifact_digest: str
 
 
 def _executor_primitives():
-    # Keep the generated runtime package out of ordinary umf_access imports.
     try:
         from umf_access_generated_executor import canonical_json, normalized_path, parse_json
     except ImportError as error:
@@ -152,7 +137,6 @@ def _issue_read_algebra(
     profile: str = "v4",
     native_source3: Mapping[str, object] | None = None,
 ) -> tuple[bytes, Mapping[str, object], int]:
-    """Require an explicitly selected Rust-issued read profile."""
     encode = cast(Any, canonical_json)
     decode = cast(Any, parse_json)
     issuers = {
@@ -318,8 +302,6 @@ def _native_source(
         {"schema", "module", "ownerRole", "personRole", "batchRole", "groupRoles"},
         "verified deployment configuration",
     )
-    # The compiler verifies build-only options along with the native bindings.
-    # Preserve them so the runtime can recompute the full configuration digest.
     payload_digest = hashlib.sha256(canonical_json(verified_bundle)).hexdigest()
     projection: dict[str, object] = {
         "version": _NATIVE_VERSION,
@@ -455,7 +437,6 @@ def _project_relationships(
     exact_foreign_keys: list[dict[str, object]],
     binding: Mapping[str, object],
 ) -> list[dict[str, object]]:
-    """Project the complete source Relationship inventory without inventing pairs."""
     raw_relationships = selected_module.get("relationships")
     if raw_relationships is None:
         raw_relationships = document.get("relationships", ())
@@ -771,12 +752,6 @@ def prepare_generated_table_build(
     *,
     profile: str = "v4",
 ) -> UnsignedGeneratedArtifact:
-    """Create Rust-issued algebra and, when declared, fixed-query files.
-
-    The installed PyO3 module is the only Weft issuer; no caller-supplied export
-    bytes or module object can assert or alter Rust readiness. Ordinary Record
-    models may have an empty fixed-query operation set.
-    """
     canonical_json, parse_json, normalized_path = _executor_primitives()
     if not isinstance(bundle, Mapping):
         raise TypeError("deployment bundle must be an object")
@@ -918,7 +893,6 @@ def finalize_generated_table_build(
     unsigned: UnsignedGeneratedArtifact,
     verified_receipt: VerifiedBuildReceipt,
 ) -> FinalGeneratedArtifact:
-    """Finalize only when an external receipt exactly pins payload and files."""
     canonical_json, parse_json, _normalized_path = _executor_primitives()
     if not isinstance(unsigned, UnsignedGeneratedArtifact) or not isinstance(verified_receipt, VerifiedBuildReceipt):
         raise TypeError("unsigned artifact and externally verified receipt are required")

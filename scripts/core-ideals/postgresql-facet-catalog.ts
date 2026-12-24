@@ -12,8 +12,6 @@ const check=createValidator().compile(schema);
 type Obj=Record<string,Json>;
 const object=(v:Json|undefined):v is Obj=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 function fail(message:string):never{throw new UmfError('POSTGRESQL_FACET_CATALOG',message);}
-/** Strip unknown fields only from the interpreted convenience view. They remain
- * exact in root/nativeSource and must accompany any derived observation. */
 function known(node:NativeJson,rule:any):Json{
  if(rule.$ref)return known(node,(schema.$defs as any)[rule.$ref.slice('#/$defs/'.length)]);
  if(rule.anyOf)return known(node,rule.anyOf.find((r:any)=>node.kind==='null'?r.type==='null':r.type!=='null'));
@@ -38,9 +36,6 @@ export function inspectPostgresqlFacetCatalog(text:string){
 const str=(v:NativeJson|undefined)=>v?.kind==='string'?v.value:undefined;
 const num=(v:NativeJson|undefined)=>v?.kind==='number'?Number(v.value):undefined;
 const bool=(v:NativeJson|undefined)=>v?.kind==='boolean'?v.value:undefined;
-/** Verify overlapping observations, including complete table-CHECK coverage.
- * This is a consistency check, not authentication or same-snapshot provenance.
- * All original source text, unknown properties and exact numbers are retained. */
 export async function correlatePostgresqlFacetCatalog(document:Document,text:string,datumFormat:string,backend:PostgresqlBackend,api:Pick<typeof Umf,'exportPostgresqlCatalogCapture'|'getPostgresqlCatalogNode'>){
  const {exportPostgresqlCatalogCapture,getPostgresqlCatalogNode}=api;
  if(backend?.identity!=='@libpg-query/parser@17.6.10'||typeof backend.parse!=='function')fail('Pinned PostgreSQL parser backend required');

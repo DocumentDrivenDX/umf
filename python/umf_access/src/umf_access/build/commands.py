@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Captured command -> original Weft native-bulk request, build only."""
-
 from __future__ import annotations
 
 from dataclasses import replace
@@ -139,8 +137,6 @@ def compile_command(
         visit(step)
     params = []
     for name, (annotation, _) in parameters.items():
-        # Selection membership may use the original bounded-list descriptor.
-        # Assignment inputs retain the scalar action/Field contract.
         if name in action_inputs.values():
             _carrier(annotation)
         try:
@@ -170,7 +166,6 @@ def compile_command(
 
 
 def compile_manifest_command(compiler: Any, variant: CapturedVariant, target: dict[str, Any], reference: Any, configuration: Any, input_digest: str, parameters: dict[str, Any]) -> ManifestProgram:
-    """Forward exact captured source to the original portable mutation compiler."""
     from ..manifest_commands import ManifestBuildError
 
     if type(configuration) is not dict or set(configuration) != {"configuration", "request"}:
@@ -199,8 +194,6 @@ def compile_manifest_command(compiler: Any, variant: CapturedVariant, target: di
         value = witnesses[name]
         if nullable or tag is None or type(value) is not dict or set(value) != {tag}:
             raise CommandBuildError("MANIFEST_PARAMETER_PROFILE_UNSUPPORTED")
-    # Only original compiler input data enters this configuration. The original
-    # registry closes every action registration and refuses executable backends.
     try:
         program = ManifestProgram.build(compiler, registry, request, bundle_input_digest=input_digest)
         program.bind(reference)

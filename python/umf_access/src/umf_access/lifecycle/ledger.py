@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Approved, source-bound transactional migration application and durable replay.
-
-The caller owns commit and trusted approval/head inputs. These administrative
-methods never admit generated data operations or infer that commit succeeded.
-"""
 from __future__ import annotations
 
 import json
@@ -30,7 +25,7 @@ from .privileges import _verify_native_privileges
 from .seeds import _apply_seeds
 from .witness import _capture_witness, _entry_digest
 
-# A plan whose only effect is to change the `tolerated*` configuration lists (CONTRACT-081).
+# CONTRACT-081
 TOLERATED_CHANGE = 'umf.table-migration/0.8'
 _MAX_ENTRIES = 128
 _MAX_HISTORY_BYTES = 32*1024*1024
@@ -48,13 +43,6 @@ def _verified_plan(plan: dict[str, object]) -> dict[str, Any]:
 
 
 def _authorize_new_effects(plan: dict[str, Any]) -> None:
-    """Require current public compilation admission before first-time effects.
-
-    `_verified_plan` deliberately accepts exact historical v0.1 plans so
-    installed history remains verifiable. That compatibility path is not
-    authorization to execute a previously unreviewed v0.1 change today.
-    Recompile through the public entry point and require its exact result.
-    """
     from umf_codegen import compile_table_migration
 
     request = {
@@ -113,8 +101,7 @@ def _history_rows(connection: Any, schema: str, verify_plan=_verified_plan) -> l
         except CatalogError as error:
             if str(error) != 'migration-replan-required':
                 raise CatalogError('ledger-digest-conflict') from None
-            # The compiler raises this only for a plan that recompiles exactly in
-            # the earlier column shape (CONTRACT-081).
+            # CONTRACT-081
             plan = payload['plan']
         if (number != position or migration_id != plan['id'] or plan_digest != plan['digest']
                 or predecessor != (previous['entryDigest'] if previous else None)
@@ -152,12 +139,6 @@ def apply_table_migration(connection: Any, plan: dict[str, object], *, approved_
                           expected_head: str | None, person_roles: tuple[str, ...],
                           statement_timeout_ms: int = 30_000,
                           lock_timeout_ms: int = 5_000, file_digest: str | None = None) -> dict[str, object]:
-    """Apply/replay an approved initial/append plan in a caller-owned transaction.
-
-    expected_head is the prior receipt's entryDigest (initial None), not a
-    value inferred from the database. History and effects roll back together.
-    A successful result is pending the caller's commit; no writes are retried.
-    """
     return _apply_table_migration(connection,plan,approved_digest=approved_digest,
                                   expected_head=expected_head,person_roles=person_roles,
                                   statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms,file_digest=file_digest)
@@ -201,10 +182,6 @@ def _apply_table_migration(connection,plan,*,approved_digest,expected_head,perso
             installed = history[-1]
             if (source_plan['version'] == TOLERATED_CHANGE and not matches
                     and source_plan['fromBundleDigest'] == installed['plan']['toBundleDigest']):
-                # The installed lists may be the reason for this change, so verify the same
-                # installed source, catalog, roles and witness under the approved new lists.
-                # The plan verifier already proved that the two bundles differ in nothing else.
-                # A replay is never verified this way: a later change may have removed the names.
                 installed = {**installed,'plan':{**installed['plan'],'next':source_plan['next']}}
             _verify_installed(connection,installed,person_roles,statement_timeout_ms,lock_timeout_ms,installation)
         if matches:
@@ -264,9 +241,6 @@ FROM pg_catalog.pg_namespace n WHERE n.nspname=%s""",(schema,))
         _verify_native_privileges(connection,source,person_roles=person_roles,
                                   statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms,
                                   approval_profile=approval_profile,installation=installation)
-        # Phased plans include their typed seed execution as an ordered phase
-        # with a durable prefix receipt. Reapplying seeds during publication
-        # would repeat committed data effects after a recovery boundary.
         if not phases_applied:
             _apply_seeds(connection,source_plan,statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms)
         witness = _capture_witness(connection,source)
@@ -275,8 +249,6 @@ FROM pg_catalog.pg_namespace n WHERE n.nspname=%s""",(schema,))
         payload = {'plan':source_plan,'witness':witness,**({'fileDigest':file_digest} if file_digest is not None else {})}
         _execute(connection,'INSERT INTO '+_q_bound(schema)+'.'+_q_bound(HISTORY)+' (position,migration_id,predecessor_entry_digest,plan_digest,entry_digest,payload) VALUES (%s,%s,%s,%s,%s,%s)',
                  (position,source_plan['id'],expected_head,source_plan['digest'],entry_digest,Jsonb(payload)))
-        # Also verify the newly persisted JSONB round trip, full chain and caps
-        # before exposing a result. No partially durable history is accepted.
         stored = _history_rows(connection,schema,verify_plan)
         if len(stored) != position or stored[-1]['entryDigest'] != entry_digest:
             raise CatalogError('ledger-digest-conflict')
@@ -288,7 +260,6 @@ FROM pg_catalog.pg_namespace n WHERE n.nspname=%s""",(schema,))
 
 def _finalize_phased_migration(connection,plan,*,approved_digest,expected_head,person_roles,
                                statement_timeout_ms=30_000,lock_timeout_ms=5_000,file_digest=None):
-    """Publish history after the mixed runner has durably completed every phase."""
     source_plan = _verified_plan(plan)
     if (not source_plan.get('phases') and source_plan.get('steps')):
         raise CatalogError('mixed-phase-profile')
@@ -301,12 +272,6 @@ def _finalize_phased_migration(connection,plan,*,approved_digest,expected_head,p
 def inspect_table_history(connection: Any, bundle: dict[str, object], *, person_roles: tuple[str, ...],
                           statement_timeout_ms: int = 30_000,
                           lock_timeout_ms: int = 5_000) -> dict[str, object]:
-    """Observe durable history on a fresh transaction after an uncertain commit.
-
-    Caller supplies its expected current source bundle; no stale cohort is
-    silently substituted. The reference includes native metadata, without
-    returning original plans or seed payloads.
-    """
     return _inspect_table_history(connection,bundle,person_roles=person_roles,
                                   statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms)
 
