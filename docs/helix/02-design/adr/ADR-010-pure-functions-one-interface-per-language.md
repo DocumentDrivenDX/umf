@@ -76,7 +76,7 @@ migration"), and DB-001 left that conflict open.
    keep it.
 3. **One entry-point convention and one C ABI.** Every operation is a pure function
    with a name, one JSON request and one JSON result, registered once in the core's
-   operation table (`umf_core_wire::execute_wire` is the existing dispatch). PyO3,
+   operation table (`umf_core_wire::execute_request` is the existing dispatch). PyO3,
    WebAssembly and the C ABI wrap that dispatch and add no per-operation code. The C
    ABI is that dispatch:
 
