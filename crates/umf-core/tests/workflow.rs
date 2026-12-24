@@ -976,7 +976,6 @@ fn durable_intents_and_resumed_windows_do_not_re_evaluate_guards() {
         .permits_retry_of(&other_revision, "unknown", 1, true, false)
         .unwrap());
 
-    // The suppression fact flipped after dispatch; observation is not a guard decision.
     assert!(matches!(
         workflow
             .prepare_effect("send", true, &first, &facts(true), &enrollment)

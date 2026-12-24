@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Tests the public Rust OpenAPI library operations.
 use umf_core::openapi_adapter::{
     export_openapi_document, extract_openapi_schema, get_openapi_node, import_openapi_document,
     index_openapi_schemas, lookup_openapi_resource, propose_openapi_edit,
@@ -9,8 +8,6 @@ use umf_core::openapi_adapter::{
 use umf_core::{context::Context, schema, serialization, value::{Utf16, Value}};
 
 fn runtime() -> (std::sync::Arc<OpenapiRuntime>, Context<'static>) {
-    // Share only immutable compiled resources. Every operation retains its own
-    // fresh context and inputs; resource construction is not a per-case check.
     static RUNTIME: std::sync::OnceLock<std::sync::Arc<OpenapiRuntime>> = std::sync::OnceLock::new();
     let runtime = RUNTIME.get_or_init(|| {
         let mut context = Context::ordinary();
@@ -383,9 +380,6 @@ fn exact_numbers_warn_and_unrelated_document_metadata_survives_edits() {
 #[test]
 fn schema_position_pointers_preserve_unpaired_utf16_code_units() {
     let (runtime, mut ctx) = runtime();
-    // Component schema names follow OAS's ASCII pattern; use a valid component
-    // name and place the unpaired code unit in JSON Schema's unrestricted
-    // `properties` map to exercise UTF-16 pointer preservation.
     let source = Utf16::from(r#"{"openapi":"3.2.1","info":{"title":"UTF16","version":"1"},"paths":{"/\ud800":{"get":{"responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"type":"string"}}}}}}}}}"#);
     let document=import_openapi_document(&source,&Utf16::from("utf16-pointer"),OpenapiFormat::Json,None,&[],&runtime,&mut ctx).unwrap();
     let mut pointer="/paths/~1".encode_utf16().collect::<Vec<_>>();

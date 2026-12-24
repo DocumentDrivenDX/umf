@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Independently captured source numeric-own-key diagnostic order.
 use umf_core::schema::{CompiledSchema, SchemaResources};
 use umf_core::{Context, Utf16, Value};
 fn parse(text: &str) -> Value {

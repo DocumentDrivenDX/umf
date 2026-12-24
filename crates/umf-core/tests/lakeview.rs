@@ -100,7 +100,6 @@ fn duplicate_decoded_keys_invalid_native_shapes_and_bad_source_encoding_refuse()
         .code,
         "SOURCE_ENCODING"
     );
-    // Escaped isolated surrogates are legal JSON string content and retain bytes.
     let source = r#"{"datasets":[{"name":"\ud800","columns":[{"name":"\udfff"}]}]}"#;
     let r = imported(source);
     assert_eq!(

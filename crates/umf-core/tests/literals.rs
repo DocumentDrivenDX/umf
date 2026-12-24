@@ -212,9 +212,6 @@ fn exact_coefficient_meter_charges_decimal_limb_work_before_bigint_parse() {
 
 #[test]
 fn exact_coefficient_wide_work_is_metered_in_portable_chunks() {
-    // This source is modest to construct, while num-bigint's pinned decimal
-    // chunk-by-growing-limb upper bound exceeds u32::MAX. The meter rejects
-    // the first wide-work chunk before BigInt parsing starts.
     let token = Utf16::new(vec![b'9' as u16; 1_300_000]);
     let mut saw_wide_chunk = false;
     let mut meter = |amount: usize| {
@@ -625,9 +622,6 @@ fn numeric_interval_late_meter_failures_remain_operation_errors() {
     .unwrap();
     assert!(total_calls > 10);
 
-    // Exercise late exact-bound parsing and interval arithmetic charges. Any
-    // caller-meter failure remains an operation error rather than a policy
-    // diagnostic, even after ordinary validation has already succeeded.
     for stop_at in total_calls.saturating_sub(8)..total_calls {
         let mut calls = 0usize;
         let mut meter = |_amount: usize| {

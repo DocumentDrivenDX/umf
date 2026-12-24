@@ -458,8 +458,6 @@ fn prepared_resources_recover_and_inputs_remain_unchanged() {
     );
     assert_eq!((&binding, &logical), (&before.0, &before.1));
 
-    // Keep a use of the core serializer in this test as an additional shape
-    // sanity check for the Validation's closed wire representation.
     assert!(
         stringify_compact(&Value::Bool(report.valid))
             .unwrap()

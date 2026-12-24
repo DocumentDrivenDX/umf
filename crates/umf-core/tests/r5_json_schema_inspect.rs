@@ -52,8 +52,6 @@ fn document_inspection_matches_typescript_occurrence_and_uri_diagnostics() {
         .unwrap()
     }
 
-    // Frozen TypeScript inspectJsonSchema expectation: semantic diagnostics
-    // follow the actual extension occurrence, regardless of element identity.
     let mut document = imported();
     let modules = field_mut(&mut document, "modules");
     let Value::Array(modules) = modules else {
@@ -88,8 +86,6 @@ fn document_inspection_matches_typescript_occurrence_and_uri_diagnostics() {
         )]
     );
 
-    // Frozen TypeScript expectation: invalid retrieval URI is a validation
-    // diagnostic (with Error's name in String(error)), not an operation error.
     let mut document = imported();
     let modules = field_mut(&mut document, "modules");
     let Value::Array(modules) = modules else {
@@ -212,9 +208,6 @@ fn document_inspection_matches_typescript_occurrence_and_uri_diagnostics() {
         ]
     );
 
-    // payloadOf-like operations use bare document validation and continue to
-    // select schema/schema; another element's bad extension is inspection
-    // evidence and must not change the seven operation results.
     let mut document = imported();
     let modules = field_mut(&mut document, "modules");
     let Value::Array(modules) = modules else {
@@ -701,7 +694,6 @@ fn from_serde(value: &serde_json::Value) -> Value {
 
 #[test]
 fn independent_upstream_type_vectors_match_the_native_rust_compiler() {
-    // This sample exercises upstream type semantics through the public compiler.
     let cases: serde_json::Value = serde_json::from_str(include_str!(
         "../../../fixtures/json-schema/upstream/draft2020-12/type.json"
     ))
@@ -745,11 +737,7 @@ fn restored_local_and_cross_resource_reference_paths_are_complete_with_matched_v
         &mut Context::ordinary(),
     )
     .unwrap();
-    // US-002 AC2: resolvable local and cross-resource references are back
-    // inside the qualified inspection profile, so the document inspects as
-    // complete with no diagnostic at all. Unresolvable references stay
-    // explicitly incomplete through JSON_SCHEMA_COMPILE (pinned above and in
-    // `inspection_reports_missing_local_references_as_incomplete`).
+    // @covers US-002-AC2
     assert!(diagnostics.is_empty(), "{diagnostics:#?}");
 
     let root = from_serde(&serde_json::from_str::<serde_json::Value>(
@@ -864,9 +852,7 @@ fn restored_local_and_cross_resource_reference_paths_are_complete_with_matched_v
 
 #[test]
 fn pinned_order_fixture_and_reference_bundle_are_complete_with_matched_vectors() {
-    // US-002 AC1/AC2: the published fixtures inspect as complete, and every
-    // validation vector agrees between the native compiler and an independent
-    // Draft 2020-12 oracle, including which instance location fails.
+    // @covers US-002-AC1 @covers US-002-AC2
     let order_text = include_str!("../../../fixtures/json-schema/order.schema.json");
     let mut source = payload(order_text);
     source.base_uri = Utf16::from("https://example.test/order");
@@ -921,9 +907,6 @@ fn pinned_order_fixture_and_reference_bundle_are_complete_with_matched_vectors()
         }
     }
 
-    // The reference bundle keeps retrieval separate: the resolvable variant is
-    // complete and validates through its packaged resource; the same root
-    // without the resource stays explicitly incomplete.
     let mut bundle = payload(r#"{"$ref":"https://example.test/types/amount.json"}"#);
     bundle.resources.push((
         Utf16::from("https://example.test/types/amount.json"),
@@ -1549,10 +1532,6 @@ fn duplicate_native_schema_members_are_not_validator_profile_qualified() {
 
 #[test]
 fn references_into_non_schema_positions_stay_outside_the_qualified_profile() {
-    // BLOCKER regression: the compiler resolves these references and applies
-    // the target as a schema (enforcing even out-of-subset keywords such as
-    // `const` and `not`), but the interpreted profile never walks those
-    // positions, so the document must not claim completeness.
     for source in [
         r##"{"$ref":"#/$defs","$defs":{"const":{"type":"string"}}}"##,
         r##"{"$ref":"#/properties","properties":{"not":{}}}"##,
@@ -1581,10 +1560,6 @@ fn references_into_non_schema_positions_stay_outside_the_qualified_profile() {
         assert_eq!(diagnostics[0].severity, umf_core::Severity::Warning);
     }
 
-    // Matched evidence that the target really is applied as a schema: the
-    // native compiler enforces the `const` reached through the reference and
-    // the independent Draft 2020-12 implementation agrees, which is precisely
-    // why the unqualified target keeps the document incomplete.
     let schema = serde_json::json!({
         "$ref": "#/$defs",
         "$defs": {"const": {"type": "string"}}
@@ -1618,8 +1593,6 @@ fn references_into_non_schema_positions_stay_outside_the_qualified_profile() {
 
 #[test]
 fn duplicate_resource_identities_stay_explicitly_incomplete() {
-    // Ajv refuses the duplicate nested ID while the native compiler can
-    // silently pick one. Nested identity qualification must remain incomplete.
     let shared = payload(
         r##"{"$ref":"https://e.test/a","$defs":{"x":{"$id":"https://e.test/a","type":"string"},"y":{"$id":"https://e.test/a","type":"number"}}}"##,
     );
@@ -1661,10 +1634,6 @@ fn duplicate_resource_identities_stay_explicitly_incomplete() {
 
 #[test]
 fn non_productive_reference_cycles_stay_outside_the_qualified_profile() {
-    // BLOCKER regression: a reference cycle that never descends into the
-    // instance loops on one instance instead of consuming input; native
-    // validation then fails with LIMIT "Schema evaluation depth exceeded" and
-    // Ajv overflows its stack. Inspection must not claim completeness.
     for source in [
         r##"{"$ref":"#"}"##,
         r##"{"$defs":{"a":{"$ref":"#/$defs/b"},"b":{"$ref":"#/$defs/a"}},"$ref":"#/$defs/a"}"##,
@@ -1689,8 +1658,6 @@ fn non_productive_reference_cycles_stay_outside_the_qualified_profile() {
         assert_eq!(diagnostics[0].severity, umf_core::Severity::Warning);
     }
 
-    // Productive control: recursion that descends into the instance stays
-    // inside the qualified profile with no diagnostic at all.
     let recursive = payload(
         r##"{"$ref":"#/$defs/node","$defs":{"node":{"type":"object","properties":{"child":{"$ref":"#/$defs/node"}}}}}"##,
     );
