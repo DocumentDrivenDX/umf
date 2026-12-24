@@ -2068,6 +2068,9 @@
   {
    "kind": "database",
    "id": "signed-published-readable",
+   "targets": [
+    "postgresql"
+   ],
    "statements": [
     {
      "sql": "CREATE ROLE teams_owner NOLOGIN"
@@ -2467,6 +2470,9 @@
   {
    "kind": "database",
    "id": "bad-identity",
+   "targets": [
+    "postgresql"
+   ],
    "statements": [
     {
      "sql": "CREATE ROLE teams_owner NOLOGIN"
@@ -2856,6 +2862,9 @@
   {
    "kind": "database",
    "id": "bad-identity-insert",
+   "targets": [
+    "postgresql"
+   ],
    "statements": [
     {
      "sql": "CREATE ROLE teams_owner NOLOGIN"
