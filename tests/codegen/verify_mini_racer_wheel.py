@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Check the downloaded native V8 wheel against the pinned matrix before install."""
 from __future__ import annotations
 
 import argparse

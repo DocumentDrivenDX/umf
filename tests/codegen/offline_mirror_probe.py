@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Build and qualify the frozen stack mirror in a clean file-index-only venv."""
 from __future__ import annotations
 
 import argparse
@@ -121,9 +120,7 @@ if 'coreSemanticVersion' in lock:
         raise SystemExit('Offline lock package set differs from exact-wheel METADATA closure')
 
 with tempfile.TemporaryDirectory(prefix='umf-offline-mirror-') as directory:
-    # macOS commonly exposes TMPDIR through a symlinked /var/folders alias;
-    # package writers reject symlink ancestors to prevent path substitution.
-    # Resolve our private disposable workspace instead of weakening that guard.
+    # Resolve symlinked macOS TMPDIR aliases; installers guard against symlinked ancestor paths (https://github.com/pypa/pip/pull/3701).
     work = Path(directory).resolve()
     if aggregate_mode:
         requirements_file = work / 'selected-requirements.lock'
@@ -145,8 +142,6 @@ with tempfile.TemporaryDirectory(prefix='umf-offline-mirror-') as directory:
     if check.returncode:
         raise SystemExit('Installed dependency closure is inconsistent:\n' + check.stdout + check.stderr)
 
-    # A complete install is not enough: prove that the mirror itself refuses
-    # missing and altered bytes with the same network-denial boundary active.
     missing_mirror = work / 'missing-mirror'
     shutil.copytree(args.mirror, missing_mirror)
     missing_file = missing_mirror / 'files' / checked_wheels[0]['filename']
@@ -258,9 +253,6 @@ with tempfile.TemporaryDirectory(prefix='umf-offline-mirror-') as directory:
     if observed_versions != expected_versions:
         raise SystemExit('Installed full-stack distribution versions differ from the complete package lock')
 
-    # Prove that installed Core is the selected compiled wheel rather than a
-    # same-named Python fallback or a different native binary. The member and
-    # installed-file digests are compared against the exact locked wheel bytes.
     core_wheels = [item for item in checked_wheels if item['distribution'] == 'umf-core']
     if len(core_wheels) != 1:
         raise SystemExit('Selected Core must have exactly one immutable wheel in the lock')

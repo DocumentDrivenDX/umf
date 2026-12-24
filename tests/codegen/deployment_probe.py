@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed original-compiler parity without a JS executable or network."""
 from __future__ import annotations
 
 import argparse
@@ -57,8 +56,7 @@ with patch.object(subprocess,'Popen',side_effect=only_native_cli), \
                     changed['configuration']['schema'] = 'forged_schema'
                 else:
                     changed['unknown'] = True
-                # ASCII object keys and integral numeric members in these fixtures
-                # make this exact RFC8785, including after each deliberate change.
+                # ASCII keys and integral numerics in these fixtures make this dump exact RFC8785 JCS: https://www.rfc-editor.org/rfc/rfc8785
                 del changed['bundleDigest']
                 changed['bundleDigest'] = hashlib.sha256(json.dumps(changed,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()
                 try:

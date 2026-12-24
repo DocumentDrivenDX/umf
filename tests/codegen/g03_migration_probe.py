@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed embedded G03 discovery/plan parity; no native lifecycle effects."""
 from __future__ import annotations
 
 import argparse
