@@ -2,15 +2,15 @@
 """V8-free bridge to the pinned native UMF codegen CLI."""
 from __future__ import annotations
 
-import functools
 import hashlib
 import json
 import math
 import os
 import selectors
 import subprocess
+import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from importlib import resources
 from importlib.metadata import PackageNotFoundError, version
@@ -378,11 +378,64 @@ def _integral_numbers(value: Any) -> Any:
     return value
 
 
-@functools.cache
-def _installed_engine() -> Any:
-    from umf.rust_codegen import CodegenEngine
+_ENGINE_RESOURCE_FILES = {
+    "coreSchema": "core.schema.json",
+    "referenceSchema": "core.reference-schema.json",
+    "packageSchema": "core.package-schema.json",
+    "constraints": "core.constraints.json",
+    "domainPolicy": "core.domain-policy.json",
+    "tablesPackage": "tables.package.json",
+    "actionsPackage": "actions.package.json",
+    "bindingPackage": "binding.package.json",
+    "stableBindingPackage": "stable-binding.package.json",
+    "sagaPackage": "saga.package.json",
+}
+_CLOCK_STRIDE = 4096
+_engine: Any = None
+_engine_lock = threading.Lock()
 
-    return CodegenEngine.from_installed()
+
+def _strided_clock() -> Callable[[], int]:
+    """Millisecond clock that reads the system clock once per stride of native work charges."""
+    calls = 0
+    last = int(time.monotonic() * 1000)
+
+    def now() -> int:
+        nonlocal calls, last
+        calls += 1
+        if calls % _CLOCK_STRIDE == 0:
+            last = int(time.monotonic() * 1000)
+        return last
+
+    return now
+
+
+def _check_engine_resources(engine: Any) -> None:
+    manifest = _load_resource_manifest()
+    try:
+        installed = {entry["name"]: entry["sha256"] for entry in engine.resource_source_manifest()["resources"]}
+        mismatch = [name for name, sha in installed.items()
+                    if manifest["files"].get(_ENGINE_RESOURCE_FILES.get(name)) != sha]
+    except (KeyError, TypeError, ValueError) as error:
+        raise GenerationError("ENGINE_UNAVAILABLE", "Native codegen resources are unavailable") from error
+    if mismatch or not installed:
+        raise GenerationError("ENGINE_UNAVAILABLE", "Native codegen protocol or resources differ")
+
+
+def _installed_engine(now: Callable[[], int], deadline_ms: int) -> Any:
+    """Return the process engine bound to this call's deadline; the first call loads it under that deadline."""
+    global _engine
+    base = _engine
+    if base is None:
+        with _engine_lock:
+            if _engine is None:
+                from umf.rust_codegen import CodegenEngine
+
+                loaded = CodegenEngine.from_installed(now=now, deadline_ms=deadline_ms)
+                _check_engine_resources(loaded)
+                _engine = loaded
+            base = _engine
+    return base.with_deadline(now, deadline_ms)
 
 
 def _execute_in_process(operation: str, request: dict[str, object], deadline: float) -> dict[str, object]:
@@ -390,7 +443,14 @@ def _execute_in_process(operation: str, request: dict[str, object], deadline: fl
     encode_request, core_error = _verify_native()
     try:
         encode_request(request, deadline=deadline, max_bytes=_MAX_REQUEST)
-        engine = _installed_engine().with_deadline(lambda: int(time.monotonic() * 1000), int(deadline * 1000))
+    except core_error as error:
+        if getattr(error, "code", None) == "DEADLINE":
+            raise GenerationError("GENERATION_TIMEOUT", "Generation deadline expired") from error
+        raise
+    if time.monotonic() >= deadline:
+        raise GenerationError("GENERATION_TIMEOUT", "Generation deadline expired")
+    try:
+        engine = _installed_engine(_strided_clock(), int(deadline * 1000))
         response = engine.call(_IN_PROCESS_OPERATIONS[operation], request)
     except core_error as error:
         code = getattr(error, "code", None)
