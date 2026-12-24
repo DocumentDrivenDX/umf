@@ -31,12 +31,10 @@ export interface SparkDelta4DDLRealization {
 }
 const properties=new Set(['delta.dataSkippingStatsColumns','delta.targetFileSize','delta.parquet.compression.codec','delta.deletedFileRetentionDuration','delta.logRetentionDuration']);
 export type SparkDelta4TargetBinding = {
-  /** Existing local relation plus path; useful where a stable catalog relation is available. */
   kind:'relation';
   relation:readonly string[];
   location:string;
 } | {
-  /** Direct Delta path relation avoids creating a metastore binding for local installations. */
   kind:'delta-path';
   path:string;
 }

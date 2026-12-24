@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in post-authentication receipt effect-frame admission controls."""
 import math
 import re
 import unittest

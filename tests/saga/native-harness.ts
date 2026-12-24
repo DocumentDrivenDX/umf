@@ -15,7 +15,6 @@ async function recordProviderPlatform(container:string,containerId:string,imageI
  }finally{await rm(lock,{recursive:true,force:true});}
 }
 export interface SagaNativeCluster {coordinator:SagaCoordinator;providers:[ReferenceActionStore,ReferenceActionStore];version:string;container:string}
-/** Each run creates and removes only its UUID-owned PostgreSQL 17.9 container. */
 export async function withSagaNativeCluster<T>(operation:(cluster:SagaNativeCluster)=>Promise<T>):Promise<T>{
  return withOwnedPostgres({prefix:'umf-saga-reference-',database:'saga_coordinator',additionalDatabases:['saga_provider_a','saga_provider_b']},async fixture=>{
   await recordProviderPlatform(fixture.container,fixture.containerId,fixture.imageId,fixture.imageDigests,{version:fixture.version,number:fixture.versionNumber});

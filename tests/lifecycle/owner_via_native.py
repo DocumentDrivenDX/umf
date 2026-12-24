@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Native PostgreSQL oracle for the exact legal owner-plus-via authoring case."""
 from __future__ import annotations
 
 import argparse
@@ -43,8 +42,6 @@ with psycopg.connect(args.dsn,autocommit=True) as admin:
             admin.execute('SET LOCAL search_path=pg_catalog')
             for step in bundle['steps']:
                 admin.execute(step['sql'])
-        # Fabricated host-owned rows: Alice owns matter 1; Alice is assigned to
-        # matter 2, which Bob owns. Charlie has no owner or membership match.
         admin.execute(sql.SQL("INSERT INTO {} (client_id,client_name) VALUES (1,'Synthetic client')").format(sql.Identifier(cfg['schema'],'clients')))
         admin.execute(sql.SQL("INSERT INTO {} (timekeeper_id,timekeeper_name,timekeeper_level,billing_rate) VALUES (1,'Synthetic','associate',125.00),(2,'Synthetic','partner',250.00)").format(sql.Identifier(cfg['schema'],'timekeepers')))
         matters=sql.Identifier(cfg['schema'],'matters');teams=sql.Identifier(cfg['schema'],'matter_teams')
@@ -61,7 +58,6 @@ with psycopg.connect(args.dsn,autocommit=True) as admin:
         try:visible(alice,sql.SQL('UPDATE {} SET matter_id=99 WHERE matter_id=2 RETURNING matter_id').format(matters))
         except psycopg.errors.InsufficientPrivilege:check('old-row-visible-new-row-with-check-denies',True)
         else:raise AssertionError('owner-plus-via WITH CHECK accepted an unassigned new row')
-        # Host authorization changes are observed on the next statement.
         admin.execute(sql.SQL('UPDATE {} SET database_role={} WHERE matter_id=2').format(teams,sql.Literal(bob)))
         check('membership-reassignment-revokes-alice',visible(alice,sql.SQL('SELECT matter_id FROM {} WHERE matter_id=2').format(matters))==[])
         check('membership-reassignment-grants-bob',visible(bob,sql.SQL('SELECT matter_id FROM {} WHERE matter_id=2').format(matters))==[(2,)])

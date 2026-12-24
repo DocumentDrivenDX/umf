@@ -1,5 +1,3 @@
-"""Verifier and fixed SQL assembler for Rust-issued one-root read algebra."""
-
 from __future__ import annotations
 
 import hashlib
@@ -836,7 +834,6 @@ def _validate_algebra(
 def _validate_required_inner_joins(
     roots: object, native_source: Mapping[str, object]
 ) -> None:
-    """Cross-check per-root join cuts against the complete verified native3 facts."""
     if not isinstance(roots, Mapping):
         raise ValueError("joined roots are malformed")
     native_rows = native_source.get("relationships")
@@ -996,8 +993,6 @@ def _validate_join_descriptor(
         expression = r'"[rt]"\.' + _QUOTED
         if carrier == "string":
             expression += r' COLLATE pg_catalog\."C"'
-        # This accepts one issuer alias and one direct column, including the
-        # profile's explicit C collation for strings.
         if re.fullmatch(expression + r' AS "((?:[^"]|"")+)"', sql_value) is None:
             raise ValueError("joined projection is not a qualified native column")
         if sql_value != expected_sql:
@@ -1096,7 +1091,6 @@ def _validate_forward_connection(
     predicates: Mapping[str, object],
     native_columns: Mapping[str, Mapping[str, object]],
 ) -> None:
-    """Verify the closed Rust-issued v5 profile without interpreting SQL."""
     support_value = root["forwardConnectionSupport"]
     if not isinstance(support_value, Mapping):
         raise TypeError("forward connection support is malformed")
@@ -1404,7 +1398,6 @@ def _validate_v2_root(
     *,
     v3: bool = False,
 ) -> None:
-    """Validate source Key proof and terminal descriptor closure for G3."""
     primary_key = root["primaryKey"]
     _text(root["primaryKeyId"], "generated source Key ID")
     if not isinstance(primary_key, (list, tuple)) or not 1 <= len(primary_key) <= 16:
@@ -1491,7 +1484,6 @@ def _validate_get_many(
     fields: Mapping[str, object],
     native_columns: Mapping[str, Mapping[str, object]],
 ) -> None:
-    """Validate the closed Rust-issued Key codec and batch SQL template pins."""
     descriptor = _object(
         root["getMany"],
         {
@@ -1815,8 +1807,6 @@ def bind_read(
                 output.get("carrier") == "timestamp"
                 and native_type.get("kind") != "timestamptz"
             ):
-                # The first result codec represents instants only; local SQL
-                # timestamps need a distinct issued wrapper profile.
                 raise GeneratedExecutionError("UNSUPPORTED")
             reference = _decode_field_key(field_id)
             outputs_list.append(output)
@@ -1987,7 +1977,6 @@ def _bind_read_profile(
     *,
     profile: str,
 ):
-    """Bind one issued Boolean/terminal profile without interpreting UMF or SQL."""
     from umf_access_generated_executor._values import (
         BoundReadProgramV2,
         BoundReadProgramV3,
@@ -2770,7 +2759,6 @@ def bind_get_many(
 def _validate_get_many_key_components(
     root: Mapping[str, object], key_id: str, components: object
 ) -> tuple[object, ...]:
-    """Run the admitted original-Key codecs without SQL, scope, or a lease."""
     descriptor = cast(Mapping[str, object], root["getMany"])
     key_fields = cast(
         tuple[Mapping[str, object], ...] | list[Mapping[str, object], ...],
@@ -2811,11 +2799,7 @@ def validate_get_many_key(
     target: TargetBinding,
     native_table: object = None,
 ) -> tuple[object, ...]:
-    """Validate exact issued Key codecs for a host Node-key parser.
-
-    This pure helper returns normalized native components and never opens a
-    provider lease or creates a SQL program.
-    """
+    """Validate exact issued Key codecs for a host Node-key parser."""
     if any(type(value) is not str or not value for value in (module, record, key_id)):
         raise GeneratedExecutionError("INVALID")
     if type(components) is not tuple:

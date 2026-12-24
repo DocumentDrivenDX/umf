@@ -107,8 +107,6 @@ with psycopg.connect(args.dsn,autocommit=True) as c:
   if old_apply.returncode:raise RuntimeError(old_apply.stderr)
   old_receipts=json.loads(old_apply.stdout)
   assert old_receipts['first']['status']=='applied-in-transaction' and old_receipts['second']['status']=='applied-in-transaction',old_receipts
-  # Exact published access/codegen wrote both history entries; current access must
-  # validate the same source and observe both entries without executing effects.
   c.execute(sql.SQL('SET ROLE {}').format(sql.Identifier(published_cfg['ownerRole'])));c.execute('SET search_path=pg_catalog')
   with c.transaction():
    published_history=inspect_table_history(c,published_artifact['next'],person_roles=tuple(published_people))
@@ -146,8 +144,6 @@ with psycopg.connect(args.dsn,autocommit=True) as c:
   else:raise AssertionError('malformed file digest admitted')
   assert c.execute(sql.SQL('SELECT to_regclass(%s)',),(cfg['schema']+'.umf_lifecycle_progress',)).fetchone()==(None,)
   record('malformed-digest-refuses-before-fence')
-  # First effect creates only the nullable column. A new user trigger and external
-  # role authority must be rejected before the following Weft backfill executes.
   staged=apply_mixed_migration(c,p,approved_digest=p['digest'],expected_head=base['headDigest'],person_roles=(alice,bob),file_digest=file,stop_after_phase=1);assert staged['status']=='in-progress'
   blocked_backfills=[];boundary_orig=mixed._run_required_phase
   def count_blocked_phase(conn,plan,phase,*args,**kwargs):
@@ -219,8 +215,6 @@ with psycopg.connect(args.dsn,autocommit=True) as c:
    c.execute('RESET ROLE'); rows=c.execute(sql.SQL('SELECT review_state FROM {}.matters ORDER BY matter_id').format(sql.Identifier(cfg['schema']))).fetchall(); c.execute(sql.SQL('SET ROLE {}').format(sql.Identifier(cfg['ownerRole'])))
    assert rows==[('restricted',),('restricted',)],rows
    record('backfill-effect-committed-once-after-unknown-result')
-   # The source index lookup builds successfully but its committed effect is
-   # deliberately reported unknown; resume must observe, not issue CREATE twice.
    creates=[];oldexec=mixed._execute
    def count_create(conn,statement,parameters=()):
     if statement.startswith('CREATE INDEX CONCURRENTLY'):creates.append(statement)
@@ -240,13 +234,10 @@ with psycopg.connect(args.dsn,autocommit=True) as c:
     record('concurrent-index-success-observed-without-replay')
     record('failed-unique-index-requires-explicit-repair')
    finally:mixed._execute=oldexec
-   # Resolve the duplicate rows while the generation head remains fenced, then
-   # explicitly authorize repair of only the exact source-selected invalid index.
    c.execute('RESET ROLE');c.execute(sql.SQL("UPDATE {}.matters SET matter_title='Unique synthetic title' WHERE matter_id=2").format(sql.Identifier(cfg['schema'])));c.execute(sql.SQL('SET ROLE {}').format(sql.Identifier(cfg['ownerRole'])))
    repaired=apply_mixed_migration(c,p,approved_digest=p['digest'],expected_head=base['headDigest'],person_roles=(alice,bob),file_digest=file,repair_invalid=True,stop_after_phase=10)
    assert repaired['status']=='in-progress',repaired
    record('source-shaped-invalid-index-repaired-explicitly')
-   # Seed effect has its own final phase and conflict:error proves no replay.
    seed_calls=[];oldseed=seeds._apply_seeds
    def count_seed(*args,**kwargs):seed_calls.append(1);return oldseed(*args,**kwargs)
    seeds._apply_seeds=count_seed
@@ -264,7 +255,6 @@ with psycopg.connect(args.dsn,autocommit=True) as c:
    record('conflict-error-seed-not-replayed')
    assert c.execute(sql.SQL('SELECT to_regclass(%s)',),(cfg['schema']+'.umf_lifecycle_progress',)).fetchone()==(None,)
    record('publication-drops-progress-relation')
-   # Replays enforce both original file and predecessor bindings without effects.
    for kwargs in ({'file_digest':None},{'file_digest':'e'*64},{'expected_head':'f'*64,'file_digest':file}):
     call_args={'expected_head':base['headDigest'],'file_digest':file};call_args.update(kwargs)
     try:apply_mixed_migration(c,p,approved_digest=p['digest'],person_roles=(alice,bob),**call_args)

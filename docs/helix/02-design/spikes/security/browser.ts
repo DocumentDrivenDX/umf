@@ -1,4 +1,4 @@
-// @covers US-079-AC10 -- scoped composition/ProjectRead spike only.
+// @covers US-079-AC10
 import {chromium} from "playwright";
 import {corpus} from "./model";
 import {createHash} from "node:crypto";

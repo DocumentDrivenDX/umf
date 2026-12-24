@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Saved results on the `umf.signed-identity/0.1` profile belong to a signed kind and subject (CONTRACT-087)."""
 import hashlib
 import hmac
 import json

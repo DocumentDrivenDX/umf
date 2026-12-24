@@ -34,8 +34,6 @@ function report(value:unknown):{valid:boolean;complete:false;diagnostics:Diagnos
  return {valid:result.valid===true,complete:false,diagnostics:Array.isArray(result.diagnostics)?result.diagnostics as Diagnostic[]:[]};
 }
 
-/** Public catalog API backed by the native capture kernel. The facade only
- * shapes the existing public result types; capture validation and edits remain Rust-owned. */
 export function createPostgresqlCatalogRustDefault(engine:Engine,isNativeUmfCoreError:Guard,createRegistry:()=>Registry) {
  const inspectPayload=(payload:Json)=>{
   try{return report(engine.postgresql.inspectPayload({payload}) as unknown)}

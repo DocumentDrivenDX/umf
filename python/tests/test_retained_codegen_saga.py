@@ -1,9 +1,3 @@
-"""Focused REAL retained-owner optional-Saga controls; not public1M evidence.
-
-The existing installed legacy Saga19 remains a separate required gate. These
-private owner checks use the existing unbounded diagnostic allowance, not a new
-cap or an alternative public support claim.
-"""
 import copy
 import hashlib
 import importlib.util
@@ -57,7 +51,6 @@ class PrivateRetainedSagaNativeTests(unittest.TestCase):
         vector=next(row for row in corpus['cases'] if row['id']=='ordered-baseline')
         original=copy.deepcopy(vector['source']);reports=[]
         for _ in range(2):
-            # This is the real retained handle, not SagaRuntime/default dispatch.
             with patch.object(_rust_core,'execute_codegen_wire',side_effect=AssertionError('Legacy wire cannot substitute for retained owner operation')):
                 result=engine.call('inspectSagas',{'source':vector['source']})
             self.assertIs(result['ok'],True);report=result['result']
@@ -66,8 +59,6 @@ class PrivateRetainedSagaNativeTests(unittest.TestCase):
             reports.append(report)
         self.assertEqual(vector['source'],original)
         self.assertFalse(set(objects(reports[0]['source'])) & set(objects(reports[1]['source'])))
-        # Apply the ORIGINAL independent oracle to both actual observations.
-        # No native/SDK/browser producer is invoked by this oracle adapter.
         javascript="""
 import {verifySagaVectors} from './scripts/saga-portable/verify.ts';
 const data=await Bun.stdin.json();

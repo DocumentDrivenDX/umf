@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Compiler-free reader admission checks before a native session lease."""
-
 from __future__ import annotations
 
 import sys
@@ -19,8 +17,6 @@ from umf_access.unified import (
 )
 from umf_access_generated_executor import ExecutionScope, prepare_generated
 
-# Share the verifier's canonical artifact builder rather than a second local
-# implementation of manifest digests and external receipt pins.
 _EXECUTOR_TESTS = (
     Path(__file__).resolve().parents[2] / "umf_access_generated_executor" / "tests"
 )

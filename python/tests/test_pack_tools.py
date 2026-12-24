@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Public Python surface for the Rust Pack Tools source compiler."""
 
 import pytest
 

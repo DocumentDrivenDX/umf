@@ -64,7 +64,6 @@ test('wire interpretation bounds refuse rather than trim and a known positive is
 
 test('parameter and query stages share the private literal budget',()=>{
  const f=domainFixture(),t=f.catalog.transforms[0],value={string:'x'.repeat(3000)};
- // Parameters and the authored range fit together. Comparing the range crosses the shared work bound.
  t.parameters=Array.from({length:31},(_,i)=>({name:String(i),field:domainRef('output'),value}));
  t.disclosureProfile=[{kind:'range',bucket:{field:domainRef('output'),value}}];t.queryUse.aggregate='disclosed';
  expect(validateProtectionParameters(f.policy,f.catalog,f.closure).status).toBe('validated-parameters');

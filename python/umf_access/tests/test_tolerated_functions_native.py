@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Operator-named tolerated platform functions on native PostgreSQL 18 (CONTRACT-081, #201).
-
-Reproduces Databricks Lakebase's shape with fabricated names: PUBLIC-executable
-event-trigger helper functions in `public`, owned by a platform role. Needs the
-pgserver local PostgreSQL profile or PostgreSQL 18 binaries (`initdb`, `postgres`)
-on PATH; the cluster listens on a Unix socket only.
-"""
 from __future__ import annotations
 
 import json
@@ -31,9 +24,9 @@ HELPERS = (
 )
 LAKEBASE = [f"public.{name}()" for name in HELPERS]
 PLATFORM = "lb_platform_admin"
-OTHER = "lb_other_platform"  # a second role outside the configured roles
+OTHER = "lb_other_platform"
 EXTRA = "lb_extra_group"
-PORT = "54718"  # a Unix-socket file name only; the cluster never listens on TCP
+PORT = "54718"
 
 
 def _binaries() -> Path:
@@ -101,7 +94,6 @@ def _bundle(world, tolerated):
 
 
 def _attempt(admin, world, tolerated, *, before=(), search_path="pg_catalog"):
-    """Install the bundle's steps as the owner, run the check, always roll back."""
     bundle = _bundle(world, tolerated)
     cfg = bundle["configuration"]
     with admin.transaction(force_rollback=True):
@@ -184,12 +176,9 @@ def test_a_function_owned_by_an_install_role_cannot_be_tolerated(admin, world):
 
 @pytest.mark.parametrize("search_path", ['"$user", public', "public, pg_catalog"])
 def test_a_search_path_other_than_pg_catalog_is_refused_before_any_name_is_compared(admin, world, search_path):
-    """The name match uses regprocedure::text, which drops `public.` when public is on the path.
-    That is only sound because the install boundary insists on search_path=pg_catalog first."""
     assert _attempt(admin, world, LAKEBASE, search_path=search_path)[1] == "install-authority-required"
 
 
-# --- hardening from the security review (CONTRACT-081 "Tolerated platform functions") ---------------------
 
 def _callable_definer(owner=PLATFORM):
     return ["CREATE FUNCTION public.lb_callable_definer() RETURNS integer LANGUAGE sql SECURITY DEFINER AS $$SELECT 1$$",
@@ -243,7 +232,6 @@ def test_an_event_trigger_function_in_another_language_is_refused(admin, world, 
 
 
 def test_an_undecidable_predicate_still_counts_as_external_authority(admin, world):
-    """Without a plpgsql language row the predicate is NULL, not false; the per-role check alone must refuse."""
     cfg = _bundle(world, LAKEBASE)["configuration"]
     with admin.transaction(force_rollback=True):
         oid = admin.execute("SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s", (cfg["personRole"],)).fetchone()[0]
@@ -255,7 +243,6 @@ def test_an_undecidable_predicate_still_counts_as_external_authority(admin, worl
 
 
 def test_the_allowed_language_refuses_a_direct_call(admin, world):
-    """The rule rests on this: PostgreSQL will not run a plpgsql event-trigger function on request."""
     for call in ("SELECT public.grant_all_on_new_sequences()",
                  "DO $$BEGIN PERFORM public.grant_all_on_new_sequences(); END$$"):
         with pytest.raises(psycopg.errors.FeatureNotSupported, match="can only be called as triggers"):
@@ -279,7 +266,6 @@ def test_ownership_transferred_to_a_configured_role_is_refused(admin, world, rol
 @pytest.mark.parametrize("role_key", ["ownerRole", "personRole", "batchRole"])
 def test_a_configured_role_that_is_a_member_of_the_function_owner_is_refused(admin, world, role_key):
     member = [f"GRANT {PLATFORM} TO {{{role_key}}}"]
-    # The install owner's own membership is also caught earlier by the role-scope check.
     assert _attempt(admin, world, LAKEBASE, before=member)[1] in ("tolerated-function-invalid", "role-scope-mismatch")
 
 
@@ -296,15 +282,12 @@ def test_an_execute_grant_to_an_unrelated_role_does_not_matter(admin, world):
 
 
 def test_the_operator_trusts_the_body_and_the_external_owner_of_a_named_function(admin, world):
-    """Documented in CONTRACT-081: the check pins signature, return type, language, settings and PUBLIC-only access,
-    not the body or which unrelated role owns the function. This pins that boundary so a change is deliberate."""
     changed = [f"ALTER FUNCTION public.grant_all_on_new_sequences() OWNER TO {OTHER}",
                "CREATE OR REPLACE FUNCTION public.grant_all_on_new_sequences() RETURNS event_trigger "
                "LANGUAGE plpgsql SECURITY DEFINER AS $$BEGIN PERFORM 1; END$$"]
     assert not isinstance(_attempt(admin, world, LAKEBASE, before=changed)[1], str)
 
 
-# --- the public umf-table CLI -------------------------------------------------------------------------
 
 def _cli(args):
     import contextlib
@@ -318,7 +301,6 @@ def _cli(args):
 
 @pytest.fixture()
 def cli_database(admin, world):
-    """A fresh database holding Lakebase-shaped helpers; the module's throwaway cluster is removed afterwards."""
     cfg = world["configuration"]
     name = "umf_cli_" + os.urandom(4).hex()
     admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))

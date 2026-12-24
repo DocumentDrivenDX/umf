@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Public core capability boundary for the opt-in related-Key JSON parser."""
 
 from __future__ import annotations
 

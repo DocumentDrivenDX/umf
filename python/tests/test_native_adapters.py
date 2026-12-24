@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""One public adapter capability baseline against the built Rust extension."""
 import json
 from pathlib import Path
 import unittest

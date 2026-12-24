@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Source controls for the external G11 journal; these do not attest a target."""
 from __future__ import annotations
 
 import hashlib
@@ -30,7 +29,6 @@ def _hex(char: str = 'a') -> str:
 
 @contextmanager
 def _synthetic_control_lease(operation_kind: str):
-    """Test-only token for journal controls; no native authority is asserted."""
     del operation_kind
     lease = object()
     with patch('umf_access.lifecycle.owner_bootstrap._resolve_original_control_lease',
@@ -137,8 +135,6 @@ def _provision_reserved(journal: ExternalCustodyJournal) -> tuple[str, str]:
 
 
 class _SourceControlOwnerAdapter:
-    """Synthetic adapter for journal controls only; never native qualification."""
-
     binding = None
 
     def __init__(self) -> None:
@@ -414,8 +410,6 @@ class ExternalCustodyJournalTests(unittest.TestCase):
             custodian.register_target(request, control_lease=lease)
         self.assertEqual(self.journal.snapshot()['sequence'], 3)
         self.assertEqual(self.journal.snapshot()['pending'], {})
-        # The next call reobserves and issues a new volatile handle from the
-        # same confirmed registration; it does not reserve a second ID.
         with _synthetic_control_lease('registration-apply') as lease:
             reissued = custodian.register_target(request, control_lease=lease)
         self.assertEqual(self.journal.snapshot()['sequence'], 4)

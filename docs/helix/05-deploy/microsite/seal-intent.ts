@@ -37,7 +37,6 @@ async function transact(mode:IDBTransactionMode,operation:(object:IDBObjectStore
 export function readSealIntent(){return transact('readonly',(object,result,fail)=>{
  const request=object.get('current');request.onsuccess=()=>{try{result(parse(request.result));}catch(error){fail(error);}};
 });}
-/** Atomic cross-tab reservation. Completion, not request success, permits dispatch. */
 export async function reserveSealIntent(value:SealIntent){
  const text=encode(value);
  await transact('readwrite',(object,result,fail)=>{
@@ -47,7 +46,6 @@ export async function reserveSealIntent(value:SealIntent){
   }catch(error){fail(error);}};
  });
 }
-/** A stale page cannot overwrite another original request with a later response. */
 export async function settleSealIntent(value:SealIntent){
  const text=encode(value);
  await transact('readwrite',(object,result,fail)=>{

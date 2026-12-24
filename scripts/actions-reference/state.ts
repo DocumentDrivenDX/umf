@@ -26,7 +26,6 @@ export function validateReferenceFields(sourceInput:Document,recordInput:{module
  for(const member of members){const field=knownActionModel(source,member,'field'),key=actionFieldValueKey(member);if(!Object.hasOwn(fields,key)){if(field.nullability==='required')throw new UmfError('PARAMETER','Required native member absent');}else {if(!isCoreLiteralShape(fields[key]))throw new UmfError('PARAMETER','Expected exact native typed literal');referenceLiteral(source,member,fields[key]!,false);}}
  return fields;
 }
-/** Trusted qualified seed writer: all native aliases are established from actual core Key tuples. */
 export async function seedReferenceEntity(tx:SQL,control:ReferenceStoreControl,source:Document,record:{module:string;element:string},fieldsInput:Record<string,CoreLiteral>,version='v0'):Promise<string>{
  source=copyJson(source) as unknown as Document;record=copyJson(record) as unknown as {module:string;element:string};
  if(typeof version!=='string'||!version||version.length>256)throw new UmfError('PARAMETER','Invalid native resource version');
@@ -37,7 +36,6 @@ export async function seedReferenceEntity(tx:SQL,control:ReferenceStoreControl,s
  for(const alias of aliases){const encoded=referenceAliasIdentity(alias.entity,alias.tupleHex);await tx`insert into action_key_alias(store,identity,entity) values (${control.id},${encoded},${id})`;}
  return id;
 }
-/** Caller must retain the qualified store lock through execution and commit. */
 export async function freezeReferenceState(tx:SQL,control:ReferenceStoreControl,preparedInput:PreparedReferenceAction,handlers?:ReferenceHandlerRegistry):Promise<FrozenReferenceState>{
  const submitted=copyJson(preparedInput) as unknown as PreparedReferenceAction,revision=await readReferenceRevision(tx,control,submitted.target);
  if(canonicalSchemaJson(submitted.deployment??null)!==canonicalSchemaJson(revision.deployment??null))throw new UmfError('SELECTOR','Prepared deployment must match authoritative retained deployment');
@@ -65,11 +63,9 @@ export async function freezeReferenceState(tx:SQL,control:ReferenceStoreControl,
    const identity=encodeReferenceIdentity([reference,row.source_entity,row.target_entity]);if(querySeen.has(identity))throw new UmfError('SELECTOR','Duplicate native relationship set member');querySeen.add(identity);if(seenLinks.has(identity))continue;seenLinks.add(identity);links.push({relationship:reference,sourceEntity:row.source_entity,targetEntity:row.target_entity});
   }
  }
- // Refuse structural overflow rather than truncate an authoritative snapshot.
  return {frames,parameters,missingInputs,links:copyJson(links) as unknown as NativeReferenceLink[]};
 }
 
-/** Executor-owned exact identity lookup, never a handler query capability. */
 export async function resolveReferenceEntity(tx:SQL,control:ReferenceStoreControl,source:Document,entity:ActionEntityInput,tupleHex:string):Promise<NativeReferenceEntity|null>{
  const identity=referenceAliasIdentity(entity,tupleHex);
   const rows=await tx`select e.id::text,e.record,e.fields,e.version,e.primary_key from action_key_alias a join action_entity e on e.store=a.store and e.id=a.entity where a.store=${control.id} and a.lookup=action_identity_lookup(${identity}) and a.identity=${identity}`;

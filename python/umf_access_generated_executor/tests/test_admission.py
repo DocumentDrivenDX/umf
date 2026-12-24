@@ -442,7 +442,6 @@ class AdmissionTests(unittest.TestCase):
                 ),
             }
         )
-        # The manifest and trusted receipt pin canonical bytes, so formatting tampering refuses.
         with self.assertRaises(GeneratedExecutionError) as raised:
             prepare_generated(manifest, tampered_files, trusted, target)
         self.assertEqual(raised.exception.code, "ARTIFACT_REFUSED")

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Serve Wrangler's local D1 over JSON lines: one request line is one primary batch.
-// Usage: node d1_local.mjs <directory containing node_modules/wrangler> <empty scratch directory>
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';

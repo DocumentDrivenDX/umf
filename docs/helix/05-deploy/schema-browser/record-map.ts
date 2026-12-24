@@ -75,8 +75,6 @@ export function renderRecordMap(root:HTMLElement,initial:ComponentModel,options:
    if(section.isConnected)lifecycle.observe(doc,{childList:true,subtree:true});
    pending.remove();summary.textContent=summaryText(projection.drawable.length);section.dataset.state='ready';section.dispatchEvent(new CustomEvent('umf:record-map-ready',{bubbles:true}));
   })().catch(error=>{if(!destroyed&&current===generation){drawing?.destroy();drawing=undefined;section.dataset.state='error';const message=el('p','Diagram unavailable: '+(error instanceof Error?error.message:String(error)));message.setAttribute('role','alert');canvas.prepend(message);canvas.querySelector('[role="status"]')?.remove();}throw error;});
-  // Existing synchronous consumers can inspect errors in the DOM. Consumers
-  // needing a finished graph await the same promise returned by ready/update.
   void ready.catch(()=>{});return ready;
  };
  choices(options.focus??'');select.onchange=()=>{void draw(select.value);options.onFocusChange?.(select.value);};full.onclick=()=>{select.value='';void draw('');options.onFocusChange?.('');};void draw(options.focus??'');

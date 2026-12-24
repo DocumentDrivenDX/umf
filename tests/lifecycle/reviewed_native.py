@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""PostgreSQL acceptance for source-reviewed table migration v0.2."""
 from __future__ import annotations
 
 import argparse
@@ -105,7 +104,6 @@ with psycopg.connect(args.dsn,autocommit=True) as admin:
 
                     if case['id']=='drop-court' and index==0:
                         unreviewed=compile_plan('drop-unreviewed',{**predecessor,'digest':'a'*64},current_bundle,next_bundle)
-                        # v0.2 refuses unmarked destructive changes before any native action.
                         check('drop-without-review-marker-refuses',unreviewed['status']=='blocked' and any(d['code']=='destructive_change_unreviewed' for d in unreviewed.get('diagnostics',[])))
                         wrong=copy.deepcopy(transition['options']);wrong['reviewedChanges'][0]['newDigest']='0'*64
                         stale_marker=compile_plan(transition['id']+'-wrong-marker',predecessor,current_bundle,next_bundle,wrong)

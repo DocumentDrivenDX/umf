@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Versioned bridge for the Rust operation-frame and cursor semantics."""
 
 from __future__ import annotations
 

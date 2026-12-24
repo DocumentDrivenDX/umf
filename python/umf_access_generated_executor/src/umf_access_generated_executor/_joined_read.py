@@ -1,4 +1,3 @@
-"""Pure binding and result validation for the issued required-inner-join slice."""
 from __future__ import annotations
 
 import hashlib
@@ -200,8 +199,6 @@ def validate_joined_result(call: GeneratedJoinedReadCall, result: Mapping[str, o
     from umf_access_generated_executor._values import _preflight_joined_result
 
     try:
-        # The envelope and its nested frame/error object are untrusted too.
-        # Measure before set(), thawing, or any container copy.
         _preflight_joined_result(response)
     except (TypeError, ValueError, OverflowError):
         return False
@@ -224,8 +221,6 @@ def validate_joined_result(call: GeneratedJoinedReadCall, result: Mapping[str, o
     else:
         return False
     try:
-        # Check the public Mapping before thawing/copying it. This bounds both
-        # traversal work and memory use for callback supplied frames.
         _preflight_joined_result(frame)
         frame = thaw_json(frame)
     except (TypeError, ValueError):

@@ -20,8 +20,6 @@ def index_path(name):
 
 
 def index_candidate(archive):
-    # Crate names may contain dashes. The prepared versions are full SemVer
-    # triplets, and the archive's manifest independently verifies the split.
     name, version = archive.stem.rsplit("-", 1)
     value = crate_metadata(archive, {"name": name, "version": version})
     dependencies = []

@@ -22,8 +22,6 @@ test('@covers US-046-AC10 @covers US-047-AC2: consumer selects the binding and s
   const declared=getBinding(selected,logical),report=projectBindingIndexes(selected,logical,'report');
   expect(report.target).toEqual(declared.target);
   const index=declared.indexes.find(i=>i.name==='ordered')!,support=report.outcomes.find(o=>o.name===index.name)!;
-  // This consumer's index-backed access policy is conditional on the selected
-  // binding report; it is not a claim that native engines cannot scan or sort.
   const indexBacked=support.outcome==='exact'&&index.kind==='btree';
   return {target:declared.target.system,filterableByDeclaredIndex:indexBacked,sortableByDeclaredIndex:indexBacked,outcome:support.outcome};
  });

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Runtime helper oracle agreement, separate from pending generated-model replay."""
-
 import json
 import unittest
 from decimal import Decimal
@@ -35,10 +33,6 @@ def primitive(literal):
 
 
 def check(vector, field, literal):
-    """Fixture adapter supplies explicit resolved constraints to public helpers.
-
-    This is test scaffolding, not runtime schema interpretation or generation.
-    """
     if literal is None:
         if field["nullability"] != "absent-allowed":
             raise ValueError("null not admitted")
@@ -115,7 +109,7 @@ class GoldenVectors(unittest.TestCase):
         checked = 0
         for vector in corpus["vectors"]:
             if vector["field"].get("scalarType") in ("date", "timestamp"):
-                continue  # CONTRACT-075, not the generic core oracle.
+                continue
             with self.subTest(vector=vector["id"]):
                 if vector["expected"]:
                     check(vector, vector["field"], vector["literal"])

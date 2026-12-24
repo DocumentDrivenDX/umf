@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Compatibility façade over the Rust JSON/YAML 1.2 reader and writer."""
 
 from ._rust import read_value, write_value
 from .models import Document

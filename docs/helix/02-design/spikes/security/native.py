@@ -43,7 +43,6 @@ assert setup.returncode == 0, setup.stderr
 server = sql("SELECT version();")
 assert server.returncode == 0
 
-# Independent expected oracle: no native predicate or graph query is reused.
 assignments = {("Alice", "A"): True, ("Alice", "B"): False, ("Bob", "B"): True}
 resources = {"RA": "A", "RB": "B", "RO": None}
 for who in ["Alice", "Bob", "Outsider"]:
@@ -79,7 +78,6 @@ observe("role-reset", "BEGIN; SET LOCAL ROLE umf_security_alice; COMMIT; SELECT 
         ["none"], ["US-056-AC5"])
 observe("cannot-adopt-other-role", "SET ROLE umf_security_bob;", [],
         ["US-056-AC5"], "umf_security_alice", "permission denied")
-# Deliberate disposable membership drift: identity must remain the original connection actor.
 drift = sql("GRANT umf_security_bob TO umf_security_alice;")
 assert drift.returncode == 0, drift.stderr
 observe("delegated-role-original-actor", "SET LOCAL ROLE umf_security_bob; SELECT current_user,session_user;",
@@ -90,7 +88,6 @@ observe("delegated-role-graph-identity", "SET LOCAL ROLE umf_security_bob; SELEC
         ["RA"], ["US-056-AC2", "US-056-AC5"], "umf_security_alice")
 observe("delegated-role-mask-identity", "SET LOCAL ROLE umf_security_bob; SELECT id FROM sec.safe_resource ORDER BY id;",
         ["SA"], ["US-056-AC5", "US-056-AC6"], "umf_security_alice")
-# A meaningful weakened control demonstrates the exact impersonation defect.
 auth_source = re.search(r"CREATE FUNCTION sec.allowed\(p text\).*?\$\$;", (HERE / "postgresql.sql").read_text(), re.S)
 assert auth_source is not None
 original = auth_source.group(0).replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION", 1)
@@ -111,7 +108,6 @@ observe("cannot-change-authenticated-actor", "SET SESSION AUTHORIZATION umf_secu
         ["US-056-AC5"], "umf_security_alice", "permission denied")
 observe("caller-authored-subject-is-ignored", "SET LOCAL umf.subject='Bob'; SELECT id FROM sec.resource ORDER BY id;", ["RA"],
         ["US-056-AC1", "US-056-AC5"], "umf_security_alice")
-# Every ordinary observation uses an actual unprivileged connection identity.
 
 observe("excluded-admin-bypass", "SELECT id FROM sec.resource ORDER BY id;", ["RA", "RB", "RO"],
         ["US-056-AC5"])

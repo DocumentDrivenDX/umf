@@ -88,11 +88,6 @@ test('single exclusive bounds reject integer and decimal domain extrema',()=>{
    expect(validateCoreFieldValue(receipt,{module:'m',element:'f'},token(extreme) as any).valid).toBe(true);
   }
  }
- // Each native core-model route re-decodes the five trusted schema/policy
- // resources and rebuilds the Rust Engine per call, so this extrema sweep pays
- // that fixed cost hundreds of times. Measured locally it ran 420 s while the
- // nightly default budget is 120 s; give it a justified budget without
- // weakening any assertion.
 },600000);
 
 test('range emptiness checks do not expand enormous numeric domains',()=>{

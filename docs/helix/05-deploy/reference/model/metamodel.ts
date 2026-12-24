@@ -6,9 +6,6 @@ export interface SelfModelCatalog {
 }
 
 /**
- * Project only relationships actually declared by the authored language model.
- * A Field is listed once under its owning Record; shape links add edges only
- * when their target resolves to another authored Record definition.
  */
 export function selfModelGraph(catalog:SelfModelCatalog){
  if(catalog.profile!=='umf.metamodel/1'||catalog.document.umf!=='0.10.0')throw Error('SELF_MODEL_PROTOCOL');

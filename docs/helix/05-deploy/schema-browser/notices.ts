@@ -1,6 +1,5 @@
 import {dirname,join,resolve} from 'node:path';
 import {readdir} from 'node:fs/promises';
-/** Preserve license/notice texts for packages actually included in the browser bundle. */
 export async function thirdPartyNotices(repo:string,inputs:string[]):Promise<string>{
  const packages=new Map<string,{path:string;data:any}>();
  for(const input of inputs){if(!input.includes('node_modules/'))continue;let path=dirname(resolve(repo,input));

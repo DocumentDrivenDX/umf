@@ -6,8 +6,6 @@ import {
 } from '../../src/index-node-v4';
 
 const fixture = await Bun.file('fixtures/validation/field-postgresql-native.json').json();
-// Derived input for one complete captured composite, not a fresh native capture.
-// Shared definitions and opaque query/reconstruction archives remain untouched.
 const capture = JSON.parse(fixture.nativeSource);
 const address = capture.snapshot.compositeTypes.find((type: {schema:string;name:string}) => type.schema === 'sales' && type.name === 'address');
 if (!address) throw new Error('Captured sales.address fixture is required');

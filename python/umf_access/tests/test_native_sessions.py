@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Scheduling and lease fault injection only; these doubles do not qualify PostgreSQL."""
 from __future__ import annotations
 
 import asyncio

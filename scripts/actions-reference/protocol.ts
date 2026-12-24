@@ -9,7 +9,6 @@ export interface ReferenceInvokeRequest {protocol:'umf.actions.tx/1';target:Revi
 const refuse=(message:string):never=>{throw new UmfError('PARAMETER',message);};
 function exact(value:unknown,keys:string[],required:string[]):Record<string,unknown>{if(!value||typeof value!=='object'||Array.isArray(value))return refuse('Expected exact request object');const object=value as Record<string,unknown>;if(Object.keys(object).some(k=>!keys.includes(k))||required.some(k=>!Object.hasOwn(object,k)))refuse('Unknown/missing request member');return object;}
 function text(value:unknown,max=256):void {if(typeof value!=='string'||!value||value.length>max)refuse('Invalid bounded identity');}
-/** Exact transport admission is separate from original-revision typed interpretation. */
 export function admitReferenceRequest(input:unknown,operation:'invoke'|'lookup'|'preview'):ReferenceInvokeRequest {
  if(!['invoke','lookup','preview'].includes(operation))refuse('Unsupported logical operation');
  const source=copyJson(input),optional=operation==='preview'?['expectedVersions']:operation==='lookup'?['key','expectedVersions']:['key','expectedVersions','correlation'];
@@ -20,7 +19,6 @@ export function admitReferenceRequest(input:unknown,operation:'invoke'|'lookup'|
  if(Object.hasOwn(object,'expectedVersions')){if(!Array.isArray(object.expectedVersions)||object.expectedVersions.length>256)refuse('Invalid concurrency assertion bound');const seen=new Set<string>();for(const entry of object.expectedVersions as unknown[]){const assertion=exact(entry,['frame','version'],['frame','version']);text(assertion.frame);text(assertion.version);if(seen.has(assertion.frame as string))refuse('Duplicate frame version assertion');seen.add(assertion.frame as string);}}
  return source as unknown as ReferenceInvokeRequest;
 }
-/** Request array order is nonsemantic; concurrency checks/fingerprints follow declaration order. */
 export function canonicalReferenceVersions(action:Action,request:ReferenceInvokeRequest):ExpectedActionVersion[] {
  const frames=[...action.reads,...action.writes],assertions=request.expectedVersions??[];if(new Set(frames.map(f=>f.id)).size!==frames.length)refuse('Ambiguous frame identity');
  if(assertions.some(a=>!frames.some(f=>f.id===a.frame))||new Set(assertions.map(a=>a.frame)).size!==assertions.length)refuse('Unknown/duplicate asserted frame');

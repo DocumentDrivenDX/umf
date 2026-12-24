@@ -7,6 +7,6 @@ class Owner:
 class Other:
     pass
 
-# @covers US-082-AC2
+
 def misuse(root: Query[Owner, Owner, str], memo: Column[Owner, str | None], p: Param[str | None]):
     root.filter(if_present(p, lambda v: memo == v))

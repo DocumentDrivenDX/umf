@@ -1,5 +1,3 @@
-"""Verified native-table projection values from inventoried build output."""
-
 from __future__ import annotations
 
 import hashlib
@@ -281,7 +279,6 @@ _RELATIONSHIP_REFUSALS = frozenset({
 def _check_native_relationships(
     source: Mapping[str, object], configuration: Mapping[str, object]
 ) -> None:
-    """Check the closed `/3` projection's relationship, binding and DDL pins."""
     catalog = _object(
         source["expectedCatalog"],
         {"tables", "checks", "keys", "foreignKeys"},
@@ -674,7 +671,6 @@ class AdmittedNativeTable:
 def admitted_native_table(
     manifest: GeneratedManifest, files: GeneratedFiles
 ) -> AdmittedNativeTable | None:
-    """Internal admission hook; caller must already have verified the final artifact."""
     try:
         return AdmittedNativeTable._from_verified(manifest, files)
     except (KeyError, TypeError, ValueError, UnicodeError, RecursionError):

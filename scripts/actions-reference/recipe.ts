@@ -13,10 +13,8 @@ import type {FrozenReferenceState,NativeReferenceEntity} from './state';
 import {ReferenceMutationGateway} from './gateway';
 export type CandidateRecipeEffectsResult={kind:'rejected'|'conflict';code:string;subject:string}|{kind:'candidate';updates:NativeReferenceEntity[];changes:{kind:'created'|'updated'|'deleted';entity:NativeReferenceEntity}[];links:ReturnType<ReferenceMutationGateway['linkChanges']>;orderedChanges:ReturnType<ReferenceMutationGateway['candidateChanges']>;effects:{effect:string;status:'verified';outcome:'changed'|'no-op'}[];pre:ActionBusinessState;post:ActionBusinessState};
 export type CandidateRecipeResult=Exclude<CandidateRecipeEffectsResult,{kind:'candidate'}>|(Omit<Extract<CandidateRecipeEffectsResult,{kind:'candidate'}>,'pre'|'post'>&{postconditions:{condition:string;status:'satisfied'}[]});
-/** Trusted executor composition only: no authentication, persistence or commit certificate. */
 export function executeCandidateRecipeEffects(preparedInput:PreparedReferenceAction,stateInput:FrozenReferenceState):CandidateRecipeEffectsResult{
  const prepared=copyJson(preparedInput) as unknown as PreparedReferenceAction;
- // Parameters are a trusted Map from native freeze; copy values before execution.
  const state:FrozenReferenceState={links:copyJson(stateInput.links??[]) as unknown as NonNullable<FrozenReferenceState['links']>,frames:copyJson(stateInput.frames) as unknown as FrozenReferenceState['frames'],missingInputs:[...stateInput.missingInputs],parameters:new Map([...stateInput.parameters].map(([id,entity])=>[id,entity?copyJson(entity) as unknown as NativeReferenceEntity:null]))};
  const {source,action,inputs}=prepared;
  qualifyReferenceCandidateRecipe(source,action);
@@ -29,12 +27,10 @@ export function executeCandidateRecipeEffects(preparedInput:PreparedReferenceAct
  const post=gateway.ruleState('post');
  return {kind:'candidate',updates:gateway.updates(),changes:gateway.changes(),links:gateway.linkChanges(),orderedChanges:gateway.candidateChanges(),effects,pre,post};
 }
-/** Native caller validates final storage invariants before this ordered rule stage. */
 export function verifyReferencePostconditions(prepared:PreparedReferenceAction,pre:ActionBusinessState,post:ActionBusinessState,outputs:ActionInputs={}):{condition:string;status:'satisfied'}[]{
  for(const condition of prepared.action.postconditions)if(!evaluateActionRule(prepared.source,prepared.action,condition.rule,'post',{inputs:prepared.inputs,outputs,pre,post}))throw new UmfError('POSTCONDITION','Declared postcondition failed');
  return prepared.action.postconditions.map(condition=>({condition:condition.id,status:'satisfied'}));
 }
-/** Pure candidate convenience; native execution uses the split final-invariant/rule stages. */
 export function executeCandidateRecipe(prepared:PreparedReferenceAction,state:FrozenReferenceState):CandidateRecipeResult{
  const candidate=executeCandidateRecipeEffects(prepared,state);if(candidate.kind!=='candidate')return candidate;
  const {pre,post,...result}=candidate;return {...result,postconditions:verifyReferencePostconditions(prepared,pre,post)};

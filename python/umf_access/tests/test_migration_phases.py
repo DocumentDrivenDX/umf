@@ -197,7 +197,6 @@ class MigrationPhaseTests(unittest.TestCase):
 
     def test_g11_execution05_requires_exact_generation_ingress_profile(self):
         candidate = self._g11_minimal_plan()
-        # The current compiler emits this exact four-member execution profile.
         candidate['executionProfile'] = {
             'version': 'umf.table-migration-execution/0.5',
             'progressRelation': 'umf_lifecycle_progress',

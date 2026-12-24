@@ -5,7 +5,6 @@ import type {PreparedReferenceAction} from './preparation';
 import type {FrozenReferenceState} from './state';
 import {ReferenceMutationGateway} from './gateway';
 export type ReferencePreconditionDecision={kind:'ready';pre:ActionBusinessState}|{kind:'rejected';stage:'input'|'precondition';code:string;subject:string}|{kind:'conflict';code:string;subject:string};
-/** Advisory checks and invoke use identical ordered checks; this executes no business primitive. */
 export function checkReferencePreconditions(prepared:PreparedReferenceAction,state:FrozenReferenceState):ReferencePreconditionDecision{
  const {source,action,inputs}=prepared;
  if(state.missingInputs.length)return {kind:'rejected',stage:'input',code:'ENTITY_MISSING',subject:state.missingInputs[0]!};

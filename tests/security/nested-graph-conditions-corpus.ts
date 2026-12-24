@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** @covers US-056-AC2 @covers US-056-AC6 @covers US-056-AC10
- * Supplied complete graph semantics only; no native authority or backend promotion. */
+/** @covers US-056-AC2 US-056-AC6 US-056-AC10 */
 import vectors from './nested-graph-condition-vectors.json';
 import {compileCandidateCatalogProgram} from '../../src/extensions/security/catalog-program-candidate';
 import {evaluateCandidateCatalogReadDisclosureBatch as produce} from '../../src/extensions/security/catalog-runtime-candidate';
@@ -18,7 +17,6 @@ export function runNestedGraphConditionsCorpus(){
   check(packet.id+'-exact-original-cells',result.batch?.rows,packet.expectedKeys.map(key=>[{disposition:'original',value:{string:key}},{disposition:'original',value:{integerToken:({RA:'100',RB:'200',RO:'300'} as any)[key]}}]));
   check(packet.id+'-original-codec',inspectSecurityDisclosureV2(result.batch,s.policy,s.catalog,s.closure).status,'validated-disclosure');
  }
- // False/true branch absorption must never suppress the global preflight.
  const base=vectors.packets.find(p=>p.id==='base:Outsider')!;
  for(const defect of ['graph-coverage','graph-role','field-coverage','field-value','endpoint-population']){
   const cut:any=structuredClone(base.cut);
@@ -29,7 +27,6 @@ export function runNestedGraphConditionsCorpus(){
   if(defect==='endpoint-population')cut.facts=cut.facts.filter((f:any)=>!(f.type.elementId==='Assignment'&&f.key[0].string==='AA'));
   const result=produce(program,initial.owner,cut,initial.selection);check('preflight-'+defect,result,{version:'umf.security.logical-disclosure-batch/0.1-candidate',status:'refused',complete:false,authority:false,sources:null,decisions:[],resources:[],batch:null});
  }
- // Original truth tables include U; U is never an absorbing value.
  for(const a of ['F','U','T'] as const)for(const b of ['F','U','T'] as const){
   check('truth-and-'+a+b,securityAnd([a,b]),a==='F'||b==='F'?'F':a==='U'||b==='U'?'U':'T');
   check('truth-or-'+a+b,securityOr([a,b]),a==='T'||b==='T'?'T':a==='U'||b==='U'?'U':'F');

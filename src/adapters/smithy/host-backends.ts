@@ -13,7 +13,6 @@ export function createSmithyJavaScriptSelectionBackend(module:{assemble(sourcesJ
  return {...createSmithyJavaScriptBackend(module),select:(model,selector,control)=>module.select(model,selector,control)};
 }
 
-/** Worker backend receives only source files already admitted by the Rust runtime. */
 export function createSmithyWorkerBackend(options:{workerUrl:string|URL;timeoutMs?:number}):SmithySelectionBackend{
  const timeoutMs=options.timeoutMs??30000;
  if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>120000||!(typeof options.workerUrl==='string'&&options.workerUrl.length>0||options.workerUrl instanceof URL)||Object.keys(options).some(k=>!['workerUrl','timeoutMs'].includes(k)))throw new UmfError('SMITHY_WORKER_OPTIONS','Worker URL and a 1–120000 ms deadline are required');

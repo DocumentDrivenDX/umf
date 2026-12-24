@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Pure selector/inventory checks for the immutable embedder cohort."""
 from __future__ import annotations
 
 import re
@@ -32,7 +31,6 @@ def normalized_name(value: str) -> str:
 
 
 def validate_exact_wheel_inventory(packages: list[dict], wheels: list[dict]) -> None:
-    """Require one selected wheel for each template distribution, no extras."""
     expected = [normalized_name(item['distribution']) for item in packages]
     actual = [normalized_name(item['distribution']) for item in wheels]
     if (not expected or len(set(expected)) != len(expected)
@@ -42,7 +40,6 @@ def validate_exact_wheel_inventory(packages: list[dict], wheels: list[dict]) -> 
 
 
 def validate_exact_profile_closure(package_catalog: list[dict], selected_distributions: list[str]) -> None:
-    """Require the original18 catalog and its complete selected closure."""
     catalog_names = [normalized_name(item['distribution']) for item in package_catalog]
     expected_names = set(EXPECTED_PROFILE_VERSIONS)
     if (len(catalog_names) != len(EXPECTED_PROFILE_VERSIONS)
@@ -60,7 +57,6 @@ def validate_exact_profile_closure(package_catalog: list[dict], selected_distrib
 def validate_release_asset_urls(repository_url: str, release_tag: str,
                                 wheel_url: str, wheel_filename: str,
                                 sdist_url: str, sdist_filename: str) -> None:
-    """Require both selected files to be assets of this exact repository release."""
     repository = urllib.parse.urlparse(repository_url)
     wheel = urllib.parse.urlparse(wheel_url)
     sdist = urllib.parse.urlparse(sdist_url)
@@ -82,19 +78,12 @@ def validate_release_asset_urls(repository_url: str, release_tag: str,
 
 def dependency_closure(root_distributions: list[str], package_catalog: list[dict],
                        metadata_by_distribution: dict[str, dict], marker_environment: dict) -> list[str]:
-    """Resolve exact pinned wheel rows using active Requires-Dist markers/specifiers.
-
-    `metadata_by_distribution` must be read from the exact candidate wheel files,
-    including roots and every catalog row. Roots are explicitly supplied by the
-    profile; only their transitive active Requires-Dist closure is added.
-    """
     return resolve_dependency_closure(root_distributions, package_catalog,
                                       metadata_by_distribution, marker_environment)['selectedNormalizedDistributions']
 
 
 def resolve_dependency_closure(root_distributions: list[str], package_catalog: list[dict],
                                metadata_by_distribution: dict[str, dict], marker_environment: dict) -> dict:
-    """Resolve closure and retain each checked edge for lock auditability."""
     try:
         from packaging.requirements import Requirement
         from packaging.utils import canonicalize_name

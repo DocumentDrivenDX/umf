@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Baseline for the Rust registry-backed generic adapter CLI transport."""
 import json
 import os
 import subprocess

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Actual generated non-temporal codec checks; target carriers unqualified."""
-
 import ast
 import json
 import os
@@ -49,7 +47,6 @@ class GeneratedCodecTests(unittest.TestCase):
         for path in modules:
             tree = ast.parse(path.read_text())
             for node in ast.walk(tree):
-                # TYPE_CHECKING imports are declarative and never execute here.
                 if (
                     isinstance(node, ast.If)
                     and isinstance(node.test, ast.Name)

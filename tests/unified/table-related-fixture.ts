@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {tableOperationSource} from './table-operation-fixture';
-/** A source-declared association intentionally carries no foreign key. */
 export function relatedSource(nested=false){
  const source=tableOperationSource() as any,module=source.modules[0],payload=module.extensions['umf.tables'];
  const ref=(element:string)=>({module:'demo',element});

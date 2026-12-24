@@ -132,8 +132,6 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
                     raise Rollback
             except Rollback:
                 pass
-        # Native permission semantics: disabled edges do not make an effective
-        # audience path, and legitimate person membership can span other plugins.
         with admin.transaction():
             admin.execute(grant(batch,alice,False,False))
             admin.execute(grant(bridge,bob))

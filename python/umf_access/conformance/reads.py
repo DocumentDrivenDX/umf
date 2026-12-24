@@ -1,10 +1,3 @@
-"""Shared non-temporal read assertions against an engine-owned fixture.
-
-The fixture owns native setup/teardown, independent reference observations and
-fault placement. These checks grant no authority and cannot substitute for the
-engine's native witnesses. No connection, replacement target or retry is created.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
@@ -29,7 +22,7 @@ READ_CASES = (
 
 
 class ConformanceFailure(AssertionError):
-    """An exercising assertion failed; this is not an engine outcome."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -38,8 +31,6 @@ class ReadWitness:
     plan: ReadPlan
     arguments: Mapping[str, object]
     reference_rows: Callable[[], Sequence[object]]
-    # The owner must install the fault in the native boundary, including after
-    # fetch/before closing for withheld_rows; the suite does not simulate it.
     prepare: Callable[[], None] | None = None
     refusal: type[Exception] | None = None
     source_complete: Callable[[], bool] | None = None
@@ -47,9 +38,7 @@ class ReadWitness:
 
 
 class ReadFixture(Protocol):
-    def open(self, case: str) -> AbstractContextManager[ReadWitness]:
-        """Own a fresh native fixture interval and cleanup even on assertion failure."""
-        ...
+    def open(self, case: str) -> AbstractContextManager[ReadWitness]: ...
 
 
 def _require(condition: bool, message: str) -> None:
@@ -77,8 +66,6 @@ def _refuses(call: Callable[[], object], expected: type[Exception]) -> None:
 
 
 class _ObservedTarget:
-    """Count dispatch without replacing any original target behavior."""
-
     def __init__(self, target: ReadTarget):
         self.target, self.dispatches = target, 0
 
@@ -99,7 +86,6 @@ class _ObservedTarget:
 
 
 def run_read_case(fixture: ReadFixture, case: str) -> None:
-    """Execute one assertion group; unknown/unavailable cases never pass silently."""
     if case not in READ_CASES:
         raise ValueError("unknown read conformance case: " + case)
     with fixture.open(case) as witness:
@@ -222,7 +208,6 @@ def run_read_case(fixture: ReadFixture, case: str) -> None:
 def run_read_suite(
     fixture: ReadFixture, *, cases: Sequence[str] = READ_CASES
 ) -> tuple[str, ...]:
-    """Return only exercising successes. Exceptions propagate; no native claims added."""
     completed = []
     for case in cases:
         run_read_case(fixture, case)

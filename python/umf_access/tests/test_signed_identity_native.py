@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Verifying functions of the proposed `umf.signed-identity/0.1` on PostgreSQL 18 (SD-034 slice 1).
-
-Fabricated people and keys, on a Unix-socket-only cluster that never listens on TCP. Needs the
-PostgreSQL 18 server binaries (`initdb`, `pg_ctl`); skips without them. CI runs it in the
-`python-tolerated-native` job.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -39,7 +33,7 @@ from umf_access.unified.signed_identity import (
 )
 
 VECTORS = json.loads((Path(__file__).resolve().parents[3] / "fixtures/signed-identity/vectors-0.1.json").read_text())
-PORT = "54719"  # a Unix-socket file name only
+PORT = "54719"
 SCHEMA, OWNER, PERSON, BATCH, LOGIN = "sid_app", "sid_owner", "sid_person", "sid_batch", "sid_login"
 KEY = bytes(range(100, 132))
 OTHER_KEY = bytes(range(200, 232))
@@ -110,7 +104,6 @@ RULES = f"SELECT {_f('umf_identity_person()')}, {_f('umf_identity_person_verifie
 
 
 def _answers(connection, role, value):
-    """Rule-function answers and the session function's outcome, as `role`, with `value` stated."""
     connection.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role)))
     if value is not None:
         connection.execute(SET_SQL, (value,))
@@ -209,7 +202,6 @@ BAD = {
     "signed roles that are not a list": ("malformed", lambda c: _raw("k1", KEY, _sign(c).split(".", 2)[2].replace('"roles":["editor"]', '"roles":"editor"'))),
     "signed group that is not text": ("malformed", lambda c: _raw("k1", KEY, _sign(c).split(".", 2)[2].replace('"groups":["100"', '"groups":[100'))),
     "signed unknown kind": ("malformed", lambda c: _raw("k1", KEY, _sign(c).split(".", 2)[2].replace('"person"', '"admin"'))),
-    # Signed bodies that would make parsing raise if they reached it (review of #253).
     "signed number too large for numeric": ("malformed", lambda c: _raw("k1", KEY, '{"a":1e1000000}')),
     "signed deep nesting": ("malformed", lambda c: _raw("k1", KEY, '{"a":' + "[" * 30000 + "]" * 30000 + "}")),
     "signed deep nesting of objects": ("malformed", lambda c: _raw("k1", KEY, '{"a":' * 20000 + '"x"' + "}" * 20000)),
@@ -227,7 +219,6 @@ BAD = {
 
 
 def _with(connection, member, value, *, raw=False):
-    """A correctly signed body of this transaction with one member replaced, as signed JSON text."""
     members = json.loads(_sign(connection).split(".", 2)[2])
     members[member] = "@@" if raw else value
     text = json.dumps(members, separators=(",", ":"), ensure_ascii=False)
@@ -256,7 +247,6 @@ def test_the_longest_lifetime_the_signer_allows_is_accepted(login):
 
 
 def _one_fact_changed(connection, member, change):
-    """Rule and session answers for a value signed with this transaction's facts but one."""
     facts = _facts(connection.execute(FACTS_SQL).fetchone())
     assert _answers(connection, PERSON, _sign(connection, facts=facts))[0][1] is True
     changed = TransactionFacts(**{**facts.__dict__, member: change(getattr(facts, member))})
@@ -281,7 +271,6 @@ def test_value_signed_for_a_start_one_microsecond_off_alone_is_refused(login):
 
 
 def test_value_from_an_earlier_transaction_in_the_same_message_is_refused_by_its_virtual_id(login):
-    # Same connection and same start time: only the virtual transaction id tells them apart.
     rows = []
     with login.cursor() as cursor:
         cursor.execute(f"BEGIN; {FACTS_SQL}; COMMIT; BEGIN; {FACTS_SQL}")

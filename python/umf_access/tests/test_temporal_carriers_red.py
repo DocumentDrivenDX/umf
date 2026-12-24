@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""CONTRACT-075 carrier corpus. Not a permissive token parser or target codec.
-
-Proposed temporal_token(kind, carrier) ABI requires generator-owner agreement.
-Only admitted source tokens are parsed here to construct Python test inputs.
-"""
-
 import json
 import unittest
 from datetime import UTC, date, datetime, timedelta, timezone, tzinfo
@@ -112,8 +106,6 @@ class TemporalCarrierTests(unittest.TestCase):
 
     # @covers US-081-AC2
     def test_python_datetime_oracle_across_epoch_and_gregorian_boundaries(self):
-        # Python's date/datetime implementation is the independent carrier and
-        # normalization oracle; no timestamp float or local timezone is used.
         values = (
             datetime(1, 1, 1, tzinfo=UTC),
             datetime(1600, 2, 29, 23, 59, 59, 999999, tzinfo=UTC),

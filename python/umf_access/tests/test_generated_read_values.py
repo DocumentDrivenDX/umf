@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Exact native DB-API decoding for positional generated-read frames."""
-
 from __future__ import annotations
 
 import unittest

@@ -14,7 +14,6 @@ export function referenceLiteral(source:Document,field:{module:string;element:st
  }
 }
 
-/** Structural check for detached literal values at the host boundary. */
 export function isCoreLiteralShape(input:unknown):boolean {
  const pending=[input],number=/^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$/;
  while(pending.length){const value=pending.pop();if(value===null)continue;if(!value||typeof value!=='object'||Array.isArray(value))return false;

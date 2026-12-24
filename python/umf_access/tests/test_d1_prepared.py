@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""The D1 read artifact: what it refuses to project, and how it installs and reads."""
-
 import json
 import sys
 from pathlib import Path
@@ -29,8 +27,6 @@ _WRITABLE = {"Note": ["amount", "enabled", "payload"], "Task": ["taskValue"]}
 
 
 def test_artifact_bytes_are_stable():
-    # An installed database stores the head and compares its exact DDL, and hosts pin
-    # these digests. A change here strands every existing installation.
     read = prepare_d1_read(SOURCE, policy=POLICY)
     write = prepare_d1_writes(SOURCE, read, policy=POLICY, writable_fields=_WRITABLE)
     assert (

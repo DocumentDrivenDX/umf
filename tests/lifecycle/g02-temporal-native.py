@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed-cohort G02 date/instant/UUID/boolean backfills on disposable PG."""
 from __future__ import annotations
 
 import argparse, hashlib, json, time, traceback
@@ -45,14 +44,11 @@ def table_rows(connection,cfg):
     expr=[]
     for name in column_order:
         expr.append(sql.Identifier(name)+sql.SQL('::pg_catalog.text') if name not in ('id','owner','sourceActive','active') else sql.Identifier(name)+sql.SQL('::pg_catalog.text'))
-    # Boolean text output is normalized to PostgreSQL's stable "true"/"false" form.
     query=sql.SQL('SELECT ')+sql.SQL(',').join(expr)+sql.SQL(' FROM {} ORDER BY id').format(sql.Identifier(cfg['schema'],'people'))
     return connection.execute(query).fetchall()
 def observer_context(connection):
     return connection.execute("SELECT session_user,current_user,current_setting('row_security'),current_setting('role'),rolsuper,rolbypassrls FROM pg_catalog.pg_roles WHERE rolname=current_user").fetchone()
 def matched_null_initial_rows(individuals):
-    # Independent handwritten full-row oracle for the rollback fixture. Keep in
-    # lockstep with the human-authored fixture values, never AST evaluation.
     alice,bob=individuals
     return [
         ('p1',alice,'2012-03-04',None,None,None,None,None,None,None),
@@ -119,9 +115,6 @@ def run_case(index,case_input,cfg_input,individuals_input,role_by_fixture_input,
                 approval=host.record_approval(MigrationRequest(plan,head,file_digest),decision='approved',qualification_profile='postgresql18/0.1',evidence_digest=evidence)
                 if case.get('expectedFailure')=='null-result':
                     from umf_access.lifecycle.witness import _capture_witness
-                    # A separate trusted observer bypasses FORCE RLS for both
-                    # snapshots. The host connection remains under the owner
-                    # role and pg_catalog search_path for all lifecycle effects.
                     with psycopg.connect(dsn,autocommit=True) as observer:
                         observer.execute('SET TIME ZONE UTC')
                         observer.execute('SET default_transaction_read_only=on')
@@ -180,9 +173,6 @@ def run_case(index,case_input,cfg_input,individuals_input,role_by_fixture_input,
                         except psycopg.errors.InsufficientPrivilege as error:check(case['id']+'-approval-ACL-'+role,error.sqlstate=='42501')
                         else:raise AssertionError('Non-owner role read lifecycle approval relation')
                     finally:connection.execute('RESET ROLE')
-                # Execute the unchanged retained .1 create through the ordinary
-                # generated table-writer path. currentPrincipal binds the
-                # authenticated role; no fixture value is rewritten at runtime.
                 next_source=json.loads(next_bundle['source']['utf8'])
                 module=next_source['modules'][0];table_spec=module['extensions']['umf.tables']['tables'][0]
                 element_types={element['id']:element.get('scalarType') for element in module['elements'] if element['kind']=='field'}
@@ -416,8 +406,6 @@ def main():
     args.report.parent.mkdir(parents=True,exist_ok=True)
     args.report.write_text(json.dumps(report,indent=2)+'\n')
     if unknown_active and executor is not None:
-        # Thread cancellation does not stop running work. Keep the failure receipt
-        # durable, then let the existing outer TERM/KILL bound end this process.
         executor.shutdown(wait=True,cancel_futures=True)
     if not all_pass:
         raise SystemExit(1)

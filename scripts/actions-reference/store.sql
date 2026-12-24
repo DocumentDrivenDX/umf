@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: MIT OR Apache-2.0
--- TD-901 lossless qualification store. Bounded digest indexes never establish exact identity.
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE FUNCTION action_identity_lookup(value text) RETURNS bytea LANGUAGE SQL IMMUTABLE STRICT
  AS $$ SELECT public.digest(value,'sha256') $$;
@@ -17,7 +16,6 @@ CREATE TABLE action_store (
  policy_version bigint NOT NULL DEFAULT 0 CHECK (policy_version >= 0)
 );
 CREATE INDEX action_store_lookup ON action_store(lookup);
--- This trigger changes no business content. It serializes exact uniqueness and immutable identity.
 CREATE FUNCTION action_exact_identity_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE duplicate boolean;
 BEGIN
@@ -200,7 +198,6 @@ BEGIN
  RETURN NEW;
 END $$;
 CREATE TRIGGER action_outcome_retention BEFORE UPDATE OR DELETE ON action_outcome FOR EACH ROW EXECUTE FUNCTION action_outcome_retention_guard();
--- Executor-controlled discovery authority is independent of revision and caller metadata.
 CREATE TABLE action_replay_policy (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  store bigint NOT NULL REFERENCES action_store(id),
@@ -219,7 +216,6 @@ BEGIN
 END $$;
 CREATE TRIGGER action_key_alias_target BEFORE UPDATE ON action_key_alias FOR EACH ROW EXECUTE FUNCTION action_alias_target_guard();
 
--- Operator-owned durable qualification catalog; request metadata cannot install code.
 CREATE TABLE action_handler_deployment (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  store bigint NOT NULL REFERENCES action_store(id),
@@ -242,8 +238,6 @@ END $$;
 CREATE TRIGGER action_handler_deployment_retention BEFORE UPDATE OR DELETE ON action_handler_deployment
  FOR EACH ROW EXECUTE FUNCTION action_handler_deployment_guard();
 
--- Protected terminal evidence is append-only; retention maintenance requires a
--- separately qualified interface rather than arbitrary caller/handler mutation.
 CREATE FUNCTION action_audit_immutable_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  IF TG_OP='UPDATE' AND NOT OLD.expired AND NEW.expired AND statement_timestamp()>=OLD.expires_at
@@ -253,7 +247,6 @@ END $$;
 CREATE TRIGGER action_audit_immutable BEFORE UPDATE OR DELETE ON action_audit
  FOR EACH ROW EXECUTE FUNCTION action_audit_immutable_guard();
 
--- Audit reader authority is independent of invocation and replay-discovery authority.
 CREATE TABLE action_audit_policy (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  store bigint NOT NULL REFERENCES action_store(id),
@@ -276,7 +269,6 @@ CREATE INDEX action_audit_retention_lookup ON action_audit_retention(store,looku
 CREATE TRIGGER action_audit_retention_identity BEFORE INSERT OR UPDATE ON action_audit_retention
  FOR EACH ROW EXECUTE FUNCTION action_exact_identity_guard();
 
--- Installation-level observation journal: deliberately no business-store/revision FK.
 CREATE TABLE action_attempt_retention (
  singleton boolean PRIMARY KEY CHECK (singleton),
  seconds integer NOT NULL CHECK (seconds BETWEEN 1 AND 31536000)
@@ -301,7 +293,6 @@ END $$;
 CREATE TRIGGER action_attempt_immutable BEFORE UPDATE OR DELETE ON action_attempt
  FOR EACH ROW EXECUTE FUNCTION action_attempt_immutable_guard();
 
--- Opaque versions require an exact, immutable ordering witness; hashes are not order keys.
 CREATE TABLE action_receipt (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  store bigint NOT NULL REFERENCES action_store(id),
@@ -326,7 +317,6 @@ CREATE TRIGGER action_outbox_immutable BEFORE UPDATE OR DELETE ON action_outbox
 CREATE TRIGGER action_projection_event_immutable BEFORE UPDATE OR DELETE ON action_projection_event
  FOR EACH ROW EXECUTE FUNCTION action_commit_fact_immutable_guard();
 
--- Local epoch history survives consumer restart; offline backups still require external operator history.
 CREATE TABLE action_store_epoch (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  store bigint NOT NULL REFERENCES action_store(id),

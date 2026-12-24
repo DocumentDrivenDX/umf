@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import type {ParquetTypedValue} from '../parquet/values';
 import type {NativeJson} from '../../model/native-json';
-/** Exact JSON view for annotated checkpoint statistics; no INT96/timezone inference. */
 export function deltaStatScalar(v:ParquetTypedValue):NativeJson|undefined {
  if(v===null)return undefined;
  if(v.kind==='decimal')return {kind:'number',value:v.value};
@@ -15,7 +14,6 @@ export function deltaStatScalar(v:ParquetTypedValue):NativeJson|undefined {
  return undefined;
 }
 function date(days:bigint):string {
- // Restrict ISO years explicitly; milliseconds in this interval are exact JS integers.
  if(days< -719162n||days>2932896n)throw Error('Checkpoint date is outside supported ISO years 0001–9999');
  return new Date(Number(days)*86400000).toISOString().slice(0,10);
 }

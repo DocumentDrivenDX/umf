@@ -1,5 +1,3 @@
-"""Structural and cryptographic checks for final generated manifests."""
-
 from __future__ import annotations
 
 import hashlib

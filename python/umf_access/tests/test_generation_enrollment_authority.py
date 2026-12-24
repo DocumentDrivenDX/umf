@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Source controls for the initial-generation approval domain.
-
-The fixture issuer below is explicitly source-test-only.  These tests prove
-canonical signed requests, durable logical reservation and recovery; they do
-not qualify a PostgreSQL/provider effect or a production trust enrollment.
-"""
 from __future__ import annotations
 
 import copy
@@ -53,7 +47,6 @@ def _concurrent_context_worker(start, output) -> None:
 
 
 def _paused_birth_worker(enroll, step, paused, resume, output) -> None:
-    """Reserve a context, pausing once at one step of publishing its marker."""
     link, replace = os.link, os.replace
 
     def pause():
@@ -78,7 +71,6 @@ def _paused_birth_worker(enroll, step, paused, resume, output) -> None:
 
 
 def _contending_birth_worker(enroll, step, met, output) -> None:
-    """Reserve the same context; report meeting the paused birth, by lock or by marker."""
     flock, fstat = fcntl.flock, os.fstat
     read_marker = authority._ContextJournal._read_birth_marker
 
@@ -95,7 +87,6 @@ def _contending_birth_worker(enroll, step, met, output) -> None:
                 return read_marker(journal, context_id)
             finally:
                 met.set()
-        # Hold the opened marker until the paused birth has replaced it.
         marker = journal._birth_marker_path(context_id)
         opened = marker.stat().st_ino
 
@@ -350,8 +341,6 @@ class GenerationEnrollmentAuthorityTests(unittest.TestCase):
                 self.assertEqual(result, root_authority._parse(raw))
 
     def test_root_registry_requires_custody_sequence_to_match_reservation(self) -> None:
-        # The confirmed fixture is signed over the mismatched intent, so this
-        # exercises the cross-link independently of signature rejection.
         for confirmed in (False, True):
             with self.subTest(confirmed=confirmed):
                 raw, root_policy, registry_id, anchor = self._root_registry(
@@ -829,9 +818,6 @@ class GenerationEnrollmentAuthorityTests(unittest.TestCase):
                 ledger_path=str(self.root / 'forged-subclass-ledger.jsonl'))
         self.assertEqual(caught.exception.code, 'generation-authority-context-unverified')
 
-        # Even the exact test class and its private seal do not establish a
-        # factory-origin association.  A valid test fixture remains usable
-        # only when created by the registered source-test factory.
         direct = authority._SourceTestGenerationTrustIssuer(
             authority._SOURCE_TEST_ISSUER_SEAL, registry_id=_uuid(), registry=object(),
             supervisor=self.supervisor, custodian=self.custodian,
@@ -980,7 +966,6 @@ class GenerationEnrollmentAuthorityTests(unittest.TestCase):
         _CONCURRENT_CONTEXT = None
 
     def _new_enrollment(self, name: str):
-        """One unreserved enrollment whose registry has a folder of its own."""
         folder = self.root / name
         folder.mkdir(mode=0o700)
         issuer = authority._source_test_generation_trust_issuer(

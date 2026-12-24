@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Bulk metadata/value controls; these do not grant native execution authority."""
-
 import copy
 import json
 import unittest
@@ -92,7 +90,7 @@ class BulkListParameterTests(unittest.TestCase):
                 {},
             )
         with self.assertRaises(ActionRefused):
-            native_input_value(values)  # Scalar action-input API remains closed.
+            native_input_value(values)
         with self.assertRaises(ActionRefused):
             _bulk_input_value([[1]])
 

@@ -38,7 +38,6 @@ export interface IcebergTableNativeEngine {
 
 const CONTROL_CODES = new Set(['RESOURCE_LIMIT','CANCELLED','METER_FAILURE','CANCELLATION_CHECK_FAILURE','CLOCK_CAPABILITY_REQUIRED','DEADLINE','DEADLINE_EXCEEDED']);
 
-/** Keep the synchronous Iceberg table API on the closed Rust source-preserving engine. */
 export function createIcebergTableRustDefault(
   engine: IcebergTableNativeEngine,
   isNativeError: NativeErrorGuard = () => false,

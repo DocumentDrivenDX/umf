@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Compare observed native effects and coordinator history with independent static expectations. */
 export interface ExpectedProviderFact {
   ticket: string;
   status: string;
@@ -14,10 +13,8 @@ export interface ExpectedProviderFact {
   attemptCount?: number;
   outcomeCount?: number;
   entity?: { key: string; status: string };
-  /** Definitive whole-ticket noncommit with no tx/1 terminal business outcome. */
   noEffect?: boolean;
   firstCause?: string;
-  /** The expected provider ticket must remain visible in coordinator pending history. */
   pending?: boolean;
 }
 

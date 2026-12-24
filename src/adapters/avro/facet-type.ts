@@ -15,15 +15,12 @@ export type AvroFacetDeclaredType=
 export interface AvroFacetTypeInspection {
  native:NativeJson;state:'declared'|'unsupported';meaning?:AvroFacetDeclaredType;
  reason?:string;unclaimedPaths:string[];
- /** Never a codec, input-conversion, schema-validity or core-equivalence guarantee. */
  basis:'isolated-native-declaration';enforcement:'unverified';
 }
 const check=createValidator().compile(nativeSchema);
 const str=(n:NativeJson|undefined)=>n?.kind==='string'?n.value:undefined;
 const escape=(s:string)=>s.replaceAll('~','~0').replaceAll('/','~1');
 function integer(n:NativeJson|undefined):number|undefined {
- // Integral floating/exponent spellings differ across native parsers. Retain and
- // refuse those tokens, rather than reclassifying them after Number conversion.
  if(n?.kind!=='number'||!/^(0|[1-9][0-9]*)(?![\s\S])/.test(n.value))return undefined;
  try{const value=readJsonValue(n.value,'json');return typeof value==='number'&&Number.isSafeInteger(value)?value:undefined;}
  catch(e){if(!(e instanceof UmfError))throw e;return undefined;}
@@ -33,10 +30,6 @@ function knownRepresentation(n:NativeJson):boolean {
  if(Object.keys(n).some(k=>!allowed.includes(k)))return false;
  return n.kind==='object'?Object.values(n.members).every(knownRepresentation):n.kind==='array'?n.items.every(knownRepresentation):true;
 }
-/** Decode a selected native type fragment after name/union selection. Whole-schema
- * validation and selection are separate. Unknown content is copied, never erased.
- * This internal helper does not assign core facets or certify native enforcement.
- */
 export function inspectAvroFacetType(input:NativeJson):AvroFacetTypeInspection {
  const native=copyJson(input) as NativeJson;
  const base={native,basis:'isolated-native-declaration' as const,enforcement:'unverified' as const};

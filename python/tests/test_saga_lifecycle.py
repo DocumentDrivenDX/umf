@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed-cohort smoke witness for the public portable saga API."""
 
 from __future__ import annotations
 

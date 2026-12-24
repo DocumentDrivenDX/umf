@@ -1,4 +1,3 @@
-"""Exercise the real package compiler in an isolated source/output tree."""
 from pathlib import Path
 import importlib.util
 import json
