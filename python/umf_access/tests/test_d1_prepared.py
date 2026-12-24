@@ -199,26 +199,36 @@ def test_commands_write_the_same_artifacts(tmp_path, monkeypatch):
     )
 
 
-def _where_rule(module, tables):
-    state = {"module": "demo", "element": "owner"}
-    tables[0]["policy"]["person"]["select"] = {
-        "kind": "any",
-        "rules": [
-            tables[0]["policy"]["person"]["select"],
-            {
-                "kind": "where",
-                "expr": {
-                    "op": "eq",
-                    "left": {"op": "field", "field": state},
-                    "right": {"op": "literal", "value": {"string": "published"}},
-                },
-            },
-        ],
+def _where(field):
+    return {
+        "kind": "where",
+        "expr": {
+            "op": "eq",
+            "left": {"op": "field", "field": {"module": "demo", "element": field}},
+            "right": {"op": "literal", "value": {"string": "published"}},
+        },
     }
 
 
-def test_a_where_row_rule_is_refused_with_its_place():
-    with pytest.raises(
-        ValueError, match=r"'where' at table notes, policy/person/select/rules/1"
-    ):
-        prepare_d1_read(edited(_where_rule), policy=POLICY)
+def _where_in_select(module, tables):
+    tables[0]["policy"]["person"]["select"] = _where("owner")
+
+
+def _where_beside_owner(module, tables):
+    owner = tables[0]["policy"]["person"]["select"]
+    tables[0]["policy"]["person"]["select"] = {
+        "kind": "any",
+        "rules": [owner, _where("owner")],
+    }
+
+
+def _where_in_insert(module, tables):
+    tables[0]["policy"]["person"]["insert"] = _where("owner")
+
+
+@pytest.mark.parametrize(
+    "edit", [_where_in_select, _where_beside_owner, _where_in_insert]
+)
+def test_a_where_row_rule_is_refused_with_its_table(edit):
+    with pytest.raises(ValueError, match="D1 ownership .* at table notes"):
+        prepare_d1_read(edited(edit), policy=POLICY)

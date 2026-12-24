@@ -133,24 +133,6 @@ def _codec(field: dict[str, Any], column: dict[str, Any]) -> tuple[str, str]:
     raise ValueError("unsupported native scalar mapping")
 
 
-def _refuse_where_rules(table_id: str, policy: dict[str, Any]) -> None:
-    for audience in ("person", "batch"):
-        for command, rule in policy.get(audience, {}).items():
-            pending = [(rule, f"policy/{audience}/{command}")]
-            while pending:
-                node, path = pending.pop()
-                _require(
-                    node.get("kind") != "where",
-                    f"unsupported D1 row rule 'where' at table {table_id}, {path}",
-                )
-                pending.extend(
-                    (child, f"{path}/rules/{i}")
-                    for i, child in enumerate(node.get("rules", []))
-                )
-                if "rule" in node:
-                    pending.append((node["rule"], f"{path}/rule"))
-
-
 def _table(
     source: dict[str, Any],
     elements: dict[str, Any],
@@ -214,8 +196,11 @@ def _table(
         "duplicate D1 column",
     )
     policy = source["policy"]
-    _refuse_where_rules(source["id"], policy)
     owner_rule = policy["person"]["select"]
+    _require(
+        owner_rule.get("kind") == "owner",
+        f"unsupported D1 ownership or key semantics at table {source['id']}",
+    )
     owner = _ref(owner_rule["field"], module)
     operations = ("select", "insert", "update", "delete")
     _require(
@@ -229,7 +214,7 @@ def _table(
             },
         }
         and codecs[key_field] == codecs[owner] == "string",
-        "unsupported D1 ownership or key semantics",
+        f"unsupported D1 ownership or key semantics at table {source['id']}",
     )
     definitions.append(f"PRIMARY KEY ({_quote(columns[key_field])})")
     return record, _Table(

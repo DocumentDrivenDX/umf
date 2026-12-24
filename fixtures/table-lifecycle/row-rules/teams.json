@@ -204,6 +204,35 @@
      "extensions": {}
     }
    ],
+   "relationships": [
+    {
+     "id": "app_team",
+     "name": "app_team",
+     "source": [
+      {
+       "module": "teams",
+       "element": "App"
+      }
+     ],
+     "target": [
+      {
+       "module": "teams",
+       "element": "Team",
+       "key": "primary"
+      }
+     ],
+     "sourceMultiplicity": {
+      "min": 0,
+      "max": "*"
+     },
+     "targetMultiplicity": {
+      "min": 1,
+      "max": 1
+     },
+     "targetLifecycle": "independent",
+     "directed": true
+    }
+   ],
    "extensions": {
     "umf.tables": {
      "profile": "postgresql18/0.1",
@@ -453,7 +482,32 @@
        ],
        "indexes": [],
        "checks": [],
-       "foreignKeys": [],
+       "foreignKeys": [
+        {
+         "id": "fk_team",
+         "name": "app_team_fk",
+         "fields": [
+          {
+           "module": "teams",
+           "element": "app_team"
+          }
+         ],
+         "target": {
+          "record": {
+           "module": "teams",
+           "element": "Team"
+          },
+          "key": "primary"
+         },
+         "relationship": {
+          "module": "teams",
+          "id": "app_team"
+         },
+         "onUpdate": "noAction",
+         "onDelete": "restrict",
+         "deferrable": false
+        }
+       ],
        "policy": {
         "mode": "native-rls",
         "person": {
@@ -485,15 +539,99 @@
               }
              }
             }
+           },
+           {
+            "kind": "via",
+            "path": [
+             {
+              "module": "teams",
+              "id": "app_team",
+              "direction": "forward"
+             }
+            ],
+            "rule": {
+             "kind": "where",
+             "expr": {
+              "op": "eq",
+              "left": {
+               "op": "field",
+               "field": {
+                "module": "teams",
+                "element": "team_name"
+               }
+              },
+              "right": {
+               "op": "literal",
+               "value": {
+                "string": "open"
+               }
+              }
+             }
+            }
            }
           ]
          },
          "insert": {
-          "kind": "owner",
-          "field": {
-           "module": "teams",
-           "element": "app_owner"
-          }
+          "kind": "all",
+          "rules": [
+           {
+            "kind": "owner",
+            "field": {
+             "module": "teams",
+             "element": "app_owner"
+            }
+           },
+           {
+            "kind": "related",
+            "record": {
+             "module": "teams",
+             "element": "TeamMember"
+            },
+            "matches": [
+             {
+              "source": {
+               "module": "teams",
+               "element": "app_team"
+              },
+              "target": {
+               "module": "teams",
+               "element": "member_team"
+              }
+             }
+            ],
+            "rule": {
+             "kind": "all",
+             "rules": [
+              {
+               "kind": "owner",
+               "field": {
+                "module": "teams",
+                "element": "member_principal"
+               }
+              },
+              {
+               "kind": "where",
+               "expr": {
+                "op": "eq",
+                "left": {
+                 "op": "field",
+                 "field": {
+                  "module": "teams",
+                  "element": "member_role"
+                 }
+                },
+                "right": {
+                 "op": "literal",
+                 "value": {
+                  "string": "admin"
+                 }
+                }
+               }
+              }
+             ]
+            }
+           }
+          ]
          },
          "update": {
           "kind": "owner",
