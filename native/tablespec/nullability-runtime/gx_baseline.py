@@ -1,8 +1,4 @@
-"""Generate Great Expectations baseline expectations from UMF metadata.
-
-This module provides deterministic expectation generation from UMF schema files,
-with no dependencies on Spark or profiling data.
-"""
+"""Generate Great Expectations baseline expectations from UMF metadata."""
 
 from __future__ import annotations
 
@@ -33,12 +29,6 @@ STRING_SHAPE_EXPECTATION_TYPES: frozenset[str] = frozenset(
 
 
 def raw_stage_is_typed(umf_data: dict[str, Any]) -> bool:
-    """True when *umf_data* declares a source whose raw landing is native-typed.
-
-    Data-driven off the UMF's ``source.kind`` (SRC-04): ``jdbc``, ``json`` and
-    ``parquet`` land typed raw; ``delimited`` (or no ``source:`` block at all,
-    the legacy spelling) lands all-STRING raw.
-    """
     from tablespec.models.umf import TYPED_RAW_SOURCE_KINDS
 
     source = umf_data.get("source") or {}
@@ -50,13 +40,6 @@ def raw_stage_is_typed(umf_data: dict[str, Any]) -> bool:
 def drop_string_shape_raw_expectations(
     expectations: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Remove RAW-stage string-shape checks from *expectations* (SUITE-01).
-
-    Only expectations that are BOTH string-shape typed AND effectively
-    raw-stage (explicit ``meta.validation_stage`` first, classification
-    fallback -- the same precedence the staged executor applies) are dropped;
-    an explicitly ingested-stage check always survives (SUITE-03).
-    """
     from tablespec.models.umf import classify_validation_type
 
     kept: list[dict[str, Any]] = []
@@ -73,20 +56,12 @@ def drop_string_shape_raw_expectations(
 
 
 class DomainTypeExpectationGenerator:
-    """Generate expectations from domain type specifications.
-
-    This generator creates validation expectations based on pre-defined
-    domain type specifications in the domain_types.yaml registry.
-    """
-
     def __init__(self) -> None:
-        """Initialize domain type expectation generator."""
         self.logger = logging.getLogger(self.__class__.__name__)
         self._registry = None
 
     @property
     def registry(self):
-        """Lazy load the domain type registry."""
         if self._registry is None:
             try:
                 from tablespec.inference.domain_types import DomainTypeRegistry
@@ -100,17 +75,6 @@ class DomainTypeExpectationGenerator:
     def generate_domain_type_expectations(
         self, column: dict[str, Any]
     ) -> list[dict[str, Any]]:
-        """Generate expectations based on column's domain type.
-
-        Args:
-        ----
-            column: Column dictionary from UMF with potential domain_type field
-
-        Returns:
-        -------
-            List of expectation dictionaries based on domain type
-
-        """
         expectations = []
 
         domain_type = column.get("domain_type")
@@ -152,44 +116,16 @@ class DomainTypeExpectationGenerator:
 
 
 def _convert_umf_date_format_to_strftime(umf_format: str) -> str:
-    """Deprecated: Use convert_umf_format_to_strftime() from format_utils instead."""
     return convert_umf_format_to_strftime(umf_format)
 
 
 class BaselineExpectationGenerator:
-    """Generate baseline Great Expectations rules from UMF metadata.
-
-    This generates simple, deterministic expectations that don't require LLM reasoning:
-    - Nullability (from UMF nullable field)
-    - Length constraints (from UMF length/max_length)
-    - Structural checks (column count, column list)
-    - Date/timestamp/numeric casting validation
-    - Domain type validations (from domain_types.yaml registry)
-    - Profiling-based expectations (uniqueness, ranges, completeness)
-
-    Note: Column existence and column type expectations are intentionally NOT generated
-    as they are classified as REDUNDANT_VALIDATION_TYPES (covered by schema metadata).
-    """
-
     def __init__(self) -> None:
-        """Initialize the baseline expectation generator."""
         self.domain_type_generator = DomainTypeExpectationGenerator()
 
     def generate_baseline_expectations(
         self, umf_data: dict[str, Any], include_structural: bool = True
     ) -> list[dict[str, Any]]:
-        """Generate baseline expectations from UMF metadata.
-
-        Args:
-        ----
-            umf_data: UMF dictionary (loaded from YAML)
-            include_structural: Include table-level structural checks
-
-        Returns:
-        -------
-            List of expectation dictionaries
-
-        """
         expectations = []
 
         if include_structural:
@@ -215,17 +151,6 @@ class BaselineExpectationGenerator:
     def _generate_structural_expectations(
         self, umf_data: dict[str, Any]
     ) -> list[dict[str, Any]]:
-        """Generate table-level structural expectations.
-
-        Args:
-        ----
-            umf_data: UMF dictionary
-
-        Returns:
-        -------
-            List of structural expectation dictionaries
-
-        """
         expectations = []
         columns = [
             col for col in umf_data.get("columns", []) if not col.get("internal", False)
@@ -262,20 +187,6 @@ class BaselineExpectationGenerator:
     def _generate_cross_column_expectations(
         self, umf_data: dict[str, Any]
     ) -> list[dict[str, Any]]:
-        """Generate cross-column expectations from column relationships.
-
-        Detects date-range pairs (start/end patterns) and generates
-        expect_column_pair_values_a_to_be_greater_than_b expectations.
-
-        Args:
-        ----
-            umf_data: UMF dictionary (loaded from YAML)
-
-        Returns:
-        -------
-            List of expectation dictionaries
-
-        """
         expectations = []
         columns = [
             col for col in umf_data.get("columns", []) if not col.get("internal", False)
@@ -330,22 +241,6 @@ class BaselineExpectationGenerator:
         column: dict[str, Any],
         context_column: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Generate baseline expectations for a single column from UMF metadata.
-
-        This includes both standard baseline expectations and domain type expectations.
-
-        Args:
-        ----
-            column: Column dictionary from UMF
-            context_column: Optional name of the context column (e.g. "LOB").
-                When set, per-context nullable rules emit filtered expectations
-                using ``row_condition``.
-
-        Returns:
-        -------
-            List of expectation dictionaries
-
-        """
         expectations = []
         column_name = column["name"]
         data_type = column.get("data_type", "STRING")
@@ -596,18 +491,6 @@ class BaselineExpectationGenerator:
     def _generate_profiling_expectations(
         self, column: dict[str, Any], strictness: str = "medium"
     ) -> list[dict[str, Any]]:
-        """Generate expectations from profiling data attached to UMF column.
-
-        Args:
-        ----
-            column: Column dictionary from UMF with optional profiling data
-            strictness: Strictness level (reserved for future use)
-
-        Returns:
-        -------
-            List of expectation dictionaries derived from profiling statistics
-
-        """
         expectations: list[dict[str, Any]] = []
         profiling = column.get("profiling", {})
         if not profiling:
@@ -749,16 +632,7 @@ class BaselineExpectationGenerator:
 
 
 class UmfToGxMapper:
-    """Maps UMF with optional profiling data to Great Expectations expectation suite.
-
-    This class provides full Great Expectations suite generation including:
-    - Baseline expectations from UMF metadata
-    - Profiling-based expectations (if profiling data is present)
-    - Complete suite structure with metadata
-    """
-
     def __init__(self) -> None:
-        """Initialize the UMF to GX mapper."""
         self.baseline_generator = BaselineExpectationGenerator()
 
     def generate_expectations(
@@ -766,18 +640,6 @@ class UmfToGxMapper:
         umf_file: Path | str,
         strictness: Literal["loose", "medium", "strict"] = "medium",
     ) -> dict[str, Any]:
-        """Generate GX expectation suite from UMF with profiling data.
-
-        Args:
-        ----
-            umf_file: Path to UMF YAML file
-            strictness: Strictness level (loose, medium, strict)
-
-        Returns:
-        -------
-            Dictionary representing GX expectation suite
-
-        """
         umf_path = Path(umf_file)
         with umf_path.open(encoding="utf-8") as f:
             umf = yaml.safe_load(f)
