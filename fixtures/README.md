@@ -13,37 +13,61 @@ response to the core operation `fixtures/compare`. The comparison lives only in 
 ## Operation case
 
 ```json
-{"kind": "operation", "id": "unique within the file", "operation": "fixtures/compare", "input": {}, "expect": {}}
+{"kind": "operation", "id": "unique within the file", "operation": "codegen/inspectActions", "input": {},
+ "resources": {"coreSchema": "spec/core/schema.json"}, "expect": {}}
 ```
 
-The loop sends `{"op": operation, ...input}` to the shared request dispatch. `expect` holds exactly one of:
+The loop sends `{"op": operation, ...input, "resources": {...}}` to the shared request dispatch. `resources` maps each
+resource name to a repository-relative JSON file the loop reads. A file may carry a top-level `resources` member that
+its cases inherit unless they declare their own. `expect` holds exactly one of:
 
 - `{"result": value}`: the operation succeeded and its decoded result equals `value`. Objects compare without
   regard to member order; arrays compare in order.
-- `{"codes": ["CODE", ...]}`: the operation's error code, or the `code` of each entry in the `diagnostics` array
-  of its result, equals this list in order.
+- `{"codes": ["CODE", ...]}`: the codes of the operation's diagnostics, in order.
+- `{"diagnostics": [{"code": "CODE", "path": "/pointer"}, ...]}`: the diagnostics themselves, in order and in
+  number. Each expected entry names the members to compare; members it leaves out are not compared.
+
+The diagnostics of an operation are its error (`code` and `path` from the error envelope), or the array found in
+its result at `expect.at`, a JSON pointer that defaults to `/diagnostics`. A codegen result wrapped as
+`{ok, result}` uses `"at": "/result/diagnostics"`. If nothing is found there, the list is empty.
 
 ## Database case
 
 ```json
-{"kind": "database", "id": "...", "statements": [{"sql": "...", "params": [], "role": "r", "settings": {"a.b": "c"}}],
+{"kind": "database", "id": "...", "setup": ["sql"], "teardown": ["sql"],
+ "statements": [{"sql": "...", "params": [], "role": "r", "settings": {"a.b": "c"},
+                 "session": "main", "observe": "name", "logged": true}],
  "expect": {}}
 ```
 
 Only the database harness runs these; the generic loops skip them. The harness (`scripts/db-harness/run.py
---dsn ... --corpus <dir>`) runs the statements in order inside one transaction that it rolls back. It applies
-`role` with `SET LOCAL ROLE` and each `settings` entry with `set_config(..., true)` before that statement. A
-failure in any statement but the last stops the case. The last statement is observed. Values that are not JSON
-render as text, so cast them in the statement. `expect` holds exactly one of:
+--dsn ... --corpus <dir>`) runs the statements in order.
 
-- `{"rows": [{"column": value}], "unordered": false}`: the rows, in order unless `unordered` is true.
-- `{"failure": {"sqlstate": "23505", "constraint": "name", "message": "text"}}`: every member given must equal
-  the observed native failure. Members left out are not compared.
+- **Sessions.** Each `session` name (default `main`) is its own connection and transaction, opened when first used
+  and rolled back at the end. `setup` and `teardown` are plain statements run on a separate autocommit connection
+  before and after the case; `teardown` always runs. Use them when a case needs committed state.
+- **Concurrent steps.** A statement entry of the form `{"concurrent": [statement, ...]}` runs its members at the
+  same time, each on its own distinct session, and waits for all of them before the next entry.
+- **Context.** `role` is applied with `SET LOCAL ROLE` and each `settings` entry with `set_config(..., true)`
+  before that statement.
+- **Observation.** The last statement is always observed, as the case's final outcome. A statement with `observe`
+  is also recorded under that name. An outcome is `{"rows": [...]}` or `{"failure": {"sqlstate", "constraint",
+  "message"}}`. A statement that fails without being observed or last stops the case. Values that are not JSON
+  render as text, so cast them in the statement.
+- **Statement log.** The `sql` of each statement marked `logged` is appended to the log, in declaration order.
+
+`expect` combines any of these members:
+
+- `rows`, `failure` or `result` (exactly one of them) for the final outcome. `rows` is the list of rows, in order
+  unless `"unordered": true`. `failure` names the members of the failure that must match; members left out are
+  not compared. `result` is the raw-result oracle: the one column of the one row, compared as a JSON value.
+- `steps`: an object from an `observe` name to an outcome expectation of the same three forms.
+- `log`: the exact list of logged statements.
 
 ## Verdict
 
 `fixtures/compare` takes `{"case": case, "observed": observed}`. For an operation case `observed` is the response
-envelope text; for a database case it is `{"rows": [...]}` or `{"failure": {...}}`. It returns
+envelope text; for a database case it is the final outcome plus `steps` and `log` when present. It returns
 `{"pass": bool, "differences": [{"path": "/json/pointer", "expected": v, "observed": v}]}`.
 A malformed case refuses with `FIXTURE_CASE` and a malformed observation with `FIXTURE_OBSERVED`.
 
