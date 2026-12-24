@@ -9,7 +9,6 @@ import {createValidator} from '../../src/validation/schema';
 import space from '../../crates/umf-codegen/tests/fixtures/fireweed-space.json';
 
 const configuration={module:'space',schema:'fireweed_space',ownerRole:'fireweed_owner',personRole:'fireweed_person',batchRole:'fireweed_batch',groupRoles:{}};
-/** The space document without the host-owned stand-in extension. */
 function source():any{
  const doc=structuredClone(space) as any;
  delete doc.vocabularies['fireweed.space'];delete doc.modules[0].extensions['fireweed.space'];
@@ -40,7 +39,6 @@ test('deployment emits jsonb, text[] and GIN/partial/descending indexes and veri
 test('a host extension blocks deployment unless declared independent, and then needs host semantics',()=>{
  const text=JSON.stringify(space);
  expect(compileTableDeployment({text,configuration}).status).toBe('blocked');
- // The TS API has no host capabilities, so the registered-elsewhere extension stays unchecked.
  expect(compileTableDeployment({text,configuration:{...configuration,independentExtensions:[{id:'fireweed.space',version:'0.1.0'}]}}).status).toBe('blocked');
  for(const independentExtensions of [[{id:'umf.tables',version:'0.1.0'}],[{id:'x',version:'1'},{id:'x',version:'1'}],[{id:'x'}]])
   expect(compileTableDeployment({text:JSON.stringify(source()),configuration:{...configuration,independentExtensions} as any}).status).toBe('blocked');
