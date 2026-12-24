@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Public Python compiler-wrapper baseline for the Rust action evaluator."""
 import json
 from pathlib import Path
 import unittest

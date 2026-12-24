@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Golden source, generated transport and canonical tuple vector integrity."""
 
 from __future__ import annotations
 

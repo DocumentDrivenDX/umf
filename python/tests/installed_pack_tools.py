@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed-pair smoke probe for the public Rust Pack Tools generator."""
 
 from __future__ import annotations
 

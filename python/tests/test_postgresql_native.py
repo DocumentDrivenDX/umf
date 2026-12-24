@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Public native PostgreSQL host baseline; requires native-postgresql build."""
 import unittest
 
 from umf import create_postgresql_sql_engine

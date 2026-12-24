@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""End-to-end bridge tests from the unchanged generated synchronous client."""
 
 from __future__ import annotations
 
