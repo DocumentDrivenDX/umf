@@ -26,6 +26,7 @@ def observe_operation(case: dict) -> str:
 
 
 def load_cases(root: Path, kind: str | None = None) -> list[tuple[str, dict]]:
+    root = Path(root)
     cases = []
     for path in sorted(Path(root).rglob("*.cases.json")):
         document = json.loads(path.read_text(encoding="utf-8"))
@@ -37,15 +38,16 @@ def load_cases(root: Path, kind: str | None = None) -> list[tuple[str, dict]]:
                 if install:
                     case = {**case, "install": install}
             if kind is None or case["kind"] == kind:
-                cases.append((f"{path.name}#{case['id']}", case))
+                cases.append((f"{path.relative_to(root).as_posix()}#{case['id']}", case))
     return cases
 
 
 def corpora(root: Path) -> list[dict]:
+    root = Path(root)
     found = []
     for path in sorted(Path(root).rglob("*.cases.json")):
         document = json.loads(path.read_text(encoding="utf-8"))
-        found.append({"file": path.name, "corpus": document.get("corpus"), "version": document.get("version")})
+        found.append({"file": path.relative_to(root).as_posix(), "corpus": document.get("corpus"), "version": document.get("version")})
     return found
 
 

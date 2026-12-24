@@ -109,6 +109,35 @@
       "teardown": [
         "DELETE FROM umf_fixtures_provided.items WHERE id = 3"
       ]
+    },
+    {
+      "kind": "database",
+      "id": "failing-action-keeps-session",
+      "statements": [
+        {
+          "action": {
+            "name": "fail"
+          },
+          "observe": "action"
+        },
+        {
+          "sql": "SELECT 1 AS n"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "n": 1
+          }
+        ],
+        "steps": {
+          "action": {
+            "failure": {
+              "sqlstate": "22012"
+            }
+          }
+        }
+      }
     }
   ]
 }

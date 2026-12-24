@@ -50,7 +50,7 @@ The comparison refuses a case, expectation, statement or observation that uses m
   same time, each on its own distinct session, and waits for all of them before the next entry.
 - **Context.** `role` is applied with `SET LOCAL ROLE` and each `settings` entry with `set_config(..., true)`
   for that statement only: the harness resets the role and every earlier setting before each statement.
-- **Failures.** Each statement runs inside a savepoint, so an observed failure leaves the session usable for the
+- **Failures.** Each statement, including an `action`, runs inside a savepoint (an action that commits ends it), so an observed failure leaves the session usable for the
   next statement. A statement with `"commit": true` commits its session after it runs; use `teardown` to remove
   what it committed. A concurrent group is how two sessions race: members that block each other wait for the
   other's commit or lock.
@@ -68,8 +68,9 @@ The comparison refuses a case, expectation, statement or observation that uses m
 
 - **Installed model and rows.** A file may carry `model`, a list of SQL statements, and `rows`, an object from a
   table name (`schema.table`) to a list of row objects. The harness runs `model` and inserts `rows` on an
-  autocommit connection once, before the first of that file's cases, and runs the file's `teardown` list after the
-  last, always. Cases see the committed state; their own sessions roll back. A JSON object or array in a row
+  autocommit connection once, before the first of that file's cases, and runs the file's `teardown` list right after the
+  last of that file's cases, always, even after failures. Files are identified by their path relative to the corpus
+  directory, so same-named files in different directories are separate. Cases see the committed state; their own sessions roll back. A JSON object or array in a row
   becomes a `jsonb` value.
 - **Host plug points.** A statement carries `sql`, `lowered` or `action`.
   `lowered` is `{"module": ..., "readSet": ..., "inputs": ..., "continue": ...}`. The harness passes it to the

@@ -43,18 +43,22 @@ def failure(error: psycopg.Error) -> dict:
     }}
 
 
+def open_savepoint(connection: psycopg.Connection) -> bool:
+    return connection.info.transaction_status != psycopg.pq.TransactionStatus.IDLE
+
+
 def execute(providers: dict, session: tuple[psycopg.Connection, set], statement: dict) -> dict:
     connection, applied = session
     try:
-        if "action" in statement:
-            return run_statement(providers, connection, applied, statement)
         connection.execute("SAVEPOINT umf_statement")
         try:
             outcome = run_statement(providers, connection, applied, statement)
-            connection.execute("RELEASE SAVEPOINT umf_statement")
+            if open_savepoint(connection):
+                connection.execute("RELEASE SAVEPOINT umf_statement")
         except psycopg.Error:
-            connection.execute("ROLLBACK TO SAVEPOINT umf_statement")
-            connection.execute("RELEASE SAVEPOINT umf_statement")
+            if open_savepoint(connection):
+                connection.execute("ROLLBACK TO SAVEPOINT umf_statement")
+                connection.execute("RELEASE SAVEPOINT umf_statement")
             raise
         if statement.get("commit"):
             connection.commit()
@@ -184,22 +188,23 @@ def server_version(dsn: str) -> str:
 
 def run(dsn: str, corpus: Path, target: str, providers: dict) -> list[dict]:
     selected, results = plan(load_cases(corpus, "database"), target, frozenset(providers))
-    installed: dict[str, dict] = {}
-    try:
-        for name, case in selected:
-            file = name.split("#")[0]
-            if file not in installed:
-                installed[file] = case.get("install", {})
-                try:
-                    install(dsn, installed[file])
-                except Exception as error:
-                    installed[file] = {**installed[file], "installFailed": str(error)}
-            if "installFailed" in installed[file]:
-                results.append({"case": name, "pass": False, "differences": [], "error": "install failed: " + installed[file]["installFailed"]})
-                continue
-            results.append(run_case(dsn, name, case, providers))
-    finally:
-        for file, document in installed.items():
+    files: dict[str, list[tuple[str, dict]]] = {}
+    for name, case in selected:
+        files.setdefault(name.split("#")[0], []).append((name, case))
+    for file, cases in files.items():
+        document = cases[0][1].get("install", {})
+        try:
+            try:
+                install(dsn, document)
+                failed = None
+            except Exception as error:
+                failed = f"install failed: {error}"
+            for name, case in cases:
+                if failed:
+                    results.append({"case": name, "pass": False, "differences": [], "error": failed})
+                else:
+                    results.append(run_case(dsn, name, case, providers))
+        finally:
             errors = run_statements(dsn, document.get("teardown", []))
             if errors:
                 results.append({"case": f"{file}#teardown", "pass": False, "differences": [], "error": "; ".join(errors)})

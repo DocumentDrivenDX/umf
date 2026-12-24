@@ -84,3 +84,35 @@ def test_a_failing_teardown_fails_the_case_and_keeps_its_result(tmp_path, capsys
     code, _, log = main(tmp_path, capsys)
     result = log["results"][0]
     assert code == 1 and result["pass"] is False and result["differences"] == [] and "teardown failed" in result["error"]
+
+
+def test_same_named_files_in_different_directories_are_separate_and_torn_down_in_order(tmp_path, capsys, monkeypatch):
+    events = []
+    monkeypatch.setattr(harness, "install", lambda dsn, document: events.append(("install", document["model"][0])))
+    monkeypatch.setattr(harness, "run_statements", lambda dsn, statements: events.append(("teardown", statements[0])) or [] if statements else [])
+    monkeypatch.setattr(harness, "server_version", lambda dsn: "18.0")
+    monkeypatch.setattr(harness, "observe", lambda dsn, case, providers: events.append(("case", case["id"])) or {"rows": []})
+    for name in "ab":
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "same.cases.json").write_text(json.dumps({
+            "profile": "umf.fixtures/1", "corpus": "t", "version": "1", "model": [f"model {name}"], "teardown": [f"drop {name}"],
+            "cases": [case(f"{name}1", {"rows": []}), case(f"{name}2", {"rows": []})]}))
+    code, _, log = main(tmp_path, capsys)
+    assert code == 0
+    assert events == [
+        ("install", "model a"), ("case", "a1"), ("case", "a2"), ("teardown", "drop a"),
+        ("install", "model b"), ("case", "b1"), ("case", "b2"), ("teardown", "drop b"),
+    ]
+    assert [entry["case"] for entry in log["results"]] == ["a/same.cases.json#a1", "a/same.cases.json#a2", "b/same.cases.json#b1", "b/same.cases.json#b2"]
+
+
+def test_a_file_is_torn_down_even_when_its_install_fails(tmp_path, capsys, monkeypatch):
+    torn = []
+    def broken(dsn, document):
+        raise RuntimeError("no model")
+    monkeypatch.setattr(harness, "install", broken)
+    monkeypatch.setattr(harness, "run_statements", lambda dsn, statements: torn.extend(statements) or [])
+    monkeypatch.setattr(harness, "server_version", lambda dsn: "18.0")
+    (tmp_path / "x.cases.json").write_text(json.dumps({"profile": "umf.fixtures/1", "corpus": "t", "version": "1", "teardown": ["drop"], "cases": [case("one", {"rows": []})]}))
+    code, _, log = main(tmp_path, capsys)
+    assert code == 1 and torn == ["drop"] and "install failed: no model" in log["results"][0]["error"]
