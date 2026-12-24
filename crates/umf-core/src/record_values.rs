@@ -171,7 +171,6 @@ fn first_structural_limit_path(
 
 fn unknown_member(name: &Utf16, base_path: &str) -> EngineError {
     let mut path = base_path.encode_utf16().collect::<Vec<_>>();
-    // TypeScript knownSchemaMembers composes this path from the raw key.
     path.extend(name.units());
     let mut message = "Unknown relevant qualifier: "
         .encode_utf16()
