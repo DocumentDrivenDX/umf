@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {parseNativeJson,type NativeJson} from '../../model/native-json';
 import {pointer,type Diagnostic} from '../../model/types';
-/** Snapshot-local checks only: historical uniqueness and data-file field IDs require evidence outside this pair. */
 export function deltaColumnMappingDiagnostics(context:NativeJson):Diagnostic[]{
  const ds:Diagnostic[]=[];const add=(code:string,path:string,message:string)=>ds.push({code,path,message,severity:'warning'});
  if(context.kind!=='object')return ds;const meta=context.members.metaData,protocol=context.members.protocol;if(meta?.kind!=='object'||protocol?.kind!=='object')return ds;

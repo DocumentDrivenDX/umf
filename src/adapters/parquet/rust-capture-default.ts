@@ -43,7 +43,6 @@ type RenameParquetField = (source: Document, index: number, name: string) => Par
 
 type ErrorGuard=(error:unknown)=>boolean;
 
-/** Public shape supplied by the generated Node/WASM Rust binding. */
 export interface ParquetCaptureRustEngine {
  readonly profile:string;
  readonly capabilities:Readonly<{profile:string;maxBytes:1_000_000;exactSource:true;complete:false}>;
@@ -82,7 +81,6 @@ function publicError(error:unknown,isNativeError:ErrorGuard,isBindingError:Error
  throw error;
 }
 
-/** Bind Rust's bounded Parquet capture/data operations to the V4 public error and result types. */
 export function bindParquetCaptureRust(
  engine:ParquetCaptureRustEngine,
  isNativeUmfCoreError:ErrorGuard=()=>false,

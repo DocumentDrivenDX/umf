@@ -30,7 +30,6 @@ type PublicMethods = {
 type NativeMethods={[K in keyof PublicMethods]:(...args:Parameters<PublicMethods[K]>)=>unknown};
 export interface JsonSchemaRustEngine extends NativeMethods {inspectJsonSchemaPayload(payload:unknown,path:string):Diagnostic[]}
 const CONTROL=new Set(['RESOURCE_LIMIT','CANCELLED','METER_FAILURE','CANCELLATION_CHECK_FAILURE','CLOCK_CAPABILITY_REQUIRED','DEADLINE','DEADLINE_EXCEEDED']);
-/** Adapt public signatures and Registry callbacks to the existing Rust adapter. */
 export function createJsonSchemaRustDefault(engine:JsonSchemaRustEngine,isNativeError:(error:unknown)=>boolean,createRegistry:()=>Registry):PublicMethods & {jsonSchemaRegistry():Registry}{
  const call=<T>(operation:()=>unknown):T=>{try{return operation() as T;}catch(error){if(!isNativeError(error))throw error;const e=error as {code?:unknown;message?:unknown;path?:unknown};if(typeof e.code!=='string'||CONTROL.has(e.code))throw error;throw new UmfError(e.code,String(e.message??''),typeof e.path==='string'?e.path:'');}};
  const methods={} as PublicMethods;

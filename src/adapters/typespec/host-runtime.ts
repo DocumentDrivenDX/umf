@@ -1,5 +1,3 @@
-// Adapter for the explicit Rust-prepared `umf.typespec-host/1` request.
-// This is the only layer that imports/executes the pinned TypeSpec compiler.
 import {compileTypeSpecProgram} from './compiler';
 import {extractTypeSpecGraph} from './typespec-host-graph';
 import {executeTypeSpecParserRequest} from './typespec-host-parser';
@@ -9,7 +7,6 @@ type CompilerRequest = {profile:'umf.typespec-host/1';operation:'compile'|'seman
 type ParserRequest = {profile:'umf.typespec-parser-host/1';operation:'inspect';files:Record<string,string>}|{profile:'umf.typespec-parser-host/1';operation:'syntax';source:string};
 type Request=CompilerRequest|ParserRequest;
 
-/** Execute only a Rust-admitted, closed request against the pinned virtual compiler host. */
 export async function executeTypeSpecHostRequest(input:Request,hostWork?:(units:number)=>void):Promise<unknown>{
   if(input?.profile==='umf.typespec-parser-host/1')return executeTypeSpecParserRequest(input,hostWork);
   if(!input||input.profile!=='umf.typespec-host/1'||!['compile','semanticGraph','emitJsonSchema'].includes(input.operation))throw new TypeError('Invalid Rust-prepared TypeSpec request');

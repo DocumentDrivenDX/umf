@@ -1,6 +1,3 @@
-// Explicit synchronous parser capability for TypeSpec's pinned AST parser.
-// Rust decides validation semantics; this host returns only parser diagnostics
-// or the parser's syntax-node coordinates/kinds.
 import {parse,visitChildren,SyntaxKind,type Node} from '@typespec/compiler/ast';
 
 type Request =

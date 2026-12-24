@@ -28,7 +28,6 @@ const CONTROL_CODES = new Set([
   'CLOCK_CAPABILITY_REQUIRED', 'DEADLINE', 'DEADLINE_EXCEEDED',
 ]);
 
-/** Preserve the current synchronous Iceberg schema API over the Rust schema engine. */
 export function createIcebergSchemaRustDefault(
   engine: IcebergSchemaNativeEngine,
   isNativeError: NativeErrorGuard = () => false,

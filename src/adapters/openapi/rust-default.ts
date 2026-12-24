@@ -43,7 +43,6 @@ export interface OpenapiNativeFamilyEngine {
 type NativeCoreErrorGuard=(error:unknown)=>boolean;
 const CONTROL_CODES=new Set(['RESOURCE_LIMIT','CANCELLED','METER_FAILURE','CANCELLATION_CHECK_FAILURE','CLOCK_CAPABILITY_REQUIRED','DEADLINE']);
 
-/** Keep the existing synchronous OpenAPI operation signatures on the Rust default path. */
 export function createOpenapiRustDefault(engine:OpenapiNativeFamilyEngine,isNativeUmfCoreError:NativeCoreErrorGuard=()=>false,createRegistry:()=>Registry){
  const call=<T>(operation:()=>unknown):T=>{
   try{return operation() as T;}

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Document,Diagnostic} from '../../model/types';
 
-/** Result metadata returned by the bounded native SHACL validation subset. */
 export interface ShaclEngineReport {
  stringProfile:'umf-string-1';
  numericProfile:'umf-numeric-2';

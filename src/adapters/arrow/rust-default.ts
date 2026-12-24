@@ -12,7 +12,6 @@ type ProposeArrowNodeEdit = (document: Document, path: string, text: string) => 
 
 export {UmfError};
 
-/** The common five-operation surface exposed by the Node and WASM bindings. */
 export interface ArrowSchemaRustEngine {
  importSchema(source:string,id:string):unknown;
  exportSchema(document:unknown):unknown;
@@ -36,12 +35,10 @@ function rustCall<T>(operation:()=>T,isNativeUmfCoreError:NativeCoreErrorGuard):
  }
 }
 
-/** Select the Rust Arrow schema JSON operations for a V4 Node or browser root. */
 export function bindArrowSchemaRust(engine:ArrowSchemaRustEngine,isNativeUmfCoreError:NativeCoreErrorGuard=()=>false){
  const call=<T>(operation:()=>T)=>rustCall(operation,isNativeUmfCoreError);
  return Object.freeze({
   importArrowSchema(text:string,options:{id:string}):ReturnType<ImportArrowSchema>{
-   // Keep the predecessor's single read of options.id before crossing the host boundary.
    const id=options.id;
    return call(()=>engine.importSchema(text,id)) as ReturnType<ImportArrowSchema>;
   },
