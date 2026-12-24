@@ -4,13 +4,11 @@ import {ReferenceCommitUncertain,referenceConnectionFailure} from './transaction
 import {SQL} from 'bun';
 import {encodeReferenceIdentity,encodeReferenceJson,decodeReferenceJson} from './codec';
 export interface ReferenceStoreControl {id:string;store:string;tenant:string;epoch:string;invocation_fenced:boolean;business_sequence:bigint;policy_version:bigint}
-/** Host-only actual PostgreSQL foundation; digest bucket matches always require exact retained identity. */
 export class ReferenceActionStore {
  readonly sql:SQL;
  constructor(readonly url:string){this.sql=new SQL({url,max:8});}
  async initialize():Promise<void>{await this.sql.unsafe(await Bun.file(new URL('./store.sql',import.meta.url)).text()).simple();}
  async create(store:string,tenant:string,epoch:string):Promise<string>{return this.sql.begin('isolation level read committed',tx=>this.createWithin(tx,store,tenant,epoch));}
- /** Trusted operator helper for atomic creation with validated genesis content. */
  async createWithin(tx:SQL,store:string,tenant:string,epoch:string):Promise<string>{const identity=encodeReferenceIdentity(store);const rows=await tx`insert into action_store(identity,tenant,epoch) values (${identity},${encodeReferenceJson(tenant)},${encodeReferenceJson(epoch)}) returning id::text`;const id=rows[0]!.id;await tx`insert into action_store_epoch(store,identity) values (${id},${encodeReferenceIdentity(epoch)})`;await retainReferenceReceipt(tx,{id,store,tenant,epoch,invocation_fenced:false,business_sequence:0n,policy_version:0n});return id;}
  async transaction<T>(store:string,operation:(tx:SQL,control:ReferenceStoreControl)=>Promise<T>):Promise<T>{
   const identity=encodeReferenceIdentity(store);

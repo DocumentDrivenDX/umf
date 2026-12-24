@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {UmfError} from '../../src/model/types';
 export type ReferenceFailure={status:'denied'|'unsupported'|'failed';code:string};
-/** Classify only known callback errors after transaction rollback; unknown SQL/commit errors stay unknown. */
 export function referenceFailure(error:unknown,stage:'admission'|'execution'):ReferenceFailure|undefined{
  if(error instanceof Error&&['AUTHORIZATION','UNSUPPORTED_AUTHORIZATION','AUTHENTICATION'].includes(error.message))return {status:'denied',code:'AUTHORIZATION'};
  if(error instanceof Error&&error.message==='Retained revision does not resolve')return {status:'unsupported',code:'REVISION'};

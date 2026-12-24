@@ -13,24 +13,19 @@ import {verifyReferenceGraph} from './graph';
 import {referenceStoreVersion} from './versions';
 import {encodeReferenceIdentity,encodeReferenceJson,decodeReferenceJson} from './codec';
 const name=(value:unknown):value is string=>typeof value==='string'&&value.length>0&&value.length<=256;
-/** Trusted offline operator only. The host must prevent executor exposure before this boundary. */
 export class ReferenceActionRestore {
  constructor(readonly store:ReferenceActionStore){}
- /** A backup may erase its earlier fence. Establish a fresh epoch and permanent refusal before exposure. */
  async fenceRestored(store:string):Promise<{store:string;epoch:string}>{
   const epoch=crypto.randomUUID();return this.store.transaction(store,async(tx,control)=>{
    await tx`insert into action_store_epoch(store,identity) values (${control.id},${encodeReferenceIdentity(epoch)})`;
-   // Backup authority may predate revocation. Preserve bindings but suspend all token discovery.
    await tx`update action_replay_policy set enabled=false where store=${control.id} and enabled`;
    await tx`update action_store set epoch=${encodeReferenceJson(epoch)},invocation_fenced=true,restore_fenced=true,policy_version=policy_version+1 where id=${control.id}`;
    return {store:control.store,epoch};
   });
  }
- /** Whole restored database stays offline until every retained namespace has been fenced. */
  async fenceRestoredDatabase():Promise<{store:string;epoch:string}[]>{
   return this.store.sql.begin('isolation level read committed',async tx=>{await tx`select singleton from action_registry where singleton for update`;const rows=await tx`select id::text,identity from action_store order by id for update`,result:{store:string;epoch:string}[]=[];for(const row of rows){const epoch=crypto.randomUUID();await tx`insert into action_store_epoch(store,identity) values (${row.id},${encodeReferenceIdentity(epoch)})`;await tx`update action_replay_policy set enabled=false where store=${row.id} and enabled`;await tx`update action_store set epoch=${encodeReferenceJson(epoch)},invocation_fenced=true,restore_fenced=true,policy_version=policy_version+1 where id=${row.id}`;result.push({store:decodeReferenceJson(row.identity) as string,epoch});}return result;});
  }
- /** Explicit new identity accepts validated native content as genesis; no old decisions or authority migrate. */
  async newNamespace(original:string,label:string,sourceInput:Document):Promise<{store:string;epoch:string;version:string}>{
   if(!name(label)||label.length>200||label===original)throw new UmfError('PARAMETER','Expected a distinct new store identity');const newStore=label+'/'+crypto.randomUUID(),copied=copyJson(sourceInput) as unknown as Document,inspection=inspectActions(copied,createUmfRegistry());if(!inspection.validation.valid)throw new UmfError('PARAMETER','Invalid genesis document');const source=inspection.source,epoch=crypto.randomUUID();
   return this.store.transaction(original,async(tx,old)=>{
@@ -41,7 +36,6 @@ export class ReferenceActionRestore {
    const id=await this.store.createWithin(tx,newStore,old.tenant,epoch),control:ReferenceStoreControl={id,store:newStore,tenant:old.tenant,epoch,invocation_fenced:false,business_sequence:0n,policy_version:0n},mapped=new Map<string,string>(),entities:NativeReferenceEntity[]=[];
    for(const item of graph.entities){const version=crypto.randomUUID(),next=await seedReferenceEntity(tx,control,source,item.record,item.fields,version);mapped.set(item.id,next);entities.push({...item,id:next,version});}
    const links=graph.links.map(item=>({...item,sourceEntity:mapped.get(item.sourceEntity)!,targetEntity:mapped.get(item.targetEntity)!}));
-   // All imported records are new, including isolated records: every incident lower bound is checked.
    await verifyReferenceGraph(tx,control,source,{entities,changes:entities.map(entity=>({kind:'created',entity})),links:links.map(link=>({kind:'linked',link}))});
    for(const item of links)await tx`insert into action_link(store,identity,relationship,source_entity,target_entity) values (${id},${encodeReferenceIdentity([item.relationship,item.sourceEntity,item.targetEntity])},${encodeReferenceIdentity(item.relationship)},${item.sourceEntity},${item.targetEntity})`;
    return {store:newStore,epoch,version:referenceStoreVersion(control)};

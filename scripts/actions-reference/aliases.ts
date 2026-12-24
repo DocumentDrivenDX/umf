@@ -5,7 +5,6 @@ import {encodeCoreKeyTuple,type CoreKeyTupleValue} from '../../src/model/key-tup
 import {UmfError,type Document} from '../../src/model/types';
 import type {NativeReferenceEntity} from './state';
 import {referenceAliasIdentity} from './state';
-/** Exact core aliases, never business-Key allocation or approximate cross-Key equality. */
 export function referenceEntityAliases(source:Document,entity:Pick<NativeReferenceEntity,'record'|'fields'>):{primary:boolean;entity:ActionEntityInput;tupleHex:string;identity:string}[]{
  const record=knownActionModel(source,entity.record,'record');return ((record.keys??[]) as {id:string;primary:boolean;fields:{module:string;element:string}[]}[]).map(key=>{
   if(key.fields.some(field=>!Object.hasOwn(entity.fields,actionFieldValueKey(field))||entity.fields[actionFieldValueKey(field)]===null))throw new UmfError('CONSTRAINT','Every native Key component must be present and typed');
