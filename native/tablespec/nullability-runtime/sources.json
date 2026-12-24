@@ -6,12 +6,12 @@
     {
       "path": "native/tablespec/nullability-runtime/gx_baseline.py",
       "upstreamPath": "src/tablespec/gx_baseline.py",
-      "sha256": "083b545c0a0632cab834aacd278f728e144f57f03591141f7465117f04ee5d5c"
+      "sha256": "7e1217e2679bb98e15ff8c76b41e21729ceef8ae714bfd4938f728adca780ef8"
     },
     {
       "path": "native/tablespec/nullability-runtime/format_utils.py",
       "upstreamPath": "src/tablespec/format_utils.py",
-      "sha256": "a50f9ed9f7292434b04cec57863b02b67f47ab8bd3bd781c3900ef60dc584fa2"
+      "sha256": "af18e559cb91b9f8717728f6052ad7674ed86848e9a6188fd5e2d1532e9040b7"
     },
     {
       "path": "native/tablespec/nullability-runtime/LICENSE",
