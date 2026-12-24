@@ -23,8 +23,10 @@ function dependencies(schema:unknown,base:string):Record<string,string> {
 }
 const records:any[]=[];
 afterAll(async()=>{
- if(!process.env.UMF_UPDATE_UPSTREAM_RESULTS)return;
- await Bun.write('fixtures/json-schema/upstream-results.json',JSON.stringify({sourceRevision:'ab079cc2bace029fdbb483be28a6ade526bcfbc2',dialect:'2020-12',oracle:'Ajv 8.20.0; format assertions disabled; no implicit network',files:files.length,cases:records.length,records},null,2)+'\n');
+ const path='fixtures/json-schema/upstream-results.json';
+ const generated=JSON.stringify({sourceRevision:'ab079cc2bace029fdbb483be28a6ade526bcfbc2',dialect:'2020-12',oracle:'Ajv 8.20.0; format assertions disabled; no implicit network',files:files.length,cases:records.length,records},null,2)+'\n';
+ if(process.env.UMF_UPDATE_UPSTREAM_RESULTS){await Bun.write(path,generated);return;}
+ if(generated!==await Bun.file(path).text())throw new Error('upstream-results.json is stale; regenerate with UMF_UPDATE_UPSTREAM_RESULTS=1 bun test tests/json-schema/upstream.test.ts');
 });
 for(const file of files)test('upstream 2020-12: '+file,async()=>{
  const text=await Bun.file(root+'/draft2020-12/'+file).text();
