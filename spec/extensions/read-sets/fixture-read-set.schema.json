@@ -25,7 +25,7 @@
     "description": {
       "type": "string"
     },
-    "model": {
+    "source": {
       "type": "object",
       "required": [
         "umf",
@@ -39,7 +39,7 @@
         "minLength": 1
       }
     },
-    "rows": {
+    "seed": {
       "type": "object",
       "additionalProperties": {
         "type": "array",

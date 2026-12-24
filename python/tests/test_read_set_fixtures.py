@@ -28,7 +28,7 @@ def test_fixture_file_matches_its_schema(path):
 
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_model_read_sets_match_the_vocabulary_schema(path):
-    model = json.loads(path.read_text(encoding="utf-8"))["model"]
+    model = json.loads(path.read_text(encoding="utf-8"))["source"]
     for module in model["modules"]:
         source = module["extensions"].get("umf.read-sets")
         if source is not None:
