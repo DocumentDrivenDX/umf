@@ -2,6 +2,17 @@
  "profile": "umf.fixtures/1",
  "corpus": "row-rules-vectors",
  "version": "0.1",
+ "resources": {
+  "coreSchema": "spec/core/schema.json",
+  "referenceSchema": "spec/core/semantic-type-reference.schema.json",
+  "packageSchema": "spec/core/extension-package.schema.json",
+  "constraints": "spec/metamodel/generated/core-constraints.json",
+  "domainPolicy": "spec/metamodel/generated/domain-policy.json",
+  "tablesPackage": "spec/extensions/tables/package.json",
+  "actionsPackage": "spec/extensions/actions/package.json",
+  "bindingPackage": "spec/extensions/binding/package.json",
+  "stableBindingPackage": "spec/extensions/binding-stable/package.json"
+ },
  "cases": [
   {
    "kind": "operation",
