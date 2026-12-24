@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Public core bridge for opt-in Rust access-catalog capabilities."""
 
 from __future__ import annotations
 

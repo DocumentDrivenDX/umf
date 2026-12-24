@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Rust-backed single-SET action admission over fixed installed UMF resources."""
 
 from __future__ import annotations
 
@@ -232,11 +231,6 @@ def create_action_engine(
     now: Callable[[], int] | None = None,
     deadline_ms: int | None = None,
 ) -> CodegenEngine:
-    """Create an engine from fixed resources and verify native single-SET support.
-
-    Resource filesystem I/O, hashing, and JSON parsing are bounded factory
-    setup and occur before the engine's per-operation work controls apply.
-    """
     resources = _load_resources()
     engine = CodegenEngine(
         resources,
@@ -262,21 +256,18 @@ def _engine_result(
 def prepare_single_set_action(
     engine: CodegenEngine, request: dict[str, Any]
 ) -> dict[str, Any]:
-    """Prepare the bounded single-SET declaration through the Rust engine."""
     return _engine_result(engine, "prepareSingleSetAction", request)
 
 
 def admit_generated_action_invocation(
     engine: CodegenEngine, request: dict[str, Any]
 ) -> dict[str, Any]:
-    """Admit a genuine generated Apply or Validate envelope through Rust."""
     return _engine_result(engine, "admitGeneratedActionInvocation", request)
 
 
 def admit_generated_record_values(
     engine: CodegenEngine, request: dict[str, Any]
 ) -> dict[str, Any]:
-    """Logically admit one complete record using the existing Rust core semantics."""
     return _engine_result(engine, "admitGeneratedRecordValues", request)
 
 

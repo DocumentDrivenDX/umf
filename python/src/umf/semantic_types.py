@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in caller-owned semantic validators backed by the Rust core."""
 
 from __future__ import annotations
 
@@ -30,7 +29,6 @@ class _ReportWorkControl(Exception):
 
 @dataclass(frozen=True)
 class SemanticValidatorContextV1:
-    """Cooperative callback context; callbacks are synchronous and not preempted."""
 
     _report: Any
 
@@ -58,7 +56,6 @@ def _response(value: dict[str, Any], work, *, reported: int = 0) -> str:
 
 
 class SemanticTypeRegistry:
-    """Invocation-replayed registry with only explicitly registered Python callables."""
 
     def __init__(self, *, max_work=None, meter=None, is_cancelled=None, now=None, deadline_ms=None):
         self._entries: list[dict[str, Any]] = []
@@ -196,32 +193,26 @@ def _semantic_types_operation(op: str, *args: Any, max_work=None, meter=None, is
 
 
 def inspect_core_semantic_types(document: Any, identity: Any, *, max_work=None, meter=None, is_cancelled=None, now=None, deadline_ms=None):
-    """Inspect a core 0.10 semantic reference using the retained Rust engine."""
     return _semantic_types_operation("inspectCoreSemanticTypes", document, identity, max_work=max_work, meter=meter, is_cancelled=is_cancelled, now=now, deadline_ms=deadline_ms)
 
 
 def get_core_semantic_types(document: Any, identity: Any, *, max_work=None, meter=None, is_cancelled=None, now=None, deadline_ms=None):
-    """Return copied core 0.10 semantic references, or None when absent."""
     return _semantic_types_operation("getCoreSemanticTypes", document, identity, max_work=max_work, meter=meter, is_cancelled=is_cancelled, now=now, deadline_ms=deadline_ms)
 
 
 def declare_core_semantic_types(document: Any, identity: Any, types_or_none: Any, *, max_work=None, meter=None, is_cancelled=None, now=None, deadline_ms=None):
-    """Declare or clear core semantic references; this API remains opt-in."""
     return _semantic_types_operation("declareCoreSemanticTypes", document, identity, types_or_none, max_work=max_work, meter=meter, is_cancelled=is_cancelled, now=now, deadline_ms=deadline_ms)
 
 
 def verify_core_semantic_type_declaration(receipt: Any, current: Any, *, max_work=None, meter=None, is_cancelled=None, now=None, deadline_ms=None):
-    """Recompute a declaration receipt and verify its current target."""
     return _semantic_types_operation("verifyCoreSemanticTypeDeclaration", receipt, current, max_work=max_work, meter=meter, is_cancelled=is_cancelled, now=now, deadline_ms=deadline_ms)
 
 
 def get_semantic_types(document: Any, module: str, element: str, *, max_work=None, meter=None, is_cancelled=None, now=None, deadline_ms=None):
-    """Return the copied interim semantic-types extension annotation."""
     return _semantic_types_operation("getSemanticTypes", document, module, element, max_work=max_work, meter=meter, is_cancelled=is_cancelled, now=now, deadline_ms=deadline_ms)
 
 
 def set_semantic_types(document: Any, module: str, element: str, annotation: Any, *, max_work=None, meter=None, is_cancelled=None, now=None, deadline_ms=None):
-    """Copy-on-write the interim semantic-types extension annotation."""
     return _semantic_types_operation("setSemanticTypes", document, module, element, annotation, max_work=max_work, meter=meter, is_cancelled=is_cancelled, now=now, deadline_ms=deadline_ms)
 
 

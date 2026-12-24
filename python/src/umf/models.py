@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Pydantic access models derived from generated current-core shapes."""
 
 from __future__ import annotations
 
@@ -16,7 +15,6 @@ class OpenModel(BaseModel):
     model_config = ConfigDict(extra="allow", strict=True)
 
     def to_dict(self) -> dict:
-        """Preserve unknown keys and distinguish absent fields from explicit null."""
         return copy_json(self.model_dump(by_alias=True, exclude_unset=True))
 
 
@@ -38,8 +36,6 @@ def _model_fields(schema: dict, nested: dict[str, Any] | None = None) -> dict[st
         if name in nested:
             annotation = nested[name]
         else:
-            # The generated JSON Schema performs exact structure admission;
-            # Any keeps Pydantic from coercing or reinterpreting that structure.
             annotation = Any
         default = ... if name in required else None
         fields[name] = (annotation, Field(default))
@@ -107,11 +103,9 @@ class DocumentBase(OpenModel):
 
     @classmethod
     def model_json_schema(cls, *args, **kwargs):
-        """Return the generated current canonical UMF schema."""
         return core_schema()
 
     def checked_copy(self) -> Document:
-        """Revalidate mutable model state and return an isolated document."""
         return Document.model_validate(self.to_dict())
 
 

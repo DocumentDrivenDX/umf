@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust inspection for a whole UMF document carrying an Avro schema."""
 
 from __future__ import annotations
 
@@ -13,13 +12,11 @@ _PROFILE = "umf-r5-avro-document-inspect/0.1.0"
 
 
 def profile_version() -> str:
-    """Return the exact opt-in native capability identifier."""
     return _rust._rust_core.avro_document_inspect_profile_version()
 
 
 def inspect(document: Any, *, max_work=None, meter=None, is_cancelled=None,
             now=None, deadline_ms=None) -> dict[str, Any]:
-    """Inspect UMF admission and bounded native Avro semantics independently."""
     if profile_version() != _PROFILE:
         raise RuntimeError("umf-core Avro document inspector capability profile mismatch")
     charge, host_work = _controls(max_work, meter, is_cancelled, now, deadline_ms)
