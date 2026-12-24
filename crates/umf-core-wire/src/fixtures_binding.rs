@@ -83,7 +83,7 @@ fn equal(expected: &Value, observed: &Value) -> bool {
 }
 enum Outcome {
     Result(Value),
-    Error(String),
+    Error { code: String, path: String },
 }
 
 fn read_outcome(observed: &Value, ctx: &mut Context<'_>) -> Result<Outcome, EngineError> {
@@ -103,9 +103,21 @@ fn read_outcome(observed: &Value, ctx: &mut Context<'_>) -> Result<Outcome, Engi
                 .ok_or_else(|| fail("FIXTURE_OBSERVED", "The response envelope carries no wire"))?;
             Ok(Outcome::Result(decode(wire, ctx)?))
         }
-        Some("error") => Ok(Outcome::Error(
-            envelope["code"].as_str().unwrap_or_default().to_owned(),
-        )),
+        Some("error") => {
+            let units: Vec<u16> = envelope["pathUnits"]
+                .as_array()
+                .map(|units| {
+                    units
+                        .iter()
+                        .filter_map(|unit| unit.as_u64().map(|unit| unit as u16))
+                        .collect()
+                })
+                .unwrap_or_default();
+            Ok(Outcome::Error {
+                code: envelope["code"].as_str().unwrap_or_default().to_owned(),
+                path: String::from_utf16_lossy(&units),
+            })
+        }
         _ => Err(fail(
             "FIXTURE_OBSERVED",
             "The response envelope has no status",
@@ -122,21 +134,73 @@ fn expected_codes(expect: &Value) -> Result<Vec<String>, EngineError> {
         .map(|code| text(code).ok_or_else(|| fail("FIXTURE_CASE", "A code must be a string")))
         .collect()
 }
-fn observed_codes(outcome: &Outcome) -> Vec<String> {
+
+fn at_pointer<'a>(value: &'a Value, pointer: &str) -> Option<&'a Value> {
+    pointer
+        .split('/')
+        .skip(1)
+        .try_fold(value, |value, segment| {
+            let segment = segment.replace("~1", "/").replace("~0", "~");
+            match value {
+                Value::Array(items) => items.get(segment.parse::<usize>().ok()?),
+                _ => field(value, &segment),
+            }
+        })
+}
+
+fn observed_diagnostics(outcome: &Outcome, at: &str) -> Vec<Value> {
     match outcome {
-        Outcome::Error(code) => vec![code.clone()],
-        Outcome::Result(result) => match field(result, "diagnostics") {
-            Some(Value::Array(items)) => items
-                .iter()
-                .filter_map(|item| field(item, "code").and_then(text))
-                .collect(),
+        Outcome::Error { code, path } => vec![object(vec![
+            ("code", Value::string_utf8(code)),
+            ("path", Value::string_utf8(path)),
+        ])],
+        Outcome::Result(result) => match at_pointer(result, at) {
+            Some(Value::Array(items)) => items.clone(),
             _ => Vec::new(),
         },
     }
 }
 
+fn observed_codes(outcome: &Outcome, at: &str) -> Vec<String> {
+    observed_diagnostics(outcome, at)
+        .iter()
+        .filter_map(|item| field(item, "code").and_then(text))
+        .collect()
+}
+
 fn strings(values: &[String]) -> Value {
     Value::Array(values.iter().map(Value::string_utf8).collect())
+}
+
+fn compare_diagnostics(
+    want: &[Value],
+    outcome: &Outcome,
+    at: &str,
+    out: &mut Vec<Value>,
+) -> Result<(), EngineError> {
+    let have = observed_diagnostics(outcome, at);
+    if want.len() != have.len() {
+        out.push(difference(
+            "/diagnostics",
+            Some(&Value::Array(want.to_vec())),
+            Some(&Value::Array(have)),
+        ));
+        return Ok(());
+    }
+    for (index, (want, have)) in want.iter().zip(&have).enumerate() {
+        let Value::Object(members) = want else {
+            return Err(fail("FIXTURE_CASE", "A diagnostic must be an object"));
+        };
+        for (key, value) in members {
+            let name = lossy(key);
+            let found = field(have, &name);
+            if found != Some(value) {
+                let path = pointer(&pointer("/diagnostics", &index.to_string()), &name);
+                out.push(difference(&path, Some(value), found));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn compare_operation(
@@ -146,86 +210,187 @@ fn compare_operation(
 ) -> Result<Vec<Value>, EngineError> {
     let outcome = read_outcome(observed, ctx)?;
     let mut out = Vec::new();
-    match (field(expect, "result"), field(expect, "codes")) {
-        (Some(want), None) => match &outcome {
+    let at = match field(expect, "at") {
+        None => "/diagnostics".to_owned(),
+        Some(value) => text(value)
+            .filter(|at| at.is_empty() || at.starts_with('/'))
+            .ok_or_else(|| fail("FIXTURE_CASE", "expect.at must be a JSON pointer string"))?,
+    };
+    let modes = ["result", "codes", "diagnostics"]
+        .iter()
+        .filter(|name| field(expect, name).is_some())
+        .count();
+    if modes != 1 {
+        return Err(fail(
+            "FIXTURE_CASE",
+            "An operation case expects exactly one of result, codes or diagnostics",
+        ));
+    }
+    if let Some(want) = field(expect, "result") {
+        match &outcome {
             Outcome::Result(have) => diff("/result", want, have, &mut out),
-            Outcome::Error(code) => out.push(difference(
+            Outcome::Error { code, .. } => out.push(difference(
                 "/result",
                 Some(want),
                 Some(&object(vec![("error", Value::string_utf8(code))])),
             )),
-        },
-        (None, Some(_)) => {
-            let want = expected_codes(expect)?;
-            let have = observed_codes(&outcome);
-            if want != have {
-                out.push(difference(
-                    "/codes",
-                    Some(&strings(&want)),
-                    Some(&strings(&have)),
-                ));
-            }
         }
-        _ => {
-            return Err(fail(
-                "FIXTURE_CASE",
-                "An operation case expects exactly one of result or codes",
+    } else if let Some(want) = field(expect, "diagnostics") {
+        let Value::Array(want) = want else {
+            return Err(fail("FIXTURE_CASE", "expect.diagnostics must be an array"));
+        };
+        compare_diagnostics(want, &outcome, &at, &mut out)?;
+    } else {
+        let want = expected_codes(expect)?;
+        let have = observed_codes(&outcome, &at);
+        if want != have {
+            out.push(difference(
+                "/codes",
+                Some(&strings(&want)),
+                Some(&strings(&have)),
             ));
         }
     }
     Ok(out)
 }
 
+fn compare_rows(
+    prefix: &str,
+    expect: &Value,
+    observed: &Value,
+    out: &mut Vec<Value>,
+) -> Result<(), EngineError> {
+    let path = format!("{prefix}/rows");
+    let want = field(expect, "rows").ok_or_else(|| fail("FIXTURE_CASE", "rows is required"))?;
+    let Some(have) = field(observed, "rows") else {
+        out.push(difference(&path, Some(want), field(observed, "failure")));
+        return Ok(());
+    };
+    let unordered = matches!(field(expect, "unordered"), Some(Value::Bool(true)));
+    match (want, have) {
+        (Value::Array(want_rows), Value::Array(have_rows)) if unordered => {
+            let mut pool: Vec<&Value> = have_rows.iter().collect();
+            let matched = want_rows.len() == have_rows.len()
+                && want_rows.iter().all(|row| {
+                    pool.iter()
+                        .position(|other| equal(row, other))
+                        .map(|index| pool.swap_remove(index))
+                        .is_some()
+                });
+            if !matched {
+                out.push(difference(&path, Some(want), Some(have)));
+            }
+        }
+        _ => diff(&path, want, have, out),
+    }
+    Ok(())
+}
+
+fn compare_failure(prefix: &str, expect: &Value, observed: &Value, out: &mut Vec<Value>) {
+    let path = format!("{prefix}/failure");
+    let (Some(Value::Object(want)), Some(have)) =
+        (field(expect, "failure"), field(observed, "failure"))
+    else {
+        out.push(difference(
+            &path,
+            field(expect, "failure"),
+            field(observed, "rows"),
+        ));
+        return;
+    };
+    for (key, value) in want {
+        let name = lossy(key);
+        let found = field(have, &name);
+        if found != Some(value) {
+            out.push(difference(&pointer(&path, &name), Some(value), found));
+        }
+    }
+}
+
+fn compare_single_result(prefix: &str, expect: &Value, observed: &Value, out: &mut Vec<Value>) {
+    let path = format!("{prefix}/result");
+    let want = field(expect, "result");
+    let cell = match field(observed, "rows") {
+        Some(Value::Array(rows)) => match rows.as_slice() {
+            [Value::Object(row)] if row.len() == 1 => Some(&row[0].1),
+            _ => None,
+        },
+        _ => None,
+    };
+    match (want, cell) {
+        (Some(want), Some(have)) => diff(&path, want, have, out),
+        _ => out.push(difference(
+            &path,
+            want,
+            field(observed, "rows").or_else(|| field(observed, "failure")),
+        )),
+    }
+}
+
+fn compare_outcome(
+    prefix: &str,
+    expect: &Value,
+    observed: &Value,
+    out: &mut Vec<Value>,
+) -> Result<(), EngineError> {
+    let modes = ["rows", "failure", "result"]
+        .iter()
+        .filter(|name| field(expect, name).is_some())
+        .count();
+    if modes != 1 {
+        return Err(fail(
+            "FIXTURE_CASE",
+            "An outcome expects exactly one of rows, failure or result",
+        ));
+    }
+    if field(expect, "rows").is_some() {
+        compare_rows(prefix, expect, observed, out)?;
+    } else if field(expect, "failure").is_some() {
+        compare_failure(prefix, expect, observed, out);
+    } else {
+        compare_single_result(prefix, expect, observed, out);
+    }
+    Ok(())
+}
+
 fn compare_database(expect: &Value, observed: &Value) -> Result<Vec<Value>, EngineError> {
     let mut out = Vec::new();
-    match (field(expect, "rows"), field(expect, "failure")) {
-        (Some(want), None) => {
-            let Some(have) = field(observed, "rows") else {
-                let failure = field(observed, "failure");
-                out.push(difference("/rows", Some(want), failure));
-                return Ok(out);
-            };
-            let unordered = matches!(field(expect, "unordered"), Some(Value::Bool(true)));
-            match (want, have) {
-                (Value::Array(want_rows), Value::Array(have_rows)) if unordered => {
-                    let mut pool: Vec<&Value> = have_rows.iter().collect();
-                    let matched = want_rows.len() == have_rows.len()
-                        && want_rows.iter().all(|row| {
-                            pool.iter()
-                                .position(|other| equal(row, other))
-                                .map(|index| pool.swap_remove(index))
-                                .is_some()
-                        });
-                    if !matched {
-                        out.push(difference("/rows", Some(want), Some(have)));
-                    }
-                }
-                _ => diff("/rows", want, have, &mut out),
+    let final_outcome = ["rows", "failure", "result"]
+        .iter()
+        .any(|name| field(expect, name).is_some());
+    let steps = field(expect, "steps");
+    let log = field(expect, "log");
+    if !final_outcome && steps.is_none() && log.is_none() {
+        return Err(fail(
+            "FIXTURE_CASE",
+            "A database case expects rows, failure, result, steps or log",
+        ));
+    }
+    if final_outcome {
+        compare_outcome("", expect, observed, &mut out)?;
+    }
+    if let Some(steps) = steps {
+        let Value::Object(steps) = steps else {
+            return Err(fail("FIXTURE_CASE", "expect.steps must be an object"));
+        };
+        let seen = field(observed, "steps");
+        for (key, want) in steps {
+            let name = lossy(key);
+            let prefix = pointer("/steps", &name);
+            match seen.and_then(|seen| field(seen, &name)) {
+                Some(have) => compare_outcome(&prefix, want, have, &mut out)?,
+                None => out.push(difference(&prefix, Some(want), None)),
             }
         }
-        (None, Some(Value::Object(want))) => {
-            let Some(have) = field(observed, "failure") else {
-                out.push(difference(
-                    "/failure",
-                    field(expect, "failure"),
-                    field(observed, "rows"),
-                ));
-                return Ok(out);
-            };
-            for (key, value) in want {
-                let name = lossy(key);
-                let found = field(have, &name);
-                if found != Some(value) {
-                    out.push(difference(&pointer("/failure", &name), Some(value), found));
-                }
-            }
-        }
-        _ => {
-            return Err(fail(
-                "FIXTURE_CASE",
-                "A database case expects exactly one of rows or failure",
-            ));
-        }
+    }
+    if let Some(want) = log {
+        let empty = Value::Array(Vec::new());
+        diff(
+            "/log",
+            want,
+            field(observed, "log").unwrap_or(&empty),
+            &mut out,
+        );
     }
     Ok(out)
 }

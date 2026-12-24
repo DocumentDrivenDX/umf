@@ -84,7 +84,8 @@ fn every_operation_case_passes() {
     let mut ran = 0;
     for file in &files {
         let source = std::fs::read_to_string(file).unwrap();
-        let Some(Value::Array(cases)) = member(&parse(&source), "cases").cloned() else {
+        let document = parse(&source);
+        let Some(Value::Array(cases)) = member(&document, "cases").cloned() else {
             panic!("{} has no cases", file.display());
         };
         for case in &cases {
@@ -97,6 +98,20 @@ fn every_operation_case_passes() {
             )];
             if let Some(Value::Object(input)) = member(case, "input") {
                 request.extend(input.iter().cloned());
+            }
+            if let Some(Value::Object(paths)) =
+                member(case, "resources").or(member(&document, "resources"))
+            {
+                let resources = paths
+                    .iter()
+                    .map(|(name, path)| {
+                        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+                            .join("../..")
+                            .join(text(path));
+                        (name.clone(), parse(&std::fs::read_to_string(path).unwrap()))
+                    })
+                    .collect();
+                request.push((Utf16::from("resources"), Value::Object(resources)));
             }
             let observed = call(&Value::Object(request));
             let verdict = call(&object(vec![
