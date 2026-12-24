@@ -35,4 +35,4 @@ def test_cases_needing_a_missing_provider_are_skipped_with_a_reason():
     assert reasons["providers.cases.json#lowered-statement"] == "needs --lowerer, which was not given"
     assert reasons["providers.cases.json#action-commits"] == "needs --actions, which was not given"
     run, skipped = loop.plan(cases, "postgresql", frozenset({"lowerer", "actions"}))
-    assert len(run) == 3 and skipped == []
+    assert len(run) == 4 and skipped == []

@@ -1,0 +1,54 @@
+{
+  "profile": "umf.fixtures/1",
+  "corpus": "fixtures-selftest",
+  "version": "1",
+  "model": [
+    "CREATE SCHEMA umf_fixtures_dir_a",
+    "CREATE TABLE umf_fixtures_dir_a.t (id integer PRIMARY KEY, label text)"
+  ],
+  "rows": {
+    "umf_fixtures_dir_a.t": [
+      {
+        "id": 1,
+        "label": "a"
+      }
+    ]
+  },
+  "teardown": [
+    "DROP SCHEMA IF EXISTS umf_fixtures_dir_a CASCADE"
+  ],
+  "cases": [
+    {
+      "kind": "database",
+      "id": "own-model-installed",
+      "statements": [
+        {
+          "sql": "SELECT label FROM umf_fixtures_dir_a.t"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "label": "a"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "database",
+      "id": "other-files-model-is-gone",
+      "statements": [
+        {
+          "sql": "SELECT to_regnamespace('umf_fixtures_dir_b') IS NULL AS gone"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "gone": true
+          }
+        ]
+      }
+    }
+  ]
+}

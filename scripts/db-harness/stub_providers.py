@@ -9,4 +9,6 @@ def lower(lowered: dict) -> dict:
 def run(action: dict, connection) -> dict | None:
     if action["name"] == "commit":
         connection.commit()
+    if action["name"] == "fail":
+        connection.execute("SELECT 1 / 0")
     return None
