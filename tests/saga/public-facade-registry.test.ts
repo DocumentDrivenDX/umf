@@ -6,7 +6,6 @@ import type {Document} from '../../src/model/types';
 import {registerSagas,sagaPackage,type SagaRuntime,type SagaDefinition,type SagaCapabilities} from '../../src/extensions/actions/saga';
 import {createSagaRustDefault,type SagaRustEngine} from '../../src/extensions/actions/saga-rust-default';
 
-// Host dispatch controls only; actual Saga semantics remain in the native/WASM gates.
 const source:Document={umf:'0.10.0',id:'urn:test:facade',vocabularies:{},modules:[]};
 const definition={} as SagaDefinition;
 const identity={module:'module',saga:'saga'};

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Query the reference provider and action store independently of saga history. */
 import {decodeReferenceJson,encodeReferenceIdentity} from '../../scripts/actions-reference/codec';
 import type {ReferenceActionStore} from '../../scripts/actions-reference/store';
 import type {SagaProviderGateway} from '../../scripts/saga-reference/provider';

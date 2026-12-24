@@ -54,7 +54,7 @@ test('the native adapter validates and dispatches the closed ten-operation proto
   expect(outcome.result.status).toBe('committed');
   const cancelRequest={protocol,operation:'cancel',instance};
   const cancelCapability=await coordinator.prepareControl(actor,cancelRequest);
-  await coordinator.handle(actor,cancelRequest,cancelCapability); // Simulate the response being lost after server completion.
+  await coordinator.handle(actor,cancelRequest,cancelCapability);
   workerPrivileged=false;
   expect(await coordinator.handle(actor,{protocol,operation:'recover-control',recovery:{id:cancelCapability,operation:'cancel'}})).toEqual({status:'denied',code:'AUTHORIZATION'});
   workerPrivileged=true;
@@ -574,8 +574,6 @@ test('five-step recovery compensates the committed prefix in exact reverse order
   const state=await adapter.handle(actor,{protocol,operation:'status',instance:submitted.instance}) as any;expect(state.status).toBe('state');expect(state.phase).toBe('compensated');
   await coordinator.close();
  });
-// Five forward invocations (one with a lost-acknowledgement recovery) and four compensations run in one native cluster.
-// The previous 60 s budget timed out on the scheduled run 49024335463; 180 s gives the cluster setup and each invocation headroom on shared runners.
 },{timeout:180_000});
 
 test('forward authorization does not imply independent compensation authority',async()=>{
