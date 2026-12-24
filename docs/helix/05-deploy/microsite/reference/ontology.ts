@@ -50,7 +50,6 @@ function shapeView(shape:any,all:any[],seen=new Set<string>()):HTMLElement{
  for(const [key,value]of Object.entries(shape))if(key!=='tag'&&key!=='description'&&key!=='min'&&key!=='max'&&value&&typeof value==='object')box.append(shapeView(value,all,seen));
  return box;
 }
-// The host owns viewport sizing; the released renderer owns nodes and relationships.
 const graphRenderers=new WeakMap<HTMLElement,{destroy:()=>void}>();
 const graphViews=new WeakMap<HTMLElement,{dispose:()=>void;zoom:number|null;left:number;top:number}>();
 function graphViewport(map:HTMLElement,root:HTMLElement,model:ReturnType<typeof selfModelGraph>,focus:string){
@@ -60,8 +59,6 @@ function graphViewport(map:HTMLElement,root:HTMLElement,model:ReturnType<typeof 
  const relationships=map.querySelector('.map-relationships')!,legend=el('details',undefined,'ontology-connections');legend.append(el('summary','Connections · '+relationships.childElementCount),relationships);canvas.append(legend);
  const zoomControls=el('div',undefined,'graph-zoom'),status=el('output');status.setAttribute('aria-live','polite');
  const state={dispose:()=>{},zoom:previous?.zoom??null,left:previous?.left??0,top:previous?.top??0};
- // Preserve the published 2.0 pin until the separately qualified 2.1 package
- // is released. Lini geometry is always native and only scaled by this host.
  const legacy=map.querySelector<HTMLElement>('.umf-record-map-view')?.dataset.renderer?undefined:legacyGraphLayout(svg,model,focus);
  let fit=1;
  const resize=()=>{
@@ -86,8 +83,6 @@ export function showOntology(root:HTMLElement,catalog:SelfModelCatalog,reader:Re
  if(!Array.isArray(decoded)||decoded.length!==2)throw Error('SELF_MODEL_LINK invalid node');const selected=elements.find(e=>e.module===decoded[0]&&e.id===decoded[1]);if(!selected||!['record','field'].includes(selected.kind))throw Error('SELF_MODEL_LINK unknown type');
  const downloads=el('div',undefined,'chips');downloads.append(link('Download authored UMF model · YAML','umf.yaml'),link('JSON','umf.json'));const about=el('details',undefined,'ontology-about');about.append(el('summary','About & downloads'),el('div',undefined,'ontology-about-content'));about.lastElementChild!.append(el('p','Browse the authored current language model. Record members resolve to their single declared Fields; Field shapes show only relationships stated in the model. JSON Schema and validators are generated outputs.'),downloads,el('p','This view reports authored language definitions and source relationships only. It does not infer inheritance, instance counts, native storage meaning or enforcement beyond the separately generated validators.'));root.append(el('h2','UMF ontology','visually-hidden'));
  const layout=el('div',undefined,'ontology-layout'),aside=el('aside',undefined,'ontology-types');aside.setAttribute('aria-label','UMF language definitions');aside.append(definitionFinder([...records,...fields],id=>route('ontology',id),()=>{
-  // Fragment navigation can render through both popstate and hashchange. Focus
-  // the final detail after those handlers have replaced the old input.
   requestAnimationFrame(()=>root.querySelector<HTMLElement>('#ontology-detail')?.focus());
  }));const list=el('div',undefined,'ontology-groups');aside.append(list,about);
  const content=el('div',undefined,'ontology-content'),map=el('div');map.id='ontology-map';content.append(map);layout.append(aside,content);root.append(layout);

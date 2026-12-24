@@ -1,4 +1,3 @@
-/** Host dispatch custody only. These inert records never grant Truss authority. */
 export interface BulkIntent {profile:'umf.demo.bulk-intent/1';slot:string;context:string;input:unknown;outcome?:unknown}
 function encode(value:BulkIntent){const text=JSON.stringify(value);if(text.length>1024*1024)throw Error('Bounded bulk intent required');parse(text);return text;}
 function parse(text:unknown):BulkIntent{
@@ -24,7 +23,6 @@ export function readBulkIntents():Promise<Record<string,BulkIntent>>{
   cursor.continue();
  }catch(error){fail(error);}};});
 }
-/** Only the caller whose strict reservation commits may dispatch the first RPC. */
 export function reserveBulkIntent(value:BulkIntent):Promise<void>{
  const text=encode(value);return transaction('readwrite',(object,set,fail)=>{const request=object.get('bulk:'+value.slot);request.onsuccess=()=>{try{
   if(request.result!==undefined){parse(request.result);throw Error('Original bulk intent retained; recover it');}

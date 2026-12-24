@@ -1,8 +1,5 @@
 import {graphlib,layout} from '@dagrejs/dagre';
 
-/** Compatibility for the still-pinned published schema browser 2.0 only.
- * The 2.1 candidate owns Lini geometry and never enters this path. Remove this
- * shim with the public browser pin upgrade; don't patch the installed package. */
 export function legacyGraphLayout(svg:SVGSVGElement,model:{records:{id:string}[];edges:{id:string;source:string;target:string}[]},focus:string){
  const edges=focus?model.edges.filter(edge=>edge.source===focus||edge.target===focus):model.edges;
  const ids=new Set([focus,...edges.flatMap(edge=>[edge.source,edge.target])]);
@@ -27,7 +24,6 @@ export interface BalancedLayout {
  edges:Map<string,{path:string;x:number;y:number}>;
  standalone:{x:number;y:number}|undefined;
 }
-/** Layout only: authored nodes, edge identities and direction remain unchanged. */
 export function balancedLayouts(records:LayoutRecord[],edges:LayoutEdge[]):BalancedLayout[]{
  const connected=new Set(edges.flatMap(edge=>[edge.source,edge.target]));
  const standalone=records.filter(record=>!connected.has(record.id));
@@ -51,7 +47,6 @@ export function balancedLayouts(records:LayoutRecord[],edges:LayoutEdge[]):Balan
    for(const p of bends){const previous=points.at(-1)!;points.push(horizontal?{x:p.x,y:previous.y}:{x:previous.x,y:p.y},p);}
    const last=points.at(-1)!;points.push(horizontal?{x:last.x,y:end.y}:{x:end.x,y:last.y},end);
    if(edge.source===edge.target)points.splice(0,points.length,...geometry.points);
-   // Keep the numbered badge on its routed line after moving parallel lanes.
    let badge={x:geometry.x,y:geometry.y},distance=Infinity;
    for(let i=1;i<points.length;i++){const a=points[i-1]!,b=points[i]!,length=(b.x-a.x)**2+(b.y-a.y)**2;if(!length)continue;const t=Math.max(0,Math.min(1,((geometry.x-a.x)*(b.x-a.x)+(geometry.y-a.y)*(b.y-a.y))/length)),p={x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)},d=(p.x-geometry.x)**2+(p.y-geometry.y)**2;if(d<distance){badge=p;distance=d;}}
    return [edge.id,{path:points.map((p,i)=>(i?'L':'M')+' '+p.x+' '+p.y).join(' '),...badge}];

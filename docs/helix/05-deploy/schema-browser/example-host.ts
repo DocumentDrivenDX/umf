@@ -1,4 +1,3 @@
-/** Generic executable consumer fixture, served with strict CSP and no inline code. */
 import {join,resolve} from 'node:path';
 import * as sdk from '../../../../src/index-node-v4';
 import type {Document} from '../../../../src/model/types';

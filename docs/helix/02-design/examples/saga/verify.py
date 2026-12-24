@@ -100,7 +100,6 @@ def main():
     check("unwind_requires_original_cause", result("statusResult"), compensated, False)
     check("closure_control_recovery_shape", result("recover-controlResult"),
           dict(status="recovered", operation="close", result=closed))
-    # Regression: closed-event guards must not replace outcome-event guards.
     event = dict(sequence=1, kind="outcome", actor="worker_1",
                  invocation={"step": "allocate", "direction": "forward"},
                  result={"status": "rejected", "code": "CAPACITY"})

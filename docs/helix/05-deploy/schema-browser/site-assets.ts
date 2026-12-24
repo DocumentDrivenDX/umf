@@ -35,7 +35,6 @@ export async function installSiteAssets(packageRoot:string,site:string,expectedV
  await Bun.write(join(site,'schema-browser-release.json'),JSON.stringify(receipt,null,2)+'\n');return receipt;
 }
 
-/** Remove assets owned by the former root-hosted renderer; preserve site and action runtime files. */
 export async function removeLegacyRendererAssets(site:string){
  for(const name of ['explorer.html','schema-browser.html','catalog-defaults.js','schema-navigation.js','explorer.js','explorer.css','browser-style.css','components.css'])await rm(join(site,name),{force:true});
  for await(const name of new Bun.Glob('chunk*.js').scan({cwd:site,onlyFiles:true}))await rm(join(site,name),{force:true});

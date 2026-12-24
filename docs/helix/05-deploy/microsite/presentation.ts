@@ -1,4 +1,3 @@
-/** Display labels never replace source IDs, keys or numeric values. */
 const acronyms:Record<string,string>={cms:'CMS',hl7:'HL7',fhir:'FHIR',xbrl:'XBRL',umf:'UMF',sec:'SEC',dicom:'DICOM',pacs:'PACS',tcia:'TCIA',gtfs:'GTFS',hr:'HR',noaa:'NOAA',ghcn:'GHCN',nyc:'NYC',tlc:'TLC',api:'API',json:'JSON',csv:'CSV',pdf:'PDF',id:'ID',ids:'IDs',sha256:'SHA-256',utc:'UTC',url:'URL'};
 export function displayLabel(value:string):string {
  const words=value.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').trim().split(/\s+/);

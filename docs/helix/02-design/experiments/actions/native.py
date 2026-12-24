@@ -105,7 +105,6 @@ def main():
     results=[run(c) for c in cases]
     mutations=[('revision-namespace','H06'),('stale-auth','H08'),('missing-rollback','H09'),('premature-visible','H13'),('frame-bypass','H15')]
     mutant_results=[run(next(c for c in cases if c['id']==id),v) for v,id in mutations]
-    # The oracle must reject each intentionally incorrect variant.
     rejected=all(not r['pass'] for r in mutant_results)
     evidence={'profile':'actions-feasibility-1','python':sys.version,'postgresql':sql('SHOW server_version;').stdout.strip(),
       'historyCount':len(results),'passed':sum(r['pass'] for r in results),'mutationCount':len(mutant_results),'mutantsRejected':sum(not r['pass'] for r in mutant_results),

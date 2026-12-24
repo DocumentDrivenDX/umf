@@ -1,4 +1,3 @@
-/** Build-only fixed validators: preserves UMF's canonical JSON equality. */
 import Ajv from 'ajv/dist/2020';
 import standalone from 'ajv/dist/standalone';
 import {_,stringify} from 'ajv/dist/compile/codegen';

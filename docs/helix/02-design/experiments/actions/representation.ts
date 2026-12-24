@@ -1,5 +1,4 @@
 import { copyJson } from '../../../../../src/model/json';
-// Feasibility representation, deliberately not the public action validator.
 export function inspect(input: unknown) {
   const source = copyJson(input) as any;
   if (!source || Array.isArray(source) || typeof source !== 'object') throw Error('STRUCTURE');
@@ -12,7 +11,7 @@ export function inspect(input: unknown) {
   if (!['recipe','handler'].includes(source.binding?.kind)) unchecked.push('binding');
   for (const [i,r] of [...source.preconditions,...source.postconditions].entries()) {
     if (typeof r?.language !== 'string' || typeof r?.version !== 'string' || typeof r?.expression !== 'string') throw Error('RULE');
-    unchecked.push('rule:'+i); // preservation never implies evaluating the language
+    unchecked.push('rule:'+i);
   }
   return {source,unchecked,declaredCompatible:false,executionVerified:false};
 }
