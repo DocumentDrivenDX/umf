@@ -19,7 +19,6 @@ payload.tables[0].columns.push({field:ref('caption'),name:'caption',nativeType:{
 payload.tables[0].checks.push({id:'nonnegative',name:'amount_nonnegative',expression:{op:'ge',left:{op:'field',field:ref('amount')},right:{op:'literal',value:{decimalToken:'0.00'}}}});
 payload.tables[0].indexes.push({id:'owner_lookup',name:'owner_lookup',fields:[ref('owner')],include:[ref('caption')],unique:false});
 payload.tables[0].foreignKeys.push({id:'parent_fk',name:'parent_fk',fields:[ref('noteParentId')],target:{record:ref('Parent'),key:'primary'},onUpdate:'restrict',onDelete:'restrict',deferrable:false,relationship:{module:'demo',id:'parent'}});
-// Parent visibility composes with the child's independent old/new owner rule.
 for(const command of ['select','insert','update','delete'])payload.tables[0].policy.person[command]={kind:'all',rules:[{kind:'owner',field:ref('owner')},{kind:'via',path:[{module:'demo',id:'parent',direction:'forward'}],rule:{kind:'owner',field:ref('parentOwner')}}]};
 export const deploymentFixtureSource=source;
 if(import.meta.main){

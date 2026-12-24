@@ -61,7 +61,6 @@ def check(name,condition):
     observations.append(name)
 
 def seed(admin):
-    # Excluded installer fixture setup; no UMF seed-execution claim.
     with admin.transaction():
         for table in reversed(payload['tables']):admin.execute(sql.SQL('DELETE FROM {}').format(sql.Identifier(cfg['schema'],table['name'])))
         with admin.cursor() as cursor:

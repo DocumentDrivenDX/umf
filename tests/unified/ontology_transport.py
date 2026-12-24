@@ -59,7 +59,6 @@ class OntologyTransport:
                 "o-200": {"orderId": "o-200", "orderCustomerId": "c-1", "status": "pending", "amount": Decimal("10.00")},
             },
         }
-        # Edges are first-class graph identities, independent of the node maps.
         self.edges: set[tuple[str, str, str, str]] = {
             ("Order", "o-100", "orderCustomer", "Customer:c-1"),
             ("Order", "o-200", "orderCustomer", "Customer:c-1"),
