@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Exact retained-source certificate for the currently callable mixed CREATE/G02 profile.
 use super::*;
 use sha2::{Digest, Sha256};
 
@@ -181,8 +180,6 @@ fn remove_exact<T>(items: &mut Vec<T>, position: usize) -> bool {
     }
 }
 
-/// Reproduce the source-derived G02 plus independent CREATE closure. A caller
-/// still must verify bundles, review markers, typed effects, and final graph.
 pub(super) fn verify_mixed_create_source(
     previous: &Value,
     next: &Value,
@@ -258,8 +255,6 @@ pub(super) fn verify_mixed_create_source(
         "/previous/source",
     )?;
     let new_columns = items(val(new_table, "columns", "/next/source")?, "/next/source")?;
-    // The first callable G02 slice is the appended-field branch. Existing-field
-    // tightening remains a separate source-bound continuation.
     if source_field(&old_doc, field_ref).is_some()
         || find_mapping(old_table, field_ref).is_some()
         || old_members.iter().any(|item| ref_matches(item, &field_key))
@@ -409,8 +404,6 @@ pub(super) fn verify_mixed_create_source(
             remove_exact(elements, index);
         }
     }
-    // Source-authenticated new commands may be removed from the residual
-    // comparison only when their finite references bind created carriers.
     let original_commands = items(
         val(
             payload(&original_next_doc, &module_id).ok_or_else(|| fail("/next/source"))?,
@@ -456,9 +449,6 @@ pub(super) fn verify_mixed_create_source(
             .and_then(text)
             .is_some_and(|id| created_command_ids.contains(&id))
     });
-    // New seed definitions are part of the selected CREATE closure only when
-    // every row is confined to those newly declared carriers. Keep the exact
-    // original source and remove only those definitions from the comparison.
     let prior_seed_sets = items(
         val(old_payload, "seedSets", "/previous/source/seedSets")?,
         "/previous/source/seedSets",
@@ -526,18 +516,13 @@ pub(super) fn verify_mixed_create_source(
             .and_then(text)
             .is_some_and(|id| created_seed_ids.contains(&id))
     });
-    // The retained G02 source is independently recompiled for typed SQL.
     let g02_only_source = umf_core::copy_json(&new_doc, ctx)?;
-    // Remove the one selected command. Any other newly authored command stays
-    // in the comparison and therefore cannot silently acquire authority.
     let commands = list_mut(
         payload_mut(&mut new_doc, &module_id).ok_or_else(|| fail("/next/source"))?,
         "commands",
     )
     .ok_or_else(|| fail("/next/source"))?;
     commands.retain(|item| !eq_text(get(item, "id"), &operation_id));
-    // Source positions were checked before removal; remove the selected append
-    // last so its original position remains source-authenticated.
     let table = umf_core::copy_json(
         source_table(&new_doc, &module_id, &table_id).ok_or_else(|| fail("/next/source"))?,
         ctx,
@@ -652,10 +637,6 @@ mod tests {
     }
 }
 
-/// Recompile a source projection with only independently selected CREATE
-/// declarations removed, then let the existing Rust G02 compiler own typed
-/// row-expression admission and SQL. The returned steps are candidates for
-/// the G10 prefix scheduler; they never replace the original next archive.
 pub(super) fn lower_selected_fill(
     engine: &CodegenEngine<'_>,
     request: &Value,
@@ -771,18 +752,12 @@ pub(super) fn lower_selected_fill(
             "G02 compiler did not emit one complete field-effect group",
         ));
     }
-    // The same source-bound migration also renders grant revokes/adds around
-    // the field group. Keep those typed steps for the inventory scheduler.
     steps
         .iter()
         .map(|step| umf_core::copy_json(step, ctx))
         .collect()
 }
 
-/// Rebuild the review sequence from verified original sources. The retained
-/// field/operation markers come from versioned native migration discovery;
-/// the independently created table reviews use the original previous source
-/// as their absent side, so a caller cannot substitute an initial marker.
 pub(super) fn mixed_review_candidates(
     engine: &CodegenEngine<'_>,
     previous: &Value,
@@ -882,10 +857,6 @@ pub(super) fn mixed_review_candidates(
     let discovered =
         engine.discover_table_migration_changes_selected(previous, next, Some(&selector), ctx)?;
     let native = items(&discovered, "/review")?;
-    // Native discovery already orders the selected check and source commands
-    // by their governed change sequence. Preserve that order in the exact
-    // review certificate; forcing the G02 operation ahead of other new
-    // commands changes an otherwise identical marker list.
     let previous_doc = source(previous, ctx)?;
     let previous_commands = items(
         val(
@@ -1283,8 +1254,6 @@ fn historical_seed_phase_digest(
     Ok((phase_id, digest))
 }
 
-/// The legacy TypeScript phase proof used code-point key ordering rather than
-/// the G10 canonical JSON key order. Keep its source proof distinct.
 fn legacy_phase_digest(value: &Value, ctx: &mut Context<'_>) -> Result<String, EngineError> {
     fn emit(value: &Value, hash: &mut Sha256, ctx: &mut Context<'_>) -> Result<(), EngineError> {
         ctx.charge_work(1, Utf16::from("/history/phase"))?;
@@ -1640,8 +1609,6 @@ fn selected_seed_lineage(
     prior: &BTreeMap<String, Value>,
     ctx: &mut Context<'_>,
 ) -> Result<(Value, Value, Option<Value>), EngineError> {
-    // The installed history is recompiled at request admission. Only its
-    // source-bound confirmed outcomes can authorize retaining a seed state.
     if prior
         .values()
         .filter(|row| !eq_text(get(row, "disposition"), "retire-definition"))
@@ -1838,8 +1805,6 @@ fn field_subject(fill: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineErr
     ]))
 }
 
-/// Compose the one selected G02 field effect with independent CREATE effects.
-/// Each catalog state is reconstructed from original verified source rows.
 pub(super) fn schedule_mixed_create_fill(
     request: &Value,
     previous: &Value,
@@ -2512,9 +2477,6 @@ fn verify_retained_history_chain(
     Ok((installed.expect("nonempty verified history"), seed_state))
 }
 
-/// The retained G02 branch is compiled only after the installed previous plan
-/// and its explicit execution receipt are bound to the request. Unsupported
-/// compositions are refused before any plan or partial prefix is returned.
 pub(super) fn compile_retained_g02(
     engine: &CodegenEngine<'_>,
     request: &Value,
@@ -2774,8 +2736,6 @@ fn compile_retained_g02_from_verified(
     )
 }
 
-/// Discover the mixed CREATE/G02 review from the retained sources without
-/// accepting a caller-supplied backfill marker or operation identity.
 pub(super) fn discover_mixed_create_fill(
     engine: &CodegenEngine<'_>,
     previous: &Value,
@@ -3009,8 +2969,6 @@ pub(super) fn discover_mixed_create_fill(
     let options = o(vec![
         ("tableIntents", a(intents.to_vec())),
         ("backfills", a(vec![backfill])),
-        // Discovery has no seed selection. The source-closure check still
-        // needs the explicit empty selection rather than a missing member.
         ("seedSets", a(vec![])),
     ]);
     verify_mixed_create_source(&previous, &next, &options, &created, ctx)?;

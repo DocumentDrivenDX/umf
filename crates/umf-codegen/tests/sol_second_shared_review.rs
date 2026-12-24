@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Independent raw-value review: JavaScript own-key semantics stay local to
-//! the compiler's source-defined Object.entries traversal, never the core wire.
 use umf_codegen::{CodegenEngine, CodegenResources};
 use umf_core::serialization::{read_json_value, Format};
 use umf_core::{Context, ResourceSet, Utf16, Value};

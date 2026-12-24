@@ -1,6 +1,3 @@
-// Scratch implementation of current TableOperation reference extraction.
-// This file is not registered in the official crate until the global projection
-// and source-closure pass is complete.
 use super::*;
 
 #[derive(Clone)]
@@ -306,7 +303,6 @@ pub(super) fn command_references(
         }
         let table = member_text(body, "table", &format!("{path}/body/table"))?;
         refs.table(&table);
-        // Current 0.2 grammar admits one isNull physical selector.
         refs.field(&table, val(val(body, "where", path)?, "field", path)?, path)?;
         for (index, assignment) in items(val(body, "values", path)?, path)?.iter().enumerate() {
             let at = format!("{path}/body/values/{index}");
@@ -329,9 +325,6 @@ pub(super) fn command_references(
         ));
     }
     if kind == "query" {
-        // The catalog projector preserves opaque SQL and binds it conservatively
-        // to every source table.  A finite created-operation certificate remains
-        // unavailable for this command kind.
         for table in tables {
             let table_id = member_text(table, "id", path)?;
             refs.table(&table_id);

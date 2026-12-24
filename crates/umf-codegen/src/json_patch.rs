@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! RFC 6902 value transformations. No native write or authorization is implied.
 use crate::{
     value::{array_items, member, object_members, string_member},
     CodegenEngine,
@@ -242,9 +241,6 @@ fn equal(a: &Value, b: &Value, ctx: &mut Context<'_>) -> Result<bool, EngineErro
     })
 }
 impl CodegenEngine<'_> {
-    /// Apply a complete RFC 6902 patch to a private admitted copy.
-    /// Returns `{present:true,value}` or `{present:false}` after root removal.
-    /// A failure returns no partial result; this operation grants no database effect.
     pub fn apply_json_patch(
         &self,
         request: &Value,

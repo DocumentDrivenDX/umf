@@ -42,9 +42,6 @@ fn resources() -> CodegenResources {
     .unwrap()
 }
 
-/// umf-codegen 0.10.22 wrote each history: 002 widens `events.owner` from
-/// `timestamptz(3)` to `timestamptz` while the `notes` policy names its own
-/// `owner`. The second also widens an array of the same that has a default.
 #[test]
 fn an_installed_widening_replays_under_the_decisions_that_wrote_it() {
     let resources = resources();
@@ -57,9 +54,6 @@ fn an_installed_widening_replays_under_the_decisions_that_wrote_it() {
     }
 }
 
-/// No compiler wrote these: an unchanged declaration moved off rounding storage
-/// without the current checks (with and without a row policy on the column), and
-/// a current column moved back to rounding storage.
 #[test]
 fn a_plan_no_compiler_emitted_is_refused() {
     let resources = resources();
@@ -79,11 +73,6 @@ fn a_plan_no_compiler_emitted_is_refused() {
     assert_eq!(results, ["TABLE_MIGRATION_UNSUPPORTED"; 3]);
 }
 
-/// Plans umf-codegen 0.10.22 emitted and verified itself, from an invented
-/// schema: required appends with a derived fill (with and without a declared
-/// default, under options 0.3 and 0.4), optional appends, and a tightened
-/// existing column. Each `extended` bundle appends one optional column to the
-/// plan's target. A numeric target is stored in the earlier rounding shape, so its history asks to be re-planned.
 #[test]
 fn every_column_shape_0_10_22_emitted_still_verifies_and_extends() {
     let resources = resources();
@@ -145,7 +134,6 @@ fn replays(engine: &CodegenEngine<'_>, path: &str) {
         plans[1]
     );
 
-    // The same request is still refused as a new plan.
     let request = Value::Object(
         ["id", "predecessor", "previous", "next", "options"]
             .into_iter()

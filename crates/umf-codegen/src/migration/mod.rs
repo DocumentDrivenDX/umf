@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Source-recompiled table migration plans.
-//!
-//! Migration bundles are authority only after native deployment recompilation.
-//! Plans are signed by canonical digest and are never validated from their
-//! embedded SQL or claimed digest alone.
 
 mod discovery;
 mod evolution;
@@ -105,9 +100,6 @@ fn portable_blocked(error: &EngineError, ctx: &mut Context<'_>) -> Result<Value,
         ),
     ]))
 }
-/// Phase-specific admission of a retained source bundle before deployment
-/// recompilation. Malformed retained sources are refused with located
-/// diagnostics instead of opaque verification failures.
 fn raw_source_preflight(
     bundle: &Value,
     prefix: &str,
@@ -380,8 +372,6 @@ fn migration_identity(value: Option<&Value>, path: &str) -> Result<(), EngineErr
             "Expected a nonempty migration identity of at most256 UTF-8 bytes",
         ));
     };
-    // Match TextEncoder capacity measurement without changing original units.
-    // JCS rejects noninteroperable identities before a plan can be published.
     let bytes = char::decode_utf16(id.units().iter().copied())
         .map(|c| c.map(|c| c.len_utf8()).unwrap_or(3))
         .sum::<usize>();
@@ -1183,9 +1173,6 @@ fn migration_options(
                 "/options",
             ));
         }
-        // The 0.6 plan reviews the complete 0.3 source discovery. The base
-        // discovery alone omits added constraints and operation-context
-        // changes, so a valid selected marker would otherwise be rejected.
         let candidates = if v6 {
             let base = discover_verified(previous, next, true, ctx)?;
             let added = discovery::discover_added_constraints(previous, next, ctx)?;
@@ -1359,9 +1346,6 @@ fn migration_options(
                     "/options/reviewedChanges",
                 ));
             }
-            // Authored seed sets are immutable across a G11 replacement except for
-            // reviewed dropped-column seed values. Compare them before any Field
-            // removal/addition diagnostic can mask the seed revision refusal.
             let old_doc = source_document(previous, ctx)?;
             let new_doc = source_document(next, ctx)?;
             let module_id =
@@ -1744,13 +1728,10 @@ fn migration_options(
 fn quote_ident(value: &str) -> String {
     format!("\"{}\"", value.replace('"', "\"\""))
 }
-/// Only a bundle compiled with the earlier column shape records a type modifier
-/// for numeric or sub-microsecond timestamp columns.
 fn rounding_column(column: &Value) -> bool {
     !matches!(get(column, "typeMod"), Some(Value::Number(n)) if *n == -1.0)
 }
 
-/// Whether the bundle stores any column in that earlier shape.
 fn rounding_bundle(bundle: &Value) -> bool {
     let columns = get(bundle, "expectedCatalog").and_then(|catalog| get(catalog, "columns"));
     items(columns).iter().any(|column| {
@@ -1876,9 +1857,6 @@ fn g02_steps(
         for (index, step) in steps.iter_mut().enumerate() {
             let sql = text(get(step, "sql").unwrap_or(&Value::Null)).unwrap_or_default();
             let kind = text(get(step, "kind").unwrap_or(&Value::Null)).unwrap_or_default();
-            // Clause gates match outside quoted identifiers and string literals
-            // only: an appended column may itself be named like clause text
-            // (for example `summary SET NOT NULL`).
             if kind == "table"
                 && g06::find_outside_quotes(&sql, " ADD COLUMN ", 0).is_some()
                 && sql.contains(&quote_ident(
@@ -1976,8 +1954,6 @@ fn g02_steps(
             steps.insert(tighten_index, value);
         }
     } else if earlier {
-        // 0.10.22 grouped an appended column's effects before assigning ids:
-        // in order, ahead of the table's update grant.
         let (mut group, mut rest): (Vec<Value>, Vec<Value>) = steps
             .drain(..)
             .partition(|step| get(step, "phaseTarget") == Some(&target));
@@ -2007,11 +1983,6 @@ fn g02_steps(
     Ok(())
 }
 
-/// Reorders a compiled G02 plan after synthetic ids were assigned so the frozen
-/// byte layout survives: the selected field-effect group keeps its pre-group
-/// order-derived ids and moves ahead of any unrelated policy grants, which then
-/// form the trailing transaction phase exactly as the retired compiler emitted
-/// them.
 fn g02_regroup(
     steps: &mut Vec<Value>,
     previous: &Value,
@@ -2395,9 +2366,6 @@ fn insert_g01_backfill_steps(
                     == Some("tighten-not-null")
         })
         .ok_or_else(|| error("TABLE_MIGRATION_OPTIONS", "/steps", "Missing tighten step"))?;
-    // The ordinary evolution compiler already emits the selected backfill.
-    // Bind that exact source-derived step to the G01 phase instead of
-    // introducing a second backfill before the NOT NULL step.
     let selected_operation = get(backfill, "operation");
     let mut matching_backfill = None;
     for (index, step) in steps.iter().enumerate() {
@@ -2450,9 +2418,6 @@ fn validation_selected(options: Option<&Value>, table: &str, constraint: &str, k
         })
 }
 
-/// Retained seeds are immutable except that their values for a reviewed
-/// dropped column disappear with that column. The caller still performs the
-/// destructive-change review before producing any plan.
 fn retained_seed_sets(
     previous: &Value,
     next: &Value,
@@ -2506,7 +2471,6 @@ fn retained_seed_sets(
 }
 
 impl CodegenEngine<'_> {
-    /// Compute the JCS SHA-256 used by reviewed migration markers.
     pub fn reviewed_value_digest(
         &self,
         value: &Value,
@@ -2515,7 +2479,6 @@ impl CodegenEngine<'_> {
         Ok(object(vec![("digest", digest(value, ctx)?)]))
     }
 
-    /// Discover reviewed changes between two source-recompiled deployment bundles.
     pub fn discover_table_migration_changes(
         &self,
         previous: &Value,
@@ -2527,8 +2490,6 @@ impl CodegenEngine<'_> {
         Ok(array(discover_verified(&previous, &next, false, ctx)?))
     }
 
-    /// Versioned selector entry point. A newer profile is never interpreted
-    /// by the older unselected discovery path.
     pub fn discover_table_migration_changes_selected(
         &self,
         previous: &Value,
@@ -2652,7 +2613,6 @@ impl CodegenEngine<'_> {
         Ok(array(changes))
     }
 
-    /// Compile an initial plan or a command/seed-only source revision.
     pub fn compile_table_migration(
         &self,
         input: &Value,
@@ -2665,8 +2625,6 @@ impl CodegenEngine<'_> {
         input: &Value,
         ctx: &mut Context<'_>,
         legacy: bool,
-        // Recompile as the released 0.10.22 compiler did: its column shape and
-        // its evolution decisions. Only verification of a stored plan asks.
         earlier: bool,
     ) -> Result<Value, EngineError> {
         let admitted = match crate::value::admit_json(input, ctx) {
@@ -2755,9 +2713,6 @@ impl CodegenEngine<'_> {
                 ));
             }
         }
-        // Historical unselected/admission plans (options 0.2/0.3 and option-less)
-        // retain their exact YAML-inclusive behavior; only the phased JSON profiles
-        // admit retained sources through this preflight.
         let options_version = text(
             get(
                 get(input, "options").unwrap_or(&Value::Null),
@@ -3235,10 +3190,6 @@ impl CodegenEngine<'_> {
                 generated_id += 1;
             }
         }
-        // The retired compiler assigned synthetic ids in emission order and only
-        // then reordered the G02 field-effect group, so the frozen plan bytes key
-        // off pre-group ids; regrouping here preserves that contract. 0.10.22
-        // kept the emission order, so its plans are not regrouped.
         if !earlier
             && get(options.as_ref().unwrap_or(&Value::Null), "version")
                 .and_then(text)
@@ -3710,7 +3661,7 @@ impl CodegenEngine<'_> {
                     }
                     .to_string();
                     let isolated = phase_kind != "transaction";
-                    if isolated && !groups.is_empty() { /* flushed below by forcing a new group */ }
+                    if isolated && !groups.is_empty() {}
                     if isolated || groups.last().is_none_or(|(_, tx, _)| tx != &transaction) {
                         groups.push((phase_kind.clone(), transaction.clone(), Vec::new()));
                     }
@@ -3862,9 +3813,6 @@ impl CodegenEngine<'_> {
         ]))
     }
 
-    /// Recompile the retained previous/next deployment bundles and the full
-    /// migration plan. A changed SQL step or a self-consistently rehashed
-    /// plan never constitutes authority.
     pub fn verify_table_migration(
         &self,
         input: &Value,
@@ -3908,9 +3856,6 @@ impl CodegenEngine<'_> {
         }
         let request = object(request_members);
         let legacy = get(&plan, "version").and_then(text).as_deref() == Some("umf.table-migration/0.1");
-        // An installed plan must replay under one compiler generation: this one,
-        // or 0.10.22 for bundles it could have written. Accepting a plan
-        // authorizes no new effect: that takes a public compile.
         let mut exact = false;
         for earlier in [false, true] {
             let result = self.compile_migration_inner(&request, ctx, legacy, earlier)?;
@@ -3928,8 +3873,6 @@ impl CodegenEngine<'_> {
                 "Migration differs from exact source recompilation; a plan written by an earlier compiler must be re-planned with this one",
             ));
         }
-        // The ledger accepts a stored plan on this signal, so it is only raised
-        // for a plan that recompiles exactly.
         if get(&plan, "next").is_some_and(rounding_bundle) {
             return Err(error("TABLE_MIGRATION_REPLAN_REQUIRED", "/next", REPLAN));
         }
@@ -3937,11 +3880,6 @@ impl CodegenEngine<'_> {
     }
 }
 
-/// Selector 0.3 emits added constraints inside each table's candidate group,
-/// after replaced/removed constraints and before policy changes. The base
-/// discovery kernel already emits table-local columns, constraints, and
-/// policies in that order; insert the newly added constraints at the policy
-/// boundary without disturbing the existing candidate order.
 fn interleave_g03_added_constraints(
     base: Vec<Value>,
     added: Vec<Value>,

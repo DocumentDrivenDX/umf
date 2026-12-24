@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The public fixed-cohort accessor must expose exactly the bytes and identity
-//! UMF's generators, CLI handshake and Python wheel snapshot already use.
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 use umf_codegen::{
@@ -44,9 +42,6 @@ fn cohort_is_the_ten_named_resources_in_manifest_order() {
 
 #[test]
 fn embedded_bytes_are_the_tracked_spec_files() {
-    // Generator currency of the spec files themselves is proven by
-    // `bun scripts/metamodel/build.ts --check`; this proves the accessor embeds
-    // exactly those tracked files.
     for resource in release_resources() {
         let on_disk = std::fs::read(root().join(resource.source_path)).unwrap();
         assert_eq!(resource.bytes, on_disk.as_slice(), "{}", resource.name);
@@ -161,7 +156,6 @@ fn release_with_sagas_matches_the_explicit_ten_resource_engine() {
 
 #[test]
 fn malformed_resource_is_refused_through_the_public_constructor() {
-    // A tables schema without `$id` reaches CODEGEN_RESOURCE_INVALID.
     let error = explicit_with_tables_schema(Some(Value::Object(Vec::new()))).unwrap_err();
     assert_eq!(error.code, "CODEGEN_RESOURCE_INVALID");
 }

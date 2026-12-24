@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bounded, inert admission for one generated graph-write/1 string SET.
-//!
-//! The operation is split into private source/profile, invocation, codec, and
-//! bootstrap modules. It adapts shared action and literal kernels and performs
-//! no authorization or effect.
 
 use crate::resources::CodegenEngine;
 use umf_core::{Context, EngineError, Utf16, Value};
