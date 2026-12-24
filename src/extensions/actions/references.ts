@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Action,ActionRule} from './types';
 export interface ActionReferencePosition {value:unknown;keys:string[];path:string}
-/** Only schema-defined reference slots have reference semantics; opaque content is inert. */
 export function actionReferencePositions(action:Action,path=''):ActionReferencePosition[] {
  const positions:ActionReferencePosition[]=[];
  const add=(value:unknown,keys:string[],at:string)=>positions.push({value,keys,path:path+at});

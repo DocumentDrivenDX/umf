@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Private native validation over detached issued-program/owner sources. No authority. */
 import {validateCandidateCatalogStorage as validateNative} from '#security-candidate-condition';
 const id=(r:any)=>JSON.stringify([r.documentId,r.moduleId,r.elementId]);
 
-/** Rust validates membership, completeness, custody, and read-purpose semantics.
- * The host replays the exact successful operation-ledger charges and builds its Map. */
 export function validateCandidateCatalogStorage(program:any,owner:any,step:(units?:number)=>void,maxSteps:number):Map<string,any> {
  const source=program.ontology.ontology;
  const ontology={

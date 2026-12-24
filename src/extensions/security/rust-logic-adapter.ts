@@ -16,8 +16,6 @@ const truth = (value: unknown): SecurityTruth => {
 };
 
 function truthArguments(values: unknown): SecurityTruth[] {
-  // Preserve the predecessor order: snapshot the complete input before bounds
-  // or truth-token checks. This also rejects accessors without invoking them.
   const copied = copyJson(values);
   if (!Array.isArray(copied) || copied.length === 0 || copied.length > 64) {
     throw new UmfError('SECURITY_BOUND', 'Expected 1–64 truth operands');
@@ -25,7 +23,6 @@ function truthArguments(values: unknown): SecurityTruth[] {
   return copied.map(truth);
 }
 
-/** Preserve TypeScript raw-input admission while delegating valid folds to Rust. */
 export function createSecurityLogicRustAdapter(executor: RustSecurityLogicExecutor): {
   securityAnd(values: unknown): SecurityTruth;
   securityOr(values: unknown): SecurityTruth;

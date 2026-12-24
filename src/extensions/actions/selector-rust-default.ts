@@ -18,7 +18,6 @@ function nativeError(error: unknown, isNativeError: (error: unknown) => boolean)
   if (typeof native.code !== 'string' || !native.code.startsWith('ACTION_') && !native.code.startsWith('KEY_') && native.code !== 'LIMIT' && native.code !== 'CORE_SCHEMA_PROPERTIES') throw error;
   throw new UmfError(native.code, String(native.message ?? ''), typeof native.path === 'string' ? native.path : '');
 }
-/** Public selector and identity operations over Rust-owned admission and key semantics. */
 export function createActionSelectorsRustDefault(createEngine: () => Engine, isNativeError: (error: unknown) => boolean) {
   let engine: Engine | undefined;
   const native = () => engine ??= createEngine();

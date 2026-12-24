@@ -42,8 +42,6 @@ function freshPlan(api: ActionPlanApi, artifact: ActionPlanArtifact, context: Ac
   return api.inspectActionPlan(nestedPlan(artifact), context);
 }
 
-/** Registry and selection remain explicit staged host capabilities; Rust
- * rechecks manifest semantics against the resulting fresh Action Plan. */
 export function createActionManifestRustDefault(session: Session, actionPlan: ActionPlanApi, isNative: Guard) {
   const call = <T>(op: string, fields: Record<string, unknown>) => nativeCall<T>(isNative, () => session.run(op, fields) as T);
   const inspectActionManifest = (artifact: ActionPlanArtifact, context: ActionPlanInspectionContext) => {

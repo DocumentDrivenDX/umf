@@ -2,7 +2,6 @@
 import {ProtectionLiteralBudget} from './protection/literals';
 import {createCandidateEntityTermScope,readCandidateEntityTermScope,readCandidateEntityTermScopeRoot,resolveCandidateEntityTerm} from './entity-terms-candidate';
 import {resolveCandidateSecurityOntology} from './ontology-checks-candidate';
-/** Private association-scope normalization. Residual terms prevent policy admission. */
 import {copyJson} from '../../model/json';
 import {resolveCandidateAssociationChecks,requireIssuedCandidateAssociationChecks,readCandidateAssociationSource,readCandidateAssociationSourceReference,type CandidateAssociationChecks} from './association-checks';
 import {createCandidateAssociationScope,bindCandidateAssociationWitness,resolveCandidateAssociationScopeTerm,type CandidateAssociationScope} from './association-witness';
@@ -15,7 +14,6 @@ function identity(r:any,relationship=false){reference(r,relationship);return JSO
 function freeze(v:any):any{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v).forEach(freeze);Object.freeze(v);}return v;}
 const issuedExpressions=new WeakSet<object>(),expressionSources=new WeakMap<object,unknown>(),expressionChecks=new WeakMap<object,readonly CandidateAssociationChecks[]>();
 const expressionEntities=new WeakMap<object,unknown>();
-// Issued immutable source checks permit reuse across rule-target conditions.
 const sharedDocuments=new WeakMap<object,{document:any;fields:Map<string,any>;encoded:string}>();
 const sharedClassifications=new WeakMap<object,readonly {key:string;encoded:string}[]>();
 function sourceFor(checks:CandidateAssociationChecks){
@@ -40,7 +38,6 @@ export function normalizeCandidateAssociationExpression(input:unknown,available:
   if(root.associations.length!==bindings.size)fail();
   const original=root.associations.every((checks:CandidateAssociationChecks)=>{const graph=checks.kind==='candidate-graph-relationship-checks/0.1',key=identity(graph?checks.plan.relationship:checks.plan.type,graph);return bindings.get(key)===checks;});
   if(!original){
-   // Compatibility path for independently checked but source-equal inputs.
    for(const entry of root.documents){const existing=models.get(entry.document.id);if(existing!==undefined&&existing!==canonical(entry.document))fail();}
    for(const checks of root.associations){const graph=checks.kind==='candidate-graph-relationship-checks/0.1',key=identity(graph?checks.plan.relationship:checks.plan.type,graph),existing=bindings.get(key);if(!existing||canonical(existing)!==canonical(checks))fail();}
   }
@@ -142,7 +139,6 @@ function marshalCandidateCondition(input:{expression:any},association:(checks:Ca
  return walk(input.expression);
 }
 
-/** Private JSON transport bridge, not a compiler or authorization admission token. */
 export function serializeCandidateAssociationExpression(normalized:unknown):unknown{
  if(!normalized||typeof normalized!=='object'||!issuedExpressions.has(normalized))fail();
  const input=normalized as {expression:any;residuals:unknown[]};if(input.residuals.length)fail();
@@ -153,15 +149,12 @@ export function serializeCandidateAssociationExpression(normalized:unknown):unkn
 }
 
 
-/** Recheck transported source and compare regenerated descriptors. No authority is issued. */
 export function inspectCandidateAssociationExpressionTransport(input:unknown):unknown{
  const packet:any=copyJson(input),intrinsic=packet.kind==='candidate-association-expression-transport/0.2';shape(packet,intrinsic?['kind','sourceExpression','associations','expression','entities']:['kind','sourceExpression','associations','expression']);
  if(!['candidate-association-expression-transport/0.1','candidate-association-expression-transport/0.2'].includes(packet.kind)||!Array.isArray(packet.associations)||packet.associations.length>256)fail();
  let entityScope:unknown;if(intrinsic){shape(packet.entities,['kind','ontology','documents','target']);if(packet.entities.kind!=='candidate-entity-term-scope/0.1')fail();entityScope=createCandidateEntityTermScope(packet.entities.ontology,packet.entities.documents,packet.entities.target);}
  const checks=packet.associations.map((entry:any)=>{
   shape(entry,['checks','source']);const archived=entry.checks,plan=archived?.plan;
-  // Draft interpretation profiles need an independently authenticated selection;
-  // the receiver cannot acquire that authority from the transport itself.
   if(archived?.interpretedQualifier)fail();
   const graph=archived?.kind==='candidate-graph-relationship-checks/0.1';
   if(!graph&&archived?.kind!=='candidate-record-association-checks/0.1')fail();
@@ -176,8 +169,6 @@ export function inspectCandidateAssociationExpressionTransport(input:unknown):un
  if(canonical(regenerated)!==canonical(packet))fail();return regenerated;
 }
 
-/** Private compact IR; its association indices name the exact supplied issued table.
- * This omits per-condition source archives, never source checking or authority. */
 const compactConditions=new WeakMap<object,{associations:readonly CandidateAssociationChecks[];entityScope:unknown}>();
 export function requireIssuedCandidateCompactCondition(value:unknown,available:readonly CandidateAssociationChecks[],entityScope?:unknown):void{
  if(!value||typeof value!=='object'||!compactConditions.has(value)||!Array.isArray(available))fail();

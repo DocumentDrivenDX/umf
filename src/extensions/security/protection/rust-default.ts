@@ -21,7 +21,6 @@ function freezeReport(value:unknown):unknown{
  return value;
 }
 
-/** Present Rust's protection reports through the existing public API. */
 export function createProtectionRustDefault(engine:ProtectionNativeEngine,isNativeError:(error:unknown)=>boolean){
  const call=<T>(operation:()=>unknown,candidateLiteral=false):T=>{
   try{return freezeReport(operation()) as T;}
