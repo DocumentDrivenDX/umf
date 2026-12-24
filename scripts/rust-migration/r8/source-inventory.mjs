@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Exact source-path inventory comparison for private SDK snapshot transforms.
 export function assertSameSourceInventory(before, after, label = 'source inventory') {
   const expected = new Set(before);
   const actual = new Set(after);

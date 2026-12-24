@@ -8,7 +8,6 @@ import ts from 'typescript-api';
 const root = path.resolve(import.meta.dirname, '../../..');
 const output = path.join(root, 'src/index-v4-default.ts');
 const entries = ['src/index-node-v4.ts', 'src/index-browser-v4.ts'];
-// This native C factory is intentionally absent from the browser root.
 const platformOnlyLocalExports = new Map([
   ['src/index-node-v4.ts', new Set(['createPostgresqlSqlEngine'])],
 ]);
@@ -81,8 +80,6 @@ export function generateFacade(program = buildProgram()) {
     const typeNeeded = hasType && (!hasValue || localOverrides.has(name));
     if (!runtimeNeeded && !typeNeeded) continue;
 
-    // Only consider modules that declare the resolved symbol. This prevents
-    // the reference/V4 aggregators (or another barrel) from becoming origins.
     const declarationFiles = new Set((target.getDeclarations() || []).map(declaration => declaration.getSourceFile()));
     const candidates = [];
     for (const file of declarationFiles) {
