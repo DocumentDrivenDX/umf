@@ -94,8 +94,7 @@ pub fn admit_self_model_catalog(
     Ok(catalog)
 }
 
-/// Build the graph used by the predecessor as a validation pass. It is exposed
-/// separately for exact projection tests and later non-CLI consumers.
+/// Build the graph used by the predecessor as a validation pass.
 pub fn self_model_graph(catalog: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     let catalog = copy_json(catalog, ctx)?;
     let document = get(&catalog, "document").unwrap_or(&Value::Null);
@@ -490,9 +489,6 @@ fn collect_shape_targets(
     let Some(shape) = shape else {
         return Ok(());
     };
-    // targets() returns immediately for a top-level array. For object values,
-    // it traverses one array level and calls targets(item); nested arrays are
-    // therefore skipped rather than recursively flattened.
     let Value::Object(_) = shape else {
         return Ok(());
     };
@@ -651,8 +647,7 @@ fn js_append_value(
         }
         Some(Value::String(value)) => append_js_units(output, value.units(), ctx),
         Some(Value::Number(value)) => {
-            // A finite ECMAScript Number::toString result needs at most 24
-            // UTF-16 units; admit the formatter's bounded allocation first.
+            // Finite ECMAScript Number::toString results need at most 24 UTF-16 units (https://tc39.es/ecma262/#sec-numeric-types-number-tostring).
             ctx.charge_work(24, Utf16::default())?;
             let text = umf_core::ecma_number_to_string(*value);
             append_js_text(output, &text, ctx)
