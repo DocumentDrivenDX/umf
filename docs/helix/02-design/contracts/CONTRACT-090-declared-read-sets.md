@@ -194,7 +194,7 @@ the host's lifecycle check is added here from `migration-during-call.json`.
 ## Validation Checklist
 
 - [ ] JSON schema `spec/extensions/read-sets/read-sets-0.1.0.schema.json`
-- [ ] The fifteen fixtures, with oracle results, in ADR-010's fixture format
+- [ ] The sixteen fixtures, with oracle results, in ADR-010's fixture format
 - [ ] `admitReadSet`, `decodeReadSetResult` and the cursor codec in the core,
   through every interface
 - [ ] Weft `lowerReadSet`, passing the database fixtures

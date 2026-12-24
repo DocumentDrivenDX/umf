@@ -16,8 +16,8 @@ def schema(name):
     return json.loads((SCHEMAS / name).read_text(encoding="utf-8"))
 
 
-def test_fifteen_fixtures():
-    assert len(FILES) == 15
+def test_sixteen_fixtures():
+    assert len(FILES) == 16
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)

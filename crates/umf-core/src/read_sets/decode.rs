@@ -38,7 +38,13 @@ fn float_text(text: &str) -> Option<String> {
         return None;
     }
     let value = f64::from_bits(u64::from_str_radix(text, 16).ok()?);
-    value.is_finite().then(|| format!("{value:?}"))
+    value.is_finite().then(|| {
+        if value == 0.0 && value.is_sign_negative() {
+            "-0".to_owned()
+        } else {
+            crate::value::ecma_number_to_string(value)
+        }
+    })
 }
 
 fn carrier(field: &FieldOut, raw: &Value) -> Result<(Value, u64), &'static str> {

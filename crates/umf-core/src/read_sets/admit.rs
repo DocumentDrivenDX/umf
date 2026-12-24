@@ -673,11 +673,12 @@ fn read_node(
         return None;
     };
     let command_base = format!("{}/commands/{command_index}", context.tables_base);
-    if context
-        .table_errors
-        .iter()
-        .any(|error| error.starts_with(&command_base))
-    {
+    if context.table_errors.iter().any(|error| {
+        error == &command_base
+            || error
+                .strip_prefix(&command_base)
+                .is_some_and(|rest| rest.starts_with('/'))
+    }) {
         context.diags.push(Diag::new(
             "READ_SET_REFERENCE",
             pointer(node_path, "read"),
