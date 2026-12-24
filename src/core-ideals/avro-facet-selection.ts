@@ -7,7 +7,6 @@ import {inspectAvroFacetTypeShape,type AvroTypeLocation,type AvroShapeBranch} fr
 export interface AvroFacetRoot {root:NativeJson;dependencyId?:string;}
 export interface AvroFacetSelectedBranch {
  branch:AvroShapeBranch;
- /** A named reference retains both its use site and complete definition. */
  declaration:{location:AvroTypeLocation;native:NativeJson};
  inspection:AvroFacetTypeInspection;
 }
@@ -17,8 +16,6 @@ export interface AvroFacetSelection {
  branches:AvroFacetSelectedBranch[];
  basis:'structural-selection-not-enforcement';
 }
-/** Resolve native type syntax only. Never select defaults/custom metadata or
- * merge union branch domains, infer authored facets, or flatten containers. */
 export function inspectAvroFacetSelection(input:AvroFacetRoot[],selected:AvroTypeLocation):AvroFacetSelection {
  const roots=copyJson(input) as unknown as AvroFacetRoot[],location=copyJson(selected) as unknown as AvroTypeLocation;
  const shape=inspectAvroFacetTypeShape(roots,location);

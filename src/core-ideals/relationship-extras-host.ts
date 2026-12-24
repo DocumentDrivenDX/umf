@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Host-only callback adapter for native archives; actual import semantics are injected by the Rust-backed V4 roots. */
 import type {Document} from '../model/types';
 import type {RelationshipExtraArchive} from './relationship-extras-types';
 
