@@ -1,5 +1,3 @@
-"""Unit tests for UMF Pydantic models."""
-
 # @covers US-002-AC1
 # @covers US-002-AC2
 # @covers US-002-AC3
@@ -26,36 +24,29 @@ pytestmark = pytest.mark.no_spark
 
 
 class TestNullable:
-    """Test Nullable model."""
-
     def test_creates_nullable_with_all_lobs(self):
-        """Test creating Nullable with all LOBs."""
         nullable = Nullable(MD=False, MP=True, ME=False)
         assert nullable.MD is False
         assert nullable.MP is True
         assert nullable.ME is False
 
     def test_allows_none_values(self):
-        """Test Nullable allows None for LOBs."""
         nullable = Nullable(MD=None, MP=None, ME=None)
         assert nullable.MD is None
         assert nullable.MP is None
         assert nullable.ME is None
 
     def test_partial_nullable_specification(self):
-        """Test can specify only some LOBs."""
         nullable = Nullable(MD=False, MP=None, ME=None)
         assert nullable.MD is False
         assert nullable.MP is None
 
     def test_nullable_custom_contexts(self):
-        """Test Nullable with arbitrary custom context keys."""
         nullable = Nullable(US=False, EU=True)
         assert nullable.US is False
         assert nullable.EU is True
 
     def test_nullable_mixed_contexts(self):
-        """Test Nullable with both standard and custom keys."""
         nullable = Nullable(MD=False, MP=True, US=False, EU=True)
         assert nullable.MD is False
         assert nullable.MP is True
@@ -63,19 +54,15 @@ class TestNullable:
         assert nullable.EU is True
 
     def test_nullable_model_dump_excludes_none(self):
-        """Test model_dump(exclude_none=True) only includes set fields."""
         nullable = Nullable(MD=False, EU=True)
         dumped = nullable.model_dump(exclude_none=True)
         assert dumped == {"MD": False, "EU": True}
 
-        # Empty Nullable should dump to empty dict
         nullable_empty = Nullable()
         dumped_empty = nullable_empty.model_dump(exclude_none=True)
         assert dumped_empty == {}
 
     def test_is_nullable_for_all_contexts_custom(self):
-        """Test is_nullable_for_all_contexts with custom context keys on a UMFColumn."""
-        # All custom contexts nullable -> True
         col_all_nullable = UMFColumn(
             name="test_col",
             data_type="VARCHAR",
@@ -83,7 +70,6 @@ class TestNullable:
         )
         assert col_all_nullable.is_nullable_for_all_contexts() is True
 
-        # One custom context non-nullable -> False
         col_mixed = UMFColumn(
             name="test_col",
             data_type="VARCHAR",
@@ -92,7 +78,6 @@ class TestNullable:
         assert col_mixed.is_nullable_for_all_contexts() is False
         assert col_mixed.is_required_for_any_context() is True
 
-        # Mix of standard and custom contexts
         col_standard_custom = UMFColumn(
             name="test_col",
             data_type="VARCHAR",
@@ -102,10 +87,7 @@ class TestNullable:
 
 
 class TestDerivationCandidate:
-    """Test DerivationCandidate model."""
-
     def test_creates_candidate(self):
-        """Test creating derivation candidate."""
         candidate = DerivationCandidate(
             table="outreach_list", column="birth_date", priority=1
         )
@@ -114,16 +96,12 @@ class TestDerivationCandidate:
         assert candidate.priority == 1
 
     def test_validates_priority_positive(self):
-        """Test priority must be >= 1."""
         with pytest.raises(ValidationError):
             DerivationCandidate(table="test", column="col1", priority=0)
 
 
 class TestSurvivorship:
-    """Test Survivorship model."""
-
     def test_creates_survivorship(self):
-        """Test creating survivorship strategy."""
         survivorship = Survivorship(
             strategy="highest_priority",
             explanation="Use value from highest priority source",
@@ -132,7 +110,6 @@ class TestSurvivorship:
         assert survivorship.explanation == "Use value from highest priority source"
 
     def test_allows_none_description(self):
-        """Test explanation is required."""
         survivorship = Survivorship(
             strategy="most_recent", explanation="Use most recent value"
         )
@@ -141,10 +118,7 @@ class TestSurvivorship:
 
 
 class TestUMFColumnDerivation:
-    """Test UMFColumnDerivation model."""
-
     def test_creates_derivation(self):
-        """Test creating column derivation."""
         derivation = UMFColumnDerivation(
             candidates=[
                 DerivationCandidate(table="source1", column="col1", priority=1),
@@ -159,12 +133,10 @@ class TestUMFColumnDerivation:
         assert derivation.survivorship.strategy == "highest_priority"
 
     def test_requires_at_least_one_candidate(self):
-        """Test derivation must have at least one candidate."""
         with pytest.raises(ValidationError):
             UMFColumnDerivation(candidates=[])
 
     def test_allows_none_survivorship(self):
-        """Test survivorship is optional."""
         derivation = UMFColumnDerivation(
             candidates=[DerivationCandidate(table="source1", column="col1", priority=1)]
         )
@@ -172,7 +144,6 @@ class TestUMFColumnDerivation:
         assert derivation.survivorship is None
 
     def test_allows_derivation_with_only_survivorship(self):
-        """Test derivation can have only survivorship without candidates (enterprise-only fields)."""
         derivation = UMFColumnDerivation(
             survivorship=Survivorship(
                 strategy="none",
@@ -184,16 +155,12 @@ class TestUMFColumnDerivation:
 
 
 class TestUMFColumn:
-    """Test UMFColumn model."""
-
     def test_creates_minimal_column(self):
-        """Test creating column with required fields only."""
         col = UMFColumn(name="test_col", data_type="VARCHAR")
         assert col.name == "test_col"
         assert col.data_type == "VARCHAR"
 
     def test_validates_column_name_pattern(self):
-        """Test column name must start with letter."""
         with pytest.raises(ValidationError):
             UMFColumn(name="123invalid", data_type="VARCHAR")
 
@@ -201,14 +168,12 @@ class TestUMFColumn:
             UMFColumn(name="_invalid", data_type="VARCHAR")
 
     def test_allows_valid_column_names(self):
-        """Test valid column name patterns."""
         valid_names = ["col1", "MyColumn", "col_name_123", "ABC"]
         for name in valid_names:
             col = UMFColumn(name=name, data_type="VARCHAR")
             assert col.name == name
 
     def test_validates_data_type_enum(self):
-        """Test data_type must be valid UMF type."""
         valid_types = [
             "VARCHAR",
             "DECIMAL",
@@ -230,12 +195,10 @@ class TestUMFColumn:
             assert col.data_type == dtype
 
     def test_rejects_invalid_data_type(self):
-        """Test invalid data types are rejected."""
         with pytest.raises(ValidationError):
             UMFColumn(name="test", data_type="INVALID_TYPE")
 
     def test_column_with_all_fields(self):
-        """Test column with all optional fields."""
         col = UMFColumn(
             name="customer_id",
             data_type="INTEGER",
@@ -255,18 +218,15 @@ class TestUMFColumn:
         assert len(col.notes) == 2
 
     def test_string_with_length(self):
-        """Test StringType column with length."""
         col = UMFColumn(name="name", data_type="VARCHAR", length=255)
         assert col.length == 255
 
     def test_decimal_with_precision_and_scale(self):
-        """Test DecimalType column with precision and scale."""
         col = UMFColumn(name="amount", data_type="DECIMAL", precision=10, scale=2)
         assert col.precision == 10
         assert col.scale == 2
 
     def test_validates_length_positive(self):
-        """Test length must be positive."""
         with pytest.raises(ValidationError):
             UMFColumn(name="test", data_type="VARCHAR", length=0)
 
@@ -274,36 +234,29 @@ class TestUMFColumn:
             UMFColumn(name="test", data_type="VARCHAR", length=-1)
 
     def test_validates_precision_positive(self):
-        """Test precision must be positive."""
         with pytest.raises(ValidationError):
             UMFColumn(name="test", data_type="DECIMAL", precision=0)
 
     def test_validates_scale_non_negative(self):
-        """Test scale must be non-negative."""
         with pytest.raises(ValidationError):
             UMFColumn(name="test", data_type="DECIMAL", precision=10, scale=-1)
 
-        # Scale 0 should be valid
         col = UMFColumn(name="test", data_type="DECIMAL", precision=10, scale=0)
         assert col.scale == 0
 
     def test_embedding_requires_dimension(self):
-        """Test EMBEDDING columns require a dimension."""
         with pytest.raises(ValidationError):
             UMFColumn(name="embedding", data_type="EMBEDDING")
 
     def test_dimension_rejected_for_non_embedding(self):
-        """Test dimension is rejected on non-embedding columns."""
         with pytest.raises(ValidationError):
             UMFColumn(name="name", data_type="VARCHAR", dimension=3)
 
     def test_embedding_accepts_dimension(self):
-        """Test EMBEDDING columns accept a dimension."""
         col = UMFColumn(name="embedding", data_type="EMBEDDING", dimension=1024)
         assert col.dimension == 1024
 
     def test_column_with_derivation(self):
-        """Test column with derivation metadata."""
         col = UMFColumn(
             name="birth_date",
             data_type="DATE",
@@ -329,7 +282,6 @@ class TestUMFColumn:
         assert col.derivation.survivorship.strategy == "highest_priority"
 
     def test_column_with_provenance_and_pivot(self):
-        """Test column with provenance policy and pivot metadata."""
         col = UMFColumn(
             name="tgt_qlty_gap1",
             data_type="VARCHAR",
@@ -352,7 +304,6 @@ class TestUMFColumn:
         assert col.pivot_source_column == "quality_gap_group"
 
     def test_validates_provenance_policy_enum(self):
-        """Test provenance_policy must be valid enum value."""
         valid_policies = [
             "enterprise_only",
             "enterprise_preferred",
@@ -363,14 +314,12 @@ class TestUMFColumn:
             col = UMFColumn(name="test", data_type="VARCHAR", provenance_policy=policy)
             assert col.provenance_policy == policy
 
-        # Invalid policy should fail
         with pytest.raises(ValidationError):
             UMFColumn(
                 name="test", data_type="VARCHAR", provenance_policy="invalid_policy"
             )
 
     def test_validates_pivot_index_positive(self):
-        """Test pivot_index must be >= 1."""
         col = UMFColumn(name="test", data_type="VARCHAR", pivot_index=1)
         assert col.pivot_index == 1
 
@@ -378,7 +327,6 @@ class TestUMFColumn:
             UMFColumn(name="test", data_type="VARCHAR", pivot_index=0)
 
     def test_validates_pivot_max_count_positive(self):
-        """Test pivot_max_count must be >= 1."""
         col = UMFColumn(name="test", data_type="VARCHAR", pivot_max_count=6)
         assert col.pivot_max_count == 6
 
@@ -387,10 +335,7 @@ class TestUMFColumn:
 
 
 class TestForeignKey:
-    """Test ForeignKey model."""
-
     def test_creates_foreign_key(self):
-        """Test creating foreign key relationship."""
         fk = ForeignKey(
             column="customer_id",
             references_table="Customers",
@@ -402,7 +347,6 @@ class TestForeignKey:
         assert fk.references_column == "id"
 
     def test_foreign_key_with_confidence(self):
-        """Test foreign key with confidence score."""
         fk = ForeignKey(
             column="customer_id",
             references_table="Customers",
@@ -413,7 +357,6 @@ class TestForeignKey:
         assert fk.confidence == 0.95
 
     def test_validates_confidence_range(self):
-        """Test confidence must be between 0 and 1."""
         with pytest.raises(ValidationError):
             ForeignKey(
                 column="test",
@@ -431,23 +374,18 @@ class TestForeignKey:
             )
 
     def test_parses_legacy_references_format(self):
-        """Test parsing legacy 'table.column' format."""
-        # The legacy parsing requires references_table and references_column to be provided
-        # The validator parses the 'references' field if the others are missing
         fk = ForeignKey(
             column="customer_id",
             references_table="Customers",
             references_column="id",
-            references="Customers.id",  # Legacy field
+            references="Customers.id",
         )
 
-        # Should have both formats
         assert fk.references_table == "Customers"
         assert fk.references_column == "id"
         assert fk.references == "Customers.id"
 
     def test_join_type_defaults_to_none(self):
-        """Test that join_type defaults to None (LEFT JOIN behavior)."""
         fk = ForeignKey(
             column="member_id",
             references_table="other_table",
@@ -456,7 +394,6 @@ class TestForeignKey:
         assert fk.join_type is None
 
     def test_join_type_inner(self):
-        """Test that join_type='inner' is accepted."""
         fk = ForeignKey(
             column="member_id",
             references_table="other_table",
@@ -466,7 +403,6 @@ class TestForeignKey:
         assert fk.join_type == "inner"
 
     def test_cross_pipeline_defaults_to_false(self):
-        """Test cross_pipeline field defaults to False."""
         fk = ForeignKey(
             column="member_id",
             references_table="members",
@@ -477,7 +413,6 @@ class TestForeignKey:
         assert fk.references_pipeline is None
 
     def test_cross_pipeline_reference(self):
-        """Test creating a cross-pipeline foreign key reference."""
         fk = ForeignKey(
             column="client_member_id",
             references_table="provided",
@@ -493,11 +428,8 @@ class TestForeignKey:
 
 
 class TestUMF:
-    """Test UMF main model."""
-
     @pytest.fixture
     def minimal_umf_data(self):
-        """Minimal valid UMF data."""
         return {
             "version": "1.0",
             "table_name": "test_table",
@@ -509,7 +441,6 @@ class TestUMF:
 
     @pytest.fixture
     def full_umf_data(self):
-        """Full UMF data with all features."""
         return {
             "version": "1.0",
             "table_name": "medical_claims",
@@ -560,7 +491,6 @@ class TestUMF:
         }
 
     def test_creates_minimal_umf(self, minimal_umf_data):
-        """Test creating minimal UMF model."""
         umf = UMF(**minimal_umf_data)
 
         assert umf.version == "1.0"
@@ -568,7 +498,6 @@ class TestUMF:
         assert len(umf.columns) == 1
 
     def test_creates_full_umf(self, full_umf_data):
-        """Test creating full UMF model with all features."""
         umf = UMF(**full_umf_data)
 
         assert umf.table_name == "medical_claims"
@@ -579,7 +508,6 @@ class TestUMF:
         assert umf.metadata.pipeline_phase == 4
 
     def test_validates_version_format(self):
-        """Test version must be in X.Y format."""
         with pytest.raises(ValidationError):
             UMF(
                 version="invalid",
@@ -589,7 +517,6 @@ class TestUMF:
             )
 
     def test_allows_valid_version_formats(self):
-        """Test valid version formats."""
         valid_versions = ["1.0", "2.0", "1.5", "10.25"]
         for version in valid_versions:
             umf = UMF(
@@ -601,7 +528,6 @@ class TestUMF:
             assert umf.version == version
 
     def test_validates_table_name_pattern(self):
-        """Test table name must follow naming rules."""
         with pytest.raises(ValidationError):
             UMF(
                 version="1.0",
@@ -610,12 +536,10 @@ class TestUMF:
             )
 
     def test_requires_at_least_one_column(self):
-        """Test UMF must have at least one column."""
         with pytest.raises(ValidationError):
             UMF(version="1.0", table_name="test", canonical_name="Test", columns=[])
 
     def test_validates_unique_column_names(self):
-        """Test column names must be unique."""
         with pytest.raises(ValidationError) as exc_info:
             UMF(
                 version="1.0",
@@ -629,7 +553,6 @@ class TestUMF:
         assert "Column names must be unique" in str(exc_info.value)
 
     def test_allows_different_column_names(self):
-        """Test different column names are allowed."""
         umf = UMF(
             version="1.0",
             table_name="test",
@@ -642,7 +565,6 @@ class TestUMF:
         assert len(umf.columns) == 2
 
     def test_forbids_extra_fields(self):
-        """Test model forbids extra fields not in schema."""
         with pytest.raises(ValidationError):
             UMF(
                 version="1.0",
@@ -653,7 +575,6 @@ class TestUMF:
             )
 
     def test_metadata_pipeline_phase_range(self):
-        """Test pipeline_phase must be between 1 and 7."""
         with pytest.raises(ValidationError):
             UMF(
                 version="1.0",
@@ -672,7 +593,6 @@ class TestUMF:
                 metadata={"pipeline_phase": 8},
             )
 
-        # Valid phases
         for phase in range(1, 8):
             umf = UMF(
                 version="1.0",
@@ -684,7 +604,6 @@ class TestUMF:
             assert umf.metadata.pipeline_phase == phase
 
     def test_serializes_to_dict(self, full_umf_data):
-        """Test UMF can be serialized to dict."""
         umf = UMF(**full_umf_data)
         data = umf.model_dump()
 
@@ -693,23 +612,18 @@ class TestUMF:
         assert isinstance(data, dict)
 
     def test_dict_exclude_none(self, minimal_umf_data):
-        """Test exclude_none removes None values."""
         umf = UMF(**minimal_umf_data)
         data = umf.model_dump(exclude_none=True)
 
-        # Optional fields should not be present
         assert "description" not in data
         assert "source_file" not in data
         assert "validation_rules" not in data
 
 
 class TestPropertyBasedUMFEmbedding:
-    """Property-based tests for UMF model roundtrip."""
-
     @given(umf=umf_object())
     @settings(max_examples=50, deadline=None)
     def test_roundtrip_model_dump_and_reconstruct(self, umf):
-        """Any UMF from umf_object() round-trips through model_dump/reconstruct."""
         data = umf.model_dump()
         reconstructed = UMF(**data)
 
@@ -728,12 +642,9 @@ class TestPropertyBasedUMFEmbedding:
 
 
 class TestPropertyBasedUMF:
-    """Property-based tests for UMF model roundtrip."""
-
     @given(umf=umf_object())
     @settings(max_examples=50, deadline=None)
     def test_roundtrip_model_dump_and_reconstruct(self, umf):
-        """Any UMF from umf_object() round-trips through model_dump/reconstruct."""
         data = umf.model_dump()
         reconstructed = UMF(**data)
 
@@ -752,8 +663,6 @@ class TestPropertyBasedUMF:
 
 
 class TestDeprecationWarnings:
-    """Test that legacy fields emit DeprecationWarning per ADR-005 Phase C."""
-
     def test_validation_rules_emits_warning(self):
         from tablespec.models.umf import ValidationRules
 
@@ -805,8 +714,6 @@ class TestDeprecationWarnings:
 
 
 class TestMergeCondition:
-    """Test MergeCondition and column-level merge fields."""
-
     def test_merge_condition_model(self):
         from tablespec.models.umf import MergeCondition
 
@@ -841,8 +748,6 @@ class TestMergeCondition:
 
 
 class TestInternalColumn:
-    """Test the internal helper-column flag."""
-
     def test_internal_defaults_false(self):
         assert UMFColumn(name="a", data_type="VARCHAR").internal is False
 
@@ -852,8 +757,6 @@ class TestInternalColumn:
 
 
 class TestBooleanNullable:
-    """Test that nullable accepts plain booleans alongside Nullable contexts."""
-
     def test_nullable_true(self):
         col = UMFColumn(name="a", data_type="VARCHAR", nullable=True)
         assert col.is_nullable_for_all_contexts() is True
@@ -872,8 +775,6 @@ class TestBooleanNullable:
 
 
 class TestParseTableReference:
-    """Test parse_table_reference on relationship and derivation models."""
-
     def test_foreign_key_bare_reference(self):
         fk = ForeignKey(
             column="member_id", references_table="member_roster", references_column="id"
@@ -929,8 +830,6 @@ class TestParseTableReference:
 
 
 class TestTableReference:
-    """Test TableReference parsing and formatting."""
-
     def test_parse_bare(self):
         from tablespec.models.pipeline import TableReference
 
@@ -969,8 +868,6 @@ class TestTableReference:
 
 
 class TestRelationshipJoinExtensions:
-    """Test join_filter and alternative_joins fields."""
-
     def test_foreign_key_join_filter(self):
         fk = ForeignKey(
             column="member_id",
@@ -995,8 +892,6 @@ class TestRelationshipJoinExtensions:
 
 
 class TestDerivationCandidateUnionValue:
-    """Test union_value literal on derivation candidates."""
-
     def test_union_value_literal(self):
         cand = DerivationCandidate(
             table="crosswalk", column="c", priority=1, union_value=True
@@ -1009,8 +904,6 @@ class TestDerivationCandidateUnionValue:
 
 
 class TestUMFMetadataSqlGenerationFields:
-    """Test SQL-generation control fields on UMFMetadata."""
-
     def test_base_and_final_filters(self):
         from tablespec.models.umf import UMFMetadata
 
@@ -1076,8 +969,6 @@ class TestUMFMetadataSqlGenerationFields:
 
 
 class TestIngestionUpdateMode:
-    """Test IngestionConfig.update_mode."""
-
     def test_update_mode_defaults_to_upsert(self):
         from tablespec.models.umf import IngestionConfig
 
@@ -1096,8 +987,6 @@ class TestIngestionUpdateMode:
 
 
 class TestEffectivePrimaryKey:
-    """Test UMF.effective_primary_key default merge key."""
-
     def test_explicit_primary_key(self):
         umf = UMF(
             version="1.0",
@@ -1120,8 +1009,6 @@ class TestEffectivePrimaryKey:
 
 
 class TestValidationRulesMisclassificationWarning:
-    """Test ValidationRules warns on ingested-stage expectations."""
-
     def test_warns_on_ingested_stage_expectation(self):
         from tablespec.models.umf import ValidationRules
 
@@ -1152,8 +1039,6 @@ class TestValidationRulesMisclassificationWarning:
 
 
 class TestReportSheet:
-    """Test UMFColumn.report_sheet workbook tab assignment."""
-
     def test_report_sheet_defaults_to_none(self):
         col = UMFColumn(name="test_col", data_type="VARCHAR")
         assert col.report_sheet is None
