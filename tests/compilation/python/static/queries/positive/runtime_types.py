@@ -1,4 +1,3 @@
-"""@covers US-082-AC1: runtime types only; no generated-package claim."""
 from decimal import Decimal
 from typing import assert_type
 from pydantic import MISSING

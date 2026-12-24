@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed Rust binding checks for bounded Parquet capture inspection."""
 
 from pathlib import Path
 

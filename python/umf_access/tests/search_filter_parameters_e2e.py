@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Explicit successor-only native search filter qualification campaign.
-
-Requires freshly generated filter-parameters fixture and a source-owned fence
-profile. No old profile is upgraded and no native compiler output is edited.
-"""
-
 from __future__ import annotations
 
 import asyncio

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Host-binding differential checks against the frozen R5 source packet."""
 
 from __future__ import annotations
 

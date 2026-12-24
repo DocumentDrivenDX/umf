@@ -164,7 +164,6 @@ def sync_cases(label,kind,factory,checkout):
     refuses(label+'-stale-source-rollback',lambda:observe_table_head(session,identities[0],initial['next'],old_reference),'installed-generation-mismatch')
     check(label+'-pool-returned-after-stale',checkout()==0 and counts['acquired']==counts['released'])
     with factory(identities[0]) as c:
-        # Start a genuine read-only caller transaction in the driver's own API.
         tx=c.transaction() if isinstance(c,psycopg.Connection) else c.begin() if hasattr(c,'begin') else c
         with tx:
             if isinstance(c,psycopg.Connection):c.execute('SET TRANSACTION READ ONLY')
@@ -183,7 +182,6 @@ def sync_cases(label,kind,factory,checkout):
 
 
 async def async_cases(label,kind,factory,checkout,admin):
-    # The synchronous API must also work while a host loop is already running.
     synchronous=SyncSession(lambda _:nullcontext(admin),policy)
     result=observe_table_head(synchronous,identities[0],forward['next'],reference)
     check(label+'-sync-api-inside-running-loop',result['observedPrincipal']==alice and int(admin.info.transaction_status)==0)
@@ -224,7 +222,6 @@ async def async_cases(label,kind,factory,checkout,admin):
             after=await (await c.execute("SELECT current_user AS name,current_setting('search_path') AS path")).fetchone() if native else tuple((await c.exec_driver_sql("SELECT current_user,current_setting('search_path')")).one())
             check(label+'-caller-restored',after==before)
             if native:check(label+'-caller-dict-row-factory-preserved',c.row_factory is dict_row)
-    # Block the actual shared advisory query, not an artificial callback/sleep.
     lock=int.from_bytes(hashlib.sha256(('umf.table-lifecycle/0.1\0'+schema).encode()).digest()[:8],'big',signed=True)
     with admin.transaction():
         admin.execute('SELECT pg_catalog.pg_advisory_xact_lock(%s)',(lock,))

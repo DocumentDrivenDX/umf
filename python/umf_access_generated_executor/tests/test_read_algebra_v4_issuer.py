@@ -1,5 +1,3 @@
-"""The G4 SQL grammar is checked against a captured Rust-issued Weft export."""
-
 from __future__ import annotations
 
 import copy

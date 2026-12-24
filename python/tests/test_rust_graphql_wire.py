@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Focused ordinary Python transport check for the native GraphQL wire."""
 
 import json
 

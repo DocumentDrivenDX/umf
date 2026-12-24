@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {pointer,type Diagnostic} from '../../model/types';
 import type {NativeJson} from '../../model/native-json';
-/** Field-local annotation checks. Provider catalogs and engine validity remain unverified. */
 export function sparkCollationDiagnostics(root:NativeJson):Diagnostic[]{
  const ds:Diagnostic[]=[];
  const add=(code:string,path:string,message:string)=>ds.push({code,path,message,severity:'warning'});

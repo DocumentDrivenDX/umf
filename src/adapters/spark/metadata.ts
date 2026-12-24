@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {pointer,type Diagnostic} from '../../model/types';
 import type {NativeJson} from '../../model/native-json';
-/** Pinned Spark 4.0.1 JVM metadata boundaries; source retention is unaffected. */
 export function sparkMetadataDiagnostics(root:NativeJson):Diagnostic[]{
  const diagnostics:Diagnostic[]=[];
  const add=(code:string,path:string,message:string)=>diagnostics.push({code,path,severity:'warning',message});
@@ -32,7 +31,6 @@ export function sparkMetadataDiagnostics(root:NativeJson):Diagnostic[]{
    if(field.members.metadata?.kind==='object'){
     if(!field.members.nullable)add('SPARK_FIELD_METADATA_WITHOUT_NULLABLE',at,'Spark JVM 4.0.1 does not accept a field with metadata but no nullable property; Python may insert the default');
     for(const [key,value] of Object.entries(field.members.metadata.members)){
-     // Spark extracts this field-local semantic map before constructing ordinary metadata.
      if(key!=='__COLLATIONS')metadata(value,at+'/metadata/'+pointer(key));
     }
    }
@@ -40,7 +38,6 @@ export function sparkMetadataDiagnostics(root:NativeJson):Diagnostic[]{
   });
   if(n.members.type.value==='array'&&n.members.elementType)type(n.members.elementType,path+'/elementType');
   if(n.members.type.value==='map'){if(n.members.keyType)type(n.members.keyType,path+'/keyType');if(n.members.valueType)type(n.members.valueType,path+'/valueType');}
-  // UDT sqlType interpretation depends on its class contract; do not assume native use.
  }
  type(root,'');return diagnostics;
 }

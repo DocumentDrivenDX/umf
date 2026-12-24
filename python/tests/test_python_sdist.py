@@ -773,13 +773,11 @@ def test_action_runtime_helper_map_must_match_build_declarations(
 
 
 def test_rust_include_authorities_are_in_sdist_closure() -> None:
-    """Ensure production Rust spec assets exist and enter the archive hook closure."""
     repository = Path(__file__).resolve().parents[2]
     source_files = set(ROOT_FILES)
     source_trees = tuple(repository / name for name in ROOT_TREES)
     include_pattern = re.compile(r'include_(?:str|bytes)!\s*\(\s*"([^"]+)"')
     separately_forced = {source for _name, source in RESOURCES}
-    # The sdist also force-includes these through pyproject.toml.
     separately_forced.update(
         tomllib.loads((repository / "python/pyproject.toml").read_text())["tool"]["hatch"]["build"][
             "targets"

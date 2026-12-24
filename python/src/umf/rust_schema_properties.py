@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust binding for the four Core Schema Properties operations."""
 
 from __future__ import annotations
 

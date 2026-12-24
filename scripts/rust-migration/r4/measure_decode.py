@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Measure CPython JSON response parsing amplification for the R4 host limit.
-
-This samples the non-preemptible ``json.loads`` interval. It is evidence of a
-specific host/input shape, not a memory or time bound for arbitrary responses.
-"""
 
 import json
 import platform

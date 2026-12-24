@@ -1,4 +1,3 @@
--- Disposable PostgreSQL 17.9 feasibility fixture. Not Truss or Ashlar DDL.
 CREATE ROLE umf_security_alice LOGIN;
 CREATE ROLE umf_security_bob LOGIN;
 CREATE ROLE umf_security_outsider LOGIN;
@@ -31,7 +30,6 @@ CREATE POLICY resource_read ON sec.resource FOR SELECT USING(sec.allowed(project
 CREATE POLICY resource_write ON sec.resource FOR ALL USING(sec.allowed(project_id)) WITH CHECK(sec.allowed(project_id));
 GRANT SELECT,INSERT,UPDATE,DELETE ON sec.resource TO umf_security_alice,umf_security_bob,umf_security_outsider;
 
--- Synthetic graph mapping: separately stored typed records and association endpoints.
 CREATE TABLE sec.node(type_id text NOT NULL, id text NOT NULL, props jsonb NOT NULL,
  PRIMARY KEY(type_id,id));
 CREATE TABLE sec.edge(type_id text NOT NULL,id text NOT NULL,source_type text NOT NULL,
@@ -65,7 +63,6 @@ CREATE POLICY node_read ON sec.node FOR SELECT
  USING(type_id='Resource' AND sec.graph_allowed(type_id,id));
 GRANT SELECT ON sec.node TO umf_security_alice,umf_security_bob,umf_security_outsider;
 
--- Separate field protection profile. Base bags and retained bytes have no ordinary grants.
 CREATE TABLE sec.secret_resource(id text PRIMARY KEY,project_id text NOT NULL REFERENCES sec.project,
  bag jsonb NOT NULL,retained text NOT NULL);
 INSERT INTO sec.secret_resource VALUES
@@ -78,6 +75,5 @@ CREATE VIEW sec.safe_resource WITH (security_barrier=true) AS
  FROM sec.secret_resource WHERE sec.allowed(project_id);
 GRANT SELECT ON sec.safe_resource TO umf_security_alice,umf_security_bob,umf_security_outsider;
 
--- Native observation only: these permissions are intentionally absent.
 REVOKE ALL ON sec.assignment,sec.staff,sec.edge,sec.secret_resource FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA sec FROM PUBLIC;

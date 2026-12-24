@@ -11,7 +11,6 @@ import type {PreparedReferenceAction} from './preparation';
 import type {FrozenReferenceState} from './state';
 import type {CandidateRecipeEffectsResult} from './recipe';
 export type CandidateHandlerResult=Exclude<CandidateRecipeEffectsResult,{kind:'candidate'}>|(Omit<Extract<CandidateRecipeEffectsResult,{kind:'candidate'}>,'effects'>&{outputs:ActionInputs});
-/** Caller owns the transaction. No SQL, authority context or host handles cross into the handler. */
 export async function executeReferenceHandler(prepared:PreparedReferenceAction,state:FrozenReferenceState,handlers:ReferenceHandlerRegistry,timingObserve?:ReferenceHandlerTimingObserver):Promise<CandidateHandlerResult>{
  const program=referencePreparedHandlers(prepared,handlers)!.resolve(prepared.action,prepared.deployment,false),checked=checkReferencePreconditions(prepared,state);if(checked.kind!=='ready')return {kind:checked.kind,code:checked.code,subject:checked.subject};
  const gateway=new ReferenceMutationGateway(prepared.source,state),arity:Record<ReferenceHandlerOperation,number>={read:2,exists:1,linked:3,create:2,set:2,delete:1,link:3,unlink:3};

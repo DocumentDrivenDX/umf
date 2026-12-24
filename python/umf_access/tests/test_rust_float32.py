@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""R6 binary32 predecessor replay and independent IEEE/rational checks."""
-
 import json
 import math
 import random
@@ -39,8 +37,6 @@ def _rational_binary32_exact(value: float) -> str:
     if exact < Fraction(1, 1 << 126):
         return "valid" if (exact * (1 << 149)).denominator == 1 else "vector value requires float32 rounding"
     numerator = exact.numerator
-    # A normal binary32 value has at most 24 significant bits after removing
-    # powers of two; its exponent is already bounded by the finite check above.
     while numerator % 2 == 0:
         numerator //= 2
     return "valid" if numerator.bit_length() <= 24 else "vector value requires float32 rounding"

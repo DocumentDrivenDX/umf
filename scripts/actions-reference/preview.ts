@@ -10,7 +10,6 @@ import {checkReferencePreconditions} from './preconditions';
 import {referenceStoreVersion} from './versions';
 import {referenceFailure,type ReferenceFailure} from './failures';
 export type ReferencePreviewDecision=ReferenceFailure|{status:'rejected'|'conflict';code:string}|{status:'preview';revision:RevisionReference;profile:{id:'umf.actions.tx';version:'1'};stateBasis:{store:string;epoch:string;version:string};preconditions:'satisfied'|'rejected'|'unchecked';changes:'not-computed';commitGuaranteed:false};
-/** Validation-only native snapshot. No recipe/handler execution, reservation, audit, outbox or replay writes. */
 export class ReferenceActionPreview {
  readonly admission:ReferenceActionAdmission;
  constructor(readonly policy:ReferenceActionPolicy,handlers=new ReferenceHandlerRegistry()){this.admission=new ReferenceActionAdmission(policy,handlers);}

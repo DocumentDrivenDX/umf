@@ -1,4 +1,3 @@
-"""@covers US-082-AC1; declarations over real generated commerce signatures."""
 from commerce import Order, OrderKey, OrderSummary, CustomerKey
 from umf_access.dsl import Param, query
 

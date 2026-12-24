@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Native projection shapes never grant additional parameter carriers."""
-
 from __future__ import annotations
 
 import unittest
@@ -25,8 +23,6 @@ class ProjectionCarriers(unittest.TestCase):
                 {"name": "vector", "carrier": "vector", "nullable": True},
             ],
         )
-        # Both build-time requests and runtime signature validation default to
-        # the original scalar parameter profile.
         with self.assertRaises(ReadBuildError):
             _fields(Row)
         for annotation in (bytes, Vector, Vector | None, Annotated[bytes, "result"]):

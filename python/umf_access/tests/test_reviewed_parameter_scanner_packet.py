@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Behavior vectors for the current host-side reviewed parameter scanner."""
 from __future__ import annotations
 
 import json

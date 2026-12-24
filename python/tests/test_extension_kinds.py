@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed Python transport and snapshot checks for generic extension kinds."""
 import copy
 import json
 from pathlib import Path

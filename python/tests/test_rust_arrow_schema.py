@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Focused installed-binding checks for the opt-in Arrow schema profile."""
 
 import pytest
 from umf import _rust

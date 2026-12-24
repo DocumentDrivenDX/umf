@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Source closure and deterministic digest helpers for the browser WASM build.
 import {createHash} from 'node:crypto';
 import {readdir, readFile, stat} from 'node:fs/promises';
 import {dirname, join, relative, resolve, sep} from 'node:path';
@@ -47,16 +46,13 @@ export async function collectWasmCargoInputHashes(root: string, read: Reader = r
     const packageRoot = join(repo, packagePath);
     const manifest = join(packageRoot, 'Cargo.toml');
     paths.add(manifest);
-    try { if ((await stat(join(packageRoot, 'build.rs'))).isFile()) paths.add(join(packageRoot, 'build.rs')); } catch { /* optional build script */ }
+    try { if ((await stat(join(packageRoot, 'build.rs'))).isFile()) paths.add(join(packageRoot, 'build.rs')); } catch {}
     for (const path of await filesUnder(join(packageRoot, 'src'))) {
       paths.add(path);
       if (path.endsWith('.rs')) rustSources.push(path);
     }
   }
 
-  // Rust include macros make compile inputs outside the crate source tree.
-  // Resolve literal include_str!/include_bytes! operands relative to the Rust
-  // source that contains them, including test-only references conservatively.
   for (let offset = 0; offset < rustSources.length; offset += 32) {
    const sources = rustSources.slice(offset, offset + 32);
    const contentsBySource = await Promise.all(sources.map(async source => new TextDecoder().decode(await read(source))));

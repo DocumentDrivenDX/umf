@@ -22,7 +22,6 @@ setup=sql((HERE/'epoch.sql').read_text());assert setup.returncode==0,setup.stder
 observe('healthy-native-epoch',"BEGIN;SELECT pg_advisory_xact_lock_shared(529053);SELECT sec.assert_current_epoch();SELECT id FROM sec.resource ORDER BY id;COMMIT;",['t','RA'])
 observe('private-epoch-table','SELECT * FROM sec.authority_epoch;',[],error='permission denied')
 observe('private-native-clock','SELECT * FROM sec.authority_generation;',[],error='permission denied')
-# Keep an actual ordinary RR connection alive across an independently committed change.
 p=subprocess.Popen(BASE+['umf_security_alice'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,bufsize=1)
 lines=[];events=queue.Queue()
 def pump():
@@ -42,11 +41,9 @@ try:
 finally:
  if p.poll() is None:p.kill();p.wait(timeout=5)
  thread.join(timeout=2)
-# A sequence advance followed by rollback must not silently reuse stale committed authority.
 rolled=sql("BEGIN;SELECT pg_advisory_xact_lock(529053);UPDATE sec.authority_epoch SET generation=nextval('sec.authority_generation');ROLLBACK;")
 assert rolled.returncode==0,rolled.stderr
 observe('rolled-back-clock-advance-refuses',"BEGIN;SELECT pg_advisory_xact_lock_shared(529053);SELECT sec.assert_current_epoch();SELECT id FROM sec.resource;",[],error='Authority snapshot unavailable')
-# Missing retained epoch refuses even without any target rows.
 removed=sql('DELETE FROM sec.authority_epoch;');assert removed.returncode==0,removed.stderr
 observe('missing-epoch-refuses-empty-query',"SELECT sec.assert_current_epoch();SELECT count(*) FROM sec.resource WHERE false;",[],error='Authority snapshot unavailable')
 receipt={'server':sql('SELECT version();').stdout.strip(),'command':'python3 docs/helix/02-design/spikes/security/epoch.py','cases':cases,

@@ -85,7 +85,6 @@ def test_native_output_counters_are_shared_and_failed_iteration_is_uncommitted()
     committed = session.output_utf8_bytes
     assert committed > 0
 
-    # NaN fails inside JSONEncoder after no output chunk can be committed.
     with pytest.raises(ValueError):
         _EncodingBudget(session).charge_output(float("nan"))
     assert session.output_utf8_bytes == committed
@@ -102,7 +101,6 @@ def test_near_full_native_output_budget_is_shared_across_adapters():
     before_chars = session.output_chars
     before_bytes = session.output_utf8_bytes
 
-    # A fresh Python adapter must not reset the native session's near-full totals.
     with pytest.raises(_DtoBudgetExceeded):
         _EncodingBudget(session).charge_output("x")
     assert session.output_chars == before_chars

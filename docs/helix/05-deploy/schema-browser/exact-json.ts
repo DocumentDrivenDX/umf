@@ -2,7 +2,6 @@ import {LIMITS} from '../../../../src/model/json';
 import {assertExactJsonNumber} from '../../../../src/model/internal/json-number';
 import type {NativeJson} from '../../../../src/model/native-json';
 import type {Json} from '../../../../src/model/types';
-/** Exact JSON token parser, including duplicate-key refusal and bounded nesting. */
 export function exactJson(text:string):NativeJson {
  if(text.length>LIMITS.maxTextLength)throw Error('Native JSON exceeds text limit');let i=0,count=0;const space=()=>{while(/[\x20\t\r\n]/.test(text[i]??'!'))i++;};
  const string=()=>{const start=i++;while(i<text.length){const c=text[i++];if(c==='"')return JSON.parse(text.slice(start,i)) as string;if(c==='\\')i++;}throw Error('Unterminated JSON string');};
@@ -13,7 +12,6 @@ export function exactJson(text:string):NativeJson {
  const number=/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(text.slice(i));if(number){i+=number[0].length;return {kind:'number',value:number[0]};}throw Error('Invalid JSON value');};
  JSON.parse(text);const result=value(0);space();if(i!==text.length)throw Error('Trailing JSON content');return result;
 }
-/** Read finite binary64 values from JSON without changing the numeric token's meaning. */
 export function exactJsonValue(text:string):Json {
  const convert=(n:NativeJson):Json=>{
   switch(n.kind){

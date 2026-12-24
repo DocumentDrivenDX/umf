@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed-binding parity controls for the bounded R5 Iceberg profile."""
 
 import json
 from pathlib import Path

@@ -16,8 +16,6 @@ test('DDD document projection public Node root delegates binding and projection 
  expect(validateDocument(source,dddRegistry()).valid).toBe(true);
  expect(validateDocument(source,createUmfRegistry()).valid).toBe(true);
  expect(getDddDefinition(source,'sales','Order').kind).toBe('entity');
- // The authored prose invariant is intentionally preserved but not interpreted;
- // complete-validation edit guards refuse the original source just as legacy TS does.
  expect(()=>editDddDefinition(source,'sales','Order',definition=>({...definition,description:'Reviewed order'}))).toThrow(UmfError);
  const editable=structuredClone(source);
  const order=editable.modules[0]!.elements.find(element=>element.id==='Order')!;

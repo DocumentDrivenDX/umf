@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fence metadata/transport faults; synthetic guards confer no native authority."""
-
 import copy
 import json
 import unittest
@@ -16,8 +14,6 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def transport_fixture():
-    # Retain a real original configuration inventory; the appended fake guard
-    # below tests the codec only and is never accepted as an engine program.
     program = json.loads((ROOT / "fixtures/access/term-configuration-custody/r20-bulk-terms-program.json").read_text())["readTemplate"]
     origin = program["obligations"]["termFilter"]["indexes"][0]
     deployment = {"version": "umf.pg-ts-fence/0.1", "schema": "owned_fence", "view": "catalogs", "owner": "maintainer", "ownerProfile": "non-login-maintainer/0.1"}
@@ -93,8 +89,6 @@ class CatalogFenceTests(unittest.TestCase):
                 self.assertEqual(len(admissions), 1)
                 _configuration_custody(original)
                 if name != "ranked.json":
-                    # Retained c1cd producer precursor lacks the newly required
-                    # pre-snapshot table-lock ABI; it confers no mutation safety.
                     with self.assertRaises(ActionRefused):
                         _mutation_index_custody(original)
         scalar = json.loads((ROOT / "fixtures/access/native-catalog-fence/scalar-action.json").read_text())
@@ -161,8 +155,6 @@ class CatalogFenceTests(unittest.TestCase):
             catalog_fence(bad)
         both = transport_fixture()
         both["obligations"]["textSearchEffects"] = copy.deepcopy(original["obligations"]["textSearchEffects"])
-        # Duplicate consumption of the identical original index is one fence
-        # origin; a distinct effect origin must never disappear from custody.
         catalog_fence(both)
         both["obligations"]["textSearchEffects"]["indexes"][0]["index"]["id"] = "another-effect"
         with self.assertRaises(ReadBuildError):

@@ -26,7 +26,6 @@ type NativeErrorGuard=(error:unknown)=>boolean;
 const CONTROL_CODES=new Set(['RESOURCE_LIMIT','CANCELLED','METER_FAILURE','CANCELLATION_CHECK_FAILURE','CLOCK_CAPABILITY_REQUIRED','DEADLINE','DEADLINE_EXCEEDED']);
 const FAMILY_CODES=['OWL_','RDF_','TURTLE_','NATIVE_TURTLE_'];
 
-/** Preserve the existing synchronous OWL facade over the closed native family dispatcher. */
 export function createOwlRustDefault(engine:OwlNativeFamilyEngine,isNativeUmfCoreError:NativeErrorGuard=()=>false,createRegistry:()=>Registry){
  const call=<T>(operation:()=>unknown):T=>{
   try{return operation() as T;}

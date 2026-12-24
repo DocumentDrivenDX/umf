@@ -11,7 +11,6 @@ import type {NativeReferenceEntity,NativeReferenceLink} from './state';
 export interface ReferenceGraphCandidate {entities:NativeReferenceEntity[];changes:{kind:'created'|'updated'|'deleted';entity:NativeReferenceEntity}[];links:{kind:'linked'|'unlinked';link:NativeReferenceLink}[]}
 const same=(left:{module:string;element:string},right:{module:string;element:string})=>left.module===right.module&&left.element===right.element;
 const linkIdentity=(link:NativeReferenceLink)=>encodeReferenceIdentity(link);
-/** Executor-owned invariant reads under the retained store control lock; never a rule/handler snapshot. */
 export async function verifyReferenceGraph(tx:SQL,control:ReferenceStoreControl,source:Document,candidateInput:ReferenceGraphCandidate):Promise<void>{
  const candidate=copyJson(candidateInput) as unknown as ReferenceGraphCandidate,entities=new Map(candidate.entities.map(entity=>[entity.id,entity])),deleted=new Set(candidate.changes.filter(change=>change.kind==='deleted').map(change=>change.entity.id)),created=new Set(candidate.changes.filter(change=>change.kind==='created').map(change=>change.entity.id));
  const affected=new Set([...created,...deleted,...candidate.links.flatMap(change=>[change.link.sourceEntity,change.link.targetEntity])]);

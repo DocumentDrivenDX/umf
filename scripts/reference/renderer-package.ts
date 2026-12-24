@@ -14,8 +14,6 @@ export function rendererArguments(args:readonly string[]){
  return {check,candidate};
 }
 
-/** Preview the exact verified package mounted by publish-site --candidate.
- * Default builds continue to consume the exact installed release pin. */
 export async function rendererPackage(root:string,site:string,candidate?:string){
  const installed=join(root,'node_modules/@documentdrivendx/umf-schema-browser');
  if(!candidate){
@@ -32,7 +30,6 @@ export async function rendererPackage(root:string,site:string,candidate?:string)
  const verified=await verifySiteAssets(candidate,site,expected);
  const inventory=(value:Record<string,string>)=>JSON.stringify(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)));
  if(receipt.package!==verified.package||receipt.version!==verified.version||!receipt.assets||inventory(receipt.assets)!==inventory(verified.assets))throw Error('REFERENCE_RENDERER preview receipt does not identify the verified mounted package');
- // published:false is a local staging declaration, not a registry observation.
  return {path:relative(root,join(site,'schema-browser')),preview:true};
 }
 
@@ -40,8 +37,6 @@ export function assertRendererInputs(inputs:readonly {path:string;sha256:string}
  for(const [name,hash] of Object.entries(expected))if(inputs.find(input=>input.path===packagePath+'/'+name)?.sha256!==hash)throw Error('REFERENCE_RENDERER host does not bind the verified renderer resource '+name);
 }
 
-/** Bind the canonical host's generated provenance and executable/style bytes to
- * the actual renderer package, in addition to checking the copied package. */
 export async function verifyRendererHost(root:string,site:string,packagePath:string){
  const base=join(site,'reference'),manifestFile=Bun.file(join(base,'manifest.json'));
  const manifestBytes=await manifestFile.bytes(),manifest=JSON.parse(new TextDecoder().decode(manifestBytes));

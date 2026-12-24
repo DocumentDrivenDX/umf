@@ -1,5 +1,3 @@
-"""Unit tests for UMFValidator: file validation, business rules, defaults, duplicate fixing."""
-
 import json
 
 import pytest
@@ -12,13 +10,11 @@ pytestmark = [pytest.mark.no_spark, pytest.mark.fast]
 
 @pytest.fixture()
 def validator():
-    """Create a UMFValidator with the default schema."""
     return UMFValidator()
 
 
 @pytest.fixture()
 def valid_umf_data():
-    """Minimal valid UMF data dict."""
     return {
         "version": "1.0",
         "table_name": "test_table",
@@ -30,7 +26,6 @@ def valid_umf_data():
 
 @pytest.fixture()
 def valid_umf_file(tmp_path, valid_umf_data):
-    """Write minimal valid UMF to a temp YAML file."""
     file_path = tmp_path / "test.umf.yaml"
     file_path.write_text(yaml.dump(valid_umf_data), encoding="utf-8")
     return file_path
@@ -74,7 +69,7 @@ class TestValidateFile:
         assert validator.validate_file(bad_file, raise_on_error=False) is False
 
     def test_schema_invalid_file(self, validator, tmp_path):
-        invalid_data = {"version": "1.0"}  # missing table_name and columns
+        invalid_data = {"version": "1.0"}
         file_path = tmp_path / "invalid.umf.yaml"
         file_path.write_text(yaml.dump(invalid_data), encoding="utf-8")
         with pytest.raises(UMFValidationError):
@@ -169,7 +164,6 @@ class TestBusinessRules:
             "table_name": "test_table",
             "columns": [{"name": "col1", "data_type": "VARCHAR"}],
         }
-        # The JSON schema pattern check may catch this first, but business rules also check
         with pytest.raises(UMFValidationError):
             validator.validate_data(data)
 

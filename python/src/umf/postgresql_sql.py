@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Feature-gated native PostgreSQL SQL parser operations."""
 
 from __future__ import annotations
 
@@ -13,7 +12,6 @@ PROFILE = "umf.postgresql-sql-wire/1"
 
 
 class PostgresqlSqlEngine:
-    """Explicit Rust-owned SQL import/edit/export engine backed by libpg_query."""
 
     def __init__(self, *, max_work=None, meter=None, is_cancelled=None, now=None, deadline_ms=None):
         core = _rust._rust_core
@@ -64,5 +62,4 @@ class PostgresqlSqlEngine:
 
 
 def create_postgresql_sql_engine(**controls: Any) -> PostgresqlSqlEngine:
-    """Create an engine available only from builds with ``native-postgresql``."""
     return PostgresqlSqlEngine(**controls)

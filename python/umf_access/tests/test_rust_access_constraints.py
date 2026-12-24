@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Frozen predecessor behavior and independent checks for Rust constraints."""
-
 import unittest
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
@@ -200,7 +198,6 @@ class RustAccessConstraintTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid Decimal coefficient tuple"):
             native.access_constraints_equal_decimal((0, (), 0), (0, (0,), 0))
 
-        # The raw call converts the maximum only if the exact minimum passed.
         self.assertFalse(native.access_constraints_length_within(0, 10, object()))
         with self.assertRaises(TypeError):
             native.access_constraints_length_within(0, None, None, meter=lambda _: None)

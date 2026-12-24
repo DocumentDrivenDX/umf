@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Focused Rust opt-in parity for the closed Truss metadata component rule."""
 import unittest
 
 from umf_access.related_keys import _truss_component_type

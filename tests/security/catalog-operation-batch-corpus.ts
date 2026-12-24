@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Mixed logical composition controls; supplied duties are not compiler-issued authority. */
 import {catalogRuntimeFixture,graphRuntimeFixture} from './catalog-runtime-fixture';
 import source from './protection/query-value-modes-source.json';
 import {compileCandidateCatalogProgram} from '../../src/extensions/security/catalog-program-candidate';
@@ -29,7 +28,7 @@ export function runCatalogOperationBatchCorpus(){
  {const f=fixture();f.cut.coverage.find((c:any)=>c.type.elementId==='Assignment').fields=[];reject('late-action-dependencies-after-field-free-scan',f,[scan('rows',[]),action()]);}
  {const f=fixture();f.cut.facts=f.cut.facts.filter((x:any)=>!['Resource','Ownership'].includes(x.type.elementId));const a=action();a.request.resources=[];const r=run(f,[scan(),a]);check('empty-complete-targets',['completed',[],[]],[r.status,r.operations[0]?.outcome.rows,r.operations[1]?.outcome.rows]);f.cut.coverage.find((c:any)=>c.type.elementId==='Assignment').fields=[];reject('empty-still-needs-original-action-dependencies',f,[scan(),a]);}
  {const f=fixture(),p=program(f);f.cut.maxFacts=f.cut.facts.length+f.cut.graphs.length+1;check('independent-fact-budgets-pass',['rendered','evaluated'],[evaluateCandidateCatalogScan(p,f.owner,f.cut,scan().selection).status,evaluateCandidateCatalogAction(p,f.owner,f.cut,action().request).status]);reject('aggregate-action-and-scan-population',f);}
- {const f=fixture(),p=program(f);// Frozen from the reviewed original fixture, not recalibrated against this implementation.
+ {const f=fixture(),p=program(f);
   f.cut.maxSteps=1609;check('independent-work-ledgers-pass',['rendered','evaluated'],[evaluateCandidateCatalogScan(p,f.owner,f.cut,scan().selection).status,evaluateCandidateCatalogAction(p,f.owner,f.cut,action().request).status]);reject('shared-mixed-work-budget',f);}
  {const f=fixture();const replace=(x:any):void=>{if(x&&typeof x==='object')for(const key of Object.keys(x)){if(x[key]==='alice')x[key]='a'.repeat(512);else replace(x[key]);}};replace(f.cut);f.cut.maxSteps=1000000;f.cut.maxFacts=10000;const p=program(f);check('independent-literal-ledgers-pass',['rendered','evaluated'],[evaluateCandidateCatalogScan(p,f.owner,f.cut,scan().selection).status,evaluateCandidateCatalogAction(p,f.owner,f.cut,action().request).status]);reject('shared-mixed-literal-budget',f,Array.from({length:64},(_,i)=>i%2? action('a'+i):scan('s'+i)));}
  {const f=fixture();f.owner.revision='r'.repeat(800000);f.cut.owner.revision=f.owner.revision;f.cut.maxSteps=1000000;const p=program(f);check('independent-text-ledgers-pass',['rendered','evaluated'],[evaluateCandidateCatalogScan(p,f.owner,f.cut,scan().selection).status,evaluateCandidateCatalogAction(p,f.owner,f.cut,action().request).status]);reject('shared-mixed-text-budget',f);}

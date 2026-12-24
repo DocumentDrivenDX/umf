@@ -6,7 +6,6 @@ function crc32(bytes:Uint8Array){let crc=0xffffffff;for(const value of bytes)crc
 function put16(view:DataView,offset:number,value:number){view.setUint16(offset,value,true);}
 function put32(view:DataView,offset:number,value:number){view.setUint32(offset,value>>>0,true);}
 function concat(parts:Uint8Array[]){const size=parts.reduce((total,part)=>total+part.length,0);if(size>0xffffffff)throw Error('Generated archive exceeds the ZIP size limit.');const output=new Uint8Array(size);let offset=0;for(const part of parts){output.set(part,offset);offset+=part.length;}return output;}
-/** Build a portable UTF-8 ZIP using stored entries; no generated file content is changed. */
 export function packToolsZip(result:PackToolsResult):Uint8Array<ArrayBuffer>{
  if(!result.files.length)throw Error('There are no generated files to archive.');if(result.files.length>0xffff)throw Error('Generated archive has too many files.');
  const locals:Uint8Array[]=[],centrals:Uint8Array[]=[];let localOffset=0;

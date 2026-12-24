@@ -8,7 +8,6 @@ import {encodeCoreKeyTuple,type CoreKeyTupleValue} from '../../src/model/key-tup
 import {encodeReferenceIdentity} from './codec';
 import {admitReferenceRequest,canonicalReferenceVersions,type ReferenceInvokeRequest} from './protocol';
 import {copyJson} from '../../src/model/json';
-/** Exact retained typed intent, not a digest: collisions cannot establish retry equality. */
 export function referenceIntent(document:Document,action:Action,requestInput:ReferenceInvokeRequest):string {
  action=copyJson(action) as unknown as Action;
  const request=admitReferenceRequest(requestInput,'invoke'),inspection=inspectActions(document,createUmfRegistry());

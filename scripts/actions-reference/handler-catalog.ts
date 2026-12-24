@@ -6,7 +6,6 @@ import {ReferenceHandlerRegistry,type ReferenceHandlerDeployment} from './handle
 import type {ReferenceHandlerProgram} from './sandbox';
 import type {ReferenceActionStore,ReferenceStoreControl} from './store';
 import {encodeReferenceIdentity,encodeReferenceJson,decodeReferenceJson} from './codec';
-/** Trusted operator API only. No caller request or declaration can publish a program. */
 export class ReferenceHandlerCatalog extends ReferenceHandlerRegistry {
  constructor(readonly store:ReferenceActionStore){super();}
  async publish(storeName:string,program:ReferenceHandlerProgram):Promise<ReferenceHandlerDeployment>{

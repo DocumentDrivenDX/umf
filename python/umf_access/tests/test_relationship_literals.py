@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Generated source capture keeps S8 operands and exact numeric families."""
 import unittest
 from dataclasses import replace
 from decimal import Decimal
@@ -25,9 +24,6 @@ class RelationshipLiteralTests(unittest.TestCase):
         self.assertIn('RELATED_KEYS("r"."customer", 2)',text)
 
     def test_cross_record_inverse_keeps_original_canonical_relationship(self):
-        # This prior generated fixture predates inverse-Key metadata. Enrich only
-        # its known original primary Key to exercise the shared capture ABI;
-        # the fresh R12 generator/native fixture qualifies default selection.
         relation=replace(Order.c.customer,inverse_key_target=Order.objects.ref)
         @query
         def selected(key: Param[OrderKey]):

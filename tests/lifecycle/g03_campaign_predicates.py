@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Explicit evidence conjunctions for the fixed G03 campaign; raw statuses are untouched."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -63,7 +62,6 @@ def _list(value: object) -> list[Any]:
 
 
 def _json_value_matches(actual: Any, expected: Any) -> bool:
-    """Compare parsed JSON values without Python bool/int or int/float aliasing."""
     if type(actual) is not type(expected):
         return False
     if type(actual) is dict:
@@ -214,10 +212,6 @@ def _transition_steps(report: Mapping[str, Any], variants: list[str], *,
     if (any(type(item) is not str for item in completed_digests)
             or len(set(completed_digests)) != len(variants)):
         missing.append("authenticated-completed-progress-per-transition")
-    # These are closed PostgreSQL information_schema renderings of the
-    # compiler's exact integerToken-to-numeric default SQL expressions.
-    # Keep the raw expression: bare values, alternate casts, and normalized
-    # token spellings are not equivalent evidence for this predicate.
     expected_defaults = {"set5": "'5'::numeric", "set9": "'9'::numeric", "drop": None,
                          "requiredSet9": "'9'::numeric", "requiredDrop": None}
     expected_manual = _fixture_rows_for(scenario, expected_binding or {})
@@ -240,7 +234,6 @@ def _transition_steps(report: Mapping[str, Any], variants: list[str], *,
         replay_result = (scenario == "finalize-observation" and len(steps) == 1 and index == 0
                          and result.get("status") == "already-applied")
         if replay_result:
-            # Public same-request replay uses a closed result schema distinct from a commit.
             replay_keys={"status","migrationId","generation","headDigest","entryDigest",
                          "installedBundleDigest","installationReference"}
             replay_schema_ok = (set(result) in (replay_keys,replay_keys|{"commitResponsibility"})

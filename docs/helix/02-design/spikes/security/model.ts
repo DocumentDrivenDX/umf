@@ -1,4 +1,3 @@
-/** Bounded executable meaning spike; no public UMF API or native compiler. */
 export type Truth = "T" | "F" | "U";
 export type Decision = "permit" | "deny" | "indeterminate" | "conflict";
 export type Ref = {documentId: string; moduleId: string; elementId: string};
@@ -67,7 +66,6 @@ export function queryUse(disposition: Disposition, mode: "disclosed" | "original
     mode === "disclosed" && disposition.kind !== "withheld";
 }
 
-/** Exhaustive finite population, independently calculated matrix lookup oracle. */
 export function corpus(): {cases: number; mismatches: number} {
   let cases = 0, mismatches = 0;
   for (let bits = 0; bits < 16; bits++) {

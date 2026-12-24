@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""A registry that lists a version before it serves the archive is not visible yet."""
 import hashlib
 import importlib.util
 import io

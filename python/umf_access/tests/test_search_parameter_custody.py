@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Original bounded search filters preserve facets without widening action inputs."""
-
 import copy
 import json
 import unittest
@@ -42,7 +40,6 @@ class SearchParameterCustodyTests(unittest.TestCase):
         requested["selection"]["parameters"][0]["maxItems"] = 7
         with self.assertRaises(ActionRefused):
             _search_parameter_custody(original, requested)
-        # An embedded source inventory is not an executed input binding.
         folded = copy.deepcopy(original)
         folded["statement"]["parameters"] = [s for s in folded["statement"]["parameters"] if s["source"] != {"input": "ids"}]
         with self.assertRaises(ActionRefused):

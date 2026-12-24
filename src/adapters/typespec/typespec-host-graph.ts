@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Compiler-object extraction only. Rust assigns UMF snapshot identities,
-// edge roles, status, limitations and issues from this neutral DTO.
 import {getDoc,getSourceLocation,getTypeName,type Program,type Type,type Value} from '@typespec/compiler';
 
 type Ref={field:string;target:string;name?:string;index?:number;usage?:string};
 type RawNode={key:string;kind:string;label:string;fields:Record<string,unknown>;references:Ref[];location?:{file:string;start:number;end:number};doc?:string};
 export type RawGraph={roots:{expression:string;target?:string;diagnostics?:{code:string;severity:string;message:string}[]}[];nodes:RawNode[]};
 
-/** Return compiler-specific objects and relations without assigning UMF graph semantics. */
 export function extractTypeSpecGraph(program:Program,expressions:string[],hostWork?:(units:number)=>void):RawGraph{
  const identities=new WeakMap<object,string>();const nodes:RawNode[]=[];const visited=new Set<string>();
  let next=0;

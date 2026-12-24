@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Smithy compiler capability transport backed by a Rust-owned session.
-
-Prepare operations return explicit assembly/selection requests. The caller supplies
-that explicit external capability's DTO to the corresponding completion operation.
-Python does not load a JavaScript runtime or interpret compiler semantics.
-"""
 from __future__ import annotations
 
 import json
@@ -17,7 +11,6 @@ PROFILE = "umf.smithy-native-wire/1"
 
 
 class SmithySession:
-    """Isolated prepare/complete/cancel protocol with cumulative host controls."""
 
     def __init__(self, *, max_work=None, meter=None, is_cancelled=None,
                  now=None, deadline_ms=None):
@@ -30,7 +23,6 @@ class SmithySession:
             (max_work, meter, is_cancelled, now, deadline_ms))
 
     def execute(self, operation: str, /, **fields: Any) -> Any:
-        """Execute a shared ``smithy.*`` operation without semantic rewriting."""
         if type(operation) is not str:
             raise TypeError("operation must be a string")
         if "profile" in fields or "op" in fields:

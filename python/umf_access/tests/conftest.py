@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Skip tests that need an environment the plain CI install does not have.
-
-Some tests need the pgserver local PostgreSQL profile or `bun`; they are listed too.
-These tests import generated client packages (``commerce``, ``search_docs``; produced by
-``bun scripts/umf-client-generate.ts``) or the downstream ``weft`` package. They are not run in
-the fast CI job; each is listed here so the gap is visible. Fix = generate the packages in a
-prepared environment and remove the entry.
-"""
 import os
 
 import pytest
@@ -34,9 +26,6 @@ NEEDS_GENERATED_CLIENT_OR_WEFT = [
     "test_truss_related_metadata.py",
 ]
 
-# These need the pgserver local PostgreSQL profile (a pgserver-pgNN wheel) or `bun`. CI runs the
-# `test_tolerated_*_native.py` and `test_signed_identity_*native.py` files in their own job
-# (`python-tolerated-native`).
 NEEDS_LOCAL_POSTGRES_OR_BUN = [
     "test_owner_authority.py",
     "test_original_control_lease.py",
@@ -55,7 +44,6 @@ NEEDS_LOCAL_POSTGRES_OR_BUN = [
 
 collect_ignore = NEEDS_GENERATED_CLIENT_OR_WEFT + NEEDS_LOCAL_POSTGRES_OR_BUN
 
-# Collected, but one case each imports the generated ``commerce`` package.
 NEEDS_GENERATED_CASES = {
     "test_aggregate_dsl.py::GeneratedAggregateRows::test_real_generated_inputs_do_not_leak_numeric_input_domains",
     "test_dsl_render.py::KeyAndRelationshipRendering::test_literal_and_parameter_keys_retain_same_exact_identity",
@@ -71,7 +59,6 @@ def pytest_collection_modifyitems(config, items):
 
 @pytest.fixture(params=["sqlite", "local-d1"])
 def d1_database(request, tmp_path):
-    """SQLite always; Wrangler's local D1 when UMF_D1_WRANGLER names its install directory."""
     from d1_database import LocalD1Database, SqliteDatabase
 
     if request.param == "sqlite":

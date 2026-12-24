@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Additive synchronous Rust compilation API with explicit immutable resources."""
 from __future__ import annotations
 
 import json
@@ -29,7 +28,6 @@ class UmfCodegenError(ValueError):
 
 
 class CodegenEngine:
-    """Compile using the shared Rust engine; artifact data cannot install code."""
 
     def __init__(self, resources: Any, *, profile: str = "cooperative", max_work: int | None = None,
                  meter: Callable[[int], None] | None = None, is_cancelled: Callable[[], bool] | None = None,
@@ -71,7 +69,6 @@ class CodegenEngine:
                     raise
                 work(len(str(error)))
                 _raise_native(error)
-            # No handle is published until every construction-phase control passes.
             work(0)
             self._retained_resources = retained
             self._resource_mode = resource_mode
@@ -94,7 +91,6 @@ class CodegenEngine:
                        now: Callable[[], int] | None = None,
                        deadline_ms: int | None = None,
                        clock_stride: int = 1) -> "CodegenEngine":
-        """Construct from the qualified installed-canonical/1 DATA cohort only."""
         if cls is not CodegenEngine:
             raise TypeError("Installed resources require the concrete CodegenEngine factory")
         if profile not in ("cooperative", "hard-isolated"):
@@ -110,7 +106,7 @@ class CodegenEngine:
         if deadline_ms is not None and now is None:
             raise ValueError("now is required with deadline_ms")
         work = _host_work(max_work, meter, is_cancelled, now, deadline_ms, clock_stride)
-        work(1)  # admit the new factory/report control carrier before creating it
+        work(1)
         control = _native_control(work)
         try:
             retained = _rust_core.create_installed_codegen_resources(control)
@@ -121,8 +117,6 @@ class CodegenEngine:
                 raise
             work(len(str(error)))
             _raise_native(error)
-        # Pre-admit the facade object/attribute and controls-tuple publication.
-        # The final zero check may refuse before any public engine escapes.
         work(10)
         controls = (profile, max_work, meter, is_cancelled, now, deadline_ms)
         engine = object.__new__(CodegenEngine)
@@ -151,7 +145,6 @@ class CodegenEngine:
         return engine
 
     def resource_source_manifest(self) -> dict:
-        """Return paid provenance, never an admission or schema-validity proof."""
         if self._resource_mode != "installed-canonical/1":
             raise UmfCoreError("REQUEST", "Installed canonical source manifest is unavailable")
         retained = getattr(self, "_retained_resources", None)
@@ -159,7 +152,7 @@ class CodegenEngine:
             raise UmfCoreError("REQUEST", "Installed canonical source manifest is unavailable")
         profile, max_work, meter, is_cancelled, now, deadline_ms = self._controls
         work = _host_work(max_work, meter, is_cancelled, now, deadline_ms)
-        work(1)  # admit the new factory/report control carrier before creating it
+        work(1)
         control = _native_control(work)
         try:
             response = retained.resource_source_manifest(control)
@@ -178,13 +171,10 @@ class CodegenEngine:
         return result
 
     def call(self, operation: str, request: Any) -> Any:
-        """Return the complete compiler outcome, including semantic refusals."""
         if type(operation) is not str:
             raise TypeError("Codegen operation must be a string")
         profile, max_work, meter, is_cancelled, now, deadline_ms = self._controls
         work = _host_work(max_work, meter, is_cancelled, now, deadline_ms, getattr(self, "_clock_stride", 1))
-        # The public inspection binding carrier also admits tuples. Charge the
-        # immutable sequence copy within this same invocation before allocating.
         if operation == "inspectAccessViews" and type(request) is dict and type(request.get("bindings")) is tuple:
             work(len(request) + len(request["bindings"]))
             request = {**request, "bindings": list(request["bindings"])}
@@ -196,7 +186,6 @@ class CodegenEngine:
         native_control = _native_control(work)
 
         try:
-            # The shared work closure spans host admission, Rust and host result copies.
             if not retained:
                 work(self._resource_serialization_work)
             work(_serialization_bound(envelope, work, skip=None if retained else self._resources))
@@ -230,7 +219,6 @@ class CodegenEngine:
 
     def evaluate_action_rule(self, document: Any, action: Any, rule: Any,
                              phase: str, state: Any) -> bool:
-        """Compile and evaluate a declared rule through the shared Rust kernel."""
         return self._result("evaluateActionRule", {
             "document": document, "action": action, "rule": rule,
             "phase": phase, "state": state})
@@ -270,7 +258,6 @@ class CodegenEngine:
 
     def inspect_access_views(self, document: Any, selected: Any, bindings: Any = (),
                              source_id: str = "logical") -> Any:
-        """Return copied authored access records and their ordered diagnostics."""
         return self._result("inspectAccessViews", {
             "document": document, "selected": selected, "bindings": bindings, "sourceId": source_id})
 
@@ -282,8 +269,6 @@ class CodegenEngine:
 
 
 def _native_control(work):
-    # Optional phase labels are private diagnostic metadata, never budget credits.
-    # The public meter still receives only the original positive work amounts.
     def control(amount, phase=None):
         try:
             work(amount)
@@ -376,7 +361,6 @@ def _codegen_pointer(path) -> str:
 
 
 def _admit_codegen_json(value: Any, deadline: float | None, max_bytes: int) -> None:
-    """Mirror R3 `_wire` admission and preflight compact ensure_ascii JSON size."""
     def check_deadline() -> None:
         if deadline is not None and time.monotonic() >= deadline:
             raise UmfCoreError("DEADLINE", "Deadline elapsed")
@@ -442,25 +426,11 @@ def _admit_codegen_json(value: Any, deadline: float | None, max_bytes: int) -> N
 
 def encode_codegen_cli_request_json(request: Any, *, deadline: float | None = None,
                                     max_bytes: int = 32 * 1024 * 1024) -> str:
-    """Encode CLI JSON after R3-equivalent typed admission.
-
-    The CLI's JSON parser reconstructs the core binary64 and UTF-16 value tree.
-    A validation-only walk mirrors R3 Python ``_wire`` admission for supported
-    types, keys, safe integers, paths, depth and value count; differential tests
-    compare those decisions with ``_wire``. This avoids tagged UTF-16 unit
-    arrays while checking compact JSON size and deadline before encoding.
-    """
     _admit_codegen_json(request, deadline, max_bytes)
     return json.dumps(request, ensure_ascii=True, separators=(",", ":"), allow_nan=False)
 
 
 def decode_codegen_cli_response_wire(response: str, *, deadline: float | None = None) -> Any:
-    """Decode core-wire/1 with the R3 decoder and deadline-aware traversal.
-
-    The caller bounds serialized input to 64 MiB. ``json.loads`` may amplify
-    that input in parent memory and cannot be interrupted; traversal immediately
-    checks the shared deadline after parsing and throughout conversion.
-    """
     if type(response) is not str:
         raise TypeError("Native codegen CLI response must be text")
     def work(_amount: int) -> None:
@@ -470,12 +440,6 @@ def decode_codegen_cli_response_wire(response: str, *, deadline: float | None = 
 
 
 def _serialization_bound(value, work, *, skip=None):
-    """Bound compact ensure_ascii JSON growth before its serializer allocates.
-
-    Only binding-created wire containers reach this helper. Cached resources
-    keep their construction-time bound; each invocation still charges that
-    bound before serializing them again.
-    """
     pending = [value]
     bound = 0
     while pending:
@@ -498,7 +462,5 @@ def _serialization_bound(value, work, *, skip=None):
             work(len(item))
             bound += 2 + 6 * len(item)
         else:
-            # Wire numbers are u16 units or finite IEEE carriers; this upper
-            # bound also covers JSON booleans and null.
             bound += 32
     return bound

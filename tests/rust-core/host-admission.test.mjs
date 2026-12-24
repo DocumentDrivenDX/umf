@@ -44,7 +44,7 @@ test('@covers US-089-AC22 admission rejects sparse arrays, custom prototypes, sy
   assert.throws(() => toWire(sparse), {code: 'SPARSE_OR_EXTENDED_ARRAY'});
   assert.throws(() => toWire(Object.create({x: 1})), {code: 'UNSUPPORTED_OBJECT'});
   assert.throws(() => toWire({[Symbol('x')]: 1}), {code: 'UNSUPPORTED_KEY'});
-  assert.equal(toWire(Infinity).bits, '7ff0000000000000'); // Rust rejects non-finite bits during value admission
+  assert.equal(toWire(Infinity).bits, '7ff0000000000000');
 });
 
 test('@covers US-089-AC24 large strings survive round-trip without argument-count overflow', () => {

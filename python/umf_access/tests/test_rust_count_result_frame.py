@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""The exact count result DTO and Rust-owned final frame decision."""
 import unittest
 from unittest.mock import patch
 

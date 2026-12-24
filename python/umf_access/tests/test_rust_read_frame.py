@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Private post-host read-frame parity and host-observation controls."""
 import unittest
 from unittest.mock import patch
 

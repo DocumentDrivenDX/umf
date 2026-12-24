@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Installed host adapter for the frozen full-result differential corpus.
 import {readFileSync, writeFileSync} from 'node:fs';
 import {isDeepStrictEqual} from 'node:util';
 import {resolve} from 'node:path';
@@ -28,8 +27,6 @@ const engine = cli ? {async call(operation, request, label) {
     cwd: process.cwd(),
     env: process.env,
     maxBuffer: 128*1024*1024,
-    // One reviewed row-scope fixture takes 28.8s on a qualified macOS runner.
-    // Keep the timeout fatal while allowing shared-runner headroom.
     timeoutMs: 120_000,
     label,
   });

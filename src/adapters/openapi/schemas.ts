@@ -16,7 +16,6 @@ const singles=['not','if','then','else','items','contains','additionalProperties
 const lists=['allOf','anyOf','oneOf','prefixItems'];
 const maps=['$defs','definitions','properties','patternProperties','dependentSchemas'];
 const object=(x:any)=>x!==null&&typeof x==='object'&&!Array.isArray(x);
-/** Find Schema Objects by OAS object role; examples/default values are never scanned. */
 export function openapiSchemaPositions(root:Json):{pointer:string;schema:Json}[]{
  const out:{pointer:string;schema:Json}[]=[];
  function map(x:any,path:string,fn:(x:any,p:string)=>void){if(object(x))for(const [key,value]of Object.entries(x))fn(value,path+'/'+pointer(key));}
@@ -49,7 +48,6 @@ export function inspectEmbeddedSchemas(root:Json):Diagnostic[]{
   if(typeof dialect!=='string'){out.push({code:'OPENAPI_SCHEMA_META',path:path+'/$schema',severity:'error',message:'Schema dialect must be a string'});return;}
   if(!profile){out.push({code:'OPENAPI_SCHEMA_DIALECT',path,severity:'warning',message:'Unknown dialect retained without applying another dialect: '+dialect});return;}
   if(typeof schema==='boolean')return;
-  // Validate each schema position shallowly so a nested dialect boundary is respected.
   const shallow={...schema};const children:{value:any;path:string}[]=[];
   const child=(value:any,p:string)=>{children.push({value,path:p});return object(value)||typeof value==='boolean'?true:value;};
   for(const key of singles)if(Object.hasOwn(schema,key))shallow[key]=child(schema[key],path+'/'+key);

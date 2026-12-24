@@ -1,4 +1,3 @@
--- Design feasibility harness only; not a production executor or authentication layer.
 CREATE TABLE grants(tenant text, actor text, kind text, allowed boolean, PRIMARY KEY(tenant,actor));
 CREATE TABLE clock(tenant text PRIMARY KEY, version bigint NOT NULL);
 CREATE TABLE inventory(tenant text, id text, stock integer NOT NULL CHECK(stock>=0),
@@ -23,12 +22,10 @@ DECLARE prior outcomes%ROWTYPE; fp jsonb; result jsonb; token_scope text;
  allowed_now boolean; actor_kind text; available integer; resource_version bigint;
  commit_version bigint; noop boolean := false; sentinel_before text;
 BEGIN
- -- Stable key namespace; revision is a checked payload. Mutant uses revision namespace.
  token_scope:=CASE WHEN variant='revision-namespace' THEN k||':'||r ELSE k END;
  PERFORM pg_advisory_xact_lock(hashtextextended(jsonb_build_array(t,a,act,token_scope)::text,0));
  fp:=jsonb_build_object('revision',r,'input',inp,'expectedVersion',expected);
  SELECT * INTO prior FROM outcomes WHERE tenant=t AND actor=a AND action=act AND token=token_scope;
- -- Mutation intentionally bypasses current authorization on replay.
  IF FOUND AND variant='stale-auth' THEN RETURN prior.result; END IF;
  SELECT allowed,kind INTO allowed_now,actor_kind FROM grants WHERE tenant=t AND actor=a FOR SHARE;
  IF allowed_now IS DISTINCT FROM true OR actor_kind IS DISTINCT FROM 'person' THEN
@@ -39,9 +36,7 @@ BEGIN
    IF prior.fingerprint<>fp THEN RETURN jsonb_build_object('status','conflict','code','TOKEN_REUSE'); END IF;
    RETURN prior.result;
  END IF;
- -- Only current r2 admits a fresh invocation after deployment; caller stores retained r1 outcome.
  IF r IS DISTINCT FROM (SELECT revision FROM deployments WHERE tenant=t AND action=act) THEN RETURN jsonb_build_object('status','unsupported','code','REVISION'); END IF;
- -- Explicit per-tenant commit sequencer makes snapshot, business writes and result atomic.
  SELECT version INTO commit_version FROM clock WHERE tenant=t FOR UPDATE;
  IF fault='pause' THEN PERFORM pg_sleep(0.25); END IF;
  SELECT value INTO sentinel_before FROM sentinel WHERE tenant=t FOR UPDATE;
@@ -73,7 +68,6 @@ BEGIN
  ELSE
    RETURN jsonb_build_object('status','unsupported','code','ACTION');
  END IF;
- -- Independent precommit check for the named protected sentinel in this bounded profile.
  IF variant<>'frame-bypass' AND (SELECT value FROM sentinel WHERE tenant=t) IS DISTINCT FROM sentinel_before THEN
    RAISE EXCEPTION 'Observed write outside permitted business frame';
  END IF;
@@ -86,7 +80,6 @@ BEGIN
      'receipt',jsonb_build_object('store','isolated-postgresql','tenant',t,'watermark',commit_version),
      'identities',jsonb_build_array(inp->>'order'),'noOp',noop);
  END IF;
- -- Terminal business rejection/conflict is stable; no business mutation committed.
  INSERT INTO outcomes(tenant,actor,action,token,fingerprint,result) VALUES(t,a,act,token_scope,fp,result);
  RETURN result;
 END $$;

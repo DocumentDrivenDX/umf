@@ -1,4 +1,3 @@
-"""Pure facade transport controls. No UMF/native module is imported here."""
 import ast
 import json
 from pathlib import Path
@@ -16,7 +15,6 @@ class FacadeSourceTests(unittest.TestCase):
                 self.code, self.path = code, path
         installed_token = object()
         class FakeHandle:
-            # Models the actual immutable native receiver; no global report fake.
             def __init__(self, backend, token=None):
                 self.backend, self._origin = backend, token
             def resource_source_manifest(self, control):
@@ -115,7 +113,6 @@ class FacadeSourceTests(unittest.TestCase):
 
     def test_manifest_uses_fresh_cumulative_controls_and_preserves_denial(self):
         engine = self.Engine.from_installed(max_work=30)
-        # Constructor1+19+10 passes. Manifest1+7 plus its output exceeds30.
         with self.assertRaises(self.Error) as got:
             engine.resource_source_manifest()
         self.assertEqual(got.exception.code, 'RESOURCE_LIMIT')

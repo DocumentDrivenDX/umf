@@ -29,7 +29,6 @@ from umf_access.protocols import (
     ActionRefused,
 )
 
-# The peer-authenticated role must be the operating-system account that runs this script.
 LOGIN = getpass.getuser()
 
 pg = Path(os.environ["UMF_BULK_LIST_OUTPUT"])
@@ -261,8 +260,6 @@ try:
         shadow = False
 
         def admit(self, conn, program, *, deadline):
-            # The owner deployment fixture and the runtime share this transactional
-            # fence. The application identity has no owner, DDL, role or bypass power.
             conn.execute("SELECT pg_advisory_xact_lock_shared(8117003)")
             if unqualified:
                 schema = "shadow_app" if self.shadow else "native_app"
@@ -359,8 +356,6 @@ try:
             target, ids=values, before="draft", after="not-written"
         ).execute()
         assert (result.selected, result.changed) == (0, 0) and rows() == before
-    # Governed S8 ignores null list members for nonnull x; NOT IN is S2
-    # negation, not the different SQL NOT IN (..., NULL) truth table.
     result = queries.set_outside(target, ids=[None], after="null-ignored").execute()
     assert (result.selected, result.changed) == (3, 3)
     assert rows() == [
@@ -466,7 +461,6 @@ try:
         original_update_sql, _ = parameter_style(update["sql"], len(update["parameters"]))
 
         class FaultTransport:
-            # Explicit fixture-only transport fault; no production authority claim.
             def __init__(self, connection, trigger_sql):
                 self.connection = connection
                 self.trigger_sql = trigger_sql
@@ -500,8 +494,6 @@ try:
         bulk_transport = FaultTransport(conn, None)
         faulty_target = PostgresBulkTarget(bulk_transport, target.configuration, admission)
         fault_plan = queries.set_selected(faulty_target, ids=["o-1"], before="before-fault", after="bulk-fault")
-        # Capture the exact immutable original statement carried by this concrete
-        # fixture plan, never infer UPDATE text or alter native program SQL.
         bulk_original = fault_plan.executor.program
         assert isinstance(bulk_original, NativeProgram)
         bulk_transport.trigger_sql = json.loads(bulk_original.statements_json)["/update"]["sql"]
@@ -524,9 +516,6 @@ try:
         admin.execute("INSERT INTO shadow_app.orders VALUES ('o-1','shadow')")
         admin.execute(f"GRANT USAGE ON SCHEMA shadow_app TO {LOGIN}")
         admin.execute(f"GRANT SELECT,UPDATE ON shadow_app.orders TO {LOGIN}")
-        # The caller supplies neutral resolution before the original early
-        # locks. A different initial relation cannot be silently retargeted by
-        # the later host context callback: original held-OID guards must refuse.
         class InitialContextProbe:
             def __init__(self, connection): self.connection, self.sql = connection, []
             def __getattr__(self, name): return getattr(self.connection, name)

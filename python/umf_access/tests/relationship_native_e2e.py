@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Generated source relationships, bounded Keys, S8 lists and related target sets.
-
-Caller owns PG. Only the dedicated fixture schema is created and removed.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -156,7 +152,6 @@ def main() -> None:
                 ]
                 with connection.cursor() as cursor:
                     cursor.executemany(f'INSERT INTO {schema}.orders VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',rows)
-                # Native FK admission is an actual prerequisite, never a host assertion.
                 for relation in ('parent','peer'):
                     connection.execute(f'ALTER TABLE {schema}.orders ADD CONSTRAINT fk_{relation} FOREIGN KEY ("{relation}Id") REFERENCES {schema}.orders(code)')
                 target=PostgresTarget(connection,PostgresConfiguration(schema,binding_digest(binding),(version,),timedelta(seconds=20)),entries)
@@ -182,8 +177,6 @@ def main() -> None:
                 assert [k.order_id for k in peer_b.keys.items]==['d']
                 case('distinct-self-relationship-canonical-id-and-exact-bound-not-truncated')
                 case('bounded-lookahead-exact-original-key-class-and-numeric-extrema')
-                # An internally valid alternate Key descriptor cannot replace
-                # the original owner-selected inverse Key in a real artifact.
                 from dataclasses import replace
 
                 from relationship_shop import Order
@@ -205,7 +198,6 @@ def main() -> None:
                 else:raise AssertionError('internally valid selected-Key output substitution admitted')
                 case('actual-original-artifact-rejects-valid-wrong-key-descriptor-substitution')
                 def expected(index,values,negated=False):
-                    # Independent S8 oracle, explicitly includes empty-container law.
                     if not values:
                         return [(r[0],) for r in sorted(rows)] if negated else []
                     members = [value for value in values if value is not None]
@@ -213,7 +205,6 @@ def main() -> None:
                             if r[index] is not None and (r[index] in members) is not negated]
                 for values in ([],[None],[None,'x'],['é%\\'],['absent',None]):
                     assert queries.strings(target,values=values)==expected(9,values)
-                    # Empty NOT IN is TRUE, even for NULL lhs.
                     wanted=[(r[0],) for r in sorted(rows)] if not values else expected(9,values,True)
                     assert queries.strings_not(target,values=values)==wanted
                 for fn,index,vectors in ((queries.integers,8,([], [None], [None,-2**63,2**63-1,2**80,-2**80])),(queries.decimals,7,([], [None], [None,Decimal(1),Decimal('1E+2'),Decimal('1.50000000000000000000')])),(queries.booleans,10,([], [None], [None,True], [False]))):

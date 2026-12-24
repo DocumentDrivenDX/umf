@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Real Weft compilation; native cases run only against an explicit test cluster."""
-
 from __future__ import annotations
 
 import hashlib
@@ -232,8 +230,6 @@ def binding(schema: str | None = None, *, platform: str = "postgresql") -> dict[
                     }
                 )
         modules.append(module)
-    # Authored fixture facts precede compilation: every physical column is
-    # represented, including the RLS owner column. No compiler output is edited.
     target = {"platform": platform, "majorVersion": "18"}
     physical = {"umf": "0.10.0", "id": "praxis-read-binding",
                 "vocabularies": {"umf.binding": {"version": "0.2.0"}},
@@ -283,7 +279,6 @@ def binding(schema: str | None = None, *, platform: str = "postgresql") -> dict[
         for index, module in enumerate(modules)]}
     return result
 
-# Handwritten DSL stand-ins explicitly carry the same pinned source as the binding.
 from dataclasses import replace
 
 from umf_access.dsl import GeneratedSource
@@ -897,7 +892,6 @@ class Native(unittest.TestCase):
         )
         from umf_access.dsl import Param
 
-        # Annotations must be resolvable by capture's get_type_hints.
         GeneratedOrderKey = OrderKey
         globals()["GeneratedOrderKey"] = GeneratedOrderKey
         globals()["Param"] = Param
@@ -911,7 +905,6 @@ class Native(unittest.TestCase):
                 .page(size=1, after=after)
             )
 
-        # Customer is another actual emitted Record, not a handwritten stand-in.
         globals()["Customer"] = commerce.Customer
         page_entry = build_query(
             capture(paged),
@@ -962,7 +955,6 @@ class Native(unittest.TestCase):
             self.assertEqual(
                 generated.returncode, 0, generated.stdout + generated.stderr
             )
-            # Previous stage-two artifacts, if present, belong to another explicit module selection.
             for path in (
                 "queries.py",
                 "_umf/catalog.json",

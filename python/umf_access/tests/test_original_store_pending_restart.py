@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""G04 real Core/journal recovery across the external-reservation crash cut.
-
-This is journal/recovery-control evidence. The fake PostgreSQL process and SQL
-transport do not qualify bounded driver I/O. Core signing, supervisor/owner
-journals, target registration, provider reattachment, and store recovery all
-use their production implementations.
-"""
 from __future__ import annotations
 
 import base64
@@ -56,7 +49,6 @@ class _Cursor:
 
 
 class _FakeDatabase:
-    """Narrow query transport for the fixed owner bootstrap/recovery queries."""
     def __init__(self, profile, provider_id):
         self.profile = profile
         self.provider_id = provider_id
@@ -94,7 +86,6 @@ class _FakeDatabase:
             return _Cursor()
         if text.startswith('GRANT '):
             self.ddl.append(text)
-            # The production statements explicitly grant the fixed set/inherit options.
             granted = text.split()[1].strip('"')
             member = text.split(' TO ', 1)[1].split(' WITH ', 1)[0].strip('"')
             prior = next((row for row in self.memberships
@@ -194,7 +185,6 @@ class _FakeConnection:
 
 
 def _execute_journal_recovery_control_transport(_issuer, budget, connection, query, params=None, **_kwargs):
-    """Journal/recovery-control transport seam, not bounded-I/O qualification."""
     text = ' '.join(query.split())
     if text in ('BEGIN READ ONLY', 'COMMIT', 'ROLLBACK'):
         connection.db.readonly_transactions.append((budget, id(connection), text))
@@ -514,9 +504,6 @@ class OriginalStorePendingRestartTests(unittest.TestCase):
                         'configurationDigest': authority.configuration_digest,
                         'custodySequence': 0,
                     }
-                    # This is the real first durable append inside
-                    # reserve_originals_store_creation; interruption immediately afterward
-                    # leaves the genuine external-only prefix.
                     external_append = supervisor._custodian._journal._reserve_originals_store(
                         purpose=profile.purpose, request=payload,
                         approval_digest=store_approval.approval_digest,
@@ -543,7 +530,6 @@ class OriginalStorePendingRestartTests(unittest.TestCase):
                         for event in supervisor._journal.read()['events']))
                     ddl_before_recovery = list(db.ddl)
 
-                # Recreate Core and supervisor on the same durable enrollment and journals.
                 with patch.object(native, 'sys_platform_darwin', return_value=True), \
                      patch.object(native, '_DarwinProcessObserver', return_value=observer):
                     restarted = create_owner_authority_session(profile, ledger_path=owner_ledger)
@@ -1030,9 +1016,6 @@ class OriginalStorePendingRestartTests(unittest.TestCase):
                     self.assertIsNone(recovery_provider._schema_oid)
                     self.assertEqual(db.ddl, ddl_before_recovery)
 
-                    # The new generic-pending prefix is reattached from the same
-                    # enrolled files. A second read-only observation still cannot
-                    # turn absence into a committed store or normal capability.
                     with patch.object(native, 'sys_platform_darwin', return_value=True), \
                          patch.object(native, '_DarwinProcessObserver', return_value=observer):
                         after_pending = create_owner_authority_session(

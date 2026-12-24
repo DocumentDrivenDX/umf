@@ -22,7 +22,6 @@ export interface ProtobufDescriptorDocumentRustEngine {
 }
 export type ProtobufDescriptorDocumentRustEngineFactory=(options:{ErrorType:PublicUmfErrorConstructor})=>ProtobufDescriptorDocumentRustEngine;
 
-/** Construct the eight-operation Rust facade with the package's public error constructor. */
 export function createProtobufDescriptorDocumentRustDefault(
   createEngine:ProtobufDescriptorDocumentRustEngineFactory,
 ){
@@ -44,7 +43,6 @@ export function createProtobufDescriptorDocumentRustDefault(
   });
 }
 
-/** Construct the public Protobuf registry with Rust-owned payload semantics. */
 export function createProtobufRegistryRustDefault(
  engine:Pick<ReturnType<typeof createProtobufDescriptorDocumentRustDefault>,'inspectProtobufPayload'>,
  createRegistry:()=>BaseRegistry,

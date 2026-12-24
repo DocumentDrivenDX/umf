@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Exercising refusal controls for TD-087/088 adoption evidence custody."""
-
 import copy
 import hashlib
 import json
@@ -160,7 +158,6 @@ class AdoptionPacketTests(unittest.TestCase):
             self.check()
 
     def test_each_declared_scope_requires_every_case_and_native_witness(self):
-        # Synthetic receipt controls exercise the validator only, never engines.
         for (engine, scope), (cases, witnesses) in _REQUIREMENTS.items():
             with self.subTest(engine=engine, scope=scope):
                 self.expected_engine, self.expected_scope = engine, scope

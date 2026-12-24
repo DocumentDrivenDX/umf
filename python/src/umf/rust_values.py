@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Public versioned bridge for exact typed-access value decisions."""
 
 from . import _rust
 
@@ -10,7 +9,6 @@ def access_float32_profile_version() -> str:
 
 
 def access_float32_classify(value: float) -> int:
-    """Return 0 valid, 1 nonfinite, 2 overflow, or 3 rounding required."""
     return _rust._rust_core.access_float32_classify(value)
 
 
@@ -19,12 +17,10 @@ def access_values_profile_version() -> str:
 
 
 def access_values_string_profile_version() -> str:
-    """Return the version of the Unicode scalar admission profile."""
     return _rust._rust_core.access_values_string_profile_version()
 
 
 def access_values_validate_string(value: str) -> bool:
-    """Return whether exact built-in string code points are Unicode scalars."""
     return _rust._rust_core.access_values_validate_string(value)
 
 
@@ -50,7 +46,6 @@ def access_stream_read_frame_profile_version() -> str:
 
 
 def access_stream_read_frame_shape(kind: str, output_count: int, rows: object) -> str:
-    """Ask Rust for ordered shape checks while the host owns each row read."""
     return _rust._rust_core.access_stream_read_frame_shape(kind, output_count, rows)
 
 
