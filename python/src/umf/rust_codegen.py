@@ -131,6 +131,18 @@ class CodegenEngine:
         work(0)
         return engine
 
+    def with_deadline(self, now: Callable[[], int], deadline_ms: int) -> "CodegenEngine":
+        """Share this engine's retained resources under a new clock and deadline."""
+        if getattr(self, "_resource_mode", None) != "installed-canonical/1":
+            raise UmfCoreError("REQUEST", "Only an installed canonical engine can be rebound")
+        if not callable(now) or type(deadline_ms) is not int or not 0 <= deadline_ms <= sys.maxsize:
+            raise ValueError("now must be callable and deadline_ms a non-negative machine integer")
+        engine = object.__new__(CodegenEngine)
+        engine._retained_resources = self._retained_resources
+        engine._resource_mode = self._resource_mode
+        engine._controls = (self._controls[0], None, None, None, now, deadline_ms)
+        return engine
+
     def resource_source_manifest(self) -> dict:
         """Return paid provenance, never an admission or schema-validity proof."""
         if self._resource_mode != "installed-canonical/1":

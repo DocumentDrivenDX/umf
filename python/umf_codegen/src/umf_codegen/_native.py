@@ -2,6 +2,7 @@
 """V8-free bridge to the pinned native UMF codegen CLI."""
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import math
@@ -14,7 +15,7 @@ from contextlib import contextmanager
 from importlib import resources
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from ._release import (
     CODEGEN_CLI_PROTOCOL_VERSION,
@@ -53,6 +54,7 @@ _CORE_RESOURCE_FILES = {
 _RESOURCE_NAMES = set(_RESOURCE_FILES.values()) | {"saga.package.json"} | {
     filename for filename, _ in _CORE_RESOURCE_FILES.values()
 }
+_IN_PROCESS_OPERATIONS = {"verify_deployment": "verifyTableDeployment"}
 _CLI_OPERATIONS = {
     "generate": "generate",
     "pack_tools": "pack-tools",
@@ -98,6 +100,8 @@ def _verify_native() -> tuple[Any, type[ValueError]]:
             raise ImportError("Native core ABI identity differs")
         if _rust_core.codegen_protocol_version() != CODEGEN_PROTOCOL_VERSION:
             raise ImportError("Native codegen protocol identity differs")
+        if not callable(getattr(_rust_core, "create_installed_codegen_resources", None)):
+            raise ImportError("Native installed codegen resources are missing")  # noqa: TRY004 -- absent installed capability is an import/availability failure, not caller type error
         if not callable(encode_codegen_cli_request_json):
             raise ImportError("Native codegen CLI request helper is missing")  # noqa: TRY004 -- absent installed capability is an import/availability failure, not caller type error
         return encode_codegen_cli_request_json, UmfCoreError
@@ -363,6 +367,58 @@ def _decode_cli_json_response(raw: bytes, deadline: float) -> dict[str, Any]:
     return envelope
 
 
+def _integral_numbers(value: Any) -> Any:
+    """Return core-wire numbers as the integers the JSON result contract carries."""
+    if type(value) is float and value.is_integer() and abs(value) <= _MAX_SAFE_INTEGER:
+        return int(value)
+    if type(value) is list:
+        return [_integral_numbers(item) for item in value]
+    if type(value) is dict:
+        return {key: _integral_numbers(item) for key, item in value.items()}
+    return value
+
+
+@functools.cache
+def _installed_engine() -> Any:
+    from umf.rust_codegen import CodegenEngine
+
+    return CodegenEngine.from_installed()
+
+
+def _execute_in_process(operation: str, request: dict[str, object], deadline: float) -> dict[str, object]:
+    """Run one pure operation through the native extension already loaded in this process."""
+    encode_request, core_error = _verify_native()
+    try:
+        encode_request(request, deadline=deadline, max_bytes=_MAX_REQUEST)
+        engine = _installed_engine().with_deadline(lambda: int(time.monotonic() * 1000), int(deadline * 1000))
+        response = engine.call(_IN_PROCESS_OPERATIONS[operation], request)
+    except core_error as error:
+        code = getattr(error, "code", None)
+        if code == "DEADLINE":
+            raise GenerationError("GENERATION_TIMEOUT", "Generation deadline expired") from error
+        if code in ("RESOURCE_LIMIT", "CAPACITY"):
+            raise GenerationError("GENERATION_CAPACITY", "Native codegen limit exceeded") from error
+        raise GenerationError(
+            code if type(code) is str and code else "GENERATION_FAILED", str(error), path=getattr(error, "path", None)
+        ) from error
+    if type(response) is not dict or type(response.get("ok")) is not bool:
+        raise GenerationError("GENERATION_FAILED", "Native codegen returned an invalid response")
+    if response["ok"] is not True:
+        failure = response.get("error")
+        if type(failure) is not dict or type(failure.get("code")) is not str or type(failure.get("message")) is not str:
+            raise GenerationError("GENERATION_FAILED", "Native codegen returned an invalid response")
+        if failure["code"] == "DEADLINE":
+            raise GenerationError("GENERATION_TIMEOUT", "Generation deadline expired")
+        path = failure.get("path")
+        raise GenerationError(failure["code"], failure["message"], path=path if type(path) is str else None)
+    result = response.get("result")
+    if type(result) is not dict:
+        raise GenerationError("GENERATION_FAILED", "Native codegen returned an invalid response")
+    if time.monotonic() >= deadline:
+        raise GenerationError("GENERATION_TIMEOUT", "Generation deadline expired")
+    return cast(dict[str, object], _integral_numbers(result))
+
+
 def execute(request: dict[str, object], timeout_seconds: float, *, operation: str = "generate") -> dict[str, object]:
     if type(timeout_seconds) not in (int, float) or not 0 < timeout_seconds <= 60:
         raise ValueError("timeout_seconds must be greater than zero and at most 60")
@@ -381,6 +437,9 @@ def execute(request: dict[str, object], timeout_seconds: float, *, operation: st
             source_bytes += len(source[offset:offset + 64 * 1024].encode("utf-8"))
             if source_bytes > _MAX_SOURCE:
                 raise ValueError("source text must be at most 16 MiB of UTF-8")
+
+    if operation in _IN_PROCESS_OPERATIONS:
+        return _execute_in_process(operation, request, deadline)
 
     encode_request, core_error = _verify_native()
     try:
