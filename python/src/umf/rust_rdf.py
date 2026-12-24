@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust wire facade for the implemented RDF dataset kernels."""
 
 from __future__ import annotations
 

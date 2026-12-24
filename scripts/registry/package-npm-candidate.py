@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Assemble a registry SDK from verified platform release archives."""
 import gzip
 import hashlib
 import io
@@ -89,7 +88,6 @@ def assemble(version, assets, output, archives, archive_digests):
             raise ValueError(f'{key} native addon is empty or duplicated')
         addon_routes[f'{platform}-{arch}'] = addon
     base = {name: value[1] for name, value in primary.items()}
-    # The package root and the loader-contract validator are separate bundles; each loads the addon once.
     native_bundles = [name for name, data in base.items() if name.endswith('.js') and LOAD.encode() in data]
     if not native_bundles or any(base[name].count(LOAD.encode()) != 1 for name in native_bundles):
         raise ValueError('expected one native-addon require seam in each native bundle')
@@ -103,8 +101,6 @@ def assemble(version, assets, output, archives, archive_digests):
     selector.extend(['  default: throw new Error(`@documentdrivendx/umf-core has no native addon for ${platform}`);', '}'])
     base['package/dist/native-addon.cjs'] = ('\n'.join(selector) + '\n').encode()
     del base[ADDON]
-    # The upstream build manifest describes one native build host. Rebase only
-    # its packaging-facing asset closure onto the combined registry package.
     runtime_manifest = json.loads(base[RUST_MANIFEST])
     runtime_manifest['platform'] = {'scope': 'registry package', 'targets': sorted(addon_routes)}
     runtime_manifest['nativeBuild'] = {'scope': 'verified platform addons from release archives'}
@@ -133,7 +129,6 @@ def assemble(version, assets, output, archives, archive_digests):
     base[MANIFEST] = (json.dumps(manifest, indent=2) + '\n').encode()
     out = output / f'documentdrivendx-umf-core-{version}.tgz'
     output.mkdir(parents=True, exist_ok=True)
-    # Preserve source archive member metadata for inherited files; use stable metadata for additions.
     with out.open('wb') as raw:
         with gzip.GzipFile(filename="", fileobj=raw, mode='wb', mtime=0) as gz:
             with tarfile.open(fileobj=gz, mode='w') as tf:

@@ -16,7 +16,6 @@ for(const root of roots){const allPaths=await files(root);const paths=root===joi
   const identity=`${pack.id}@${pack.version}`;if(seen.has(identity)){if(root===join(import.meta.dir,'catalog-sources'))continue;throw new Error(`Duplicate pack identity: ${identity}`);}seen.add(identity);
   const packEntry:Entry={id:`pack:${identity}`,title:pack.id,category:'domain',path:'domain-pack.json',pack:pack.id,packVersion:pack.version,text,format:'json',description:pack.description};
   if(pack.family?.id==='medical'||['legal-appellate','public-company-intelligence'].includes(pack.id)){
-   // The site never publishes PDF originals (the court documents): they are neither fetched, exported nor linked.
    const {exportPack}=await import('../../../../scripts/loaders/export');
    const omitted=(reference:string)=>/\.pdf$/i.test(reference);
    await exportPack(path,join(dist,'pack-assets',identity),{includeSources:true,omitSource:omitted});
@@ -57,7 +56,6 @@ for(const root of roots){const allPaths=await files(root);const paths=root===joi
   const source=relative(repo,path);if(seen.has(source))continue;seen.add(source);const entry:Entry={id:source,title:source,category:'domain',path:source,text,format};const parsed=parseEntry(entry);entry.title=String(parsed.document!.title??parsed.document!.id);entries.push(entry);
  }
 }
-// Family closure and hashes must resolve before publishing a catalog.
 for(const root of roots){for(const path of (await files(root)).filter(p=>p.endsWith('pack.json'))){const pack=await Bun.file(path).json();if(!pack.composition)continue;const members=await resolveDomainFamily(path);for(const member of members)if(!entries.some(e=>e.id===`pack:${member.pack.id}@${member.pack.version}`))throw Error('Family component missing from catalog');}}
 const path='docs/helix/05-deploy/reference/examples/orders.json',text=await Bun.file(join(repo,path)).text();const currentExample:Entry={id:path,title:'Orders · current core 0.10',category:'example',path,text,format:'json'};parseEntry(currentExample);entries.push(currentExample);
 const selfPath='spec/metamodel/umf.yaml';entries.push({id:selfPath,title:'UMF for UMF',category:'example',path:selfPath,text:await Bun.file(join(repo,selfPath)).text(),format:'yaml',description:'The authored current UMF metamodel generates core schemas and validators. Use the Ontology view for conceptual connections.'});

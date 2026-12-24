@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed-wheel behavior checks for the bounded stream-size owner rules."""
-
 from __future__ import annotations
 
 import unittest
@@ -410,7 +408,6 @@ class StreamPageSizeInstalledTests(unittest.TestCase):
         self.assertEqual(trace, ["bool"])
 
     def test_independent_exhaustive_integer_oracle(self) -> None:
-        """Compare installed behavior to the contract's finite integer model."""
         maximum = 37
         for requested in range(-2, 1003):
             expected_valid = 1 <= requested <= 1000

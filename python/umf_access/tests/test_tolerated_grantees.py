@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Operator-named tolerated platform grantees, with fake catalogs (CONTRACT-081, #234)."""
 from __future__ import annotations
 
 import pytest

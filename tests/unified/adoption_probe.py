@@ -94,8 +94,6 @@ async def run(mode):
         try: await call(method,code=code,title='Title',client=client)
         except PreconditionFailed as e: assert e.precondition==expected and str(e)=='PRECONDITION_FAILED'
         else: raise AssertionError('precondition was not enforced')
-    # The exception's machine-readable precondition is checked against this
-    # selected action's declaration inventory in both client modes.
     invalid_precondition = {'schema':host.calls[-1]['schema'],
                             'error':{'code':'PRECONDITION_FAILED','precondition':'zzz'}}
     class RefusalHost:
@@ -316,7 +314,6 @@ async def main():
         outcomes=write_outcomes_unknown(group_host.cancellation)
         assert len(outcomes)==1 and outcomes[0].key=='group-key'
 
-    # Explicitly raised cancellation is preserved by both transport bindings.
     for mode in ('sync','async'):
         original_cancel=asyncio.CancelledError('transport cancellation')
         class SyncCancelTransport:
@@ -365,7 +362,6 @@ async def main():
     for task in tasks.values(): task.cancel()
     results=await asyncio.gather(*tasks.values(),return_exceptions=True)
     assert all(type(error) is asyncio.CancelledError for error in results)
-    # Inspect each transport-caught original: gather may normalize task exceptions across supported Python versions.
     for key,error in concurrent.errors.items():
         outcomes=write_outcomes_unknown(error)
         assert len(outcomes)==1 and outcomes[0].key==key

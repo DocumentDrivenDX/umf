@@ -1,4 +1,3 @@
-"""Single stdlib authority for the fixed action-runtime resource inventory."""
 from __future__ import annotations
 
 import hashlib
@@ -45,7 +44,6 @@ def expected_manifest(repository: Path) -> bytes:
 
 
 def sync(repository: Path, package_root: Path) -> str:
-    """Write only after all nine canonical inputs and the existing pin are validated."""
     expected = expected_manifest(repository)
     manifest = package_root / "src/umf/action_runtime_resource_manifest.json"
     runtime = package_root / "src/umf/action_runtime.py"

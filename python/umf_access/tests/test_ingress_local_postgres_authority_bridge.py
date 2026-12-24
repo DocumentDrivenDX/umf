@@ -1,4 +1,3 @@
-"""Real authority/supervisor bridge control with fabricated native journal only."""
 from __future__ import annotations
 
 import base64
@@ -21,8 +20,6 @@ from umf_access.lifecycle.owner_authority import (
 
 
 class RealAuthoritySupervisorBridgeTests(unittest.TestCase):
-    """The fixture is real source/config; process and journal effects are fabricated."""
-
     def test_signed_creation_request_crosses_native_reservation_resolver(self) -> None:
         with tempfile.TemporaryDirectory(prefix='g11-owner-bridge-') as temporary:
             root = Path(temporary).resolve()
@@ -145,11 +142,6 @@ class RealAuthoritySupervisorBridgeTests(unittest.TestCase):
             self.assertEqual(observed.effect_status, 'effect-pending')
             self.assertEqual(observed.approval_id, request._approval_id)
 
-            # Record a real Ed25519-backed terminal receipt, then recover it
-            # through a fresh authority/supervisor instance. The owner ledger
-            # stores the receipt digest as an already-computed opaque digest;
-            # recovery must compare that value directly rather than hash it a
-            # second time.
             intent.update({'purpose': 'native-acceptance',
                            'requestDigest': request._intent_digest,
                            'approvalId': approval.approval_id,
@@ -161,12 +153,8 @@ class RealAuthoritySupervisorBridgeTests(unittest.TestCase):
                 terminal = supervisor._record_native_effect_outcome(
                     reservation, 'confirmed', receipt, pending_handle)
 
-            # The native journal is terminal, but the independent owner ledger
-            # remains pending until the facade records this exact outcome.
             birth_path = control_home / 'owner-approval-ledger-birth.json'
             anchor_path = control_home / 'owner-approval-ledger-anchor.json'
-            # These obsolete optional sidecars are deliberately absent. The
-            # primary0.3 setup record alone pins the original path and IDs.
             original_ledger = authority._core._ledger.path.read_bytes()
             replacement = control_home / 'replacement-owner-approvals.jsonl'
             with patch.object(native, 'sys_platform_darwin', return_value=True), \
@@ -203,8 +191,6 @@ class RealAuthoritySupervisorBridgeTests(unittest.TestCase):
             self.assertEqual(recovered_outcome.status, 'confirmed')
             self.assertEqual(recovered_outcome.receipt_digest, terminal.receipt_digest)
 
-            # The new process can reattach the exact terminal record, but that
-            # record must not mint authority to execute a second native effect.
             with attached._original_control_lease(operation_kind='target-recover'):
                 recovered_binding = attached_session.bind_native_effect(
                     recovered._approval, recovered)
@@ -221,8 +207,6 @@ class RealAuthoritySupervisorBridgeTests(unittest.TestCase):
                         'local-postgresql-owner-effect-binding-required'):
                     attached._require_bound_pending_effect(recovered, recovered_handle)
 
-            # Exercise the crash gap where the native principal receipt is
-            # confirmed but the facade has not yet finished the owner ledger.
             flags = {name: False for name in (
                 'canLogin', 'superuser', 'createDatabase', 'createRole',
                 'replication', 'bypassRls', 'inherit')}

@@ -1,4 +1,3 @@
-"""Source controls for the concrete G11 local owner supervisor."""
 from __future__ import annotations
 
 import copy
@@ -62,13 +61,11 @@ from umf_access.lifecycle.row_originals import open_originals_store_recovery
 
 
 def _patch_supervisor_method(method, **kwargs):
-    """Patch a slotted supervisor method with normal descriptor binding."""
     return patch.object(LocalPostgresSupervisor, method, autospec=True, **kwargs)
 
 
 @contextmanager
 def _synthetic_control_lease(supervisor, operation_kind):
-    """Bypass only the physical lock for isolated method-logic fixtures."""
     lease = SimpleNamespace(_operation_kind=operation_kind)
     if not hasattr(supervisor, '_authority_context'):
         object.__setattr__(supervisor, '_authority_context', object())
@@ -284,9 +281,6 @@ class LocalPostgresSupervisorSourceTests(unittest.TestCase):
         self.assertEqual(provider._controller_role, 'controller')
         self.assertEqual(provider._controller_oid, 901)
         connection.info.transaction_status = 0
-        # Exercise the missing-key refusal on an independent, freshly reattached
-        # pending target. The preceding successful recovery mutates the provider
-        # and owner state, which is outside this selector assertion.
         unselected = object.__new__(LocalPostgresSupervisor)
         unselected._provider_id = provider_id
         unselected._bound_installation_id = 'installation'
@@ -488,7 +482,7 @@ class LocalPostgresSupervisorSourceTests(unittest.TestCase):
                 self.info = SimpleNamespace(transaction_status=0)
 
         connection = Connection()
-        supervisor._custody_handle = None  # registration reattach exposes only the reference
+        supervisor._custody_handle = None
         with (patch.dict(sys.modules, {'psycopg': SimpleNamespace(Connection=Connection)}),
               _patch_supervisor_method('_original_control_lease',
                            side_effect=lambda _supervisor, *, operation_kind:
@@ -525,9 +519,6 @@ class LocalPostgresSupervisorSourceTests(unittest.TestCase):
         observed = _replay(events, profile=JOURNAL_PROFILE_02)
         self.assertEqual(next(iter(observed['stores'].values()))['status'],
                          'observed-committed')
-        # An external committed observation is not a predecessor for either
-        # supervisor journal event. Registration must not accept this prefix
-        # just because the store journal contains a receipt-shaped payload.
         self.assertFalse(any(event['kind'] == 'originals-store-creation-intent'
                              for event in supervisor._journal.read()['events']))
         self.assertFalse(any(event['kind'] == 'native-effect-intent'
@@ -2150,8 +2141,6 @@ class LocalPostgresSupervisorSourceTests(unittest.TestCase):
                                         'local-postgresql-bootstrap-context-unavailable'):
                 _validate_bootstrap_context_journal(control, record, raw, 'd' * 64)
             self.assertFalse((control / 'owner-bootstrap-context.json').exists())
-            # The runtime loader must never install a missing primary context
-            # from the enrollment file or from its own matching digest.
             with self.assertRaisesRegex(LocalPostgresError,
                                         'local-postgresql-bootstrap-context-unavailable'):
                 _validate_bootstrap_context_journal(control, record, raw, 'd' * 64)
@@ -2248,8 +2237,6 @@ class LocalPostgresSupervisorSourceTests(unittest.TestCase):
                 maintenance, controller, 'a_business_owner')
 
     def test_native_membership_payload_is_stable_when_owner_oid_precedes_controller(self) -> None:
-        # Catalog queries are OID-ordered. The signed profile is always
-        # controller then business owner, regardless of which OID sorts first.
         expected = [
             {'memberOid': 100, 'roleOid': 200, 'admin': False,
              'inherit': False, 'set': True},

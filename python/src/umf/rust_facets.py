@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust binding for the four public Core Facets operations.
-
-This module leaves the default Python model APIs unchanged and does not claim
-native-system equivalence. Python-side copying, resource loading and tagged-wire
-encoding happen before native dispatch and are not charged to ``max_work``; the
-native deadline starts when the encoded wire enters Rust.
-"""
 
 from __future__ import annotations
 
@@ -26,7 +19,6 @@ _RESOURCE_NAMES = {
 
 
 def profile_version() -> str:
-    """Return the versioned opt-in capability identifier."""
     return _rust._rust_core.core_facets_profile_version()
 
 
@@ -62,7 +54,6 @@ def _call(op: str, fields: dict[str, Any], *, max_work=None, timeout_ms=None):
 
 
 def inspect(source: Any, identity: Any, *, max_work=None, timeout_ms=None) -> Any:
-    """Inspect the preserved and interpreted facet meaning for one field."""
     return _call(
         "model/inspectCoreFacets",
         {"source": source, "identity": identity},
@@ -72,7 +63,6 @@ def inspect(source: Any, identity: Any, *, max_work=None, timeout_ms=None) -> An
 
 
 def declare(source: Any, identity: Any, request: Any, *, max_work=None, timeout_ms=None) -> Any:
-    """Add a versioned authored facet declaration to a copied core document."""
     return _call(
         "model/declareCoreFacets",
         {"source": source, "identity": identity, "request": request},
@@ -82,7 +72,6 @@ def declare(source: Any, identity: Any, request: Any, *, max_work=None, timeout_
 
 
 def verify(receipt: Any, current: Any, *, max_work=None, timeout_ms=None) -> Any:
-    """Verify a declaration receipt and the current document snapshot."""
     return _call(
         "model/verifyCoreFacetDeclaration",
         {"receipt": receipt, "current": current},
@@ -92,7 +81,6 @@ def verify(receipt: Any, current: Any, *, max_work=None, timeout_ms=None) -> Any
 
 
 def historical_patch(input: Any, *, max_work=None, timeout_ms=None) -> Any:
-    """Project a closed interpreted facet value into the historical patch form."""
     return _call(
         "model/historicalCoreFacetPatch",
         {"input": input},

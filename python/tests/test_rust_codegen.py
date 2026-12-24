@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Additive compiler binding controls and carrier invariants."""
 import json
 import sys
 from pathlib import Path
@@ -35,8 +34,6 @@ def test_host_callback_cannot_spoof_semantic_origin_and_preserves_text():
 
 def test_native_control_error_retains_python_origin_and_remains_an_operation_error():
     text = 'host \U0001f600 \ud83d\ude00 \ud800'
-    # A trusted binding-owned hook may deliberately use a semantic-looking code.
-    # Its provenance must survive the Rust compiler transport as an exception.
     request = json.dumps(_wire({'op': 'codegen/compileTableDeployment', 'request': {}}))
     with pytest.raises(UmfCoreError) as failure:
         _rust_core.execute_codegen_wire(request, control=lambda _: ('VALUE_INVALID', text, '/host'))
@@ -50,7 +47,6 @@ def test_carrier_copy_is_controlled_and_keeps_utf16_and_negative_zero():
     source = {'text': '\ud800\ud83d\ude00', 'zero': -0.0, 'array': [1]}
     amounts = []
     result = _from_wire(_wire(source, work=amounts.append), amounts.append)
-    # The core carrier is UTF-16; explicit adjacent pairs coalesce on projection.
     assert result['text'].encode('utf-16-le', 'surrogatepass') == source['text'].encode('utf-16-le', 'surrogatepass')
     assert math.copysign(1, result['zero']) == -1
     result['array'].append(2)

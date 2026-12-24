@@ -1,6 +1,5 @@
 @import url("components.css");
 :root {--umf-surface-0: #182f28; --umf-surface-1: #203c3526; --umf-surface-2: #203c3538; --umf-surface-3: #526b45; --umf-surface-4: #6a843c; --umf-surface-5: #7b8d20; --umf-surface-6: #86500b; --umf-surface-7: #8ca36e; --umf-surface-8: #aab9a4; --umf-surface-9: #e2e8d7; --umf-surface-10: #e9edde; --umf-surface-11: #f0f3e8; --umf-surface-12: #fffdf7; --umf-space: 1rem; --umf-font: system-ui, sans-serif; --umf-mono: ui-monospace, monospace;}
-/* Explorer workspace: human labels, exact identifiers, progressive detail. */
 .explorer-main{max-width:1680px;padding:0 clamp(18px,3vw,48px)}
 .page-top{padding:28px 0 8px}
 .page-top h1{font-size:clamp(28px,3vw,40px);letter-spacing:-1px;max-width:none;margin:8px 0 10px;line-height:1.15}
@@ -114,7 +113,6 @@ input:focus-visible,.file-button:focus-within{outline:3px solid var(--umf-surfac
 @media(min-width:1500px){.field-toolbar:after{display:none}}
 @media(max-width:600px){.details-table td:first-child{min-width:210px;width:210px;max-width:210px}.details-table td:first-child .ref-link{max-width:180px;display:inline-block;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}.definition-list label{align-items:start;flex-direction:column;gap:4px}.definition-list select{min-width:0;width:100%}}
 
-/* Keep navigation and tools together, leaving more room for schema content. */
 body:has(.explorer-main)>header{padding-top:14px;padding-bottom:14px}
 .page-top{padding:14px 0 2px}.page-top h1{font-size:25px;margin:4px 0}.page-top .intro{margin:4px 0}
 .inspector-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.inspector-toolbar .breadcrumbs{flex:1;min-width:220px;margin:0}.inspector-toolbar .workspace-actions{margin:0;flex-shrink:0}

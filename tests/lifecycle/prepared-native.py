@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Apply, replay and inspect prepared migrations on PostgreSQL 18, including changes of the tolerated lists.
-
-The compiler runs only while issuing the artifact. Application, replay and
-lost-response inspection go through the prepared entry points.
-"""
 from __future__ import annotations
 
 import argparse
@@ -130,13 +125,11 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
             history["generation"] == 1 and history["headDigest"] == first["headDigest"],
         )
 
-        # The platform adds a PUBLIC-executable event-trigger function after the install (#231).
         admin.execute(sql.SQL("CREATE FUNCTION {}() RETURNS event_trigger LANGUAGE plpgsql AS $$BEGIN NULL; END$$").format(helper))
         helper_created = True
         admin.execute(sql.SQL("ALTER FUNCTION {}() OWNER TO {}").format(helper, sql.Identifier(platform)))
 
         def prepared(call, plans, **kwargs):
-            """One prepared entry point in its own transaction; a refusal is returned as its code."""
             artifact = prepare_table_migrations(plans)
             try:
                 with admin.transaction():
@@ -177,7 +170,6 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
         third = prepared(apply_prepared_table_migration, removed, **removal)
         check("the-name-is-removed", type(third) is dict and third["generation"] == 3)
 
-        # The platform grants on the installation's objects to its own role (#234).
         schema = sql.Identifier(cfg["schema"])
 
         def grant(role):
@@ -198,7 +190,6 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
         check("a-grant-to-any-other-role-is-still-refused", inspect_refused(listed, fourth["headDigest"]))
         admin.execute(sql.SQL("REVOKE ALL ON ALL TABLES IN SCHEMA {} FROM {}").format(schema, sql.Identifier(stranger)))
 
-        # The platform owns an extension whose functions PUBLIC can execute (#234).
         if admin.execute("SELECT count(*) FROM pg_extension WHERE extname='pg_trgm'").fetchone() == (0,):
             admin.execute("CREATE EXTENSION pg_trgm WITH SCHEMA public VERSION '1.3'")
             extension_created = True

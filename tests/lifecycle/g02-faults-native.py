@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Native G02 phase atomicity, fencing, and recovery checks on disposable PG18."""
 from __future__ import annotations
 
 import argparse, hashlib, json, threading, time, tempfile, importlib, sys
@@ -93,7 +92,6 @@ with psycopg.connect(a.dsn,autocommit=True) as admin:
             c.execute(sql.SQL('SET ROLE {}').format(sql.Identifier(owner)));c.execute('SET search_path=pg_catalog');base=PsycopgMigrationHost(c,person_roles=(alice,bob),target_profile='postgresql18/0.1',installation_id='g02-fault-'+tag);approval=base.record_approval(MigrationRequest(plan,head,fd),decision='approved',qualification_profile='postgresql18/0.1',evidence_digest=ed)
             observations['approvalReceipt']={'receiptId':approval.receipt_id,'bindingDigest':approval.binding_digest,'decision':approval.decision,'qualificationProfile':approval.qualification_profile,'evidenceDigest':approval.evidence_digest}
             run=lambda h=base:apply_migration_on_host(h,plan,expected_head=head,file_digest=fd,qualification_profile='postgresql18/0.1',evidence_digest=ed,approval_id=approval.receipt_id)
-            # Approval and source tampering fail before DDL or row changes.
             try:apply_migration_on_host(base,plan,expected_head=head,file_digest=fd,qualification_profile='postgresql18/0.1',evidence_digest=ed,approval_id='forged-'+tag)
             except CatalogError:ck('forged-approval-refused',True)
             else:raise AssertionError('forged approval admitted')
@@ -124,7 +122,6 @@ with psycopg.connect(a.dsn,autocommit=True) as admin:
                             return cursor.execute(statement,params) if params is not None else cursor.execute(statement)
                     yield CursorProxy()
             backfills._cursor=observed_cursor
-            # Fail after the real UPDATE, while still inside required atomic phase.
             def bomb(p,s,tx):
                 if s['kind']=='backfill':raise RuntimeError('injected-after-native-update')
             try:run(Host(base,hook=bomb))
@@ -135,7 +132,6 @@ with psycopg.connect(a.dsn,autocommit=True) as admin:
             ck('rollback-test-dispatched-one-real-dbapi-update',len(dbapi_updates)==1)
             committed_dispatch_baseline=len(dbapi_updates)
             observations['rolledBackAttempt']={'targetUpdateDispatches':len(dbapi_updates),'rowsBefore':original,'rowsAfter':after_fault,'targetExistsAfter':exists()}
-            # Lost COMMIT response must observe the committed receipt and never UPDATE twice.
             calls=[];unknown=[];writer_attempt=threading.Event();writer_done=threading.Event();writer_result=[];writer_pid=[];barrier=[];interrupted=[]
             actual_apply=backfills._apply_backfill
             def observe_actual_backfill(*args,**kwargs):
@@ -205,9 +201,6 @@ with psycopg.connect(a.dsn,autocommit=True) as admin:
              ck('lost-later-commit-observed-and-published',applied['status']=='committed' and applied['generation']==2)
              ck('backfill-not-repeated-on-fenced-resume',len(calls)==1)
              ck('fenced-resume-had-exactly-one-committed-update-dispatch',len(dbapi_updates)-committed_dispatch_baseline==1)
-            # Separate rerun DB state is used for committed-phase / publication failure and fencing.
-            # Here inject loss after the atomic phase, then inspect progress and resume.
-            # The prior unknown-commit already advanced all phases; the product path above proves observation.
             c.execute('RESET ROLE')
             rows=c.execute(sql.SQL('select id,total::text from {} order by id').format(sql.Identifier(schema,'notes'))).fetchall()
             expected=[tuple(x) for x in case['expectedRows']]+[('g02_writer_'+tag,'0.00')]

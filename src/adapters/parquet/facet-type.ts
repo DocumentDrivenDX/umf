@@ -18,10 +18,6 @@ function integer(v:Json|undefined):number|undefined {
  if(typeof v!=='string'||!/^(0|[1-9][0-9]*)(?![\s\S])/.test(v))return;
  const n=Number(v);return Number.isSafeInteger(n)?n:undefined;
 }
-/** Internal interpretation of one decoded Thrift SchemaElement. Does not select
- * a container item, validate a file, assign core facets or promise enforcement.
- * All original metadata is retained; unknown semantic annotations refuse.
- */
 export function inspectParquetFacetType(input:Json):ParquetFacetTypeInspection {
  const native=copyJson(input),base={native,basis:'isolated-native-declaration' as const,enforcement:'unverified' as const};
  const claimed=new Set<string>();

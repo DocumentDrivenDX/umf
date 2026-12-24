@@ -41,7 +41,6 @@ function publicError(error:unknown,isNativeUmfCoreError:NativeCoreErrorGuard,isB
  throw error;
 }
 
-/** Bind Rust-owned Arrow IPC operations to the public V4 error type. */
 export function bindArrowIpcRust(
  engine:ArrowIpcRustEngine,
  strictJsonCopy:StrictJsonCopy,

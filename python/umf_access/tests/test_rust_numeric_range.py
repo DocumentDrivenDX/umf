@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Frozen predecessor and independent exact-order checks for R6 numeric ranges."""
-
 import json
 import unittest
 from decimal import Decimal
@@ -55,7 +53,6 @@ class RustNumericRangeTests(unittest.TestCase):
                         validate_range(value, **kwargs)
 
     def test_integer_order_against_python_integer_oracle(self) -> None:
-        # Python's arbitrary-precision integers are independent of the Rust bridge.
         for value in range(-120, 121):
             for bound in range(-120, 121):
                 original = value
@@ -73,7 +70,6 @@ class RustNumericRangeTests(unittest.TestCase):
             validate_range(huge, maximum=huge - 1)
 
     def test_decimal_order_against_fraction_oracle(self) -> None:
-        # Fraction provides an independently represented exact rational value.
         spellings = ("-10.01", "-1.0", "-0", "0.000", "0.01", "1", "1.000", "10.01")
         values = tuple(Decimal(spelling) for spelling in spellings)
         for value in values:

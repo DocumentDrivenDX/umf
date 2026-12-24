@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""The private graph-validator seam is opt-in and translates closed replies."""
-
 import json
 from copy import deepcopy
 from datetime import datetime
@@ -469,7 +467,6 @@ def test_dto_free_validator_returns_outside_profile_before_graph_reads(monkeypat
 
 
 def test_dto_free_validator_refuses_nonempty_steps_before_step_accessors():
-    """The empty-terminal profile must fall back before inspecting step graphs."""
     reads: list[str] = []
 
     class ObservedStep(Node):
@@ -480,7 +477,6 @@ def test_dto_free_validator_refuses_nonempty_steps_before_step_accessors():
             return super().__getattribute__(name)
 
     step = object.__new__(ObservedStep)
-    # Populate the instance dictionary without invoking the overridden accessor.
     object.__setattr__(step, "op", "limit")
     object.__setattr__(step, "args", (1,))
     node = Node("all", (RecordRef("demo", "Thing", (_ID,)), (step,)))
@@ -748,8 +744,6 @@ def test_selected_key_observer_preserves_key_fault_before_root_owner(faulting_na
         assert predecessor.value is sentinel
         module_reads = 0
         session = _rust._rust_core.CaptureResourceSession(100)
-        # The observer's explicit precondition: the earlier terminal/root pass
-        # has already read the root owner once.
         session.charge_work(2)
         _ = record.module
         _ = record.element
@@ -928,8 +922,6 @@ def test_private_rust_route_fails_closed_on_subclass_accessor_semantics():
             Node("all", (owner, (Node("filter", (predicate,)), Node("limit", (1,)))))
         )
 
-    # The Python predecessor observes the overridden accessor and accepts the
-    # field as root-owned. The closed DTO cannot preserve that behavior.
     captured = capture(hidden_owner)
     assert captured.variants[0].node.op == "all"
     assert hidden_foreign.module == "demo"
@@ -1010,8 +1002,6 @@ def test_python_graph_refusal_precedes_private_bridge_depth_and_value_budgets():
 
         return declaration, node
 
-    # A valid DTO within both native Context limits reaches Rust and returns
-    # the same first semantic refusal as Python.
     _, shallow_node = graph(8)
     shallow_dto = _encode_capture(
         CapturedVariant((), shallow_node, ()), _EncodingBudget()
@@ -1021,9 +1011,6 @@ def test_python_graph_refusal_precedes_private_bridge_depth_and_value_budgets():
     with pytest.raises(TypeError, match="expression column belongs to another Record"):
         _validate_graph_variant(shallow_dto)
 
-    # The private route has stricter 64-level/50,000-value limits. When
-    # encoding reaches those limits, predecessor validation still decides
-    # whether an earlier semantic refusal wins.
     for declaration, node in (graph(140), graph(0, 18_000)):
         with pytest.raises(TypeError, match="expression column belongs to another Record"):
             capture(declaration)
@@ -1291,8 +1278,6 @@ def test_live_rust_validator_matches_python_search_leg_capture_and_refusals():
             capture(declaration)
         python_errors.append(python_error.value)
 
-    # Exercise the Rust seam directly with minimally mutated captured DTOs;
-    # the orchestration helper correctly runs Python capture first.
     mutations = []
     for change in ("foreign", "unbound", "vector-carrier"):
         dto = deepcopy(accepted_dto)
@@ -1516,7 +1501,6 @@ def test_live_rust_validator_matches_read_terminal_shapes_and_precedence():
 
     @query
     def scalar_count_precedence():
-        # The scalar-terminal restriction runs before aggregate validation.
         return Terminal(
             Node(
                 "count",
@@ -1769,9 +1753,6 @@ def test_rust_pair_comparison_precedes_terminal_dto_admission():
         count += 1
         return Terminal(UnsupportedNode("all", (owner, (Node("limit", (count,)),))))
 
-    # Isolate orchestration precedence from the preceding per-invocation graph
-    # validator. Once a pair reaches Rust, differing canonical bytes win before
-    # terminal shape inspection.
     with patch.object(
         rust_catalog_render, "_validate_graph_variant", return_value=None
     ), pytest.raises(CaptureError) as caught:

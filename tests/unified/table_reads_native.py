@@ -561,7 +561,6 @@ def write_fault_cases():
         ('grant',sql.SQL('GRANT UPDATE ON TABLE {} TO {}').format(outcome_table,sql.Identifier(cfg['personRole'])),sql.SQL('REVOKE UPDATE ON TABLE {} FROM {}').format(outcome_table,sql.Identifier(cfg['personRole']))),
     ]
     for label,alter,restore in drift_cases:
-        # These statements have no parameters: retain literal schema percents.
         alter=sql.SQL(alter.as_string(admin).replace('%%','%'))
         restore=sql.SQL(restore.as_string(admin).replace('%%','%'))
         admin.execute(alter)

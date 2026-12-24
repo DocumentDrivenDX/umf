@@ -1,5 +1,3 @@
-"""Artifact admission and fixed generated-query binding."""
-
 from __future__ import annotations
 
 import hashlib
@@ -567,12 +565,7 @@ def prepare_generated(
     trusted: TrustedArtifactRef,
     target: TargetBinding,
 ) -> GeneratedExecutor:
-    """Verify a final artifact against host-pinned receipt and target facts.
-
-    The host must obtain ``trusted`` from an independently verified receipt
-    registry. This package compares those pinned facts; it cannot establish the
-    trust source or authorize a principal.
-    """
+    """Verify a final artifact against host-pinned receipt and target facts; admission grants no authority."""
     if any(
         type(value) is not expected
         for value, expected in (

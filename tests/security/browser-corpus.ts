@@ -21,7 +21,6 @@ import {canonicalSchemaJson} from '../../src/model/schema-literals';
 import {writeFixture} from './write-fixture';
 import {evaluationFixture} from './evaluation-fixture';
 
-/** Independent explicit expectations; no native/backend admission is inferred. */
 export function securityLogicCorpus():{cases:number;mismatches:number} {
   let cases = 0, mismatches = 0;
   const check = (actual:unknown,expected:unknown) => {cases++; if(JSON.stringify(actual)!==JSON.stringify(expected))mismatches++;};
@@ -192,7 +191,6 @@ export function securityDisclosureCorpus(){
   return {cases:outcomes.length,mismatches:outcomes.filter(x=>JSON.stringify(x.expected)!==JSON.stringify(x.observed)).length,outcomes};
 }
 
-/** Shared cut consistency; no native provenance or backend admission claim. */
 export function securityFactConsistencyCorpus(){
   const outcomes:{id:string;expected:string;observed:string}[]=[];
   for(const mode of ['same','different','partial','distinct','integer-equivalent','null-absence']){

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Native-free controls for the fixed original journal codec profiles."""
 from __future__ import annotations
 
 import base64
@@ -227,7 +226,6 @@ class SupervisorJournalCodecTests(unittest.TestCase):
                 'receiptDigest': 'b' * 64,
             }, anchor)
             with self.subTest(outcome=outcome_kind):
-                # Keep the actual retained .1 state machine as the compatibility oracle.
                 original._replay(candidate)
                 legacy_raw = codec.canonical({
                     'profile': codec.LEGACY_PROFILE, 'supervisorId': supervisor,
@@ -238,8 +236,6 @@ class SupervisorJournalCodecTests(unittest.TestCase):
                     codec.validate_legacy_record(legacy_raw, supervisor_id=supervisor)['events'],
                     candidate)
 
-        # The same generic .2 store effect has no adopted ingress event family and
-        # cannot bypass its typed parent. This guard remains strict for profile .2.
         fixture = _birth()
         birth = codec.validate_birth(
             fixture['birth'], enrollment=fixture['enrollment'],
@@ -381,9 +377,6 @@ class SupervisorJournalCodecTests(unittest.TestCase):
         self.assertEqual(validated_restart['sequence'], 8)
         original._replay(events)
 
-        # Journal .2 replays the physical history by prefix. In particular, a
-        # second stop must bind to launch 2, not to a future launch found by
-        # scanning the complete event list backwards.
         birth_fixture = _birth()
         birth = birth_fixture['birth']
         context_digest = '8' * 64
@@ -912,9 +905,6 @@ class SupervisorJournalCodecTests(unittest.TestCase):
                 'creationApprovalDigest': reservation['creationApprovalDigest'],
                 'nativeAuthorityEvidenceDigest': reservation['nativeAuthorityEvidenceDigest'],
             }, birth['anchorDigest'])
-            # The reservation digest is not a substitute for validating its
-            # nested custody projection. Rehashing malformed data must still
-            # fail the closed custody fields and registration association.
             self.assertEqual(codec.validate_record(
                 _record(events, birth), birth=birth,
                 owner_bootstrap_context_digest=owner_context_digest,
@@ -1043,8 +1033,6 @@ class SupervisorJournalCodecTests(unittest.TestCase):
                 'rootEnrollmentId': None, 'contextId': None, 'subordinateBirthDigest': None,
             }, birth['anchorDigest'])
 
-            # The next observation and signed confirmation advance the same exact
-            # original request; no replacement request or registry ID is created.
             observed2 = _append(events, 'generation-authority-observed', {
                 'purpose': reserve_payload['purpose'],
                 'observationId': 'efefefef-efef-4fef-8fef-efefefefefef',

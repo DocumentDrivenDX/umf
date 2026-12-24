@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Move bundles with rounding numeric and timestamptz columns to the current shape on PostgreSQL 18.
-
-The stored bundles were compiled before these columns became unconstrained.
-"""
 from __future__ import annotations
 
 import argparse
@@ -108,7 +104,6 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
         assert insert("new") == ("1", "{}")
         admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(schema))
 
-        # The refusal matches what PostgreSQL would have done.
         create_schema()
         for step in related["steps"]:
             admin.execute(step["sql"])
@@ -124,7 +119,6 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
             admin.execute(sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role)))
             admin.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
 
-# A ledger installed by the earlier compiler stays extendable.
 earlier = json.loads((here / "rounding-shape-plan.json").read_text())
 assert not earlier["next"]["configuration"]["groupRoles"]["équipe"].isspace()
 current = compile_table_deployment(earlier["next"]["source"]["utf8"],
@@ -134,7 +128,6 @@ configuration = earlier["next"]["configuration"]
 schema = sql.Identifier(configuration["schema"])
 roles = [configuration[key] for key in ("ownerRole", "personRole", "batchRole")]
 roles += [*configuration["groupRoles"].values(), person]
-# A plan without its steps is malformed, even under a matching digest.
 malformed = {key: value for key, value in earlier.items() if key not in ("steps", "digest")}
 malformed["digest"] = hashlib.sha256(canonical_json(malformed).encode()).hexdigest()
 try:
@@ -153,7 +146,6 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
             sql.Identifier(configuration["personRole"]), sql.Identifier(person)))
         admin.execute(sql.SQL("CREATE SCHEMA {} AUTHORIZATION {}").format(schema, owner))
 
-        # Install 001 as the earlier release did: today's runner admits no such new plan.
         current_checks = ledger._verified_plan, ledger._authorize_new_effects
         ledger._verified_plan, ledger._authorize_new_effects = lambda plan: plan, lambda plan: None
         try:
@@ -167,7 +159,6 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
 
         admin.execute(sql.SQL("SET ROLE {}").format(owner))
         admin.execute("SET search_path=pg_catalog")
-        # A stored plan that no longer matches its own digest is still refused.
         with admin.transaction(force_rollback=True):
             admin.execute(sql.SQL("ALTER TABLE {} DISABLE TRIGGER USER").format(history))
             admin.execute(sql.SQL("UPDATE {} SET payload=jsonb_set(payload,'{{plan,id}}','\"000\"')").format(history))
@@ -189,8 +180,6 @@ with psycopg.connect(args.dsn, autocommit=True) as admin:
             admin.execute(sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role)))
             admin.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
 
-# umf-codegen 0.10.22 wrote this history: 002 widens events.owner from
-# timestamptz(3) to timestamptz while the notes policy names its own owner.
 installed = json.loads((here / "rounding-shape-history.json").read_text())
 configuration = installed[-1]["next"]["configuration"]
 schema = sql.Identifier(configuration["schema"])

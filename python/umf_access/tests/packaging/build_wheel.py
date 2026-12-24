@@ -21,7 +21,6 @@ from replay_installed import inspect_wheel
 
 
 def resolve_source_version(package: Path, document: dict) -> str:
-    """Resolve the one reviewed Hatch source-version form without imports."""
     project = document.get("project")
     tool = document.get("tool")
     hatch = tool.get("hatch") if isinstance(tool, dict) else None
@@ -87,7 +86,6 @@ def resolve_source_version(package: Path, document: dict) -> str:
 
 
 def read_selected_profile(path: Path) -> tuple[dict, dict]:
-    """Read one explicit regular profile and retain stable file custody."""
     if path.is_symlink():
         raise ValueError("selected compatibility profile must not be a symlink")
     selected = path.resolve(strict=True)
@@ -115,7 +113,6 @@ def read_selected_profile(path: Path) -> tuple[dict, dict]:
 
 
 def validate_selected_profile(package: Path, profile: dict) -> None:
-    """Permit only the two checked-in compatibility profiles by exact content."""
     allowed = []
     for name in ("compatibility-profile.json", "compatibility-profile-linux311.json"):
         value = json.loads((package / name).read_text(encoding="utf-8"))
@@ -206,7 +203,6 @@ def main(*, command_runner=None) -> int:
             str(args.out_dir.resolve()),
             str(package),
         ]
-        # Cwd outside checkout avoids accidental top-level module resolution.
         with tempfile.TemporaryDirectory(prefix="umf-access-wheel-build-") as temporary:
             runner = subprocess.run if command_runner is None else command_runner
             result = runner(
@@ -270,7 +266,6 @@ def main(*, command_runner=None) -> int:
                 for name, content in members.items()
             },
         )
-    # Retain native failure custody across cleanup, cancellation and audit boundaries.
     except Exception as error:  # noqa: BLE001
         report.update(status="refused", reason=str(error))
     args.report.parent.mkdir(parents=True, exist_ok=True)

@@ -98,7 +98,6 @@ test('native owned and association-Record declarations refuse before business ac
    expect(admitActionInputs(definition.source,inspection.actions[0]!.action,definition.inputs)).toEqual(definition.inputs);
    await executor.admission.revisions.retain('s',{module:'sales',action:'create-order',revision:definition.kind},definition.source);
   }
-  // Native guards fail the test even if an attempted write would later roll back.
   await store.sql.unsafe("create function refuse_profile_boundary_write() returns trigger language plpgsql as $$ begin raise exception 'unexpected profile-boundary write'; end $$");
   const tables:string[]=(await store.sql`select tablename from pg_tables where schemaname='public' and tablename like 'action_%' order by tablename`).map((row:{tablename:string})=>row.tablename);
   const snapshot=async()=>Promise.all(tables.map(async table=>({table,body:(await store.sql.unsafe('select coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text),\'[]\')::text as body from '+table+' t'))[0]!.body})));

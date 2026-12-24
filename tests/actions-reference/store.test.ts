@@ -20,7 +20,6 @@ test('stored JSON and canonical identities preserve exact large values and signe
   expect(()=>serialize({value})).toThrow(expect.objectContaining({code:'NUMBER'}));
 });
 
-// Partial native foundation evidence only; complete US-901 criteria remain open.
 test('native store foundation enforces exact aliases, FKs, control serialization and atomic rollback',async()=>{
  await withReferenceStore(async(store,version)=>{
   expect(version).toBe('17.9 (Debian 17.9-1.pgdg13+1)');console.log(JSON.stringify({nativeVersion:version,nativeVersionNumber:'170009'}));const sid=await store.create('s','tenant','epoch-1'),record=identity({module:'sales',element:'order'});
@@ -45,7 +44,6 @@ test('native store foundation enforces exact aliases, FKs, control serialization
 },60000);
 test('native lossless payloads and identity buckets preserve NUL/surrogates, large tokens/Keys and digest collisions',async()=>{
  await withReferenceStore(async store=>{
-  // Force collision routing before any row is created; retained exact identity must remain authoritative.
   await store.sql.unsafe("create or replace function action_identity_lookup(value text) returns bytea language sql immutable strict as $$ select decode(repeat('00',32),'hex') $$").simple();
   const tuple=encodeCoreKeyTuple(composite,{module:'sales',element:'order',key:'pk'},[{string:'a'.repeat(300000)},{string:'b'.repeat(300000)}]);expect(tuple.bytesHex.length).toBeGreaterThan(1000000);
   const sid=await store.create('s\u0000\ud800','tenant\ud801','epoch\u0000'),record=identity({module:'sales\u0000',element:'order\ud800'}),payload={literal:{string:'\u0000'},unknown:{'\ud800':'\ud801',large:1e30,signedZero:-0}};

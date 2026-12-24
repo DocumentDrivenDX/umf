@@ -8,7 +8,6 @@ export interface LakeviewLegacyProjectionNativeFamily {
   };
 }
 
-/** Synchronous compatibility facade over the Rust-owned Lakeview projector. */
 export function createLakeviewLegacyProjectionRustDefault(engine:LakeviewLegacyProjectionNativeFamily) {
   return Object.freeze({
     projectLakeviewToLegacyDashboard(view:unknown,ids:LakeviewIds,options:{title:string}):LakeviewProjection {

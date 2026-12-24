@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Prepare an isolated oracle from the published UMF v0.5.3 Python wheels."""
 from __future__ import annotations
 
 import argparse

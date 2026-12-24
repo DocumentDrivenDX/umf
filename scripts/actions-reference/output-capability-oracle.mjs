@@ -1,15 +1,5 @@
 #!/usr/bin/env bun
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/**
- * Archival runner for the two independently authored bun -e probes actually run.
- * The source bodies below are preserved verbatim. This wrapper, expected-output
- * assertions, and repo-path argument were added for the archival rerun.
- *
- * Finite behavioral matrix only: no universal, native SQL, or Docker proof.
- * Probe 1's hostile-input setup itself reads value.key before admission, producing
- * getterCalls 1; this is NOT a zero-invocation negative control. Probe 2 corrects
- * that setup and is the actual hostile getter control (getterCalls 0).
- */
 const repo = process.argv[2] ?? '.';
 
 const probes = [

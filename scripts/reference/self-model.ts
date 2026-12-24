@@ -6,16 +6,12 @@ import {sourceText,read,json} from './io';
 
 export const modelPath='spec/metamodel/umf.yaml';
 
-/** Return the document admitted from authored source; generated schemas are never source inputs. */
 export async function expectedSelfModel():Promise<SelfModelCatalog['document']>{
  return (await loadSelfModel()).document;
 }
 
 export async function loadSelfModel(){
  const [modelText,manifest]=await Promise.all([sourceText(modelPath),read('spec/metamodel/generated/manifest.json')]);
- // Rust owns parsing, provenance admission and graph validation. This boundary
- // intentionally covers the authored string-ID profile; dynamic non-string
- // identifiers/reference targets remain an explicit refusal in Rust.
  return rustReferenceSelfModel(modelText,manifest) as SelfModelCatalog;
 }
 

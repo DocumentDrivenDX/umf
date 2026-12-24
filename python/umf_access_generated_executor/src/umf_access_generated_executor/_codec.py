@@ -1,5 +1,3 @@
-"""Interpreter for Weft-issued, closed query input codec instructions."""
-
 from __future__ import annotations
 
 import math
@@ -401,7 +399,8 @@ def _fits_width(coefficient: str, width: dict[str, object]) -> bool:
 
 
 def _decimal_integer(value: int) -> str:
-    """Convert a bounded VM integer without Python's global digit limit."""
+    # Chunked conversion avoids the str(int) digit cap at
+    # https://docs.python.org/3/library/sys.html#sys.set_int_max_str_digits
     if value == 0:
         return "0"
     negative = value < 0
@@ -456,7 +455,6 @@ def run_issued_result_codec(
     native_type: Mapping[str, object],
     oid: int,
 ) -> object:
-    """Validate one tagged output through its issuer-selected closed codec."""
     if not isinstance(codec, Mapping):
         raise GeneratedExecutionError("ARTIFACT_REFUSED")
     profile = codec.get("profile")

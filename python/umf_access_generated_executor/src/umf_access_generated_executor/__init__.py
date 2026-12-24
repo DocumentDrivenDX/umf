@@ -1,8 +1,4 @@
-"""Compiler-free verifier for trusted UMF/Weft generated execution artifacts.
-
-The package is standard-library only. Artifact admission does not grant native
-or application authority; live execution remains the host and provider's job.
-"""
+"""Compiler-free verifier for trusted UMF/Weft generated execution artifacts."""
 
 from umf_access_generated_executor._canonical import (
     canonical_json,

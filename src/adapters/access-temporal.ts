@@ -10,7 +10,6 @@ export interface AccessDate extends AccessTemporalBase {readonly kind:'date'}
 export interface AccessLocal extends AccessTemporalBase {readonly kind:'local';readonly microsecond:number}
 export interface AccessInstant extends AccessTemporalBase {
  readonly kind:'instant'; readonly microsecond:number;
- /** Whole UTC seconds since Unix epoch, rounding toward negative infinity. */
  readonly utcSeconds:string;
  readonly originalOffset:string;
 }

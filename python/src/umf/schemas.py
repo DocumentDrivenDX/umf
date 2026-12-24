@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Generated current-core schema and isolated consumer schema validators."""
 
 from __future__ import annotations
 
@@ -25,10 +24,6 @@ def current_core_version() -> str:
 
 
 def core_schema(version: str | None = None) -> dict:
-    """Return an isolated copy of the generated current-core schema.
-
-    Historical core versions are inert evidence and are not runtime targets.
-    """
     current = current_core_version()
     if version is not None and version != current:
         raise ValueError(f"Unsupported UMF core version: {version}")
@@ -42,7 +37,6 @@ def core_schema(version: str | None = None) -> dict:
 
 
 def semantic_type_reference_schema() -> dict:
-    """Return an isolated copy of the independently generated reusable shape."""
     return generated_resource("python_shapes")["referenceSchema"]
 
 
@@ -88,9 +82,6 @@ class _NativeSchemaError(ValueError):
         if "validatorValue" in record:
             self.validator_value = record["validatorValue"]
         else:
-            # Strict core validation has no Python-origin metadata. Keep its
-            # existing schema-path fallback separate from source-preserving
-            # consumer validation records.
             current = schema
             for part in self.absolute_schema_path:
                 if isinstance(current, dict):
@@ -116,7 +107,6 @@ def _path_value(value, parts):
 
 
 class _NativeSchemaValidator:
-    """Compatibility facade whose schema execution is provided by Rust."""
     def __init__(self, schema, resources=(), strict=False):
         if strict:
             self.schema = copy_json(schema)
@@ -132,8 +122,6 @@ class _NativeSchemaValidator:
             self._compiled = compile_python_schema(self.schema, resources=self.resources)
 
     def iter_errors(self, instance):
-        # Keep evaluation lazy: jsonschema's iterator yields earlier errors
-        # before surfacing a later terminal arithmetic failure.
         def generate():
             if self.strict:
                 admitted_instance = copy_json(instance)
@@ -200,7 +188,6 @@ def core_validator(version: str | None = None):
 
 
 def core_structure_diagnostics(document: object):
-    """Return Rust-normalized core structure diagnostics for a document."""
     from ._rust import _current_engine, _raise_native
     from .registry import Diagnostic
 
@@ -220,7 +207,6 @@ def core_structure_diagnostics(document: object):
 
 
 def schema_validator(schema: dict | bool):
-    """Build an isolated consumer validator using its declared schema dialect."""
     return _NativeSchemaValidator(schema, strict=False)
 
 
@@ -238,14 +224,12 @@ def _portable_schema(relative: str) -> dict:
 
 
 def domain_pack_schema(version: str = "1.0.0") -> dict:
-    """Return canonical portable domain-pack structure, never executable code."""
     if version != "1.0.0":
         raise ValueError("Unsupported UMF domain-pack version")
     return _portable_schema("spec/extensions/domain-pack/schema.json")
 
 
 def dataset_source_schema(version: str = "1.0.0") -> dict:
-    """Return declarative source/provenance structure, without fetching data."""
     if version != "1.0.0":
         raise ValueError("Unsupported UMF dataset-source version")
     return _portable_schema("spec/extensions/dataset-source/schema.json")

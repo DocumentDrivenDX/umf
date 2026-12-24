@@ -12,7 +12,6 @@ function validReplayBinding(input:unknown):input is ReplayBinding {
  const config=profile as Record<string,unknown>,roles=binding.roles;
  return !Object.keys(config).some(key=>!['id','version'].includes(key))&&config.id==='umf.actions.roles'&&config.version==='1'&&Array.isArray(roles)&&roles.length>0&&roles.length<=64&&roles.every(role=>typeof role==='string'&&role.length>0&&role.length<=256)&&new Set(roles).size===roles.length;
 }
-/** Trusted policy mutations and protected access share the qualified store control lock. */
 export class ReferenceActionPolicy {
  constructor(readonly store:ReferenceActionStore,readonly issuer:ReferenceActionIssuer){}
  async membership(storeName:string,principal:string,role:string,allowed:boolean):Promise<void>{
@@ -25,7 +24,6 @@ export class ReferenceActionPolicy {
    if(allowed!==Boolean(rows.length))await tx`update action_store set policy_version=policy_version+1 where id=${control.id}`;
   });
  }
- /** Trusted deployment configuration; grants token-presence discovery, never protected results. */
  async replayDiscovery(storeName:string,module:string,action:string,rolesInput:string[]):Promise<void>{
   const roles=copyJson(rolesInput) as unknown as string[];
   const binding={kind:'roles',profile:{id:'umf.actions.roles',version:'1'},roles};

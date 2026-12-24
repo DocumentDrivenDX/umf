@@ -1,5 +1,3 @@
-/** Inert intent-record types retained by neutral IndexedDB custody utilities.
- * No callable provider, compiler, loader or old-format admission surface. */
 declare module '*truss-browser/store.js' {
  interface Artifact {mediaType:string;utf8:string;sha256:string}
  export interface SealReference {profile:'truss-browser-seal-reference/0.1';storeId:string;incarnation:string;requestKey:string;attempt:string;manifestSha256:string;planSha256:string;modelSha256:string}

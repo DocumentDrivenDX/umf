@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Actual generated DSL -> Weft catalog -> PostgreSQL term-filter witnesses.
-
-Run explicitly with a freshly generated search fixture and an owned receipt
-directory. This script creates and stops its own disposable PostgreSQL cluster.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -141,7 +135,6 @@ try:
                 assert [row.id for row in result] == expected, (name, terms, result, expected)
                 assert connection.info.transaction_status == 0
                 checks.append({"kind": "sync", "mode": name, "terms": terms, "ids": expected})
-            # A different real native index must refuse before returning rows.
             admin.execute("DROP INDEX search_app.doc_text")
             admin.execute(f"CREATE INDEX doc_text ON search_app.docs USING gin(pg_catalog.to_tsvector('pg_catalog.{wrong_language}'::regconfig, COALESCE(body,''::text)))")
             try:

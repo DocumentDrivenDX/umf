@@ -13,7 +13,6 @@ import {ReferenceRevisionRepository} from './revisions';
 import {admitReferenceRequest,type RevisionReference} from './protocol';
 import {encodeReferenceIdentity} from './codec';
 import {prepareReferenceAction,type PreparedReferenceAction} from './preparation';
-/** Read-only fresh preparation; returned snapshots confer no execution permission after lock release. Existing tokens must route through retained replay, never fresh work. */
 export class ReferenceActionAdmission {
  readonly revisions:ReferenceRevisionRepository;
  constructor(readonly policy:ReferenceActionPolicy,readonly handlers=new ReferenceHandlerRegistry()){this.revisions=new ReferenceRevisionRepository(policy.store);}
@@ -21,7 +20,6 @@ export class ReferenceActionAdmission {
   const request=admitReferenceRequest(requestInput,'invoke'),session=this.policy.issuer.authenticate(credential);
   return this.policy.store.transaction(storeName,(tx,control)=>this.prepareInTransaction(tx,control,session,request));
  }
- /** Trusted executor composition only: its caller must keep this transaction through execution/commit. */
  async prepareInTransaction(tx:SQL,control:ReferenceStoreControl,sessionInput:TrustedActionSession,requestInput:unknown,observe?:(attribution:{revision:RevisionReference;deployment:unknown})=>void):Promise<PreparedReferenceAction>{
   const request=admitReferenceRequest(requestInput,'invoke'),session=copyJson(sessionInput) as unknown as TrustedActionSession;
    if(session.tenant!==control.tenant)throw new UmfError('AUTHORIZATION','Trusted tenant scope required');

@@ -1,9 +1,3 @@
-"""Pure full-path admission for genuine Weft67 profile-8 artifacts.
-
-These fixtures preserve the exact Build28/Weft67 algebra, native-source3
-projection, manifest, local receipt/trust reference, and target. They do not
-represent production trust and do not execute SQL.
-"""
 from __future__ import annotations
 
 import hashlib

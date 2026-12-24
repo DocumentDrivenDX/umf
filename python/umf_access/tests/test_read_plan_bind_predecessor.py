@@ -1,5 +1,3 @@
-"""Freeze ReadPlan.bind ordering around the direct TargetPin.matches call."""
-
 from __future__ import annotations
 
 import json

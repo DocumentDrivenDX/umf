@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Build and qualify the frozen stack mirror in a clean file-index-only venv."""
 from __future__ import annotations
 
 import argparse
@@ -44,9 +43,7 @@ if len(expected_versions) != 18 or manifest['wheelCount'] < 18:
     raise SystemExit(f'Expected all 18 locked packages and at least one wheel each; got {len(expected_versions)}/{manifest["wheelCount"]}')
 
 with tempfile.TemporaryDirectory(prefix='umf-offline-mirror-') as directory:
-    # macOS commonly exposes TMPDIR through a symlinked /var/folders alias;
-    # package writers reject symlink ancestors to prevent path substitution.
-    # Resolve our private disposable workspace instead of weakening that guard.
+    # Resolve symlinked macOS TMPDIR aliases; installers guard against symlinked ancestor paths (https://github.com/pypa/pip/pull/3701).
     work = Path(directory).resolve()
     environment = work / 'venv'
     venv.EnvBuilder(with_pip=True).create(environment)
@@ -65,8 +62,6 @@ with tempfile.TemporaryDirectory(prefix='umf-offline-mirror-') as directory:
     if check.returncode:
         raise SystemExit('Installed dependency closure is inconsistent:\n' + check.stdout + check.stderr)
 
-    # A complete install is not enough: prove that the mirror itself refuses
-    # missing and altered bytes with the same network-denial boundary active.
     missing_mirror = work / 'missing-mirror'
     shutil.copytree(args.mirror, missing_mirror)
     missing_file = next((missing_mirror / 'files').glob('*.whl'))

@@ -115,7 +115,6 @@ args = parser.parse_args()
 
 def acquire_artifact_target(target_id: str, output_dir: Path, source_commit: str,
                             source_cohort_root: Path) -> dict[str, Any]:
-    """Collect Mac target wheel inputs on Linux without installing or importing them."""
     if target_id not in {'macos-arm64-py311', 'macos-arm64-py314'}:
         raise SystemExit(f'No immutable Mac artifact tuple is pinned for target {target_id}')
     targets = {item['id']: item for item in json.loads(TEMPLATE_PATH.read_text(encoding='utf-8'))['artifactTargets']}
@@ -333,8 +332,6 @@ core_selector_fields = (
     args.core_repository_url, args.core_sdist_url, args.core_sdist_sha256,
 )
 if all(value is None for value in core_selector_fields):
-    # Automatic selection is admitted only after the exact runner cell and
-    # Python version above have been matched to the declared template.
     args.core_wheel_url = core_artifact['url']
     args.core_wheel_filename = core_artifact['filename']
     args.core_wheel_sha256 = core_artifact['sha256']
@@ -419,8 +416,6 @@ def pypi_artifact_hash(project_url: str, filename: str) -> tuple[str, str, int]:
         raise SystemExit(f'PyPI release metadata omits the selected wheel hash/size: {project} {version} {filename}')
     return api_url, digest, size
 
-# Resolve the immutable tag to its peeled commit. The supplied source commit is
-# not accepted as provenance unless the selected release tag resolves to it.
 tag_ref = f'refs/tags/{args.core_release_tag}'
 resolved = subprocess.run(['git', 'ls-remote', '--exit-code', args.core_repository_url, tag_ref, tag_ref + '^{}'],
                           check=False, text=True, capture_output=True)
@@ -479,8 +474,6 @@ with tempfile.TemporaryDirectory(prefix='umf-offline-cohort-') as temporary:
     for candidate in sorted(candidate_wheels.glob('*.whl')):
         shutil.copyfile(candidate, wheelhouse / candidate.name)
 
-    # Keep all temporary inputs alive until pip has consumed the requirements
-    # file. Acquire the dependencies before looking up their PyPI file hashes.
     template = copy.deepcopy(source_template)
     template['intendedCells'] = [cell]
     template['coreSemanticVersion'] = source_template['coreSemanticVersion']
@@ -561,9 +554,6 @@ with tempfile.TemporaryDirectory(prefix='umf-offline-cohort-') as temporary:
                        'publisherArtifactSizeBytes': publisher_size, 'sizeBytes': publisher_size,
                        'publisherHashSource': 'PyPI JSON release metadata'})
 
-    # Select the final mirror package set from active Requires-Dist in the
-    # exact selected wheel METADATA. Qualification drivers remain explicit
-    # roots; their presence is not attributed to production dependencies.
     metadata_by_distribution = {
         MIRROR.normalized_name(MIRROR.wheel_metadata(path)['distribution']): MIRROR.wheel_metadata(path)
         for path in wheelhouse.glob('*.whl')

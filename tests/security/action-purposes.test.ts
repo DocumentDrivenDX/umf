@@ -43,8 +43,6 @@ test('legacy absence remains legacy and migration invents no action purposes',()
 test('no action spelling or policy-grant list supplies missing classification',()=>{
  const f=fixture();f.ontology.actions=['read','reverse'];delete f.ontology.actionPurposes;refuse(f);
  f.ontology.actionPurposes=[{action:'read',purposes:['reverse']},{action:'reverse',purposes:['read']}];expect(run(f).status).toBe('resolved-purposes');
- // This is authored intent only. Actual operation owners must reject any
- // conflicting read/original/write binding, even when the labels look familiar.
  expect(run(f).authority).toBe(false);
 });
 test('resource exhaustion and hostile accessors refuse without partial purposes',()=>{

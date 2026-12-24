@@ -52,7 +52,6 @@ def _objects() -> list[dict[str, object]]:
                                _address(1247, relation['objectId'] + 10)))
     objects.append(_object(1259, tables[0]['objectId'], 1, 'column', SCHEMA,
                            'row_tables', 'table_token', tables[0]))
-    # The wire format is sorted by native object address.
     return sorted(objects, key=lambda item: (
         item['classId'], item['objectId'], item['subId']))
 

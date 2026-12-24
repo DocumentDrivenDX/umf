@@ -115,7 +115,6 @@ def rows(artifact, values):
 
 def read(connection, artifact, request):
     assert artifact['status'] == 'compiled' and artifact['target'] == 'postgresql18'
-    # RawCursor preserves Weft's original $n SQL; no regex rewriting of SQL literals.
     with psycopg.RawCursor(connection) as cursor:
         cursor.execute(artifact['sql'], [request['parameters'][name] for name in artifact['parameterOrder']])
         return rows(artifact, cursor.fetchall())
@@ -150,7 +149,6 @@ with psycopg.connect(**connection_args) as connection:
             leased.execute('UPDATE customers SET "customerName"=%s WHERE "customerId"=%s',(bob_role,'a1'))
     except psycopg.errors.ReadOnlySqlTransaction: pass
     else: raise AssertionError('read lease accepted a write')
-    # The escaping read-only failure must roll back before reusing the connection.
     check('sync_idle_after_failed_read',int(connection.info.transaction_status)==0)
     with session.open(alice,read_only=False):
         cursor=connection.execute('UPDATE customers SET "customerName"=%s WHERE "customerId"=%s',(alice_role,'b1'))
@@ -237,7 +235,6 @@ async def async_tests():
             check('async_caller_does_not_commit',observed_uuid()==committed)
             check('async_caller_owns_outer',int(connection.info.transaction_status)==2)
             check('async_caller_restores_settings',await (await connection.execute("SELECT current_user,current_setting('search_path'),current_setting('statement_timeout')")).fetchone()==before)
-            # Cancellation at a savepoint must preserve the healthy outer transaction.
             started=asyncio.Event()
             async def nested_cancel():
                 async with caller.open(bob,read_only=False):
@@ -265,8 +262,6 @@ async def async_tests():
                 await connection.execute('SELECT pg_catalog.pg_sleep(30)')
         task=asyncio.create_task(sleeping())
         await started.wait()
-        # Observe a running native query before cancellation; scheduling a task
-        # alone does not establish that PostgreSQL received the statement.
         observer = await psycopg.AsyncConnection.connect(args.dsn,autocommit=True)
         async with observer:
             active=False
@@ -355,8 +350,6 @@ if args.psycopg2:
             return cursor.fetchall() if cursor.description else cursor.rowcount
 
     def read2(connection, artifact, request):
-        # Bounded parameter-free generated read only. Parameterized transport is
-        # a separate Weft compiler gate; never rewrite $n SQL in this host.
         if args.dbapi:
             return rows(artifact, query2(connection, artifact['dbapiSql'], tuple(request['parameters'][name] for name in artifact['dbapiParameterOrder'])))
         assert artifact['parameterOrder'] == []
@@ -392,7 +385,6 @@ if args.psycopg2:
             except psycopg2.errors.ReadOnlySqlTransaction:pass
             else:raise AssertionError('Psycopg2 read lease wrote')
             check(f'psycopg2_{autocommit}_read_only_rollback',connection.get_transaction_status()==0)
-            # Driver context opens the caller transaction even with autocommit.
             with connection:
                 query2(connection,'SET TRANSACTION READ ONLY')
                 before=query2(connection,"SELECT current_user,current_setting('search_path')")
@@ -405,8 +397,6 @@ if args.psycopg2:
                 except psycopg2.errors.DivisionByZero:pass
                 else:raise AssertionError('expected native error')
                 check(f'psycopg2_{autocommit}_caller_error_preserved',connection.get_transaction_status()==2 and query2(connection,'SELECT 1')==[(1,)])
-            # A write through a savepoint must remain invisible outside the
-            # caller transaction and disappear when that caller rolls back.
             try:
                 with connection:
                     query2(connection,'SELECT 1')
@@ -508,8 +498,6 @@ if args.sqlalchemy:
                         raise ValueError('outer rollback')
                 except ValueError:pass
                 check(f'sqlalchemy_{driver}_caller_outer_rollback',observed_uuid()==committed and not c.in_transaction())
-            # Verify explicit rejection rather than running SET LOCAL outside a
-            # real transaction under SQLAlchemy's DBAPI-autocommit bookkeeping.
             with engine.connect().execution_options(isolation_level='AUTOCOMMIT') as c:
                 try:
                     with SQLAlchemySession(lambda _:nullcontext(c),policy).open(alice):pass

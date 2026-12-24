@@ -69,7 +69,6 @@ def check(case,record):
    elif kind=='expire':
     r=requests[step['request']];state['ledger'][(r['tenant'],r['actor'],r['action'],r['token'])]['expired']=True
    elif kind=='read':
-    # Separate observation oracle: inspect recorded projection status/content from explicit fixture expectation.
     pass
    elif kind in ('catchup','deliver'):pass
    else:raise AssertionError(kind)

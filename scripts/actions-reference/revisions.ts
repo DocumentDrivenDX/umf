@@ -7,7 +7,6 @@ import {encodeReferenceIdentity,encodeReferenceJson,decodeReferenceJson} from '.
 import {ReferenceActionStore,type ReferenceStoreControl} from './store';
 import type {SQL} from 'bun';
 export interface RetainedActionRevision {id:string;target:RevisionReference;source:Document;lifecycle:'active'|'retired'|'unavailable';deployment:unknown}
-/** Retention is independent of current executability: unknown obligations remain retained. */
 export class ReferenceRevisionRepository {
  constructor(readonly store:ReferenceActionStore){}
  async retain(storeName:string,target:RevisionReference,sourceInput:Document,deployment:unknown=null):Promise<string>{

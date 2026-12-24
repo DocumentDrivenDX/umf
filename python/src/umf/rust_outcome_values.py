@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in bridge for the bounded R6 outcome-values cryptographic shard."""
 from __future__ import annotations
 
 from . import _rust

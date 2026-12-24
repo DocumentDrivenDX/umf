@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Public narrow bridge to Rust's reviewed SQL placeholder scanner."""
 
 from ._rust import _rust_core
 

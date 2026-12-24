@@ -23,8 +23,6 @@ CACHE: Path
 CARGO: str
 RELEASE_LOCK_SHA256 = "3db26195900ae4c32550174037c569b5b58b51092b654718327a758a8f33f1ad"
 
-# Every listed source is part of umf-core's default-feature dependency graph
-# and must be renamed if it depends on one of the behavior-patched sources.
 RENAMES = {
     ("saphyr-parser", "0.1.0"): "umf-saphyr-parser",
     ("oxrdf", "0.3.5"): "umf-oxrdf",
@@ -57,7 +55,6 @@ def metadata() -> dict:
 
 
 def package_from_verified_cache(meta_pkg: dict, dest: Path) -> None:
-    """Extract the cached registry archive only after Cargo.lock SHA proof."""
     lock = tomllib.loads((SOURCE / "Cargo.lock").read_text())
     matches = [p for p in lock["package"] if p["name"] == meta_pkg["name"]
                and p["version"] == meta_pkg["version"] and p.get("source", "").startswith("registry+")]
@@ -105,7 +102,6 @@ def set_package_name(text: str, name: str) -> str:
 
 
 def resolved_renamed_edges(package: dict, metadata: dict, packages_by_id: dict[str, dict]) -> dict[str, str]:
-    """Map manifest dependency keys from exact Cargo resolve package IDs."""
     node = next((n for n in metadata["resolve"]["nodes"] if n["id"] == package["id"]), None)
     if node is None: raise ValueError(f"Cargo resolve graph lacks {package['name']} {package['version']}")
     aliases = {}
@@ -119,11 +115,6 @@ def resolved_renamed_edges(package: dict, metadata: dict, packages_by_id: dict[s
 
 
 def normalized_manifest(text: str, package: dict, packages_by_name: dict[str, list[dict]], dep_map: dict[str, str]) -> str:
-    """Rename package identities and rewrite matching dependency declarations.
-
-    Dependency keys remain the original crate names, so source imports and
-    feature forwarding keep their established Rust names.
-    """
     new_own = RENAMES.get((package["name"], package["version"]))
     if new_own:
         text = set_package_name(text, new_own)
@@ -145,8 +136,6 @@ def normalized_manifest(text: str, package: dict, packages_by_name: dict[str, li
                 while i < len(lines) and not re.match(r"\s*\[[^]]+\]\s*$", lines[i]): i += 1
                 continue
             out.append(line); i += 1
-            # Dependency tables use names that may need package identity
-            # redirected while retaining the table key (and Rust import).
             key = section.rsplit(".", 1)[-1]
             target = dep_map.get(key)
             if target:
@@ -169,7 +158,6 @@ def normalized_manifest(text: str, package: dict, packages_by_name: dict[str, li
                 continue
             continue
 
-        # Inline dependency declarations are common in Cargo manifests.
         im = re.match(r'^(\s*)([A-Za-z0-9_-]+)\s*=\s*\{(.*)\}(\s*(?:#.*)?)$', line)
         key = im.group(2) if im else ""
         target = dep_map.get(key) if im else None
@@ -230,8 +218,6 @@ def main() -> None:
             raise SystemExit(f"release metadata missing required closure crate {pair}")
         pkg = pkgs[pair]
         copy_package(pkg, PACKAGES / name, by_name, resolved_renamed_edges(pkg, meta, pkgs_by_id))
-    # The core itself is staged with resource paths relocated by the companion
-    # helper; rewrite its manifest after verifying it exists.
     core_dir = PACKAGES / "umf-core"
     if not core_dir.is_dir():
         raise SystemExit(f"missing staged core directory: {core_dir}; run stage_core_resources.py first")

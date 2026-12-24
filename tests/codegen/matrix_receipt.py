@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Verify an installed mini-racer platform wheel and record codegen matrix results."""
 from __future__ import annotations
 
 import argparse

@@ -8,7 +8,6 @@ import {validateDocument} from '../../src/validation/document';
 import type {Document} from '../../src/model/types';
 import type {CoreLiteral} from '../../src/model/schema-literals';
 
-// @covers US-081-AC2 -- core oracle only; generated Python agreement is separate.
 describe('core 0.8 golden oracle: field and record APIs', () => {
   for (const vector of corpus.vectors) test(vector.id, () => {
     const source = {

@@ -1,5 +1,3 @@
-"""The public Key validator shares the binder's actual Rust-issued codec path."""
-
 from __future__ import annotations
 
 import json

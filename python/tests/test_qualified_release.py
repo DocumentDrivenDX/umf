@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Regression coverage for the release qualification checker's run requirements."""
 import importlib.util
 import json
 import sys
@@ -53,16 +52,13 @@ def test_verify_run_requires_a_successful_tag_push(monkeypatch):
         responses = {ROOT: run, ROOT + "/jobs?per_page=100": {"jobs": jobs}, ROOT + "/artifacts": ARTIFACT_RESPONSE}
         monkeypatch.setattr(module, "gh_api", lambda resource: json.dumps(responses[resource]).encode())
 
-    # A tag-push run that concluded successfully with its tests passing qualifies.
     install(_run(), _jobs("success"))
     module.verify_run(RUN_ID, TAG)
 
-    # A run whose test job failed does not qualify, even when the artifacts exist.
     install(_run(conclusion="failure"), _jobs("failure"))
     with pytest.raises(ValueError):
         module.verify_run(RUN_ID, TAG)
 
-    # A dispatched run that skipped testing does not qualify.
     install(_run(event="workflow_dispatch", head_branch="main"), _jobs("skipped"))
     with pytest.raises(ValueError):
         module.verify_run(RUN_ID, TAG)

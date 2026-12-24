@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // @test-exclusive
-// About 380 s on an AWS-hosted runner and 1.6x that on an Azure-hosted one, near the default 10-minute file deadline.
 // @file-timeout-ms 1500000
 import {test,expect} from 'bun:test';
 import {verifyRelationshipAuthoredCorpus,verifyRelationshipBindingRoundTrips} from '../../scripts/core-ideals/relationship-conformance';

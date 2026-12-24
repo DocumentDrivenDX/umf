@@ -1,25 +1,3 @@
-"""Recompute the derivable expectations of the shared workflow vectors without the Rust engine.
-
-The vectors in `crates/umf-core/tests/fixtures/workflow/decisions.json` are run by every host
-against the Rust core. This test checks, with only hashlib and plain Python, the parts of the
-expected results that are a function of the fixtures, so a wrong expectation cannot be blessed
-by copying the engine's output.
-
-What is derived from what:
-
-* record layouts: the member order of each digest is the one the guide
-  (`docs/helix/05-deploy/reference/guides/workflows.md`, "Durable records") and the `.d.ts`
-  files document, written out below, not read from the Rust code;
-* a pin's `sourceDigest`: SHA-256 of the case's own source file bytes (or, for a repin target,
-  of the target source text in the same request; admission also echoes the history pins it was given);
-* an intent's `identity`: the effect's declared `idempotency.parts` (each part a
-  `[name, value]` pair from the pin, step and effect) as compact JSON, and `bodyDigest`: SHA-256
-  of the body as compact JSON with sorted keys and `[type, value]` members;
-* a compile result's `steps`: a walk of the source definition.
-
-Finding paths and the wait-log decisions are not derived here: they are hand-derived in the
-vectors and explained in the pull request that introduced them.
-"""
 
 from __future__ import annotations
 
@@ -132,8 +110,6 @@ def test_expected_pins_name_the_cases_own_source_by_its_digest() -> None:
 
 
 def test_admission_pins_are_the_cases_own_source_or_the_history_it_was_given() -> None:
-    """A new enrollment (`enrollment`, `next`) pins the case's own source; `previous` and the retained
-    versions echo the request's history, whose digests the request itself carries."""
     checked = 0
     for case in VECTORS["cases"]:
         value = (case.get("expect") or {}).get("value")
@@ -172,8 +148,6 @@ def test_expected_intents_carry_the_identity_and_body_digest_of_their_inputs() -
         }
         parts = [[part["source"], values[part["source"]]] for part in effect["idempotency"]["parts"]]
         assert value["identity"] == json.dumps(parts, separators=(",", ":"), ensure_ascii=False), case["name"]
-        # The body is the request's own record inputs for the effect's declared body fields, in the
-        # order the digest sorts them; compare that, not the engine's echo of it.
         fields = [item["id"] for item in effect["inputs"]]
         body = {name: [request["record"][name]["type"], request["record"][name]["value"]] for name in fields}
         assert body == {name: [item["type"], item["value"]] for name, item in value["body"].items()}, case["name"]

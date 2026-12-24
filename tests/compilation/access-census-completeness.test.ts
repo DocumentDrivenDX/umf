@@ -48,8 +48,6 @@ function requireReciprocal(result:Pick<AccessResult,'dispositions'|'obligations'
  }
 }
 
-// @covers US-080-AC3
-// Independently authored current core + PostgreSQL18 declaration; NOT native execution.
 test('authored selected/reached census scope is frozen independently of generator output',async()=>{
  expect(sha(await Bun.file(fixturePath).text())).toBe('fd6ddcbf2b30541458330ca697bd8c9c068e63bb881877bc0f9b474a972daf71');
  expect(authored.counts).toEqual({headers:6,metadata:5,selected:135,dependency:37});
@@ -63,8 +61,6 @@ test('authored selected/reached census scope is frozen independently of generato
  }
 });
 
-// @covers US-080-AC3
-// Checks all183 authored pointers, including no-code metadata and complete action declarations.
 test('every authored selected and dependency leaf has an exact census disposition',()=>{
  for(const mode of ['strict','report'] as const){
  const {req,result}=candidate(mode);expect(result.outcome).toBe('candidate');expect(result.diagnostics).toEqual([]);
@@ -91,8 +87,6 @@ test('every authored selected and dependency leaf has an exact census dispositio
  }
 });
 
-// @covers US-080-AC3
-// Every external duty remains an owned, linked obligation; generation cannot discharge it.
 test('all obligations have closed owner fields and valid reciprocal links without discharge claims',()=>{
  const {result}=candidate();expect(result.outcome).toBe('candidate');expect(result.obligations.length).toBeGreaterThan(0);
  requireReciprocal(result);
@@ -100,8 +94,6 @@ test('all obligations have closed owner fields and valid reciprocal links withou
  for(const obligation of result.obligations)expect(Object.hasOwn(obligation,'status')).toBe(false);
 });
 
-// @covers US-080-AC3
-// Prove this oracle rejects corruption instead of accepting one matching obligation.
 test('reciprocal obligation oracle detects every missing owner or broken relation',()=>{
  const {result}=candidate();
  for(const mutate of [

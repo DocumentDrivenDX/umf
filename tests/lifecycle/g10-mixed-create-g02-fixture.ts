@@ -72,7 +72,6 @@ export const unselectedReviewTeamSeedSet={id:'unselected-review-team-seed',confl
 export function legalG10MixedSources(){
  const previous=legalSource(),next=structuredClone(previous),additions=reviewGroupSource();
  insertBeforeRetainedMatters(next,additions);
- // Keep the original four-table synthetic bootstrap prefix, then append candidate seeds.
  payload(next).seedSets.push(structuredClone(selectedReviewGroupSeedSet),structuredClone(mixedCreatedTableSeedSet),structuredClone(unselectedReviewTeamSeedSet));
  payload(next).commands.push(structuredClone(mixedCreatedTableSeedCommand));
  appendReviewDate(next);

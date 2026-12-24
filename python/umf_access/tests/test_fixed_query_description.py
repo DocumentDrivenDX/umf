@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Native types are described once, without inventing expression nullability."""
 import unittest
 from types import SimpleNamespace
 

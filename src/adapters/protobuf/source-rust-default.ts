@@ -29,7 +29,6 @@ function nativeFailure(error: unknown, isNative: NativeErrorGuard): never {
   throw new UmfError(native.code, String(native.message ?? ''), typeof native.path === 'string' ? native.path : '');
 }
 
-/** Preserve Promise API and callback exception identity while routing source work through Rust. */
 export function createProtobufSourceRustDefault(
   importEngine: ProtobufSourceImportNativeEngine,
   exportEngine: ProtobufSourceExportNativeEngine,

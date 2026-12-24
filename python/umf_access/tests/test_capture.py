@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Capture's in-memory boundary: no catalog writer or Weft substitute."""
-
 import unittest
 
 from umf_access.capture import CaptureError, capture
@@ -193,7 +191,6 @@ class PresenceBounds(unittest.TestCase):
             @query
             def declaration(a: Param[str | MISSING]):
                 return (
-                    # This refusal callback is invoked synchronously inside this iteration.
                     objects.filter(combine(if_present(a, lambda p: memo == p)))  # noqa: B023
                     .limit(10)
                     .all()

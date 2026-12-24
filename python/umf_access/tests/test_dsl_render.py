@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Proposed logical Weft renderer goldens; no compiler/native execution claims.
-
-Base syntax: Weft SQL 0.2 EBNF at 94b2de5e. Extended predicates/order:
-UMF WR-A1..A8 grammar delta. Extended-form acceptance remains UNTESTED.
-"""
-
 import unittest
 from collections.abc import Mapping
 from decimal import Decimal
@@ -129,7 +123,6 @@ class LogicalWeftRendering(unittest.TestCase):
             @query
             def declaration(minimum: Param[Decimal]):
                 return (
-                    # This refusal callback is invoked synchronously inside this iteration.
                     objects.filter(build(amount, minimum))  # noqa: B023
                     .select(order_id)
                     .limit(10)
@@ -154,9 +147,7 @@ class LogicalWeftRendering(unittest.TestCase):
 
             @query
             def declaration():
-                # Test chooses a known method, never a column from a string.
                 return (
-                    # This refusal callback is invoked synchronously inside this iteration.
                     objects.filter(getattr(memo, method)())  # noqa: B023
                     .select(order_id)
                     .limit(10)
@@ -231,7 +222,6 @@ class AuthoredLogicalNames(unittest.TestCase):
             field_module="field-module-id",
             logical_name='select"value',
         )
-        # Local Python symbol is an explicit override; it is never SQL identity.
         python_name_override = Column[Order, str](identity)
         root = Query[Order, Order, str](
             RecordRef(
@@ -376,7 +366,6 @@ class LogicalFormCoverage(unittest.TestCase):
 
             @query
             def declaration():
-                # This refusal callback is invoked synchronously inside this iteration.
                 return getattr(objects, terminal)()  # noqa: B023
 
             variant = capture(declaration).variants[0]
@@ -538,9 +527,6 @@ class KeyAndRelationshipRendering(unittest.TestCase):
             )
 
         from umf_access.dsl import CaptureError
-        # This historical handwritten relationship has no source/Key target.
-        # The qualified native profile must require regeneration, not infer a
-        # same-shaped composite Key from the value presented by its caller.
         with self.assertRaisesRegex(CaptureError, "WR-A6 regenerate"):
             capture(declaration)
 

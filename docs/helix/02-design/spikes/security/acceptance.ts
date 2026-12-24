@@ -1,4 +1,3 @@
-/** Fresh execution evidence gate. Trusted reviewed runners remain a prerequisite. */
 import {createHash, randomUUID} from "node:crypto";
 import {resolve, relative, isAbsolute} from "node:path";
 import {runSecurityCommand} from "../../../../../tools/security/run-command";
@@ -13,7 +12,6 @@ for (const file of gatePaths) initialGateSourceDigests[file] = createHash("sha25
 const errors: string[] = [];
 const ids = new Set<string>();
 const allocated = new Set<string>();
-// Security semantics migrated from the colliding US-055 identity to US-079.
 const requiredCriteria = new Set([[79, 16], [56, 10], [57, 8]].flatMap(([story, count]) =>
   Array.from({length: count!}, (_, i) => `US-${String(story).padStart(3, "0")}-AC${i + 1}`)));
 const execution: unknown[] = [];
@@ -37,7 +35,6 @@ for (const c of plan.cases) {
     else allocated.add(ac);
   }
   if (!c.required) {errors.push(`${c.id}: all initial security cases are required`);continue;}
-  // Stored receipts cannot self-certify; execute a reviewed runner freshly.
   if (!Array.isArray(c.command) || c.command.length < 2 || !["bun", "python3"].includes(c.command[0]) ||
       !c.testSource || !c.oracleSource || !c.implementationSources?.length ||
       ![c.testSource, c.oracleSource, ...c.implementationSources].every((p: string) => permitted(p,c.backend))) {
@@ -83,10 +80,9 @@ for (const c of plan.cases) {
   outcome.accepted=errors.length===caseErrorsBefore;
 }
 for (const criterion of requiredCriteria) if (!allocated.has(criterion)) errors.push(`unallocated ${criterion}`);
-// End-point custody check only: no held-file or ABA/runtime provenance theorem.
 const finalGateSourceDigests: Record<string,string|null> = {};
 let finalPlanDigest: string|null = null;
-try {finalPlanDigest = await hash(planPath);} catch { /* Missing governing input refuses. */ }
+try {finalPlanDigest = await hash(planPath);} catch { }
 for (const file of gatePaths) {
   try {finalGateSourceDigests[file] = await hash(file);} catch {finalGateSourceDigests[file] = null;}
 }

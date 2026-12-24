@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Bounded source controls for the shared original owner setup lease."""
 from __future__ import annotations
 
 import base64
@@ -74,8 +73,6 @@ class OriginalControlLeaseTests(unittest.TestCase):
             with context_factory():
                 child = os.fork()
                 if child == 0:
-                    # Returning normally runs the inherited context manager's
-                    # cleanup in the child while the parent's lease is active.
                     child_exit = True
                 else:
                     _pid, status = os.waitpid(child, 0)
