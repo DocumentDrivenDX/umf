@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Freeze CPython's official re_tests.py corpus as compact expected outcomes.
-
-Run with CPython 3.11, 3.12, and 3.13 in order. The source test-data file is
-vendored at tests/fixtures/cpython-re/re_tests.py from CPython 3.11.
-"""
 from __future__ import annotations
 
 import pathlib

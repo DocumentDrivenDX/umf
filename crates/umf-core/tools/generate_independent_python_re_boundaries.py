@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Freeze independent Python re compile/search boundaries; never run candidate Rust.
-
-Inputs are three exact CPython interpreter paths (3.11, 3.12, 3.13).
-Full test_re literal calls are AST-extracted, not executed as a unittest suite.
-Pass --python314 with an exact interpreter to append only its new oracle rows;
-the frozen 3.11–3.13 oracle records and TSV rows remain byte-identical.
-"""
 from __future__ import annotations
 import ast
 import hashlib
@@ -37,7 +30,6 @@ def add(family, pattern, text=None, source_line=None):
         item['sourceLine'] = source_line
     CASES.append(item)
 
-# Explicit reviewer counterexamples and adjacent admission boundaries.
 patterns = ['(?<n>a)', '(?-i:a)', '(?i)(?m)a', '(?i)(?i)a', '(?x)(?i)a',
             '(?<=(a)\\1)b', '(?<=(?P<n>a)(?P=n))b', '(?(1)a|b)',
             '(?(2)a|b)(a)', '(?(1)a|b)(a)', '(a(?(1)b|c))', '(?(0)a|b)',
@@ -54,7 +46,6 @@ for pattern in patterns:
     for text in ['', 'a', 'A', 'ab', 'ac', 'aa', 'aab', 'abc', '\n', '\ud800', '\U00010000', '\ud800\udc00']:
         add('explicit-search', pattern, text)
 
-# Systematic range endpoints expose non-monotone case mappings.
 ends = ['@', 'A', 'B', 'Z', '[', '_', '`', 'a', 'b', 'z', 'µ', 'Σ', 'ς', 'σ']
 texts = ['@', 'A', 'B', 'C', 'Z', '[', '_', '`', 'a', 'b', 'c', 'z', 'µ', 'Μ', 'μ', 'Σ', 'ς', 'σ', 'İ', 'ı', 'ſ', 'K']
 for a, b in itertools.combinations_with_replacement(ends, 2):
@@ -83,9 +74,6 @@ for escape in ['\\0','\\07','\\08','\\1','\\11','\\111','\\400','\\a','\\b','\\B
         for text in ['a','\0','\x07','\ud800','\U00010000','—','A']:
             add('escape-search', form, text)
 
-# Pull literal compile/search patterns from the much broader official test_re.
-# Parameterized loops, flags arguments, substitutions and assertions remain
-# excluded and are recorded as such; this is not a claim to run full test_re.
 extracted = 0
 for node in ast.walk(ast.parse(SOURCE.read_text())):
     if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
