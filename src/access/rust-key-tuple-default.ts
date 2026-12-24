@@ -19,7 +19,6 @@ function rustCall<T>(operation:()=>T,isNativeUmfCoreError:NativeCoreErrorGuard):
  }
 }
 
-/** Keep the Rust Key tuple implementations behind the public TypeScript error surface. */
 export function bindCoreKeyTupleDefault(engine:CoreKeyTupleDefaultEngine,isNativeUmfCoreError:NativeCoreErrorGuard=()=>false) {
  return Object.freeze({
   readCoreKeyTupleBytes(receipt:CoreKeyTupleReceipt,current:unknown):Uint8Array {

@@ -21,7 +21,6 @@ function rustCall<T>(operation:()=>T):T {
  }
 }
 
-/** Rust operations used by the package's Core Facets facade. */
 export interface CoreFacetsRustEngine {
  inspectCoreFacets(source:Document,identity:unknown):unknown;
  declareCoreFacets(source:Document,identity:unknown,request:CoreFacetPatch):unknown;
@@ -31,7 +30,6 @@ export interface CoreFacetsRustEngine {
  historicalCoreFacetPatch(input:CoreFacetInterpreted):unknown;
 }
 
-/** Preserve TypeScript copy/admission order while delegating all model semantics to Rust. */
 export function bindCoreFacetsRust(engine:CoreFacetsRustEngine) {
  return Object.freeze({
   inspectCoreFacets(source:Document,identity:CoreFacetIdentity) {

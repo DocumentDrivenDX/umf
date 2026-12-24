@@ -3,7 +3,6 @@ import type {CsvBooleanLexicalReceipt,CsvBooleanLexicalRequest} from '../model/c
 import type {Document} from '../model/types';
 import {UmfError} from '../model/errors';
 
-/** Rust engine surface shared by the Node addon and browser WASM bindings. */
 export interface CsvBooleanLexicalRustEngine {
  validateCsvBooleanLexical(source:unknown,request:unknown):unknown;
  verifyCsvBooleanLexical(receipt:unknown,source:unknown,request:unknown):unknown;
@@ -20,8 +19,6 @@ function invoke<T>(operation:()=>T,isWireAdmissionError:WireAdmissionErrorGuard,
   if(!wire&&!native)throw error;
   const candidate=error as {name?:unknown;code?:unknown;message?:unknown;path?:unknown};
   const code=typeof candidate?.code==='string'?candidate.code:'';
-  // Wire admission records the member from its original descriptor snapshot;
-  // translate its operation-envelope path without reflecting over host input.
   if(wire&&candidate?.name==='AdmissionError'&&['ACCESSOR_PROPERTY','NON_ENUMERABLE_PROPERTY','UNSUPPORTED_KEY'].includes(code)){
    const path=typeof candidate.path==='string'?candidate.path:'';
    const prefix=path==='/source'||path.startsWith('/source/')?'/source':
@@ -39,14 +36,12 @@ function invoke<T>(operation:()=>T,isWireAdmissionError:WireAdmissionErrorGuard,
  }
 }
 
-/** Bind only the two frozen CSV Boolean lexical operations to their Rust routes. */
 export function bindCsvBooleanLexicalRust(engine:CsvBooleanLexicalRustEngine,isWireAdmissionError:WireAdmissionErrorGuard=()=>false,isNativeUmfCoreError:NativeCoreErrorGuard=()=>false){
  return Object.freeze({
   validateCsvBooleanLexical(source:Document,request:CsvBooleanLexicalRequest):CsvBooleanLexicalReceipt {
    return invoke(()=>engine.validateCsvBooleanLexical(source,request) as CsvBooleanLexicalReceipt,isWireAdmissionError,isNativeUmfCoreError);
   },
   verifyCsvBooleanLexical(receipt:CsvBooleanLexicalReceipt,source:Document,request:CsvBooleanLexicalRequest):CsvBooleanLexicalReceipt {
-   // The host wrapper performs receipt-only admission before reading either expected input.
    return invoke(()=>engine.verifyCsvBooleanLexical(receipt,source,request) as CsvBooleanLexicalReceipt,isWireAdmissionError,isNativeUmfCoreError);
   },
  });

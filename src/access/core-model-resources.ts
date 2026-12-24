@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Trusted, repository-owned resources for synchronous Rust core-model routes.
 import coreSchema from '../../spec/core/schema.json';
 import referenceSchema from '../../spec/core/semantic-type-reference.schema.json';
 import packageSchema from '../../spec/core/extension-package.schema.json';
@@ -14,7 +13,6 @@ function freezeTree<T>(value:T):T {
  return value;
 }
 
-/** Five trusted schema/policy resources admitted by the core-model engine. */
 export const CORE_MODEL_RESOURCES=freezeTree(structuredClone({
  coreSchema,referenceSchema,packageSchema,constraints,domainPolicy,
 }));

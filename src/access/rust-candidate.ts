@@ -21,5 +21,4 @@ export interface PythonClientRustOptions {
  controls?:PythonClientRustControls;
 }
 export type PythonClientRustGenerator=(request:PythonClientRequest)=>PythonClientResult;
-/** Opt-in V3 generator using the closed synchronous legacy host-read protocol. */
 export type PythonClientRustGeneratorV3=(request:PythonClientRequest)=>PythonClientResult;
