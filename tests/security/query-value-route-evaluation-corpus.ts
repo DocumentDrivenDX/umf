@@ -28,7 +28,6 @@ export function runQueryValueRouteEvaluationCorpus(){
   check('state-'+mask+':no-authority',[false,false],[actual.authority,actual.complete]);
   observations.push({mask,expected,actual});
  }
- // Original membership conditions must evaluate through both Record associations and graph witnesses.
  for(const [name,m]of [['flat',catalogRuntimeFixture()],['graph-record',graphRuntimeFixture()],['graph-opaque',graphRuntimeFixture(true)]] as const){
   m.owner.disclosure={readAction:'read'};
   const p=compileRuntimeFixture(m),allowed=evaluateCandidateCatalogReadRuleScan(p,m.owner,m.cut,{type:ref('Resource')});
@@ -38,7 +37,6 @@ export function runQueryValueRouteEvaluationCorpus(){
   const outcome=evaluateCandidateCatalogReadRuleScan(p,m.owner,denied,{type:ref('Resource')});
   check(name+':membership-denied',name==='graph-opaque'?'refused':'deny',name==='graph-opaque'?outcome.status:outcome.rows[0]?.decision);
  }
- // Known absence makes the actual membership equality unknown; NULL is not forged into absence.
  const unknown=catalogRuntimeFixture();unknown.owner.disclosure={readAction:'read'};
  unknown.closure.documents[0].document.modules[0].elements.find((e:any)=>e.id==='active').nullability='absent-allowed';
  const assignment=unknown.cut.facts.find((r:any)=>r.type.elementId==='Assignment');assignment.fields=assignment.fields.filter((v:any)=>v.field.elementId!=='active');assignment.absent=[ref('active')];
@@ -63,7 +61,6 @@ export function runQueryValueRouteEvaluationCorpus(){
  let hits=0;const accessor={get scan(){hits++;return 's0';}};const bad=evaluateCandidateQueryValueRoutes(program,f.owner,f.logicalCut,accessor);check('accessor-not-invoked',['refused',0],[bad.status,hits]);
  const result=evaluateCandidateQueryValueRoutes(program,f.owner,f.logicalCut,use);check('deep-frozen',[true,true,true,true],[Object.isFrozen(result),Object.isFrozen(result.plan),Object.isFrozen(result.rows),Object.isFrozen(result.rows[0]!.rules)]);
  const saved=JSON.stringify(result);f.logicalCut.facts[0].key[0]={string:'changed'};check('detached-result',saved,JSON.stringify(result));
- // Independently form the specified empty-result frame, fixing the4m oracle, not calibrating refusal against this evaluator.
  const size=catalogRuntimeFixture();size.owner.disclosure={readAction:'read'};size.policy.rules=size.policy.rules.slice(0,1);size.cut.facts=size.cut.facts.filter((r:any)=>!['Resource','Ownership'].includes(r.type.elementId));
  const descriptor=size.closure.documents[0].document.modules[0].elements.find((e:any)=>e.id==='salary');descriptor.description='';const longUse={...use,path:'x'.repeat(4096)};
  const basePlan=inspectCandidateQueryValueRoutes(compileRuntimeFixture(size),size.owner,longUse),frame=JSON.stringify({status:'evaluated',complete:false,authority:false,plan:basePlan,rows:[]}).length;

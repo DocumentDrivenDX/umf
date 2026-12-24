@@ -7,7 +7,7 @@ test('prepared condition transport matches ordinary complete requests byte for b
  const stringify=spyOn(JSON,'stringify');
  try {
   const request=(run:()=>unknown)=>{
-   stringify.mockClear();try{run();}catch{} // Native refusal is checked independently below.
+   stringify.mockClear();try{run();}catch{}
    const first=stringify.mock.results[0];expect(first?.type).toBe('return');
    expect(typeof first?.value).toBe('string');return first?.value;
   };
