@@ -1,8 +1,3 @@
-"""Compiler-free preparation for Weft-issued ordinary Page/6 templates.
-
-This module only verifies and binds issuer-owned fragments. It never executes SQL.
-The caller must separately establish artifact trust and native authorization.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -37,7 +32,6 @@ def _preflight_wire_mapping(
     max_depth: int = 24,
     conservative_escapes: bool = True,
 ) -> None:
-    """Bound untrusted closed mappings before copying or canonical encoding."""
     stack: list[tuple[object, int]] = [(value, 0)]
     estimate = 0
     nodes = 0
@@ -54,7 +48,7 @@ def _preflight_wire_mapping(
                 if conservative_escapes:
                     estimate += 6 * len(item.encode("utf-8", errors="strict"))
                 else:
-                    estimate += 2  # surrounding quotes
+                    estimate += 2
                     for character in item:
                         codepoint = ord(character)
                         if 0xD800 <= codepoint <= 0xDFFF:
@@ -130,7 +124,7 @@ def _bounded_canonical_json_size(value: object, maximum: int) -> int:
             nodes += 1
             if nodes > maximum:
                 raise GeneratedExecutionError("LIMIT_EXCEEDED")
-            total += string_size(key) + 1  # key and colon
+            total += string_size(key) + 1
             stack.append(("mapping", iterator, depth))
             stack.append(("value", child, depth + 1))
         elif kind == "sequence":
@@ -161,16 +155,15 @@ def _bounded_canonical_json_size(value: object, maximum: int) -> int:
                 total += string_size(item)
             elif isinstance(item, Mapping):
                 size = len(item)
-                # Reject impossible fanout before acquiring or advancing its iterator.
                 if size * 5 + 1 > maximum - total:
                     raise GeneratedExecutionError("LIMIT_EXCEEDED")
-                total += 2 + max(0, size - 1)  # braces and member commas
+                total += 2 + max(0, size - 1)
                 stack.append(("mapping", iter(item.items()), depth))
             elif isinstance(item, (list, tuple)):
                 size = len(item)
                 if size * 2 + 1 > maximum - total:
                     raise GeneratedExecutionError("LIMIT_EXCEEDED")
-                total += 2 + max(0, size - 1)  # brackets and item commas
+                total += 2 + max(0, size - 1)
                 stack.append(("sequence", iter(item), depth))
             else:
                 raise GeneratedExecutionError("INVALID")
@@ -180,12 +173,6 @@ def _bounded_canonical_json_size(value: object, maximum: int) -> int:
 
 
 def _preflight_json_budget(value: object, maximum: int) -> None:
-    """Conservatively bound JSON-like input before freezing or normalization.
-
-    Six times UTF-8 bytes bounds JSON escaping without constructing a serialized
-    copy. Repeated values are traversed at each occurrence, as they will be in
-    the identity and parameter sequence.
-    """
     from umf_access_generated_executor._values import GeneratedReadAnd, GeneratedReadAtom, GeneratedReadNot, GeneratedReadOr
 
     stack: list[tuple[object, int]] = [(value, 0)]
@@ -196,11 +183,10 @@ def _preflight_json_budget(value: object, maximum: int) -> None:
         nodes += 1
         if nodes > 4096 or depth > 16:
             raise GeneratedExecutionError("LIMIT_EXCEEDED")
-        budget += 8  # separators, delimiters, and scalar syntax
+        budget += 8
         if budget > maximum:
             raise GeneratedExecutionError("LIMIT_EXCEEDED")
         if type(item) is str:
-            # Reject by a safe lower bound before encoding very large strings.
             if len(item) > maximum:
                 raise GeneratedExecutionError("LIMIT_EXCEEDED")
             try:
@@ -209,7 +195,6 @@ def _preflight_json_budget(value: object, maximum: int) -> None:
                 raise GeneratedExecutionError("INVALID") from None
             budget += 6 * encoded_length
         elif isinstance(item, Mapping):
-            # Check fanout before expanding the mapping into the work stack.
             if len(item) * 2 > 4096 - nodes - len(stack):
                 raise GeneratedExecutionError("LIMIT_EXCEEDED")
             if item and depth + 1 > 16:
@@ -234,8 +219,8 @@ def _preflight_json_budget(value: object, maximum: int) -> None:
             stack.append((item.args, depth + 1))
         elif item is None or type(item) in {bool, int}:
             if type(item) is int:
-                # bit_length bounds decimal expansion without invoking Python's
-                # configurable digit conversion guard on untrusted integers.
+                # len(str(...)) would hit Python's digit-conversion cap at
+                # https://docs.python.org/3/library/sys.html#sys.set_int_max_str_digits
                 bits = item.bit_length()
                 if bits > maximum:
                     raise GeneratedExecutionError("LIMIT_EXCEEDED")
@@ -404,7 +389,6 @@ def _digest(value: object, label: str) -> str:
 
 
 def _replace_issued(template: str, replacements: Mapping[str, str]) -> str:
-    """Replace whole issuer-declared slots exactly once, never arbitrary SQL text."""
     result = template
     for slot, value in replacements.items():
         marker = "{{" + slot + "}}"
@@ -428,7 +412,6 @@ def _page_output_oid(native_type: Mapping[str, object]) -> int | None:
 
 
 def _normalize_where(term: object, root: Mapping[str, object]) -> tuple[object, tuple[object, ...]]:
-    """Return exact Boolean identity and codec-native values without assembling SQL."""
     from umf_access_generated_executor._values import GeneratedReadAnd, GeneratedReadAtom, GeneratedReadNot, GeneratedReadOr
 
     predicates = cast(Mapping[str, object], root["predicates"])
@@ -473,7 +456,6 @@ def _validate_ordinary_page_root(
     source: Mapping[str, object],
     target: Mapping[str, object],
 ) -> None:
-    """Semantically verify Page/6's closed descriptor and exact native joins."""
     ordinary = root.get("ordinaryPage")
     if not isinstance(ordinary, Mapping):
         raise ValueError("ordinary Page descriptor absent")
@@ -503,8 +485,6 @@ def _validate_ordinary_page_root(
     if key_predicate.get("operator") != "eq" or key_predicate.get("arity") != 1 or key_predicate.get("codec") != key["codec"]:
         raise ValueError("Page key codec does not join to primary-key predicate")
     key_orders = [value for value in cast(Mapping[str, object], root["orders"]).values() if isinstance(value, Mapping) and value.get("fieldId") == key_field_id and value.get("direction") == "asc" and value.get("nulls") == "last"]
-    # SQL identity is validated by the existing root order checker; this join
-    # requires the issuer to expose exactly the key's deterministic C order.
     if not any(cast(str, value.get("sql", "")).endswith(' COLLATE pg_catalog."C" ASC NULLS LAST') for value in key_orders):
         raise ValueError("Page key order is not ascending C-collated order")
     key_output = _obj(key["output"], {"name", "carrier", "nullable", "nativeType", "oid"}, "Page key output")
@@ -575,7 +555,6 @@ def _validate_page_request_inputs(value: object, root: Mapping[str, object]) -> 
     request = _obj(value, {"selectedFieldIds", "filterProgram", "predicateInputs", "predicateIds", "normalizedPredicateValues", "size"}, "Page request inputs")
     selected = _obj(request["selectedFieldIds"], {"allowed", "ordered", "identity"}, "selected field IDs")
     if selected != {"allowed": list(root["fields"]), "ordered": True, "identity": True}:
-        # Issuer array order follows its canonical field inventory and is identity material.
         raise ValueError("selected Field identity profile differs")
     program = _obj(request["filterProgram"], {"profile", "identity", "predicateIdSet", "operators", "valueOrder", "emptyExpression", "emptySql"}, "filter program")
     if program != {"profile": "weft.generated-page-filter-program/1", "identity": "canonical-exact-tree", "predicateIdSet": "predicateIds.allowed", "operators": ["predicate", "and", "or", "not"], "valueOrder": "depth-first-left-to-right", "emptyExpression": None, "emptySql": "TRUE"}:
@@ -621,7 +600,6 @@ def _prepare_verified_ordinary_page(
     native_table: object,
     call: GeneratedOrdinaryPageCall,
 ) -> PreparedOrdinaryPage:
-    """Prepare from the private verified executor's trust and native projections."""
     try:
         from umf_access_generated_executor._native import AdmittedNativeTable
         from umf_access_generated_executor._read_algebra import _validate_algebra
