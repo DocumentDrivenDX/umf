@@ -7,6 +7,6 @@ class Owner:
 class Other:
     pass
 
-# @covers US-082-AC2
+
 def misuse(root: Query[Owner, Owner, str], amount: Column[Owner, Decimal]):
     root.filter(amount == "1")
