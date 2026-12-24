@@ -18,7 +18,6 @@ function error(code, message, path = '') {
   return result;
 }
 
-/** True only for errors created by this private Bit128 engine module. */
 export function isBit128EngineError(value) {
   return value !== null && (typeof value === 'object' || typeof value === 'function') && weakSetHas(bit128Errors, value);
 }
@@ -145,13 +144,10 @@ function invalidBitsValue() {
 }
 
 function boundedText(value, width) {
-  // Fixed-width codec fields are admitted without carrying arbitrary strings
-  // into the tagged wire tree. Rust still owns all content/grammar checks.
   return typeof value === 'string' && value.length === width ? value : null;
 }
 
 function orderedBitValue(input, work, accessorSentinel = false) {
-  // Reserve/check before proxy traps and charge returned keys before descriptor traversal.
   work(1);
   if (!plainPrototype(input)) return {value: invalidBitsValue()};
   const keys = Reflect.ownKeys(input);
@@ -260,7 +256,6 @@ function orderedWords(words, work) {
     if (!Object.hasOwn(descriptor, 'value')) accessors[key] = true;
     else descriptors[key] = descriptor.value;
   }
-  // Non-string data values become null so Rust reports the predecessor type refusal.
   const value = Object.create(null);
   const high = accessors.high ? null : typeof descriptors.high === 'string' ? descriptors.high : null;
   const low = accessors.high ? '0' : accessors.low ? null : typeof descriptors.low === 'string' ? descriptors.low : null;
@@ -331,7 +326,6 @@ function presentObject(value, keys, work, frozen = true) {
   return frozen ? Object.freeze(result) : result;
 }
 
-/** Create the opt-in `umf-128/1` codec over the shared Rust core-wire path. */
 export function createBit128Engine(invoke, options = {}) {
   if (typeof invoke !== 'function') throw new TypeError('Rust bit128 wire function is required');
   const controls = makeControls(options);

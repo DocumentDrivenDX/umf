@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Build the current v4 browser root against an isolated WASM package and
-// compare its CSV Boolean operations with the frozen TypeScript predecessor.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';

@@ -76,7 +76,6 @@ function workWith(bridge) {
   };
 }
 
-/** Create the explicitly selected umf-json-number/0.1 operation over Rust. */
 export function createJsonNumberEngine(invoke, options = {}, nativeError = fault) {
   if (typeof invoke !== 'function') throw new TypeError('Rust JSON number wire function is required');
   const controls = controlsFor(options);

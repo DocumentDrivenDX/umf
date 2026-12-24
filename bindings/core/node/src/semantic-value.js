@@ -12,7 +12,6 @@ export function frameWork() {
   return amount=>{used+=amount;if(!Number.isSafeInteger(used)||used>MAX_CALLBACK_FRAME_WORK)throw new HostFrameLimitError('Semantic validator response exceeds the host frame limit');};
 }
 
-/** Caller-owned synchronous validator registry. Each call reconstructs the Rust registry. */
 export function createSemanticTypeRegistry(addon,{getControlBridge=()=>undefined,ErrorType=SemanticValueError,callbackProfile='report-work'}={}) {
   const entries=[];
   const callbacks=new Map();

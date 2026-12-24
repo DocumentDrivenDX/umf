@@ -7,9 +7,6 @@ use umf_core::{
     Context, EngineError, Utf16, Value,
 };
 
-/// Parse one already-admitted primitive string. The TS facade owns the
-/// predecessor's raw-JS length/preflight/second-length sequence; Rust owns
-/// UTF-16 extraction, parsing, tree admission and result framing in one Context.
 #[napi(js_name = "readJsonValueOrdinaryText")]
 pub fn read_json_value_ordinary_text(
     source: JsString,
@@ -28,9 +25,6 @@ pub fn read_json_value_ordinary_text(
         );
     }
 
-    // N-API's UTF-16 conversion allocates one extra terminator unit. Reserve
-    // the payload first, then remove exactly the known terminator; embedded
-    // NUL units remain source data.
     if let Err(error) = context.charge_work(source_length, Utf16::default()) {
         return encode_outcome(Err(error), &mut context);
     }
@@ -41,9 +35,6 @@ pub fn read_json_value_ordinary_text(
     }
     let source_units = &units[..source_length];
 
-    // The JS facade has already performed the observable live JSON.parse
-    // preflight. Parsing again here would reject inputs accepted by an override
-    // and would give duplicate-key errors from a different parser path.
     let result = read_typescript_json_value(source_units, None, &mut context);
     encode_outcome(result, &mut context)
 }

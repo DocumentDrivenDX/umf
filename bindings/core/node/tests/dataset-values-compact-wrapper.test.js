@@ -47,7 +47,6 @@ for (const [host, factory] of [['Node/Bun', nodeOperations], ['WASM', wasmOperat
     const current = new Proxy({id: 'current'}, {ownKeys(target) { visits.push('current'); return Reflect.ownKeys(target); }});
     const expectedInput = new Proxy({id: 'input'}, {ownKeys(target) { visits.push('expectedInput'); return Reflect.ownKeys(target); }});
     const api = factory((op, args) => {
-      // Model the binding's ordered wire traversal of the operation object.
       JSON.stringify(args);
       return op === 'model/prepareCoreDatasetValuesCompactVerification' ? {prepared: true} : args;
     });

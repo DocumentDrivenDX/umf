@@ -2,7 +2,6 @@ import {encodeRequestWire, fromWire, resultError} from './wire.js';
 
 export const SECURITY_QUERY_PROPERTIES_PROFILE = 'umf.security-queries/1';
 
-/** Create an opt-in Rust engine for bounded conditional protection-query property checks. */
 export function createSecurityQueryPropertiesEngine(execute, ErrorType = Error) {
   if (typeof execute !== 'function') throw new Error('RUST_BINDING_MISSING');
   return Object.freeze({

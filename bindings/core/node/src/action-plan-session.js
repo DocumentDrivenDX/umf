@@ -3,8 +3,6 @@ import {encodeRequestWire, fromWire, resultError} from './wire.js';
 
 export const ACTION_PLAN_PROFILE = 'umf.actions-plan-wire/1';
 
-/** One Rust-owned Action Plan continuation session. This layer only encodes
- * closed operations; public Registry and selection callbacks live in the facade. */
 export function createActionPlanSessionOperations(executeSessionWire, controlDispatcher, hostWork, nativeError = error => Object.assign(new Error(error.message), error)) {
   if (typeof executeSessionWire !== 'function') throw new TypeError('A Rust Action Plan session is required');
   const run = (op, fields = {}) => {

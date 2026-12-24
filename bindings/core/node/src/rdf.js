@@ -1,6 +1,5 @@
 export const RDF_PROFILE = 'umf-r9-rdf-preservation/0.1.0';
 
-/** Additive opt-in facade for the currently implemented Rust RDF kernels. */
 export function createRdfOperations(call) {
   const run = (operation, fields) => call(operation, fields);
   return Object.freeze({

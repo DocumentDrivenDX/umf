@@ -2,7 +2,6 @@ import {encodeWire,fromWire,resultError} from './wire.js';
 
 export const GRAPHQL_PROFILE='umf.graphql-wire/1';
 
-/** Bind the current public GraphQL API to the Rust wire engine and host callback bridge. */
 export function createGraphqlOperations(addon,ErrorType=Error,controlDispatcher,hostWork,nativeError=(failure)=>new ErrorType(failure.code,failure.message,failure.path)){
  if(typeof addon?.executeGraphqlWire!=='function'||typeof addon?.executeGraphqlEditWire!=='function')throw new TypeError('A Rust GraphQL wire engine is required');
  const run=(op,fields)=>{

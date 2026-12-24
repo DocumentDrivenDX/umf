@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Opt-in Rust-backed core Key tuple methods over the shared request route. */
 export function createCoreKeyTupleOperations(invoke, native = undefined) {
   const call = (operation, fields) => invoke(`model/${operation}`, fields);
   const freeze = (value) => {
