@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
-// Synthetic current-core fixture for active operation/projection behavior.
 import {type CoreFacetPatch} from "../../src/model/facets";
 import {declareCoreFacets} from "../../src/index-node-v4";
 import {declareCoreElementKind} from "../../src/index-node-v4";

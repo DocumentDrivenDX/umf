@@ -2,8 +2,6 @@
 import * as u from '../../src/index-node-v4';
 import type {SqlServerFacetRequest} from '../../src/core-ideals/facets-sqlserver';
 import proof from '../../fixtures/validation/facets-sqlserver-discovery-native.json';
-/** Each fixture is an explicit single-table capture, retaining the entire table.
- * Discovery-only root metadata is covered separately by unknown-content tests. */
 export function sqlserverFacetCase(table:string,column='value',options:Partial<SqlServerFacetRequest>={}){
  const root=JSON.parse(proof.sourceText),selected=root.tables.find((t:any)=>t.name===table);
  if(!selected)throw Error('Unknown fixture '+table);

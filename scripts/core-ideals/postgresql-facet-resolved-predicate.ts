@@ -17,7 +17,6 @@ const object=(v:Json|undefined):v is Obj=>v!==null&&typeof v==='object'&&!Array.
 const isNode=(v:PgFacetValue|undefined):v is PgFacetNode=>v!==undefined&&typeof v==='object'&&!Array.isArray(v);
 function closed(n:PgFacetNode,tag:string,keys:string[]):boolean{return n.tag===tag&&Object.keys(n.fields).length===keys.length&&Object.keys(n.fields).every(k=>keys.includes(k));}
 const opKeys=['opno','opfuncid','opresulttype','opretset','opcollid','inputcollid','args','location'];
-// OIDs and signatures observed in the pinned PostgreSQL 17.4 native corpus.
 const operators:Record<string,readonly string[]>={
  '523':['<=','149','int4le','23','23'],
  '420':['<=','478','int84le','20','23'],'430':['>=','479','int84ge','20','23'],
@@ -30,10 +29,6 @@ const functions:Record<string,readonly string[]>={
  '1381':['char_length','23','[0:0]={25}','25'],
  '1709':['trunc','1700','[0:1]={1700,23}','1700'],
 };
-/** Internal qualification of one analyzed table CHECK. Input must come from the
- * explicit PostgreSQL 17.4 / UTF8 / little-endian Datum64 capture profile.
- * A verified predicate is not a core facet, an exact-input guarantee, or proof
- * that the capture corresponds to a separately retained schema. */
 export function inspectResolvedFacetPredicate(input:unknown,profile:{serverVersion:number;encoding:string;datumFormat:string}):ResolvedFacetInspection{
  const native=copyJson(input),context=copyJson(profile),terms:ResolvedFacetTerm[]=[];
  const result=(ok:boolean):ResolvedFacetInspection=>({native,nonNullValuesOnly:true,state:ok?'verified-expression':'unsupported',terms:ok?terms:[],...(ok&&object(native)?{valueScope:native.validated?'stored-and-new-values' as const:'new-values-only' as const}:{}),requires:'retained-catalog-correspondence-and-projection-scope'});

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Pinned relationship-carrier discovery, not authored projection or enforcement."""
 import hashlib, importlib.metadata, json, runpy
 from copy import deepcopy
 from pathlib import Path
@@ -59,7 +58,6 @@ for name, relationships in cases:
     schema_errors=[{'path':list(e.path),'validator':e.validator} for e in validator.iter_errors(source)]
     rows.append({'case':name,'source':source,'runtimeAccepted':runtime_ok,'checkedSchemaAccepted':not schema_errors,
                  'runtimeErrors':errors,'schemaErrors':schema_errors,'normalizedRelationships':normalized})
-# Deliberately inspect both native interfaces; a metadata string is not a checked bound.
 by={r['case']:r for r in rows}
 assert not by['invalid-confidence']['runtimeAccepted'] and not by['invalid-confidence']['checkedSchemaAccepted']
 for name in ['unresolved-source','unresolved-target','duplicate-foreign-key','malformed-multiplicity','contradictory-cardinality']:

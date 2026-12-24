@@ -18,8 +18,6 @@ const bindings: Record<string, Binding> = {
  parquet: {rows: parquetKeyProjectionCases(), project: r => u.projectKeysToParquet(r.source, r.authors, r.request), recover: u.recoverKeysParquetIdeal, reimport:(r,c)=>u.importParquetSchema(u.exportParquetCapture(r.target),{id:c.request.id})},
 };
 
-/** Shared authored-recovery contract. Native reclassification and enforcement
- * evidence are separate obligations; this function does not grant admission. */
 export async function verifyKeyAuthoredRoundTrips() {
  const coverage: Record<string, {cases: number; projected: number; blocked: number; recoveries: number; forgedRefusals: number; strictBlocks: number; usefulStoredValueMappings: number}> = {};
  for (const [system, binding] of Object.entries(bindings)) {
@@ -40,8 +38,6 @@ export async function verifyKeyAuthoredRoundTrips() {
    count.projected++;
    if (['postgresql','sqlserver'].includes(system) && result.mappings.length && result.mappings.every((m:any)=>m.equality==='exact-on-representable-values' && ['primary-key-not-null','unique-not-null'].includes(m.enforcement))) count.usefulStoredValueMappings++;
    assert.ok(result.target);
-   // SQL Server consumes explicit DDL text; its independent native catalog
-   // classification is exercised separately, without claiming a DDL parser.
    const imported=await binding.reimport(result,row);
    assert.equal(result.mappings.length, row.authors.length);
    assert.ok(result.mappings.length >= 2, `${system}: missing plural keys`);

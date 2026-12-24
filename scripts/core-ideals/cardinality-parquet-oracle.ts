@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Host-only native verification entrypoint; does not itself grant binding acceptance. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 const commands=[['.venv/bin/python','scripts/core-ideals/cardinality-parquet-native.py'],['bun','scripts/core-ideals/cardinality-parquet-carrier-oracle.ts'],['bun','scripts/core-ideals/cardinality-parquet-projection-oracle.ts']];
