@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Closed, diagnostic-free native refusal codes for generated requests."""
-
 from __future__ import annotations
 
 import unittest

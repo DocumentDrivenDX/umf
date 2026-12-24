@@ -2,7 +2,6 @@
 import {ref,securityFixture} from './fixture';
 import type {SecurityExpr} from '../../src/extensions/security/types';
 
-/** Authored refusal oracle: it never invokes a policy validator or compiler. */
 export const invalidPolicyCases = [
   {id:'wrong-endpoint-role',change:(f:ReturnType<typeof securityFixture>)=>{
     f.policy.rules[1]!.condition={op:'exists',association:ref('Ownership'),as:'o',where:{op:'eq',left:{kind:'variable',name:'o',endpoint:'wrong'},right:{kind:'resource',identity:true}}};}},
@@ -19,7 +18,6 @@ export const refusalExpectation={valid:false,complete:false};
 export const nativeArchive={system:'native-archive-only',format:'sql',text:'-- Preserve CRLF\r\nCREATE POLICY opaque;\r\n',
   bytesHex:'00ff0a0d',unknownExtension:{meaning:['uninterpreted',null]}};
 
-/** Authored access expectations; independent of the evaluator implementation. */
 export const accessExpectations={
   assigned:'permit',inactive:'deny',missing:'deny',sibling:'deny',otherStaff:'deny',ownerless:'deny',
   forbidden:'deny',untrusted:'indeterminate',stale:'indeterminate',policy:'indeterminate',

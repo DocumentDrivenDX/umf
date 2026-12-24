@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust binding for bounded Parquet source and metadata inspection."""
 
 from __future__ import annotations
 
@@ -51,7 +50,6 @@ def _call(op: str, fields: dict[str, Any], *, max_work=None, meter=None,
 
 
 def capture(source: bytes, document_id: str, **controls):
-    """Capture an owned copy of source bytes, including malformed or unknown files."""
     if type(source) is not bytes:
         raise TypeError("source must be bytes")
     if len(source) > _MAX_SOURCE_BYTES:
@@ -62,7 +60,6 @@ def capture(source: bytes, document_id: str, **controls):
 
 
 def export(document: Any, **controls) -> bytes:
-    """Return a fresh copy of the exact captured bytes."""
     result = _call("export", {"document": document}, **controls)
     if type(result) is not str:
         raise _rust.UmfCoreError("WIRE_FORMAT", "Parquet export was not hexadecimal text")
@@ -73,7 +70,6 @@ def export(document: Any, **controls) -> bytes:
 
 
 def import_schema(source: bytes, document_id: str, **controls):
-    """Capture bytes and materialize core fields after checked metadata inspection."""
     if type(source) is not bytes:
         raise TypeError("source must be bytes")
     if len(source) > _MAX_SOURCE_BYTES:
@@ -141,10 +137,8 @@ def get_field_metadata(document: Any, **controls):
 
 
 def append_key_value_metadata(document: Any, entries: Any, **controls):
-    """Append metadata through the Rust footer editor, preserving source bytes."""
     return _call("appendKeyValueMetadata", {"document": document, "entries": entries}, **controls)
 
 
 def rename_field(document: Any, index: Any, name: Any, **controls):
-    """Rename a native schema field through the shared Rust operation."""
     return _call("renameField", {"document": document, "index": index, "name": name}, **controls)

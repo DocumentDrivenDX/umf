@@ -10,7 +10,6 @@ export interface AvroFieldMetadata {
 const string=(n:NativeJson|undefined)=>n?.kind==='string'?n.value:undefined;
 const integer=(n:NativeJson|undefined)=>{if(n?.kind!=='number')return undefined;try{const v=readJsonValue(n.value,'json');return typeof v==='number'&&Number.isSafeInteger(v)?v:undefined;}catch{return undefined;}};
 const primitives:Record<string,ScalarType>={boolean:'boolean',int:'integer',long:'integer',float:'float',double:'float',bytes:'binary',string:'string',fixed:'binary',enum:'string'};
-/** Derives field metadata only; source retention and semantic validation are separate. */
 export function deriveAvroFields(payload:AvroPayload):AvroFieldMetadata[]{
  const names=new Map<string,{node:NativeJson;namespace:string}|null>(),fields:{node:NativeJson;path:string;record:string;namespace:string;dependencyId?:string}[]=[];
  function visit(node:NativeJson,path:string,namespace:string,dependencyId?:string){
@@ -57,7 +56,7 @@ export function deriveAvroFields(payload:AvroPayload):AvroFieldMetadata[]{
     }
     return 'decimal';
    }
-   return undefined; // Unknown/invalid logical meanings are never guessed from carriers.
+   return undefined;
   }
   if(Object.hasOwn(primitives,type))return primitives[type];
   const full=type.includes('.')?type:namespace?namespace+'.'+type:type;

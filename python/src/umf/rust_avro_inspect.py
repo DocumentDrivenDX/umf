@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in binding for the bounded, incomplete Rust Avro structural inspector."""
 
 from __future__ import annotations
 
@@ -14,18 +13,11 @@ _MAX_DEPENDENCIES = 100_000
 
 
 def profile_version() -> str:
-    """Return the exact native capability identifier."""
     return _rust._rust_core.avro_inspect_profile_version()
 
 
 def inspect(root: Any, dependencies=(), *, max_work=None, meter=None,
             is_cancelled=None, now=None, deadline_ms=None) -> Any:
-    """Inspect a tagged Avro schema tree and ordered tagged dependencies.
-
-    The result is an explicit structural subset; ``complete`` is always false.
-    The inspector does not parse source text, load dependencies, or activate the
-    default adapter.
-    """
     if profile_version() != _PROFILE:
         raise RuntimeError("umf-core Avro inspector capability profile mismatch")
     charge, host_work = _controls(max_work, meter, is_cancelled, now, deadline_ms)

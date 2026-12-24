@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Canonical metadata structure only; data execution remains consumer-owned."""
 
 import pytest
 from umf import domain_pack_schema, schema_validator
@@ -58,7 +57,6 @@ def test_artifact_collection_structure_and_unknown_annotations():
             'artifact_collections': [collection]}
     assert validator.is_valid(pack)
     assert collection['future'] == {'opaque': True}
-    # Python admission is structural; TS pack inspection resolves IDs.
     assert validator.is_valid({**pack, 'artifact_collections': [{**collection, 'source_ids': ['unresolved']}]})
     for mutation in [{'version': '2.0.0'}, {'source_ids': ['original', 'original']},
                      {'source_ids': []}]:

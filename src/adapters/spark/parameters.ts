@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import type {Diagnostic} from '../../model/types';
-/** Diagnostics for pinned JSON spellings, not DDL or execution validity. */
 export function sparkParameterDiagnostics(value:string,path:string):Diagnostic[]{
  const ds:Diagnostic[]=[];const add=(code:string,message:string)=>ds.push({code,path,message,severity:'warning'});
  const decimal=/^decimal\(\s*(\d+)\s*,\s*(-?\d+)\s*\)$/.exec(value);

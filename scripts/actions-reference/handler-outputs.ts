@@ -7,7 +7,6 @@ import {referenceEntityAliases} from './aliases';
 import {referenceAliasIdentity,type FrozenReferenceState} from './state';
 import type {PreparedReferenceAction} from './preparation';
 import type {CandidateRecipeEffectsResult} from './recipe';
-/** Output verification must not turn arbitrary returned Keys into private SQL existence probes. */
 export function verifyReferenceEntityOutputs(prepared:PreparedReferenceAction,state:FrozenReferenceState,candidate:Pick<Extract<CandidateRecipeEffectsResult,{kind:'candidate'}>,'changes'>,outputs:ActionInputs):void{
  const identity=(value:ActionEntityInput)=>referenceAliasIdentity(value,encodeCoreKeyTuple(prepared.source,value.key,value.components as CoreKeyTupleValue[]).bytesHex);
  const deleted=new Set(candidate.changes.filter(change=>change.kind==='deleted').map(change=>change.entity.id));

@@ -3,10 +3,8 @@ import {expect,test} from 'bun:test';
 import {createHash} from 'node:crypto';
 import canonicalize from 'canonicalize';
 import {compileTableDeployment,compileTableMigration,discoverTableMigrationChanges,verifyTableDeployment,verifyTableMigration} from '../../src/index-node-v4';
-// Compiled before numeric(p,s) and timestamptz(p<6) columns became unconstrained.
 import previous from './rounding-shape-deployment.json';
 import {relatedSource} from '../unified/table-related-fixture';
-// Its notes policy reaches parents through a relationship (`via`), so no rule names parent_id.
 import related from './rounding-shape-policy-deployment.json';
 import earlier from './rounding-shape-plan.json';
 
@@ -35,7 +33,6 @@ test('a deployment bundle with the earlier rounding columns still verifies and m
  expect(verifyTableMigration(result.plan)).toEqual(result.plan);
 
  expect(sql).toContain('ALTER COLUMN "history" SET DEFAULT ARRAY[]::pg_catalog."timestamptz"[]');
- // A plan whose target keeps the earlier shape has to be re-planned.
  expect(()=>verifyTableMigration(earlier as any)).toThrow('re-plan');
  expect(()=>verifyTableMigration({...result.plan,next:before})).toThrow('exact source recompilation');
  const back=discoverTableMigrationChanges(next,before) as any[];
@@ -65,7 +62,6 @@ test('a column named only by resolved policy SQL refuses the type change',()=>{
 
 test('integer widening compiles when a policy names only another column of the same name',()=>{
  const configuration={module:'demo',schema:'related_schema',ownerRole:'related_owner',personRole:'related_person',batchRole:'related_batch',groupRoles:{}};
- // notes.person widens while the notes policy reads memberships.person.
  const compile=(kind:'int4'|'int8')=>{
   const source=relatedSource() as any,module=source.modules[0];
   module.elements.push({id:'notePerson',kind:'field',scalarType:'integer',cardinality:'one',nullability:'absent-allowed',extensions:{}});

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust projection parity against a frozen Python predecessor packet."""
-
 from __future__ import annotations
 
 import copy
@@ -76,8 +74,6 @@ class RustCatalogCustodyTests(unittest.TestCase):
         self.assertFalse(called)
 
     def test_non_dict_top_level_target_fails_closed(self) -> None:
-        # The predecessor starts with target.get(...); non-dicts raise there.
-        # The opt-in Rust profile defines its supported top-level domain as dict.
         with self.assertRaisesRegex(ValueError, "native catalog target must be an exact dict"):
             evaluate([])
 

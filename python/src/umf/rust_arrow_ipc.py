@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust binding for exact Arrow IPC source capture."""
 
 from __future__ import annotations
 
@@ -14,7 +13,6 @@ _MAX_SOURCE_BYTES = 1_000_000
 
 
 def profile_version() -> str:
-    """Return the exact native capability identifier for this profile."""
     return _rust._rust_core.arrow_ipc_profile_version()
 
 
@@ -52,7 +50,6 @@ def _call(op: str, fields: dict[str, Any], *, max_work=None, meter=None,
 
 
 def capture(source: bytes, document_id: str, **controls):
-    """Capture up to one million source bytes without parsing Arrow semantics."""
     if type(source) is not bytes or type(document_id) is not str:
         raise TypeError("source must be bytes and document_id must be a string")
     if len(source) > _MAX_SOURCE_BYTES:
@@ -61,7 +58,6 @@ def capture(source: bytes, document_id: str, **controls):
 
 
 def export(document: Any, **controls) -> bytes:
-    """Return a fresh copy of the exact captured bytes."""
     result = _call("export", {"document": document}, **controls)
     if type(result) is not str:
         raise _rust.UmfCoreError("WIRE_FORMAT", "Arrow IPC export was not hexadecimal text")
@@ -72,5 +68,4 @@ def export(document: Any, **controls) -> bytes:
 
 
 def inspect(document: Any, **controls):
-    """Validate capture structure and report incomplete interpretation."""
     return _call("inspect", {"document": document}, **controls)

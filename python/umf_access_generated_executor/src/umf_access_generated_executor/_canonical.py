@@ -1,5 +1,3 @@
-"""Closed canonical JSON handling for generated execution manifests."""
-
 from __future__ import annotations
 
 import json
@@ -14,8 +12,6 @@ MAX_JSON_NODES = 250_000
 
 @dataclass(frozen=True, slots=True)
 class ExactJsonNumber:
-    """A non-integer JSON number retained as its exact source token."""
-
     token: str
 
 
@@ -43,14 +39,12 @@ def parse_json(data: str | bytes) -> object:
 
 
 def parse_bounded_program_json(data: bytes, max_bytes: int) -> object:
-    """Parse canonical internal program JSON with its own explicit byte ceiling."""
     if type(max_bytes) is not int or max_bytes <= 0:
         raise ValueError("program byte limit must be a positive integer")
     return _parse_json(data, max_bytes, "program")
 
 
 def parse_bounded_result_json(data: bytes, max_bytes: int) -> object:
-    """Parse a bounded result frame with node capacity derived from its bytes."""
     if type(max_bytes) is not int or max_bytes <= 0:
         raise ValueError("result byte limit must be a positive integer")
     return _parse_json(data, max_bytes, "result", max_nodes=max_bytes, max_depth=MAX_JSON_DEPTH)

@@ -20,13 +20,6 @@ from publish_01011 import (
 )
 
 CORE = "umf-core"
-# umf-core's patched dependency closure. UMF builds these packages from vendored
-# or patched source (crates/umf-core/vendor, see VENDOR-NOTES.md) or they depend
-# on one that is, so a published umf-core depends on fork crates that carry the
-# same source. Each entry maps a package in umf-core's Cargo resolve to its fork
-# crate and the fork version that carries its current source. When a fork's
-# source or dependencies change, give it the next patch version: prepare refuses
-# a published fork version that differs from the source.
 FORKS = {
     ("hashbrown", "0.12.3"): ("umf-hashbrown-012", "0.12.3"),
     ("hashbrown", "0.13.2"): ("umf-hashbrown-013", "0.13.2"),
@@ -82,8 +75,6 @@ def stage_sources(root, destination, name):
 
 
 class Resolve:
-    """umf-core's Cargo resolve and the packages in it that need fork crates."""
-
     def __init__(self, source):
         metadata = json.loads(subprocess.run(
             ["cargo", "metadata", "--format-version=1", "--locked"],
@@ -100,8 +91,6 @@ class Resolve:
                 closure.add(package)
                 pending.extend(self.runtime_dependencies(package))
         closure.discard(self.core)
-        # A package needs a fork when UMF builds it from local source, or when
-        # one of its dependencies has a fork.
         self.forked = {package for package in closure if self.packages[package]["source"] is None}
         while True:
             dependents = {package for package in closure - self.forked
@@ -122,7 +111,6 @@ class Resolve:
                 if any(kind["kind"] in (None, "build") for kind in dependency["dep_kinds"])]
 
     def redirect(self, manifest, package):
-        """Point a manifest's runtime dependencies on forked packages at their fork crates."""
         for section in [manifest, *manifest.get("target", {}).values()]:
             for kind in ("dependencies", "build-dependencies"):
                 for alias, entry in section.get(kind, {}).items():
@@ -139,7 +127,6 @@ class Resolve:
                     entry.update(package=fork, version=f"={fork_version}")
 
     def stage_fork(self, package, destination, version):
-        """Copy a forked package's source and write its fork manifest."""
         meta = self.packages[package]
         upstream, upstream_version = self.key(package)
         fork, fork_version = FORKS[(upstream, upstream_version)]
@@ -172,7 +159,6 @@ class Resolve:
 
 
 def rust_sources(files):
-    """The files that decide what a crate compiles: src/**/*.rs and build.rs."""
     return {path: content for path, content in files.items()
             if path == "build.rs" or (path.startswith("src/") and path.endswith(".rs"))}
 
@@ -184,7 +170,6 @@ def archive_files(data):
 
 
 def runtime_dependencies(dependencies):
-    # crates.io stores a bare requirement such as "1.0" as "^1.0".
     def requirement(text):
         return ", ".join(part if part[:1] in "^=~<>*" else f"^{part}" for part in map(str.strip, text.split(",")))
     return sorted(
@@ -195,7 +180,6 @@ def runtime_dependencies(dependencies):
 
 
 def published_fork(record, archive):
-    """Whether this fork version is on crates.io; refuse one that differs from the staged fork."""
     name = record["name"]
     response = public_request(f"https://index.crates.io/{name[:2]}/{name[2:4]}/{name}", missing_ok=True)
     if response is None:
@@ -223,7 +207,6 @@ def published_fork(record, archive):
 
 
 def package_forks(source, directory, version):
-    """Stage every fork crate and return the records of fork versions not yet on crates.io."""
     resolve = Resolve(source)
     staged = directory / "forks"
     manifests = {}
@@ -307,7 +290,6 @@ def package_crates(source, directory, version, include_core, resolve):
 
 
 def qualify(directory, records):
-    # Patch the staged crates into Cargo resolution and fetch other dependencies from crates.io.
     workspace = directory / "qualification"
     workspace.mkdir()
     members = []
@@ -334,7 +316,6 @@ def prepare(source, directory, version, include_core):
                         for entry in map(json.loads, response) if entry),
                     f"Publish umf-core {version} before releasing its workspace dependents")
     directory.mkdir()
-    # Fork crates matter only with umf-core; its dependents use the published core.
     resolve, forks = package_forks(source, directory, version) if include_core else (None, [])
     records = package_crates(source, directory, version, include_core, resolve)
     qualify(directory, forks + records)
@@ -342,8 +323,6 @@ def prepare(source, directory, version, include_core):
 
 
 def check_forks(directory, forks):
-    """Check fork archives and return their payloads in publishing order."""
-    # prepare found every fork outside this plan on crates.io with the same source.
     expected = {fork: version for fork, version in FORKS.values()}
     planned = {record["name"] for record in forks}
     payloads = []
@@ -398,7 +377,6 @@ def execute(directory, dry_run, include_core):
             print(f"Would publish {record['file']}")
         return
 
-    # Reject conflicts for the whole release before the first upload.
     pending = [not crate_visible(record) for record in records]
     for record, payload, needs_upload in zip(records, payloads, pending, strict=True):
         if needs_upload:

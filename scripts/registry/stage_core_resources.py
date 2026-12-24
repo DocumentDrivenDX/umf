@@ -23,7 +23,6 @@ def copy_git_tree(revision: str, destination: Path, paths: list[str]) -> None:
 
 
 def stage_core_resources(source_root: Path, package: Path, revision: str = SOURCE) -> int:
-    """Resolve relative resource paths inside the release tree, then copy and rebase them."""
     copy_git_tree(revision, source_root, [str(CORE), "Cargo.toml", "Cargo.lock", *LICENSES])
     paths = {}
     external = set()

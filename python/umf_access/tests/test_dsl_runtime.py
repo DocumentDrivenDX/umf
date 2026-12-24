@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""B-TP-005 unit contract; generated commerce acceptance is a separate gate."""
-
 import unittest
 from decimal import Decimal
 
@@ -76,7 +74,6 @@ class RuntimeGuards(unittest.TestCase):
 
             @query
             def declaration(minimum: Param[Decimal]):
-                # This refusal callback is invoked synchronously inside this iteration.
                 operation(amount > minimum)  # noqa: B023
                 return objects.limit(1).all()
 
@@ -111,7 +108,6 @@ class RuntimeGuards(unittest.TestCase):
 
             @query
             def declaration():
-                # This refusal callback is invoked synchronously inside this iteration.
                 return operation()  # noqa: B023
 
             with self.subTest(operation=operation), self.assertRaises(TypeError):
@@ -344,7 +340,6 @@ class GeneratedDelegationHooks(unittest.TestCase):
 
             @query
             def declaration():
-                # This refusal callback is invoked synchronously inside this iteration.
                 return change(GeneratedOrder.objects.include_keys(relation, limit=5)).limit(10).all()  # noqa: B023
 
             with self.subTest(change=change), self.assertRaises(CaptureError) as caught:

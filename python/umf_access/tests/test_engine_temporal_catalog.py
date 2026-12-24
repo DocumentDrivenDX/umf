@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Freeze1 inert custody controls; authored artifacts confer no native authority."""
-
 import copy
 import hashlib
 import json
@@ -81,7 +79,6 @@ def seal(program):
 
 
 def fixture(page=False):
-    """Full authored wire vector, deliberately whitespace-sensitive inside strings."""
     abi = {"identity": "truss-postgresql-logical-query", "version": "1.3", "sha256": "b" * 64}
     binding = {"interfaceVersion": "truss-runtime-binding/0.5", "schema": "truss",
                "queryAbi": abi, "installationId": "fixture-only", "releaseId": "truss-catalog-runtime/0.76-temporal-candidate",
@@ -315,9 +312,6 @@ class TemporalEngineCatalogTests(unittest.TestCase):
 
     def test_resolved_availability_presence_correspondence(self):
         from umf_access.engine_catalog import _temporal_plan_custody
-        # These are already-resolved custody signatures. Admission of the
-        # authored source remains with the owner. CONTRACT-070 permits several
-        # absent-allowed row views, including generated F/F; required is F/F.
         for availability in ("required", "absent-allowed"):
             for missing in (False, True):
                 for nullable in (False, True):
@@ -398,7 +392,6 @@ class TemporalEngineCatalogTests(unittest.TestCase):
         with self.assertRaises(ReadBuildError):
             execute_read(connection, entry, params, app_schema="app")
         connection.cursor.assert_not_called()
-        # Read refuses the catalog before touching a Spark session/configuration.
         spark = object.__new__(SparkDeltaTarget)
         with self.assertRaises(NotCompiledForTarget):
             spark.read(entry, params)

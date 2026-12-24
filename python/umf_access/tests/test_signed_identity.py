@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Proposed `umf.signed-identity/0.1` signer and fixed examples (CONTRACT-087, SD-034 slice 1)."""
 from __future__ import annotations
 
 import hashlib
@@ -42,7 +41,6 @@ def test_signer_reproduces_every_fixed_example(case):
 
 @pytest.mark.parametrize("case", VECTORS["cases"], ids=[c["name"] for c in VECTORS["cases"]])
 def test_stored_pads_give_the_same_signature_as_the_key(case):
-    # The database computes sha256(outer || sha256(inner || message)) from the stored pads.
     inner, outer = key_pads(bytes.fromhex(case["keyHex"]))
     data = message(case["keyId"], case["body"])
     assert hashlib.sha256(outer + hashlib.sha256(inner + data).digest()).hexdigest() == case["signature"]
@@ -125,14 +123,12 @@ def test_functions_are_parallel_restricted_definer_with_a_fixed_search_path():
     assert len(functions) == 9
     assert all("STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp" in f
                for f in functions)
-    assert not any(re.search(r"\bEXCEPTION\s+WHEN", f) for f in functions)  # no subtransactions
+    assert not any(re.search(r"\bEXCEPTION\s+WHEN", f) for f in functions)
     assert any(s.startswith('REVOKE ALL PRIVILEGES ON TABLE "app schema".umf_identity_keys FROM PUBLIC')
                for s in statements)
 
 
 def test_no_transaction_members_renders_no_transaction_check(monkeypatch):
-    # SD-034 question 1's alternative: the verifier follows TRANSACTION_MEMBERS, and an empty
-    # tuple still renders valid SQL (the signer's expiry base is the other half of that change).
     from umf_access.lifecycle import identity_functions
 
     monkeypatch.setattr(identity_functions, "TRANSACTION_MEMBERS", ())

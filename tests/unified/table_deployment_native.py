@@ -279,7 +279,6 @@ WHERE n.nspname=%s AND c.relname='notes' AND t.tgisinternal ORDER BY t.tgname LI
             rejected=True
         check('native-foreign-key-even-for-admin',rejected)
         check('declared-covering-index-valid',admin.execute('SELECT i.indisvalid AND i.indnkeyatts=1 AND i.indnatts=2 FROM pg_catalog.pg_index i JOIN pg_catalog.pg_class c ON c.oid=i.indexrelid JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=%s AND c.relname=\'owner_lookup\'',(schema,)).fetchone() == (True,))
-        # FORCE applies even to the install owner; only the isolated admin bypasses it.
         with admin.transaction():
             admin.execute(sql.SQL('SET LOCAL ROLE {}').format(sql.Identifier(owner)))
             check('install-owner-forced-denied',admin.execute(sql.SQL('SELECT * FROM {}').format(sql.Identifier(schema,'notes'))).fetchall() == [])

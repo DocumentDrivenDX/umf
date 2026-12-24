@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust binding for the bounded standalone Iceberg schema profile."""
 
 from __future__ import annotations
 
@@ -13,7 +12,6 @@ _PROFILE = "umf-r5-iceberg-schema/0.1.0"
 
 
 def profile_version() -> str:
-    """Return the native capability identifier for this binding."""
     return _rust._rust_core.iceberg_schema_profile_version()
 
 
@@ -74,8 +72,6 @@ def _call(op: str, fields: dict[str, Any], *, max_work=None, meter=None,
     charge, host_work = _controls(max_work, meter, is_cancelled, now, deadline_ms)
     request = {"op": f"iceberg.schema.{op}", **fields}
     wire = json.dumps(_rust._wire(request, work=host_work), ensure_ascii=True, separators=(",", ":"))
-    # Keep core work admission active in Rust without crossing the Python FFI
-    # for every charge when the caller requested no host controls.
     response_text = (_rust._rust_core.execute_iceberg_wire(wire, charge)
                      if has_controls else _rust._rust_core.execute_iceberg_wire(wire))
     host_work(len(response_text))
@@ -91,7 +87,6 @@ def _call(op: str, fields: dict[str, Any], *, max_work=None, meter=None,
 
 
 def import_schema(source: str, document_id: str, **controls):
-    """Import native schema JSON while retaining exact UTF-16 source text."""
     return _call("import", {"source": source, "id": document_id}, **controls)
 
 

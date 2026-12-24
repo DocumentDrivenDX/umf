@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Mutation index proof custody codecs; test guards are not engine authority."""
-
 import copy
 import json
 import unittest

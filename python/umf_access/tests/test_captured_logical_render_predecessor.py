@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Check the exact pre-Weft refusal boundary for the frozen capture cohort."""
-
 import hashlib
 import json
 import unittest

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Native G01 host approval, final reference, replay and audience smoke.
-
-Run only against an explicitly selected disposable PostgreSQL database:
-``python tests/lifecycle/host-native.py --dsn "$TEST_DATABASE_DSN" \
-  --fixture /private/tmp/umf-g01-native-fixture.json --report /private/tmp/u5.json``.
-"""
 from __future__ import annotations
 
 import argparse
@@ -163,10 +157,6 @@ def main() -> int:
 
             _set_role(connection, configuration["ownerRole"])
 
-            # A command-only source update has no native DDL phases. Publish
-            # its history atomically without creating progress or fencing the
-            # already-valid head, then replay the older applied migration and
-            # require the current installation reference.
             command_document = json.loads(successor["source"]["utf8"])
             commands = command_document["modules"][0]["extensions"]["umf.tables"]["commands"]
             additional_command = json.loads(json.dumps(commands[0]))
@@ -314,7 +304,6 @@ class _EffectBoundaryReached(Exception):
 def _apply_before_first_phase(host, plan, expected_head, file_digest,
                               qualification_profile, evidence_digest,
                               approval_id):
-    """Run approval/predecessor checks but stop before progress or phase effects."""
     class ProbeHost:
         capabilities = host.capabilities
 
@@ -340,7 +329,6 @@ def _apply_before_first_phase(host, plan, expected_head, file_digest,
 
 
 def _lose_final_response(host):
-    """Simulate a lost response only after the no-phase history commit."""
     class LostResponseHost:
         capabilities = host.capabilities
 
@@ -410,8 +398,6 @@ def _run_approval_tamper_matrix(connection, host, plan, file_digest,
         _set_role(connection, owner)
     results.append({"case": "nonowner-decider-write", "refusal": "permission-denied"})
 
-    # The installation owner is the trusted custody principal. Exercise exact
-    # shape/ACL admission, restoring each deliberate test mutation immediately.
     connection.execute(sql.SQL("ALTER TABLE {} ADD COLUMN harness_tamper pg_catalog.int4")
         .format(relation))
     results.append(attempt("altered-approval-shape"))

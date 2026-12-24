@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Transport composition against explicit doubles; native execution is a separate gate."""
 from __future__ import annotations
 
 import asyncio
@@ -53,7 +52,6 @@ class SessionBindingTests(unittest.TestCase):
         self.assertEqual(response["rows"], [{"code": "a"}])
         self.assertIsInstance(response["cursor"], str)
         continued = dict(self.request, after=response["cursor"])
-        # A new per-call binding shares a stable authority-scoped cursor secret.
         self.assertNotIn("error", self.transport().execute(continued))
         denied = self.transport(BATCH).execute(continued)
         self.assertEqual(denied["error"]["code"], "INVALID_CURSOR")

@@ -83,7 +83,6 @@ def check():
     rejects("CLIENT_TYPE", lambda: query.using(Client(OntologyTransport())))
     rejects("CLIENT_TYPE", lambda: Actions(client))
     rejects("CLIENT_TYPE", lambda: SyncActions(Client(OntologyTransport())))
-    # Bound mode cannot be silently switched in either direction.
     rejects("CLIENT_TYPE", lambda: Order.objects.using(Client(OntologyTransport())).using(client))
 
     class LostWrite:
@@ -117,7 +116,6 @@ def check():
 
 if __name__ == "__main__":
     if "--child" in sys.argv:
-        # Resources are created inside the child; no host/connection is inherited.
         print(json.dumps({"pid": os.getpid(), "result": sync_application(SyncClient(SyncHost()))}))
     else:
         result = check()

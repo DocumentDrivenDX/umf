@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Composition custody controls; these test transports confer no native authority."""
-
 import copy
 import json
 import unittest
@@ -37,8 +35,6 @@ class TermConfigurationCustodyTests(unittest.TestCase):
     def test_actual_r20_serialized_keyword_program_refuses_missing_configuration(self):
         root = Path(__file__).resolve().parents[3]
         original = (root / "fixtures/access/term-configuration-custody/r20-keyword-program.json").read_text()
-        # This is the byte-exact original R20 compiler result, with intact owner
-        # structural digest. Refusal occurs before any statement/connection use.
         program = NativeProgram(original, "{}", "0" * 64)
         with self.assertRaisesRegex(ActionRefused, "NATIVE_KEYWORD_CONFIGURATION_REQUIRED"):
             program.checked()
@@ -55,9 +51,6 @@ class TermConfigurationCustodyTests(unittest.TestCase):
         for name in ("bulk-qualified", "bulk-neutral", "keyword", "search-prefilter"):
             original = json.loads((root / ("successor-" + name + "-program.json")).read_text())
             with self.subTest(name=name):
-                # Their source semantic inventories remain correct. The native
-                # ABA witness later proved that unfenced Boolean guards alone
-                # cannot qualify release, so preserve these candidates as reds.
                 _configuration_custody(original)
                 if name.startswith("bulk"):
                     state = object.__new__(_State)
@@ -85,7 +78,6 @@ class TermConfigurationCustodyTests(unittest.TestCase):
                 mutate(bad)
                 with self.subTest(version=version, bad=bad), self.assertRaises(ActionRefused):
                     _configuration_custody(bad)
-        # A preexisting raw term packet is outside composition and stays valid.
         _configuration_custody({"version": "weft.raw-read/0.1", "target": "postgresql18", "obligations": {"termFilter": packet()}})
 
     def test_only_bulk_may_replace_original_admission_namespace(self):

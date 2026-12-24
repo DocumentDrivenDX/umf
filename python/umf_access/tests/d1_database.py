@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""The two databases the D1 tests run on: SQLite, and Wrangler's local D1."""
-
 import json
 import sqlite3
 import subprocess
@@ -13,12 +11,10 @@ INTERNAL_TABLES = (
 
 
 class BatchError(Exception):
-    """The database refused a batch, so none of its statements may persist."""
+    pass
 
 
 class SqliteDatabase:
-    """SQLite with D1's foreign-key and rename settings and its internal tables."""
-
     local_d1 = False
 
     def __init__(self):
@@ -30,7 +26,6 @@ class SqliteDatabase:
             self._connection.execute(statement)
 
     def run(self, *statements):
-        """Run ``sql`` or ``(sql, values)`` items as one atomic batch."""
         self._connection.execute("BEGIN IMMEDIATE")
         try:
             rows = [
@@ -51,8 +46,6 @@ class SqliteDatabase:
 
 
 class LocalD1Database(SqliteDatabase):
-    """A fresh local D1 served by ``d1_local.mjs``."""
-
     local_d1 = True
 
     def __init__(self, wrangler, scratch):
@@ -66,7 +59,7 @@ class LocalD1Database(SqliteDatabase):
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,
-            cwd=scratch,  # Wrangler writes a .wrangler directory here
+            cwd=scratch,
             encoding="utf-8",
         )
         assert self._reply() == {"ready": True}

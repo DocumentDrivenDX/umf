@@ -15,8 +15,6 @@ const assert=(ok:unknown,message:string)=>{if(!ok)throw Error(message);};
 const waitGraph=()=>page.waitForFunction(()=>{const map=document.querySelector<HTMLElement>('#ontology-map .umf-record-map-view');return map?.querySelector('svg')&&(!map.dataset.renderer||map.dataset.state==='ready');});
 const ontology=async(hash='')=>{await page.goto(origin+'reference/core.html'+hash);await page.locator('#load-status').filter({hasText:'assets verified'}).waitFor();await page.locator('#ontology-detail h3').waitFor();await waitGraph();};
 const sameStrings=(actual:string[],expected:string[])=>JSON.stringify([...actual].sort())===JSON.stringify([...expected].sort());
-// Independent authored-source oracle: do not derive these expectations by
-// calling selfModelGraph, which is the projection under test.
 const authoredRecordIds=[
  'document','extensions','reference','element','module','itemType','facets','keyFieldReference','key','relationshipEndpoint','relationshipTarget','relationshipMultiplicity','relationship','semanticType','extensionPackage',
  'extensionKindDefinition','extensionKindCatalog','extensionKindReference','extensionKindDiagnostic','extensionKindValidation','extensionKindEntry','extensionKindCoverage','extensionKindListResult','extensionKindInspection',
@@ -72,7 +70,6 @@ try{
  assert(sameStrings(projected.records.map(record=>record.id),expectedRecordIds),'Self-model projection omitted or added authored Record identities');
  assert(expectedRecordIds.length===24,'Expected the complete authored 24-Record source model');
  assert(expectedRecordIds.filter(id=>JSON.parse(id)[1].startsWith('extensionKind')).length===9,'Expected all nine authored extension-kind Record identities');
- // Definition search must expose suggestions without opening browse disclosures.
  for(const width of [1280,390]){
   await page.setViewportSize({width,height:900});await ontology();
   const finder=page.getByRole('combobox',{name:'Find a definition'}),suggestions=page.getByRole('listbox',{name:'Matching definitions'});
@@ -109,7 +106,6 @@ try{
   await currentFinder.fill('   ');assert(await currentFinder.getAttribute('aria-expanded')==='false','Whitespace opened suggestions');
   checks.push(`Definition autocomplete at ${width}px: immediate ranked results, keyboard/pointer navigation, focus, Back, dismissal and empty states`);
  }
- // The default is the whole model, fitted into a substantial graph viewport.
  for(const [width,height] of [[1440,900],[1280,800],[798,900],[390,844]] as const){
   await page.setViewportSize({width,height});await ontology();
   const viewport=page.getByRole('region',{name:'Ontology graph; scroll to pan when zoomed'});

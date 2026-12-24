@@ -77,7 +77,6 @@ try:
         time.sleep(.02)
     assert waiting, "Revoker did not block behind actual shared guard"
     assert "ACK" not in revoker.lines, "Premature revocation acknowledgment"
-    # The tested final boundary is native statement result release, not HTTP response release.
     reader.send("SELECT 'FINAL_NATIVE_RELEASE'; COMMIT; SELECT 'DRAINED';")
     reader.wait("DRAINED")
     revoker.wait("ACK")
@@ -91,7 +90,6 @@ try:
     reader.close(); reader = None
     revoker.close(); revoker = None
 
-    # Session-level guard survives native transaction completion while host rows remain live.
     for mode in ['release', 'cancel', 'early-native-close-negative-control']:
         run("UPDATE sec.assignment SET active=true WHERE staff_id='Alice' AND project_id='A';")
         reader = Session("umf_security_alice")

@@ -5,7 +5,6 @@ import {
  classifyPostgresqlRecord,verifyPostgresqlRecordClassification,recoverPostgresqlRecordCapture,
  importPostgresqlCatalogCapture,getPostgresqlColumnMetadata,
 } from '../../src/index-node-v4';
-// Reuse the complete captured Field fixture and its ordinary two-column relation.
 const fixture=await Bun.file('fixtures/validation/field-postgresql-native.json').json();
 const nativeSource=fixture.nativeSource as string;
 const document=()=>importPostgresqlCatalogCapture(nativeSource,{id:'postgresql-native-classification'});

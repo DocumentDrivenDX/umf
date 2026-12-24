@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""The D1 person-write companion: owner scope, receipts and declared updates."""
-
 import json
 
 import pytest
@@ -23,7 +21,6 @@ def _installed(database, source=SOURCE, writable=_WRITABLE):
 
 
 def _invoke(database, artifact, record, kind, values, key, actor="one"):
-    """Run the batch a host sends: guard, mutation, receipt, observation."""
     identity = (actor, "operation", key)
     rows = database.run(
         artifact["guard"],
@@ -46,11 +43,9 @@ def test_owner_scoped_writes_apply_once_per_invocation_key(d1_database):
     )
     assert other == 0
     assert _invoke(database, artifact, "Note", "update", (*changed, "one"), "k3") == 1
-    # Replaying a key returns its receipt and changes nothing.
     replay = (7, 0, "replayed", "a", "one")
     assert _invoke(database, artifact, "Note", "update", replay, "k3") == 1
     assert database.run(note) == [[{"owner": "one", "amount": -1, "payload": "second"}]]
-    # Another person's note is not a visible foreign-key target.
     task = ("a", "two", "theirs")
     assert _invoke(database, artifact, "Task", "insert", task, "k4", "two") == 0
     task = ("a", "one", "mine")
@@ -117,7 +112,6 @@ def test_declared_update_replay_changes_nothing(d1_database):
         values = (payload, "a", "one")
         assert _invoke(d1_database, artifact, "Note", "update", values, "k") == 1
     assert d1_database.run("SELECT payload FROM notes") == [[{"payload": "first"}]]
-    # The receipt belongs to one person and key, so a new key applies.
     values = ("second", "a", "one")
     assert _invoke(d1_database, artifact, "Note", "update", values, "k2") == 1
     assert d1_database.run("SELECT payload FROM notes") == [[{"payload": "second"}]]

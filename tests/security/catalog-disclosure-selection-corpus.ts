@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Actual original-kernel selection provenance, not native authority. @covers US-056-AC6 */
+/** @covers US-056-AC6 */
 import {ref} from './fixture';
 import {catalogRuntimeFixture,graphRuntimeFixture,compileRuntimeFixture} from './catalog-runtime-fixture';
 import {evaluateCandidateCatalogReadDisclosureScan as select,evaluateCandidateCatalogReadDisclosureScanWithinOperation as within,evaluateCandidateCatalogAction,evaluateCandidateCatalogScan} from '../../src/extensions/security/catalog-runtime-candidate';

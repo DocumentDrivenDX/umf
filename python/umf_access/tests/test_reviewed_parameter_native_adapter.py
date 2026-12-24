@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Focused host-side checks for the Rust-reviewed-parameter protocol."""
 from __future__ import annotations
 
 import ast

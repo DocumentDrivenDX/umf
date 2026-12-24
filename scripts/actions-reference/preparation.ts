@@ -12,10 +12,8 @@ import {admitReferenceRequest,canonicalReferenceVersions,type ReferenceInvokeReq
 import type {RetainedActionRevision} from './revisions';
 export interface PreparedReferenceAction {target:RevisionReference;source:Document;action:Action;inputs:ActionInputs;frames:{id:string;access:'read'|'write';identity:SelectedActionIdentity}[];expectedVersions:ReturnType<typeof canonicalReferenceVersions>;deployment?:ReferenceHandlerDeployment}
 const preparedHandlers=new WeakMap<PreparedReferenceAction,ReferenceHandlerRegistry>();
-/** Host-only admitted capability, deliberately absent from copied/serialized metadata. */
 export function referencePreparedHandlers(prepared:PreparedReferenceAction,fallback?:ReferenceHandlerRegistry):ReferenceHandlerRegistry|undefined{return preparedHandlers.get(prepared)??fallback;}
 const refuse=(code:string,message:string):never=>{throw new UmfError(code,message);};
-/** Whole selected declaration admission precedes narrow compilers and typed input handling. No native execution claim. */
 export function prepareReferenceAction(revisionInput:RetainedActionRevision,requestInput:ReferenceInvokeRequest,handlers?:ReferenceHandlerRegistry,freshDeployment=true):PreparedReferenceAction {
  const revision=copyJson(revisionInput) as unknown as RetainedActionRevision;
  const request=admitReferenceRequest(requestInput,'invoke');

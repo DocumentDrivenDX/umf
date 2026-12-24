@@ -108,8 +108,6 @@ for s in ['0001-01-01','2000-02-29','9999-12-31']:
 add('date-original-null',True,single('date',orig(None),valueProfile=PROFILE))
 add('date-transformed-explicit-profile',True,single('date',{**selected('date-truncate','date-output',5),'value':{'date':'2000-02-01'},'valueProfile':PROFILE},valueProfile=PROFILE))
 
-# Exact closed members and source pins. These are independent requirements,
-# not a recreation of production schema validation.
 for where in ['/batch','/batch/policy','/batch/protection','/batch/domains/0','/batch/columns/0','/batch/columns/0/field',
               '/batch/rows/0/0','/batch/rows/1/0','/batch/rows/2/0','/batch/rows/3/0','/batch/rows/3/0/selection',
               '/batch/rows/3/0/transform','/batch/rows/3/0/outputDomain']:

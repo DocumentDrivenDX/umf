@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Source/authority-path observations only; not a new query compiler or native permit. */
 import source from './protection/current-query-source.json';
 import scenarios from './protection/current-query-read-scenarios.json';
 import modesSource from './protection/query-value-modes-source.json';
@@ -34,7 +33,6 @@ export function runQueryValueSourceCorpus(){
    check(variant+':'+operator+':source-mode-conjunction',false,mode===catalogMode&&mode!=='prohibited');
   }
  }
- // Explicit new canonical source positive; no declarations are inserted into r1/r2.
  const modes:any=structuredClone(modesSource),mp=compileCandidateCatalogProgram(modes.policy,modes.catalog,modes.closure,modes.ontology),selection=[{scan:'s0',type:ref('Resource'),fields:[ref('salary'),ref('token')]}];
  const render=(f:any,p:any=compileCandidateCatalogProgram(f.policy,f.catalog,f.closure,f.ontology))=>evaluateCandidateCatalogScanBatch(p,f.owner,f.logicalCut,selection);
  const action=(f:any,name:string,p:any=compileCandidateCatalogProgram(f.policy,f.catalog,f.closure,f.ontology),empty=false)=>evaluateCandidateCatalogAction(p,f.owner,f.logicalCut,{action:name,targets:[ref('Resource')],resources:empty?[]:[{type:ref('Resource'),key:[{string:'r1'}]}],fields:[]});
@@ -57,7 +55,6 @@ export function runQueryValueSourceCorpus(){
  const wrongProject:any=structuredClone(modes);const project=structuredClone(wrongProject.logicalCut.facts.find((f:any)=>f.type.elementId==='Project'));project.key=[{string:'p2'}];project.fields[0].value={string:'p2'};wrongProject.logicalCut.facts.push(project);wrongProject.logicalCut.facts.find((f:any)=>f.type.elementId==='Ownership').fields.find((v:any)=>v.field.elementId==='ownerProject').value={string:'p2'};check('new-source:other-project-read-filters',[],render(wrongProject).scans[0]!.rows);
  for(const intent of modes.intendedOriginalActions)check('new-source:'+intent.operator+':other-project-original-denies',['deny'],action(wrongProject,intent.action).rows.map(r=>r.decision));
  check('new-source:storage-input-still-not-live','refused',evaluateCandidateCatalogScanBatch(mp,modes.owner,modes.logicalCut,[{scan:'s0',type:ref('Resource'),fields:[ref('clear')]}]).status);
- // Explicit new legacy diagnostic source; it is not inserted into the named0.2 source.
  const f=evaluationFixture();f.policy.revision='query-value-legacy-policy-r1';f.resolution.ontology.revision='query-value-legacy-ontology-r1';f.policy.ontology.revision=f.resolution.ontology.revision;f.cut.policyRevision=f.policy.revision;f.cut.ontologyRevision=f.resolution.ontology.revision;
  const salary=f.resolution.ontology.entities.find(e=>e.type.elementId==='Resource')!.fields.find(f=>f.ref.elementId==='salary')!;salary.queryUse={predicate:'original-authorized'};f.resolution.ontology.actions.push('query-original');
  const request={action:'read',output:[ref('salary')],queryUses:[{field:ref('salary'),operator:'predicate' as const,originalAction:'query-original'}]};

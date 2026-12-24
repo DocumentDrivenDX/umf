@@ -42,7 +42,6 @@ from umf_access.protocols import (
     Rejected,
 )
 
-# The peer-authenticated role must be the operating-system account that runs this script.
 LOGIN = getpass.getuser()
 
 bin = Path("/opt/homebrew/opt/postgresql@18/bin")
@@ -213,8 +212,6 @@ try:
 
     class Admission:
         def admit(self, conn, program, *, deadline):
-            # The owner deployment fixture and the runtime share this transactional
-            # fence. The application identity has no owner, DDL, role or bypass power.
             conn.execute("SELECT pg_advisory_xact_lock_shared(8117003)")
             roles = conn.execute(
                 "SELECT session_user::text,current_user::text,rolsuper,rolcreaterole,rolbypassrls FROM pg_roles WHERE rolname=session_user"
@@ -334,8 +331,6 @@ try:
         "SELECT status FROM native_app.orders WHERE id='o-2'"
     ).fetchone() == ("draft",)
     cases.append("native primary-key violation confirms rollback")
-    # Original early SRE NOWAIT makes the historical post-admission barrier
-    # unreachable. Retain SERIALIZABLE and prove first-lock contention instead.
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
     entered, release = Event(), Event()
@@ -406,8 +401,6 @@ try:
         "actual native row-lock timeout confirms rollback before returning TimedOut"
     )
 
-    # Lose the commit acknowledgement after a real native COMMIT. Reconciliation
-    # uses another actual connection, original store/epoch and the retained xid8.
     class LostAck:
         def __init__(self, connection):
             self.original = connection
@@ -495,7 +488,6 @@ try:
         result = await e.validate(Approve, {"order": OrderKey(id="o-1")})
         assert result.valid and c.info.transaction_status == 0
         cases.append("real async generated client and validation rollback")
-        # Hold a native row lock so cancellation occurs in original business I/O.
         admin.execute("BEGIN")
         admin.execute("SELECT * FROM native_app.orders FOR UPDATE")
         task = asyncio.create_task(e.invoke(Approve, {"order": OrderKey(id="o-1")}))
@@ -696,8 +688,6 @@ try:
         "public generated command preserves async plan type and executes without sync I/O"
     )
 
-    # Independent native deployment is constrained to a SECURITY DEFINER
-    # operation that takes the exclusive counterpart of the admission fence.
     import concurrent.futures
     import threading
 

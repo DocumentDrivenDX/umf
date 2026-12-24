@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Shared local codec boundary; target transport and temporal qualification held."""
-
 import unittest
 from decimal import Decimal
 from typing import Annotated, ClassVar
@@ -12,8 +10,6 @@ from umf_access.types import MISSING, StrictModel
 
 
 def check_amount(value):
-    # Resolve the function from its owner on every call, just as generated
-    # wrappers do. Patching the shared runtime changes an unchanged model.
     from umf_access import values
 
     return values.validate_decimal(value, precision=12, scale=2)

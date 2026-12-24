@@ -77,7 +77,6 @@ test('column drops resolve nested policy references by stable field identity and
 
 test('column drops detect related-policy references from other selected tables and order reviewed rewrites first',()=>{
  const old=legalSource(),oldJoin=old.modules[0]!.extensions['umf.tables'].tables.find((t:any)=>t.id==='matter_teams')!;
- // Remove the fixture's reverse relation so this cross-table relation is acyclic.
  const oldMatters=old.modules[0]!.extensions['umf.tables'].tables.find((t:any)=>t.id==='matters')!;
  oldMatters.policy.person=Object.fromEntries(['select','insert','update','delete'].map(command=>[command,{kind:'allow'}]));
  oldJoin.policy.person.select={kind:'related',record:{module:'legal_lifecycle',element:'matters'},matches:[{source:{module:'legal_lifecycle',element:'matter_teams__matter_id'},target:{module:'legal_lifecycle',element:'matters__matter_id'}}],rule:{kind:'owner',field:{element:'matters__court',module:'legal_lifecycle'}}};

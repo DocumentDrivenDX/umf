@@ -21,7 +21,6 @@ export interface SparkNativeEngine {
     renameField(fields:{document:Document;options:Parameters<RenameSparkField>[1]}):unknown;
   };
 }
-/** Default-root wrappers over the closed native family dispatcher. */
 export function createSparkRustDefault(engine:SparkNativeEngine,isNativeError:Guard=()=>false,createRegistry:()=>Registry) {
   const call=<T>(run:()=>T):T=>{try{return run();}catch(error){if(!isNativeError(error))throw error;const native=error as {code?:unknown;message?:unknown;path?:unknown};if(typeof native.code!=='string'||CONTROL_CODES.has(native.code))throw error;const code=native.code;if(code==='REQUEST'||code.startsWith('SPARK_'))throw new UmfError(code,String(native.message??''),typeof native.path==='string'?native.path:'');throw error;}};
   return Object.freeze({

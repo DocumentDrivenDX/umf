@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Operator-named tolerated platform functions, with fake catalogs (CONTRACT-081, #201)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -62,7 +61,6 @@ def test_privilege_check_refuses_unless_every_name_qualifies(monkeypatch, found,
 
 
 def drive(cfg, qualifying, external=False):
-    """Run the correspondence generator against a scripted catalog; return the statements asked."""
     source = {"configuration": cfg, "expectedCatalog": {"tables": [{"name": "notes"}]}}
     expected = {"nativeWitness": {"schema": (10, 1)}, "version": "umf.table-installation/0.2"}
     roles = {"identities": {cfg["personRole"]: 2, cfg["batchRole"]: 3, cfg["ownerRole"]: 1}}

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Private FieldRef host-observation prototype; no default capture routing."""
-
 from __future__ import annotations
 
 import sys
@@ -35,7 +33,6 @@ def test_private_all_empty_observation_and_dto_encoding_share_work_session():
 
 
 def test_private_all_empty_callback_preserves_recursive_visit_read_trace():
-    """Pin the observed host-read trace without claiming full validator parity."""
     from umf_access.capture import _validate_node
 
     root = RecordRef("demo", "Root", (FieldRef("demo", "Root", "id"),))
@@ -87,7 +84,6 @@ def test_private_all_empty_callback_preserves_recursive_visit_read_trace():
 
 
 def test_private_all_empty_visit_dispatch_preserves_child_first_fault():
-    """The final live args read is recursively visited, with owner faults intact."""
     from umf_access.capture import _validate_node
 
     root = RecordRef("demo", "Root", (FieldRef("demo", "Root", "id"),))
@@ -632,7 +628,6 @@ def test_field_join_tuple_foreign_field_refuses_before_later_tuple_child():
 @pytest.mark.parametrize("value", [Node("column", ()), object()])
 def test_field_join_tuple_visit_refuses_unsupported_graph_shapes(value):
     if type(value) is object:
-        # Passive values are ignored by the predecessor's visit dispatch.
         observe_field_join_tuple(value, ())
     else:
         with pytest.raises(TypeError, match="unsupported captured graph shape"):

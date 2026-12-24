@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Real generated public-CLI Spark HLL++ correspondence and exact-cardinality observations.
-
-Run with an owned generated fixture directory and the repository fixture source.
-The caller supplies fresh installed SDK/compiler wheels and pinned Delta jars.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -22,7 +16,6 @@ from umf_access.targets import binding_digest
 
 
 def descriptor_controls(paths):
-    """Exercise actual original compiler outputs without starting a native engine."""
     import copy
 
     from umf_access.build.approximate import require_approximate_profile

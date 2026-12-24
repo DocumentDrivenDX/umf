@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Synthetic domain authoring layered on a cloned legal fixture, never the base history input. */
 import {legalSource} from '../lifecycle/legal-fixture';
 
 const moduleId='legal_lifecycle';

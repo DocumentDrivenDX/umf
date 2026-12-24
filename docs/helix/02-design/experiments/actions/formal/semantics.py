@@ -34,7 +34,6 @@ check('approve pending reaches approved',z3.And(bound,approve_pre,status==0,appr
 check('approve approved admits business no-op',z3.And(bound,approve_pre,status==1,approve_q),'sat',(status,newstatus))
 check('approve cannot leave status pending',z3.And(bound,approve_pre,approve_q,newstatus!=1),'unsat')
 check('always-refuse relation has no success witness',z3.BoolVal(False),'unsat')
-# Independently enumerate relational witnesses, not expected command transitions.
 worlds=[]
 for c,p in itertools.product([False,True],repeat=2):
  worlds.append({'fields':{'order.id':'o1','order.status':'created'},'entities':['o1','c1','p1'],'customerLink':c,'productLink':p})
@@ -43,26 +42,21 @@ assert projection(worlds[0])==projection(worlds[-1])
 assert (worlds[0]['customerLink'] and worlds[0]['productLink']) != (worlds[-1]['customerLink'] and worlds[-1]['productLink'])
 results.append({'name':'rules/1 association observational equivalence','answer':'counterexample','worlds':[worlds[0],worlds[-1]],'reason':'Every old state leaf observes only same fields/entity existence; operators preserve equality of observations. Relationship references annotate dependencies but do not observe links.'})
 results.append({'name':'cross-Key alias','answer':'counterexample','keys':[{'key':'pk','tuple':[7]},{'key':'email','tuple':['a@b']}],'sameNativeEntity':7,'withinKeyEquality':False,'reason':'Different Key identities do not imply different native instances; deleting through pk then using email evades binding-identity-only checks.'})
-# Disjoint edge carriers share the target incoming-cardinality invariant.
 results.append({'name':'disjoint write sets share relationship invariant','answer':'counterexample','initialIncomingEdges':0,'maxIncomingEdges':1,'schedule':['A reads incoming count 0','B reads incoming count 0','A adds o1->p1','B adds o2->p1'],'finalIncomingEdges':2})
 before_uid,after_uid=z3.Ints('before_uid after_uid')
 check('native identity may change across unprotected resolution',z3.And(before_uid>=1,before_uid<=2,after_uid>=1,after_uid<=2,before_uid!=after_uid),'sat',(before_uid,after_uid))
 check('transaction-coupled canonical identity excludes rebinding',z3.And(before_uid==after_uid,before_uid!=after_uid),'unsat')
-# Corrected link observations distinguish the counterexample twins.
 assert (worlds[0]['customerLink'],worlds[0]['productLink']) != (worlds[-1]['customerLink'],worlds[-1]['productLink'])
 results.append({'name':'corrected linked observation separates twins','answer':'checked','oldObservationEqual':True,'newObservationEqual':False})
-# Canonical identity, unlike Key ID, identifies delete/use aliases.
 canonical={('pk',7):7,('email','a@b'):7}
 deleted={canonical[('pk',7)]}
 assert canonical[('email','a@b')] in deleted
 results.append({'name':'canonical cross-Key delete/use check','answer':'checked','useAfterDeleteRefused':True})
-# Final-state restoration cannot erase an attempted capability violation.
 allowed_reads={'order.status'};allowed_writes={'order.status'}
 access_traces=[ [('read','customer.secret')], [('write','sentinel'),('restore','sentinel')] ]
 for trace in access_traces:
  assert any(target not in (allowed_reads if kind=='read' else allowed_writes) for kind,target in trace)
 results.append({'name':'attempted access differs from final-state frame check','answer':'checked','rejectedTraces':access_traces})
-# Small exhaustive pairwise interference classification on independently stated intent.
 composition=[]
 for a,b in itertools.product(['reserve-p1','approve-o1','link-o1-p1'],repeat=2):
  reads={'reserve-p1':{'stock:p1','absent:o1'},'approve-o1':{'status:o1'},'link-o1-p1':{'incoming:p1'}}

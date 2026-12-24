@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fresh empty-table schema admission; run only with an explicitly owned PG lease."""
-
 import getpass
 import json
 import os
@@ -20,7 +18,6 @@ from umf_access.targets import (
 )
 from umf_access.types import StrictModel
 
-# The peer-authenticated role must be the operating-system account that runs this script.
 LOGIN = getpass.getuser()
 
 
@@ -140,7 +137,6 @@ try:
                 try:
                     target.verify()
                     if name != "baseline":
-                        # An empty result is not evidence of correct schema admission.
                         target.read(entry, Empty())
                 except (ReadBuildError, ReadObligationUnmet, TargetMismatch) as error:
                     failure = {"type": type(error).__name__, "message": str(error)}

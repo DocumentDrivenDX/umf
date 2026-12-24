@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Actual offline CLI/chain behavior with byte and source tamper controls."""
 import contextlib
 import hashlib
 import io

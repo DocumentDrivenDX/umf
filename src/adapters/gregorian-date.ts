@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Explicit civil-date recipe; does not select semantics for a bare core date. */
 export const GREGORIAN_DATE_PROFILE='umf-gregorian-date/1.0.0' as const;
 export interface GregorianDate {
  readonly profile:typeof GREGORIAN_DATE_PROFILE;
@@ -28,6 +27,5 @@ export function truncateGregorianDate(token:string,unit:string):string {
  if(unit==='day')return source.originalText;
  const month=unit==='year'?1:unit==='quarter'?1+3*Math.floor((source.month-1)/3):source.month;
  const result=String(source.year).padStart(4,'0')+'-'+String(month).padStart(2,'0')+'-01';
- // The same explicit recipe owns output validity; never defer to a host Date.
  return parseGregorianDate(result).originalText;
 }

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Isolated PostgreSQL18 legal fixture oracle. No real firm data or managed claims."""
 from __future__ import annotations
 
 import argparse
@@ -87,9 +86,6 @@ with psycopg.connect(args.dsn,autocommit=True) as admin:
                 return apply_table_migration(admin,current,approved_digest=current['digest'],expected_head=head,person_roles=(alice,bob),**kwargs)
         first=apply(initial,None,file_digest=file_digest)
         check('initial-commit-ledger',first['generation']==1)
-        # Exercise the new durable phase runner in an isolated second schema:
-        # the fixture's bounded typed backfill commits independently from the
-        # final source/history publication.
         mixed_cfg={**cfg,'schema':prefix+'mixed_schema','ownerRole':prefix+'mixed_owner',
             'personRole':prefix+'mixed_person','batchRole':prefix+'mixed_batch',
             'groupRoles':{'billing_admin':prefix+'mixed_billing'}}
@@ -198,8 +194,6 @@ with psycopg.connect(args.dsn,autocommit=True) as admin:
         try:apply(initial,None,file_digest='a'*64)
         except CatalogError as error:check('edited-applied-file-refuses',str(error)=='migration-file-digest-conflict')
         else:raise AssertionError('edited file admitted')
-        # A lower source-declared effect bound must roll back the appended column,
-        # new check, FK, data change, RLS state and ledger together.
         too_small=source('evolved.json')
         next(c for c in too_small['modules'][0]['extensions']['umf.tables']['commands'] if c['id']=='backfill_review')['body']['maxRows']=1
         failed=plan('002-small',initial['next'],bundle(too_small),{'id':'001','digest':initial['digest']},forward['options'])

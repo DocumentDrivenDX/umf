@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Sessions on the `umf.signed-identity/0.1` profile, on PostgreSQL 18 (CONTRACT-087 Session, SD-034 slice 3).
-
-Many people through one person role: each lease signs for its own transaction, the database
-verifies before any operation, nothing carries over to the next use of the connection, and a
-caller's transaction has one identity. Fabricated people and keys, on the Unix-socket-only
-cluster of `test_tolerated_functions_native.py`.
-"""
 from __future__ import annotations
 
 import asyncio

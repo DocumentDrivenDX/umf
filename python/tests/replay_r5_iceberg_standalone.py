@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Run the installed R5 Iceberg binding corpus without pytest or Pydantic."""
 
 from __future__ import annotations
 
@@ -115,7 +114,7 @@ def main() -> None:
 
     meter_calls = []
     assert api.inspect(document, meter=meter_calls.append)["valid"] and meter_calls and sum(meter_calls) > 0
-    assert api.inspect(document)["valid"]  # a new operation has a new budget/control context
+    assert api.inspect(document)["valid"]
 
     def refusal(controls, code, label, *, order=None):
         _, error = caught(lambda: api.inspect(document, **controls))

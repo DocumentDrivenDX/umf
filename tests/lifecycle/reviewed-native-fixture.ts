@@ -38,9 +38,6 @@ function dropCourt(source:any){
 }
 function dropCourtAfterPolicyRewrite(source:any){
  const d=dropCourt(source),matter=d.modules[0]!.extensions['umf.tables'].tables.find((t:any)=>t.id==='matters')!;
- // The retired field was an authorization principal for SELECT. The successor
- // explicitly binds the same intended person visibility to a distinct host-
- // assigned identity field before PostgreSQL drops the old policy dependency.
  matter.policy.person.select={kind:'owner',field:ref('matters__authorization_principal')};
  return d;
 }

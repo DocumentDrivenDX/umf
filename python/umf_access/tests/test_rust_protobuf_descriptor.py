@@ -101,7 +101,6 @@ def test_malformed_eleven_byte_unknown_varint_is_rejected_on_read_and_write() ->
 
 
 def test_four_megabyte_unknown_field_round_trips_despite_expanded_hex() -> None:
-    # 3-byte tag + 4-byte length + payload = the contract's exact input cap.
     payload_size = 3_999_993
     body = bytes(payload_size)
     length = _varint(payload_size)

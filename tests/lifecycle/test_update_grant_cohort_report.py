@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Focused source guard tests; synthetic reports never qualify installed artifacts.
-
-Compile the actual pure helper and pre-DB statements from the witness AST so
-these guards can run without importing an installed native UMF/PG pair. No
-witness statement is rewritten and no database or native behavior is substituted.
-"""
 from __future__ import annotations
 
 import argparse
@@ -62,7 +56,6 @@ class CohortReportGuards(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.core = self.root / "core-fixture.whl"
         self.codegen = self.root / "codegen-fixture.whl"
-        # Hash-binding unit fixtures, not real wheels or capability evidence.
         self.core.write_bytes(b"synthetic-core-unit-fixture")
         self.codegen.write_bytes(b"synthetic-codegen-unit-fixture")
         self.versions = {

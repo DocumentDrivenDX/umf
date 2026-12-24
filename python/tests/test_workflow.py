@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Conformance of umf.workflow with the Rust and TypeScript workflow suites.
-
-The cases mirror crates/umf-core/tests/workflow.rs and scripts/workflow-browser.ts for
-the operations that the binding exposes (inspect, compile, elapsed durations), over the
-same reply fixture.
-"""
 
 import copy
 import json
@@ -170,7 +164,6 @@ def test_engine_mirrors_the_module_functions() -> None:
     assert engine.parse_elapsed_duration("PT5S")["ok"] is True
 
 
-# --- Decision functions: the shared vectors that the Rust and TypeScript suites also run ---
 
 VECTORS = json.loads((FIXTURE.parent / "decisions.json").read_text("utf-8"))
 
@@ -252,7 +245,6 @@ def test_decisions_are_deterministic_and_keep_no_state() -> None:
     source_bytes = (FIXTURE.parent / entry["file"]).read_bytes()
     first = workflow.resolve_workflow_wait(source_bytes, CORRELATED_PROFILE, case["request"])
     assert workflow.resolve_workflow_wait(source_bytes, CORRELATED_PROFILE, case["request"]) == first
-    # Replaying a resolved wait with an extra call is refused, then the plain log works again.
     request: Any = case["request"]
     again: Any = {**request, "calls": [*request["calls"], *request["calls"]]}
     refused = workflow.resolve_workflow_wait(source_bytes, CORRELATED_PROFILE, again)

@@ -1,5 +1,3 @@
-"""Value-level checks for request-snapshot batch calls and bound programs."""
-
 from __future__ import annotations
 
 import hashlib

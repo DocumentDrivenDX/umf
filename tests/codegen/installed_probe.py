@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Installed native parity, writer faults and trusted-resource controls."""
 from __future__ import annotations
 
 import argparse
@@ -71,9 +70,6 @@ with patch.object(subprocess,'Popen',side_effect=only_native_worker), \
         except GenerationError as error:
             observed = {'ok':False,'error':{'code':error.code,'message':str(error)}}
             if error.path is not None: observed['error']['path']=error.path
-        # Equality would treat int 1 and float 1.0 as equal. The retained
-        # predecessor corpus is a JSON-byte contract, so compare canonical
-        # output bytes to preserve numeric token/type behavior as well.
         observed_bytes = json.dumps(observed, ensure_ascii=True,
                                     separators=(',', ':'), allow_nan=False).encode('ascii')
         expected_bytes = json.dumps(item['expected'], ensure_ascii=True,
@@ -92,7 +88,6 @@ with patch.object(subprocess,'Popen',side_effect=only_native_worker), \
         assert check_package(output,result)==[]
         assert before==tree(parent)
         assert mtimes=={str(p.relative_to(parent)):p.stat().st_mtime_ns for p in parent.rglob('*')},'check mutated timestamps'
-        # Compiled catalogs have a separate owner and survive regeneration.
         catalog=output/'shop/_umf/catalog.json'
         catalog.write_bytes(b'{"retained":true}\n')
         write_package(output,result)
@@ -109,7 +104,6 @@ with patch.object(subprocess,'Popen',side_effect=only_native_worker), \
         modified=output/'shop/models.py';modified.write_text('hand edit')
         refuses('OUTPUT_CHANGED',lambda:write_package(output,result))
         assert modified.read_text()=='hand edit'
-        # A symlink is never followed by generation or check.
         link=parent/'link';link.symlink_to(output,target_is_directory=True)
         refuses('OUTPUT_CHANGED',lambda:check_package(link,result))
         bad=copy.deepcopy(result);bad['files'][0]['path']='../escape.py'
@@ -121,7 +115,6 @@ with patch.object(subprocess,'Popen',side_effect=only_native_worker), \
         assert error.recovery is not None
         assert tree(Path(error.recovery)/'previous')=={f['path']:f['text'].encode() for f in result['files']}
         assert not fresh.exists()
-    # The installed CLI must preserve CRLF source custody and keep check read-only.
     from umf_codegen.__main__ import main
     with tempfile.TemporaryDirectory(dir=Path(tempfile.gettempdir()).resolve(),prefix='umf-codegen-cli-') as directory:
         parent=Path(directory);schema=parent/'source.json';output=parent/'generated'

@@ -137,13 +137,13 @@ test('invalid stage, source kind, survivorship strategy, scope, and missing requ
 
   const invalidModulePayloads: unknown[] = [
     {},
-    {source: {kind: 'parquet'}}, // missing required stage
-    {stage: 'bronze'}, // invalid stage
-    {stage: 'raw', source: {location: 's3://bucket/a'}}, // missing required source.kind
-    {stage: 'raw', source: {kind: 'xml'}}, // invalid source.kind
-    {stage: 'ingested', ingestion: {keyFields: ['id']}}, // missing required ingestion.mode
-    {stage: 'ingested', ingestion: {mode: 'upsert'}}, // invalid ingestion.mode
-    {stage: 'curated', castFormat: 'yyyy-MM-dd'}, // mixing module and element keys
+    {source: {kind: 'parquet'}},
+    {stage: 'bronze'},
+    {stage: 'raw', source: {location: 's3://bucket/a'}},
+    {stage: 'raw', source: {kind: 'xml'}},
+    {stage: 'ingested', ingestion: {keyFields: ['id']}},
+    {stage: 'ingested', ingestion: {mode: 'upsert'}},
+    {stage: 'curated', castFormat: 'yyyy-MM-dd'},
   ];
 
   for (const payload of invalidModulePayloads) {
@@ -154,13 +154,13 @@ test('invalid stage, source kind, survivorship strategy, scope, and missing requ
 
   const invalidElementPayloads: unknown[] = [
     {},
-    {castFormat: ''}, // empty pattern string
-    {castFormat: {dialect: 'spark-datetime'}}, // missing required pattern
-    {derivation: {}}, // empty derivation
-    {derivation: {candidates: [{priority: 1}]}}, // missing required sourceRef
-    {derivation: {survivorship: {orderBy: 'ts'}}}, // missing required strategy
-    {derivation: {survivorship: {strategy: 'magic'}}}, // invalid strategy
-    {stage: 'curated', castFormat: 'yyyy-MM-dd'}, // mixing module and element keys
+    {castFormat: ''},
+    {castFormat: {dialect: 'spark-datetime'}},
+    {derivation: {}},
+    {derivation: {candidates: [{priority: 1}]}},
+    {derivation: {survivorship: {orderBy: 'ts'}}},
+    {derivation: {survivorship: {strategy: 'magic'}}},
+    {stage: 'curated', castFormat: 'yyyy-MM-dd'},
   ];
 
   for (const payload of invalidElementPayloads) {
@@ -197,7 +197,6 @@ test('unknown vocabularies and unknown extension members are preserved losslessl
   }
 });
 
-// 0.2.0: members the umf-transform compiler reads to shape curated and gold models.
 const compilerDocument = (): Document => ({
   umf: '0.10.0',
   id: 'orders-gold',
@@ -294,26 +293,26 @@ test('0.2.0 rejects malformed compiler members, joins without a condition, and m
   const goldExt = () => moduleExtensions(compilerDocument(), 1)[TRANSFORM_ID] as Record<string, unknown>;
 
   const invalidModulePayloads: unknown[] = [
-    {...goldExt(), joins: [{alias: 'o', on: 'c.id = o.id'}]}, // missing required join table
-    {...goldExt(), joins: [{table: 'orders', alias: 'o'}]}, // non-CROSS join without on
-    {...goldExt(), joins: [{table: 'orders', alias: 'o', joinType: 'INNER', on: ''}]}, // empty on
-    {...goldExt(), joins: [{table: 'calendar', joinType: 'CROSS', on: 'true'}]}, // CROSS join with on
-    {...goldExt(), joins: [{table: 'orders', joinType: 'OUTER', on: 'a = b'}]}, // invalid joinType
-    {...goldExt(), nodeId: ''}, // empty nodeId
-    {...goldExt(), baseTable: 7}, // non-string baseTable
-    {...goldExt(), where: ''}, // empty where
-    {...goldExt(), groupBy: 'c.customer_id'}, // groupBy must be an array
-    {...goldExt(), materialization: ''}, // empty materialization
-    {...goldExt(), columns: [{sourceColumn: 'TOTAL'}]}, // column override missing name
-    {...goldExt(), foreignKeys: [{column: 'customer_id', referencesTable: 'customers'}]}, // missing referencesColumn
+    {...goldExt(), joins: [{alias: 'o', on: 'c.id = o.id'}]},
+    {...goldExt(), joins: [{table: 'orders', alias: 'o'}]},
+    {...goldExt(), joins: [{table: 'orders', alias: 'o', joinType: 'INNER', on: ''}]},
+    {...goldExt(), joins: [{table: 'calendar', joinType: 'CROSS', on: 'true'}]},
+    {...goldExt(), joins: [{table: 'orders', joinType: 'OUTER', on: 'a = b'}]},
+    {...goldExt(), nodeId: ''},
+    {...goldExt(), baseTable: 7},
+    {...goldExt(), where: ''},
+    {...goldExt(), groupBy: 'c.customer_id'},
+    {...goldExt(), materialization: ''},
+    {...goldExt(), columns: [{sourceColumn: 'TOTAL'}]},
+    {...goldExt(), foreignKeys: [{column: 'customer_id', referencesTable: 'customers'}]},
     {...goldExt(), foreignKeys: [{column: 'a', referencesTable: 'b', referencesColumn: 'c', crossPipeline: 'yes'}]},
-    {stage: 'ingested', source: {kind: 'parquet', relation: ''}}, // empty source.relation
-    {stage: 'ingested', source: {kind: 'parquet', orderBy: '_load_ts'}}, // orderBy must be an array
-    {stage: 'ingested', source: {kind: 'parquet', external: 'true'}}, // external must be boolean
-    {stage: 'ingested', legacyTableSpec: {}}, // empty legacyTableSpec
-    {stage: 'ingested', legacyTableSpec: {domainTypes: {total: 3}}}, // non-string domain type
-    {stage: 'curated', sourceColumn: 'ID'}, // element member at module scope
-    {stage: 'curated', expression: 'a + b'}, // element member at module scope
+    {stage: 'ingested', source: {kind: 'parquet', relation: ''}},
+    {stage: 'ingested', source: {kind: 'parquet', orderBy: '_load_ts'}},
+    {stage: 'ingested', source: {kind: 'parquet', external: 'true'}},
+    {stage: 'ingested', legacyTableSpec: {}},
+    {stage: 'ingested', legacyTableSpec: {domainTypes: {total: 3}}},
+    {stage: 'curated', sourceColumn: 'ID'},
+    {stage: 'curated', expression: 'a + b'},
   ];
   for (const payload of invalidModulePayloads) {
     const doc = compilerDocument();
@@ -322,12 +321,12 @@ test('0.2.0 rejects malformed compiler members, joins without a condition, and m
   }
 
   const invalidElementPayloads: unknown[] = [
-    {sourceColumn: ''}, // empty sourceColumn
-    {expression: ''}, // empty expression
-    {expression: {sql: 'a + b'}}, // bare expression is a string; structured expressions use derivation
-    {sourceColumn: 'ID', joins: []}, // module member at element scope
-    {expression: 'a', baseTable: 'customers'}, // module member at element scope
-    {futureElementMeta: true}, // no element member at all
+    {sourceColumn: ''},
+    {expression: ''},
+    {expression: {sql: 'a + b'}},
+    {sourceColumn: 'ID', joins: []},
+    {expression: 'a', baseTable: 'customers'},
+    {futureElementMeta: true},
   ];
   for (const payload of invalidElementPayloads) {
     const doc = compilerDocument();
@@ -336,16 +335,14 @@ test('0.2.0 rejects malformed compiler members, joins without a condition, and m
   }
 });
 
-// 0.2.0: further members the compiler reads — stage aliases, tableName, stage-level
-// survivorship, source.mode and ingestion.orderBy.
 test('0.2.0 stage aliases, tableName, stage-level survivorship, source.mode and ingestion.orderBy validate', () => {
   const registry = transformRegistry();
   const validModulePayloads: unknown[] = [
-    {role: 'ingested'}, // alias alone satisfies the stage requirement
+    {role: 'ingested'},
     {layer: 'curated'},
-    {stage: 'gold', role: 'gold', layer: 'gold'}, // all three: stage wins (documented)
+    {stage: 'gold', role: 'gold', layer: 'gold'},
     {stage: 'ingested', tableName: 'orders'},
-    {stage: 'ingested', tableName: 'orders', output: {tableName: 'orders_v2'}}, // output.tableName wins
+    {stage: 'ingested', tableName: 'orders', output: {tableName: 'orders_v2'}},
     {stage: 'ingested', source: {kind: 'delimited', mode: 'snapshot'}},
     {stage: 'ingested', source: {kind: 'delimited', mode: 'incremental', orderBy: ['_load_ts']}},
     {stage: 'ingested', source: {kind: 'delimited', mode: 'merge'}},
@@ -379,21 +376,21 @@ test('0.2.0 stage aliases, tableName, stage-level survivorship, source.mode and 
 test('0.2.0 rejects malformed aliases, tableName, survivorship, source.mode and ingestion.orderBy', () => {
   const registry = transformRegistry();
   const invalidModulePayloads: unknown[] = [
-    {tableName: 'orders'}, // no stage, role or layer
-    {role: 'bronze'}, // invalid alias value
+    {tableName: 'orders'},
+    {role: 'bronze'},
     {layer: 'silver'},
-    {stage: 'gold', role: 'staging'}, // an ignored alias must still be valid
+    {stage: 'gold', role: 'staging'},
     {stage: 'ingested', tableName: ''},
     {stage: 'ingested', tableName: 3},
-    {stage: 'ingested', source: {kind: 'delimited', mode: 'append'}}, // ingestion mode, not source mode
+    {stage: 'ingested', source: {kind: 'delimited', mode: 'append'}},
     {stage: 'ingested', source: {kind: 'delimited', mode: 'INCREMENTAL'}},
-    {stage: 'ingested', ingestion: {mode: 'merge', orderBy: '_load_ts'}}, // orderBy must be an array
+    {stage: 'ingested', ingestion: {mode: 'merge', orderBy: '_load_ts'}},
     {stage: 'ingested', ingestion: {mode: 'merge', orderBy: ['']}},
     {stage: 'gold', survivorship: 'coalesce'},
     {stage: 'gold', survivorship: {strategy: ''}},
-    {stage: 'gold', survivorship: {orderBy: 'c.updated_at'}}, // stage-level orderBy is an array
+    {stage: 'gold', survivorship: {orderBy: 'c.updated_at'}},
     {stage: 'gold', survivorship: {partitionBy: [1]}},
-    {stage: 'gold', survivorship: {rules: [{sources: ['c.tier']}]}}, // rule without column
+    {stage: 'gold', survivorship: {rules: [{sources: ['c.tier']}]}},
     {stage: 'gold', survivorship: {rules: [{column: 'tier', sources: 'c.tier'}]}},
     {stage: 'gold', survivorship: {rules: [{column: 'tier', default: ''}]}},
     {stage: 'gold', survivorship: {rules: [{column: 'tier', default: null}]}},
@@ -405,11 +402,11 @@ test('0.2.0 rejects malformed aliases, tableName, survivorship, source.mode and 
   }
 
   const invalidElementPayloads: unknown[] = [
-    {expression: 'a', role: 'gold'}, // module-only members at element scope
+    {expression: 'a', role: 'gold'},
     {expression: 'a', layer: 'gold'},
     {expression: 'a', tableName: 'orders'},
-    {expression: 'a', survivorship: {rules: [{column: 'a'}]}}, // stage-level survivorship at element scope
-    {derivation: {survivorship: {strategy: 'coalesce', orderBy: ['ts']}}}, // field-level orderBy is a string
+    {expression: 'a', survivorship: {rules: [{column: 'a'}]}},
+    {derivation: {survivorship: {strategy: 'coalesce', orderBy: ['ts']}}},
   ];
   for (const payload of invalidElementPayloads) {
     const doc = compilerDocument();

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Red helper tests against a proposed ABI; generator integration still pending."""
-
 import unittest
 from dataclasses import FrozenInstanceError
 from decimal import Decimal
@@ -79,7 +77,6 @@ class CodecBoundaryTests(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 revalidate_model(model, value)
             self.assertNotIn(secret, str(caught.exception))
-        # Valid graph is independently reconstructed, including mutable children.
         original = Nested(patches=[Patch()])
         checked = revalidate_model(Nested, original)
         self.assertIsNot(checked, original)

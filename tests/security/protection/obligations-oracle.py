@@ -61,7 +61,6 @@ def case(group,id,changes=(),ok=False,mode='obligations',expand=None,code=None):
     if expand:c['expand']=expand
     if code:c['code']=code
     cases.append(c)
-# S21: exact report, nonexecuting declarations, algorithms/salt, whole-source and atomic closure.
 case('S21','complete-four-transform-exact-obligations',ok=True)
 case('S21','algorithm-name-opaque-not-executed',[edit('/catalog/transforms/0/algorithm','(()=>{throw new Error("must not execute")})()')],ok=True)
 for idx in [0,1]:
@@ -94,7 +93,6 @@ for k in ['input','output']:
  case('S21','same-family-selected-'+k+'-substitution',[edit(path,ref('otherAmount' if k=='input' else 'otherToken'))],code='PROTECTION_DECLARATIONS')
 case('S21','catalog-opaque-native-retained',[edit('/catalog/native',{'future':{'deep':['opaque',{'script':'never run'}]}})],ok=True)
 case('S21','catalog-private-text-bound',expand={'kind':'catalog-text','length':4_000_001},code='PROTECTION_BOUND')
-# S22: full exact purpose closure, exclusive secret operations, legitimate grants.
 case('S22','legitimate-reverse-vault-policy-grants-do-not-invalidate-model',ok=True)
 for idx,k in [(2,'reverseAction'),(3,'reverseAction'),(2,'custody/vaultWriteAction'),(3,'custody/vaultWriteAction')]:
  for action in ['alpha','beta','gamma','theta','undeclared',('zeta' if k=='reverseAction' else 'delta')]:
@@ -107,7 +105,6 @@ for kind in ['reverse','vault-write','other']:
 for name,path,value,remove in [
  ('missing','/ontology/actionPurposes',None,True),('empty','/ontology/actionPurposes',[],False),('null','/ontology/actionPurposes',None,False),('missing-last','/ontology/actionPurposes/7',None,True),('duplicate','/ontology/actionPurposes',ontology['actionPurposes']+[ontology['actionPurposes'][0]],False),('foreign','/ontology/actionPurposes/0/action','foreign',False),('extra-member','/ontology/actionPurposes/0/future',{'x':True},False),('unknown-purpose','/ontology/actionPurposes/0/purposes',['future'],False),('duplicate-purpose','/ontology/actionPurposes/0/purposes',['read','read'],False),('empty-purpose','/ontology/actionPurposes/0/purposes',[],False),('null-purpose','/ontology/actionPurposes/0/purposes',None,False),('boolean-purpose','/ontology/actionPurposes/0/purposes',[True],False),('missing-action','/ontology/actionPurposes/0/action',None,True),('duplicate-action','/ontology/actions',ontology['actions']+[ontology['actions'][0]],False),('extra-action','/ontology/actions',ontology['actions']+['unclassified'],False)]:
  case('S22','purpose-closure-'+name,[edit(path,value,remove)])
-# Swapped lexical names do not manufacture source purposes: preserve explicit mapping only.
 renamed=copy.deepcopy(base)
 rename={'alpha':'reverse','delta':'read','zeta':'query-original'}
 for e in renamed['ontology']['actionPurposes']:e['action']=rename.get(e['action'],e['action'])
@@ -118,7 +115,6 @@ case('S22','spelling-is-not-purpose-or-owner-designation',[edit('/ontology',rena
 for n in [256,257]:case('S22','purpose-count-'+str(n),mode='purposes',ok=n==256,expand={'kind':'purposes','count':n})
 for n in [4096,4097]:case('S22','action-length-'+str(n),mode='purposes',ok=n==4096,expand={'kind':'action','length':n})
 case('S22','purpose-private-text-bound',mode='purposes',expand={'kind':'purpose-text','length':4_000_001},code='SECURITY_ACTION_PURPOSE_BOUND')
-# S23 all five channels, full opaque source and atomic refusal.
 case('S23','five-channels-both-storage-transforms-exact',ok=True)
 for idx in [2,3]:
  for ch in channels:
@@ -127,12 +123,10 @@ for idx in [2,3]:
  for name,value,remove in [('missing',None,True),('null',None,False),('empty',{},False)]:case('S23',str(idx)+'-propagation-'+name,[edit('/catalog/transforms/'+str(idx)+'/custody/propagation',value,remove)])
  case('S23',str(idx)+'-unknown-channel',[edit('/catalog/transforms/'+str(idx)+'/custody/propagation/future','must preserve')])
 case('S23','unselected-late-missing-cache-clears-all',[edit('/policy/rules',rules[:3]+rules[4:]),edit('/catalog/transforms/3/custody/propagation/caches',remove=True)])
-# Source provenance cannot be replaced by request/native metadata; exact opaque IDs include special object spellings.
 case('S22','policy-native-cannot-supply-purpose-closure',[edit('/ontology/actionPurposes',remove=True),edit('/policy/native',{'actionPurposes':ontology['actionPurposes']})])
 case('S22','catalog-native-cannot-supply-purpose-closure',[edit('/ontology/actionPurposes',remove=True),edit('/catalog/native',{'actionPurposes':ontology['actionPurposes']})])
 for spelling in ['__proto__','constructor','read\u0000reverse','re\u0301verse','r\u00e9verse']:
     case('S22','opaque-action-'+spelling,[edit('/ontology/actions/0',spelling),edit('/ontology/actionPurposes/0/action',spelling)],ok=True,mode='purposes')
-# The data codec carries stored canonical tokens; it does not reverse or authenticate.
 batch={'version':'umf.security.disclosure/0.2.0','policy':{'id':policy['id'],'revision':policy['revision']},'protection':policy['protection'],'domains':pins,'columns':[{'field':ref('token'),'storageEffect':'stored-transformed','storageTransform':{'id':'vault-token','version':'recipe-r1'}}],'rows':[[{'disposition':'original','value':{'string':'opaque-token/\u0000/\U0001f512'}}]]}
 base['batch']=batch
 for name,changes,ok in [

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Focused DB-API transport checks for the reviewed-parameter bridge."""
 from __future__ import annotations
 
 import ast

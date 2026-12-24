@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Operator-named tolerated extensions on native PostgreSQL 18 (CONTRACT-081, #234).
-
-`pg_trgm` stands in for an extension the platform owns: its C functions are executable by PUBLIC.
-The same Unix-socket-only cluster as `test_tolerated_functions_native.py`.
-"""
 from __future__ import annotations
 
 import pytest
@@ -61,7 +56,6 @@ def installed(database):
 
 
 def test_an_extension_needs_its_own_list(database):
-    """`toleratedFunctions` cannot name these functions: it accepts only event-trigger functions."""
     assert database.apply(database.plan(database.bundle(None))) == "external-authority-present"
     name = database.db.execute("SELECT format('public.%s(%s)', proname, pg_get_function_identity_arguments(oid)) "
                                "FROM pg_proc WHERE proname='show_limit'").fetchone()[0]
@@ -125,7 +119,7 @@ def test_only_the_functions_of_the_named_extension_are_accepted(installed):
                 installed.named(statement.replace("{ownerLiteral}", "'" + installed.cfg["ownerRole"] + "'"))
             assert installed.inspect() == code, label
             assert installed.apply(upgrade) == code, label
-    with installed.db.transaction(force_rollback=True):  # an ordinary member function is accepted
+    with installed.db.transaction(force_rollback=True):
         installed.db.execute(PLAIN)
         installed.db.execute(MEMBER)
         assert installed.inspect()["generation"] == 1
@@ -143,7 +137,6 @@ OWN = {
 
 
 def test_a_checked_person_cannot_own_what_the_lists_accept(database):
-    """The owner could replace the body, which the application roles and the install then run."""
     database.db.execute(f"DROP ROLE IF EXISTS {PERSON}")
     database.db.execute(f"CREATE ROLE {PERSON} LOGIN")
     database.named(f"GRANT {{personRole}} TO {PERSON}")
@@ -171,7 +164,6 @@ def test_a_checked_person_cannot_own_what_the_lists_accept(database):
             for statement in statements.split("; "):
                 database.db.execute(statement)
             found[label] = (inspect(), correspond())
-    # Compared together, so one failure shows every gap.
     assert {label: tuple(item if isinstance(item, str) else "accepted" for item in pair) for label, pair in found.items()} \
         == {label: (code, code) for label, (_, code) in OWN.items()}
 
@@ -181,7 +173,7 @@ def test_the_list_changes_only_with_the_explicit_migration(installed):
     options = {"version": "umf.table-migration-options/0.8", "toleratedExtensions": {"add": ["fuzzystrmatch"], "remove": []}}
     assert installed.compile(installed.bundle(changed))["diagnostics"][0]["path"] == "/next/configuration"
     addition = installed.plan(installed.bundle(changed), options)
-    assert installed.apply(addition) == INVALID  # not installed yet
+    assert installed.apply(addition) == INVALID
     installed.db.execute("CREATE EXTENSION fuzzystrmatch")
     installed.advance(addition)
     options = {**options, "toleratedExtensions": {"add": [], "remove": ["fuzzystrmatch"]}}

@@ -30,7 +30,6 @@ function canonical(value:unknown):unknown {
 function equal(actual:unknown,expected:unknown,boundary:string):void {
  if(JSON.stringify(canonical(actual))!==JSON.stringify(canonical(expected)))throw new InvariantSemanticMismatch(boundary,actual,expected);
 }
-/** Only the specified observed invariant can kill a mutant; execution/setup errors escape. */
 async function requireSemanticKill(operation:()=>Promise<void>,boundary:string):Promise<InvariantSemanticMismatch> {
  try{await operation();}catch(error){
   if(error instanceof InvariantSemanticMismatch&&error.boundary===boundary)return error;
@@ -47,7 +46,6 @@ function document():Document {
  return source;
 }
 
-/** Native aliases are the independent identity oracle; the consumer still performs real lookup/freeze. */
 async function aliasHistory(store:ReferenceActionStore,name:string,freeze:typeof freezeReferenceState):Promise<void> {
  await store.create(name,'tenant','epoch');
  const source=document(),module=source.modules[0]!,action=(module.extensions!['umf.actions'] as any).actions[0],model=module.elements.find(item=>item.id==='order')!;
@@ -74,13 +72,11 @@ async function aliasHistory(store:ReferenceActionStore,name:string,freeze:typeof
  equal(observed.state.frames.map(frame=>frame.canonical),['entity:'+observed.nativeId,'entity:'+observed.nativeId],'alias canonical identity');
 }
 
-/** Full native graph read; neither projection snapshot nor event fold computes the expectation. */
 async function nativeGraph(store:ReferenceActionStore,name:string):Promise<ReferenceProjectionGraph> {
  const entities=await store.sql`select e.id::text,e.record,e.fields,e.version from action_entity e join action_store s on s.id=e.store where s.identity=${encodeReferenceIdentity(name)} order by e.id`;
  const links=await store.sql`select l.relationship,l.source_entity::text,l.target_entity::text from action_link l join action_store s on s.id=l.store where s.identity=${encodeReferenceIdentity(name)} order by l.id`;
  return {profile:{id:'umf.actions.native-graph',version:'1'},entities:entities.map((row:any)=>({id:row.id,record:decodeReferenceJson(row.record),fields:decodeReferenceJson(row.fields),version:decodeReferenceJson(row.version)})),links:links.map((row:any)=>({relationship:decodeReferenceJson(row.relationship),sourceEntity:row.source_entity,targetEntity:row.target_entity}))} as ReferenceProjectionGraph;
 }
-/** Two independent entity updates make skipping event1 observably incomplete, never a last-value coincidence. */
 async function prefixHistory(store:ReferenceActionStore,name:string,Projection:typeof ReferenceActionProjection):Promise<void> {
  await store.create(name,'tenant','epoch');
  const issuer=new ReferenceActionIssuer(),policy=new ReferenceActionPolicy(store,issuer),executor=new ReferenceActionExecutor(policy,undefined,{append:async()=>{}}),view=new Projection(policy),source=document(),credential=issuer.issue({tenant:'tenant',principal:'human',service:'invariant-model'});
@@ -103,7 +99,6 @@ async function prefixHistory(store:ReferenceActionStore,name:string,Projection:t
  const read=await view.readAtLeast(name,credential,{projection:'primary',receipt:receipts[1]!});
  equal({delivery,prefix:row!.prefix,content:decodeReferenceJson(row!.content),queued:queued.map((entry:any)=>entry.sequence),readStatus:read.status},
   {delivery:{status:'delivered',prefix:'0'},prefix:'0',content:baseline,queued:['2'],readStatus:'pending'},'projection missing-prefix visibility');
- // Positive progress prevents an implementation that simply refuses all delivery from passing the control.
  equal(await view.deliver(name,'primary',{epoch:'epoch',sequence:'1'}),{status:'delivered',prefix:'2'},'projection contiguous progress');
  const visible=await view.readAtLeast(name,credential,{projection:'primary',receipt:receipts[1]!});
  equal(visible.status,'visible','projection complete visibility');
@@ -141,7 +136,6 @@ test('native alias and projection histories kill actual canonicalization and pre
    expect(mismatch.boundary).toBe(definition.boundary);
    witnesses.push({id:definition.id,sourceSha256:createHash('sha256').update(source).digest('hex'),mutantSha256:createHash('sha256').update(changed).digest('hex'),baseline:'passed',boundary:mismatch.boundary,expected:mismatch.expected,actual:mismatch.actual});
   }
-  // Deliberately fail the same native freeze boundary: a runtime error must not count as an invariant witness.
   let calls=0;const fault=new Error('INJECTED_NATIVE_FREEZE_RUNTIME_FAILURE');
   const runtimeFreeze:typeof freezeReferenceState=async()=>{calls++;throw fault;};
   await expect(requireSemanticKill(()=>aliasHistory(store,'runtime-control',runtimeFreeze),'alias canonical identity')).rejects.toBe(fault);

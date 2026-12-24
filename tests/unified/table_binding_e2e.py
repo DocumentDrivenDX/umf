@@ -120,8 +120,6 @@ async def execute(artifact: dict[str, Any], request: dict[str, Any]) -> dict[str
     compiled.append(artifact)
     order = artifact.get("parameterOrder", [])
     values_by_name = {name: request["parameters"][name] for name in order}
-    # psycopg's DB-API placeholder syntax is applied only to bind the compiler's
-    # existing PostgreSQL $n parameters. The SQL text and its meaning stay intact.
     values: list[object] = []
 
     def placeholder(match: re.Match[str]) -> str:

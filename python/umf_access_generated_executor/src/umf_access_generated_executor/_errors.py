@@ -1,5 +1,3 @@
-"""Fixed safe errors for the compiler-free generated executor."""
-
 from typing import Literal
 
 GeneratedExecutionErrorCode = Literal[

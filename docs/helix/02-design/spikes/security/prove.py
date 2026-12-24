@@ -21,7 +21,6 @@ def check(name, violation, assumptions, control, covers, scope, control_assumpti
     mutant.add(*(assumptions if control_assumptions is None else control_assumptions), control)
     mutant_query = mutant.sexpr()
     mutant_outcome = mutant.check()
-    # Assumptions must admit a positive population, independently of violation.
     population = z3.Solver()
     population.add(*assumptions)
     if population_constraint is not None: population.add(population_constraint)
@@ -58,7 +57,6 @@ check("write-both-states", z3.And(write, z3.Not(new)), [],
       z3.And(old, fields, owner_change, z3.Not(new)),
       ["US-057-AC1"], "Unbounded Boolean update obligations")
 
-# Conditional native epoch algebra. Source/clock custody and writer participation are premises.
 snapshot_epoch, clock_epoch, committed_epoch = z3.Ints("snapshot_epoch clock_epoch committed_epoch")
 epoch_admitted = snapshot_epoch == clock_epoch
 check("epoch-stale-snapshot-refusal", z3.And(epoch_admitted, snapshot_epoch != clock_epoch),
@@ -72,8 +70,6 @@ check("epoch-rollback-gap-refusal", z3.And(committed_epoch == clock_epoch, commi
       ["US-057-AC7"],
       "Unbounded integer rollback-gap refusal; recovery/availability and installed helper implementation not proven")
 
-# Independent logical, flat and graph formulations. Physical mapping constraints
-# are premises, not proof that any installed database satisfies them.
 staff, resource = z3.Ints("staff resource")
 owners = [z3.Int(f"owner_{r}") for r in range(3)]
 active = [[z3.Bool(f"assignment_{s}_{p}") for p in range(2)] for s in range(2)]
@@ -81,7 +77,7 @@ flat = [[z3.Bool(f"flat_{s}_{p}") for p in range(2)] for s in range(2)]
 graph_owner = [[z3.Bool(f"graph_owner_{r}_{p}") for p in range(2)] for r in range(3)]
 graph_assign = [[z3.Bool(f"graph_assignment_{s}_{p}") for p in range(2)] for s in range(2)]
 assumptions = [staff >= 0, staff < 2, resource >= 0, resource < 3]
-assumptions += [z3.And(o >= -1, o < 2) for o in owners]  # -1 means no owner
+assumptions += [z3.And(o >= -1, o < 2) for o in owners]
 assumptions += [flat[s][p] == active[s][p] for s in range(2) for p in range(2)]
 assumptions += [graph_assign[s][p] == active[s][p] for s in range(2) for p in range(2)]
 assumptions += [graph_owner[r][p] == (owners[r] == p) for r in range(3) for p in range(2)]
@@ -102,8 +98,6 @@ check("assignment-removal", z3.And(logical, z3.And(*[z3.Not(active[s][p])
       z3.And(z3.Not(logical), z3.Or(*[owners[r] >= 0 for r in range(3)])),
       ["US-079-AC5", "US-057-AC3"], scope + "; only grant depends on assignment")
 
-# Guard ordering theorem on integer event times. Actual lock realization requires
-# native barriers; this theorem alone is conditional on the drain premise.
 admit, release, acquire, acknowledge, later = z3.Ints("admit release acquire acknowledge later")
 order = [admit < release, acquire >= release, acknowledge >= acquire, later > acknowledge]
 check("revocation-drain-order", z3.And(release > acknowledge), order,
@@ -111,14 +105,12 @@ check("revocation-drain-order", z3.And(release > acknowledge), order,
       "Unbounded integer event ordering; shared guard release precedes exclusive acquisition",
       [admit < release, acknowledge >= acquire, later > acknowledge])
 
-# Evaluate disclosure rules independently of database types.
 protected, disposition = z3.Bools("protected disposition")
 disclose = z3.And(allow, z3.Or(z3.Not(protected), disposition))
 check("protected-disposition-required", z3.And(disclose, protected, z3.Not(disposition)), [],
       z3.And(allow, protected, z3.Not(disposition)), ["US-079-AC7", "US-056-AC6"],
       "Unbounded Boolean disclosure admission; no implicit protected-field original")
 
-# Typed qualified identities cannot alias merely because their labels match.
 Ref, make_ref, fields_ref = z3.TupleSort("QualifiedRef", [z3.StringSort(), z3.StringSort(), z3.StringSort()])
 d1, d2, module, label = z3.Strings("doc1 doc2 module label")
 left, right = make_ref(d1, module, label), make_ref(d2, module, label)
@@ -126,16 +118,14 @@ check("qualified-identity-separation", z3.And(d1 != d2, left == right), [],
       z3.And(d1 != d2, label == label), ["US-079-AC2"],
       "Unbounded SMT string tuple identity; native collation/encoding is a binding assumption")
 
-# Tri-state composition, including scoped unknown prohibitions.
 pv, rv, fv = z3.Ints("permit_truth require_truth forbid_truth")
-typed = [z3.And(v >= 0, v <= 2) for v in [pv, rv, fv]]  # F=0, T=1, U=2
+typed = [z3.And(v >= 0, v <= 2) for v in [pv, rv, fv]]
 known = z3.And(pv != 2, rv != 2, fv != 2)
 tri_allow = z3.And(known, pv == 1, rv == 1, fv == 0)
 check("tri-state-scoped-unknown-refusal", z3.And(tri_allow, z3.Or(pv == 2, rv == 2, fv == 2)),
       typed, z3.And(pv == 1, rv == 1, fv == 2), ["US-079-AC6"],
       "Complete enumeration of one permit/require/forbid over F,T,U; unknown always refuses")
 
-# Mask lattice for original, withheld, two typed constant transforms, missing and conflict.
 m1, m2 = z3.Ints("mask1 mask2")
 mask_domain = [z3.And(v >= 0, v <= 5) for v in [m1, m2]]
 def merge(a,b):
@@ -161,8 +151,6 @@ check("mask-associativity", merge(merge(m1,m2),m3) != merge(m1,merge(m2,m3)),
       z3.And(m1 == 2,m2 == 3,m3 == 1,merge(m1,m2) != merge(merge(m1,m2),m3)),
       ["US-079-AC7"], "Finite 6-value disclosure algebra; three or more rules via associativity")
 
-# Compiler query-profile invariants. Authenticated source ownership, actual SQL
-# use extraction and native physical enforcement remain external premises.
 qt, qf = z3.Consts("query_target query_field", Ref)
 qo = z3.Int("query_operator")
 lookup = z3.Function("profile_original_action", Ref, Ref, z3.IntSort(), z3.StringSort())
@@ -199,8 +187,6 @@ check("query-profile-exact-source-reuse", z3.And(exact_custody, old_source != cu
       "Unbounded exact retained source strings with an unconstrained digest function; byte/string equality survives a hypothetical digest collision, but current native source authority remains a premise",
       population_constraint=exact_custody)
 
-# Stable eligibility and disclosed values are premises. Hidden multiplicities
-# and payloads may change arbitrarily; filter BEFORE aggregation/page selection.
 eligibility = z3.Bools('collection_e0 collection_e1 collection_e2')
 ma = z3.Ints('collection_ma0 collection_ma1 collection_ma2')
 mb = z3.Ints('collection_mb0 collection_mb1 collection_mb2')

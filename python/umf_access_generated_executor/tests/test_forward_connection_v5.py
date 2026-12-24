@@ -1,5 +1,3 @@
-"""Pure binding for Rust-issued bounded forward connections."""
-
 from __future__ import annotations
 
 import copy
@@ -41,8 +39,6 @@ def _v5_artifact(algebra_name: str = "issued-v5.json", algebra_override=None):
     manifest_value = json.loads((BASE / "manifest.json").read_bytes())
     source_digest = algebra["source"]["modelSha256"]
     target_digest = algebra["target"]["bindingDigest"]
-    # This synthetic native projection closes the final Rust artifact against the
-    # same two text columns while using consistent lifecycle pins for admission.
     native = json.loads((BASE / "files/native/native-table-source.json").read_bytes())
     root = algebra["roots"]["demo/Note"]
     obligations = root["obligations"]

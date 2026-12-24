@@ -5,9 +5,6 @@ export function attachLiniSvg(container:HTMLElement,text:string){
  const doc=container.ownerDocument,win=doc.defaultView!;
  const externalCss=(css:string)=>/@import/i.test(css)||[...css.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/gi)].some(match=>!match[2]!.trim().startsWith('#'));
  const rules:string[]=[];
- // DOMParser itself can report inline-style CSP violations in its detached
- // document. Extract trusted native styles before XML parsing, then validate
- // every resulting element/attribute before attaching anything to the page.
  const inert=text.replace(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi,(_match,css:string)=>{
   if(externalCss(css))throw Error('Lini returned an external stylesheet reference');
   rules.push(css.replace(/:root\s*,\s*/g,''));return '';
@@ -34,8 +31,6 @@ export function attachLiniSvg(container:HTMLElement,text:string){
  for(const style of svg.querySelectorAll('style')){
   const css=style.textContent??'';
   if(externalCss(css))throw Error('Lini returned an external stylesheet reference');
-  // Lini includes :root alongside its scoped variable selector. The latter
-  // already supplies the same variables without changing the host document.
   rules.push(css.replace(/:root\s*,\s*/g,''));style.remove();
  }
  let index=0;

@@ -1,4 +1,3 @@
-"""Shared pure typed-result validation for compiler-free generated reads."""
 from __future__ import annotations
 
 import math

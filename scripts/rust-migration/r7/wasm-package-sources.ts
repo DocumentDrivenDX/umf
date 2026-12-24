@@ -1,5 +1,3 @@
-// Keep the browser package's portable JS helpers generated from the Node
-// binding sources. `--check` is used by boundary/qualification gates.
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
@@ -61,7 +59,7 @@ if (check) {
   const stale: string[] = [];
   for (const [path, expected] of generated) {
     let actual: Uint8Array | undefined;
-    try { actual = await readFile(resolve(root, path)); } catch { /* listed below */ }
+    try { actual = await readFile(resolve(root, path)); } catch {}
     if (!actual || hash(actual) !== hash(expected)) stale.push(path);
   }
   if (stale.length) throw new Error(`Generated WASM package sources are stale: ${stale.join(', ')}; run bun scripts/rust-migration/r7/wasm-package-sources.ts`);
@@ -70,7 +68,7 @@ if (check) {
   await mkdir(resolve(root, 'bindings/core/wasm/src'), {recursive: true});
   for (const [path, bytes] of generated) {
     let current: Uint8Array | undefined;
-    try { current = await readFile(resolve(root, path)); } catch { /* created below */ }
+    try { current = await readFile(resolve(root, path)); } catch {}
     if (!current || hash(current) !== hash(bytes)) await writeFile(resolve(root, path), bytes);
   }
   console.log(JSON.stringify({status: 'generated', files: generated.size, sources: manifest.sources}));

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust binding for the bounded dbt artifact operations."""
 
 from __future__ import annotations
 

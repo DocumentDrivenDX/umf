@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Pure contract checks for U5 host capabilities and approval bindings."""
 import unittest
 
 from umf_access.lifecycle import CatalogError

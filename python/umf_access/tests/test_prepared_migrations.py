@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""The prepared migration boundary checks custody before opening PostgreSQL."""
-
 import hashlib
 import json
 from pathlib import Path
@@ -136,7 +134,6 @@ def test_recomputed_digest_matches_a_frozen_compiler_plan():
 
 
 def _chain(*, configuration, version="umf.table-migration/0.8", options=None, steps=()):
-    """An artifact whose second plan moves from one tolerated name to another, with every digest recomputed."""
     body = json.loads(artifact(next={"canonicalization": "RFC8785", "source": "one", "configuration": {
         "ownerRole": "owner", "toleratedFunctions": ["public.a()"]}}))
     first = body["plans"][0]
