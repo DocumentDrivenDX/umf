@@ -360,6 +360,7 @@ pub mod artifact_references_binding;
 mod codegen;
 pub mod core_key_tuple_binding;
 mod fixtures_binding;
+mod read_sets_binding;
 pub mod core_key_verification_binding;
 pub mod core_record_type_verification_binding;
 #[cfg(feature = "embedded-adapters")]
@@ -3095,6 +3096,9 @@ fn execute_request_inner(
     }
     if op == fixtures_binding::COMPARE_OPERATION {
         return fixtures_binding::execute(&request, &mut operation_context);
+    }
+    if read_sets_binding::OPERATIONS.contains(&op.as_str()) {
+        return read_sets_binding::execute(&op, &request, &mut operation_context);
     }
     // Codegen deliberately retains operation_context through catalog
     // admission, invocation, and output encoding so the host's per-call
