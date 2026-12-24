@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {assertExactJsonNumber} from './json-number';
 import {UmfError} from '../errors';
-/** Original action-frame scanner, shared with explicitly scoped catalog reads. */
 export function scanJsonFrame(text:string,maxNodes:number,maxDepth:number,onString:(value:string)=>void=()=>{}):void {
  scanJsonFrameInternal(text,maxNodes,maxDepth,onString);
 }
-/** R2 scanner reserves node, decoded-string and key-retention work before allocation. */
 export function scanJsonFrameCharged(text:string,maxNodes:number,maxDepth:number,onNode:()=>void,beforeString:(decodedBytes:number,isKey:boolean)=>void,onStringCharged:(value:string,isKey:boolean,decodedBytes:number)=>void):void{
  scanJsonFrameInternal(text,maxNodes,maxDepth,()=>{},{onNode,beforeString,onString:onStringCharged});
 }
@@ -18,9 +16,6 @@ function decodedUtf8Bytes(text:string,start:number,end:number):number{
     if(first>=0xd800&&first<=0xdbff&&text[i+1]==='\\'&&text[i+2]==='u'){
      const second=hex4(i+3);if(second>=0xdc00&&second<=0xdfff){bytes+=4;i+=6;continue;}
     }
-    // A valid non-surrogate \u escape decodes to one BMP scalar; account its
-    // exact UTF-8 width without creating a substring or decoded string.
-    // JSON.parse still rejects malformed escapes after this reservation.
     bytes+=first>=0&&first<0x80?1:first>=0&&first<0x800?2:3;continue;
    }
    bytes+=1;i++;continue;

@@ -3,7 +3,6 @@ import {copyJson} from './json';
 import {UmfError} from './types';
 export {parseNativeJson,parseNativeYaml} from '#umf-source';
 export type NativeJson = {kind:'null'} | {kind:'boolean';value:boolean} | {kind:'string';value:string} | {kind:'number';value:string} | {kind:'array';items:NativeJson[]} | {kind:'object';members:Record<string,NativeJson>};
-/** Internal renderer: callers must check tree structure first. Never parses numbers. */
 export function renderTree(node: NativeJson):string {
  switch(node.kind) {
   case 'null':return 'null';

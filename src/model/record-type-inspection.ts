@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../generated/core-model';
-/** Internal exact-current authoring receipt inspection; consistency is not issuer authority. */
 import sourceSchema from '../../spec/core/schema.json';
 import kindsSchema from '../../spec/core/kind-operation-v6.schema.json';
 import receiptSchema from '../../spec/core/record-type-operation-v6.schema.json';
@@ -17,8 +16,6 @@ export interface CoreRecordTypeInspection {
 }
 export type CoreRecordTypeVerifier=(input:CoreRecordTypeDeclaration,current:Document)=>CoreRecordTypeDeclaration;
 const validator=createValidator();validator.addSchema(sourceSchema);validator.addSchema(kindsSchema);validator.addSchema(receiptSchema);const check=validator.compile(resultSchema);
-/** Current operation receipt. Recompute the kind declarations and authored type link using the owner verifier.
- * Missing receipts and bare role strings are never adopted. Every current-model edit makes the receipt stale. */
 export function inspectCoreRecordTypeReceipt(input:Document,identityInput:CoreReferenceLinkIdentity,receiptInput:CoreRecordTypeDeclaration,verify:CoreRecordTypeVerifier):CoreRecordTypeInspection {
  const source=copyJson(input) as unknown as Document;
  if(source?.umf!==CURRENT_CORE_VERSION)throw new UmfError('CORE_RECORD_TYPE_INSPECTION_SOURCE_VERSION','Only current core 0.10.0 receipt correspondence is admitted');
