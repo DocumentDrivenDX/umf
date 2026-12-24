@@ -56,6 +56,12 @@ Only the database harness runs these; the generic loops skip them. The harness (
   render as text, so cast them in the statement.
 - **Statement log.** The `sql` of each statement marked `logged` is appended to the log, in declaration order.
 
+- **Targets.** A case may carry `"targets": ["postgresql"]` and then runs only when the harness is started with
+  one of those targets (`--target`, default `postgresql`). A case without `targets` runs on every target. The
+  harness prints `SKIP <case>: <reason>` for every case it leaves out and records it with a `skipped` reason in
+  the `--log` file; a skipped case is never a pass, and a run in which no case ran fails. Operation cases have
+  no targets: every interface runs them.
+
 `expect` combines any of these members:
 
 - `rows`, `failure` or `result` (exactly one of them) for the final outcome. `rows` is the list of rows, in order
@@ -63,6 +69,13 @@ Only the database harness runs these; the generic loops skip them. The harness (
   not compared. `result` is the raw-result oracle: the one column of the one row, compared as a JSON value.
 - `steps`: an object from an `observe` name to an outcome expectation of the same three forms.
 - `log`: the exact list of logged statements.
+
+### Connecting to the managed service
+
+The harness takes any libpq DSN. On the managed Lakebase service, add the connection option
+`createrole_self_grant=set,inherit`, for example `options='-c createrole_self_grant=set,inherit'` in the DSN, so a
+role that creates roles can `SET ROLE` to them. An installer that creates roles and then `SET ROLE`s to them needs
+this option on its connection.
 
 ## Verdict
 

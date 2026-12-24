@@ -188,6 +188,40 @@
           }
         }
       }
+    },
+    {
+      "kind": "database",
+      "id": "target-postgresql",
+      "targets": [
+        "postgresql"
+      ],
+      "statements": [
+        {
+          "sql": "SELECT 1 AS n"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "kind": "database",
+      "id": "target-other-is-skipped",
+      "targets": [
+        "other"
+      ],
+      "statements": [
+        {
+          "sql": "SELECT this is not sql"
+        }
+      ],
+      "expect": {
+        "rows": []
+      }
     }
   ]
 }

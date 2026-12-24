@@ -44,3 +44,14 @@ def run_operation_cases(root: Path) -> list[str]:
         if not report["pass"]:
             failures.append(f"{name}: {report['differences']}")
     return failures
+
+
+def plan(cases: list[tuple[str, dict]], target: str) -> tuple[list[tuple[str, dict]], list[dict]]:
+    run, skipped = [], []
+    for name, case in cases:
+        targets = case.get("targets")
+        if targets is None or target in targets:
+            run.append((name, case))
+        else:
+            skipped.append({"case": name, "skipped": f"target {target} is not in {targets}"})
+    return run, skipped
