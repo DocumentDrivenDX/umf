@@ -9,10 +9,8 @@ import {lockedOriginal,originals} from '../../scripts/assets/originals';
 
 const root='spec/domain-packs/legal-appellate';
 const hash=(bytes:ArrayBuffer)=>new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
-// The 34 court originals are obtained once; tests that need every byte are skipped when any is absent.
 const pdfPaths=Object.values((await Bun.file(root+'/pack.json').json()).sources as Record<string,any>).filter(s=>s.format==='pdf').map(s=>root+'/'+s.reference);
 const courtOriginals=await originals(pdfPaths);
-// RFC-style quoted cells, including embedded newlines in extracted PDF text.
 function csv(text:string){
  const records:string[][]=[];let record:string[]=[],cell='',quoted=false;
  for(let i=0;i<text.length;i++){
@@ -54,7 +52,6 @@ test('appellate originals, schema recovery and all row references retain provena
  }
  for(const [id,source] of Object.entries(pack.sources) as [string,any][]){
   if(source.format==='pdf'){
-   // The original is kept outside the repository; the lock and the manifest must name the same bytes.
    const asset=await lockedOriginal(root+'/'+source.reference);expect(asset.sha256,id).toBe(source.checksum.value);expect(asset.rights,id).toBe('allowed');
    expect(source.data_kind).toBe('observed');expect(source.provenance.retrieved_at).toBeString();expect(source.license.redistribution).toBe('allowed');
    continue;
@@ -62,9 +59,7 @@ test('appellate originals, schema recovery and all row references retain provena
   const bytes=await Bun.file(root+'/'+source.reference).arrayBuffer();expect(hash(bytes),id).toBe(source.checksum.value);
  }
  expect(pdfPaths).toHaveLength(34);
- // With fetching permitted, a court original that cannot be obtained is a failure, not a skipped check.
  if(process.env.UMF_PACK_ASSET_DOWNLOAD)expect(courtOriginals.absent).toEqual([]);
- // resolveAsset has already checked size and SHA-256 of every file it returns.
  for(const file of courtOriginals.present.values())expect(new TextDecoder().decode(await Bun.file(file).slice(0,4).arrayBuffer())).toBe('%PDF');
  expect(tables.courts!.filter(c=>c.court_level==='state_highest').map(c=>c.court_id).sort()).toEqual(['nycoa','pasc']);
  for(const d of tables.decisions!){expect(tables.decision_pages!.filter(p=>p.document_id===d.document_id)).toHaveLength(Number(d.page_count));expect(d.sha256).toBe(pack.sources[d.document_id].checksum.value);}
@@ -84,8 +79,6 @@ test('appellate originals, schema recovery and all row references retain provena
  for(const entry of inventory.entries){const d=tables.decisions!.find(d=>d.document_id===entry.id)!;expect(entry.url).toBe(d.source_url);expect(entry.metadata.sha256).toBe(d.sha256);expect(entry.expected_sha256).toBe(d.sha256);expect(entry.license.redistribution).toBe('allowed');}
 });
 
-// A test-only reference consumer. Expectations are checked-in authored input;
-// neither the builder nor this interpreter writes them. No email/PACER integration.
 // @covers US-061-AC10 @covers US-061-AC11
 test('fixed replay checks independent expected receipts, recovery and missing coverage',async()=>{
  const input=await Bun.file(root+'/replay.json').json(),decisions=await table('decisions');
@@ -127,8 +120,6 @@ test('fixed replay checks independent expected receipts, recovery and missing co
   if(expected.expected_enrichment_status)expect(fictional.get(event.review_id)).toEqual({status:expected.expected_enrichment_status,counsel:expected.expected_counsel_name});
  }
  expect(receipts.size).toBe(6);expect(failures.size).toBe(2);
- // Eligibility precedes transport: even a proposed failed transport on a known
- // duplicate is suppressed without creating a receipt or delivery failure.
  const duplicate=[...receipts][0]!;
  expect(deliveryRequest(receipts,duplicate,'simulated_transport_failed')).toBe('suppressed_duplicate');
  expect(receipts.size).toBe(6);expect(failures.size).toBe(2);
@@ -155,10 +146,8 @@ test.skipIf(courtOriginals.absent.length>0)('complete export preserves original 
   const [,stderr]=await Promise.all([new Response(p.stdout).text(),new Response(p.stderr).text()]);return {code:await p.exited,stderr};
  };
  try{
-  // A complete pack directory: the checked-in pack plus the verified originals at their declared places.
   const whole=join(dir,'whole');await cp(root,whole,{recursive:true});
   for(const [path,file] of courtOriginals.present)await cp(file,join(whole,path.slice(root.length+1)));
-  // Verified cache files are read-only and a copy keeps that; the tampering step below replaces the file.
   const output=join(dir,'export');expect((await run(whole+'/pack.json',output)).code).toBe(0);
   const pack=await Bun.file(root+'/pack.json').json();for(const d of (await table('decisions')))expect(hash(await Bun.file(output+'/'+d.original_file).arrayBuffer())).toBe(d.sha256!);
   const copy=join(dir,'copy');await cp(whole,copy,{recursive:true});
