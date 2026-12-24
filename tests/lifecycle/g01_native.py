@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""G01 fill-plus-NOT-NULL acceptance through the public PostgreSQL host API."""
 from __future__ import annotations
 
 import argparse

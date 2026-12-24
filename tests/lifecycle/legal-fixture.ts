@@ -35,9 +35,8 @@ export function legalSource(alice='legal_alice',bob='legal_bob'){
  const member={kind:'related',record:ref('matter_teams'),matches:[{source:ref('matters__matter_id'),target:ref('matter_teams__matter_id')}],rule:{kind:'owner',field:role}};
  table('matters').policy.person=rules(member);
  table('matters').policy.batch.insert=allow;
- table('clients').policy.person.select=allow; // Explicitly reviewed public synthetic reference metadata.
+ table('clients').policy.person.select=allow;
  table('timekeepers').policy.person.select={kind:'memberOfRole',role:'billing_admin'};
- // Delay one original FK to qualify adding integrity constraints to existing rows.
  table('matters').foreignKeys=[];
  const seed=(id:string,values:Record<string,unknown>)=>({table:id,values:Object.entries(values).map(([name,value])=>({field:ref(id+'__'+name),value:value===null?null:typeof value==='number'?{integerToken:String(value)}:name==='billing_rate'?{decimalToken:String(value)}:name.endsWith('_date')?{date:value}:{string:value}}))});
  const rows=[seed('clients',{client_id:1,client_name:'Fabricated client'}),
@@ -75,7 +74,6 @@ export function ownerViaLegalSource(alice='legal_alice',bob='legal_bob'){
   if(typeof id!=='string')throw Error('Legal owner-via matter seed is missing its source id.');
   row.values.push({field,value:{string:id==='1'?alice:bob}});
  }
- // Matter 2 is owned by Bob but assigned to Alice, isolating the via grant.
  const assignment=seedRows.find((r:any)=>r.table==='matter_teams'&&r.values.some((v:any)=>v.field.element==='matter_teams__matter_id'&&v.value.integerToken==='2'))!;
  assignment.values.find((v:any)=>v.field.element==='matter_teams__database_role')!.value={string:alice};
  const sourceField=ref('matters__matter_id'),keyField=ref('matter_teams__matter_id'),personField=ref('matter_teams__database_role');

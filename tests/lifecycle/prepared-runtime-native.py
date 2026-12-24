@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""The released prepared migration runtime, installed alone, installs tables on PostgreSQL 18.
-
-`prepare` runs where UMF authoring is installed and writes one prepared initial migration per
-profile: per-person and `umf.signed-identity/0.1`. `apply` runs in an environment holding only
-the `umf-migration-runtime` wheel and psycopg, applies each migration as its owner role,
-replays it, and inspects the committed head; on the shared profile it also writes, changes
-and refuses to write while logged, the signing key. Every check the runtime makes on the installed
-catalog runs, so a module missing from the wheel fails here.
-"""
 from __future__ import annotations
 
 import argparse
