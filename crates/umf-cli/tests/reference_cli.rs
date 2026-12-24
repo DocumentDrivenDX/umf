@@ -56,7 +56,6 @@ fn run_cli(source: &str, manifest: Value) -> std::process::Output {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    // A request-limit test intentionally causes the child to stop reading early.
     let _ = child.stdin.take().unwrap().write_all(input.as_bytes());
     child.wait_with_output().unwrap()
 }

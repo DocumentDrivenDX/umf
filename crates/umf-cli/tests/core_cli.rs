@@ -11,7 +11,6 @@ fn hard_isolated_refuses_before_reading_stdin() {
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
-    // Keep stdin open: an implementation that reads before refusing will block.
     let input = child.stdin.take().unwrap();
     let started = std::time::Instant::now();
     while child.try_wait().unwrap().is_none() {
