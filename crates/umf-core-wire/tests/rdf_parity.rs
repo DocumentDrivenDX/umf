@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Replays the complete predecessor packet through the production RDF wire.
 use std::{fs, path::PathBuf};
 
 use serde_json::Value as Json;

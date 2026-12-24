@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed tagged-wire owner for authored core relationship projection to Avro.
 use crate::{decode, encode, field, result_envelope, text_field};
 use umf_core::{Context, EngineError, Utf16};
 pub const PROFILE: &str = "umf.relationship-tablespec-projection-binding/1.0.0";
@@ -31,8 +30,6 @@ fn closed(
     }
     Ok(())
 }
-// Fixed schemas are prepared in one admitted cold lifetime. Caller data,
-// counters and limits stay on this Context; no cross-call input cache exists.
 pub fn execute_wire(wire: &str) -> String {
     execute_wire_context(wire, &mut Context::ordinary(), true)
 }

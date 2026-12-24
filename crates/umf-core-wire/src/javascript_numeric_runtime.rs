@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opaque, retained runtime for the staged JavaScript numeric binding.
-//!
-//! A prepared stage owns the scalar result computed by Rust. The stage is
-//! single-use and cannot be reconstructed from a tagged wire payload, which
-//! keeps Field validation from accepting caller-forged literals/results.
 use std::sync::Arc;
 
 use umf_core::literal::exact_coefficient;

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in tagged wire for exact, data-only V2 security domain resolution.
 
 use umf_core::{Context, EngineError, Value};
 

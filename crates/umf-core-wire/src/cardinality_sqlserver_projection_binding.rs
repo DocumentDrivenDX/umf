@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed wire route for authored SQL Server cardinality projection and recovery.
 use crate::{decode, encode, field, result_envelope, text_field};
 use umf_core::{cardinality_sqlserver_projection, Context, EngineError, Utf16, Value};
 pub const PROFILE: &str = "umf.cardinality-sqlserver-projection-binding/1.0.0";
@@ -57,8 +56,6 @@ fn execute(v: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
         _ => Err(req("Unknown cardinality SQL Server projection operation")),
     }
 }
-// Fixed schemas are prepared in one admitted cold lifetime. Caller data,
-// counters and limits stay on this Context; no cross-call input cache exists.
 pub fn execute_wire(wire: &str) -> String {
     execute_wire_context(wire, &mut Context::ordinary(), true)
 }

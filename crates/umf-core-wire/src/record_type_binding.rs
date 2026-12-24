@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Explicit, versioned tagged binding for the opt-in Avro and Parquet Record
-//! Type classifier/recovery operations. It is not an installed host route.
 
 use umf_core::{
     context::Context,
@@ -307,16 +305,10 @@ fn hex(bytes: &[u8], ctx: &mut Context<'_>) -> Result<String, EngineError> {
     Ok(output)
 }
 
-/// Execute one tagged Record Type request. Inputs and results are full tagged
-/// UMF `Value`s; the operation is selected explicitly by `op`.
-// Fixed schemas are prepared in one admitted cold lifetime. Caller data,
-// counters and limits stay on this Context; no cross-call input cache exists.
 pub fn execute_wire(wire_json: &str) -> String {
     execute_wire_context(wire_json, &mut Context::ordinary(), true)
 }
 
-/// Execute with caller-owned work control applied to transport, embedded
-/// resource initialization, classification, recovery, and result encoding.
 pub fn execute_wire_with_control(
     wire_json: &str,
     control: &mut dyn FnMut(usize) -> Result<(), EngineError>,

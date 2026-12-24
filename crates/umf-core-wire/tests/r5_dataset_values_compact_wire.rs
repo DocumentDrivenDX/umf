@@ -49,9 +49,6 @@ fn first_diff(left: &Value, right: &Value, path: &str) -> Option<String> {
                 return Some(format!("{path} object member count differs"));
             }
             for (index, (key, value)) in left.iter().enumerate() {
-                // Compare each duplicate key occurrence with the same ordinal
-                // on the other side; member order is ignored, multiplicity
-                // and UTF-16 key/value contents are not.
                 let occurrence = left[..index]
                     .iter()
                     .filter(|(candidate, _)| candidate == key)

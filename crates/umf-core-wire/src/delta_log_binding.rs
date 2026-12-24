@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in wire operations for bounded Delta JSONL source capture.
 use umf_core::{delta_log, Context, EngineError, Utf16, Value};
 
 pub const PROFILE: &str = "umf-r8-delta-log/0.1.0";
@@ -105,15 +104,7 @@ fn execute_context(input: &str, mut ctx: Context<'_>) -> String {
             }
             _ => return Err(fail("REQUEST", "Unknown Delta log operation")),
         };
-        // CONTRACT-018-delta bounds inspection at 10,000 lines with at most one
-        // diagnostic per inspected line, so the largest legitimate report (for
-        // example 10,000 blank lines, roughly 110,000 tree values) exceeds the
-        // ordinary 100,000-value structural cap while remaining contract-
-        // bounded. Serialize the trusted core-generated report under the
-        // independent tagged-transport bounds like sibling bindings do; work
-        // charging and host controls stay cumulative on this Context and the
-        // ordinary admission limits are restored afterwards, so semantic
-        // operations and fixed-resource reuse keep their ordinary profile.
+        // CONTRACT-018
         ctx.with_tagged_transport_limit(|ctx| super::encode(&value, ctx))
     })();
     super::result_envelope(result)

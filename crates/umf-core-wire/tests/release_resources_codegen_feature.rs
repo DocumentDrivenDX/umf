@@ -1,10 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The fixed codegen resource accessor is reachable through umf-core-wire's
-//! `codegen` feature without that crate's other default features. Note that
-//! `umf-codegen` itself depends on `umf-core` with default features, so
-//! `umf-core`'s defaults (including `embedded-adapters`) are enabled whenever
-//! `umf-codegen` is in the graph; this test does not prove otherwise.
-//! Run with `--no-default-features --features codegen`.
 #![cfg(feature = "codegen")]
 
 #[test]

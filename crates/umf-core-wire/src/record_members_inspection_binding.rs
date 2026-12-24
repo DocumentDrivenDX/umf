@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Retained, opt-in runtime for Core Record Members inspection.
 use std::sync::Arc;
 
 use umf_core::{
@@ -41,7 +40,6 @@ fn take_required(
     Ok(fields.remove(index).1)
 }
 
-/// Immutable Engine/Registry/schema owner for repeated record-members inspection.
 pub struct CoreRecordMembersInspectionRuntime {
     engine: Arc<Engine>,
     registry: Arc<Registry>,
@@ -49,7 +47,6 @@ pub struct CoreRecordMembersInspectionRuntime {
 }
 
 impl CoreRecordMembersInspectionRuntime {
-    /// Construct from exactly the five checked-in Core Engine resources.
     pub fn new(resources: Value, ctx: &mut Context<'_>) -> Result<Self, EngineError> {
         let Value::Object(mut fields) = resources else {
             return Err(EngineError::new(
@@ -93,7 +90,6 @@ impl CoreRecordMembersInspectionRuntime {
         })
     }
 
-    /// Inspect one source/identity pair with caller-owned, per-call controls.
     pub fn inspect(
         &self,
         source: &Value,

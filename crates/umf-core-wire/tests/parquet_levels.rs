@@ -75,9 +75,6 @@ fn upstream_and_existing_authored_levels_match_frozen_typescript_outcomes() {
         if !id.starts_with("page-") {
             continue;
         }
-        // Keep this production-wire test to the four page-version/dictionary
-        // combinations. The complete upstream corpus is hash-pinned by the
-        // freeze; its current-source browser/WASM replay is still required.
         let path = root.join(case["path"].as_str().unwrap());
         let got = run(path.to_str().unwrap(), id);
         let expected = frozen_cases.iter().find(|x| x["id"] == id).unwrap();

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed tagged-wire profile for exact Iceberg table metadata source operations.
 use crate::{decode, encode, field, result_envelope};
 use std::collections::BTreeSet;
 use umf_core::{

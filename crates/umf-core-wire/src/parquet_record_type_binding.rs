@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Tagged, opt-in test transport for the bounded Parquet capture foundation.
-//! It is not a production route or a classification/recovery operation.
 use umf_core::{Context, EngineError, Utf16, Value};
 
 use crate::{decode, encode, field, result_envelope, text_field};
@@ -61,8 +59,6 @@ fn safe_integer(value: f64) -> Option<usize> {
     usize::try_from(value as u64).ok()
 }
 
-/// Request: `{op:"parquet.recordType.resolveCandidate",bytesHex,schema:[...]}`.
-/// The response marks itself incomplete and returns the exact source byte hex.
 pub fn execute_wire(wire_json: &str) -> String {
     let mut no_control = |_: usize| Ok(());
     execute_wire_with_control(wire_json, &mut no_control)

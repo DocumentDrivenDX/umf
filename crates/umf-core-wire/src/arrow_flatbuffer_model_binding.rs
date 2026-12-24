@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Rust-owned logical Arrow FlatBuffer model host routes.
 use crate::{decode, encode, field, result_envelope};
 use std::{collections::BTreeSet, fmt::Write as _};
 use umf_core::{

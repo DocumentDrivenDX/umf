@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed tagged transport for Security policy source and migration operations.
 
 use umf_core::{serialization::Format, Context, EngineError, Utf16, Value};
 
