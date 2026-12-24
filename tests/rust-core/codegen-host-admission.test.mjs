@@ -54,7 +54,6 @@ test('R3 output conversion preserves raw UTF-16, negative zero and isolation wit
 test('R3 catalog payloads retain independent finite value budgets',()=>{
   const examples=Array(350_000).fill(null);
   for (const create of factories) {
-    // More than one million aggregate values are allowed across resources.
     assert.doesNotThrow(()=>create({...resources,coreSchema:{examples},referenceSchema:{examples},packageSchema:{examples}}));
     assert.throws(()=>create({...resources,coreSchema:{examples:Array(1_000_000).fill(null)}}),{code:'RESOURCE_LIMIT'});
   }
@@ -178,8 +177,6 @@ test('R3 transport wrappers leave the full ordinary request budget available',as
   const catalogs=Object.fromEntries(Object.entries(paths).map(([name,path])=>[name,JSON.parse(readFileSync(new URL('../../'+path,import.meta.url),'utf8'))]));
   const engine=createCodegenEngine(catalogs);
   const ordinary=engine.call('compileTableDeployment',{});
-  // Root + array + 99,998 leaves exhaust, but do not exceed, 100,000 values.
-  // Semantic request validation still runs despite additional catalog/envelope nodes.
   assert.deepEqual(engine.call('compileTableDeployment',{extra:Array(99_998).fill(null)}),ordinary);
   const over=engine.call('compileTableDeployment',{extra:Array(99_999).fill(null)});
   assert.notDeepEqual(over,ordinary);
