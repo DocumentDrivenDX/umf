@@ -18,7 +18,6 @@ test('authored relationship selection resolves exact endpoint and alternate-key 
   for(const format of ['json','yaml'] as const){const stored=u.readJsonValue(u.writeJsonValue(r,format),format) as unknown as typeof r;expect(stored).toEqual(r);}
  }
 });
-// @covers US-045-AC1 (stable relationship identity and selection filters)
 test('filters use exact stable identities, set intersection and empty-filter semantics',()=>{
  const doc=relationshipCandidate(),r=doc.modules[0].relationships[0];
  doc.modules.push({id:'other',namespace:'same',elements:[],relationships:[{...structuredClone(r),source:[{module:'m',element:'Product'}],inverse:'otherOrders'}]});
@@ -30,7 +29,6 @@ test('filters use exact stable identities, set intersection and empty-filter sem
  expect(selectCoreRelationships(doc,{sources:[{module:'domain',element:'Order'}]}).selection).toEqual([]);
  doc.modules[0].relationships[0].name='renamed';expect(selectCoreRelationships(doc,{identities:[{module:'m',id:r.id}]}).selection[0]!.relationship.name).toBe('renamed');
 });
-// @covers US-045-AC1 (direction/inverse metadata; no instance enforcement)
 test('navigation is presentation metadata and retains undirected, inverse and association distinctions',()=>{
  const doc=relationshipCandidate(),r=doc.modules[0].relationships[0];delete r.inverse;
  expect(selectCoreRelationships(doc,{}).selection[0]!.navigation.reverse).toBeUndefined();

@@ -16,7 +16,6 @@ test('prepared selectors exactly match ordinary core meanings for every fixture 
  expect(prepared.source).toEqual(doc);expect(prepared.source).not.toBe(doc);expect(Object.isFrozen(prepared.source.modules[0]!.elements[0])).toBe(true);
  }
 });
-// @covers US-080-AC3
 test('unknown Key qualifiers and facet assertions remain partial with exact retained paths',()=>{
  const doc=fixture(),record=doc.modules[0]!.elements.find(e=>e.id==='Order')!;
  (record.keys as any[])[0].future={retained:'opaque'};
@@ -29,7 +28,6 @@ test('unknown Key qualifiers and facet assertions remain partial with exact reta
  expect(prepared.source.future).toEqual(doc.future);
  expect(prepared.schemaProperties(fieldId)).toEqual(inspectCoreSchemaProperties(doc,{scope:'element',...fieldId}).properties);
 });
-// @covers US-080-AC4
 test('caller and result mutations cannot alter the owned snapshot or later meanings',()=>{
  const doc=fixture(),identity={module:'commerce',element:'Order'},prepared=prepareCoreInspection(doc),before=prepared.keys(identity);
  const result=prepared.keys(identity);if(result.state!=='known')throw Error('fixture expected known Key');result.keys[0]!.id='changed';
@@ -38,7 +36,6 @@ test('caller and result mutations cannot alter the owned snapshot or later meani
  expect(()=>{prepared.source.modules[0]!.elements[0]!.id='changed';}).toThrow();
  const another=prepareCoreInspection(doc);expect(another.source).not.toBe(prepared.source);
 });
-// @covers US-080-AC4
 test('preparation and selectors refuse invalid sources and malformed or unresolved identities',()=>{
  const doc=fixture(),prepared=prepareCoreInspection(doc);
  for(const select of [prepared.keys,prepared.facets,prepared.schemaProperties]){
@@ -50,7 +47,6 @@ test('preparation and selectors refuse invalid sources and malformed or unresolv
  const old={...fixture(),umf:'0.7.0'} as any;expect(()=>prepareCoreInspection(old)).toThrow();
 });
 
-// @covers US-080-AC4
 test('preparation retains JSON safety guards without executing caller accessors',()=>{
  let reads=0;const doc=fixture();Object.defineProperty(doc,'hostile',{enumerable:true,get(){reads++;throw Error('executed');}});
  expect(()=>prepareCoreInspection(doc)).toThrow();expect(reads).toBe(0);

@@ -13,7 +13,6 @@ test('current document validation checks Key membership, primary/alternate ident
  for(const row of rows){
   const before=copyJson(row.document),result=validateDocument(row.document);
   expect(result.valid,row.id).toBe(row.valid);expect(copyJson(row.document)).toEqual(before);
-   // These cases now enter through validateDocument; the retired candidate helper used KEY_STRUCTURE.
    if(row.code)expect(result.diagnostics.some(d=>d.code===row.code),row.id).toBe(true);
   for(const format of ['json','yaml'] as const){
    const recovered=readJsonValue(writeJsonValue(row.document,format),format);
