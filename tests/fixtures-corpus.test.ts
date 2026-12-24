@@ -3,9 +3,12 @@
 import {expect,test} from 'bun:test';
 import {readdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
+// @ts-expect-error The loader helper is plain ESM and deliberately has no declaration surface.
 import {loadDefaultWasmModule} from '../bindings/core/wasm/loader-node.js';
-import {encodeRequestWire,fromWire} from '../bindings/core/wasm/src/wire.js';
+// @ts-expect-error The wire module's declaration file exposes only the decode side; the request encoder is typed below.
+import {encodeRequestWire as encodeWire,fromWire} from '../bindings/core/wasm/src/wire.js';
 
+const encodeRequestWire=encodeWire as (request:object)=>string;
 const root=join(import.meta.dir,'..','fixtures');
 const wasm=await loadDefaultWasmModule();
 await wasm.default();
