@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from umf import CodegenEngine, Registry, register_actions, validate_document
 from umf._rust import UmfCoreError
+from umf.rust_codegen import UmfCodegenError
 
 CASES = json.loads((Path(__file__).resolve().parents[2] / "fixtures/action-registration/cases.json").read_text())
 
@@ -33,3 +34,13 @@ def test_unfinished_check_raises(engine):
     with pytest.raises(UmfCoreError) as unfinished:
         validate_document(CASES[0]["document"], registry)
     assert unfinished.value.code == "DEADLINE"
+
+
+def test_control_failure_in_an_engine_response_raises():
+    class Exhausted:
+        def _result(self, operation, request):
+            raise UmfCodegenError({"code": "RESOURCE_LIMIT", "message": "Constraint map allocation failed"})
+
+    with pytest.raises(UmfCoreError) as unfinished:
+        validate_document(CASES[0]["document"], register_actions(Registry(), Exhausted()))
+    assert unfinished.value.code == "RESOURCE_LIMIT"
