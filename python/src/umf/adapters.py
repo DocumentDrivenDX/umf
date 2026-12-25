@@ -38,9 +38,10 @@ def execute_adapter(
     wire_operation = info["operations"].get(operation)
     if wire_operation is None:
         raise TypeError("Unknown operation for native adapter family")
-    request = {"profile": info["profile"], "op": wire_operation, **fields}
-    catalog = operation == "inspectDdd" and _rust._catalog_scope.get()
-    wire = json.dumps(_rust._wire(request, max_values=1_000_000 if catalog else 100_000, work=host_work),
+    envelope = {"profile": info["profile"], "op": wire_operation}
+    catalog = operation == "inspectDdd" and _rust.in_catalog_scope()
+    max_values = 1_000_000 + 1 + len(envelope) if catalog else 100_000
+    wire = json.dumps(_rust._wire({**envelope, **fields}, max_values=max_values, work=host_work),
                       ensure_ascii=True, separators=(",", ":"))
     has_controls = any(value is not None for value in
                        (max_work, meter, is_cancelled, now, deadline_ms))

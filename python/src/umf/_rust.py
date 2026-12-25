@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import struct
 import sys
+import threading
+from collections.abc import Iterator
 from contextlib import contextmanager
-from contextvars import ContextVar
 from functools import cache
 from typing import Any
 
@@ -23,17 +25,37 @@ class UmfCoreError(ValueError):
         self.path = path
 
 
-_catalog_scope: ContextVar[bool] = ContextVar("umf_catalog_resource_profile", default=False)
+_catalog_owners: set[tuple[Any, ...]] = set()
+
+
+def _execution() -> tuple[Any, ...]:
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return threading.current_thread(), None, None
+    return threading.current_thread(), loop, asyncio.current_task(loop)
+
+
+def in_catalog_scope() -> bool:
+    return bool(_catalog_owners) and _execution() in _catalog_owners
 
 
 @contextmanager
-def catalog_resource_profile():
-    """Admit up to 1,000,000 JSON values per document inside the ``with`` block (CONTRACT-001)."""
-    token = _catalog_scope.set(True)
+def catalog_resource_profile() -> Iterator[None]:
+    """Admit up to 1,000,000 JSON values per document inside the ``with`` block (CONTRACT-001).
+
+    Only the thread and asyncio task that entered the block have the larger limit; tasks and
+    threads started inside it keep the ordinary one.
+    """
+    owner = _execution()
+    if owner in _catalog_owners:
+        yield
+        return
+    _catalog_owners.add(owner)
     try:
         yield
     finally:
-        _catalog_scope.reset(token)
+        _catalog_owners.discard(owner)
 
 
 def _units(text: str) -> list[int]:
@@ -151,7 +173,7 @@ def _checked_envelope(text: str) -> str:
 
 def copy_json(value: Any) -> Any:
     try:
-        return _rust_core.copy_python_json_value(value, _catalog_scope.get())
+        return _rust_core.copy_python_json_value(value, in_catalog_scope())
     except ValueError as error:
         _raise_native(error)
 
@@ -189,21 +211,21 @@ def read_value(text: str, format: str = "json") -> Any:
     if type(text) is not str:
         raise TypeError("source text must be a string")
     try:
-        return _rust_core.read_python_value(text, format, _catalog_scope.get())
+        return _rust_core.read_python_value(text, format, in_catalog_scope())
     except ValueError as error:
         _raise_native(error)
 
 
 def write_value(value: Any, format: str = "json") -> str:
     try:
-        return _rust_core.write_python_value(value, format, _catalog_scope.get())
+        return _rust_core.write_python_value(value, format, in_catalog_scope())
     except ValueError as error:
         _raise_native(error)
 
 
 def validate_schema(schema: Any, instance: Any, *, resources: Any = (), strict: bool = False, python_minor: int | None = None) -> list[dict[str, Any]]:
     schema_wire = encode_wire(schema, catalog=True)
-    catalog = _catalog_scope.get()
+    catalog = in_catalog_scope()
     instance_wire = encode_wire(instance, catalog=catalog)
     resources_wire = _encode_catalog_bundle(list(resources))
     python_minor = sys.version_info.minor if python_minor is None else python_minor
@@ -353,7 +375,7 @@ def validate_document(
         return _current_engine().validate_document(
             document,
             rust_registry,
-            catalog=_catalog_scope.get(),
+            catalog=in_catalog_scope(),
             max_work=max_work,
             meter=meter,
             is_cancelled=is_cancelled,

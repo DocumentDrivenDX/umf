@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
+import asyncio
 import json
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from pathlib import Path
 
 import pytest
@@ -32,6 +35,11 @@ def catalog():
         for index in range(1_000)
     ]
     return document
+
+
+def count_values(value):
+    children = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
+    return 1 + sum(map(count_values, children))
 
 
 def inspect(document, **controls):
@@ -74,18 +82,63 @@ def test_catalog_document_is_read_and_validated_only_inside_the_scope(catalog):
     assert_limit(validate_document, catalog)
 
 
+def test_catalog_scope_belongs_to_the_task_that_entered_it():
+    text = json.dumps([0] * 100_000)
+
+    async def main():
+        entered, waiting, closed = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+        async def other():
+            await entered.wait()
+            assert_limit(read_json_value, text)
+
+        async def child():
+            assert_limit(read_json_value, text)
+            waiting.set()
+            await closed.wait()
+            assert_limit(read_json_value, text)
+
+        async with asyncio.TaskGroup() as tasks:
+            running = tasks.create_task(other())
+            with catalog_resource_profile():
+                tasks.create_task(child())
+                entered.set()
+                await running
+                await waiting.wait()
+                assert len(read_json_value(text)) == 100_000
+            assert_limit(read_json_value, text)
+            closed.set()
+
+    asyncio.run(main())
+    with catalog_resource_profile():
+        asyncio.run(main())
+
+
+def test_catalog_scope_is_not_visible_in_a_second_thread():
+    text = json.dumps([0] * 100_000)
+    with ThreadPoolExecutor(1) as worker:
+        with catalog_resource_profile():
+            worker.submit(copy_context().run, assert_limit, read_json_value, text).result()
+            assert len(read_json_value(text)) == 100_000
+        worker.submit(assert_limit, read_json_value, text).result()
+
+
 def test_catalog_scope_refuses_more_than_one_million_values(catalog):
-    oversized = {**catalog, "values": [0] * 1_000_000}
+    room = 1_000_000 - count_values(catalog) - 1
+    largest = {**catalog, "values": [0] * room}
+    oversized = {**catalog, "values": [0] * (room + 1)}
     with catalog_resource_profile():
         assert len(read_json_value(json.dumps([0] * 999_999))) == 999_999
         assert_limit(read_json_value, json.dumps([0] * 1_000_000))
         assert_limit(validate_document, oversized)
+        assert inspect(largest)["valid"]
+        assert inspect(largest, meter=lambda amount: None)["valid"]
         assert_limit(inspect, oversized)
 
 
 def test_catalog_scope_still_reports_a_duplicate_element(catalog):
-    module = catalog["modules"][0]
-    duplicated = {**catalog, "modules": [{**module, "elements": [*module["elements"], module["elements"][-1]]}]}
+    module, *others = catalog["modules"]
+    duplicated = {**catalog, "modules": [{**module, "elements": [*module["elements"], module["elements"][-1]]}, *others]}
     with catalog_resource_profile():
         for diagnostics in (
             [item.code for item in validate_document(read_document(json.dumps(duplicated))).diagnostics],
