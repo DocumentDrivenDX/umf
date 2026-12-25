@@ -34,10 +34,6 @@ pub fn hello_value() -> Value {
     ])
 }
 
-/// serde_json hands a number to a visitor as a one-member map under this key when the
-/// workspace enables `arbitrary_precision`, which another dependency does.
-const NUMBER_TOKEN: &str = "$serde_json::private::Number";
-
 /// What the JSON face offers an operation that needs a host callback: nothing.
 struct NoCapabilities;
 

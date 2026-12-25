@@ -188,8 +188,8 @@ proposed here.
 | Status | Meaning | `*result` holds |
 | --- | --- | --- |
 | `UMF_STATUS_OK` | The operation succeeded. Diagnostics an operation returns as data, such as validation findings, are part of a successful result | The `ok` envelope |
-| `UMF_STATUS_REFUSED` | The operation refused: its `EngineError` | The `error` envelope with its `code`, `path` and `message` |
-| `UMF_STATUS_BAD_CALL` | The call itself is wrong: a null pointer, zero length, bytes that are not UTF-8, text that is not JSON, or a request over the transport limit | The `error` envelope, code `ABI_REQUEST` |
+| `UMF_STATUS_REFUSED` | The operation refused: its `EngineError`. A transport limit (depth, value count) and a lone surrogate are refusals with their own codes, `LIMIT` and `JSON_LONE_SURROGATE` | The `error` envelope with its `code`, `path` and `message` |
+| `UMF_STATUS_BAD_CALL` | The call itself is wrong: a null pointer, zero length, bytes that are not UTF-8, text that is not JSON, duplicate keys, or a request over the 64 MiB request cap | The `error` envelope, code `ABI_REQUEST` |
 | `UMF_STATUS_INTERNAL` | A panic was caught inside the library | The `error` envelope, code `INTERNAL` |
 
 The status always agrees with the envelope, so a caller may branch on either. If
