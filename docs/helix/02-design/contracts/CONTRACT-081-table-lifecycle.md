@@ -305,6 +305,14 @@ unlisted command. Batch rules are separately admitted and cannot inherit person
 policy because person identity is absent. `allow` is explicit per audience and
 command, never a fallback from an invalid owner/via rule.
 
+A value rule is `{kind:"where",expr:Expr}` ([SD-035](../solution-designs/SD-035-row-rule-values-and-memberships.md)).
+`expr` is the typed expression of checks: Boolean, referencing only Fields of the Record the rule applies to
+(the table's own Record at top level, the target Record inside `related`, the last step's Record inside `via`),
+with no coercion and SQL null logic retained. It counts toward the module's node and depth budgets. It applies
+to the old row (USING) for SELECT and DELETE, to the new row (WITH CHECK) for INSERT, and to both for UPDATE;
+a WITH CHECK miss is SQLSTATE 42501. It reads no table and adds no policy-graph edge. Under the signed-identity
+profile it starts with the audience's verification, as `allow` does. Cloudflare D1 refuses it.
+
 An explicit association uses
 `{kind:"related",record:Ref,matches:[{source:Ref,target:Ref}],rule:RowRule}`.
 The target Record and every matched source/target Field must have an exact

@@ -194,6 +194,10 @@ def _table(
     )
     policy = source["policy"]
     owner_rule = policy["person"]["select"]
+    _require(
+        owner_rule.get("kind") == "owner",
+        f"unsupported D1 ownership or key semantics at table {source['id']}",
+    )
     owner = _ref(owner_rule["field"], module)
     operations = ("select", "insert", "update", "delete")
     _require(
@@ -207,7 +211,7 @@ def _table(
             },
         }
         and codecs[key_field] == codecs[owner] == "string",
-        "unsupported D1 ownership or key semantics",
+        f"unsupported D1 ownership or key semantics at table {source['id']}",
     )
     definitions.append(f"PRIMARY KEY ({_quote(columns[key_field])})")
     return record, _Table(
