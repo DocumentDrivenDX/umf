@@ -50,6 +50,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.90.0
+          components: llvm-tools
       - uses: Swatinem/rust-cache@v2
         with:
           key: go-interface-${{ matrix.os }}
