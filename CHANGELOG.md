@@ -6,6 +6,11 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Added: `umf-access` binds a `{"kind": "limit"}` operation parameter source from the program's `nativeLimit`,
+  the form Weft emits once the read limit is a bind parameter instead of SQL text. Programs without that source
+  bind as before. A `limit` source whose `nativeLimit` is absent or not a positive integer is refused with
+  `invalid operation JSON`. A Weft release that emits the source needs this UMF release.
+
 ## [0.10.24] - 2026-12-22
 
 - Fixed: the `umf-migration-runtime` wheel attached to the 0.10.23 GitHub release could not apply any prepared
