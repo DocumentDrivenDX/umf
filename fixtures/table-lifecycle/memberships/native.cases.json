@@ -15081,6 +15081,35 @@
      "sqlstate": "42501"
     }
    }
+  },
+  {
+   "kind": "database",
+   "id": "lakebase-rule-role-creator-holds-admin",
+   "targets": [
+    "lakebase"
+   ],
+   "statements": [
+    {
+     "sql": "CREATE ROLE lb_installer CREATEROLE NOLOGIN"
+    },
+    {
+     "sql": "CREATE ROLE teams_rules NOLOGIN",
+     "role": "lb_installer"
+    },
+    {
+     "sql": "SELECT m.admin_option, m.inherit_option, m.set_option FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles r ON r.oid = m.roleid JOIN pg_catalog.pg_roles g ON g.oid = m.member WHERE r.rolname = 'teams_rules' AND g.rolname = 'lb_installer'"
+    }
+   ],
+   "expect": {
+    "rows": [
+     {
+      "admin_option": true,
+      "inherit_option": false,
+      "set_option": false
+     }
+    ],
+    "unordered": false
+   }
   }
  ]
 }
