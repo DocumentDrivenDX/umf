@@ -10,10 +10,8 @@
       "input": {},
       "expect": {
         "result": {
-          "storage": "truss.storage/1",
-          "umfk1": "umf.key-tuple/1",
-          "recordEvaluation": "umf.record-evaluation/1",
-          "wire": "CONTRACT-010/1"
+          "umfk1": "umf-key-tuple-v1",
+          "wire": "truss-value/0.1.0"
         }
       }
     },

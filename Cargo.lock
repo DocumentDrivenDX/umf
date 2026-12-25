@@ -2707,6 +2707,7 @@ dependencies = [
  "sha2",
  "umf-codegen",
  "umf-core",
+ "umf-core-wire",
  "umf-graphql",
  "umf-tagged-wire",
  "umf-truss-storage",

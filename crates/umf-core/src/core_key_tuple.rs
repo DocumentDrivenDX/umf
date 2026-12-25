@@ -13,7 +13,7 @@ use crate::{
 
 const V4: &str = include_str!("../../../spec/core/key-tuple-operation-v4.schema.json");
 const LIMIT: usize = 4_000_000;
-const V1: &str = "umf-key-tuple-v1";
+pub const V1: &str = "umf-key-tuple-v1";
 const V2: &str = "umf-key-tuple-v2";
 fn s(v: &str) -> Value {
     Value::string_utf8(v)
