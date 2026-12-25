@@ -16,6 +16,7 @@ Earlier detail is in git history and on the GitHub Releases page.
   `umf-codegen` 0.10.25 needs `umf-core` 0.10.25.
 - Added: the shared fixture machinery (`fixtures/compare`, three generic loops in Rust, Python and WebAssembly,
   and a database harness) with a verify-deployment fixture the three interfaces agree on.
+- Added: the `where` row rule (SD-035, slice A1) and its fixtures; the Python validation error text in CONTRACT-051 is corrected.
 - Design: ADR-010 (pure functions over one Rust core, one interface per language), SD-035, SD-039 and SD-911.
 - Internal: comment trims across the Rust crates, bindings and tests; CI shards the tolerated-list native tests.
 
