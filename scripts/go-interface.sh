@@ -13,6 +13,11 @@ cd "$root"
 cargo build --profile release-c --locked -p umf-core-c --features "$features"
 mkdir -p "$dest"
 cp target/release-c/libumf_core_c.a "$dest/libumf_core_c.a"
+# Fat LTO leaves LLVM bitcode in an ELF archive, and the Go toolchain refuses any archive in
+# #cgo LDFLAGS that carries a .llvmbc section. The machine code is complete without it.
+if [ "$os" = linux ]; then
+  objcopy --remove-section .llvmbc "$dest/libumf_core_c.a"
+fi
 
 echo "library ${os}_${arch} unstripped bytes: $(wc -c < "$dest/libumf_core_c.a")"
 stripped="$(mktemp)"
