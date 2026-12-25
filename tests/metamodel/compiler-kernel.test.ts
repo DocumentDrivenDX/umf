@@ -146,3 +146,11 @@ describe('clean source generation',()=>{
   await writeFile(join(dir,'src/generated/unexpected.ts'),'export const surprise=true;');expect((await run(true)).status).toBe(1);
  },120_000);
 });
+
+test('concurrent processes load one compiler binary named by its digest',async()=>{
+ const script="import {nativeMetamodelExecutable} from './scripts/metamodel/rust';console.log(nativeMetamodelExecutable())";
+ const load=async()=>{const child=Bun.spawn([process.execPath,'-e',script],{cwd:root,stdout:'pipe',stderr:'inherit'}),output=await new Response(child.stdout).text();expect(await child.exited).toBe(0);return output.trim();};
+ const [first,second]=await Promise.all([load(),load()]);
+ expect(second).toBe(first!);
+ expect(first).toContain(createHash('sha256').update(await readFile(first!)).digest('hex'));
+},600_000);

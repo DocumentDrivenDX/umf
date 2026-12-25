@@ -1,0 +1,12 @@
+spec/domain-packs/court-documents-loader-demo/read-publication.ts
+spec/domain-packs/court-documents-loader-demo/run.ts
+spec/domain-packs/legal-appellate/read-publication.ts
+spec/domain-packs/legal-appellate/run.ts
+spec/domain-packs/legal-supreme-court/read-publication.ts
+spec/domain-packs/legal-supreme-court/run.ts
+spec/domain-packs/public-company-intelligence/read-publication.ts
+spec/domain-packs/public-company-intelligence/run.ts
+spec/domain-packs/sec-filings-loader-demo/read-publication.ts
+spec/domain-packs/sec-filings-loader-demo/run.ts
+spec/loader-companion/1.0.0/read-publication.ts
+spec/loader-companion/1.0.0/run.ts

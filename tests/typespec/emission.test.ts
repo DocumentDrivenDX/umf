@@ -3,6 +3,7 @@ import {createValidator} from '../../src/validation/schema';
 import {coreSchema,typespecJsonSchemaEmissionSchema} from '../../src';
 import {test,expect} from 'bun:test';
 import {importTypeSpecSources,emitTypeSpecJsonSchema,writeDocument,readDocument,exportTypeSpecSources,proposeTypeSpecSourceEdit} from '../../src';
+import {checkEvidence} from '../helpers/evidence';
 const policy={options:{'file-type':'json','int64-strategy':'string'}};
 function source(text:string){return importTypeSpecSources({entrypoint:'main.tsp',files:{'main.tsp':text},libraries:{'@typespec/json-schema':'1.16.0'}},{id:'emission'});}
 test('US-013-AC12: native emitter produces stable complete multi-file output after source round trip',async()=>{
@@ -10,7 +11,7 @@ test('US-013-AC12: native emitter produces stable complete multi-file output aft
  const validator=createValidator(false);validator.addSchema(coreSchema);expect(validator.compile(typespecJsonSchemaEmissionSchema)(before)).toBe(true);expect(before.status).toBe('emitted');expect(Object.keys(before.files).length).toBe(3);expect(before.source).toEqual(doc);expect(before.complete).toBe(false);
  expect(await emitTypeSpecJsonSchema(readDocument(writeDocument(doc,'yaml'),'yaml'),policy)).toEqual(before);
  const person=JSON.parse(before.files['@typespec/json-schema/Person.json']!);expect(person.properties.age.minimum).toBe(0);expect(person.properties.address.$ref).toBe('Address.json');expect(person.properties.nickNames.uniqueItems).toBe(true);
- await Bun.write('fixtures/typespec/json-schema-emission.json',JSON.stringify(before,null,2)+'\n');
+ await checkEvidence('fixtures/typespec/json-schema-emission.json',JSON.stringify(before,null,2)+'\n');
 });
 test('US-013-AC13: emitter policy, invalid compilation and empty selections are explicit',async()=>{
  const doc=source('model M { n: int64; }');
@@ -45,5 +46,5 @@ test('US-013-AC14: numeric policy losses are explicit and edited constraints cha
   results.push({strategy,original:result,edited});
  }
  expect(exportTypeSpecSources(original).files['main.tsp']).toBe(text);
- await Bun.write('fixtures/typespec/emission/numeric-results.json',JSON.stringify(results,null,2)+'\n');
+ await checkEvidence('fixtures/typespec/emission/numeric-results.json',JSON.stringify(results,null,2)+'\n');
 });
