@@ -11,6 +11,7 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
+from .registry import Diagnostic, Registry
 from .rust_codegen import CodegenEngine, UmfCodegenError
 
 _MANIFEST_SHA256 = "e1cd84a7b7db7341e385d3d5db046bb8df7adbb99973e89c8935ea4c47bb271d"
@@ -190,6 +191,29 @@ def _load_resources() -> dict[str, Any]:
                 "An installed action runtime resource is invalid JSON"
             ) from error
     return resources
+
+
+def register_actions(registry: Registry, engine: CodegenEngine | None = None) -> Registry:
+    """Register the installed Actions package with the Rust validator as its semantics.
+
+    Pass ``engine`` to reuse one installed engine across registries. A registry that already
+    holds the package version refuses with ``DUPLICATE_VERSION``. A check that does not finish
+    raises ``UmfCoreError`` from validation instead of reporting a diagnostic.
+    """
+    if engine is None:
+        engine = CodegenEngine.from_installed()
+
+    def semantics(_payload: Any, context: dict) -> list[Diagnostic]:
+        report = engine._result("inspectActions", {"source": context["document"]})
+        path = context["path"]
+        return [
+            Diagnostic(**item)
+            for item in report["validation"]["diagnostics"]
+            if item["path"] == path or item["path"].startswith(path + "/")
+        ]
+
+    registry.register_package(_load_resources()["actionsPackage"], semantics)
+    return registry
 
 
 def _exact_capabilities(value: Any) -> bool:

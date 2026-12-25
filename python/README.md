@@ -36,6 +36,15 @@ Unknown vocabulary versions, labels and qualifiers remain serializable and make 
 
 Extensions register explicitly through `Registry` and `Extension` with exact versions, permitted scopes, a JSON Schema and an optional semantic callback. Callbacks receive copies; schema references must be local. Documents do not authorize loading code or fetching schemas. `schema_validator()` is available for consumer-owned schemas and honors their declared dialect.
 
+`register_actions(registry)` registers the installed `umf.actions` package with the Rust validator as its semantics, so `validate_document(document, registry)` reports Actions diagnostics such as `ACTION_REFERENCE`. It refuses a repeat with `DUPLICATE_VERSION`, and `validate_document` raises `UmfCoreError` when the Actions check does not finish (`RESOURCE_LIMIT`, `DEADLINE`, `CANCELLED` and the other control failures). Build `CodegenEngine.from_installed()` once and pass it as the second argument to reuse it:
+
+```python
+from umf import CodegenEngine, Registry, register_actions
+
+engine = CodegenEngine.from_installed()
+registry = register_actions(Registry(), engine)
+```
+
 Shared adapter operations are available through `adapter_info()` and `execute_adapter()`:
 
 ```python
