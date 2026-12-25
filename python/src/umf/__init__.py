@@ -55,7 +55,7 @@ from .rust_sec_projection import (
 )
 from .pack_tools import generate_pack_tools
 
-__version__ = "0.10.24"
+__version__ = "0.10.25"
 __all__ = [
     "TypeSpecSession",
     "SmithySession",
