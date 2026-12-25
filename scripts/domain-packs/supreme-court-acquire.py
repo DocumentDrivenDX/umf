@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
+"""Explicit PDF batch acquisition through TableSpec Python; no scheduler or email."""
 import argparse
 import hashlib
 import fcntl
@@ -73,7 +74,7 @@ def acquire(root, start, count):
     return failed
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description='Explicit PDF batch acquisition through TableSpec Python; no scheduler or email.'); p.add_argument('--root',required=True); p.add_argument('--start',type=int,default=1); p.add_argument('--count',type=int,required=True)
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--root',required=True); p.add_argument('--start',type=int,default=1); p.add_argument('--count',type=int,required=True)
     a=p.parse_args()
     if a.start<1 or a.count<1: p.error('start and count must be positive')
     with (Path(a.root)/'acquisition.lock').open('a') as lock:

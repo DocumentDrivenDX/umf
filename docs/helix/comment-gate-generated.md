@@ -1,6 +1,6 @@
 # Comment gate generated files
 
-`.comment-gate-generated` lists committed files that the comment gate skips. Each line is one exact path or a prefix ending in `/`.
+`.comment-gate-generated` lists committed files that the comment gate skips. Each line is one exact path; directories and patterns are not allowed.
 
 For each of the 12 listed files: runtime asset, not reproducible from HEAD; originally built by `bun scripts/build-domain-pack-loaders.ts` with Bun 1.3.14 at commit 726a50ad4, sha256 pinned in release.json.
 

@@ -1,4 +1,9 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
+"""Verify declared graph candidates against their original local source artifacts.
+
+Historical candidates retain their own pack revision. This host-only audit does
+not certify compatibility with current packs or native graph consumers.
+"""
 import hashlib
 import json
 from pathlib import Path
@@ -29,6 +34,7 @@ def local(base, reference):
 
 
 def verify_candidate(base, entry):
+    """Check one declared candidate; current metadata never replaces its origin."""
     base = Path(base)
     if not isinstance(entry, dict) or set(entry) != {'pack', 'fixture', 'archive', 'source_pack'}:
         raise ValueError('Unknown graph-candidate declaration')

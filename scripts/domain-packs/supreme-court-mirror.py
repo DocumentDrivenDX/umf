@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
+"""Explicit local Supreme Court discovery consumer; CONTRACT-060 1.0.0."""
 import argparse
 from collections import Counter
 import hashlib
@@ -124,6 +125,7 @@ def parse_docket(data, case, url):
             'pdf_links': pdf_links(root, url), 'extraction': 'lossy_text_original_html_authoritative'}
 
 def compare_dockets(previous, current):
+    """Describe changes without deciding that removed entries were withdrawn."""
     if previous is None:
         return {'kind': 'initial_snapshot', 'case_number': current['case_number'], 'sha256': current['source_sha256']}
     old = Counter(json.dumps(p, sort_keys=True) for p in previous['proceedings'])
@@ -271,7 +273,7 @@ def check(archive):
     return False
 
 def main():
-    parser = argparse.ArgumentParser(description='Explicit local Supreme Court discovery consumer; CONTRACT-060 1.0.0.')
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', required=True)
     parser.add_argument('--phase', choices=['discover', 'inventory', 'check'], required=True)
     parser.add_argument('--refresh', action='store_true')

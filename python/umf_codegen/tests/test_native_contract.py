@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
+"""Freeze the Python-to-Rust package and protocol identity."""
 from __future__ import annotations
 
 import hashlib

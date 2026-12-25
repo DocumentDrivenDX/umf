@@ -1,4 +1,10 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
+"""Qualify a released SEC pack without editing its frozen corpus.
+
+Run with the released TableSpec 0.0.9 and umf-core 0.8.1 on PYTHONPATH.
+--preflight needs no contact or network. The full run needs the genuine
+UMF_LOADER_USER_AGENT, and retains originals and receipts in a new directory.
+"""
 
 import argparse
 import hashlib
@@ -22,11 +28,7 @@ def stamp():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=(
-        'Qualify a released SEC pack without editing its frozen corpus.\n\n'
-        'Run with the released TableSpec 0.0.9 and umf-core 0.8.1 on PYTHONPATH.\n'
-        '--preflight needs no contact or network. The full run needs the genuine\n'
-        'UMF_LOADER_USER_AGENT, and retains originals and receipts in a new directory.\n'))
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--pack', type=Path, required=True)
     parser.add_argument('--inventory', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)

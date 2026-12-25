@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
+"""V8-free bridge to the pinned native UMF codegen CLI."""
 from __future__ import annotations
 
 import hashlib
@@ -69,6 +70,7 @@ _CLI_OPERATIONS = {
 
 @contextmanager
 def _cli_binary() -> Iterator[Path]:
+    """Resolve only the binary shipped inside the pinned umf-core wheel."""
     if os.name != "posix":
         raise GenerationError("ENGINE_UNAVAILABLE", "The isolated native codegen CLI is unavailable")
     try:
@@ -93,7 +95,7 @@ def _verify_native() -> tuple[Any, type[ValueError]]:
         from umf.rust_codegen import UmfCoreError, encode_codegen_cli_request_json
 
         if not callable(getattr(_rust_core, "execute_codegen_wire", None)):
-            raise ImportError("Native codegen wire API is missing")
+            raise ImportError("Native codegen wire API is missing")  # noqa: TRY004 -- absent installed capability is an import/availability failure, not caller type error
         if _rust_core.engine_version() != UMF_CORE_ENGINE_VERSION:
             raise ImportError("Native core ABI identity differs")
         if _rust_core.codegen_protocol_version() != CODEGEN_PROTOCOL_VERSION:
@@ -101,7 +103,7 @@ def _verify_native() -> tuple[Any, type[ValueError]]:
         if not callable(getattr(_rust_core, "create_installed_codegen_resources", None)):
             raise ImportError("Native installed codegen resources are missing")  # noqa: TRY004 -- absent installed capability is an import/availability failure, not caller type error
         if not callable(encode_codegen_cli_request_json):
-            raise ImportError("Native codegen CLI request helper is missing")
+            raise ImportError("Native codegen CLI request helper is missing")  # noqa: TRY004 -- absent installed capability is an import/availability failure, not caller type error
         return encode_codegen_cli_request_json, UmfCoreError
     except (ImportError, PackageNotFoundError, AttributeError, ValueError, RuntimeError) as error:
         raise GenerationError(
@@ -156,6 +158,7 @@ def _terminate(process: subprocess.Popen[bytes]) -> None:
 
 def _run_cli(binary: Path, arguments: list[str], payload: bytes, deadline: float,
              output_limit: int) -> tuple[int, bytes]:
+    """Run one CLI call with bounded pipes and a shared monotonic deadline."""
     if time.monotonic() >= deadline:
         raise GenerationError("GENERATION_TIMEOUT", "Generation deadline expired")
     process: subprocess.Popen[bytes] | None = None
@@ -277,6 +280,14 @@ def _decode_cli_error(raw: bytes) -> dict[str, Any]:
 
 
 def _decode_cli_json_response(raw: bytes, deadline: float) -> dict[str, Any]:
+    """Decode bounded CLI JSON while retaining ECMAScript numeric tokens.
+
+    The core-wire decoder intentionally materializes every binary64 value as a
+    Python float. Codegen's historical JSON result contract materializes
+    ECMAScript integer tokens as Python ints, so this CLI-only path consumes
+    the CLI's already-supported compact JSON output. The strict parser rejects
+    response shapes the core serializer cannot produce.
+    """
     if len(raw) > _MAX_RESPONSE:
         raise GenerationError("GENERATION_CAPACITY", "Native codegen CLI exceeded its output limit")
 

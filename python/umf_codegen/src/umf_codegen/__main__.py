@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
+"""Installed generate/check CLI. No executable discovery or external JS process."""
 from __future__ import annotations
 
 import argparse
@@ -32,7 +33,7 @@ def main(argv: list[str] | None = None) -> int:
         write_package(args.output, result)
         print(json.dumps({"package": args.package, "sourceDigest": result["sourceDigest"], "files": len(result["files"])}))
         return 0
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 -- sanitize errors at the CLI process boundary
         response = {"code": getattr(error, "code", "GENERATION_FAILED"), "message": str(error)}
         for name in ("path", "written", "recovery"):
             value = getattr(error, name, None)
