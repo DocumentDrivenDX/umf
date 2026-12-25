@@ -326,6 +326,15 @@ is a structure error. An optional key, a partial match and a carrier mismatch ar
 It lowers to one generated `SECURITY DEFINER` lookup function per membership owned by the deployment
 configuration's `ruleRole`, required when memberships exist (`TABLES_RULE_ROLE`). Cloudflare D1 refuses it.
 
+Host prerequisites for `ruleRole`. The host creates it as a non-login role without superuser, BYPASSRLS, CREATEROLE,
+CREATEDB or replication, that is a member of no role and owns nothing but the lookup functions. Its only membership
+row is the owner role's, `GRANT <ruleRole> TO <ownerRole> WITH SET TRUE, INHERIT FALSE`. The creator's `ADMIN` row is
+not accepted: the host creates `ruleRole` as a superuser, or runs `REVOKE <ruleRole> FROM <creator>` as the bootstrap
+superuser (`REVOKE ADMIN OPTION FOR` leaves a row the guard refuses). The person, batch and group roles must not reach
+it. The host runs the catalog guard when it starts and after anything that changes roles. The guard refuses every
+violation with the code `rule-role-invalid`, which does not yet say which condition failed; a distinct code or message
+per condition is a follow-up.
+
 An explicit association uses
 `{kind:"related",record:Ref,matches:[{source:Ref,target:Ref}],rule:RowRule}`.
 The target Record and every matched source/target Field must have an exact
