@@ -6,7 +6,7 @@ from typing import Literal, NotRequired, TypedDict, cast
 
 from ._native import GenerationError, execute, preload
 
-__version__ = "0.10.24"
+__version__ = "0.10.25"
 
 
 class RecordSelection(TypedDict):
