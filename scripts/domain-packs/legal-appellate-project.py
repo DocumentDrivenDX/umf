@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Offline projection of hash-pinned judicial PDFs and authored fixtures.
-
-Requires pypdf 6.10.0. --check refuses stale outputs. No network, OCR, email,
-PACER, automatic legal labeling or rewriting of originals.
-"""
 import csv
 import hashlib
 import io
@@ -36,8 +31,6 @@ def encoded(value):
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
-# Compact declarations are authoring input, not a new schema dialect for consumers.
-# Suffix ? means nullable; @ names the exact foreign table/column.
 LAYOUT = {
  'courts': 'court_id name court_level jurisdiction listing_url?',
  'cases': 'case_id case_name docket_number court_id@courts.court_id',
@@ -163,7 +156,6 @@ for name, layout in LAYOUT.items():
                 raise ValueError(f"Missing required {name}.{column['name']}")
         writer.writerow({k: '\\N' if row.get(k) is None else row[k] for k in fields})
     emit(ROOT / 'data' / f'{name}.csv', stream.getvalue().encode())
-    # Interpretation is intentionally unknown, not misclassified as observed truth.
     kind = 'fabricated' if name in replay else 'unknown' if name in ['annotations', 'annotation_evidence', 'issue_groups', 'decision_groups', 'decision_links'] else 'observed'
     parents = ['replay.json'] if kind == 'fabricated' else ['curation.json'] if kind == 'unknown' else [d['document_id'] for d in selection['documents']]
     sources[f'csv_{name}'] = source(f'data/{name}.csv', kind, 'csv', parents=parents,
@@ -171,7 +163,6 @@ for name, layout in LAYOUT.items():
     schemas.append(dict(id=name, format='tablespec', reference=f'umf/{name}.json'))
     bindings.append(dict(schema_id=name, source_id=f'csv_{name}', role='rows'))
 
-# Refuse duplicate primary keys and dangling foreign keys, including nullable links.
 for name, layout in LAYOUT.items():
     schema = json.loads((ROOT / 'umf' / f'{name}.json').read_text())
     pk = schema['primary_key'][0]

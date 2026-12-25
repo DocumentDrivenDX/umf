@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/generated/core-model';
-/** Declared tabular-to-core ontology mapping; no graph execution claim. */
 export function ontology(packId:string,specs:any[]){
  const module='domain',elements:any[]=[],relationships:any[]=[];
  for(const table of specs){
