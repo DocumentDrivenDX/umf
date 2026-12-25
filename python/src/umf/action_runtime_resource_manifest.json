@@ -48,7 +48,7 @@
     },
     "tablesPackage": {
       "file": "tablesPackage.json",
-      "sha256": "1fd6966c0f803196557833a5c3740a758feab1c47cf858a7357d125f5637c3ad",
+      "sha256": "8231218f9acea945d6c6edb1f9cae933f1ec2026ce91d644a3b15cd39a19e06d",
       "source": "spec/extensions/tables/package.json"
     }
   }

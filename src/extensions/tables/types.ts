@@ -11,7 +11,9 @@ export interface TableColumn {field:TableRef;name:string;nativeType:TableNativeT
 export type TableExpression={op:'field';field:TableRef}|{op:'literal';value:CoreLiteral}|{op:'eq'|'ne'|'lt'|'le'|'gt'|'ge';left:TableExpression;right:TableExpression}|{op:'and'|'or';args:TableExpression[]}|{op:'not'|'isNull';arg:TableExpression}|{op:'in';arg:TableExpression;values:CoreLiteral[]};
 export interface TableRelationshipRef {module:string;id:string}
 export interface TableRelationshipStep extends TableRelationshipRef {direction:'forward'|'inverse'}
-export type TableRowRule={kind:'deny'|'allow'}|{kind:'owner'|'memberOf';field:TableRef}|{kind:'memberOfRole';role:string}|{kind:'any'|'all';rules:TableRowRule[]}|{kind:'via';path:TableRelationshipStep[];rule:TableRowRule}|{kind:'where';expr:TableExpression}|{kind:'related';record:TableRef;matches:{source:TableRef;target:TableRef}[];rule:TableRowRule};
+export type TableRowRule={kind:'deny'|'allow'}|{kind:'owner'|'memberOf';field:TableRef}|{kind:'memberOfRole';role:string}|{kind:'any'|'all';rules:TableRowRule[]}|{kind:'via';path:TableRelationshipStep[];rule:TableRowRule}|{kind:'where';expr:TableExpression}|{kind:'memberIn';membership:string;matches:{source:TableRef;target:TableRef}[]}|{kind:'related';record:TableRef;matches:{source:TableRef;target:TableRef}[];rule:TableRowRule};
+/** A person's rows in a membership table: `person` names the member and `keys` are what the membership grants. */
+export interface TableMembership {id:string;record:TableRef;person:TableRef;keys:TableRef[];where?:TableExpression}
 export type TableCommand='select'|'insert'|'update'|'delete';
 export type TableCommandRules=Record<TableCommand,TableRowRule>;
 export interface TablePolicy {mode:'native-rls';person:TableCommandRules;batch:TableCommandRules}
@@ -23,7 +25,7 @@ export interface TableDeclaration {id:string;record:TableRef;name:string;columns
 export interface TableFieldValue {field:TableRef;value:CoreLiteral}
 export interface TableSeedRow {table:string;values:TableFieldValue[]}
 export interface TableSeedSet {id:string;rows:TableSeedRow[];conflict:'error'|'ignore'}
-export interface TableLifecyclePayload {profile:'postgresql18/0.1';tables:TableDeclaration[];seedSets:TableSeedSet[];commands:unknown[]}
+export interface TableLifecyclePayload {profile:'postgresql18/0.1';tables:TableDeclaration[];seedSets:TableSeedSet[];commands:unknown[];memberships?:TableMembership[]}
 
 /** Named operation declarations; interpretation never grants native authority. */
 export type TableOperationValue={kind:'parameter';parameter:string}|{kind:'literal';value:CoreLiteral}|{kind:'currentTimestamp'}|{kind:'currentPrincipal'}|{kind:'sourceField';field:TableRef};
