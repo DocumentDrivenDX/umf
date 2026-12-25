@@ -271,7 +271,10 @@ fn catalog_scope_conformance() {
             &mut ctx,
         );
         match case["refusal"].as_str() {
-            None => assert!(result.unwrap().valid, "{}", case["id"]),
+            None => {
+                let validation = result.unwrap();
+                assert!(validation.valid && validation.complete, "{}", case["id"]);
+            }
             Some(message) => {
                 let error = result.unwrap_err();
                 assert_eq!((error.code.as_str(), error.message), ("LIMIT", Utf16::from(message)), "{}", case["id"]);

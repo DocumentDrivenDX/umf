@@ -263,7 +263,7 @@ export interface UmfCoreEngine {
   validateExtensionPayload(id: string, version: string, payload: unknown, registry?: UmfCoreRegistration[]): unknown;
   listKinds(registry?: UmfCoreRegistration[]): unknown;
   getKind(reference: unknown, registry?: UmfCoreRegistration[]): unknown;
-  inspectExtensionKinds(document: unknown, registry?: UmfCoreRegistration[]): unknown;
+  inspectExtensionKinds(document: unknown, registry?: UmfCoreRegistration[], catalog?: boolean): unknown;
   validateDocument(document: unknown, registry?: UmfCoreRegistration[], catalog?: boolean): {valid: boolean; complete: boolean; diagnostics: {code: string; path: string; message: string; severity: 'error' | 'warning'}[]};
   readDocument(source: string, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[], catalog?: boolean): unknown;
   writeDocument(document: unknown, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[], catalog?: boolean): string;

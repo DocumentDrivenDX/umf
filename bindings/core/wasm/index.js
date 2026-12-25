@@ -1900,7 +1900,7 @@ function createEngineInternal(module, resources, options, withModel, includeKeyT
     validateExtensionPayload(id, version, payload, registry = []) { return call('validate-extension-payload', {id, version, payload}, registry); },
     listKinds(registry = []) { return call('list-kinds', {}, registry); },
     getKind(reference, registry = []) { return call('get-kind', {reference}, registry) ?? undefined; },
-    inspectExtensionKinds(document, registry = []) { return call('inspect-kinds', {document}, registry); },
+    inspectExtensionKinds(document, registry = [], catalog = false) { return call('inspect-kinds', {document, ...(catalog && {catalog})}, registry); },
     validateDocument(document, registry = [], catalog = false) { return call('validate', {document, ...(catalog && {catalog})}, registry); },
     readDocument(source, format = 'json', registry = [], catalog = false) { return call('read', {source, format, ...(catalog && {catalog})}, registry).document; },
     writeDocument(document, format = 'json', registry = [], catalog = false) { return call('write', {document, format, ...(catalog && {catalog})}, registry).source; },

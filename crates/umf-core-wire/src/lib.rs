@@ -2985,7 +2985,7 @@ fn execute_request_inner(
     let prior_work = operation_context.charged_work();
     let prior_constraint_steps = operation_context.constraint_steps();
     drop(operation_context);
-    let catalog = matches!(op.as_str(), "validate" | "read" | "write")
+    let catalog = matches!(op.as_str(), "validate" | "read" | "write" | "inspect-kinds")
         && field(&request, "catalog") == Some(&Value::Bool(true));
     let mut operation = match (catalog, controlled) {
         (true, true) => Context::catalog().with_host_control(control),

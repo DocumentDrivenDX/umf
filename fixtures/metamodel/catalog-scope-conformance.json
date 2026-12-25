@@ -7,7 +7,7 @@
       "records": 1000,
       "fieldsPerRecord": 12,
       "members": true,
-      "fieldProperties": {"name": "example", "title": "Example", "description": "Invented field", "scalarType": "string", "nullability": "nullable", "cardinality": "one", "aliases": ["field"]},
+      "fieldProperties": {"name": "example", "title": "Example", "description": "Invented field", "scalarType": "string", "nullability": "absent-allowed", "cardinality": "one", "aliases": ["field"]},
       "refusal": null
     },
     {
@@ -16,8 +16,17 @@
       "records": 1000,
       "fieldsPerRecord": 12,
       "members": true,
-      "fieldProperties": {"name": "example", "title": "Example", "description": "Invented field", "scalarType": "string", "nullability": "nullable", "cardinality": "one", "aliases": ["field"]},
+      "fieldProperties": {"name": "example", "title": "Example", "description": "Invented field", "scalarType": "string", "nullability": "absent-allowed", "cardinality": "one", "aliases": ["field"]},
       "refusal": "JSON structural value limit exceeded"
+    },
+    {
+      "id": "over-5000000-instructions/inside-scope",
+      "catalogScope": true,
+      "records": 1700,
+      "fieldsPerRecord": 12,
+      "members": false,
+      "fieldProperties": {},
+      "refusal": null
     },
     {
       "id": "over-5000000-instructions/outside-scope",

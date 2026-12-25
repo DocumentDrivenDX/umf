@@ -12,6 +12,7 @@ const CONTROL_CODES=new Set(['RESOURCE_LIMIT','LIMIT','CAPACITY','CANCELLED','ME
 
 interface RegistryRustEngine extends ExtensionKindRuntime {
  validateExtensionPayload(id:string,version:string,payload:unknown,registry?:Parameters<ExtensionKindRuntime['listKinds']>[0]):unknown;
+ inspectExtensionKinds(document:unknown,registry?:KindRegistration[],catalog?:boolean):unknown;
  validateDocument(document:unknown,registry?:KindRegistration[],catalog?:boolean):Validation;
  readDocument(source:string,format:'json'|'yaml',registry?:KindRegistration[],catalog?:boolean):unknown;
  writeDocument(document:unknown,format:'json'|'yaml',registry?:KindRegistration[],catalog?:boolean):string;
@@ -34,7 +35,7 @@ export function createRegistryRustDefault(engine:RegistryRustEngine,isNativeUmfC
   validatePackagePayload:(manifest,payload)=>invoke(()=>engine.validateExtensionPayload(manifest.id,manifest.version,payload,[{manifest}])) as ReturnType<NonNullable<ExtensionKindRuntime['validatePackagePayload']>>,
   listKinds:(registry)=>invoke(()=>engine.listKinds(registry)),
   getKind:(reference,registry)=>invoke(()=>engine.getKind(reference,registry)),
-  inspectExtensionKinds:(document,registry)=>invoke(()=>engine.inspectExtensionKinds(document,registry)),
+  inspectExtensionKinds:(document,registry)=>invoke(()=>engine.inspectExtensionKinds(document,registry,inCatalogResourceScope())),
   validateDocument:validateRegistrations,
  };
  Object.freeze(runtime);
