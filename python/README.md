@@ -44,7 +44,7 @@ with catalog_resource_profile():
     result = validate_document(document)
 ```
 
-The larger limit belongs to the thread and task that entered the block; a task is identified by its `contextvars` context, which asyncio and Trio give each task. A task or thread started inside it keeps the ordinary limit, during the block and after it; it can enter `catalog_resource_profile()` itself.
+The scope belongs to the code that entered it: its thread, its `contextvars` context and, under asyncio, its task. Tasks and threads started inside the block, and tasks that run while the block waits, keep the ordinary limit, during the block and after it; they can enter `catalog_resource_profile()` themselves. One exception: under a scheduler other than asyncio, a task that the caller explicitly runs in the caller's own context object shares the scope while the block is open.
 
 Extensions register explicitly through `Registry` and `Extension` with exact versions, permitted scopes, a JSON Schema and an optional semantic callback. Callbacks receive copies; schema references must be local. Documents do not authorize loading code or fetching schemas. `schema_validator()` is available for consumer-owned schemas and honors their declared dialect.
 
