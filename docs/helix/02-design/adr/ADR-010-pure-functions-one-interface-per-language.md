@@ -117,6 +117,13 @@ migration"), and DB-001 left that conflict open.
      When the violated constraint is declared with a refusal code, the refusal table
      supplies the code and message, for `CONFLICT` and `PRECONDITION_FAILED` alike.
      Every outcome that reports a native failure carries the classifier's output.
+
+     The operation is `failures/classify`. It takes `{sqlstate, constraint?, refusals?}`, where `refusals`
+     maps a constraint name to `{code, message}`: `code` matches `^[a-z][a-z0-9_]{0,62}$` and `message` is 1 to
+     512 characters. It returns `{failure: {name, code, message, retryable, sqlstate}}`, plus `constraint` when
+     the refusal table supplied the code and message. A refusal changes `CONFLICT` and `PRECONDITION_FAILED`
+     only. A `DENIED` result also carries a `path` when the request gives `table` and `tableMap`. A malformed
+     SQLSTATE, constraint or refusal table is an `INVALID` diagnostic at its path.
    - *Preview store.* Conformance fixtures carry their expected rows, so no
      fixture needs a store. The studio previews an app with no server, in
      WebAssembly (owner decision of 2026-12-23). For that, the `umf.app`
