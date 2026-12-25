@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Thin wire form of CONTRACT-090's pure functions and ADR-010's classifier.
+//! Thin wire form of CONTRACT-090's pure functions.
 //! Each operation takes one JSON request and returns one JSON result; refusals
 //! are `diagnostics` entries with a code and a path, not transport errors.
 use serde_json::{Map, Value as Json};
@@ -16,22 +16,21 @@ pub const OPERATIONS: &[&str] = &[
     "readSets/decode",
     "readSets/decodeCursor",
     "readSets/encodeCursor",
-    "failures/classify",
 ];
 
-fn to_json(value: &Value) -> Result<Json, EngineError> {
+pub(crate) fn to_json(value: &Value) -> Result<Json, EngineError> {
     let text = stringify_compact(value)?
         .to_utf8()
         .map_err(|_| fail("REQUEST", "Request text is not valid Unicode"))?;
     serde_json::from_str(&text).map_err(|_| fail("REQUEST", "Request is not JSON"))
 }
 
-fn from_json(value: &Json, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
+pub(crate) fn from_json(value: &Json, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     let text = value.to_string();
     read_json_value(&text.encode_utf16().collect::<Vec<_>>(), Format::Json, ctx)
 }
 
-fn diagnostics(diags: &[Diag]) -> Json {
+pub(crate) fn diagnostics(diags: &[Diag]) -> Json {
     let mut map = Map::new();
     map.insert(
         "diagnostics".into(),
@@ -40,7 +39,7 @@ fn diagnostics(diags: &[Diag]) -> Json {
     Json::Object(map)
 }
 
-fn result(name: &str, value: Json) -> Json {
+pub(crate) fn result(name: &str, value: Json) -> Json {
     let mut map = Map::new();
     map.insert(name.into(), value);
     Json::Object(map)
@@ -208,47 +207,6 @@ fn run(
                 Ok(token) => result("cursor", Json::String(token)),
                 Err(found) => diagnostics(&[found]),
             })
-        }
-        "failures/classify" => {
-            let sqlstate = request
-                .get("sqlstate")
-                .and_then(Json::as_str)
-                .unwrap_or_default();
-            if !umf_core::native_failure::valid_sqlstate(sqlstate) {
-                return Ok(diagnostics(&[Diag::new(
-                    "INVALID",
-                    "/sqlstate",
-                    "A SQLSTATE is five digits or uppercase letters",
-                )]));
-            }
-            let path = request
-                .get("table")
-                .and_then(Json::as_str)
-                .and_then(|table| request.get("tableMap")?.get(table)?.as_str());
-            let refusals = match request.get("refusals") {
-                None | Some(Json::Null) => Vec::new(),
-                Some(table) => match umf_core::native_failure::parse_refusals(table) {
-                    Some(parsed) => parsed,
-                    None => {
-                        return Ok(diagnostics(&[Diag::new(
-                            "INVALID",
-                            "/refusals",
-                            "Each refusal is a constraint name with a code and a message",
-                        )]))
-                    }
-                },
-            };
-            let constraint = request.get("constraint").and_then(Json::as_str);
-            let refusal = constraint.and_then(|name| {
-                refusals
-                    .iter()
-                    .find(|(declared, _)| *declared == name)
-                    .map(|(_, found)| found)
-            });
-            Ok(result(
-                "failure",
-                umf_core::native_failure::to_json(sqlstate, path, refusal),
-            ))
         }
         _ => Err(fail("REQUEST", "Unknown read-set operation")),
     }

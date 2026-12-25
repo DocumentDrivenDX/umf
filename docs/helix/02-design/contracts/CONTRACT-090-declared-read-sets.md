@@ -170,9 +170,8 @@ and uses the same token.
 
 A native failure of the statement is classified by the shared classifier. Its
 names, codes, messages and retryable flag are defined once in [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md)'s
-native-failure table. A read can give `DENIED`, `RETRY` or `NATIVE_FAILURE`; it
-cannot give `CONFLICT` or `PRECONDITION_FAILED`, which only writes produce. `failures/classify` classifies all five names and takes `{sqlstate, constraint?, refusals?, table?, tableMap?}`; `refusals` maps a constraint name to `{code, message}` and overrides the code and message of `CONFLICT` and `PRECONDITION_FAILED` (a `23514` without a declared refusal is `NATIVE_FAILURE`). With `DENIED`, it adds
-the node path that `tableMap` gives for `table`, and no other reason carries a path. Rows hidden by row rules are not failures.
+native-failure table. A read can give `DENIED`, `RETRY` or `NATIVE_FAILURE`; the other two names only writes produce. The operation `failures/classify` is stated in ADR-010 decision 4, and this contract is its first consumer. For `DENIED` it takes `table` and `tableMap` and adds
+the node path that `tableMap` gives for `table`, and no other name carries a path. Rows hidden by row rules are not failures.
 Request-level codes are the existing `umf.access/1` codes.
 
 ## Conformance
