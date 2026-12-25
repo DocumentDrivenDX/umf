@@ -1,10 +1,13 @@
 ---
 ddx:
   id: CONTRACT-061
+  type: contract
+  activity: design
+  status: draft
   authoring:
     home: repo
   links:
-    - id: CONTRACT-052
+    - id: CONTRACT-900
       kind: informed_by
     - id: umf.plan.artifact-collections
       kind: references
