@@ -1788,6 +1788,7 @@ function createEngineInternal(resources, options, withModel, withSchemaPropertie
     lakeviewDiagnostics(document) { return invoke('lakeview-diagnostics', {document}); },
     validateExtensionPayload(id, version, payload, registry = []) { return invoke('validate-extension-payload', {id, version, payload}, registry); },
     listKinds(registry = []) { return invoke('list-kinds', {}, registry); },
+    admitRegistration(registry = []) { return invoke('admit-registration', {}, registry); },
     getKind(reference, registry = []) { return invoke('get-kind', {reference}, registry) ?? undefined; },
     inspectExtensionKinds(document, registry = []) { return invoke('inspect-kinds', {document}, registry); },
     validateDocument(document, registry = []) { return invoke('validate', {document}, registry); },

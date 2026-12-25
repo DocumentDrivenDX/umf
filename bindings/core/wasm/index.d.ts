@@ -1,6 +1,7 @@
 export interface UmfCoreEngine {
   readonly engineVersion: string;
   listKinds?(registry?: UmfCoreRegistration[]): unknown;
+  admitRegistration?(registry?: UmfCoreRegistration[]): unknown;
   getKind?(reference: unknown, registry?: UmfCoreRegistration[]): unknown;
   inspectExtensionKinds?(document: unknown, registry?: UmfCoreRegistration[]): unknown;
   copyJson(value: unknown, limits?: {maxDepth?: number; maxValues?: number}, catalog?: boolean): unknown;
@@ -36,6 +37,7 @@ export interface UmfCoreDocumentEngine extends UmfCoreEngine {
   lakeviewDiagnostics(document: unknown): {code:string;path:string;message:string;severity:'error'|'warning'}[];
   validateExtensionPayload(id: string, version: string, payload: unknown, registry?: UmfCoreRegistration[]): unknown;
   listKinds(registry?: UmfCoreRegistration[]): unknown;
+  admitRegistration(registry?: UmfCoreRegistration[]): unknown;
   getKind(reference: unknown, registry?: UmfCoreRegistration[]): unknown;
   inspectExtensionKinds(document: unknown, registry?: UmfCoreRegistration[]): unknown;
   validateDocument(document: unknown, registry?: UmfCoreRegistration[]): UmfCoreValidation;

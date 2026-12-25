@@ -2749,6 +2749,50 @@ std::thread_local! {
     static WIRE_SCHEMA_COMPILATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+fn admits_last_only(extensions: &[Value]) -> bool {
+    fn schema(extension: &Value) -> Option<&Value> {
+        field(field(extension, "manifest").unwrap_or(extension), "schema")
+    }
+    match extensions {
+        [earlier @ .., last] if !earlier.is_empty() => match schema(last) {
+            None => true,
+            Some(last) => {
+                !has_dynamic_anchor(last)
+                    && !has_nested_identity(last, true)
+                    && !field(last, "$id").is_some_and(|id| {
+                        earlier
+                            .iter()
+                            .filter_map(schema)
+                            .any(|schema| nests_identity(schema, id, true))
+                    })
+            }
+        },
+        _ => false,
+    }
+}
+
+fn nests_identity(value: &Value, id: &Value, root: bool) -> bool {
+    match value {
+        Value::Object(fields) => fields.iter().any(|(key, value)| {
+            (!root && field_name_equals(key, "$id") && value == id)
+                || nests_identity(value, id, false)
+        }),
+        Value::Array(items) => items.iter().any(|item| nests_identity(item, id, false)),
+        _ => false,
+    }
+}
+
+fn has_nested_identity(value: &Value, root: bool) -> bool {
+    match value {
+        Value::Object(fields) => fields.iter().any(|(key, value)| {
+            (!root && (field_name_equals(key, "$id") || field_name_equals(key, "$anchor")))
+                || has_nested_identity(value, false)
+        }),
+        Value::Array(items) => items.iter().any(|item| has_nested_identity(item, false)),
+        _ => false,
+    }
+}
+
 fn has_dynamic_anchor(value: &Value) -> bool {
     match value {
         Value::Object(fields) => fields.iter().any(|(key, value)| {
@@ -2978,8 +3022,11 @@ fn execute_request_inner(
     }
     let mut resources = supplied_resources.unwrap_or_else(|| Value::Object(Vec::new()));
     let registry_value = take_field(&mut request, "registry");
+    let admit_last_only = op == "admit-registration"
+        && matches!(&registry_value, Some(Value::Array(items)) if admits_last_only(items));
     let cache_key = registry_bytes.filter(|bytes| {
-        bytes.len() <= 2 * 1024 * 1024
+        !admit_last_only
+            && bytes.len() <= 2 * 1024 * 1024
             && matches!(&registry_value, Some(Value::Array(items)) if !items.is_empty())
     });
     let prior_work = operation_context.charged_work();
@@ -3075,7 +3122,9 @@ fn execute_request_inner(
                     ));
                 }
             }
+            let last = extensions.len().saturating_sub(1);
             for (index, mut extension) in extensions.into_iter().enumerate() {
+                let admitted_earlier = admit_last_only && index < last;
                 if let Some(manifest) = take_field(&mut extension, "manifest") {
                     if let Value::Object(fields) = &extension {
                         if fields.iter().any(|(key, _)| {
@@ -3119,6 +3168,14 @@ fn execute_request_inner(
                             ))
                         }
                     };
+                    if admitted_earlier {
+                        if let (Some(Value::String(id)), Some(Value::String(version))) =
+                            (field(&manifest, "id"), field(&manifest, "version"))
+                        {
+                            registry.record_admitted(id.clone(), version.clone());
+                        }
+                        continue;
+                    }
                     if kinds {
                         registry.register_kind_package(
                             &manifest,
@@ -3172,6 +3229,10 @@ fn execute_request_inner(
                     Some(Value::Bool(true))
                 );
                 let token = semantic.then_some((index as u64) + 1);
+                if admitted_earlier {
+                    registry.record_admitted(id, version);
+                    continue;
+                }
                 registry.register_extension_owned(
                     id,
                     version,
@@ -3349,7 +3410,7 @@ fn execute_request_inner(
                     .ok_or_else(|| fail("REQUEST", "Missing current core version"))?,
                 &mut operation,
             )?,
-            "list-kinds" => registry.list_kinds(&mut operation)?,
+            "list-kinds" | "admit-registration" => registry.list_kinds(&mut operation)?,
             "get-kind" => registry
                 .get_kind(
                     field(&request, "reference").unwrap_or(&Value::Null),
@@ -5080,6 +5141,142 @@ mod tests {
         let envelope: serde_json::Value = serde_json::from_str(&response).unwrap();
         assert_eq!(envelope["status"], "ok", "{envelope}");
         WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), 3));
+    }
+
+    fn admission_extension(id: &str, schema: Value) -> Value {
+        object(vec![
+            ("id", Value::string_utf8(id)),
+            ("version", Value::string_utf8("1.0.0")),
+            ("scope", Value::string_utf8("document")),
+            ("schema", schema),
+        ])
+    }
+
+    fn admission_schema(id: &str) -> Value {
+        object(vec![
+            ("$id", Value::string_utf8(&format!("https://example.test/{id}"))),
+            ("type", Value::string_utf8("object")),
+        ])
+    }
+
+    fn admission_response(engine: &Engine, op: &str, registry: Vec<Value>) -> serde_json::Value {
+        let request = comparison_request(vec![
+            ("op", Value::string_utf8(op)),
+            ("registry", Value::Array(registry)),
+        ]);
+        retained_registry_test_response(engine, &request, &mut NumericNoCapabilities)
+    }
+
+    #[test]
+    fn admitting_registrations_one_at_a_time_compiles_each_schema_once() {
+        let engine = retained_registry_test_engine();
+        let packages = 12;
+        let mut registry = Vec::new();
+        WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(0));
+        for index in 0..packages {
+            let id = format!("ext{index}");
+            registry.push(admission_extension(&id, admission_schema(&id)));
+            let envelope = admission_response(&engine, "admit-registration", registry.clone());
+            assert_eq!(envelope["status"], "ok", "{envelope}");
+        }
+        WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), packages));
+
+        WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(0));
+        let full = admission_response(&engine, "list-kinds", registry);
+        assert_eq!(full["status"], "ok", "{full}");
+        WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), packages));
+    }
+
+    #[test]
+    fn admitting_the_last_registration_refuses_as_a_full_rebuild_does() {
+        let engine = retained_registry_test_engine();
+        let first = admission_extension("ext0", admission_schema("ext0"));
+        let referencing = admission_extension(
+            "ext1",
+            object(vec![
+                ("$id", Value::string_utf8("https://example.test/ext1")),
+                ("$ref", Value::string_utf8("https://example.test/ext0")),
+            ]),
+        );
+        let duplicate = admission_extension("ext0", admission_schema("other"));
+        let conflicting = admission_extension(
+            "ext2",
+            object(vec![
+                ("$id", Value::string_utf8("https://example.test/ext0")),
+                ("type", Value::string_utf8("string")),
+            ]),
+        );
+        let unresolved = admission_extension(
+            "ext3",
+            object(vec![("$ref", Value::string_utf8("https://example.test/missing"))]),
+        );
+        let duplicate_and_conflicting = admission_extension(
+            "ext0",
+            object(vec![
+                ("$id", Value::string_utf8("https://example.test/ext0")),
+                ("type", Value::string_utf8("string")),
+            ]),
+        );
+        let malformed = object(vec![
+            ("id", Value::string_utf8("ext4")),
+            ("version", Value::string_utf8("1.0.0")),
+        ]);
+        for (candidate, code) in [
+            (referencing, serde_json::Value::Null),
+            (duplicate, "DUPLICATE_VERSION".into()),
+            (conflicting, "SCHEMA_RESOURCE_CONFLICT".into()),
+            (unresolved, "SCHEMA_REF_UNRESOLVED".into()),
+            (malformed, "REQUEST".into()),
+            (duplicate_and_conflicting, "SCHEMA_RESOURCE_CONFLICT".into()),
+        ] {
+            let registry = vec![first.clone(), candidate];
+            let admitted = admission_response(&engine, "admit-registration", registry.clone());
+            let rebuilt = admission_response(&engine, "list-kinds", registry);
+            assert_eq!(admitted["code"], code, "{admitted}");
+            assert_eq!(admitted["status"], rebuilt["status"], "{admitted} {rebuilt}");
+            assert_eq!(admitted["code"], rebuilt["code"], "{admitted} {rebuilt}");
+            assert_eq!(admitted["message"], rebuilt["message"], "{admitted} {rebuilt}");
+            assert_eq!(admitted["path"], rebuilt["path"], "{admitted} {rebuilt}");
+        }
+    }
+
+    #[test]
+    fn admitting_a_root_identity_that_an_earlier_schema_nests_rebuilds_the_registry_in_full() {
+        let engine = retained_registry_test_engine();
+        let nesting = admission_extension(
+            "ext0",
+            object(vec![
+                ("$id", Value::string_utf8("https://example.test/ext0")),
+                (
+                    "properties",
+                    object(vec![("source", admission_schema("ext1"))]),
+                ),
+            ]),
+        );
+        let registry = vec![nesting, admission_extension("ext1", admission_schema("ext1"))];
+        WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(0));
+        let admitted = admission_response(&engine, "admit-registration", registry.clone());
+        WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), 2));
+        let rebuilt = admission_response(&engine, "list-kinds", registry);
+        assert_eq!(admitted["status"], rebuilt["status"], "{admitted} {rebuilt}");
+        assert_eq!(admitted["code"], rebuilt["code"], "{admitted} {rebuilt}");
+    }
+
+    #[test]
+    fn admitting_a_registration_with_a_dynamic_anchor_rebuilds_the_registry_in_full() {
+        let engine = retained_registry_test_engine();
+        let dynamic = admission_extension(
+            "ext0",
+            object(vec![
+                ("$id", Value::string_utf8("https://example.test/ext0")),
+                ("$dynamicAnchor", Value::string_utf8("node")),
+            ]),
+        );
+        let registry = vec![admission_extension("ext1", admission_schema("ext1")), dynamic];
+        WIRE_SCHEMA_COMPILATIONS.with(|count| count.set(0));
+        let envelope = admission_response(&engine, "admit-registration", registry);
+        assert_eq!(envelope["status"], "ok", "{envelope}");
+        WIRE_SCHEMA_COMPILATIONS.with(|count| assert_eq!(count.get(), 2));
     }
 
     #[test]
