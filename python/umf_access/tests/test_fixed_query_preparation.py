@@ -126,6 +126,16 @@ class FixedQueryPreparation(unittest.TestCase):
             reader._prepared_for(probe.binding_context,'read')
         self.assertEqual(requests,['weft.table-operation-module/0.2'])
 
+    def test_missing_weft_package_at_the_real_import_site_is_unsupported_not_busy(self):
+        from umf_access.unified.native_binding import _reason
+        session,binding,probe,identity=_fixture('read')
+        reader=SyncTableReader(session,{}, {},binding,cursor_secret=b'x'*32)
+        with patch.dict(sys.modules,{'weft':None}),patch('umf_access.unified.table_reads._prepare',return_value=probe):
+            with self.assertRaises(SessionError) as raised:
+                reader.read(identity,'operation',{},size=1)
+        self.assertEqual(_reason(raised.exception),'UNSUPPORTED')
+        self.assertEqual(_reason(SessionError('native declared read failed')),'BUSY')
+
     def test_cross_profile_source_owner_or_mutated_handle_refuses(self):
         session,binding,probe,_identity=_fixture('read')
         reader=SyncTableReader(session,{}, {},binding,cursor_secret=b'x'*32)
