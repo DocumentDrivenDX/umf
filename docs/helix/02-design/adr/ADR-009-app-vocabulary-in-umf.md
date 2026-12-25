@@ -52,10 +52,10 @@ agree with.
    `umf-core`, as ADR-010 decision 5 records. It is shipped through the Python and
    TypeScript interfaces.
 4. The build is approved when the owner accepts the change lists (CONTRACT-091 C-1
-   to C-14 and CONTRACT-092 D-1 to D-11) as one decision. The native gate of
-   CONTRACT-093, on PostgreSQL 18 and on Lakebase, controls promotion: the contracts
-   become normative, and `umf.app` 0.2.0 becomes selectable by a host, only after it
-   passes.
+   to C-14 and CONTRACT-092 D-1 to D-11) as one decision. The database gates
+   of CONTRACT-093 (ADR-010 decision 4) control promotion: the contracts
+   become normative, and `umf.app` 0.2.0 becomes selectable by a host, only after they
+   pass.
 
 ## Why
 
@@ -75,8 +75,9 @@ Checks and previews read through the same lowered row rules that the host serves
 
 **Costs.**
 
-- About 10.5 to 11.5 weeks of UMF work on this design, on top of SD-035, SD-911, SD-037
-  and Weft (SD-038 section 9).
+- About 14 to 15.5 weeks of UMF work on this design, the preview store's 3.5 to 4
+  weeks included, on top of SD-035, SD-911, SD-037, Weft and ADR-010's shared
+  dispatch (SD-038 section 9). SD-037 reaches `main` with its own pull request.
 - The studio migrates its documents to 0.2.0.
 - The studio's JavaScript retires in two parts, matching ADR-010's retirement table:
   its code for the members this version covers retires when `umf-app` passes the app

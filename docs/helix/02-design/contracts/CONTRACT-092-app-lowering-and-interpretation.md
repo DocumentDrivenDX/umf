@@ -77,7 +77,8 @@ Not available in this version. `app.lower` reports each of these with
 | `app.interpret` | A document, an action id, and the `tx/2` outcome or the core's classified native failure | The app outcome `{ok:true, created?, changed}` or `{ok:false, code, field?}` |
 | `app.derive` | A document, the identity, a read-set response, the clock | The response's rows with their derived values |
 | `app.samples` | A document | Seed rows, as data, for the database cases of `app.checks` |
-| `app.checks` | A document | The document's checks as database cases in the shared fixture format, each with its declared outcomes |
+| `app.checks` | A document | The document's checks as database cases in ADR-010's fixture format, each with its declared outcomes |
+| `app.preview` | The output of `app.lower`, the preview rows, the identity, the clock, and a read set or a bound `tx/2` invocation | The read set's rows as that person, or the `tx/2` outcome with the preview rows after it |
 
 The host owns everything between these calls: reading, the transaction, running Weft's
 statements in order, minting keys and passing them in, the clock, signing the identity,
@@ -113,8 +114,8 @@ fields, if it has them. Nothing else is merged into `user` **[change D-5]**.
 ## Access
 
 Visibility is decided only by row rules, which the database enforces. The interpreter
-never filters rows for visibility, and nothing in this contract needs an in-memory
-store: checks and previews read from a PostgreSQL database through the lowered rules.
+never filters rows for visibility on a host. The preview store applies the same
+lowered rules to sample rows ("The preview store").
 
 For each record, `app.lower` emits the select rule:
 
@@ -231,6 +232,26 @@ database with the lowered schema and row rules, at the check's clock, else
 The database harness of CONTRACT-093 runs the cases and compares each step with its
 declared outcome. A check never touches live data.
 
+## The preview store
+
+The studio previews an app in WebAssembly, with no server (ADR-010 decision 4).
+`app.preview` is that store, data in and data out: the caller passes the preview rows
+in and gets them back changed. It keeps nothing between calls.
+
+- **Rows.** It starts from `app.samples`. At most 10,000 rows in all; more is refused
+  with `APP_PREVIEW_LIMIT`.
+- **Reads.** A read set returns the rows that the record's lowered select rule admits
+  for the identity, in the model's row order, with the same shape as a host's
+  read-set response, so that `app.derive` takes either.
+- **Writes.** A bound `tx/2` invocation applies its `assert`, exact-key and `insert/1`
+  effects in order, each checked against the lowered row rule for its command, and
+  returns the `tx/2` outcome. A failed step leaves the rows unchanged. The only native
+  failures it reports are `CONFLICT` on a duplicate key and `DENIED` on a rule that
+  refuses; anything it cannot decide is `APP_NOT_LOWERED`.
+- **Not a host's store.** No host serves from it, and no conformance result depends
+  on it. The corpus may run its database cases through it as a report, never as a
+  gate. Where it differs from PostgreSQL, PostgreSQL is right.
+
 ## Validation
 
 The semantic validator runs after the package's JSON Schema. It keeps the studio's
@@ -239,6 +260,7 @@ diagnostic codes for the members in scope, and adds:
 - `APP_DERIVED_CYCLE`;
 - `APP_KEY_COMPOSITE`;
 - `APP_NOT_LOWERED`, a warning from `app.validate` and an error from `app.lower`;
+- `APP_PREVIEW_LIMIT`, from `app.preview`;
 - `EXPR_TYPE`, wherever field types make it known.
 
 ## Errors and limits

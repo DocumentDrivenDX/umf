@@ -192,6 +192,10 @@ CONTRACT-092.
 
 ## Changes from version 1
 
+The cases are in [CONTRACT-093](CONTRACT-093-app-conformance-corpus.md), in the fixture
+format and runner of [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md) decision 4.
+
+
 Each change replaces an answer of the studio's JavaScript, recorded in the corpus as a
 `reference` value. The studio's reference adapter reports which values of the example
 app change (CONTRACT-093); that report has not been produced yet.
