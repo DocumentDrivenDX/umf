@@ -5,7 +5,7 @@ import copy
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
-from . import SyncWeftTableBinding, WeftTableBinding
+from . import _PROGRAMMING_ERRORS, SyncWeftTableBinding, WeftTableBinding
 from .session_async import AsyncSession
 from .session_policy import SessionError, SessionIdentity
 from .session_sync import SyncSession
@@ -14,6 +14,17 @@ ReadExecutor = Callable[[Any, Mapping[str, object], Mapping[str, object]], Mappi
 AsyncReadExecutor = Callable[[Any, Mapping[str, object], Mapping[str, object]], Awaitable[Mapping[str, object]]]
 ActionExecutor = Callable[[Any, str, Mapping[str, object], str | None], Mapping[str, object]]
 AsyncActionExecutor = Callable[[Any, str, Mapping[str, object], str | None], Awaitable[Mapping[str, object]]]
+
+
+def _failure(schema, request, error):
+    """CONTRACT-079: BUSY is a native read failure. A missing package is UNSUPPORTED and a bug surfaces."""
+    if request.get("kind") == "apply":
+        return {"schema": schema, "error": {"code": "WRITE_OUTCOME_UNKNOWN", "message": "native session failed"}}
+    if isinstance(error, ImportError):
+        return {"schema": schema, "error": {"code": "UNSUPPORTED", "message": f"required package {error.name or 'unknown'} is not installed"}}
+    if isinstance(error, _PROGRAMMING_ERRORS):
+        raise error
+    return {"schema": schema, "error": {"code": "BUSY", "message": "native session failed"}}
 
 
 class _ResponseError(Exception):
@@ -56,9 +67,8 @@ class SyncSessionTransport:
             return error.response
         except SessionError:
             return {"schema": self.schema, "error": {"code": "DENIED", "message": "native session refused"}}
-        except Exception:  # noqa: BLE001 -- sanitize native connection and cleanup failures
-            code = "WRITE_OUTCOME_UNKNOWN" if request.get("kind") == "apply" else "BUSY"
-            return {"schema": self.schema, "error": {"code": code, "message": "native session failed"}}
+        except Exception as error:  # noqa: BLE001 -- sanitize native connection and cleanup failures
+            return _failure(self.schema, request, error)
 
 
 class AsyncSessionTransport:
@@ -96,6 +106,5 @@ class AsyncSessionTransport:
             return error.response
         except SessionError:
             return {"schema": self.schema, "error": {"code": "DENIED", "message": "native session refused"}}
-        except Exception:  # noqa: BLE001 -- cancellation is a BaseException and is never retried
-            code = "WRITE_OUTCOME_UNKNOWN" if request.get("kind") == "apply" else "BUSY"
-            return {"schema": self.schema, "error": {"code": code, "message": "native session failed"}}
+        except Exception as error:  # noqa: BLE001 -- cancellation is a BaseException and is never retried
+            return _failure(self.schema, request, error)
