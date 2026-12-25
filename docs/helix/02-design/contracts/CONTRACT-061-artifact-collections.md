@@ -7,7 +7,7 @@ ddx:
   authoring:
     home: repo
   links:
-    - id: CONTRACT-900
+    - id: CONTRACT-052
       kind: informed_by
     - id: umf.plan.artifact-collections
       kind: references
