@@ -8,10 +8,10 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 - Python `umf-core` gains `catalog_resource_profile()`, the explicit catalog resource scope of CONTRACT-001. Inside
   `with catalog_resource_profile():` a document may hold 1,000,000 JSON values instead of 100,000 when it is read,
-  written, validated or checked with the `inspectDdd` adapter operation. The larger limit
-  holds only for the thread and asyncio task that entered the block; tasks and threads started inside it keep the
-  ordinary limit. The default and every other limit are unchanged, and more than 1,000,000 values is still refused
-  with `LIMIT`.
+  written, validated or checked with the `inspectDdd` adapter operation. The larger limit holds only for the thread
+  and task (its `contextvars` context) that entered the block; tasks and threads started inside it keep the ordinary
+  limit. The default and every other limit are unchanged, and more than 1,000,000 values is still refused with
+  `LIMIT`.
 
 ## [0.10.24] - 2026-12-22
 

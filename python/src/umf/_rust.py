@@ -9,6 +9,7 @@ import sys
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import cache
 from typing import Any
 
@@ -25,7 +26,8 @@ class UmfCoreError(ValueError):
         self.path = path
 
 
-_catalog_owners: set[tuple[Any, ...]] = set()
+_scope_context: ContextVar[None] = ContextVar("umf_catalog_scope")
+_catalog_scopes: list[_CatalogScope] = []
 
 
 def _execution() -> tuple[Any, ...]:
@@ -36,26 +38,45 @@ def _execution() -> tuple[Any, ...]:
     return threading.current_thread(), loop, asyncio.current_task(loop)
 
 
+class _CatalogScope:
+    def __init__(self) -> None:
+        self._owner = _execution()
+        self._token = _scope_context.set(None)
+
+    def owns(self, execution: tuple[Any, ...]) -> bool:
+        if execution != self._owner:
+            return False
+        try:
+            _scope_context.reset(self._token)
+        except ValueError:
+            return False
+        self._token = _scope_context.set(None)
+        return True
+
+
 def in_catalog_scope() -> bool:
-    return bool(_catalog_owners) and _execution() in _catalog_owners
+    if not _catalog_scopes:
+        return False
+    execution = _execution()
+    return any(scope.owns(execution) for scope in tuple(_catalog_scopes))
 
 
 @contextmanager
 def catalog_resource_profile() -> Iterator[None]:
     """Admit up to 1,000,000 JSON values per document inside the ``with`` block (CONTRACT-001).
 
-    Only the thread and asyncio task that entered the block have the larger limit; tasks and
-    threads started inside it keep the ordinary one.
+    Only the thread and task (its ``contextvars`` context) that entered the block have the larger
+    limit; tasks and threads started inside it keep the ordinary one.
     """
-    owner = _execution()
-    if owner in _catalog_owners:
+    if in_catalog_scope():
         yield
         return
-    _catalog_owners.add(owner)
+    scope = _CatalogScope()
+    _catalog_scopes.append(scope)
     try:
         yield
     finally:
-        _catalog_owners.discard(owner)
+        _catalog_scopes.remove(scope)
 
 
 def _units(text: str) -> list[int]:

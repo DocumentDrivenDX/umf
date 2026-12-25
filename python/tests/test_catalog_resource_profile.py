@@ -114,6 +114,28 @@ def test_catalog_scope_belongs_to_the_task_that_entered_it():
         asyncio.run(main())
 
 
+def test_catalog_scope_belongs_to_the_task_without_asyncio():
+    text = json.dumps([0] * 100_000)
+
+    def child():
+        assert_limit(read_json_value, text)
+        with catalog_resource_profile():
+            yield
+            assert len(read_json_value(text)) == 100_000
+        assert_limit(read_json_value, text)
+        yield
+        assert_limit(read_json_value, text)
+
+    with catalog_resource_profile():
+        context, task = copy_context(), child()
+        context.run(next, task)
+        assert len(read_json_value(text)) == 100_000
+        context.run(next, task)
+        assert len(read_json_value(text)) == 100_000
+    assert_limit(read_json_value, text)
+    context.run(next, task, None)
+
+
 def test_catalog_scope_is_not_visible_in_a_second_thread():
     text = json.dumps([0] * 100_000)
     with ThreadPoolExecutor(1) as worker:
