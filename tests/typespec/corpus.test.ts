@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {dirname,basename} from 'node:path';
 import manifest from '../../fixtures/typespec/upstream/manifest.json';
 import {importTypeSpecSources,exportTypeSpecSources,compileTypeSpecDocument,writeDocument,readDocument,getTypeSpecSemanticGraph} from '../../src';
+import {checkEvidence} from '../helpers/evidence';
 test('US-013-AC7: every pinned upstream sample is accounted for without hiding compiler limits',async()=>{
  const all=new Map<string,string>();
  for(const file of manifest.files){const bytes=await Bun.file('fixtures/typespec/upstream/'+file.path).arrayBuffer();expect(createHash('sha256').update(new Uint8Array(bytes)).digest('hex')).toBe(file.sha256);all.set(file.path,new TextDecoder('utf-8',{ignoreBOM:true}).decode(bytes));}
@@ -18,7 +19,7 @@ test('US-013-AC7: every pinned upstream sample is accounted for without hiding c
   rows.push({entry,sourceFiles:Object.keys(files),contextFiles,status:original.valid?'compiled':'compiler-errors',diagnostics:original.diagnostics});
  }
  const report={commit:manifest.commit,compiler:'@typespec/compiler@1.16.0',fileCount:manifest.files.length,sourceFileCount:[...all.keys()].filter(p=>p.endsWith('.tsp')).length,programs:rows,scope:'All upstream samples/specs archived; only supplied .tsp source bundles compiled. Context/config/JS files retained as corpus evidence, not interpreted or executed by this adapter'};
- await Bun.write('fixtures/typespec/corpus-results.json',JSON.stringify(report,null,2)+'\n');
+ await checkEvidence('fixtures/typespec/corpus-results.json',JSON.stringify(report,null,2)+'\n');
  expect(rows.length).toBe(roots.length);expect(rows.some(r=>r.status==='compiled')).toBe(true);
 });
 test('US-013-AC8: upstream string templates expose compiled values after source round trip',async()=>{

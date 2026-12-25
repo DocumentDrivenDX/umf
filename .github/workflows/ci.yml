@@ -1,20 +1,23 @@
 name: ci
 
 # Tests the software, nothing else. Fast jobs run on every push to main and every
-# pull request; the slow suites run in the nightly job (schedule or manual dispatch).
+# ready pull request, and a draft runs only size-guard; the slow suites run in the nightly job
+# (schedule or manual dispatch).
 # Run output is uploaded as workflow artifacts, never committed.
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   schedule:
     - cron: '17 5 * * *'
   workflow_dispatch:
   workflow_call:
 
 concurrency:
-  # One group per trigger, so a nightly/manual run is not cancelled by a push to the same branch.
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  # One group per pull request. Any other run is alone in its group: GitHub cancels a waiting run when a
+  # newer one joins its group, even with cancel-in-progress false.
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -66,6 +69,7 @@ jobs:
   # tracked file in scripts/ci/native-addon-inputs.txt, and each fresh build checks that cargo read
   # nothing outside that list, so a stale addon cannot be restored after an embedded file changes.
   native-addon:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -104,6 +108,7 @@ jobs:
 
   # Build every Rust test binary once; the partitions below only run them.
   rust-build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -141,6 +146,7 @@ jobs:
   # does, refuses a fork version already published with different source, and
   # builds the packaged crates against crates.io.
   registry-crates:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -163,6 +169,7 @@ jobs:
   # The SDK build takes about 20 minutes, so a pull request or a push to main runs both jobs only when it
   # touches the files below. Nightly, manual and release runs always do, which covers every other change.
   windows-package-build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
@@ -392,6 +399,7 @@ jobs:
   # every Python version. An artifact rather than a cache: the Rust code embeds files from spec/,
   # fixtures/ and elsewhere, so a cache keyed on a source list could hand out a stale build.
   python-native:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -734,6 +742,7 @@ jobs:
           key: smithy-maven-${{ hashFiles('scripts/prepare-smithy-js.py', 'native/smithy/browser/pom.xml') }}-${{ github.run_id }}
       - run: bun run typecheck
       - name: Reference site (the reference tests read the built site)
+        if: ${{ !cancelled() }}
         run: |
           bun scripts/site/build.ts --only static,visuals,demo,explorer,schema-browser,stamp
           bun run build:reference && bun run build:docs
