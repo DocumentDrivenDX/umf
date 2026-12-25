@@ -8,16 +8,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PY = sys.executable
 
-# Order matters: the metamodel outputs embed a digest of the sources, the codegen literals embed the outputs,
-# and the manifest records the literals file (which is excluded from the compiler digest). Same order as set-version.py.
+# Order matters: the saga package feeds the codegen resources, the action runtime custody and plan identity.
+# The metamodel outputs embed a digest of the sources, the codegen literals embed the outputs, and the manifest
+# records the literals file (which is excluded from the compiler digest). The rest is the set-version.py order.
 STEPS = [
+    ("saga package", [PY, "scripts/build-saga-package.py"], [PY, "scripts/build-saga-package.py", "--check"]),
     ("metamodel", ["bun", "scripts/metamodel/build.ts"], ["bun", "scripts/metamodel/build.ts", "--check"]),
     ("codegen literals", [PY, "tools/generate_codegen_resource_literals.py"], [PY, "tools/generate_codegen_resource_literals.py", "--check"]),
     ("metamodel manifest", ["bun", "scripts/metamodel/build.ts"], None),
     ("action runtime resources", [PY, "scripts/action-runtime-resources.py"], [PY, "scripts/action-runtime-resources.py", "--check"]),
     ("codegen resources", [PY, "scripts/sync-codegen-resources.py", "--write"], [PY, "scripts/sync-python-resources.py", "--check"]),
     ("action plan identity", ["bun", "scripts/actions-plan-identity.ts"], ["bun", "scripts/actions-plan-identity.ts", "--check"]),
-    ("saga package", [PY, "scripts/build-saga-package.py"], [PY, "scripts/build-saga-package.py", "--check"]),
 ]
 
 
