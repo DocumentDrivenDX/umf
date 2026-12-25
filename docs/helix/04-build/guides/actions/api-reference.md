@@ -6,6 +6,7 @@ Import from the repository public entry point, src/index.ts, or from the built b
 
 - createUmfRegistry(): Registry — creates a fresh SDK registry with the bundled action vocabulary and semantic validator. It installs no executor, credentials or business roles.
 - registerActions(registry: Registry): Registry — installs the exact package and semantic callback. Duplicate-version registration refuses; no dynamic loading or authorization is performed.
+- Python: umf.register_actions(registry, engine=None) -> Registry — the same registration from the installed wheel; an optional CodegenEngine is reused.
 - declareAction(source: Document, module: string, action: Action, registry: Registry): Document — adds a fresh action ID to an existing module, validates the whole document and returns a JSON-safe isolated copy. Unknown opaque rule text can be retained; known errors refuse.
 - inspectActions(source: Document, registry: Registry): ActionInspection — returns copied source, validation and ordered actions with their module, path and obligation inventory. Structural errors throw UmfError; semantically invalid admitted declarations remain inspectable with diagnostics. It evaluates no business state.
 - editAction(source: Document, identity: ActionIdentity, replacement: Action, registry: Registry): Document — replaces the same stable action ID atomically. Relevant unchecked old/new/model meaning blocks edits. It leaves the supplied source unchanged on success or failure.

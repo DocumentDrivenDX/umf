@@ -31,7 +31,6 @@ with ZipFile(args.archive) as z:
   if r['value_state']=='present':assert Decimal(r['value'])==native['val']
   elif r['value_state']=='absent':assert 'val' not in native and r['value']=='\\N'
   else:assert native['val'] is None and r['value']=='\\N'
- # The reviewed SELECT is a fixed repository query, not arbitrary manifest SQL.
  sql="SELECT DISTINCT f.company_id,f.accession FROM filings f JOIN business_events e ON e.filing_id=f.id WHERE e.native_item IN ('2.01','2.05') ORDER BY f.company_id,f.accession"
  assert pack['scenario_checks'][0]['sql']==sql
  assert [list(r) for r in db.execute(sql).fetchall()]==[['0000034088','0001193125-26-291986'],['0000858877','0000858877-26-000075']]
