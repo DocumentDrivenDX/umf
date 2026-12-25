@@ -5,6 +5,7 @@ import {createValidator} from '../../src/validation/schema';
 import schema from '../../spec/extensions/parquet/arrow-schema.schema.json';
 import {encodeArrowFlatbuffer,proposeArrowFlatbufferEdit} from '../../src/index-node-v4';
 import {flatbufferBackend} from '../../native/arrow/flatbuffer-runtime';
+import {checkEvidence} from '../helpers/evidence';
 const ajv=createValidator();ajv.addSchema(coreSchema);const check=ajv.compile(schema);
 const load=async(path:string)=>captureParquet(new Uint8Array(await Bun.file(path).arrayBuffer()),{id:path});
 function captureFixtureWithFooter(source:Document,tree:ParquetWireValue):Document{
@@ -33,7 +34,7 @@ test('CONTRACT-019 embedded Arrow schema preserves meanings absent from physical
   for(const format of ['json','yaml'] as const){const back=readDocument(writeDocument(source,format),format);expect(getParquetArrowSchema(back)).toEqual(r);if(r.schema)expect(exportArrowFlatbufferModel(readDocument(writeDocument(r.schema,format),format))).toBe(exportArrowFlatbufferModel(r.schema));}
   cases.push({id:c.stored?'stored':'absent',source,result:r});
  }
- await Bun.write('fixtures/parquet/arrow-schema/results.json',JSON.stringify({cases},null,2)+'\n');
+ await checkEvidence('fixtures/parquet/arrow-schema/results.json',JSON.stringify({cases},null,2)+'\n');
 });
 test('CONTRACT-019 embedded schema rejects ambiguity and malformed framing without losing source',async()=>{
  const base=await load('fixtures/parquet/arrow-schema/physical-only.parquet'),native=await Bun.file('fixtures/parquet/arrow-schema/native.json').json(),hex=native.cases[0].ipcHex as string,bytes=Buffer.from(hex,'hex'),encoded=bytes.toString('base64');
@@ -49,7 +50,7 @@ test('CONTRACT-019 embedded schema rejects ambiguity and malformed framing witho
  const legacy=Buffer.concat([bytes.subarray(4,8),bytes.subarray(8)]),legacySource=embedded(legacy.toString('base64')),legacyResult=getParquetArrowSchema(legacySource);expect(legacyResult.status).toBe('decoded');expect(check(legacyResult)).toBe(true);cases.push({id:'legacy-prefix',source:legacySource,result:legacyResult});
  const source=embedded(encoded),tree=decodeParquetFooter(source).value!;if(tree.kind!=='struct')throw Error();const kv=tree.fields.find(f=>f.id===5)!.value;if(kv.kind!=='list')throw Error();kv.items.push(structuredClone(kv.items.find((x:any)=>x.fields?.some((f:any)=>f.id===1&&f.value.hex===Buffer.from('ARROW:schema').toString('hex')))!));
  const duplicate=captureFixtureWithFooter(source,tree),result=getParquetArrowSchema(duplicate);expect(result.status).toBe('blocked');expect(result.diagnostics.at(-1)!.message).toContain('Duplicate');expect(check(result)).toBe(true);cases.push({id:'duplicate',source:duplicate,result});
- await Bun.write('fixtures/parquet/arrow-schema/boundaries.json',JSON.stringify({cases},null,2)+'\n');
+ await checkEvidence('fixtures/parquet/arrow-schema/boundaries.json',JSON.stringify({cases},null,2)+'\n');
 },30000);
 
 test('CONTRACT-019 extracted Arrow messages re-encode and support detached schema transforms',async()=>{
@@ -64,5 +65,5 @@ test('CONTRACT-019 extracted Arrow messages re-encode and support detached schem
   }
  }
  expect(getParquetArrowSchema(source)).toEqual(observed);
- await Bun.write('fixtures/parquet/arrow-schema/reencoded.json',JSON.stringify({outputs,scope:'Detached embedded Arrow schema transformation only; source Parquet is unchanged.'},null,2)+'\n');
+ await checkEvidence('fixtures/parquet/arrow-schema/reencoded.json',JSON.stringify({outputs,scope:'Detached embedded Arrow schema transformation only; source Parquet is unchanged.'},null,2)+'\n');
 });

@@ -125,7 +125,7 @@ service. Initial references stay within one core 0.10.0 document.
 ## Dependencies
 
 CONTRACT-001/040/041/049 own envelope, Record/Field/Key, relationships and values.
-CONTRACT-005 owns DDD independently. CONTRACT-056 owns the action surface; CONTRACT-057 owns the proposed first
+CONTRACT-005 owns DDD independently. CONTRACT-900 owns the action surface; CONTRACT-901 owns the proposed first
 executable profile and protocol; SD-900,
 TD-900 and STP-900 own realization and verification. Initial action references
 remain document-local; cross-document references are not currently supported
@@ -145,7 +145,7 @@ feature's action obligations and the independent tx/1 and bulk/1 boundaries.
 
 Design choice: an extension rather than core syntax; no useful native action
 admission evidence exists. First delivery is declaration tooling. The first executable design now selects bounded rules/selectors and a
-transactional protocol in CONTRACT-057. Store deployment, handler implementations
+transactional protocol in CONTRACT-901. Store deployment, handler implementations
 and production policy bindings remain unselected and unqualified; assessment
 refuses absent exact profiles and evidence. This does not block the library design.
 Release scheduling and downstream integrations remain owner decisions.

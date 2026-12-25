@@ -3,7 +3,7 @@ ddx:
   id: SD-034
   type: solution-design
   activity: design
-  status: draft
+  status: accepted
   authoring:
     home: repo
   links:
@@ -21,12 +21,12 @@ ddx:
 
 # SD-034: Shared database role with a signed person
 
-**Status:** proposed. The owner paused it on 2026-12-18 and resumed it on
-2026-12-21, accepting the weaker isolation that section 8 ("What is lost") states.
-Slice 1 (section 11) is merged: the signer, the fixed examples and the verifying
-functions, used by nothing. Slices 2 onward are not built, the profile cannot be
-selected, and nothing in UMF's behaviour for installations changes until they are.
-The owner has answered the questions in section 12, the last on 2026-12-22. The
+**Status:** accepted by the owner on 2026-12-21, with the weaker isolation that
+section 8 ("What is lost") states. Slices 1 to 4 (section 11) are built and
+released in 0.10.23, so a new installation can select the profile; the profile
+carries no support claim until the evidence in section 8 exists. Slice 5 is not
+built: `memberOf` and `memberOfRole` are refused under this profile. Slices 6 and 7 follow as section
+11 says. The owner has answered the questions in section 12, the last on 2026-12-22. The
 decision is [ADR-008](../adr/ADR-008-shared-role-signed-person.md) and the exact
 rules are in [CONTRACT-087](../contracts/CONTRACT-087-signed-identity.md).
 
@@ -360,10 +360,10 @@ The Cloudflare D1 target has no database roles and does not change.
 
 ## 11. Slices
 
-The first four make one release. Before that, the profile cannot be selected. That
-release verifies batch rules too, so no release has unverified batch rules. The owner
-decided on 2026-12-21 that it is one pre-release, made only after slice 4 is merged and
-reviewed and the owner has seen the review's result. Slice 6 (Weft) waits until an
+The first four made one release, 0.10.23; before it, the profile could not be
+selected. That release verifies batch rules too, so no release has unverified batch
+rules. The owner decided on 2026-12-21 that it is one pre-release, made only after
+slice 4 was merged and reviewed and the owner had seen the review's result. Slice 6 (Weft) waits until an
 application needs group rules. Slice 7 starts with an early check by hand on a scratch
 Lakebase project, which the owner allowed on 2026-12-21.
 
