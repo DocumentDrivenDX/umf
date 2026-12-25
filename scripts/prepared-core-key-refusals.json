@@ -1,0 +1,150 @@
+{
+ "decimal-rounding-required": [
+  "KEY_TUPLE_ROUNDING",
+  "/values/0"
+ ],
+ "empty-vs-absent": [
+  "KEY_TUPLE_ABSENT",
+  "/values/0"
+ ],
+ "float-undefined-equality": [
+  "KEY_TUPLE_EQUALITY",
+  "/source"
+ ],
+ "temporal-undefined-equality": [
+  "KEY_TUPLE_EQUALITY",
+  "/source"
+ ],
+ "integer-fraction-refusal": [
+  "KEY_TUPLE_ROUNDING",
+  "/values/0"
+ ],
+ "integer-host-number": [
+  "KEY_TUPLE_VALUE",
+  "/values/0"
+ ],
+ "invalid-token-01": [
+  "KEY_TUPLE_TOKEN",
+  "/values/0"
+ ],
+ "invalid-token-+1": [
+  "KEY_TUPLE_TOKEN",
+  "/values/0"
+ ],
+ "invalid-token-NaN": [
+  "KEY_TUPLE_TOKEN",
+  "/values/0"
+ ],
+ "invalid-token-Infinity": [
+  "KEY_TUPLE_TOKEN",
+  "/values/0"
+ ],
+ "invalid-token-1.": [
+  "KEY_TUPLE_TOKEN",
+  "/values/0"
+ ],
+ "invalid-token- 1": [
+  "KEY_TUPLE_TOKEN",
+  "/values/0"
+ ],
+ "invalid-token-1e": [
+  "KEY_TUPLE_TOKEN",
+  "/values/0"
+ ],
+ "invalid-token-0x10": [
+  "KEY_TUPLE_TOKEN",
+  "/values/0"
+ ],
+ "expansion-limit": [
+  "LIMIT",
+  "/values/0"
+ ],
+ "large-negative-expansion": [
+  "LIMIT",
+  "/values/0"
+ ],
+ "decimal-precision-overflow": [
+  "KEY_TUPLE_DOMAIN",
+  "/values/0"
+ ],
+ "decimal-precision-before-expansion-limit": [
+  "KEY_TUPLE_DOMAIN",
+  "/values/0"
+ ],
+ "decimal-negative-exponent-rounding": [
+  "KEY_TUPLE_ROUNDING",
+  "/values/0"
+ ],
+ "unpaired-high-surrogate": [
+  "KEY_TUPLE_UNICODE",
+  "/values/0"
+ ],
+ "unpaired-low-surrogate": [
+  "KEY_TUPLE_UNICODE",
+  "/values/0"
+ ],
+ "supplementary-length-overflow": [
+  "KEY_TUPLE_DOMAIN",
+  "/values/0"
+ ],
+ "binary-odd": [
+  "KEY_TUPLE_VALUE",
+  "/values/0"
+ ],
+ "binary-nonhex": [
+  "KEY_TUPLE_VALUE",
+  "/values/0"
+ ],
+ "binary-length-overflow": [
+  "KEY_TUPLE_DOMAIN",
+  "/values/0"
+ ],
+ "boolean-not-string": [
+  "KEY_TUPLE_VALUE",
+  "/values/0"
+ ],
+ "null-component": [
+  "KEY_TUPLE_ABSENT",
+  "/values/0"
+ ],
+ "wrong-wrapper": [
+  "KEY_TUPLE_VALUE",
+  "/values/0"
+ ],
+ "extra-wrapper": [
+  "KEY_TUPLE_VALUE",
+  "/values/0"
+ ],
+ "signed-overflow-128": [
+  "KEY_TUPLE_DOMAIN",
+  "/values/0"
+ ],
+ "signed-overflow--129": [
+  "KEY_TUPLE_DOMAIN",
+  "/values/0"
+ ],
+ "unsigned-overflow-256": [
+  "KEY_TUPLE_DOMAIN",
+  "/values/0"
+ ],
+ "unsigned-overflow--1": [
+  "KEY_TUPLE_DOMAIN",
+  "/values/0"
+ ],
+ "current-allowed-refusal": [
+  "CORE_SCHEMA_PROPERTIES",
+  ""
+ ],
+ "current-range-refusal": [
+  "CORE_SCHEMA_PROPERTIES",
+  ""
+ ],
+ "current-minimum-length-refusal": [
+  "CORE_SCHEMA_PROPERTIES",
+  ""
+ ],
+ "current-zero-maximum-refusal": [
+  "KEY_TUPLE_DOMAIN",
+  "/values/0"
+ ]
+}

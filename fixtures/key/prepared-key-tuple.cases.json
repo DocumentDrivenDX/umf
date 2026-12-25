@@ -1,0 +1,5587 @@
+{
+ "profile": "umf.fixtures/1",
+ "corpus": "prepared-key-tuple",
+ "version": "1",
+ "resources": {
+  "coreSchema": "spec/core/schema.json",
+  "referenceSchema": "spec/core/semantic-type-reference.schema.json",
+  "packageSchema": "spec/core/extension-package.schema.json",
+  "constraints": "spec/metamodel/generated/core-constraints.json",
+  "domainPolicy": "spec/metamodel/generated/domain-policy.json"
+ },
+ "cases": [
+  {
+   "kind": "operation",
+   "id": "decimal-scale-2-short-lexical",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "amount"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "amount"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "amount",
+         "scalarType": "decimal",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {},
+         "facets": {
+          "precision": 5,
+          "scale": 2
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "decimalToken": "1.2"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b3101030402313230"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "decimal-scale-2-padded-lexical",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "amount"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "amount"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "amount",
+         "scalarType": "decimal",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {},
+         "facets": {
+          "precision": 5,
+          "scale": 2
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "decimalToken": "1.200"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b3101030402313230"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "decimal-scale-2-negative",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "amount"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "amount"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "amount",
+         "scalarType": "decimal",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {},
+         "facets": {
+          "precision": 5,
+          "scale": 2
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "decimalToken": "-1.20"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b31010305022d313230"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "unicode-precomposed",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "name"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "name"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "name",
+         "scalarType": "string",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "string": "é"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b31010402c3a9"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "unicode-decomposed",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "name"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "name"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "name",
+         "scalarType": "string",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "string": "é"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b3101040365cc81"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "empty-string-present",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "name"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "name"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "name",
+         "scalarType": "string",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "string": ""
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b31010400"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "negative-integer",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "id"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "id"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "id",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "-42"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b310102032d3432"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "binary-with-zero",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "id"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "id"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "id",
+         "scalarType": "binary",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "binaryHex": "00ff"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b3101050200ff"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "boolean-true",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "id"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "id"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "id",
+         "scalarType": "boolean",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "boolean": true
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b3101010101"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "ordered-mixed-tuple",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "id"
+          },
+          {
+           "module": "m",
+           "element": "name"
+          },
+          {
+           "module": "m",
+           "element": "amount"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "id"
+            },
+            {
+             "module": "m",
+             "element": "name"
+            },
+            {
+             "module": "m",
+             "element": "amount"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "id",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "name",
+         "scalarType": "string",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "amount",
+         "scalarType": "decimal",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {},
+         "facets": {
+          "precision": 5,
+          "scale": 2
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "7"
+     },
+     {
+      "string": ""
+     },
+     {
+      "decimalToken": "1.20"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b31030201370400030402313230"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "decimal-rounding-required",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "amount"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "amount"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "amount",
+         "scalarType": "decimal",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {},
+         "facets": {
+          "precision": 5,
+          "scale": 2
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "decimalToken": "1.201"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_ROUNDING",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "empty-vs-absent",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "name"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "name"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "name",
+         "scalarType": "string",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "absent": true
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_ABSENT",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "float-undefined-equality",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "reading"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "reading"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "reading",
+         "scalarType": "float",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "floatToken": "1.5"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_EQUALITY",
+      "path": "/source"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "temporal-undefined-equality",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "occurred"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "occurred"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "occurred",
+         "scalarType": "timestamp",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "timestamp": "2026-09-24T12:00:00Z"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_EQUALITY",
+      "path": "/source"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "zero--0",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "-0"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b3101020130"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "zero-0.000e999999999999999999999999999999999999999",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "0.000e999999999999999999999999999999999999999"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b3101020130"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "zero-0e-99999999999999999999999999999999999",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "0e-99999999999999999999999999999999999"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b3101020130"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "integer-exponent",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "4.2e1"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b310102023432"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "integer-fraction-refusal",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "4.2"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_ROUNDING",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "integer-host-number",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": 9007199254740992
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_VALUE",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "invalid-token-01",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "01"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_TOKEN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "invalid-token-+1",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "+1"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_TOKEN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "invalid-token-NaN",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "NaN"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_TOKEN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "invalid-token-Infinity",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "Infinity"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_TOKEN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "invalid-token-1.",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "1."
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_TOKEN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "invalid-token- 1",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": " 1"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_TOKEN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "invalid-token-1e",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "1e"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_TOKEN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "invalid-token-0x10",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "0x10"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_TOKEN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "expansion-limit",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "1e4000000"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "LIMIT",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "large-negative-expansion",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "1e-999999999999999999999999999999999999999"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "LIMIT",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "decimal-exponent",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "decimal",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {},
+         "facets": {
+          "precision": 5,
+          "scale": 2
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "decimalToken": "12e-1"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b3101030402313230"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "large-scale-exact-without-expansion",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "decimal",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {},
+         "facets": {
+          "precision": 9007199254740991,
+          "scale": 9007199254740991
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "decimalToken": "1e-9007199254740991"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b31010309ffffffffffffff0f31"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "decimal-zero",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "decimal",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {},
+         "facets": {
+          "precision": 5,
+          "scale": 2
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "decimalToken": "-0.00"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b310103020230"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "decimal-precision-boundary",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "decimal",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {},
+         "facets": {
+          "precision": 5,
+          "scale": 2
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "decimalToken": "999.99"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b31010306023939393939"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "decimal-precision-overflow",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "decimal",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {},
+         "facets": {
+          "precision": 5,
+          "scale": 2
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "decimalToken": "1000"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_DOMAIN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "decimal-precision-before-expansion-limit",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "decimal",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {},
+         "facets": {
+          "precision": 5,
+          "scale": 2
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "decimalToken": "1e4000000"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_DOMAIN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "decimal-negative-exponent-rounding",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "decimal",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {},
+         "facets": {
+          "precision": 5,
+          "scale": 2
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "decimalToken": "1e-3"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_ROUNDING",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "unpaired-high-surrogate",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "string",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "string": "\ud800"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_UNICODE",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "unpaired-low-surrogate",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "string",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "string": "\udc00"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_UNICODE",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "supplementary-scalar",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "string",
+         "facets": {
+          "length": {
+           "max": 1,
+           "unit": "unicode-scalar"
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "string": "😀"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b31010404f09f9880"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "supplementary-length-overflow",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "string",
+         "facets": {
+          "length": {
+           "max": 1,
+           "unit": "unicode-scalar"
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "string": "😀x"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_DOMAIN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "binary-uppercase",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "binary",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "binaryHex": "00FF"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b3101050200ff"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "binary-empty",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "binary",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "binaryHex": ""
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b31010500"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "binary-odd",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "binary",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "binaryHex": "f"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_VALUE",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "binary-nonhex",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "binary",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "binaryHex": "gg"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_VALUE",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "binary-length-overflow",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "binary",
+         "facets": {
+          "length": {
+           "max": 1,
+           "unit": "byte"
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "binaryHex": "00ff"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_DOMAIN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "boolean-false",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "boolean",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "boolean": false
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b3101010100"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "boolean-not-string",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "boolean",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "boolean": "false"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_VALUE",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "null-component",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "string",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     null
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_ABSENT",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "wrong-wrapper",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "string",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "1"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_VALUE",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "extra-wrapper",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "string",
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "string": "x",
+      "future": true
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_VALUE",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "wide-metadata-no-power-allocation",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "facets": {
+          "integerWidth": {
+           "bits": 9007199254740991,
+           "signed": true
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "1"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b3101020131"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "signed-minimum",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "facets": {
+          "integerWidth": {
+           "bits": 8,
+           "signed": true
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "-128"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b310102042d313238"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "signed-one-bit-zero",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "facets": {
+          "integerWidth": {
+           "bits": 1,
+           "signed": true
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "0"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b3101020130"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "signed-maximum",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "facets": {
+          "integerWidth": {
+           "bits": 8,
+           "signed": true
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "127"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b31010203313237"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "signed-overflow-128",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "facets": {
+          "integerWidth": {
+           "bits": 8,
+           "signed": true
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "128"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_DOMAIN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "signed-overflow--129",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "facets": {
+          "integerWidth": {
+           "bits": 8,
+           "signed": true
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "-129"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_DOMAIN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "unsigned-max",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "facets": {
+          "integerWidth": {
+           "bits": 8,
+           "signed": false
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "255"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b31010203323535"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "unsigned-overflow-256",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "facets": {
+          "integerWidth": {
+           "bits": 8,
+           "signed": false
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "256"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_DOMAIN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "unsigned-overflow--1",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "facets": {
+          "integerWidth": {
+           "bits": 8,
+           "signed": false
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "-1"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_DOMAIN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "current-allowed-range",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "allowedValues": [
+          {
+           "integerToken": "7"
+          }
+         ],
+         "facets": {
+          "range": {
+           "min": {
+            "integerToken": "6"
+           },
+           "minInclusive": false,
+           "max": {
+            "integerToken": "8"
+           }
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "7"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b3101020137"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "current-allowed-refusal",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "allowedValues": [
+          {
+           "integerToken": "7"
+          }
+         ],
+         "facets": {
+          "range": {
+           "min": {
+            "integerToken": "6"
+           },
+           "minInclusive": false,
+           "max": {
+            "integerToken": "8"
+           }
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "8"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_SCHEMA_PROPERTIES",
+      "path": ""
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "current-range-refusal",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "integer",
+         "allowedValues": [
+          {
+           "integerToken": "7"
+          }
+         ],
+         "facets": {
+          "range": {
+           "min": {
+            "integerToken": "6"
+           },
+           "minInclusive": false,
+           "max": {
+            "integerToken": "8"
+           }
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "integerToken": "6"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_SCHEMA_PROPERTIES",
+      "path": ""
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "current-minimum-length",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "string",
+         "facets": {
+          "length": {
+           "min": 2,
+           "unit": "unicode-scalar"
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "string": "ab"
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b310104026162"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "current-minimum-length-refusal",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "string",
+         "facets": {
+          "length": {
+           "min": 2,
+           "unit": "unicode-scalar"
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "string": "😀"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_SCHEMA_PROPERTIES",
+      "path": ""
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "current-zero-maximum",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "string",
+         "facets": {
+          "length": {
+           "max": 0,
+           "unit": "unicode-scalar"
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "string": ""
+     }
+    ]
+   },
+   "expect": {
+    "result": "554d464b31010400"
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "current-zero-maximum-refusal",
+   "operation": "model/encodePreparedCoreKeyTupleHex",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "tuple",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     },
+     "modules": [
+      {
+       "id": "m",
+       "namespace": "",
+       "elements": [
+        {
+         "id": "record",
+         "kind": "record",
+         "members": [
+          {
+           "module": "m",
+           "element": "v"
+          }
+         ],
+         "keys": [
+          {
+           "id": "stable-key",
+           "name": "Key",
+           "fields": [
+            {
+             "module": "m",
+             "element": "v"
+            }
+           ]
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "v",
+         "scalarType": "string",
+         "facets": {
+          "length": {
+           "max": 0,
+           "unit": "unicode-scalar"
+          }
+         },
+         "kind": "field",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "m",
+     "element": "record",
+     "key": "stable-key"
+    },
+    "values": [
+     {
+      "string": "x"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "KEY_TUPLE_DOMAIN",
+      "path": "/values/0"
+     }
+    ]
+   }
+  }
+ ]
+}

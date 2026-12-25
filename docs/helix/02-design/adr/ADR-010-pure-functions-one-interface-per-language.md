@@ -146,6 +146,32 @@ migration"), and DB-001 left that conflict open.
    | 8 | The members of the studio's JavaScript library that `umf.app` 0.2.0 covers (in the studio's repository) | The `umf.app` interpreter passing the app corpus through the WebAssembly interface. Action steps, data steps and notify stay in the studio |
    | 9 | `umf_access` raw-table execution and lifecycle execution (DB-001) | The host owns the equivalent execution, calling UMF for every plan and decision. Last: hosts run on this code today, and no studio work waits on it |
 
+   Row 3: what `bindings/core/wasm-abi` does that the dispatch does not carry. The
+   operations `model/evaluatePreparedCoreRecordValues` and
+   `model/encodePreparedCoreKeyTupleHex` take the source, identity and values in one
+   request and prepare per call. A Rust differential test in `wasm-abi` runs the
+   generated corpus (`fixtures/key/prepared-key-tuple.cases.json`,
+   `fixtures/core/prepared-record-values.cases.json`) through the ABI exports and
+   through `execute_request`, and compares result, code, path and message; it is
+   deleted with the crate. The ABI does these things the dispatch drops:
+   - **Prepare and handles.** The ABI prepares once and reuses a handle, and it
+     prepares both evaluators together, so a source either refuses is refused at prepare.
+     The dispatch prepares only the evaluator its operation needs, so N records over one
+     model cost N prepares. A many-rows variant is built only if the external consumer
+     needs bulk.
+   - **`umf_prepared_revisions`.** The source format (`0.10.0`) and key-tuple profile
+     (`v1`) come from the core's own constants, not from an operation of this row.
+   - **Digest checks.** The SHA-256 checks of source and resources are a transport
+     check of the caller's buffers, left to the host.
+   - **Caller-buffer statuses and the span cap.** The status codes, the output
+     all-or-nothing rule and the 32 MiB span cap belong to the raw linear-memory
+     interface; the dispatch's transport limits replace them.
+   - **Envelope.** The ABI wraps results as `{profile, status, result}` and errors as
+     `{status, code, path, message}`; the dispatch uses the core wire envelope.
+
+   Before the crate is deleted, ask the external consumer for one real request to run
+   through both.
+
 ## Why
 
 - **Over executors in UMF:** NFR-50 and ADR-004 already assign connections,

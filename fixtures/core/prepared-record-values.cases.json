@@ -1,0 +1,3158 @@
+{
+ "profile": "umf.fixtures/1",
+ "corpus": "prepared-record-values",
+ "version": "1",
+ "resources": {
+  "coreSchema": "spec/core/schema.json",
+  "referenceSchema": "spec/core/semantic-type-reference.schema.json",
+  "packageSchema": "spec/core/extension-package.schema.json",
+  "constraints": "spec/metamodel/generated/core-constraints.json",
+  "domainPolicy": "spec/metamodel/generated/domain-policy.json"
+ },
+ "cases": [
+  {
+   "kind": "operation",
+   "id": "valid-present",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label"
+      },
+      "state": "present",
+      "value": {
+       "string": "雪🙂"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "result": {
+     "operation": "validate-core-record-values",
+     "version": "2.0.0",
+     "identity": {
+      "module": "fixture",
+      "element": "item"
+     },
+     "values": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "value": {
+        "string": "雪🙂"
+       }
+      }
+     ],
+     "documentValidation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "validation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "fields": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "required-absent",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": []
+   },
+   "expect": {
+    "result": {
+     "operation": "validate-core-record-values",
+     "version": "2.0.0",
+     "identity": {
+      "module": "fixture",
+      "element": "item"
+     },
+     "values": [],
+     "documentValidation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "validation": {
+      "valid": false,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "REQUIRED_RECORD_VALUE",
+        "path": "/members/fixture/label",
+        "message": "Required Field is absent; defaults are not applied",
+        "severity": "error"
+       }
+      ]
+     },
+     "fields": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": false,
+        "complete": false,
+        "diagnostics": [
+         {
+          "code": "REQUIRED_RECORD_VALUE",
+          "path": "/members/fixture/label",
+          "message": "Required Field is absent; defaults are not applied",
+          "severity": "error"
+         }
+        ]
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "invalid-field-value",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label"
+      },
+      "state": "present",
+      "value": {
+       "integerToken": "9007199254740993123"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "result": {
+     "operation": "validate-core-record-values",
+     "version": "2.0.0",
+     "identity": {
+      "module": "fixture",
+      "element": "item"
+     },
+     "values": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "value": {
+        "integerToken": "9007199254740993123"
+       }
+      }
+     ],
+     "documentValidation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "validation": {
+      "valid": false,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "CORE_SCHEMA_PROPERTIES",
+        "path": "/members/fixture/label",
+        "message": "Literal does not match scalar family",
+        "severity": "error"
+       }
+      ]
+     },
+     "fields": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "validation": {
+        "valid": false,
+        "complete": false,
+        "diagnostics": [
+         {
+          "code": "CORE_SCHEMA_PROPERTIES",
+          "path": "/members/fixture/label",
+          "message": "Literal does not match scalar family",
+          "severity": "error"
+         }
+        ]
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "duplicate",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label"
+      },
+      "state": "present",
+      "value": {
+       "string": "雪🙂"
+      }
+     },
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label"
+      },
+      "state": "present",
+      "value": {
+       "string": "雪🙂"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "result": {
+     "operation": "validate-core-record-values",
+     "version": "2.0.0",
+     "identity": {
+      "module": "fixture",
+      "element": "item"
+     },
+     "values": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "value": {
+        "string": "雪🙂"
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "value": {
+        "string": "雪🙂"
+       }
+      }
+     ],
+     "documentValidation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "validation": {
+      "valid": false,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "DUPLICATE_RECORD_VALUE",
+        "path": "/values/1",
+        "message": "Duplicate qualified Field value",
+        "severity": "error"
+       }
+      ]
+     },
+     "fields": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "undeclared",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "future"
+      },
+      "state": "present",
+      "value": {
+       "string": "x"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "result": {
+     "operation": "validate-core-record-values",
+     "version": "2.0.0",
+     "identity": {
+      "module": "fixture",
+      "element": "item"
+     },
+     "values": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "future"
+       },
+       "state": "present",
+       "value": {
+        "string": "x"
+       }
+      }
+     ],
+     "documentValidation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "validation": {
+      "valid": false,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "UNDECLARED_RECORD_VALUE",
+        "path": "/values",
+        "message": "Value is not a declared Record member: [\"fixture\",\"future\"]",
+        "severity": "error"
+       },
+       {
+        "code": "REQUIRED_RECORD_VALUE",
+        "path": "/members/fixture/label",
+        "message": "Required Field is absent; defaults are not applied",
+        "severity": "error"
+       }
+      ]
+     },
+     "fields": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": false,
+        "complete": false,
+        "diagnostics": [
+         {
+          "code": "REQUIRED_RECORD_VALUE",
+          "path": "/members/fixture/label",
+          "message": "Required Field is absent; defaults are not applied",
+          "severity": "error"
+         }
+        ]
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "unknown-source",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ],
+     "x-future-assertion": {
+      "meaning": "retained"
+     }
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label"
+      },
+      "state": "present",
+      "value": {
+       "string": "雪🙂"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "result": {
+     "operation": "validate-core-record-values",
+     "version": "2.0.0",
+     "identity": {
+      "module": "fixture",
+      "element": "item"
+     },
+     "values": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "value": {
+        "string": "雪🙂"
+       }
+      }
+     ],
+     "documentValidation": {
+      "valid": true,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "UNKNOWN_CORE_FIELD",
+        "path": "/x-future-assertion",
+        "message": "Field retained without interpretation",
+        "severity": "warning"
+       }
+      ]
+     },
+     "validation": {
+      "valid": true,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "UNKNOWN_CORE_FIELD",
+        "path": "/x-future-assertion",
+        "message": "Field retained without interpretation",
+        "severity": "warning"
+       }
+      ]
+     },
+     "fields": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "invalid-source-version",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.7.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label"
+      },
+      "state": "present",
+      "value": {
+       "string": "雪🙂"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_RECORD_VALUE_SOURCE",
+      "path": ""
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "malformed-value-state",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     null
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_RECORD_VALUE_INPUT",
+      "path": ""
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-extra-field-id",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label",
+       "x": true
+      },
+      "state": "present",
+      "value": {
+       "string": "x"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_SCHEMA_PROPERTY_UNKNOWN",
+      "path": "/identity/x"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-empty-field-id",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "",
+       "element": "label"
+      },
+      "state": "present",
+      "value": {
+       "string": "x"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_RECORD_VALUE_IDENTITY",
+      "path": ""
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-extra-record-id",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item",
+     "x": true
+    },
+    "values": []
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_SCHEMA_PROPERTY_UNKNOWN",
+      "path": "/identity/x"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-missing-record-and-nonarray",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "missing"
+    },
+    "values": {}
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_RECORD_VALUE_INPUT",
+      "path": ""
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-null-value-state",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     null
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_RECORD_VALUE_INPUT",
+      "path": ""
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-unknown-value-state",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label"
+      },
+      "state": "present",
+      "value": {
+       "string": "x"
+      },
+      "x": true
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_SCHEMA_PROPERTY_UNKNOWN",
+      "path": "/values/0/x"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-warn-duplicate",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ],
+     "x-future": true
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label"
+      },
+      "state": "present",
+      "value": {
+       "string": "x"
+      }
+     },
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label"
+      },
+      "state": "present",
+      "value": {
+       "string": "x"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "result": {
+     "operation": "validate-core-record-values",
+     "version": "2.0.0",
+     "identity": {
+      "module": "fixture",
+      "element": "item"
+     },
+     "values": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "value": {
+        "string": "x"
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "value": {
+        "string": "x"
+       }
+      }
+     ],
+     "documentValidation": {
+      "valid": true,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "UNKNOWN_CORE_FIELD",
+        "path": "/x-future",
+        "message": "Field retained without interpretation",
+        "severity": "warning"
+       }
+      ]
+     },
+     "validation": {
+      "valid": false,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "UNKNOWN_CORE_FIELD",
+        "path": "/x-future",
+        "message": "Field retained without interpretation",
+        "severity": "warning"
+       },
+       {
+        "code": "DUPLICATE_RECORD_VALUE",
+        "path": "/values/1",
+        "message": "Duplicate qualified Field value",
+        "severity": "error"
+       }
+      ]
+     },
+     "fields": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-escape-undeclared",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "a\"\\\n",
+       "element": "z"
+      },
+      "state": "absent"
+     }
+    ]
+   },
+   "expect": {
+    "result": {
+     "operation": "validate-core-record-values",
+     "version": "2.0.0",
+     "identity": {
+      "module": "fixture",
+      "element": "item"
+     },
+     "values": [
+      {
+       "field": {
+        "module": "a\"\\\n",
+        "element": "z"
+       },
+       "state": "absent"
+      }
+     ],
+     "documentValidation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "validation": {
+      "valid": false,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "UNDECLARED_RECORD_VALUE",
+        "path": "/values",
+        "message": "Value is not a declared Record member: [\"a\\\"\\\\\\n\",\"z\"]",
+        "severity": "error"
+       },
+       {
+        "code": "REQUIRED_RECORD_VALUE",
+        "path": "/members/fixture/label",
+        "message": "Required Field is absent; defaults are not applied",
+        "severity": "error"
+       }
+      ]
+     },
+     "fields": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": false,
+        "complete": false,
+        "diagnostics": [
+         {
+          "code": "REQUIRED_RECORD_VALUE",
+          "path": "/members/fixture/label",
+          "message": "Required Field is absent; defaults are not applied",
+          "severity": "error"
+         }
+        ]
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-surrogate-present",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "\ud800"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "\ud800",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "\ud800"
+      },
+      "state": "present",
+      "value": {
+       "string": "x"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "result": {
+     "operation": "validate-core-record-values",
+     "version": "2.0.0",
+     "identity": {
+      "module": "fixture",
+      "element": "item"
+     },
+     "values": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "\ud800"
+       },
+       "state": "present",
+       "value": {
+        "string": "x"
+       }
+      }
+     ],
+     "documentValidation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "validation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "fields": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "\ud800"
+       },
+       "state": "present",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-surrogate-absent",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "\ud800"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "\ud800",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": []
+   },
+   "expect": {
+    "result": {
+     "operation": "validate-core-record-values",
+     "version": "2.0.0",
+     "identity": {
+      "module": "fixture",
+      "element": "item"
+     },
+     "values": [],
+     "documentValidation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "validation": {
+      "valid": false,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "REQUIRED_RECORD_VALUE",
+        "path": "/members/fixture/\ud800",
+        "message": "Required Field is absent; defaults are not applied",
+        "severity": "error"
+       }
+      ]
+     },
+     "fields": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "\ud800"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": false,
+        "complete": false,
+        "diagnostics": [
+         {
+          "code": "REQUIRED_RECORD_VALUE",
+          "path": "/members/fixture/\ud800",
+          "message": "Required Field is absent; defaults are not applied",
+          "severity": "error"
+         }
+        ]
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-null-record-identity",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": null,
+    "values": []
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_SCHEMA_PROPERTIES",
+      "path": "/identity"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-missing-field-identity",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "state": "absent"
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_SCHEMA_PROPERTIES",
+      "path": "/identity"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-raw-unknown-path",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item",
+     "x/y": true
+    },
+    "values": []
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_SCHEMA_PROPERTY_UNKNOWN",
+      "path": "/identity/x/y"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-array-record-identity",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": [],
+    "values": []
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_SCHEMA_PROPERTIES",
+      "path": "/identity"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-raw-identity-tilde",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item",
+     "x~y": true
+    },
+    "values": []
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_SCHEMA_PROPERTY_UNKNOWN",
+      "path": "/identity/x~y"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "sol-raw-state-slash",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label"
+      },
+      "state": "absent",
+      "x/y": true
+     }
+    ]
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "CORE_SCHEMA_PROPERTY_UNKNOWN",
+      "path": "/values/0/x/y"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "extensions-populated",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {
+      "future": {
+       "version": "1.0.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ],
+     "extensions": {
+      "future": {
+       "native": [
+        "retained",
+        null
+       ]
+      }
+     }
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label"
+      },
+      "state": "present",
+      "value": {
+       "string": "Cog"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "result": {
+     "operation": "validate-core-record-values",
+     "version": "2.0.0",
+     "identity": {
+      "module": "fixture",
+      "element": "item"
+     },
+     "values": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "value": {
+        "string": "Cog"
+       }
+      }
+     ],
+     "documentValidation": {
+      "valid": true,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "UNKNOWN_EXTENSION",
+        "path": "/vocabularies/future",
+        "message": "Exact extension version unavailable; content retained",
+        "severity": "warning"
+       }
+      ]
+     },
+     "validation": {
+      "valid": true,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "UNKNOWN_EXTENSION",
+        "path": "/vocabularies/future",
+        "message": "Exact extension version unavailable; content retained",
+        "severity": "warning"
+       }
+      ]
+     },
+     "fields": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "caption-absent",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label"
+      },
+      "state": "present",
+      "value": {
+       "string": "Cog"
+      }
+     },
+     {
+      "field": {
+       "module": "fixture",
+       "element": "caption"
+      },
+      "state": "absent"
+     }
+    ]
+   },
+   "expect": {
+    "result": {
+     "operation": "validate-core-record-values",
+     "version": "2.0.0",
+     "identity": {
+      "module": "fixture",
+      "element": "item"
+     },
+     "values": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "value": {
+        "string": "Cog"
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "absent"
+      }
+     ],
+     "documentValidation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "validation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "fields": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "caption-null",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label"
+      },
+      "state": "present",
+      "value": {
+       "string": "Cog"
+      }
+     },
+     {
+      "field": {
+       "module": "fixture",
+       "element": "caption"
+      },
+      "state": "present",
+      "value": null
+     }
+    ]
+   },
+   "expect": {
+    "result": {
+     "operation": "validate-core-record-values",
+     "version": "2.0.0",
+     "identity": {
+      "module": "fixture",
+      "element": "item"
+     },
+     "values": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "value": {
+        "string": "Cog"
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "present",
+       "value": null
+      }
+     ],
+     "documentValidation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "validation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "fields": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "present",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "label-null",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label"
+      },
+      "state": "present",
+      "value": null
+     }
+    ]
+   },
+   "expect": {
+    "result": {
+     "operation": "validate-core-record-values",
+     "version": "2.0.0",
+     "identity": {
+      "module": "fixture",
+      "element": "item"
+     },
+     "values": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "value": null
+      }
+     ],
+     "documentValidation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "validation": {
+      "valid": false,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "CORE_SCHEMA_PROPERTIES",
+        "path": "/members/fixture/label",
+        "message": "Null requires explicit absent-allowed",
+        "severity": "error"
+       }
+      ]
+     },
+     "fields": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "validation": {
+        "valid": false,
+        "complete": false,
+        "diagnostics": [
+         {
+          "code": "CORE_SCHEMA_PROPERTIES",
+          "path": "/members/fixture/label",
+          "message": "Null requires explicit absent-allowed",
+          "severity": "error"
+         }
+        ]
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "label-wrong-carrier",
+   "operation": "model/evaluatePreparedCoreRecordValues",
+   "input": {
+    "registry": [],
+    "source": {
+     "umf": "0.10.0",
+     "id": "truss-weft-source-review-fixture",
+     "vocabularies": {},
+     "modules": [
+      {
+       "id": "fixture",
+       "namespace": "fixture",
+       "elements": [
+        {
+         "id": "item",
+         "name": "Item",
+         "kind": "record",
+         "members": [
+          {
+           "module": "fixture",
+           "element": "label"
+          },
+          {
+           "module": "fixture",
+           "element": "caption"
+          }
+         ],
+         "extensions": {}
+        },
+        {
+         "id": "label",
+         "name": "label",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "required",
+         "cardinality": "one",
+         "extensions": {}
+        },
+        {
+         "id": "caption",
+         "name": "caption",
+         "kind": "field",
+         "scalarType": "string",
+         "nullability": "absent-allowed",
+         "cardinality": "one",
+         "extensions": {}
+        }
+       ]
+      }
+     ]
+    },
+    "identity": {
+     "module": "fixture",
+     "element": "item"
+    },
+    "values": [
+     {
+      "field": {
+       "module": "fixture",
+       "element": "label"
+      },
+      "state": "present",
+      "value": {
+       "integerToken": "1"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "result": {
+     "operation": "validate-core-record-values",
+     "version": "2.0.0",
+     "identity": {
+      "module": "fixture",
+      "element": "item"
+     },
+     "values": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "value": {
+        "integerToken": "1"
+       }
+      }
+     ],
+     "documentValidation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     },
+     "validation": {
+      "valid": false,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "CORE_SCHEMA_PROPERTIES",
+        "path": "/members/fixture/label",
+        "message": "Literal does not match scalar family",
+        "severity": "error"
+       }
+      ]
+     },
+     "fields": [
+      {
+       "field": {
+        "module": "fixture",
+        "element": "label"
+       },
+       "state": "present",
+       "validation": {
+        "valid": false,
+        "complete": false,
+        "diagnostics": [
+         {
+          "code": "CORE_SCHEMA_PROPERTIES",
+          "path": "/members/fixture/label",
+          "message": "Literal does not match scalar family",
+          "severity": "error"
+         }
+        ]
+       }
+      },
+      {
+       "field": {
+        "module": "fixture",
+        "element": "caption"
+       },
+       "state": "absent",
+       "validation": {
+        "valid": true,
+        "complete": true,
+        "diagnostics": []
+       }
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

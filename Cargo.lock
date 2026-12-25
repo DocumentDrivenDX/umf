@@ -2756,8 +2756,10 @@ dependencies = [
 name = "umf-prepared-wasm"
 version = "0.10.24"
 dependencies = [
+ "serde_json",
  "sha2",
  "umf-core",
+ "umf-core-wire",
 ]
 
 [[package]]

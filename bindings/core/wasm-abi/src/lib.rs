@@ -1228,4 +1228,181 @@ mod tests {
             "lone low surrogate must degrade to U+FFFD, got {path:?}"
         );
     }
+
+    struct DispatchCapabilities;
+    impl Capabilities for DispatchCapabilities {
+        fn validate_extension(
+            &mut self,
+            _token: u64,
+            _payload: &Value,
+            _context: &SemanticContext,
+        ) -> Result<Vec<Diagnostic>, Utf16> {
+            Err(Utf16::from("no extension callback"))
+        }
+    }
+
+    fn corpus(relative: &str) -> Value {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").join(relative);
+        parse_document(
+            &std::fs::read_to_string(path).expect("corpus reads"),
+            &mut Context::ordinary(),
+        )
+        .expect("corpus parses")
+    }
+
+    fn members(value: &Value) -> &[(Utf16, Value)] {
+        match value {
+            Value::Object(members) => members,
+            other => panic!("expected object, got {other:?}"),
+        }
+    }
+
+    fn compact(value: &Value) -> String {
+        stringify_compact(value).expect("serializes").to_utf8().expect("UTF-8")
+    }
+
+    struct Outcome {
+        result: Result<String, (String, String, String)>,
+        refused_at_prepare: bool,
+    }
+
+    fn abi_outcome(operation: &str, case: &Value) -> Outcome {
+        let input = field(case, "input").unwrap();
+        let source = compact(field(input, "source").unwrap());
+        let resources = resources_blob();
+        let source_digest = sha256_hex(source.as_bytes());
+        let resources_digest = sha256_hex(resources.as_bytes());
+        let prepared = call(
+            |out, cap| unsafe {
+                umf_prepared_prepare(
+                    source.as_ptr(), source.len() as u32,
+                    source_digest.as_ptr(), source_digest.len() as u32,
+                    resources.as_ptr(), resources.len() as u32,
+                    resources_digest.as_ptr(), resources_digest.len() as u32,
+                    out, cap,
+                )
+            },
+            1 << 22,
+        );
+        let errored = |body: &str, refused_at_prepare: bool| {
+            let envelope = parse_body(body);
+            Outcome {
+                refused_at_prepare,
+                result: Err((
+                    as_text(field(&envelope, "code").unwrap()),
+                    as_text(field(&envelope, "path").unwrap()),
+                    as_text(field(&envelope, "message").unwrap()),
+                )),
+            }
+        };
+        if prepared.status != STATUS_OK {
+            return errored(&prepared.body, true);
+        }
+        let receipt = field(&parse_body(&prepared.body), "result").unwrap().clone();
+        let handle = match field(&receipt, "handle").unwrap() {
+            Value::Number(number) => *number as u64,
+            other => panic!("handle must be numeric, got {other:?}"),
+        };
+        let identity = compact(field(input, "identity").unwrap());
+        let values = compact(field(input, "values").unwrap());
+        let evaluated = call(
+            |out, cap| unsafe {
+                let export = if operation == "model/evaluatePreparedCoreRecordValues" {
+                    umf_prepared_evaluate
+                } else {
+                    umf_prepared_encode_key
+                };
+                export(
+                    handle,
+                    identity.as_ptr(), identity.len() as u32,
+                    values.as_ptr(), values.len() as u32,
+                    out, cap,
+                )
+            },
+            1 << 22,
+        );
+        assert_eq!(umf_prepared_drop(handle), STATUS_OK);
+        if evaluated.status == STATUS_OK {
+            let envelope = parse_body(&evaluated.body);
+            Outcome { result: Ok(compact(field(&envelope, "result").unwrap())), refused_at_prepare: false }
+        } else {
+            errored(&evaluated.body, false)
+        }
+    }
+
+    fn dispatch_outcome(operation: &str, case: &Value, resources: &Value) -> Outcome {
+        let mut request = vec![(Utf16::from("op"), text(operation))];
+        request.extend(members(field(case, "input").unwrap()).iter().cloned());
+        request.push((Utf16::from("resources"), resources.clone()));
+        let wire = umf_core_wire::encode(&Value::Object(request), &mut umf_core_wire::transport_context())
+            .expect("request encodes");
+        let response = umf_core_wire::execute_request(
+            &wire,
+            umf_core::ResourceProfile::Cooperative,
+            &mut DispatchCapabilities,
+        );
+        let envelope: serde_json::Value = serde_json::from_str(&response).expect("envelope parses");
+        if envelope["status"] == "ok" {
+            let value = umf_core_wire::decode(
+                envelope["wire"].as_str().unwrap(),
+                &mut umf_core_wire::transport_context(),
+            )
+            .expect("result decodes");
+            Outcome { result: Ok(compact(&value)), refused_at_prepare: false }
+        } else {
+            let units = |name: &str| -> String {
+                let units: Vec<u16> = envelope[name]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|unit| unit.as_u64().unwrap() as u16)
+                    .collect();
+                String::from_utf16_lossy(&units)
+            };
+            Outcome {
+                refused_at_prepare: false,
+                result: Err((
+                    envelope["code"].as_str().unwrap().to_owned(),
+                    units("pathUnits"),
+                    units("messageUnits"),
+                )),
+            }
+        }
+    }
+
+    #[test]
+    fn dispatch_operations_match_the_abi_exports_on_the_corpus() {
+        let _series = series_lock();
+        let mut compared = 0;
+        let mut prepare_refusals = 0;
+        for (file, operation) in [
+            ("fixtures/key/prepared-key-tuple.cases.json", "model/encodePreparedCoreKeyTupleHex"),
+            ("fixtures/core/prepared-record-values.cases.json", "model/evaluatePreparedCoreRecordValues"),
+        ] {
+            let document = corpus(file);
+            let resources = Value::Object(
+                members(field(&document, "resources").unwrap())
+                    .iter()
+                    .map(|(name, path)| (name.clone(), corpus(&as_text(path))))
+                    .collect(),
+            );
+            let Some(Value::Array(cases)) = field(&document, "cases") else {
+                panic!("cases")
+            };
+            for case in cases {
+                assert_eq!(as_text(field(case, "operation").unwrap()), operation);
+                let id = as_text(field(case, "id").unwrap());
+                let abi = abi_outcome(operation, case);
+                let dispatch = dispatch_outcome(operation, case, &resources);
+                if abi.refused_at_prepare {
+                    assert!(dispatch.result.is_err(), "{file}#{id}: the ABI refused the source at prepare, the dispatch did not");
+                    prepare_refusals += 1;
+                    continue;
+                }
+                assert_eq!(abi.result, dispatch.result, "{file}#{id}: dispatch and ABI must agree on result, code, path and message");
+                compared += 1;
+            }
+        }
+        assert!(compared + prepare_refusals > 90, "the corpus must be compared in full, compared {compared} and {prepare_refusals} prepare refusals");
+    }
 }
