@@ -235,10 +235,30 @@ On Lakebase (proof P5, 18.7):
   person-facing check, in the harness and in the host, runs after `SET ROLE
   <person>`, which drops the attribute. A host that serves people on the installer
   login without `SET ROLE` reads every row.
-- The role that created `ruleRole` holds `ADMIN` on it (no `SET`, no `INHERIT`).
-  The guard accepts that one membership row and no other.
+- The role that created `ruleRole` holds `ADMIN` on it (no `SET`, no `INHERIT`). The
+  row is the creator's own, and the guard refuses it; see "The creator's row".
 - `GRANT CREATE ON SCHEMA` issued by anyone but the schema owner grants nothing, and
   the ownership transfer then fails with `permission denied for schema`.
+
+**The creator's row.** The role that creates `ruleRole` keeps `ADMIN` on it, and with
+that it can grant itself `ruleRole` between two runs of the guard and read every
+membership row. On PostgreSQL 18.6 the row `CREATE ROLE` leaves is `ADMIN` only, granted
+by the bootstrap superuser. The creator cannot remove it: `REVOKE ADMIN OPTION FOR
+ruleRole FROM creator` run by the creator only warns that the creator granted nothing,
+because the grantor of the row is the bootstrap superuser. The bootstrap superuser can
+remove the row, and the creator's `GRANT ruleRole` then fails with 42501 (cases
+`creator-admin-grants-itself-the-rule-role`, `creator-cannot-revoke-its-own-admin-row`
+and `revoked-creator-cannot-grant-the-rule-role`). A bundle runs as the owner role and
+cannot revoke the row, so removing it is a host step at the time it creates `ruleRole`,
+next to the owner's `SET TRUE, INHERIT FALSE` membership, and not a bundle step.
+
+The guard therefore accepts one membership in `ruleRole`, the owner's, and refuses every
+`ADMIN` row, from any grantor (`rule-role-invalid`). This leaves no standing privilege
+and one code path, at the price that a host which cannot revoke the creator's row, such
+as Lakebase where the grantor is not the bootstrap superuser, fails closed until it can.
+The guard reads the catalog at the moment it runs, so a host runs it when it starts,
+and again after anything that can change roles; running it is the host's job, not
+UMF's. Lakebase remains unproven.
 
 Keys keep the key Field's native type. One key compares with `IN`; two to four keys
 compare as a row:

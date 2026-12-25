@@ -75,9 +75,10 @@ def test_another_member_of_the_rule_role_is_refused(admin, world):  # noqa: F811
     assert _attempt(admin, world, after=["GRANT teams_rules TO teams_other WITH SET TRUE, INHERIT FALSE"]) == "rule-role-invalid"
 
 
-def test_an_admin_only_creator_row_is_accepted(admin, world):  # noqa: F811
-    outcome = _attempt(admin, world, after=["GRANT teams_rules TO teams_other WITH ADMIN TRUE, SET FALSE, INHERIT FALSE"])
-    _ok(outcome, world)
+def test_the_creator_admin_row_is_refused_until_it_is_revoked(admin, world):  # noqa: F811
+    row = "GRANT teams_rules TO teams_other WITH ADMIN TRUE, SET FALSE, INHERIT FALSE"
+    assert _attempt(admin, world, after=[row]) == "rule-role-invalid"
+    _ok(_attempt(admin, world, after=[row, "REVOKE teams_rules FROM teams_other"]), world)
 
 
 def test_an_admin_only_intermediate_with_a_member_is_refused(admin, world):  # noqa: F811
