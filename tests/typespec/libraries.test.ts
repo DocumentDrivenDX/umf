@@ -3,6 +3,7 @@ import {test,expect} from 'bun:test';
 import {dirname,basename} from 'node:path';
 import corpus from '../../fixtures/typespec/corpus-results.json';
 import {importTypeSpecSources,exportTypeSpecSources,compileTypeSpecDocument,readDocument,writeDocument,inspectTypeSpec} from '../../src';
+import {checkEvidence} from '../helpers/evidence';
 const libraries={'@typespec/http':'1.16.0','@typespec/rest':'0.86.0','@typespec/openapi':'1.16.0','@typespec/streams':'0.86.0'};
 test('US-013-AC9: exact library selections survive round trip and reject unavailable versions',async()=>{
  const input={entrypoint:'main.tsp',libraries,files:{'main.tsp':'import "@typespec/http"; using TypeSpec.Http; @service namespace Demo; @route("/x") @get op read(): string;'}};
@@ -21,5 +22,5 @@ test('US-013-AC10: library-enabled upstream corpus outcomes remain explicit',asy
   rows.push({entry:row.entry,status:before.valid?'compiled':'compiler-errors',diagnostics:before.diagnostics,previousStatus:row.status,sourceFiles:row.sourceFiles});
  }
  expect(rows.filter(r=>r.status==='compiled').length).toBeGreaterThan(2);
- await Bun.write('fixtures/typespec/library-corpus-results.json',JSON.stringify({compiler:'@typespec/compiler@1.16.0',libraries,programs:rows},null,2)+'\n');
+ await checkEvidence('fixtures/typespec/library-corpus-results.json',JSON.stringify({compiler:'@typespec/compiler@1.16.0',libraries,programs:rows},null,2)+'\n');
 });

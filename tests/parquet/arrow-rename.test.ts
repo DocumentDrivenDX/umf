@@ -4,6 +4,7 @@ import {importParquetSchema,captureParquet,exportParquetCapture,inspectParquetCo
 import {flatbufferBackend} from '../../native/arrow/flatbuffer-runtime';
 import {createValidator} from '../../src/validation/schema';
 import schema from '../../spec/extensions/parquet/arrow-rename.schema.json';
+import {checkEvidence} from '../helpers/evidence';
 const ajv=createValidator();ajv.addSchema(coreSchema);const check=ajv.compile(schema),base='fixtures/parquet/arrow-rename/';
 test('US-019-AC23 coordinated renames retain data, metadata and reversible field intent',async()=>{
  const cases=[];
@@ -20,11 +21,11 @@ test('US-019-AC23 coordinated renames retain data, metadata and reversible field
    expect(result.diagnostics.some(d=>d.code==='PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED')).toBe(true);
    for(const format of ['json','yaml'] as const){const back=readDocument(writeDocument(result.output!,format),format);expect(exportParquetCapture(back)).toEqual(output);expect(getParquetArrowSchema(back)).toEqual(getParquetArrowSchema(result.output!));}
    const reverse=renameParquetFieldWithArrowSchema(result.output!,{...policy,name:components.at(-1)!},flatbufferBackend);expect(reverse.status).toBe('transformed');expect(exportArrowFlatbufferModel(getParquetArrowSchema(reverse.output!).schema!)).toBe(exportArrowFlatbufferModel(getParquetArrowSchema(source).schema!));
-   const id=codec+'-'+index,outputPath=base+'exports/'+id+'.parquet',restoredPath=base+'restored/'+id+'.parquet';await Bun.write(outputPath,output);await Bun.write(restoredPath,exportParquetCapture(reverse.output!));
+   const id=codec+'-'+index,outputPath=base+'exports/'+id+'.parquet',restoredPath=base+'restored/'+id+'.parquet';await checkEvidence(outputPath,output);await checkEvidence(restoredPath,exportParquetCapture(reverse.output!));
    cases.push({id,path,source,policy,result,outputPath,restoredPath,sha256:new Bun.CryptoHasher('sha256').update(output).digest('hex'),restoredSha256:new Bun.CryptoHasher('sha256').update(exportParquetCapture(reverse.output!)).digest('hex')});
   }
  }
- await Bun.write(base+'results.json',JSON.stringify({cases},null,2)+'\n');
+ await checkEvidence(base+'results.json',JSON.stringify({cases},null,2)+'\n');
 },120000);
 test('US-019-AC23 missing correspondence and invalid policies cannot produce partial files',async()=>{
  const bytes=new Uint8Array(await Bun.file(base+'none.parquet').arrayBuffer()),source=captureParquet(bytes,{id:'guards'}),policy={parquetIndex:1,arrowFieldPath:[0],name:'new',uninterpretedMetadata:'preserve-and-report' as const};

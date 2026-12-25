@@ -4,6 +4,7 @@ import {test,expect,afterAll} from 'bun:test';
 import Ajv2020 from 'ajv/dist/2020';
 import {importJsonSchema,exportJsonSchema,exportJsonSchemaResources,readDocument,writeDocument,inspectJsonSchema,parseNativeJson} from '../../src/index-node-v4';
 import {renderTree,treeChild} from '../../src/adapters/json-schema/tree';
+import {checkEvidence} from '../helpers/evidence';
 const root='fixtures/json-schema/upstream';
 const files=[...new Bun.Glob('*.json').scanSync(root+'/draft2020-12')].sort();
 const remotes=new Map<string,string>();
@@ -25,8 +26,7 @@ const records:any[]=[];
 afterAll(async()=>{
  const path='fixtures/json-schema/upstream-results.json';
  const generated=JSON.stringify({sourceRevision:'ab079cc2bace029fdbb483be28a6ade526bcfbc2',dialect:'2020-12',oracle:'Ajv 8.20.0; format assertions disabled; no implicit network',files:files.length,cases:records.length,records},null,2)+'\n';
- if(process.env.UMF_UPDATE_UPSTREAM_RESULTS){await Bun.write(path,generated);return;}
- if(generated!==await Bun.file(path).text())throw new Error('upstream-results.json is stale; regenerate with UMF_UPDATE_UPSTREAM_RESULTS=1 bun test tests/json-schema/upstream.test.ts');
+ await checkEvidence(path,generated);
 });
 for(const file of files)test('upstream 2020-12: '+file,async()=>{
  const text=await Bun.file(root+'/draft2020-12/'+file).text();
