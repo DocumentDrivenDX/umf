@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# Fails unless the C ABI archive exports exactly umf_abi_version, umf_call and umf_free from the
-# umf-core-c object, and no other global symbol anywhere in it starts with umf_ or weft_.
+# Fails unless the umf-core-c object of the C ABI archive (built with the release-c profile)
+# exports exactly umf_abi_version, umf_call, umf_free and rust_eh_personality, and no other global
+# symbol anywhere in the archive starts with umf_ or weft_.
+# Scope: the archive also carries about 2,000 C globals from the bundled libpg_query (palloc,
+# pg_query_* and others), so "every global starts with umf_" cannot hold for any archive; only
+# the own object and the umf_/weft_ prefixes are checked.
 set -euo pipefail
 
 archive="${1:?usage: check-abi-symbols.sh <libumf_core_c.a>}"
-expected=$'umf_abi_version\numf_call\numf_free'
+abi=$'umf_abi_version\numf_call\numf_free'
+expected="$(printf '%s\n%s\n' "$abi" rust_eh_personality | sort)"
 
 # Strip the leading underscore Mach-O adds to C symbols.
 listing="$(nm -g --defined-only -A "$archive" 2>/dev/null | sed -E 's/ _?([^ ]+)$/ \1/')"
@@ -17,7 +22,7 @@ if [ "$own" != "$expected" ]; then
   exit 1
 fi
 
-stray="$(printf '%s\n' "$listing" | awk '{print $NF}' | grep -E '^(umf|weft)_' | sort -u | grep -v -x -F "$expected" || true)"
+stray="$(printf '%s\n' "$listing" | awk '{print $NF}' | grep -E '^(umf|weft)_' | sort -u | grep -v -x -F "$abi" || true)"
 if [ -n "$stray" ]; then
   echo "unexpected umf_ or weft_ symbols in the archive:" >&2
   echo "$stray" >&2
