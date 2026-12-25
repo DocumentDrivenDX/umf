@@ -3,8 +3,13 @@
 package umf
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"runtime"
+	"strings"
+	"sync"
 	"testing"
 )
 
@@ -38,5 +43,69 @@ func TestBadCall(t *testing.T) {
 	var refusal *Error
 	if !errors.As(err, &refusal) || refusal.Code != "ABI_REQUEST" {
 		t.Fatalf("expected ABI_REQUEST, got %v", err)
+	}
+}
+
+func TestBadCallCodes(t *testing.T) {
+	for name, request := range map[string][]byte{
+		"empty":        {},
+		"invalid utf8": {0xff, 0xfe},
+		"not json":     []byte("not json"),
+		"trailing":     []byte(`{"op":"core/hello"} x`),
+		"over limit":   bytes.Repeat([]byte(" "), 64*1024*1024+1),
+	} {
+		_, err := Call(request)
+		var refusal *Error
+		if !errors.As(err, &refusal) || refusal.Code != "ABI_REQUEST" {
+			t.Errorf("%s: expected ABI_REQUEST, got %v", name, err)
+		}
+	}
+}
+
+func TestConcurrentCalls(t *testing.T) {
+	var group sync.WaitGroup
+	for worker := 0; worker < 16; worker++ {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			for i := 0; i < 100; i++ {
+				if _, err := Call([]byte(`{"op":"core/hello"}`)); err != nil {
+					t.Error(err)
+					return
+				}
+				if _, err := Call([]byte(`{"op":"nope"}`)); err == nil {
+					t.Error("expected a refusal")
+					return
+				}
+			}
+		}()
+	}
+	group.Wait()
+}
+
+func nested(depth int) []byte {
+	return []byte(`{"op":"core/hello","x":` + strings.Repeat("[", depth) + "1" + strings.Repeat("]", depth) + "}")
+}
+
+// The deepest request the core reads runs on a locked thread created for a goroutine.
+func TestDeepRequestOnGoroutineThread(t *testing.T) {
+	done := make(chan error)
+	go func() {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		if _, err := Call(nested(120)); err != nil {
+			done <- err
+			return
+		}
+		_, err := Call(nested(100000))
+		var refusal *Error
+		if !errors.As(err, &refusal) || refusal.Code != "ABI_REQUEST" {
+			done <- fmt.Errorf("expected ABI_REQUEST for an over-deep request, got %v", err)
+			return
+		}
+		done <- nil
+	}()
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }
