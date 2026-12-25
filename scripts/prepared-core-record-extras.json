@@ -1,0 +1,347 @@
+{
+ "extensions-populated": {
+  "result": {
+   "operation": "validate-core-record-values",
+   "version": "2.0.0",
+   "identity": {
+    "module": "fixture",
+    "element": "item"
+   },
+   "values": [
+    {
+     "field": {
+      "module": "fixture",
+      "element": "label"
+     },
+     "state": "present",
+     "value": {
+      "string": "Cog"
+     }
+    }
+   ],
+   "documentValidation": {
+    "valid": true,
+    "complete": false,
+    "diagnostics": [
+     {
+      "code": "UNKNOWN_EXTENSION",
+      "path": "/vocabularies/future",
+      "message": "Exact extension version unavailable; content retained",
+      "severity": "warning"
+     }
+    ]
+   },
+   "validation": {
+    "valid": true,
+    "complete": false,
+    "diagnostics": [
+     {
+      "code": "UNKNOWN_EXTENSION",
+      "path": "/vocabularies/future",
+      "message": "Exact extension version unavailable; content retained",
+      "severity": "warning"
+     }
+    ]
+   },
+   "fields": [
+    {
+     "field": {
+      "module": "fixture",
+      "element": "label"
+     },
+     "state": "present",
+     "validation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     }
+    },
+    {
+     "field": {
+      "module": "fixture",
+      "element": "caption"
+     },
+     "state": "absent",
+     "validation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     }
+    }
+   ]
+  }
+ },
+ "caption-absent": {
+  "result": {
+   "operation": "validate-core-record-values",
+   "version": "2.0.0",
+   "identity": {
+    "module": "fixture",
+    "element": "item"
+   },
+   "values": [
+    {
+     "field": {
+      "module": "fixture",
+      "element": "label"
+     },
+     "state": "present",
+     "value": {
+      "string": "Cog"
+     }
+    },
+    {
+     "field": {
+      "module": "fixture",
+      "element": "caption"
+     },
+     "state": "absent"
+    }
+   ],
+   "documentValidation": {
+    "valid": true,
+    "complete": true,
+    "diagnostics": []
+   },
+   "validation": {
+    "valid": true,
+    "complete": true,
+    "diagnostics": []
+   },
+   "fields": [
+    {
+     "field": {
+      "module": "fixture",
+      "element": "label"
+     },
+     "state": "present",
+     "validation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     }
+    },
+    {
+     "field": {
+      "module": "fixture",
+      "element": "caption"
+     },
+     "state": "absent",
+     "validation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     }
+    }
+   ]
+  }
+ },
+ "caption-null": {
+  "result": {
+   "operation": "validate-core-record-values",
+   "version": "2.0.0",
+   "identity": {
+    "module": "fixture",
+    "element": "item"
+   },
+   "values": [
+    {
+     "field": {
+      "module": "fixture",
+      "element": "label"
+     },
+     "state": "present",
+     "value": {
+      "string": "Cog"
+     }
+    },
+    {
+     "field": {
+      "module": "fixture",
+      "element": "caption"
+     },
+     "state": "present",
+     "value": null
+    }
+   ],
+   "documentValidation": {
+    "valid": true,
+    "complete": true,
+    "diagnostics": []
+   },
+   "validation": {
+    "valid": true,
+    "complete": true,
+    "diagnostics": []
+   },
+   "fields": [
+    {
+     "field": {
+      "module": "fixture",
+      "element": "label"
+     },
+     "state": "present",
+     "validation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     }
+    },
+    {
+     "field": {
+      "module": "fixture",
+      "element": "caption"
+     },
+     "state": "present",
+     "validation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     }
+    }
+   ]
+  }
+ },
+ "label-null": {
+  "result": {
+   "operation": "validate-core-record-values",
+   "version": "2.0.0",
+   "identity": {
+    "module": "fixture",
+    "element": "item"
+   },
+   "values": [
+    {
+     "field": {
+      "module": "fixture",
+      "element": "label"
+     },
+     "state": "present",
+     "value": null
+    }
+   ],
+   "documentValidation": {
+    "valid": true,
+    "complete": true,
+    "diagnostics": []
+   },
+   "validation": {
+    "valid": false,
+    "complete": false,
+    "diagnostics": [
+     {
+      "code": "CORE_SCHEMA_PROPERTIES",
+      "path": "/members/fixture/label",
+      "message": "Null requires explicit absent-allowed",
+      "severity": "error"
+     }
+    ]
+   },
+   "fields": [
+    {
+     "field": {
+      "module": "fixture",
+      "element": "label"
+     },
+     "state": "present",
+     "validation": {
+      "valid": false,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "CORE_SCHEMA_PROPERTIES",
+        "path": "/members/fixture/label",
+        "message": "Null requires explicit absent-allowed",
+        "severity": "error"
+       }
+      ]
+     }
+    },
+    {
+     "field": {
+      "module": "fixture",
+      "element": "caption"
+     },
+     "state": "absent",
+     "validation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     }
+    }
+   ]
+  }
+ },
+ "label-wrong-carrier": {
+  "result": {
+   "operation": "validate-core-record-values",
+   "version": "2.0.0",
+   "identity": {
+    "module": "fixture",
+    "element": "item"
+   },
+   "values": [
+    {
+     "field": {
+      "module": "fixture",
+      "element": "label"
+     },
+     "state": "present",
+     "value": {
+      "integerToken": "1"
+     }
+    }
+   ],
+   "documentValidation": {
+    "valid": true,
+    "complete": true,
+    "diagnostics": []
+   },
+   "validation": {
+    "valid": false,
+    "complete": false,
+    "diagnostics": [
+     {
+      "code": "CORE_SCHEMA_PROPERTIES",
+      "path": "/members/fixture/label",
+      "message": "Literal does not match scalar family",
+      "severity": "error"
+     }
+    ]
+   },
+   "fields": [
+    {
+     "field": {
+      "module": "fixture",
+      "element": "label"
+     },
+     "state": "present",
+     "validation": {
+      "valid": false,
+      "complete": false,
+      "diagnostics": [
+       {
+        "code": "CORE_SCHEMA_PROPERTIES",
+        "path": "/members/fixture/label",
+        "message": "Literal does not match scalar family",
+        "severity": "error"
+       }
+      ]
+     }
+    },
+    {
+     "field": {
+      "module": "fixture",
+      "element": "caption"
+     },
+     "state": "absent",
+     "validation": {
+      "valid": true,
+      "complete": true,
+      "diagnostics": []
+     }
+    }
+   ]
+  }
+ }
+}
