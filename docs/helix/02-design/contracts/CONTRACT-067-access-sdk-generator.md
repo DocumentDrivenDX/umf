@@ -15,6 +15,10 @@ ddx:
       kind: informed_by
     - id: CONTRACT-070
       kind: informed_by
+    - id: ADR-010
+      kind: references
+    - id: CONTRACT-906
+      kind: references
 ---
 
 # CONTRACT-067: Typed access SDK generator
@@ -734,3 +738,139 @@ correspondence and exact artifact/native/DATA/manifest ownership. Constructor
 raw-byte rehash is not required; the report never replaces runtime admission.
 Mutable/external files are outside this profile. No implementation is admitted
 by this draft.
+
+## Proposed prepared engine and per-call allowances (draft amendment, not accepted)
+
+This section is a proposal for independent review and owner acceptance. It
+changes what a native codegen call is charged. It applies to the retained
+profiles (`retained-native/1`, `installed-canonical/1`) and the action factory
+of CONTRACT-906. Until it is accepted, the sections above govern unchanged. A
+separate later design covers the default per-call transport (omitted
+`resource_mode`). That transport keeps its existing accounting here.
+
+### Prepared engine
+
+A host prepares an engine once and holds it. Preparation is a function from the
+complete explicit resources (or the installed canonical resources) and a build
+allowance to an immutable prepared engine. The prepared engine is a value the
+host owns:
+
+- In Python it is the engine object, which owns one immutable native value.
+- At the WebAssembly and C ABI boundaries it is an opaque value the caller owns
+  and releases.
+
+No process-wide handle table, registry, content-keyed cache or other global
+state may hold it, select it or stand in for it. Two preparations from equal
+inputs MUST give engines with equal results. Neither preparation may observe
+the other.
+
+Each call takes the prepared engine explicitly, with one operation, one request
+and that call's controls. A call's result MUST depend only on the prepared
+engine, the operation and the request. Calls MUST NOT mutate the prepared engine.
+Concurrent calls on one prepared engine MUST give the results they would give
+alone. The prepared engine retains no host callbacks, no clock, no deadline and
+no allowance. All existing admission, copy, profile, limit, unknown-content and
+refusal rules of the retained sections above still apply to preparation.
+
+### Two allowances
+
+Preparation has a build allowance. Each call has its own call allowance. They are
+separate values that the host chooses independently. A call allowance MUST NOT
+be taken from the build allowance, or the reverse. For compatibility, a
+constructor given only `max_work` applies that value to both.
+
+- **Build.** The build allowance covers admission, copies, conversion, schema and
+  metaschema compilation, indexes, registration and handle publication.
+  Preparation is charged once, when the engine is prepared. It is never charged
+  again on a later call.
+- **Call.** The call allowance covers request conversion and decoding, semantic
+  evaluation, lookups in the prepared engine, and result encoding and copies,
+  including error envelopes. A call MUST NOT re-admit, re-copy, re-compile or
+  re-index any prepared resource. It MUST NOT be charged an amount that grows
+  with the size of the prepared resource set, beyond the prepared entries it
+  actually reads. Two prepared engines that differ only in resources the request
+  never reaches MUST charge the same call the same units.
+- **Reporting.** The language interface MUST return to the host, as data, the
+  units charged by preparation and by each call. The `meter` callback MAY remain
+  as a compatibility control. The sum it observes MUST equal the reported units.
+
+### Charges follow work actually done
+
+Every charge MUST model work that is actually done, and charges MUST grow in
+proportion to that work:
+
+- Growable internal storage is charged for its amortized growth: geometric
+  capacity growth, with a copy charged only when a copy happens.
+- A charge MUST NOT bill the whole existing contents of a structure for adding
+  one entry.
+- Optimizations that skip work MUST NOT charge for the skipped work. This
+  replaces "Work still performed MUST remain charged" only for work that is
+  truly absent. Work that is performed stays charged.
+
+The engine compares its counter with the allowance itself. It MUST NOT need a
+host callback for each charge. Host controls (`meter`, `is_cancelled`, a clock)
+MUST be invoked at a bounded stride of charges, at refusal, and at the end of
+the operation. Each stride's allowance check MUST happen in the engine before
+the stride's work is published.
+
+The accounting defect this rule corrects is in the evaluation-path arena of
+retained construction (`crates/umf-core/src/schema_owned_plans.rs`):
+
+- `reserve_entry` grows the entry vector with `reserve_exact(1)` (line 737), so
+  every new entry finds the vector full.
+- `entry_work` then charges a copy of all existing entries on every append
+  (lines 731-735, charged at lines 718 and 793).
+
+Metered construction work is therefore quadratic in the number of evaluation
+paths. Preparing the official action resources is charged about 2.3e10 to
+2.4e10 units for about 2 to 3 seconds of work. In a measured run, charges of
+100,000 units or more made up 87.5 percent of the total. Every sampled one came
+from `EvaluationPaths::append_pair` or `EvaluationPaths::root_pair`.
+
+### Deadline per call
+
+A deadline belongs to one call. Its origin is the moment that call starts, never
+the moment of preparation:
+
+- A call MAY carry a timeout, measured from its own start, and the clock to
+  measure it with.
+- A deadline MUST NOT be fixed when the engine is prepared, and no allowance
+  MUST be.
+- Rebinding a prepared engine under a new clock MUST keep the call allowance and
+  the other controls the host gives that call. The rebinding helper
+  `with_deadline` currently drops `max_work`, `meter` and `is_cancelled` (see
+  `python/src/umf/rust_codegen.py`). The per-call timeout replaces it, and it is
+  retired once that ships.
+
+The clock is read by the language interface, never by a core function. The C
+ABI and WebAssembly boundaries take no clock. Their only bound is the call
+allowance, which a host derives from its own time budget.
+
+### Qualification
+
+These tests count work and never time it:
+
+- **No re-processing.** Prepare one engine and make two equal calls. The second
+  call charges the same units as the first.
+- **Independent of unreached resources.** A call on an engine prepared from a
+  larger resource set the request does not reach charges the same units.
+- **Linear construction.** Doubling the number of evaluation paths in a
+  preparation input at most roughly doubles the build charge, with a stated
+  bound on the ratio.
+- **Allowance boundaries.** A build allowance one unit below the build charge
+  refuses with `RESOURCE_LIMIT` and publishes no engine. A call allowance one
+  unit below a call's charge refuses that call, and the engine stays usable.
+- **Deadlines.** A timeout that expires during one call refuses that call only.
+  The next call on the same engine starts a new deadline.
+
+### Open owner decisions
+
+1. **The ADR-010 conflict.** ADR-010 retires `umf.prepared-abi/1` handles, and
+   SD-039 §3.8 excludes prepared state across calls at the C ABI. This proposal
+   holds that an immutable prepared value owned by the caller is data, not state
+   kept between calls. That needs an ADR-010 amendment before implementation.
+2. **The interface clock.** ADR-010 decision 1 says a function has no clock or
+   callback. Should the Python and Bun interfaces keep a per-call timeout read
+   from a host clock, or offer only the call allowance?
+3. **The units field.** Where are reported units returned: a field of each
+   result envelope, or a separate return value of the language interface?

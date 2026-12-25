@@ -21,6 +21,10 @@ ddx:
       kind: references
     - id: ADR-006
       kind: references
+    - id: CONTRACT-067
+      kind: references
+    - id: ADR-010
+      kind: references
 ---
 
 # CONTRACT-906: Source-bound single-SET admission
@@ -210,6 +214,81 @@ Factory tests must prove installed-only resource availability, each missing/tamp
 - ModelPin.revision is a nonempty opaque SOURCE-PUBLISHER pin, at most256 UTF16 units. It is neither semantic version nor provider-issued opaque RevisionRef, grants no ordering and is not native action registration authority. The first consumer may use `'sha256:' + sourceSHA`; source replacement is unsupported in this first profile. Do not infer upgrade or migration semantics from this token.
 - Genuine generated Validate and Apply must both be frozen in vectors. Validate exactly omits idempotency_key; adding it, including null, refuses. Apply requires it. Same model/action/inputs yield the same logical inputSha256 across these two operations; neither causes native effects inside UMF. Validate remains advisory in Arras and cannot stand in for current authorization/existence checks at Apply.
 - Fixture IDs are authored underscores: module catalog; Record item; Key Field item_id; scalar label; action set_label; entity parameter item; value parameter label_value; write frame write_item. No aliasing or sanitization. The generated action identity is exact catalog.set_label.
+
+## Proposed prepared action engine (draft amendment, not accepted)
+
+This section is a proposal for independent review and owner acceptance. It
+applies the CONTRACT-067 proposal "Proposed prepared engine and per-call
+allowances" to the action factory. Until it is accepted, the factory text above
+governs unchanged.
+
+### Factory
+
+`create_action_engine` MUST return a prepared engine:
+
+- It builds the engine once, through the explicit retained route, from the same
+  official packaged resources the factory loads today. The inventory, hash pins
+  and refusal rules are unchanged, and nothing falls back to a checkout.
+- The installed canonical route MUST NOT replace those resources unless its
+  resources are qualified as equal to the action resource set. That set includes
+  the optional Saga package.
+- The `singleSetCapabilities` handshake is part of preparation. It is charged to
+  the build allowance, once.
+
+Proposed signature:
+
+```text
+create_action_engine(*, profile='cooperative', build_max_work=None,
+                     max_work=None, meter=None, is_cancelled=None,
+                     now=None, deadline_ms=None) -> CodegenEngine
+```
+
+- `build_max_work` bounds preparation, including the handshake. When it is
+  omitted, `max_work` bounds preparation, as today.
+- `max_work`, `meter` and `is_cancelled` are the engine's default controls for
+  each call.
+- `deadline_ms` keeps its existing absolute meaning, for compatibility.
+
+### Operations
+
+Each operation (`prepare_single_set_action`, `admit_generated_action_invocation`,
+`admit_generated_record_values`) gains optional per-call keywords:
+
+```text
+(engine, request, *, max_work=None, meter=None, is_cancelled=None,
+ now=None, timeout_ms=None)
+```
+
+- When given, they replace the engine's defaults for that call only.
+- `timeout_ms` is measured from the start of that call, with the given `now`
+  clock.
+- A call is charged only for its own request, as the CONTRACT-067 proposal
+  states. It MUST NOT re-process the packaged resources.
+- A refused call leaves the engine usable for later calls.
+- The units charged by preparation and by each call are returned to the host as
+  data.
+
+### Metering semantics
+
+This replaces "Preserve existing cooperative/hard-isolated refusal and metering
+semantics" in the factory text above. Refusal semantics and profiles are
+unchanged. Metering follows the CONTRACT-067 proposal: two separate allowances,
+charges that follow the work done, and a deadline for each call. One prepared
+engine per process is the intended host pattern. Building an engine for each
+call remains valid, and it pays preparation each time.
+
+### Qualification
+
+Counting work, never timing it:
+
+- **Two equal calls.** Two equal operation calls on one engine charge equal
+  units.
+- **Small call charge.** Neither call charges units that grow with the packaged
+  resource set.
+- **Linear preparation.** The preparation charge is linear in the packaged
+  resources, under the CONTRACT-067 bound.
+- **Unchanged results.** The existing factory refusal, handshake and semantic
+  vectors give the same results through the prepared engine.
 
 ## Precedence and Compatibility
 
