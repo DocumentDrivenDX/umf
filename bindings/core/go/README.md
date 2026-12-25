@@ -18,13 +18,12 @@ case order. `scripts/go-interface.sh` sets both; without `UMF_FIXTURES_DIR` the 
 
 Built with `--profile release-c` (fat LTO, one codegen unit, `crate-type = ["staticlib"]`
 only: an `rlib` beside the staticlib turns LTO off and the archive is over 100 MB) and the
-`native-postgresql` feature, as `scripts/go-interface.sh` prints. The library is small
-because only `core/hello` is reachable; record the sizes again once the shared dispatch is
-wired in.
+`native-postgresql` feature, as `scripts/go-interface.sh` prints. Every operation in the
+shared dispatch is reachable, so these sizes include the core.
 
 | Platform | Unstripped | `strip -S` | Gzipped stripped | `native-static-libs` |
 | --- | --- | --- | --- | --- |
-| darwin/arm64 | 9,902,136 | 5,076,936 | 1,150,846 | `-lpg_query -liconv -framework CoreFoundation -lSystem -lc -lm` |
+| darwin/arm64 | 23,866,376 | 18,198,336 | 5,805,608 | `-lpg_query -liconv -framework CoreFoundation -lSystem -lc -lm` |
 | linux/amd64 | see job log | see job log | see job log | `-lpg_query -lgcc_s -lutil -lrt -lpthread -lm -ldl -lc` |
 | linux/arm64 | first scheduled run | first scheduled run | first scheduled run | first scheduled run |
 
