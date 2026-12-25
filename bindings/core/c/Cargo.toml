@@ -1,0 +1,17 @@
+[package]
+name = "umf-core-c"
+version = "0.10.24"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "umf_core_c"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+umf-core-wire = { path = "../../../crates/umf-core-wire" }
+
+[features]
+default = []
+native-postgresql = ["umf-core-wire/native-postgresql"]

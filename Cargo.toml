@@ -27,6 +27,7 @@ members = [
   "crates/umf-codegen",
   "bindings/core/python",
   "bindings/core/node",
+  "bindings/core/c",
   "bindings/core/wasm",
   "bindings/core/wasm-abi",
   "bindings/pack-tools/wasm",
