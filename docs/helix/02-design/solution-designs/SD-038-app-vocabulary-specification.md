@@ -101,17 +101,19 @@ at `460c8dbf`.
    `validate`, `evaluate`, `lower`, `bind`, `interpret`, `derive`, `samples` and
    `checks`. It sits outside `umf-core` and is shipped through the Python and
    TypeScript interfaces.
-5. **No in-memory store.** Checks and the studio's preview read through the lowered
-   row rules on a PostgreSQL database: the host's, or a local one for authoring. This
-   design does not depend on the shared in-memory reference store. Whether the
-   preview must run without a server is the owner's question Q-3.
+5. **A preview store, with no server.** The studio previews an app in WebAssembly,
+   with no server, as the owner decided in ADR-010 decision 4. The `umf-app`
+   WebAssembly package carries one in-memory store over sample rows, data in and data
+   out: `app.preview` (CONTRACT-092, "The preview store"). It applies the same lowered
+   row rules and `tx/2` actions to rows passed in, and returns rows. It is never a
+   host's store, and no conformance result depends on it.
 6. **Checks are database cases.** `app.checks` turns a document's checks into cases of
-   the shared fixture format, each with its declared outcomes. One test-only harness in
-   UMF's repository runs them on PostgreSQL 18 (CONTRACT-093).
+   ADR-010's fixture format, each with its declared outcomes. ADR-010's test-only
+   database harness runs them (CONTRACT-093).
 7. **Team creation is a host operation, with two audiences.** As SD-035 states, the
    team row is inserted as the person and the creator's admin row under the batch
-   audience, in one transaction the host owns. `app.lower` marks that insert `bootstrap`; it is not part of a single
-   person's `tx/2` action (CONTRACT-092, "Actions").
+   audience, in one transaction the host owns (ADR-010 decision 1). `app.lower` marks
+   that insert `bootstrap` (CONTRACT-092, "Actions").
 
 ## 4. What is cut, and who owns it instead
 
@@ -121,7 +123,7 @@ at `460c8dbf`.
 | Interpreted visibility, and strict mode | Row rules only, enforced by the database |
 | Interpreted actions returning keyed writes for the host to apply | `app.lower` returns `tx/2` actions. The host runs Weft's statements for them, the one write path |
 | The key source inside UMF | The host mints keys and passes them to `app.bind` |
-| The `umf.app` memory store | A PostgreSQL database, through the lowered rules |
+| The `umf.app` memory store, with its own visibility and write logic | `app.preview`: the lowered row rules and `tx/2` actions over sample rows, for preview only |
 | Action steps, data steps, notify, batches of runs, `umf.connect` handlers | Not in this version. The studio keeps its JavaScript for them until a later version specifies and lowers them |
 | Per-language adapters that compare for themselves, and differential runs between interfaces | The shared runner. Only the run against the studio's JavaScript remains, until that code is deleted |
 | The NaN and missing-value tokens | Gone: version 2 has no NaN, and a missing value is null |
@@ -139,7 +141,8 @@ at `460c8dbf`.
 | Page data | SD-037 read sets, one per record shown, each one statement | The host |
 | Derived values | Not lowered: `app.derive` over the read-set response | UMF function, called by the host |
 | Outcome | `app.interpret` over the `tx/2` outcome or the shared classifier's result (ADR-010 decision 4) | UMF function, called by the host; the host retries on `RETRY` |
-| Checks | Database cases with declared outcomes | UMF's test-only harness, in CI on PostgreSQL 18; the host's workers on Lakebase |
+| Checks | Database cases with declared outcomes | ADR-010's database harness: in CI on PostgreSQL 18, and the host's gate runs (ADR-010 decision 4) |
+| Preview | `app.preview` over sample rows | UMF function, in the studio's WebAssembly package |
 
 ## 6. Alternatives rejected
 
@@ -168,31 +171,35 @@ at `460c8dbf`.
 
 ## 8. Questions for the owner
 
-These are specific to `umf.app`. The shared questions, among them when execution
-moves out of `umf_access` and the promotion rule's own pull request, are in ADR-010.
+This is the one question specific to `umf.app`. Shared questions are in ADR-010.
 
 | Id | Question | Recommendation |
 | --- | --- | --- |
 | Q-1 | Accept, as one decision after the studio's change report on the example app: the change lists C-1 to C-14 (CONTRACT-091) and D-1 to D-11 (CONTRACT-092); that derived values see only the person's rows (D-2); and that action steps, data steps and notify wait for a later version (D-11)? | Yes. Add a declared read under the batch role later, only if an app needs hidden rows summarised. Steps need their own lowering to `sets/1` |
-| Q-2 | Build the read-only screen (track A, section 9) before writes (track B)? | Yes. It needs only SD-035's `where` and SD-037, and it gives the studio's change report a real host |
-| Q-3 | Must the studio's preview run without a server, in WebAssembly alone? | No: preview on a local PostgreSQL. If yes, this design takes on the smallest data-in, data-out store, sized in section 9 |
-| Q-4 | Who runs the native gate? | UMF's CI on PostgreSQL 18; the host's workers on PostgreSQL 18 and Lakebase with UMF's harness, attaching the log to the promotion pull request |
 
-Decided, not asked: hidden-row preconditions become SD-035 refusal-coded constraints
-(D-3), written by the studio's authoring agent with the precondition. UMF owns
-`umf.app` and leaves `umf.ux` and `umf.connect` with the studio (ADR-009 decision 1;
-the crate is ADR-010 decision 5).
+Decided elsewhere, not asked again:
+
+- The slice order, read-only screen first: ADR-010, "Order of work", and its decided
+  question 2.
+- Who runs the database gates: the host's workers, with UMF's harness (ADR-010
+  decision 4).
+- A preview with no server, and its store: ADR-010 decision 4.
+- The crate: ADR-010 decision 5. UMF owns `umf.app` and leaves `umf.ux` and
+  `umf.connect` with the studio: ADR-009 decision 1.
+- Hidden-row preconditions become SD-035 refusal-coded constraints (D-3), written by
+  the studio's authoring agent with the precondition: the authors' choice.
 
 ## 9. The smallest studio slice, and sizes
 
-The first slice is a read-only declared app screen: a page of the example app, served
-by a Python host as the signed person, with its derived values. Writes follow. Each
-track has two lanes that run side by side: the dependencies and `umf-app`. The
+The order is ADR-010's: first a read-only declared app screen, a page of the example
+app served by a Python host as the signed person with its derived values; then writes.
+The read-only screen runs on two lanes: SD-035 (the `where` rule first, then
+memberships and refusal codes), and SD-037 read sets with the interpreter. The
 dependencies' sizes are taken from their designs, as the cross-design review
-re-estimated them.
+re-estimated them. Read sets are SD-037's design, which reaches `main` with its own
+pull request; this design references it and does not restate it.
 
-**Track A, the read-only screen.** The `where` rule comes first, because access
-lowering and read sets both need it.
+**Track A, the read-only screen.**
 
 | # | Work | Where | Size |
 | --- | --- | --- | --- |
@@ -204,40 +211,39 @@ lowering and read sets both need it.
 | A6 | `umf-app`: `derive` | This design | 1 week |
 | A7 | The corpus for A3 to A6, and the studio's reference adapter and change report | This design, UMF and the studio | 1.5 weeks |
 | A8 | A3 to A6 through the Python and TypeScript interfaces | This design | 0.5 to 1 week |
+| A9 | Memberships and `memberIn`, fresh installs | SD-035 slice 2 | 2 to 3 weeks |
+| A10 | Refusal codes, mapped to ADR-010's classifier | SD-035 | 1 to 1.5 weeks |
+| A11 | `app.preview` for reads: sample rows, the lowered select rules, read sets | This design | 2 weeks |
 
-- **Calendar:** about 6 to 8 weeks. The dependency lane is A1 then A2, 5 to 6 weeks.
-  The `umf-app` lane is A3, A4, A6 and A7 meanwhile, then A5 and A8.
-- **Effort:** 5 to 6 weeks of dependencies and 7.5 to 8 weeks of this design.
+- **Calendar:** about 6 to 8 weeks. The SD-035 lane is A1, A9 and A10, 4 to 5.5 weeks.
+  The other lane is A2 beside A3, A4, A6, A7 and A11, then A5 and A8.
+- **Effort:** 9 to 11 weeks of dependencies and 9.5 to 10 weeks of this design.
 
-**Track B, writes and checks.** It starts when track A's dependency lane is free.
+**Track B, writes and checks.** It follows track A.
 
 | # | Work | Where | Size |
 | --- | --- | --- | --- |
 | B1 | `tx/2` as pure functions, with exact-key effects, `insert/1` and `assert` | SD-911, cut to that subset | 2 to 2.5 weeks |
 | B2 | Weft's statement program for those effects | Weft | 1 to 1.5 weeks |
-| B3 | Memberships and `memberIn`, fresh installs, and the first membership row under the batch audience | SD-035 slice 2 | 2 to 3 weeks |
-| B4 | Refusal codes, and the classifier's names | SD-035 and ADR-010 | 1 to 1.5 weeks |
-| B5 | `umf-app`: `lower` for actions, `bind`, `interpret` | This design, after B1 and B4 | 1.5 to 2 weeks |
-| B6 | `umf-app`: `samples`, `checks`, and the test-only database harness in CI on PostgreSQL 18 | This design | 1.5 weeks |
-| B7 | The native gate on PostgreSQL 18 and on Lakebase (CONTRACT-093) | The host's workers | 1 week |
-| B8 | The studio uses the TypeScript interface for authoring these members | The studio | 1.5 weeks |
+| B3 | `umf-app`: `lower` for actions, `bind`, `interpret`, and team creation's `bootstrap` mark | This design, after B1 | 1.5 to 2 weeks |
+| B4 | `umf-app`: `samples`, `checks`, and their database cases in ADR-010's harness, in CI on PostgreSQL 18 | This design | 1.5 weeks |
+| B5 | `app.preview` for writes: exact-key effects, `insert/1` and `assert`, one invocation at a time | This design | 1.5 to 2 weeks |
+| B6 | The database gates (CONTRACT-093, ADR-010 decision 4) | The host's workers | 1 week |
+| B7 | The studio uses the TypeScript interface for preview and authoring of these members | The studio | 1.5 weeks |
 
-- **Effort:** 6 to 8.5 weeks of dependencies, 3 to 3.5 weeks of this design, 1 week
+- **Effort:** 3 to 4 weeks of dependencies, 4.5 to 5.5 weeks of this design, 1 week
   of the host's and 1.5 weeks of the studio's.
 
-**Not sized here.** The shared parts of ADR-010 that both tracks use: the dispatch
-through each interface, the fixture runner and the comparison function. They are sized
-nowhere yet. If the owner answers yes to Q-3, this design also takes on the smallest
-in-memory store: rows in and rows out, row rules of CONTRACT-091's lowering subset,
-exact-key effects, `insert/1` and `assert`, one transaction at a time, with the same
-database cases as its corpus. That is about 3 to 4 weeks more.
+**Sized in ADR-010, not here.** The one dispatch to the wheel and the WebAssembly
+package, the comparison function and each generic loop: about two weeks, before any
+fixture runs.
 
 Steps, notify and data steps are a later version and are not sized. All sizes are
 estimates from reading.
 
 **Approval and promotion.** The build is approved once Q-1 is answered. CONTRACT-091 to
-CONTRACT-093 become normative, and `umf.app` 0.2.0 becomes selectable, only after B7
-passes on both databases.
+CONTRACT-093 become normative, and `umf.app` 0.2.0 becomes selectable, only after the
+gates of B6 pass (ADR-010 decision 4).
 
 ## 10. Not verified
 
@@ -252,4 +258,5 @@ passes on both databases.
 - Whether the example app creates teams, and so needs the first membership row, was
   not checked action by action.
 - The dependencies' sizes are other designs' estimates.
-- Neither native gate run has been done.
+- Neither database gate run has been done.
+- Nothing here is tested by CI; every rule is a proposal until its fixtures exist.

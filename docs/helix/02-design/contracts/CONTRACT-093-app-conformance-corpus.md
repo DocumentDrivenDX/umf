@@ -85,8 +85,8 @@ amendment. It is never settled by taking the JavaScript's answer.
 
 ## The database harness and the native gate
 
-The lowering is exact only if the database agrees. UMF's repository holds one
-test-only database harness. It creates an empty database, applies the lowered schema
+The lowering is exact only if the database agrees. The cases run in the one test-only
+database harness of [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md) decision 4. For each case it creates an empty database, applies the lowered schema
 and row rules, loads the samples under the batch audience, and runs each case of
 `app.checks` through the lowered `tx/2` actions as the signed people the case names.
 Each step is compared with its declared outcome, by the shared comparison. There is no
@@ -95,10 +95,12 @@ second implementation to compare with.
 | Run | Who runs it | Where |
 | --- | --- | --- |
 | The example app's seven checks, as two different signed people | CI | PostgreSQL 18, on every pull request that touches `umf-app` or `fixtures/app` |
-| The same cases | The host's workers, with the harness | PostgreSQL 18 and Lakebase; the host attaches the run's log to the promotion pull request, because CI cannot reach Lakebase |
+| The gates: the same cases, with a stated corpus version | The host's workers, with the harness, as ADR-010 decision 4 decides | PostgreSQL 18 and the managed PostgreSQL service; the log is attached to the promotion pull request |
+| `app.preview` over the same cases | CI | Informative only, never a gate |
 
-The gate controls promotion, not design approval: CONTRACT-091 to CONTRACT-093 become
-normative, and `umf.app` 0.2.0 becomes selectable by a host, only after both runs pass.
+The gates control promotion, not design approval: CONTRACT-091 to CONTRACT-093 become
+normative, and `umf.app` 0.2.0 becomes selectable by a host, only after both gate runs
+pass.
 Neither run has been done.
 
 ## Versioning
