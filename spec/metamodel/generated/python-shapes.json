@@ -1921,7 +1921,7 @@
         "additionalProperties": false
       }
     },
-    "$comment": "Generated from spec/metamodel/umf.yaml; model 394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf; compiler d4c0070791b7b8eeeafe0d6b6ffd2e73b2d0166dd10bb7c24198512521dd4a6c"
+    "$comment": "Generated from spec/metamodel/umf.yaml; model 394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf; compiler 318a43086e5a319b6cadb43d88f9fec203de878aa457f59c2907863767404a66"
   },
   "referenceSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3842,10 +3842,10 @@
         "additionalProperties": false
       }
     },
-    "$comment": "Generated from spec/metamodel/umf.yaml; model 394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf; compiler d4c0070791b7b8eeeafe0d6b6ffd2e73b2d0166dd10bb7c24198512521dd4a6c"
+    "$comment": "Generated from spec/metamodel/umf.yaml; model 394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf; compiler 318a43086e5a319b6cadb43d88f9fec203de878aa457f59c2907863767404a66"
   },
   "provenance": {
     "modelSha256": "394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf",
-    "compilerSha256": "d4c0070791b7b8eeeafe0d6b6ffd2e73b2d0166dd10bb7c24198512521dd4a6c"
+    "compilerSha256": "318a43086e5a319b6cadb43d88f9fec203de878aa457f59c2907863767404a66"
   }
 }
