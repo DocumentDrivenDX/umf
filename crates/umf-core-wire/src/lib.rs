@@ -123,6 +123,8 @@ pub mod tablespec_binding;
 #[cfg(feature = "embedded-adapters")]
 pub mod tablespec_via_avro_projection_binding;
 #[cfg(feature = "embedded-adapters")]
+#[cfg(feature = "truss")]
+mod truss_binding;
 pub mod typespec_binding;
 #[cfg(feature = "embedded-adapters")]
 pub mod typespec_smithy_jsonschema_projection_binding;
@@ -2943,6 +2945,10 @@ fn execute_request_inner(
     }
     if op == fixtures_binding::COMPARE_OPERATION {
         return fixtures_binding::execute(&request, &mut operation_context);
+    }
+    #[cfg(feature = "truss")]
+    if let Some(operation) = op.strip_prefix("truss/") {
+        return truss_binding::execute(operation, &request, &mut operation_context);
     }
     #[cfg(feature = "codegen")]
     if let Some(operation) = op.strip_prefix("codegen/") {

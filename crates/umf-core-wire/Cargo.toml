@@ -12,13 +12,16 @@ umf-core = { path = "../umf-core", default-features = false, features = ["full-c
 umf-tagged-wire = { path = "../umf-tagged-wire" }
 umf-codegen = { path = "../umf-codegen", optional = true }
 umf-graphql = { path = "../umf-graphql", optional = true }
+umf-truss-storage = { path = "../umf-truss-storage", optional = true }
 
 [dev-dependencies]
+umf-core-wire = { path = ".", features = ["truss"] }
 sha2 = "=0.10.9"
 
 [features]
 default = ["codegen", "embedded-adapters"]
 codegen = ["dep:umf-codegen"]
+truss = ["dep:umf-truss-storage"]
 embedded-adapters = ["umf-core/embedded-adapters", "dep:umf-graphql"]
 native-postgresql = ["embedded-adapters", "umf-core/native-postgresql"]
 

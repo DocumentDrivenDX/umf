@@ -2707,8 +2707,10 @@ dependencies = [
  "sha2",
  "umf-codegen",
  "umf-core",
+ "umf-core-wire",
  "umf-graphql",
  "umf-tagged-wire",
+ "umf-truss-storage",
 ]
 
 [[package]]
@@ -2767,6 +2769,10 @@ dependencies = [
  "serde_json",
  "umf-core",
 ]
+
+[[package]]
+name = "umf-truss-storage"
+version = "0.10.24"
 
 [[package]]
 name = "unicode-ident"
