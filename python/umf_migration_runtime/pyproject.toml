@@ -30,6 +30,7 @@ packages = ["src/umf_migration_runtime"]
 "../umf_access/src/umf_access/lifecycle/identity_functions.py" = "umf_migration_runtime/identity_functions.py"
 "../umf_access/src/umf_access/lifecycle/identity_install.py" = "umf_migration_runtime/identity_install.py"
 "../umf_access/src/umf_access/lifecycle/identity_profile.py" = "umf_migration_runtime/identity_profile.py"
+"../umf_access/src/umf_access/lifecycle/membership_install.py" = "umf_migration_runtime/membership_install.py"
 "../umf_access/src/umf_access/lifecycle/ledger.py" = "umf_migration_runtime/ledger.py"
 "../umf_access/src/umf_access/lifecycle/ledger_schema.py" = "umf_migration_runtime/ledger_schema.py"
 "../umf_access/src/umf_access/lifecycle/outcome_schema.py" = "umf_migration_runtime/outcome_schema.py"
