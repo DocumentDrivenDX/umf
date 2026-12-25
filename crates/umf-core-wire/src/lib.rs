@@ -358,6 +358,7 @@ pub mod artifact_references_binding;
 mod codegen;
 pub mod core_key_tuple_binding;
 mod fixtures_binding;
+mod prepared_tables_binding;
 pub mod core_key_verification_binding;
 pub mod core_record_type_verification_binding;
 #[cfg(feature = "embedded-adapters")]
@@ -2943,6 +2944,9 @@ fn execute_request_inner(
     }
     if op == fixtures_binding::COMPARE_OPERATION {
         return fixtures_binding::execute(&request, &mut operation_context);
+    }
+    if op == prepared_tables_binding::ADMIT_OPERATION {
+        return prepared_tables_binding::execute(&request, &mut operation_context);
     }
     #[cfg(feature = "codegen")]
     if let Some(operation) = op.strip_prefix("codegen/") {

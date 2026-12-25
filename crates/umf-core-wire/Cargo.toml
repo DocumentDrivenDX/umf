@@ -8,13 +8,11 @@ publish = false
 [dependencies]
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.145"
+sha2 = "=0.10.9"
 umf-core = { path = "../umf-core", default-features = false, features = ["full-core", "embedded-adapters"] }
 umf-tagged-wire = { path = "../umf-tagged-wire" }
 umf-codegen = { path = "../umf-codegen", optional = true }
 umf-graphql = { path = "../umf-graphql", optional = true }
-
-[dev-dependencies]
-sha2 = "=0.10.9"
 
 [features]
 default = ["codegen", "embedded-adapters"]
