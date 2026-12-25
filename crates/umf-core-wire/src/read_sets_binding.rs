@@ -225,9 +225,29 @@ fn run(
                 .get("table")
                 .and_then(Json::as_str)
                 .and_then(|table| request.get("tableMap")?.get(table)?.as_str());
+            let refusals = match request.get("refusals") {
+                None | Some(Json::Null) => Vec::new(),
+                Some(table) => match umf_core::native_failure::parse_refusals(table) {
+                    Some(parsed) => parsed,
+                    None => {
+                        return Ok(diagnostics(&[Diag::new(
+                            "INVALID",
+                            "/refusals",
+                            "Each refusal is a constraint name with a code and a message",
+                        )]))
+                    }
+                },
+            };
+            let constraint = request.get("constraint").and_then(Json::as_str);
+            let refusal = constraint.and_then(|name| {
+                refusals
+                    .iter()
+                    .find(|(declared, _)| *declared == name)
+                    .map(|(_, found)| found)
+            });
             Ok(result(
                 "failure",
-                umf_core::native_failure::to_json(sqlstate, path),
+                umf_core::native_failure::to_json(sqlstate, path, refusal),
             ))
         }
         _ => Err(fail("REQUEST", "Unknown read-set operation")),

@@ -120,7 +120,7 @@ of it), and rerun the three loops.
 `fixtures/read-sets/` and `fixtures/failures/classify-cases.cases.json` hold the CONTRACT-090 cases.
 
 - **Operation cases** (`readSets/admit`, `readSets/decode`, `readSets/decodeCursor`, `readSets/encodeCursor`,
-  `failures/classify`) run in the three generic loops. Their expectations are reviewed data: a refusal is
+  `failures/classify`, which covers all five names and the refusal table) run in the three generic loops. Their expectations are reviewed data: a refusal is
   `expect.diagnostics` as `[{code, path}]`, a success is `expect.result`.
 - **Database cases** carry the raw-result oracle of the one lowered statement, through the host plug points above:
   each statement is a `lowered` call and the steps of `migration-during-call` and `single-state` are `action`

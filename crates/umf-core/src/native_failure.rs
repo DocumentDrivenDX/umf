@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The native failure classifier of ADR-010 decision 4, read subset: `DENIED`,
-//! `RETRY` and `NATIVE_FAILURE`. Declared constraints and the write names
-//! `CONFLICT` and `PRECONDITION_FAILED` belong to the writes phase; until then
-//! their SQLSTATEs classify as `NATIVE_FAILURE`.
+//! The native failure classifier of ADR-010 decision 4: `CONFLICT`, `DENIED`,
+//! `PRECONDITION_FAILED`, `RETRY` and `NATIVE_FAILURE`. A refusal table maps a
+//! violated constraint name to the code and message the declaration carries.
 use serde_json::{Map, Value};
 
 pub struct Classified {
     pub reason: &'static str,
     pub message: &'static str,
     pub retryable: bool,
+}
+
+/// A declared refusal: the code and message a constraint reports.
+pub struct Refusal<'a> {
+    pub code: &'a str,
+    pub message: &'a str,
 }
 
 pub fn valid_sqlstate(sqlstate: &str) -> bool {
@@ -18,11 +23,21 @@ pub fn valid_sqlstate(sqlstate: &str) -> bool {
             .all(|byte| byte.is_ascii_digit() || byte.is_ascii_uppercase())
 }
 
-pub fn classify(sqlstate: &str) -> Classified {
+pub fn classify(sqlstate: &str, refused: bool) -> Classified {
     match sqlstate {
+        "23505" | "23503" => Classified {
+            reason: "CONFLICT",
+            message: "The write conflicts with existing rows",
+            retryable: false,
+        },
         "42501" => Classified {
             reason: "DENIED",
             message: "A row rule refused the principal",
+            retryable: false,
+        },
+        "23514" if refused => Classified {
+            reason: "PRECONDITION_FAILED",
+            message: "A declared precondition failed",
             retryable: false,
         },
         "40001" | "40P01" => Classified {
@@ -38,12 +53,39 @@ pub fn classify(sqlstate: &str) -> Classified {
     }
 }
 
-pub fn to_json(sqlstate: &str, path: Option<&str>) -> Value {
-    let classified = classify(sqlstate);
+/// Reads `{constraint: {code, message}}`; `None` when any entry is malformed.
+pub fn parse_refusals(table: &Value) -> Option<Vec<(&str, Refusal<'_>)>> {
+    table
+        .as_object()?
+        .iter()
+        .map(|(name, entry)| {
+            let code = entry.get("code")?.as_str()?;
+            let message = entry.get("message")?.as_str()?;
+            (!code.is_empty()).then_some((name.as_str(), Refusal { code, message }))
+        })
+        .collect()
+}
+
+pub fn to_json(
+    sqlstate: &str,
+    path: Option<&str>,
+    refusal: Option<&Refusal<'_>>,
+) -> Value {
+    let classified = classify(sqlstate, refusal.is_some());
+    let overridable = matches!(classified.reason, "CONFLICT" | "PRECONDITION_FAILED");
+    let refusal = refusal.filter(|_| overridable);
     let mut map = Map::new();
     map.insert("reason".into(), classified.reason.into());
-    map.insert("code".into(), classified.reason.into());
-    map.insert("message".into(), classified.message.into());
+    map.insert(
+        "code".into(),
+        refusal.map_or(classified.reason, |found| found.code).into(),
+    );
+    map.insert(
+        "message".into(),
+        refusal
+            .map_or(classified.message, |found| found.message)
+            .into(),
+    );
     map.insert("retryable".into(), classified.retryable.into());
     map.insert("sqlstate".into(), sqlstate.into());
     if let (Some(path), "DENIED") = (path, classified.reason) {
