@@ -80,6 +80,24 @@ def test_an_admin_only_creator_row_is_accepted(admin, world):  # noqa: F811
     _ok(outcome, world)
 
 
+def test_an_admin_only_intermediate_with_a_member_is_refused(admin, world):  # noqa: F811
+    before = ["CREATE ROLE teams_mid NOLOGIN"]
+    after = ["GRANT teams_rules TO teams_mid WITH ADMIN TRUE, SET FALSE, INHERIT FALSE", "GRANT teams_mid TO teams_other"]
+    assert _attempt(admin, world, before=before, after=after) == "rule-role-invalid"
+
+
+def test_a_second_admin_only_row_is_refused(admin, world):  # noqa: F811
+    after = ["GRANT teams_rules TO teams_other WITH ADMIN TRUE, SET FALSE, INHERIT FALSE",
+             "GRANT teams_rules TO teams_person WITH ADMIN TRUE, SET FALSE, INHERIT FALSE"]
+    assert _attempt(admin, world, after=after) == "rule-role-invalid"
+
+
+def test_an_admin_only_row_from_another_grantor_is_refused(admin, world):  # noqa: F811
+    before = ["CREATE ROLE teams_granter NOLOGIN CREATEROLE", "GRANT teams_rules TO teams_granter WITH ADMIN TRUE, SET FALSE, INHERIT FALSE"]
+    after = ["SET LOCAL ROLE teams_granter", "GRANT teams_rules TO teams_other WITH ADMIN TRUE, SET FALSE, INHERIT FALSE", "RESET ROLE"]
+    assert _attempt(admin, world, before=before, after=after) == "rule-role-invalid"
+
+
 def test_an_owner_that_inherits_the_rule_role_is_refused(admin, world):  # noqa: F811
     assert _attempt(admin, world, before=["GRANT teams_rules TO teams_owner WITH INHERIT TRUE, SET TRUE"]) == "rule-role-invalid"
 
