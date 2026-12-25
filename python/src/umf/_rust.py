@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import struct
 import sys
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import cache
 from typing import Any
 
@@ -19,6 +21,19 @@ class UmfCoreError(ValueError):
         super().__init__(message)
         self.code = code
         self.path = path
+
+
+_catalog_scope: ContextVar[bool] = ContextVar("umf_catalog_resource_profile", default=False)
+
+
+@contextmanager
+def catalog_resource_profile():
+    """Admit up to 1,000,000 JSON values per document inside the ``with`` block (CONTRACT-001)."""
+    token = _catalog_scope.set(True)
+    try:
+        yield
+    finally:
+        _catalog_scope.reset(token)
 
 
 def _units(text: str) -> list[int]:
@@ -136,7 +151,7 @@ def _checked_envelope(text: str) -> str:
 
 def copy_json(value: Any) -> Any:
     try:
-        return _rust_core.copy_python_json_value(value)
+        return _rust_core.copy_python_json_value(value, _catalog_scope.get())
     except ValueError as error:
         _raise_native(error)
 
@@ -174,25 +189,26 @@ def read_value(text: str, format: str = "json") -> Any:
     if type(text) is not str:
         raise TypeError("source text must be a string")
     try:
-        return _rust_core.read_python_value(text, format)
+        return _rust_core.read_python_value(text, format, _catalog_scope.get())
     except ValueError as error:
         _raise_native(error)
 
 
 def write_value(value: Any, format: str = "json") -> str:
     try:
-        return _rust_core.write_python_value(value, format)
+        return _rust_core.write_python_value(value, format, _catalog_scope.get())
     except ValueError as error:
         _raise_native(error)
 
 
 def validate_schema(schema: Any, instance: Any, *, resources: Any = (), strict: bool = False, python_minor: int | None = None) -> list[dict[str, Any]]:
     schema_wire = encode_wire(schema, catalog=True)
-    instance_wire = encode_wire(instance)
+    catalog = _catalog_scope.get()
+    instance_wire = encode_wire(instance, catalog=catalog)
     resources_wire = _encode_catalog_bundle(list(resources))
     python_minor = sys.version_info.minor if python_minor is None else python_minor
     try:
-        result = _checked_envelope(_rust_core.validate_schema_wire(schema_wire, instance_wire, resources_wire, strict, python_minor))
+        result = _checked_envelope(_rust_core.validate_schema_wire(schema_wire, instance_wire, resources_wire, strict, python_minor, catalog))
     except ValueError as error:
         _raise_native(error)
     decoded = _from_wire(json.loads(result))
@@ -337,6 +353,7 @@ def validate_document(
         return _current_engine().validate_document(
             document,
             rust_registry,
+            catalog=_catalog_scope.get(),
             max_work=max_work,
             meter=meter,
             is_cancelled=is_cancelled,

@@ -780,6 +780,15 @@ pub fn execute_wire_with_control(
 ) -> String {
     execute_wire_context(wire, &mut Context::ordinary().with_host_control(control), false)
 }
+pub fn execute_catalog_wire(wire: &str) -> String {
+    execute_wire_context(wire, &mut Context::catalog(), true)
+}
+pub fn execute_catalog_wire_with_control(
+    wire: &str,
+    control: &mut dyn FnMut(usize) -> Result<(), EngineError>,
+) -> String {
+    execute_wire_context(wire, &mut Context::catalog().with_host_control(control), false)
+}
 
 fn execute_wire_context(wire: &str, ctx: &mut Context<'_>, owned: bool) -> String {
     let run = |ctx: &mut Context<'_>| -> Result<_, EngineError> {
