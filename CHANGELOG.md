@@ -6,6 +6,19 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+## [0.10.25] - 2026-12-24
+
+- Changed: `umf_codegen.verify_table_deployment`, and so the table head check and table reads that call it, now
+  runs inside the host process through the shared core dispatch (`codegen/verifyTableDeployment`). A host serving
+  UMF tables no longer starts a child process for it. Results and refusals equal the bundled CLI's, and a test
+  checks that parity. The first call in a process loads the engine (about 1 to 2 seconds); `umf_codegen.preload()`
+  does that on request. The migration, ledger, deployment-compile and generation operations still run the CLI.
+  `umf-codegen` 0.10.25 needs `umf-core` 0.10.25.
+- Added: the shared fixture machinery (`fixtures/compare`, three generic loops in Rust, Python and WebAssembly,
+  and a database harness) with a verify-deployment fixture the three interfaces agree on.
+- Design: ADR-010 (pure functions over one Rust core, one interface per language), SD-035, SD-039 and SD-911.
+- Internal: comment trims across the Rust crates, bindings and tests; CI shards the tolerated-list native tests.
+
 ## [0.10.24] - 2026-12-22
 
 - Fixed: the `umf-migration-runtime` wheel attached to the 0.10.23 GitHub release could not apply any prepared
