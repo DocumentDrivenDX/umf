@@ -29,7 +29,6 @@ fn racing_completed_initializers_return_one_published_instance() {
     ));
 }
 
-// This is the pre-fix algorithm, retained only as a deterministic negative control.
 fn old_publish_completed<T>(cache: &OnceLock<Arc<T>>, candidate: Arc<T>) -> Arc<T> {
     let _ = cache.set(Arc::clone(&candidate));
     candidate

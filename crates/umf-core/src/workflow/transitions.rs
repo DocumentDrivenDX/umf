@@ -17,7 +17,6 @@ use super::{
 pub struct Enrollment {
     pub workflow: String,
     pub version: String,
-    /// SHA-256 of the exact source bytes (`CompiledWorkflow::digest`), not the lowered digest.
     pub source_digest: String,
     pub record: String,
     pub id: String,
@@ -41,11 +40,8 @@ pub enum Replay {
     ConflictingBody,
 }
 
-/// The part of an effect intent a consumer stores durably, and the only part that
-/// retry identity and replay comparison read.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DurableIntent {
-    /// `RetryIdentity::encoded` of the original intent.
     pub identity: String,
     pub body_digest: String,
     pub action: String,
@@ -91,8 +87,6 @@ impl EffectInvocation<'_> {
         text(&self.declaration["idempotency"]["enforcement"])
     }
 
-    /// A consumer may explicitly propose a retry after reconciling its ledger.
-    /// This is an admission check, never a request to dispatch.
     pub fn permits_retry(
         &self,
         original: &Self,
@@ -110,7 +104,6 @@ impl EffectInvocation<'_> {
         )
     }
 
-    /// As `permits_retry`, against the stored intent instead of a rebuilt one.
     pub fn permits_retry_of(
         &self,
         original: &DurableIntent,
@@ -135,7 +128,6 @@ impl EffectInvocation<'_> {
                 || (retry["class"] == "reconcile-first" && reconciled)))
     }
 
-    /// Begin the consumer's observation window at durable intent time.
     pub fn begin_await(
         &self,
         at: &Rfc3339ExactInstant,
@@ -175,7 +167,6 @@ impl EffectInvocation<'_> {
         self.against_durable(&original.durable())
     }
 
-    /// Compare with the intent a consumer stored when it first prepared the effect.
     pub fn against_durable(&self, original: &DurableIntent) -> Replay {
         if self.identity.encoded() != original.identity {
             Replay::DifferentIdentity
@@ -193,8 +184,6 @@ impl EffectInvocation<'_> {
         self.step["next"].as_str()
     }
 
-    /// Check an outcome a host reports and name its route (none for an unawaited effect). The
-    /// engine timeout is refused (`OUTCOME`): only the deadline produces it.
     pub fn reported_destination(
         &self,
         outcome: &str,
@@ -215,9 +204,6 @@ impl EffectInvocation<'_> {
         Ok(())
     }
 
-    /// Check one typed outcome, including the engine timeout the deadline produces. Unawaited
-    /// outcomes have no route. Private: a host-reported outcome goes through
-    /// `reported_destination`, which refuses the timeout.
     fn outcome_destination(
         &self,
         outcome: &str,
@@ -266,13 +252,10 @@ pub enum EffectResolution<'a> {
 }
 
 impl EffectAwait<'_, '_> {
-    /// The instant at which the await window times out.
     pub fn deadline(&self) -> &Deadline {
         &self.deadline
     }
 
-    /// After resolution, later observations are audit inputs only. Acceptance
-    /// remains visible even if a result-mode window later times out.
     pub fn observe(
         &mut self,
         at: &Rfc3339ExactInstant,
@@ -315,7 +298,6 @@ impl EffectAwait<'_, '_> {
             }
             EffectObservation::Outcome { id, output } => {
                 let outcome = self.invocation.declared_outcome(id)?;
-                // First, so the refusal does not depend on what the timeout outcome is named.
                 self.invocation.refuse_engine_timeout(id)?;
                 if self.accepted && id == "rejected" {
                     return Err(fail(
@@ -390,7 +372,6 @@ pub enum WaitDecision<'a> {
 }
 
 impl<'a> WaitRegistration<'a> {
-    /// The correlation key captured at registration, for the consumer to store.
     pub fn correlation_key(&self) -> Option<&Scalar> {
         self.event.as_ref().map(|event| &event.value)
     }
@@ -399,13 +380,10 @@ impl<'a> WaitRegistration<'a> {
         &self.deadline
     }
 
-    /// Conflicting delivery IDs to record in the consumer audit.
     pub fn conflicting_event_ids(&self) -> &BTreeSet<String> {
         &self.conflicts
     }
 
-    /// The host supplies the complete set up to its watermark. The first
-    /// matching event in logical order wins strictly before the deadline.
     pub fn resolve(
         &mut self,
         watermark: &Rfc3339ExactInstant,
@@ -495,7 +473,6 @@ pub struct Intervention {
 }
 
 impl Intervention {
-    /// Durable intervention replay uses the same id and exact disposition.
     pub fn against(&self, original: &Self) -> Replay {
         if self.id != original.id
             || self.original.workflow != original.original.workflow
@@ -510,12 +487,10 @@ impl Intervention {
     }
 }
 
-/// Portable intent to monotonically set account or record suppression.
 pub struct SuppressionWrite<'a> {
     pub store: &'a str,
     pub scope: &'a str,
     pub fact: &'a str,
-    /// Declared event type ID for this suppression reason.
     pub reason: &'a str,
     pub key: &'a Scalar,
     pub max_staleness: ExactDuration,
@@ -528,7 +503,6 @@ pub struct Candidate<'a> {
 
 pub struct History<'a> {
     pub enrollment: &'a Enrollment,
-    /// Absence denotes an active enrollment. Terminal outcomes all count.
     pub terminal_at: Option<&'a Rfc3339ExactInstant>,
 }
 
@@ -546,7 +520,6 @@ pub enum Admission {
 }
 
 impl CompiledWorkflow {
-    /// The declared steps with their kinds, ordinary successors and exit dispositions.
     pub fn step_summaries(&self) -> Vec<routing::StepSummary<'_>> {
         routing::summaries(&self.definition)
     }
@@ -578,10 +551,6 @@ impl CompiledWorkflow {
         Ok(())
     }
 
-    /// Prepare an explicitly idempotent cancellation or queued-only repin.
-    /// The host sets `queued` only before entry starts. Once started, cancellation
-    /// retires routing while preserving durable effect observations for reconciliation.
-    /// Authorization and atomic intervention custody belong to the consumer.
     pub fn prepare_intervention(
         &self,
         id: &str,
@@ -639,8 +608,6 @@ impl CompiledWorkflow {
         })
     }
 
-    /// Resolve the declared write for a typed event. Store I/O and durable
-    /// acknowledgment are consumer responsibilities.
     pub fn suppression_write<'a>(
         &'a self,
         event: &str,
@@ -676,7 +643,6 @@ impl CompiledWorkflow {
         }))
     }
 
-    /// Resolved action revisions covered by this definition's immutable digest.
     pub fn effect_revisions(&self) -> BTreeSet<(&str, &str)> {
         items(&self.definition["effects"])
             .iter()
@@ -687,12 +653,6 @@ impl CompiledWorkflow {
             .collect()
     }
 
-    /// Resume observing a durably recorded effect intent without re-evaluating guards,
-    /// which were decided once when the intent was prepared. The enrollment's pin is
-    /// verified, so an intent prepared under one definition is never resumed under
-    /// another. The returned value only supports `begin_await`, `reported_destination`
-    /// and the declaration accessors; its identity and body are empty and must not be
-    /// compared.
     pub fn resume_effect(
         &self,
         step_id: &str,
@@ -777,9 +737,6 @@ impl CompiledWorkflow {
         .map(RegisterWait::Registered)
     }
 
-    /// Rebuild a wait registration from its durable inputs without re-evaluating
-    /// guards or re-reading the record: `key` is the correlation key captured when the
-    /// wait was registered (required exactly when the step declares an event).
     pub fn resume_wait<'a>(
         &'a self,
         step_id: &str,
@@ -843,9 +800,6 @@ impl CompiledWorkflow {
         })
     }
 
-    /// Determine admission from a complete snapshot of this workflow's history.
-    /// Results are returned in candidate order. The consumer commits them with
-    /// its own concurrency control before starting any enrollment.
     pub fn admit_batch(
         &self,
         candidates: &[Candidate<'_>],
@@ -972,7 +926,6 @@ impl CompiledWorkflow {
         }
     }
 
-    /// Versions still required by active enrollments of this workflow.
     pub fn retained_versions<'a>(
         &self,
         history: &'a [History<'a>],

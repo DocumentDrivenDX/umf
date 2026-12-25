@@ -1,0 +1,205 @@
+{
+  "profile": "umf.fixtures/1",
+  "corpus": "fixtures-selftest",
+  "version": "1",
+  "cases": [
+    {
+      "kind": "operation",
+      "id": "result-equal",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "operation",
+          "id": "c",
+          "expect": {
+            "result": {
+              "a": [
+                1,
+                "x",
+                null
+              ]
+            }
+          }
+        },
+        "observed": "{\"profile\":\"umf.core-wire/1\",\"status\":\"ok\",\"wire\":\"{\\\"kind\\\":\\\"object\\\",\\\"members\\\":[{\\\"key\\\":[97],\\\"value\\\":{\\\"kind\\\":\\\"array\\\",\\\"items\\\":[{\\\"kind\\\":\\\"number\\\",\\\"bits\\\":\\\"3ff0000000000000\\\"},{\\\"kind\\\":\\\"string\\\",\\\"units\\\":[120]},{\\\"kind\\\":\\\"null\\\"}]}}]}\"}"
+      },
+      "expect": {
+        "result": {
+          "pass": true,
+          "differences": []
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "result-differs",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "operation",
+          "id": "c",
+          "expect": {
+            "result": {
+              "a": [
+                1,
+                "x"
+              ]
+            }
+          }
+        },
+        "observed": "{\"profile\":\"umf.core-wire/1\",\"status\":\"ok\",\"wire\":\"{\\\"kind\\\":\\\"object\\\",\\\"members\\\":[{\\\"key\\\":[97],\\\"value\\\":{\\\"kind\\\":\\\"array\\\",\\\"items\\\":[{\\\"kind\\\":\\\"number\\\",\\\"bits\\\":\\\"3ff0000000000000\\\"},{\\\"kind\\\":\\\"string\\\",\\\"units\\\":[121]}]}},{\\\"key\\\":[98],\\\"value\\\":{\\\"kind\\\":\\\"boolean\\\",\\\"value\\\":true}}]}\"}"
+      },
+      "expect": {
+        "result": {
+          "pass": false,
+          "differences": [
+            {
+              "path": "/result/a/1",
+              "expected": "x",
+              "observed": "y"
+            },
+            {
+              "path": "/result/b",
+              "expected": "<absent>",
+              "observed": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "result-expected-observed-error",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "operation",
+          "id": "c",
+          "expect": {
+            "result": {
+              "a": 1
+            }
+          }
+        },
+        "observed": "{\"profile\":\"umf.core-wire/1\",\"status\":\"error\",\"code\":\"BOOM\",\"pathUnits\":[],\"messageUnits\":[120]}"
+      },
+      "expect": {
+        "result": {
+          "pass": false,
+          "differences": [
+            {
+              "path": "/result",
+              "expected": {
+                "a": 1
+              },
+              "observed": {
+                "error": "BOOM"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "codes-from-error",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "operation",
+          "id": "c",
+          "expect": {
+            "codes": [
+              "BOOM"
+            ]
+          }
+        },
+        "observed": "{\"profile\":\"umf.core-wire/1\",\"status\":\"error\",\"code\":\"BOOM\",\"pathUnits\":[],\"messageUnits\":[120]}"
+      },
+      "expect": {
+        "result": {
+          "pass": true,
+          "differences": []
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "codes-from-diagnostics",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "operation",
+          "id": "c",
+          "expect": {
+            "codes": [
+              "A",
+              "B"
+            ]
+          }
+        },
+        "observed": "{\"profile\":\"umf.core-wire/1\",\"status\":\"ok\",\"wire\":\"{\\\"kind\\\":\\\"object\\\",\\\"members\\\":[{\\\"key\\\":[100,105,97,103,110,111,115,116,105,99,115],\\\"value\\\":{\\\"kind\\\":\\\"array\\\",\\\"items\\\":[{\\\"kind\\\":\\\"object\\\",\\\"members\\\":[{\\\"key\\\":[99,111,100,101],\\\"value\\\":{\\\"kind\\\":\\\"string\\\",\\\"units\\\":[65]}}]},{\\\"kind\\\":\\\"object\\\",\\\"members\\\":[{\\\"key\\\":[99,111,100,101],\\\"value\\\":{\\\"kind\\\":\\\"string\\\",\\\"units\\\":[66]}}]}]}}]}\"}"
+      },
+      "expect": {
+        "result": {
+          "pass": true,
+          "differences": []
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "codes-none",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "operation",
+          "id": "c",
+          "expect": {
+            "codes": []
+          }
+        },
+        "observed": "{\"profile\":\"umf.core-wire/1\",\"status\":\"ok\",\"wire\":\"{\\\"kind\\\":\\\"object\\\",\\\"members\\\":[{\\\"key\\\":[100,105,97,103,110,111,115,116,105,99,115],\\\"value\\\":{\\\"kind\\\":\\\"array\\\",\\\"items\\\":[]}}]}\"}"
+      },
+      "expect": {
+        "result": {
+          "pass": true,
+          "differences": []
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "codes-differ",
+      "operation": "fixtures/compare",
+      "input": {
+        "case": {
+          "kind": "operation",
+          "id": "c",
+          "expect": {
+            "codes": [
+              "A"
+            ]
+          }
+        },
+        "observed": "{\"profile\":\"umf.core-wire/1\",\"status\":\"ok\",\"wire\":\"{\\\"kind\\\":\\\"object\\\",\\\"members\\\":[{\\\"key\\\":[100,105,97,103,110,111,115,116,105,99,115],\\\"value\\\":{\\\"kind\\\":\\\"array\\\",\\\"items\\\":[{\\\"kind\\\":\\\"object\\\",\\\"members\\\":[{\\\"key\\\":[99,111,100,101],\\\"value\\\":{\\\"kind\\\":\\\"string\\\",\\\"units\\\":[66]}}]}]}}]}\"}"
+      },
+      "expect": {
+        "result": {
+          "pass": false,
+          "differences": [
+            {
+              "path": "/codes",
+              "expected": [
+                "A"
+              ],
+              "observed": [
+                "B"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

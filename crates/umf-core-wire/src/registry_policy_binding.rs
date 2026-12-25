@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Rust-owned admission policy for the host registry's opaque callbacks.
 use umf_core::{Context, EngineError, Utf16, Value};
 
 pub const PROFILE: &str = "umf.registry-policy-wire/1";
@@ -34,8 +33,6 @@ fn request_error(message: &str) -> EngineError {
     EngineError::new("REQUEST", Utf16::default(), message)
 }
 
-/// Decide whether this registration can be admitted or replace an owned entry.
-/// Tokens are opaque stable host identities; their order is returned unchanged.
 pub fn decide(
     existing_manifest: Option<&Value>,
     new_manifest: &Value,

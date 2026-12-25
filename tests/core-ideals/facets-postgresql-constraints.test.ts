@@ -17,7 +17,6 @@ test('native supplement is pinned, fingerprinted and preserves resolved identiti
   for(const fn of row.functionLookups){expect(fn.schema).toBe('pg_catalog');expect(row.nodeTree).toContain(':funcid '+fn.oid+' ');}
  }
  expect(find('facet','unvalidated').validated).toBe(false);expect(find('facet_shadow','multi_column').columnNumbers).toEqual([1,2]);
- // Both constraints contain a name spelled char_length, but identities differ.
  const builtin=find('facet','text_bound').functionLookups[0]!,custom=find('facet_shadow','length_check').functionLookups[0]!;
  expect(builtin.name).toBe('char_length');expect(custom.name).toBe('char_length');expect(custom.oid).not.toBe(builtin.oid);expect(custom.schema).toBe('facet_shadow');
  expect(find('facet_shadow','length_check').expression).toContain('facet_shadow.char_length');

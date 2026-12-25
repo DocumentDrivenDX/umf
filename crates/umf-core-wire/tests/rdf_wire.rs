@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Exercises the RDF adapters through their production tagged-wire dispatcher.
 use serde_json::Value as Json;
 use umf_core::{Context, Utf16, Value};
 use umf_core_wire::rdf_binding::{execute_wire, PROFILE};

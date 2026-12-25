@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! G11 source admission for selected Field replacement and its reviewed dependency graph.
 use super::*;
 
 fn copy(value: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
@@ -565,12 +564,6 @@ fn policy_dependency_subject(
         ("meaningDigest", s(&digest)),
     ]))
 }
-/// Locate `needle` outside any SQL quoting: double-quoted identifiers
-/// (`quote_ident` doubles `"`) and single-quoted strings (`quote_text` escapes
-/// `\` and doubles `'`, so toggling on the opening marker is enough).
-/// Keyword text embedded inside a quoted name or string literal (a column
-/// named `owner WITH CHECK x`, or a group role like `plugin"readers`
-/// rendered as an E-string) cannot shift clause boundaries.
 pub(super) fn find_outside_quotes(haystack: &str, needle: &str, from: usize) -> Option<usize> {
     let bytes = haystack.as_bytes();
     let needle = needle.as_bytes();
@@ -816,7 +809,6 @@ fn add_dependency_field(
 fn table_for_record(_document: &Value, payload: &Value, record: &Value) -> Option<(String, Value)> {
     fields(get(payload, "tables").unwrap_or(&Value::Null))
         .iter()
-        // Relationship ends also name a Key, so compare the Record identity only.
         .find(|table| {
             get(table, "record").is_some_and(|own| {
                 get(own, "module") == get(record, "module")
@@ -1075,7 +1067,6 @@ fn dependency_refs(
 ) -> Result<Vec<FieldCoordinate>, EngineError> {
     let source_path = text(get(subject, "sourcePath").unwrap_or(&Value::Null)).unwrap_or_default();
     let doc = source_document(bundle, ctx)?;
-    // A generated domain CHECK is declared by the column that carries its Field domain.
     let declared = source_path
         .strip_suffix("/domain")
         .unwrap_or(&source_path);
@@ -1565,8 +1556,6 @@ fn normalize_selected_refs(value: &mut Value, module: &str, selected: &[String])
         _ => {}
     }
 }
-/// An insert or upsert that never named a removed Field may start binding an
-/// added Field to a parameter declared for that same Field.
 fn drop_added_bindings(
     previous: &Value,
     next: &mut Value,
@@ -1619,9 +1608,6 @@ fn drop_added_bindings(
     }
     Ok(())
 }
-/// Admit source edits only when the exact G11 discovery graph binds them to
-/// reviewed markers; retained source structure is compared after projecting
-/// selected Field identities and explicitly selected native dependencies.
 pub(super) fn validate_mapping_replacement(
     previous: &Value,
     next: &Value,
@@ -1809,9 +1795,6 @@ pub(super) fn validate_mapping_replacement(
             ));
         }
     }
-    // G11 reviews the complete 0.3 discovery graph. Base discovery omits
-    // added constraints and source-bound operations, so using it here would
-    // leave legitimate selected dependencies in the source certificate.
     let base = discover_verified(previous, next, true, ctx)?;
     let added_constraints = discovery::discover_added_constraints(previous, next, ctx)?;
     let mut candidates = interleave_g03_added_constraints(
@@ -1853,8 +1836,6 @@ pub(super) fn validate_mapping_replacement(
         if !markers.iter().any(|marker| get(marker, "id") == Some(&id)) {
             continue;
         }
-        // Generated domain checks have no source member of their own: the selected
-        // column carrying them is already projected out.
         let authored = |key: &str| {
             text(get(candidate, key).unwrap_or(&Value::Null))
                 .filter(|path| !path.ends_with("/domain"))
@@ -1951,7 +1932,6 @@ pub(super) fn validate_mapping_replacement(
             }
         }
     }
-    // Candidate pointers index the authored documents, so project Fields afterwards.
     strip_selected(
         &mut old_normal,
         &module_id,

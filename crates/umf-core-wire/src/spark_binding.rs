@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed tagged-wire operations for the Spark schema source profile.
 use umf_core::{
     spark_schema::{self, SparkSchemaResources},
     Context, EngineError, Utf16, Value,

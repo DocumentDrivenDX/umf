@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Literal-only Python access target. This module has no host I/O and emits
-//! imports from the reviewed runtime allow-list only.
 
 use crate::value::string_member;
 use umf_core::{Context, EngineError, Utf16, Value};
@@ -57,8 +55,6 @@ fn py(v: &Value, ctx: &mut Context<'_>) -> Result<String, EngineError> {
     crate::generation::python::value_literal(v, ctx)
 }
 fn compact_json(v: &Value, ctx: &mut Context<'_>) -> Result<String, EngineError> {
-    // The compact serializer meters strings and collection loops, preserving
-    // insertion order and exact UTF-16 units before conversion to escaped text.
     let encoded = umf_core::serialization::stringify_compact_metered(v, ctx)?;
     encoded.to_utf8().map_err(|_| {
         EngineError::new(
@@ -410,9 +406,6 @@ fn symbol_cmp(
         .then_with(|| a_symbol.cmp(b_symbol)))
 }
 fn sort_symbols(symbols: &mut [Value], ctx: &mut Context<'_>) -> Result<(), EngineError> {
-    // Stable bottom-up mergesort over indices keeps comparison fallible and
-    // avoids allocating String sort keys. The allocation bound is charged
-    // before either index buffer is grown.
     let len = symbols.len();
     ctx.charge_work(len.saturating_mul(3), Utf16::default())?;
     let mut order = (0..len).collect::<Vec<_>>();
@@ -457,7 +450,6 @@ fn sort_symbols(symbols: &mut [Value], ctx: &mut Context<'_>) -> Result<(), Engi
             break;
         }
     }
-    // Apply the sorted permutation in-place without cloning the Values.
     let mut destination = vec![0usize; len];
     for (target, source) in order.into_iter().enumerate() {
         ctx.charge_work(1, Utf16::default())?;
@@ -725,7 +717,6 @@ pub(crate) struct Emitted {
     pub symbols: Vec<Value>,
 }
 
-/// Render the admitted private IR into the literal-only Python target.
 pub(crate) fn emit(
     ir: &Value,
     request: &Value,
@@ -734,8 +725,6 @@ pub(crate) fn emit(
     runtime: &str,
     ctx: &mut Context<'_>,
 ) -> Result<Emitted, EngineError> {
-    // Quote/metadata construction below is proportional to the admitted IR.
-    // Charge the whole traversal before allocating emitter vectors or strings.
     precharge_tree(ir, ctx)?;
     precharge_tree(request, ctx)?;
     let package = get_metered(request, "package", ctx)?.unwrap_or_default();

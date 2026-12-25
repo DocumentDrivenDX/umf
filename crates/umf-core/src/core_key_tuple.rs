@@ -141,9 +141,6 @@ fn identity_valid(v: &Value) -> bool {
             .all(|k| matches!(get(v,k),Some(Value::String(s)) if !s.is_empty()))
 }
 
-/// Preserve the predecessor's copy/identity/current-version/options order.
-/// Bindings call this after independently admitting source, identity, and
-/// values, but before observing or encoding options.
 pub fn validate_core_key_tuple_encode_prefix(
     source: &Value,
     identity: &Value,
@@ -202,8 +199,6 @@ fn schema_valid(v: &Value, e: &Engine, x: &mut Context<'_>) -> Result<bool, Engi
     let resources = e.schema_resources_with_context(x)?;
     crate::schema::CompiledSchema::compile(&schema, &resources, x)
     };
-    // The binding's existing aggregate receipt profile has its own cache;
-    // ordinary or caller-customized profiles still compile under their exact limits.
     let receipt_limits = crate::context::Limits { max_text_units: 32 * 1024 * 1024, ..crate::context::Limits::ordinary() };
     let compiled = crate::resource_cache::prepare_profile(&e.key_tuple_schema, x, receipt_limits, build)?;
     Ok(compiled.validate(v, x)?.is_empty())
@@ -487,9 +482,6 @@ fn payload(
             };
             let precision = get(facets.unwrap_or(&Value::Null), "precision").and_then(|v| {
                 if let Value::Number(n) = v {
-                    // Facet values are validated as nonnegative safe integers before reaching
-                    // tuple encoding. Saturation preserves the native-width comparison on
-                    // wasm32: reachable coefficients are bounded by Context far below usize::MAX.
                     Some(nonnegative_usize(*n))
                 } else {
                     None
@@ -544,9 +536,6 @@ fn payload(
                     let bits = get(width, "bits")
                         .and_then(|v| {
                             if let Value::Number(n) = v {
-                                // Larger declared widths cannot be reached by any coefficient
-                                // admitted under Context's bounded digit limit. Preserve their
-                                // native behavior on wasm32 instead of wrapping the width.
                                 Some(nonnegative_usize(*n))
                             } else {
                                 None
@@ -741,16 +730,11 @@ fn payload(
     }
 }
 
-// The TypeScript tuple encoder strips leading zeroes from the exponent before
-// passing the token into literal validation. Keep that tuple-specific order
-// here instead of changing the shared literal parser contract.
 fn normalize_tuple_exponent(
     token: &Utf16,
     ctx: &mut Context<'_>,
     path: &str,
 ) -> Result<Utf16, EngineError> {
-    // Admit the complete scan and possible copy before converting or building
-    // a normalized token. This remains cooperative for long untrusted input.
     charge(ctx, token.units().len(), path)?;
     let Ok(raw) = token.to_utf8() else {
         return Ok(token.clone());
@@ -771,17 +755,12 @@ fn normalize_tuple_exponent(
         && exact_json_number(&raw)
         && mantissa.bytes().any(|b| b.is_ascii_digit() && b != b'0')
     {
-        // The TypeScript tuple coefficient admits 32 significant exponent
-        // digits (the sign is excluded), then resolves this nonzero value as
-        // inexact at the declared scale before literal validation.
         return Err(err(
             "KEY_TUPLE_ROUNDING",
             "Value is not exactly representable at declared scale",
             path,
         ));
     }
-    // The shared literal parser intentionally counts a sign in its 32-byte
-    // bound. Strip '+' here only when the tuple's sign-exempt bound needs it.
     let sign = if sign == "+" { "" } else { sign };
     Ok(Utf16::from(format!("{mantissa}{sign}{normalized}")))
 }
@@ -990,8 +969,6 @@ fn encode_bytes(
     Ok((keypath, profile.to_owned(), bytes))
 }
 
-/// Compact dataset evaluator body. The source and its document validation are
-/// invocation-owned; return only the Key receipt body with a shared source ref.
 pub(crate) fn encode_core_key_tuple_compact_body(
     source: &Value,
     identity: &Value,
@@ -1058,9 +1035,6 @@ pub fn encode_core_key_tuple(
     }
     Ok(receipt)
 }
-/// Source-level key-tuple custody diagnostics computed once for a shared
-/// source document, so repeated encodings over the same document do not
-/// re-validate identical bytes per encoding.
 pub fn core_key_tuple_source_diagnostics(
     source: &Value,
     e: &Engine,
@@ -1071,12 +1045,6 @@ pub fn core_key_tuple_source_diagnostics(
     source_validate(source, e, r, c, x)
 }
 
-/// Byte-level key-tuple encoding without retaining the full receipt value.
-/// Callers that only need canonical custody bytes (uniqueness, selection
-/// keys) share one validated source across many encodings. Standalone
-/// encodings pass the same schema gate as the public receipt operation; a
-/// tuple whose receipt could not be admitted never reaches caller custody
-/// sets.
 pub fn core_key_tuple_hex(
     source: &Value,
     identity: &Value,
@@ -1091,14 +1059,6 @@ pub fn core_key_tuple_hex(
     let profile = profile.unwrap_or(V1);
     let (keypath, profile, bytes) =
         encode_bytes(source, identity, values, profile, e, r, c, x, prevalidated)?;
-    // Standalone encodings keep the public receipt operation's complete
-    // schema gate. Shared-source custody loops supply the caller's
-    // already-computed source validation, which is a full document
-    // validation and strictly stronger than the receipt's source conformance,
-    // so replaying the receipt walk per tuple would duplicate established
-    // custody at contract-mandated 10,000-item scale; the encoding mechanics
-    // above still enforce identity, profile, selection, arity and byte bounds
-    // for every tuple.
     if prevalidated.is_none() {
         let receipt = obj(vec![
             ("operation", s("encode-core-key-tuple")),
@@ -1130,7 +1090,6 @@ pub fn verify_core_key_tuple(
     Ok(verified.into_value())
 }
 
-/// Receipt that passed schema validation and exact recomputation.
 #[derive(Debug)]
 pub struct VerifiedCoreKeyTupleReceipt {
     receipt: Value,
@@ -1141,7 +1100,6 @@ impl VerifiedCoreKeyTupleReceipt {
     pub fn into_value(self) -> Value { self.receipt }
 }
 
-/// Validate shape and exact recomputation without observing the current document.
 pub fn validate_core_key_tuple_receipt(
     receipt: &Value,
     e: &Engine,
@@ -1168,8 +1126,6 @@ pub fn validate_core_key_tuple_receipt(
     Ok(VerifiedCoreKeyTupleReceipt { receipt })
 }
 
-/// Compare a previously checked receipt's source to current, preserving the
-/// receipt-before-current admission order at host boundaries.
 pub fn validate_verified_core_key_tuple_current(
     verified: &VerifiedCoreKeyTupleReceipt,
     current: &Value,
@@ -1198,8 +1154,6 @@ pub fn read_core_key_tuple_bytes(
     read_verified_core_key_tuple_bytes(&verified, x)
 }
 
-/// Return bytes from an opaque receipt already admitted by Rust, after checking
-/// current against that receipt's retained source.
 pub fn read_verified_core_key_tuple_bytes(
     verified: &VerifiedCoreKeyTupleReceipt,
     x: &mut Context<'_>,
@@ -1229,7 +1183,6 @@ impl PreparedCoreKeyTuples {
     pub fn source(&self) -> &Value {
         &self.source
     }
-    /// Move the admitted source snapshot into a result without an unmetered clone.
     pub fn into_source(self) -> Value {
         self.source
     }
@@ -1271,14 +1224,6 @@ impl PreparedCoreKeyTuples {
         }
         Ok(receipt)
     }
-    /// Encode the same v1 tuple as `encode`, without constructing or
-    /// re-validating a receipt. The retained whole-document source admission,
-    /// computed once when the scope was prepared, and all identity/value/byte
-    /// bounds apply. Shared-source custody loops skip the public receipt
-    /// operation's per-tuple schema gate because the caller's already-computed
-    /// document validation is strictly stronger; replaying the receipt walk per
-    /// tuple would duplicate established custody at contract-mandated scale.
-    /// The returned hex is a local identity, never a current-store assertion.
     pub fn encode_hex(
         &self, identity: &Value, values: &Value, e: &Engine, r: &Registry,
         c: &mut dyn Capabilities, x: &mut Context<'_>,

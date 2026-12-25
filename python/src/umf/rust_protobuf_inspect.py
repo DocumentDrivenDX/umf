@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust binding for the bounded Protobuf descriptor inspector."""
 
 from __future__ import annotations
 
@@ -13,13 +12,11 @@ _PROFILE = "umf-r5-protobuf-inspect/0.1.0"
 
 
 def profile_version() -> str:
-    """Return the exact opt-in inspector capability identifier."""
     return _rust._rust_core.protobuf_inspect_profile_version()
 
 
 def inspect(document: Any, *, max_work=None, meter=None, is_cancelled=None,
             now=None, deadline_ms=None) -> Any:
-    """Inspect a UMF document while retaining UTF-16 through core-wire/1."""
     if profile_version() != _PROFILE:
         raise RuntimeError("umf-core Protobuf inspector capability profile mismatch")
     charge, host_work = _controls(max_work, meter, is_cancelled, now, deadline_ms)

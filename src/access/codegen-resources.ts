@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Trusted source-pinned resources used only to initialize the Rust codegen engine.
 import coreSchema from '../../spec/core/schema.json';
 import referenceSchema from '../../spec/core/semantic-type-reference.schema.json';
 import packageSchema from '../../spec/core/extension-package.schema.json';
@@ -18,7 +17,6 @@ function freezeTree<T>(value:T):T {
  return value;
 }
 
-/** The nine immutable, repository-owned compiler inputs; caller data never supplies these. */
 export const CODEGEN_RESOURCES=freezeTree({
  coreSchema,referenceSchema,packageSchema,constraints,domainPolicy,
  tablesPackage,actionsPackage,bindingPackage,stableBindingPackage,

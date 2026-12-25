@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Verify generated UPDATE-column grants against a PostgreSQL 18 server.
-
-Use installed UMF core/codegen packages and an explicitly supplied disposable
-server. The test checks emitted SQL, effective ACLs and observed revocation drift.
-"""
 from __future__ import annotations
 
 import argparse
@@ -78,7 +73,6 @@ def column_privileges(connection: psycopg.Connection, role: str, relation: str) 
 
 
 def expected_versions_from_cohort_report(path: Path, expected_sha256: str) -> tuple[dict[str, str], dict]:
-    """Bind version drift checks to a real, separately admitted normal-resolver report."""
     raw = path.read_bytes()
     if (len(expected_sha256) != 64
             or any(char not in "0123456789abcdef" for char in expected_sha256)
@@ -115,8 +109,6 @@ def expected_versions_from_cohort_report(path: Path, expected_sha256: str) -> tu
     if (versions["umf-core"] != "0.10.8" or versions["umf-codegen"] != "0.10.8"
             or versions["psycopg"] != "3.3.6" or versions["psycopg-binary"] != "3.3.6"):
         raise ValueError("cohort report differs from the selected successor tuple")
-    # Pydantic's EXACT version comes from the genuine resolver report; its declared
-    # Access constraints and full installed closure must separately pass pip check.
     return {name: versions[name] for name in required}, {"sha256": expected_sha256, "versions": versions, "wheelSha256": wheels}
 
 

@@ -20,8 +20,7 @@ pub fn from_python(
     from_python_consumer(py, value, ctx, depth, count, false, &mut std::collections::HashSet::new())
 }
 
-/// CONTRACT-001 validateDocument admission parity: ancestor cycles refuse with
-/// the coded `CYCLE` error before the nesting-depth budget.
+/// CONTRACT-001
 pub fn from_python_detecting_cycles(
     py: Python<'_>,
     value: &Bound<'_, PyAny>,
@@ -44,8 +43,6 @@ fn from_python_consumer(
     from_python_policy(py, value, ctx, depth, count, false, &Utf16::default(), detect_cycles, active)
 }
 
-/// Retained codegen admission uses the strict existing facade numeric/text
-/// profile, not the broader Python Schema consumer profile. No Python snapshot.
 pub fn from_codegen_resource(
     py: Python<'_>, value: &Bound<'_, PyAny>, ctx: &mut Context<'_>,
     count: &mut usize,
@@ -54,8 +51,6 @@ pub fn from_codegen_resource(
 }
 
 
-/// Strict retained-facade admission directly into its final owned core tree.
-/// Generic Python Schema consumers keep their separate source-origin profile.
 pub fn from_codegen_resource_owned(
     py: Python<'_>,value:&Bound<'_,PyAny>,ctx:&mut Context<'_>,count:&mut usize,
 )->Result<umf_core::Value,EngineError>{
@@ -93,8 +88,6 @@ fn from_codegen_resource_owned_with<T>(
                 if depth == 0 {
                     *count = count.saturating_add(1);
                 }
-                // The count guard performs no callbacks. Borrow-free success avoids
-                // owning a diagnostic path; failure takes the already admitted buffer.
                 ctx.check_tree_value_count(*count, Utf16::default())
                     .map_err(|mut error| {
                         error.path = std::mem::take(path);
@@ -128,7 +121,6 @@ fn from_codegen_resource_owned_with<T>(
                     let number = value
                         .extract::<f64>()
                         .map_err(|_| invalid("Could not read Python float bits"))?;
-                    // Retained codegen has its own bounded resource-number profile.
                     if !number.is_finite()
                         || number.to_bits() == (-0.0_f64).to_bits()
                         || (number.fract() == 0.0 && number.abs() > 9_007_199_254_740_991.0)
@@ -152,8 +144,6 @@ fn from_codegen_resource_owned_with<T>(
                         .map_err(|_| invalid("Could not access Python list"))?;
                     let length = list.len();
                     *count = count.saturating_add(length);
-                    // The count guard performs no callbacks. Borrow-free success avoids
-                    // owning a diagnostic path; failure takes the already admitted buffer.
                     ctx.check_tree_value_count(*count, Utf16::default())
                         .map_err(|mut error| {
                             error.path = std::mem::take(path);
@@ -175,7 +165,6 @@ fn from_codegen_resource_owned_with<T>(
                         ctx.with_constructor_site("ctor.array-index", |ctx| {
                             ctx.charge_work_with_path(20, path)
                         })?;
-                        // Preserve index-format admission before making the temporary key.
                         let key = PyText::from_utf8(&index.to_string()).to_utf16(ctx)?;
                         let parent_len = resource_path_push(path, &key, ctx)?;
                         let child = visit(py, &item, ctx, depth + 1, count, path)?;
@@ -190,8 +179,6 @@ fn from_codegen_resource_owned_with<T>(
                         .map_err(|_| invalid("Could not access Python dict"))?;
                     let length = dict.len();
                     *count = count.saturating_add(length);
-                    // The count guard performs no callbacks. Borrow-free success avoids
-                    // owning a diagnostic path; failure takes the already admitted buffer.
                     ctx.check_tree_value_count(*count, Utf16::default())
                         .map_err(|mut error| {
                             error.path = std::mem::take(path);
@@ -222,9 +209,6 @@ fn from_codegen_resource_owned_with<T>(
                         ctx.with_constructor_site("ctor.key-collision", |ctx| {
                             ctx.charge_work(text.len().saturating_add(1), Utf16::default())
                         })?;
-                        // The entry owns the normalized Python spelling: no codepoint
-                        // vector clone for collision custody. Occupied still refuses
-                        // BEFORE projecting/admitting the child path or child value.
                         let entry = match seen.entry(text) {
                             std::collections::btree_map::Entry::Occupied(_) => {
                                 return Err(EngineError::new(
@@ -263,9 +247,6 @@ fn from_python_policy(
     depth: usize, count: &mut usize, codegen: bool, path: &Utf16,
     detect_cycles: bool, active: &mut std::collections::HashSet<usize>,
 ) -> Result<PythonConsumerValue, EngineError> {
-    // CONTRACT-001 classifies an ancestor cycle with code `CYCLE`, checked
-    // before the nesting-depth budget. Only exact containers can recurse, so
-    // only their identities enter the ancestor set; scalars never do.
     let mut tracked_identity = None;
     if detect_cycles && !codegen
         && (value.is_exact_instance_of::<PyList>() || value.is_exact_instance_of::<PyDict>())
@@ -283,9 +264,6 @@ fn from_python_policy(
             "Python consumer value nesting exceeds the admission limit",
         ));
     }
-    // Retained traversal reserves immediate child occurrences before owning
-    // their references. This bounds pending frontiers as well as visited nodes.
-    // Consumer mode retains its existing nodewise admission unchanged.
     if !codegen || depth == 0 { *count = count.saturating_add(1); }
     ctx.check_tree_value_count(*count, if codegen { path.clone() } else { Utf16::default() })?;
     ctx.charge_work(1, Utf16::default())?;
@@ -301,8 +279,6 @@ fn from_python_policy(
     }
     if value.is_exact_instance_of::<PyInt>() {
         if codegen {
-            // _wire admits only +/- (2^53 - 1), even for float-exact larger ints.
-            // Exact PyInt extraction never dispatches caller conversion hooks.
             let integer = value.extract::<i64>().ok().filter(|n| n.unsigned_abs() <= 9_007_199_254_740_991)
                 .ok_or_else(|| EngineError::new("NUMBER", path.clone(), "Integer is outside the safe binary64 envelope"))?;
             return Ok(PythonConsumerValue::Float((integer as f64).to_bits()));
@@ -345,8 +321,6 @@ fn from_python_policy(
             .map_err(|_| invalid("Could not access Python list"))?;
         let mut items = Vec::new();
         if codegen {
-            // Own exact-container element references before callbacks may reenter
-            // and mutate that container. No Python container snapshot is built.
             let length = list.len();
             *count = count.saturating_add(length);
             ctx.check_tree_value_count(*count, path.clone())?;
@@ -424,10 +398,6 @@ fn from_python_policy(
     ))
 }
 
-/// Append to one conversion-owned escaped path. Existing capacity is reused;
-/// growing capacity must also admit allocation and prefix relocation BEFORE
-/// reserve. Callback failures take/preserve their own already-owned path through
-/// Context's frozen borrowed-path control API; this function does not rebuild it.
 fn resource_path_push(
     path: &mut Utf16,
     key: &Utf16,
@@ -435,24 +405,18 @@ fn resource_path_push(
 ) -> Result<usize, EngineError> {
     ctx.with_constructor_site("ctor.path", |ctx| {
         let parent_len = path.len();
-        // Admit the escape-count scan before performing it.
         ctx.charge_work_with_path(key.len(), path)?;
         let escaped = key.units().iter().fold(1usize, |size, unit| {
             size.saturating_add(if matches!(*unit, 47 | 126) { 2 } else { 1 })
         });
         let needed = parent_len.saturating_add(escaped);
-        // Inspect capacity without cloning and WITHOUT invoking any callback
-        // while ownership is temporarily outside the scratch path.
         let units = std::mem::take(path).into_units();
         let grows = units.capacity() < needed;
         *path = Utf16::new(units);
         if grows {
-            // Capacity allocation and possible prefix relocation are distinct
-            // from the escaped suffix copy below. No hidden free prefix copy.
             ctx.charge_work_with_path(needed.saturating_add(parent_len), path)?;
         }
         ctx.charge_work_with_path(escaped, path)?;
-        // All admissions completed. No callback between take and restoration.
         let mut units = std::mem::take(path).into_units();
         if grows {
             units.reserve_exact(escaped);
@@ -470,7 +434,6 @@ fn resource_path_push(
     })
 }
 
-/// Successful unwind only; error propagation must not rebuild a consumed path.
 fn resource_path_truncate(path: &mut Utf16, parent_len: usize) {
     let mut units = std::mem::take(path).into_units();
     units.truncate(parent_len);
@@ -495,10 +458,6 @@ fn resource_text(value: &Bound<'_, PyAny>, ctx: &mut Context<'_>, normalize: boo
         ctx.with_constructor_site("ctor.text-normalize", |ctx| {
     let text = pytext_from_python(value, ctx)?;
     if !normalize { return Ok(text); }
-    // Match the old UTF-16 wire -> Python snapshot: paired surrogates become
-    // one scalar, lone surrogates stay exact. This also preserves required-array
-    // behavior of the existing schema projection, without its origin collision
-    // spelling being triggered by two spellings of the same facade string.
     ctx.charge_work(text.len(), Utf16::default())?;
     let points = text.codepoints();
     let paired = points.windows(2).any(|p| (0xd800..=0xdbff).contains(&p[0]) && (0xdc00..=0xdfff).contains(&p[1]));
@@ -549,9 +508,6 @@ pub fn pytext_from_python(
         .chunks_exact(4)
         .map(|unit| u32::from_le_bytes([unit[0], unit[1], unit[2], unit[3]]))
         .collect::<Vec<_>>();
-    // This is a copy of an already-admitted host value, not source/output
-    // text. Meter the allocation work without imposing the source profile's
-    // 4M UTF-16 source/output ceiling on copied values.
     ctx.charge_work(codepoints.len(), Utf16::default())?;
     PyText::from_codepoints(codepoints)
 
@@ -608,7 +564,6 @@ pub fn to_python(
 }
 
 fn text_to_python(py: Python<'_>, text: &PyText, ctx: &mut Context<'_>) -> PyResult<PyObject> {
-    // Charge before allocating the per-codepoint list and joined output.
     let cost = text.codepoints().len().checked_mul(2).ok_or_else(|| {
         py_error(EngineError::new(
             "LIMIT",

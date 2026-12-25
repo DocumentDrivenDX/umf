@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Apply independently approved PostgreSQL migration artifacts without a compiler."""
-
 from __future__ import annotations
 
 import hashlib
@@ -47,7 +45,6 @@ def _finite_float(value: str) -> float:
 
 
 def _content_digest(value: object) -> str:
-    """SHA-256 of the RFC8785 body. Matches the compiler for admitted JSON."""
     try:
         raw = _json_bytes(value)
     except CatalogError:
@@ -56,10 +53,6 @@ def _content_digest(value: object) -> str:
 
 
 def _changes_only_tolerated_lists(plan: dict[str, Any]) -> bool:
-    """The compiler's rule for a 0.8 plan: one source, no effects, and the exact names added and removed per changed list.
-
-    Every list must be valid, so they are ascending and so are the names added and removed.
-    """
     if plan["previous"] is None or any(
             key in bundle["configuration"] and not valid(bundle["configuration"][key])
             for bundle in (plan["previous"], plan["next"]) for key, valid in _TOLERATED_LISTS.items()):
@@ -167,7 +160,6 @@ def _load(payload: bytes, trusted_artifact_digest: str) -> tuple[dict[str, Any],
 def describe_prepared_table_migration(
     payload: bytes, *, trusted_artifact_digest: str, approved_digest: str,
 ) -> dict[str, object]:
-    """Return the approved target and predecessor without opening a database."""
     selected = _load(payload, trusted_artifact_digest)[-1]
     _require_prepared_effects(selected)
     if not _digest(approved_digest) or selected["digest"] != approved_digest:
@@ -186,7 +178,6 @@ def apply_prepared_table_migration(
     file_digest: str | None = None, expected_replay_head: str | None = None,
     statement_timeout_ms: int = 30_000, lock_timeout_ms: int = 5_000,
 ) -> dict[str, object]:
-    """Apply the last plan in the approved chain inside the caller's transaction."""
     plans = _load(payload, trusted_artifact_digest)
     _require_prepared_effects(plans[-1])
     if expected_replay_head is not None and not _digest(expected_replay_head):
@@ -204,7 +195,6 @@ def inspect_prepared_table_history(
     expected_head: str, person_roles: tuple[str, ...],
     statement_timeout_ms: int = 30_000, lock_timeout_ms: int = 5_000,
 ) -> dict[str, object]:
-    """Verify an independently retained committed head on a fresh transaction."""
     if not _digest(expected_head):
         raise CatalogError("ledger-head-required")
     plans = _load(payload, trusted_artifact_digest)

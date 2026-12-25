@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Source controls for original primary owner-bootstrap context0.3 setup."""
 from __future__ import annotations
 
 import base64
@@ -204,7 +203,6 @@ with patch.object(native, '_DarwinProcessObserver', return_value=object()):
             self.assertEqual(result.returncode, 0, result.stderr)
             for old in ('owner-approval-ledger-birth.json', 'owner-approval-ledger-anchor.json'):
                 self.assertFalse((control / old).exists())
-            # Caller-selected alternate paths cannot replace the original primary binding.
             alternate = control / 'alternate.jsonl'
             with (patch.object(native, '_DarwinProcessObserver', return_value=object()),
                   self.assertRaisesRegex(bootstrap.LocalPostgresError,

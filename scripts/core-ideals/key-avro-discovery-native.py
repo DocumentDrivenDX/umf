@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Independent pinned codec checks: accepted records do not establish uniqueness."""
 import io, json, hashlib
 from pathlib import Path
 import avro, avro.io, avro.schema, avro.datafile, fastavro
@@ -32,7 +31,6 @@ for case in cases:
                 assert source.tell()==len(bytes.fromhex(row['write']['hex']))
                 row['reads'][reader]={'values':values,'bytesConsumed':source.tell(),'count':len(values)}
         rows.append(row)
-# Object containers are collections too. Neither writer rejects duplicate records.
 containers=[]
 for writer in ['apache','fastavro']:
     case=cases[0];stream=io.BytesIO();schema=parse(writer,case['schemaText'])
@@ -48,7 +46,6 @@ for writer in ['apache','fastavro']:
         values=list(avro.datafile.DataFileReader(source,avro.io.DatumReader())) if reader=='apache' else list(fastavro.reader(source))
         assert values==case['values'];decoded[reader]=values
     containers.append({'writer':writer,'count':2,'bytes':len(raw),'reads':decoded})
-# Reader defaults synthesize equal fields during schema resolution, not identity.
 ws={'type':'record','name':'Resolved','fields':[{'name':'id','type':'long'}]}
 rs={**ws,'fields':ws['fields']+[{'name':'code','type':'string','default':'same'}]}
 resolution=[]

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {assertJsonDataEqual} from './json-data-assert';
-/** Independent native execution of authored facet projection output. */
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {importSqlServerCatalog, exportSqlServerCatalog, getSqlServerColumnMetadata, readDocument, writeDocument} from '../../src/index-node-v4';
@@ -23,7 +22,6 @@ try{
  const cases=facetsSqlServerProjectionCases().map(c=>({...c,result:projectFacetsToSqlServer(c.author,c.request)})),emitted=cases.filter(c=>c.result.status==='projected');
  const query=await Bun.file('native/sqlserver/catalog-v3.sql').text();
  await sql('umf_facets','CREATE SCHEMA facet_projection;');
- // Each DDL is executed by SQL Server, not parsed by the implementation under test.
  for(const [index,c] of emitted.entries()){
   if(index%40===0)console.log(JSON.stringify({ddl:index,total:emitted.length}));
   await sql('umf_facets',c.result.nativeSql!);

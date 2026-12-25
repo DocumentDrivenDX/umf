@@ -1,4 +1,3 @@
-// Actual opt-in Node/Bun addon and WASM module replay against frozen TS bytes/refusals.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';

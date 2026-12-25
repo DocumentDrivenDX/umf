@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fixed G03 campaign serial fence, separated for source-level behavioral controls."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
@@ -34,7 +33,6 @@ def dispatch_campaign_scenario(
     direct: Callable[[], dict[str, Any]],
     scenario_executor: Callable[[str, str, str], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Use an optional test-harness child executor at the native scenario boundary."""
     if scenario_executor is None:
         return direct()
     return scenario_executor(case_id, scenario, campaign_id)
@@ -48,7 +46,6 @@ def run_g03_fixed_roster(
     expected_case_bindings: Mapping[str, object],
     binding: dict[str, object],
 ) -> tuple[list[dict[str, Any]], dict[str, object]]:
-    """Run the fixed G03 dispatch order; injected callbacks only cross native boundaries."""
     results: list[dict[str, Any]] = []
     all_cleanups_ok = True
     all_required_cases_pass = True

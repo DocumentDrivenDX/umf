@@ -18,7 +18,6 @@ function fromHex(value) {
   return bytes;
 }
 
-/** Build the public, copy-safe projection over the tagged-wire dispatcher. */
 export function createArrowIpcOperations(call) {
   return Object.freeze({
     profile: ARROW_IPC_PROFILE,

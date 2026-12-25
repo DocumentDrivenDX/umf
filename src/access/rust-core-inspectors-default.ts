@@ -5,7 +5,6 @@ import type {CoreReferenceLinksInspection,CoreReferenceLinkIdentity} from '../mo
 import type {Document} from '../model/types';
 import {UmfError} from '../model/errors';
 
-/** The shared Node/WASM Rust core-model inspection surface. */
 export interface CoreInspectorsRustEngine {
  inspectCoreScalarType(source:unknown,identity:unknown):unknown;
  inspectCoreRecordMembers(source:unknown,identity:unknown):unknown;
@@ -25,9 +24,6 @@ function invoke<T>(operation:()=>T,isWireAdmissionError:WireAdmissionErrorGuard,
   const code=typeof candidate.code==='string'?candidate.code:'';
   if(native&&candidate?.name==='UmfCoreError'&&typeof candidate.code==='string'&&candidate.code.startsWith('CORE_'))
    throw new UmfError(candidate.code,String(candidate.message??''),typeof candidate.path==='string'?candidate.path:'');
-  // The reference inspectors admit source and identity as JSON values before
-  // interpreting them. Rust wire admission reports operation-envelope paths;
-  // restore the reference NON_JSON envelope without touching the host input.
   if(wire&&candidate?.name==='AdmissionError'&&['ACCESSOR_PROPERTY','NON_ENUMERABLE_PROPERTY','UNSUPPORTED_KEY'].includes(code)){
    const path=typeof candidate.path==='string'?candidate.path:'';
    const prefix=path==='/source'||path.startsWith('/source/')?'/source':
@@ -42,7 +38,6 @@ function invoke<T>(operation:()=>T,isWireAdmissionError:WireAdmissionErrorGuard,
  }
 }
 
-/** Bind the three frozen Rust inspectors while preserving public copy and error behavior. */
 export function bindCoreInspectorsRust(engine:CoreInspectorsRustEngine,isWireAdmissionError:WireAdmissionErrorGuard=()=>false,isNativeUmfCoreError:NativeCoreErrorGuard=()=>false){
  return Object.freeze({
   inspectCoreScalarType(source:Document,identity:CoreScalarTypeIdentity):CoreScalarTypeInspection {

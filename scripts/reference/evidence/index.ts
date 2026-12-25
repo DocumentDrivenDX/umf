@@ -17,7 +17,6 @@ export function correspondence(required:string[],hashes:{path:string;sha256:stri
  return required.length&&hashes.every(h=>actual[h.path]===h.sha256)&&required.every(p=>hashes.some(h=>h.path===p)&&actual[p])?'matching':'unknown';
 }
 const recordedArtifact=(path:string)=>posix.normalize(path).startsWith('dist/');
-/** Observe source inputs only; ambient distribution bytes are not qualification. */
 export async function observeRecordedHashes(hashes:{path:string;sha256:string}[]):Promise<Record<string,string>>{
  const actual:Record<string,string>={};
  for(const h of hashes){

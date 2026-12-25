@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Pure target-custody journal encoding and validation primitives."""
 from __future__ import annotations
 
 import hashlib
@@ -28,8 +27,6 @@ _KINDS_02 = _KINDS | frozenset({
 
 
 class CustodyJournalError(RuntimeError):
-    """Fixed journal failure without leaking private payloads or paths."""
-
     def __init__(self, code: str):
         super().__init__(code)
         self.code = code
@@ -50,7 +47,6 @@ def _validate_observation(observation: dict[str, Any], payload: dict[str, Any]) 
             or observation['endpointGateReceiptDigest'] != payload['endpointControl']['authorityReceiptDigest']):
         raise CustodyJournalError('owner-observation-mismatch')
 def _canonical(value: Any) -> bytes:
-    """Encode a bounded JSON value, rejecting Python-only and unsafe values."""
     pending = [(value, 0)]
     nodes = 0
     while pending:
@@ -227,7 +223,6 @@ def _canonical_path(value: Any) -> str:
 
 
 def _validate_event_payload(kind: str, payload: Any, *, profile: str = JOURNAL_PROFILE) -> dict[str, Any]:
-    """Validate the fixed journal event envelopes and their exact references."""
     if kind == 'registration-intent':
         _closed(payload, {'registrationId', 'registrationDigest', 'ownerPayload', 'ownerApproval'})
         _uuid(payload['registrationId']); _hex(payload['registrationDigest'])
@@ -563,7 +558,6 @@ def _validate_event_payload(kind: str, payload: Any, *, profile: str = JOURNAL_P
 
 
 def _replay(events: list[dict[str, Any]], *, profile: str = JOURNAL_PROFILE) -> dict[str, Any]:
-    """Validate append ordering and return state; pending intents are retained."""
     state: dict[str, Any] = {'registration': None, 'provision': None, 'transition': None}
     if profile == JOURNAL_PROFILE_02:
         state['stores'] = {}
@@ -753,7 +747,6 @@ def _replay(events: list[dict[str, Any]], *, profile: str = JOURNAL_PROFILE) -> 
 
 def validate_original_target_custody_record(raw: bytes,
                                            birth: dict[str, Any]) -> dict[str, Any]:
-    """Validate a 0.2 chain against an already resolved original birth."""
     if type(raw) is not bytes or not 1 <= len(raw) <= _MAX_BYTES:
         raise CustodyJournalError('journal-corrupt')
     doc = _read_json(raw)

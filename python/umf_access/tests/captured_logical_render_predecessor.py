@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Explicit logical identities for the positive pre-Weft renderer cohort."""
-
 from umf_access import Column, FieldRef, Param, Query, RecordRef, if_present, query
 from umf_access.types import MISSING
 

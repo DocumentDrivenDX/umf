@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Opt-in Rust-backed core relationship operations over the shared request route. */
 export function createCoreRelationshipOperations(invoke) {
   const call = (operation, fields, registry) => invoke(`model/${operation}`, fields, registry);
   const preparedReceipts = new WeakMap();

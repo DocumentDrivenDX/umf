@@ -179,7 +179,6 @@ fn frame_is_callable_and_applies_supported_options() {
         matches!(without_default, Value::String(ref text) if !text.to_utf8().unwrap().contains("Ada Lovelace"))
     );
 
-    // A structured default is expanded as data; its unmapped member is reported, not lost silently.
     let structured = call(
         "jsonld.frame",
         [

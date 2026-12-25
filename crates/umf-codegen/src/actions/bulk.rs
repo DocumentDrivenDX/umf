@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Rust-owned portable validation for action bulk-result artifacts.
 use std::collections::BTreeSet;
 
 use umf_core::{
@@ -290,8 +289,6 @@ fn branch_matches(
             Value::Bool(_) => "boolean",
             Value::Null => "null",
         };
-        // A JSON Schema "integer" discriminator matches a JSON number: core
-        // numbers carry no separate integer wire form.
         if kind != actual && !(kind == "integer" && actual == "number") {
             return false;
         }
@@ -321,7 +318,6 @@ fn branch_matches(
                         Value::Bool(_) => "boolean",
                         Value::Null => "null",
                     };
-                    // Same integer~number correspondence as the top-level check.
                     if kind != actual_kind && !(kind == "integer" && actual_kind == "number") {
                         return false;
                     }
@@ -496,17 +492,12 @@ fn diagnostic(error: &EngineError) -> Value {
     ])
 }
 
-/// Validate one portable bulk-result artifact with the complete pinned bulk schema and current result invariants.
 pub fn validate_bulk_outcome(
     engine: &CodegenEngine<'_>,
     artifact_input: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
     // CONTRACT-903 / US-903-AC3: bulk results carry per-item outcomes for
-    // sealed manifests; their structural budget follows the manifest framing
-    // (MAX_NODES / depth 64), while the opaque outcome envelope itself may
-    // reach the full 96 MiB artifact bound, so only this caller raises the
-    // source-text clamp above the frozen-manifest carrier bound.
     ctx.with_bulk_result_framing_limit(MAX_BYTES, |ctx| {
         validate_bulk_outcome_framed(engine, artifact_input, ctx)
     })
@@ -619,9 +610,6 @@ fn validate_bulk_outcome_framed(
                     let result = get(item, "result").ok_or_else(|| {
                         failure("PAP_INVALID", "Committed item result required", &path)
                     })?;
-                    // US-903-AC3: typed item payloads keep ordinary core
-                    // admission; only the opaque carrier envelope frames at the
-                    // manifest budget, so oversized typed content stays refused.
                     {
                         let mut admission = umf_core::Context::ordinary();
                         umf_core::copy_json(result, &mut admission).map_err(|error| {

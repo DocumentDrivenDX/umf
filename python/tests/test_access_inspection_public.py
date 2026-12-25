@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Real public shared-dispatch and convenience parity with the TS inspector."""
 import json
 from pathlib import Path
 
@@ -55,7 +54,6 @@ def test_python_malformed_requests_refuse_without_partial_result(engine):
 @pytest.mark.parametrize('surrogate', ('\ud800', '\udfff'), ids=('high-surrogate', 'low-surrogate'))
 def test_source_identity_surrogates_refuse_without_coercion(engine, location, surrogate):
     request = json.loads(json.dumps(CASES[0]['request']))
-    # Source content remains an exact carrier; only the source-ID arguments refuse.
     request['document']['unknownSourceContent'] = {'raw': 'kept' + surrogate + 'exact'}
     raw_id = 'source/' + surrogate + '/exact'
     if location == 'sourceId':
@@ -72,8 +70,6 @@ def test_source_identity_surrogates_refuse_without_coercion(engine, location, su
                                     request.get('bindings', ()), request.get('sourceId', 'logical'))
     assert failure.value.code == 'REQUEST'
     assert json.dumps(request) == before
-    # A replacement character is an admitted scalar value. This positive control
-    # makes replacement/stripping distinguishable from the required refusal.
     scalar = json.loads(before)
     if location == 'sourceId':
         scalar['sourceId'] = raw_id.replace(surrogate, '\ufffd')

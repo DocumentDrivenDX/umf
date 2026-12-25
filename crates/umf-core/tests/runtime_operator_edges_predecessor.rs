@@ -200,9 +200,6 @@ fn retained_typescript_runtime_edge_matrix_matches_all_frozen_cases() {
         );
         let expected = member(case_value, "expected");
         if member(expected, "status") == &Value::string_utf8("error") {
-            // The frozen source deliberately records native TypeError status,
-            // while Rust exposes its stable, reviewed refusal code instead of
-            // claiming JavaScript exception class/message identity.
             if !matches!(actual, Err(ref error) if error.code == "CONSTRAINT_COERCION") {
                 mismatches.push(format!(
                     "{case_id}: expected reviewed coercion refusal, got {actual:?}"

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Source-independent SEC projection smoke for an installed umf-core wheel."""
 
 from __future__ import annotations
 

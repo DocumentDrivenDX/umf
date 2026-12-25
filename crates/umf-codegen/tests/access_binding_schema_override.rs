@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The access inspector must validate supplied bindings with the explicit
-//! trusted package/schema set held by CodegenResources.
 use std::{fs, path::Path};
 
 use umf_codegen::{CodegenEngine, CodegenResources};

@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in tagged literal-admission primitive used by security disclosure work.
-//!
-//! The caller supplies an already selected document and Field plus explicit
-//! trusted core resources. This does not select policy/disclosure fields or
-//! validate a disclosure batch.
 
 use umf_core::{Context, Engine, EngineError, ResourceSet, Value};
 

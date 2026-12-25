@@ -6,11 +6,8 @@ use crate::{Context, EngineError, Utf16, Value};
 
 const HOST_STRING_CHUNK_UNITS: usize = 8192;
 
-/// Invocation-local identity assigned by the host to an opaque object value.
 pub type HostHandle = u64;
 
-/// Immutable invocation-local host string. The host keeps its contents and
-/// serves bounded UTF-16 chunks on demand.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostStringRef {
     pub token: u64,
@@ -19,9 +16,6 @@ pub struct HostStringRef {
     test_units: std::sync::Arc<[u16]>,
 }
 
-/// A JavaScript property key for the opaque callback protocol. The iterator
-/// variant lets Rust drive the native iterator protocol without converting a
-/// Symbol to text or letting JavaScript flatten callback results.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HostOpaqueKey {
     String(Vec<u16>),
@@ -35,9 +29,6 @@ pub enum HostOpaqueType {
     Symbol,
 }
 
-/// Invocation-local value crossing the opaque callback boundary. `Opaque`
-/// identifies an object, function or symbol. Bigints carry a separate zero
-/// bit because `0n` is falsy while nonzero bigints are truthy.
 #[derive(Clone, Debug, PartialEq)]
 pub enum HostOpaqueValue {
     Undefined,
@@ -56,7 +47,6 @@ pub enum HostOpaqueValue {
 }
 
 impl HostOpaqueValue {
-    /// JavaScript ToBoolean for the closed representation.
     pub fn is_truthy(&self) -> bool {
         match self {
             Self::Undefined | Self::Null => false,
@@ -73,15 +63,11 @@ impl HostOpaqueValue {
     }
 }
 
-/// Receiver or argument supplied to a primitive host invocation.
 #[derive(Clone, Debug, PartialEq)]
 pub enum HostInvokeValue {
     Undefined,
     Opaque(HostHandle),
     Json(Value),
-    /// Tagged JSON reconstructed with ordinary object prototypes. Semantic
-    /// callback context records are ordinary TS object literals, while copied
-    /// document/payload arguments retain the null-prototype JSON profile.
     JsonRootOrdinary(Value),
 }
 
@@ -134,9 +120,7 @@ pub enum HostDescriptorValue {
 pub struct HostPropertyDescriptor {
     pub key: HostStringRef,
     pub enumerable: bool,
-    /// False means an accessor descriptor; its getter is never called.
     pub is_data: bool,
-    /// Present only for data descriptors.
     pub value: Option<HostDescriptorValue>,
 }
 
@@ -146,12 +130,8 @@ pub struct HostDescriptorSnapshot {
     pub count: usize,
 }
 
-/// Closed reflection requests. `IsArray` is deliberately repeated at each
-/// predecessor checkpoint instead of caching its first answer.
 #[derive(Clone, Debug, PartialEq)]
 pub enum HostJsonEvent {
-    /// Perform one ordinary JavaScript property read. Unlike descriptor
-    /// lookup, this can invoke an inherited getter or Proxy `get` trap.
     ReadProperty {
         handle: HostHandle,
         key: Vec<u16>,
@@ -187,54 +167,36 @@ pub enum HostJsonEvent {
         offset: usize,
         max_units: usize,
     },
-    /// Execute the predecessor's native Unicode carrier loop against a
-    /// Rust-owned admitted copy. Hosts must not resolve this value through an
-    /// original input handle.
     UnicodeCount {
         value: Value,
     },
-    /// Read exactly one caller-owned property and retain object/function/
-    /// symbol/bigint results as opaque handles. This is distinct from
-    /// `ReadProperty`, whose classifier rejects non-JSON values.
     GetOpaqueProperty {
         receiver: HostInvokeValue,
         key: HostOpaqueKey,
         semantic_catch: bool,
     },
-    /// Invoke one caller-owned function with the exact receiver and ordered
-    /// arguments. Only semantic callbacks may request the special catch rule.
     InvokeOpaque {
         function: HostHandle,
         receiver: HostInvokeValue,
         args: Vec<HostInvokeValue>,
         semantic_catch: bool,
     },
-    /// Perform the predecessor's string-left `+` operation against one value.
-    /// This delegates only ECMAScript ToPrimitive/string conversion to JS.
     StringConcat {
         prefix: Vec<u16>,
         value: HostInvokeValue,
     },
-    /// Serialize the exact ordered mixture of Rust-authored diagnostics and
-    /// opaque callback diagnostics with the host's live JSON.stringify.
     StringifyDiagnosticArray {
         items: Vec<HostDiagnosticArrayItem>,
     },
-    /// Apply the host's live JSON.stringify to one exact caller-owned value.
-    /// Used after Selection observes a false caller validation result.
     StringifyOpaqueValue {
         value: HostInvokeValue,
     },
-    /// Construct the native Error carrier for a JSON.stringify result without
-    /// reading its `message` property.
     ConstructErrorCarrier {
         value: HostInvokeValue,
     },
-    /// Complete IteratorClose for an already-thrown loop-body completion. The host suppresses any `return` failure so the original throw remains authoritative.
     CloseOpaqueIterator {
         iterator: HostHandle,
     },
-    /// Ask the host for the engine-native TypeError text of a semantic spread failure.
     MaterializeSpreadFailure {
         target: HostSpreadFailureTarget,
     },
@@ -242,28 +204,17 @@ pub enum HostJsonEvent {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum HostSpreadFailureTarget {
-    /// The callback result itself was null or undefined; no property read is repeated.
     Nullish(HostInvokeValue),
-    /// The callback result's already-read Symbol.iterator value was not callable.
     IteratorMethod(HostInvokeValue),
-    /// The callback result's callable Symbol.iterator method returned a primitive.
     IteratorResultPrimitive(HostInvokeValue),
-    /// The acquired iterator's already-read `next` value was not callable.
     IteratorNextMethod(HostInvokeValue),
-    /// A callable iterator's `next` returned this primitive iterator result.
     IteratorStepPrimitive(HostInvokeValue),
 }
 
-/// One entry in a Rust-assembled refusal diagnostics array.
 #[derive(Clone, Debug, PartialEq)]
 pub enum HostDiagnosticArrayItem {
-    /// A Rust-owned JSON value, reconstructed by the host with ordinary object
-    /// prototypes so inherited `toJSON` behavior matches the predecessor.
     Static(Value),
-    /// An original callback-owned diagnostic retained by invocation-local handle.
     Opaque(HostHandle),
-    /// Rust-authored structure diagnostic whose message remains a host-owned
-    /// primitive string through the single aggregate JSON.stringify call.
     Structure {
         code: Utf16,
         path: Utf16,
@@ -290,13 +241,9 @@ pub enum HostJsonReply {
 
 pub trait HostJsonReflection {
     fn reflect(&mut self, event: HostJsonEvent) -> Result<HostJsonReply, EngineError>;
-    /// Infallible invocation-local cleanup. This must not call user code or
-    /// affect predecessor-visible errors/event order.
     fn release_descriptor_snapshot(&mut self, token: u64);
 }
 
-/// A sparse array produced when a proxy's final density observation differs
-/// from the descriptor snapshot used to build the predecessor result.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostJsonSparseArray {
     pub path: Utf16,
@@ -309,7 +256,6 @@ pub struct HostJsonCopy {
     pub sparse_arrays: Vec<HostJsonSparseArray>,
 }
 
-/// Copy one opaque host value using the `src/model/json.ts` predecessor order.
 pub fn copy_host_json(
     root: HostHandle,
     host: &mut dyn HostJsonReflection,
@@ -318,8 +264,6 @@ pub fn copy_host_json(
     copy_host_json_at_path(root, host, ctx, &Utf16::default(), 0)
 }
 
-/// Copy one host value and retain sparse holes that the predecessor's
-/// descriptor-snapshot algorithm can create after a changing proxy check.
 pub fn copy_host_json_with_sparse_holes(
     root: HostHandle,
     host: &mut dyn HostJsonReflection,
@@ -648,9 +592,6 @@ pub fn read_host_string_value(
     read_host_string_value_inner(host, string, path, None)
 }
 
-/// Read a host string in bounded chunks while charging each chunk before it is
-/// requested or retained. This is for staged scalar inputs that are not part
-/// of a JSON tree and therefore do not pass through structural copy metering.
 pub fn read_host_string_value_metered(
     host: &mut dyn HostJsonReflection,
     string: HostStringRef,

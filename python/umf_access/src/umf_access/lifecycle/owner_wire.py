@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Pure codecs and validation for the original owner-authority wire records."""
 from __future__ import annotations
 
 import base64
@@ -25,8 +24,6 @@ _MAX_SAFE_INTEGER = 9_007_199_254_740_991
 
 
 class OwnerWireError(ValueError):
-    """Fixed validation failure for original owner wire data."""
-
     def __init__(self, code: str = 'owner-authority-invalid') -> None:
         super().__init__(code)
         self.code = code
@@ -117,7 +114,6 @@ def _base64url(value: object, size: int) -> bytes:
 
 
 def validate_owner_configuration(value: object) -> tuple[dict[str, Any], tuple[dict[str, Any], ...]]:
-    """Validate the closed owner configuration used by both bootstrap and approval core."""
     config = _plain_json(value)
     _closed(config, {'profile', 'authorityId', 'policyRevision', 'purpose', 'keys'})
     if config['profile'] != OWNER_AUTHORITY_PROFILE:

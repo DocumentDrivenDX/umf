@@ -21,7 +21,6 @@ function defaultFailure(error:unknown):never {
  throw error;
 }
 
-/** Bind the Rust value engine while retaining the TypeScript registry's public JS class shape. */
 export function bindSemanticTypesRust(createEngine:SemanticTypeRegistryEngineFactory,resources:unknown) {
  const engines=new WeakMap<SemanticTypeRegistry,RegistryEngine>();
  class SemanticTypeRegistry {

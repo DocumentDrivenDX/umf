@@ -21,7 +21,6 @@ function retainedAction(revision:RetainedActionRevision):Action {
 function namespace(control:ReferenceStoreControl,session:TrustedActionSession,request:ReferenceInvokeRequest):string {
  if(!request.key)throw Error('Replay key required');return encodeReferenceIdentity([session.tenant,control.store,session.principal,request.target.module,request.target.action,request.key]);
 }
-/** Host-only terminal retention; lookup never calls an executor or grants fresh admission. */
 export class ReferenceActionOutcomes {
  readonly revisions:ReferenceRevisionRepository;
  constructor(readonly policy:ReferenceActionPolicy){this.revisions=new ReferenceRevisionRepository(policy.store);}
@@ -41,7 +40,6 @@ export class ReferenceActionOutcomes {
   try{session=this.policy.issuer.authenticate(credential);}catch(error){if(error instanceof Error&&error.message==='AUTHENTICATION')return {status:'denied',code:'AUTHORIZATION'};throw error;}
   return this.policy.store.transaction(storeName,(tx,control)=>this.lookupInTransaction(tx,control,session,request));
  }
- /** Keep replay interpretation and fresh execution within the same store boundary. */
  async lookupInTransaction(tx:SQL,control:ReferenceStoreControl,session:TrustedActionSession,request:ReferenceInvokeRequest,observe?:(attribution:{revision:RevisionReference;deployment:unknown})=>void):Promise<ReferenceLookupDecision>{
    try{await this.policy.authorizeReplayDiscovery(tx,control,session,request.target.module,request.target.action);}catch(error){if(error instanceof Error&&error.message==='AUTHORIZATION')return {status:'denied',code:'AUTHORIZATION'};throw error;}
    const identity=namespace(control,session,request),rows=await tx`select revision::text,fingerprint,result,tombstone from action_outcome where store=${control.id} and lookup=action_identity_lookup(${identity}) and identity=${identity}`;

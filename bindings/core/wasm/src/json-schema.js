@@ -31,9 +31,6 @@ function requireSourcePointerType(pointer) {
 function requireSourceEditPointerType(pointer) {
   if (typeof pointer !== 'string') {
     if (!pointer.startsWith('/') || /~(?![01])/u.test(pointer)) throw new UmfError('JSON_SCHEMA_POINTER', 'Invalid JSON Pointer');
-    // Match nativePointer's edit-path host operations before admission. A
-    // method-bearing object reaches pointer.slice in the predecessor and
-    // throws its native TypeError before replacement parsing or dispatch.
     const parts = pointer.slice(1).split('/');
     parts.map(part => part.replace(/~1/g, '/').replace(/~0/g, '~'));
   }

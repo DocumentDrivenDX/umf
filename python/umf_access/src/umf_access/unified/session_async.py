@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Psycopg 3 async leases with cancellation-safe transaction and pool cleanup."""
-
 from __future__ import annotations
 
 import asyncio
@@ -27,7 +25,6 @@ from .shared_session import SharedRolePolicy, TransactionIdentities, finish, ref
 
 
 async def _drive(cursor, steps):
-    """Run a shared lease's steps; the session function's refusal becomes a session error."""
     try:
         step = next(steps)
         while True:
@@ -43,7 +40,6 @@ async def _drive(cursor, steps):
 
 
 async def _finish(operation: Awaitable[None]) -> None:
-    """Finish cleanup before cancellation reaches the pool or caller."""
     task = asyncio.create_task(operation)
     cancellation = None
     while True:
@@ -52,7 +48,6 @@ async def _finish(operation: Awaitable[None]) -> None:
             break
         except asyncio.CancelledError as error:
             if task.done():
-                # Cleanup itself being cancelled is a failure, not successful cleanup.
                 task.result()
                 cancellation = error
                 break
@@ -62,8 +57,6 @@ async def _finish(operation: Awaitable[None]) -> None:
 
 
 class AsyncSession:
-    """Per-call factory counterpart to SyncSession; no global pool or event loop."""
-
     def __init__(
         self,
         factory: Callable[[Any], AbstractAsyncContextManager[Any]],
@@ -87,7 +80,6 @@ class AsyncSession:
         return connection.cursor(row_factory=_tuple_row)
 
     def control_cursor(self, native):
-        """Async control cursor on the current lease, without creating a pool."""
         return self._control_cursor(self._prepare_connection(native))
 
     @asynccontextmanager
@@ -223,7 +215,6 @@ class AsyncSession:
                             await connection.close()
                             raise
                         if failure[0] is not None and not body_failed:
-                            # A failure first detected during cleanup must reach the caller.
                             raise failure[1].with_traceback(failure[2])
                 except BaseException:
                     failure = sys.exc_info()
@@ -242,12 +233,6 @@ class AsyncSession:
 
     @asynccontextmanager
     async def _open_snapshot(self, identity: SessionIdentity) -> AsyncIterator[Any]:
-        """Open an adapter-owned read-only repeatable-read lease.
-
-        This is a private lifecycle seam for generated request contexts. It is
-        deliberately unavailable to caller-owned transactions and leaves the
-        ordinary ``open`` contract at read committed.
-        """
         async with self.open(
             identity, read_only=True, _isolation="repeatable read"
         ) as native:

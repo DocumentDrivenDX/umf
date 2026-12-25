@@ -1,0 +1,328 @@
+{
+  "profile": "umf.fixtures/1",
+  "corpus": "fixtures-selftest",
+  "version": "1",
+  "cases": [
+    {
+      "kind": "database",
+      "id": "rows",
+      "statements": [
+        {
+          "sql": "CREATE TEMP TABLE t (id integer PRIMARY KEY, n integer NOT NULL) ON COMMIT DROP"
+        },
+        {
+          "sql": "INSERT INTO t VALUES (1, 2), (2, 3)"
+        },
+        {
+          "sql": "SELECT id, n FROM t ORDER BY id"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "id": 1,
+            "n": 2
+          },
+          {
+            "id": 2,
+            "n": 3
+          }
+        ]
+      }
+    },
+    {
+      "kind": "database",
+      "id": "unique-violation",
+      "statements": [
+        {
+          "sql": "CREATE TEMP TABLE t (id integer CONSTRAINT t_pkey PRIMARY KEY) ON COMMIT DROP"
+        },
+        {
+          "sql": "INSERT INTO t VALUES (1)"
+        },
+        {
+          "sql": "INSERT INTO t VALUES (1)"
+        }
+      ],
+      "expect": {
+        "failure": {
+          "sqlstate": "23505",
+          "constraint": "t_pkey"
+        }
+      }
+    },
+    {
+      "kind": "database",
+      "id": "settings-and-params",
+      "statements": [
+        {
+          "sql": "SELECT current_setting('umf.who') AS who, %s::integer AS n",
+          "params": [
+            7
+          ],
+          "settings": {
+            "umf.who": "a"
+          }
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "who": "a",
+            "n": 7
+          }
+        ]
+      }
+    },
+    {
+      "kind": "database",
+      "id": "result-oracle-and-log",
+      "statements": [
+        {
+          "sql": "SELECT jsonb_build_object('a', jsonb_build_array(1, 2)) AS doc",
+          "logged": true
+        }
+      ],
+      "expect": {
+        "result": {
+          "a": [
+            1,
+            2
+          ]
+        },
+        "log": [
+          "SELECT jsonb_build_object('a', jsonb_build_array(1, 2)) AS doc"
+        ]
+      }
+    },
+    {
+      "kind": "database",
+      "id": "two-sessions-isolated",
+      "setup": [
+        "CREATE SCHEMA umf_fixtures_selftest",
+        "CREATE TABLE umf_fixtures_selftest.t (id integer PRIMARY KEY)"
+      ],
+      "teardown": [
+        "DROP SCHEMA IF EXISTS umf_fixtures_selftest CASCADE"
+      ],
+      "statements": [
+        {
+          "session": "a",
+          "sql": "INSERT INTO umf_fixtures_selftest.t VALUES (1)"
+        },
+        {
+          "session": "a",
+          "sql": "SELECT count(*)::integer AS n FROM umf_fixtures_selftest.t",
+          "observe": "a-sees"
+        },
+        {
+          "session": "b",
+          "sql": "SELECT count(*)::integer AS n FROM umf_fixtures_selftest.t",
+          "observe": "b-sees"
+        }
+      ],
+      "expect": {
+        "steps": {
+          "a-sees": {
+            "rows": [
+              {
+                "n": 1
+              }
+            ]
+          },
+          "b-sees": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "database",
+      "id": "target-postgresql",
+      "targets": [
+        "postgresql"
+      ],
+      "statements": [
+        {
+          "sql": "SELECT 1 AS n"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "n": 1
+          }
+        ]
+      }
+    },
+    {
+      "kind": "database",
+      "id": "target-other-is-skipped",
+      "targets": [
+        "other"
+      ],
+      "statements": [
+        {
+          "sql": "SELECT this is not sql"
+        }
+      ],
+      "expect": {
+        "rows": []
+      }
+    },
+    {
+      "kind": "database",
+      "id": "concurrent-steps-really-overlap",
+      "statements": [
+        {
+          "concurrent": [
+            {
+              "session": "a",
+              "sql": "SELECT pg_advisory_xact_lock(7), pg_sleep(1.5)",
+              "commit": true,
+              "observe": "holder"
+            },
+            {
+              "session": "b",
+              "sql": "SELECT pg_sleep(0.5), pg_advisory_xact_lock(7)",
+              "settings": {
+                "lock_timeout": "400ms"
+              },
+              "observe": "waiter"
+            }
+          ]
+        },
+        {
+          "session": "a",
+          "sql": "SELECT 1 AS n"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "n": 1
+          }
+        ],
+        "steps": {
+          "holder": {
+            "rows": [
+              {
+                "pg_advisory_xact_lock": "",
+                "pg_sleep": ""
+              }
+            ]
+          },
+          "waiter": {
+            "failure": {
+              "sqlstate": "55P03"
+            }
+          }
+        }
+      }
+    },
+    {
+      "kind": "database",
+      "id": "settings-do-not-leak",
+      "statements": [
+        {
+          "sql": "SELECT current_setting('umf.who') AS who",
+          "settings": {
+            "umf.who": "admin"
+          },
+          "observe": "first"
+        },
+        {
+          "sql": "SELECT coalesce(nullif(current_setting('umf.who', true), ''), '<unset>') AS who"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "who": "<unset>"
+          }
+        ],
+        "steps": {
+          "first": {
+            "rows": [
+              {
+                "who": "admin"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "database",
+      "id": "observed-failure-keeps-session",
+      "statements": [
+        {
+          "sql": "CREATE TEMP TABLE t (id integer CONSTRAINT t_pkey PRIMARY KEY) ON COMMIT DROP"
+        },
+        {
+          "sql": "INSERT INTO t VALUES (1)"
+        },
+        {
+          "sql": "INSERT INTO t VALUES (1)",
+          "observe": "duplicate"
+        },
+        {
+          "sql": "SELECT count(*)::integer AS n FROM t"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "n": 1
+          }
+        ],
+        "steps": {
+          "duplicate": {
+            "failure": {
+              "sqlstate": "23505",
+              "constraint": "t_pkey"
+            }
+          }
+        }
+      }
+    },
+    {
+      "kind": "database",
+      "id": "broken-session-still-tears-down",
+      "setup": [
+        "CREATE SCHEMA umf_fixtures_broken"
+      ],
+      "teardown": [
+        "DROP SCHEMA IF EXISTS umf_fixtures_broken CASCADE"
+      ],
+      "statements": [
+        {
+          "sql": "SELECT pg_terminate_backend(pg_backend_pid())"
+        }
+      ],
+      "expect": {
+        "failure": {}
+      }
+    },
+    {
+      "kind": "database",
+      "id": "teardown-ran-after-broken-session",
+      "statements": [
+        {
+          "sql": "SELECT to_regnamespace('umf_fixtures_broken') IS NULL AS gone"
+        }
+      ],
+      "expect": {
+        "rows": [
+          {
+            "gone": true
+          }
+        ]
+      }
+    }
+  ]
+}

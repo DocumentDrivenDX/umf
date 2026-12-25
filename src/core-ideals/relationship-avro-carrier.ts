@@ -8,7 +8,6 @@ export interface AvroRelationshipCarrier {
 }
 const primitives=new Set(['null','boolean','int','long','float','double','bytes','string']);
 const name=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z_][A-Za-z0-9_]*(?![\s\S])/.test(v);
-/** Internal wire builder: callers must separately verify authored mapping and report semantic losses. */
 export function buildAvroRelationshipCarrier(input:AvroRelationshipCarrier):string {
  const r=copyJson(input) as unknown as AvroRelationshipCarrier;
  const fail=()=>{throw new UmfError('AVRO_RELATIONSHIP_CARRIER','Invalid explicit native carrier request; no normalization or partial schema');};

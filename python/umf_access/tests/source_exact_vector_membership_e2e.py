@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Detach only an owned fixture type's extension membership; retain native IO."""
-
 import getpass
 import json
 import os
@@ -20,7 +18,6 @@ from umf_access.targets import (
 )
 from umf_access.types import StrictModel
 
-# The peer-authenticated role must be the operating-system account that runs this script.
 LOGIN = getpass.getuser()
 
 
@@ -129,7 +126,6 @@ try:
             admin.execute("ALTER EXTENSION vector DROP TYPE public.vector")
             detached = True
             assert admin.execute(membership_sql).fetchall() == []
-            # Type identity and native IO still exist; membership alone changed.
             assert admin.execute("SELECT '[1,2,3]'::public.vector::text").fetchone() == ("[1,2,3]",)
             with psycopg.connect(dsn + f" user={LOGIN}") as connection:
                 observed, native = target(connection)

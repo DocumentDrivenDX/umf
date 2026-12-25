@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Add a Python 3.14 regex profile from an exact CPython 3.14 interpreter.
-
-This incremental generator preserves the frozen 3.11–3.13 tables and name
-index. Run with the exact CPython 3.14 executable used for the oracle.
-"""
 from __future__ import annotations
 
 import ast
@@ -44,7 +39,6 @@ implementation = subprocess.check_output(
 if implementation != "CPython" or version != "3.14.8":
     raise SystemExit(f"expected CPython 3.14.8, got {implementation} {version}")
 
-# Reuse the exact table-producing program from the canonical generator.
 table_generator = pathlib.Path(__file__).with_name("generate_python_re_tables.py")
 tree = ast.parse(table_generator.read_text(encoding="utf-8"))
 program = next(
@@ -85,8 +79,6 @@ if PROFILE_START in source or PROFILE_END in source:
     raise SystemExit("staging tables must be the unextended main preimage")
 TABLES.write_text(source.rstrip() + "\n\n" + block + "\n", encoding="utf-8")
 
-# Decode the existing prefix-compressed name buckets, add names admitted by
-# Unicode 16.0, then rewrite the same compact format with minor 14 markers.
 raw = NAMES.read_bytes()
 if raw[:8] != b"UMFPNAM1":
     raise SystemExit("unexpected Python regex name-table header")
@@ -165,8 +157,6 @@ for first in range(128):
     header.extend((header_size + end).to_bytes(4, "little"))
 NAMES.write_bytes(header + records)
 
-# Freeze the official vendored CPython re_tests plus explicit 3.14 deltas and
-# new Unicode 16 codepoint/casefold controls using CPython's own re module.
 cases = []
 for pattern, text, _outcome, *_ in __import__("runpy").run_path(
     str(RE_TESTS)

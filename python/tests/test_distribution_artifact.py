@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Pure controls for the exact Python wheel artifact verifier."""
 
 from __future__ import annotations
 
@@ -252,8 +251,6 @@ def test_sdist_licenses_have_one_declared_inclusion_route():
     licenses = set(project["project"]["license-files"])
 
     assert licenses == {"LICENSE.md", "LICENSE-MIT", "LICENSE-APACHE"}
-    # Hatch includes project license-files itself. Force-including the root
-    # copies at the same names produces duplicate tar members.
     assert licenses.isdisjoint(set(source_files))
     for name in licenses:
         assert (repository / name).read_bytes() == (repository / "python" / name).read_bytes()

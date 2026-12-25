@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Digest-pinned single-item PostgreSQL write execution."""
-
 from __future__ import annotations
 
 import hashlib
@@ -15,8 +13,6 @@ from .table_writes import AsyncTableWriter
 
 
 class PreparedPostgresWrites(AsyncTableWriter):
-    """Execute Weft-issued templates with the native transactional receipt ledger."""
-
     def __init__(
         self,
         session,
@@ -131,7 +127,6 @@ class PreparedPostgresWrites(AsyncTableWriter):
         )
 
     async def execute(self, request: dict[str, object], *, identity) -> dict[str, Any]:
-        """Consume the fixed generated table command wire used by Batten."""
         try:
             if (
                 set(request)

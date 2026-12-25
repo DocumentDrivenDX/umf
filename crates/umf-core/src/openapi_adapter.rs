@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! OpenAPI native-tree operations for CONTRACT-011.
-//!
-//! It uses the shared core JSON/YAML
-//! reader, Engine, Registry and schema evaluator. Official object schemas are
-//! embedded from the pinned upstream resources in `spec/extensions/openapi`.
 
 use crate::{
     context::Context,
@@ -69,8 +65,6 @@ pub struct OpenapiPayload {
     pub original_format: OpenapiFormat,
     pub base_uri: Option<Utf16>,
     pub resources: Vec<OpenapiResource>,
-    /// Extra payload fields survive UMF serialization but have no native
-    /// OpenAPI destination and therefore block native export.
     pub representation_extras: Vec<(Utf16, Value)>,
 }
 
@@ -84,9 +78,6 @@ pub struct OpenapiBundle {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// Prepared core engine plus the source extension's generated package schema.
-/// The manifest and pinned official object schemas are admitted through the
-/// same closed resource boundary used by the native schema evaluator.
 pub struct OpenapiRuntime {
     engine: Engine,
     registry: Registry,
@@ -132,19 +123,9 @@ impl OpenapiRuntime {
             ctx,
         )?;
         let package = read(include_str!("../../../spec/extensions/openapi/package.json"), ctx)?;
-        // Registry admission compiles every supplied resource strictly as a
-        // core package schema. Keep its resource set limited to core resources;
-        // the official OpenAPI schemas below use several JSON Schema dialects
-        // and are compiled separately by the consumer entry points.
         let registry_schema_resources = engine.schema_resources_with_context(ctx)?;
         let mut draft4_resources = SchemaResources::default();
         let mut modern_resources = engine.schema_resources_with_context(ctx)?;
-        // Add the exact upstream dialect/meta resources used by the TS
-        // adapter. These are fixed artifacts and are never fetched at runtime.
-        // OpenAPI 3.1/3.2 dialects inherit the JSON Schema Draft 2020-12
-        // metaschema. Reuse the same pinned resource corpus as the native
-        // JSON Schema adapter so every standard reference resolves within the
-        // closed resource set.
         let standard_meta = read(include_str!("schema_metas.json"), ctx)?;
         if let Some(Value::Array(resources)) = field(&standard_meta, "resources") {
             for resource in resources {
@@ -281,9 +262,6 @@ impl OpenapiRuntime {
         )
     }
 
-    /// Inspect an OpenAPI extension payload with the same object/meta-schema
-    /// semantics used by document validation, without requiring a full UMF
-    /// document envelope.
     pub fn inspect_payload_with_context(
         &self,
         payload: &Value,
@@ -352,8 +330,6 @@ pub fn import_openapi_document(
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
     ctx.charge_text(source.len(), Utf16::default())?;
-    // Match predecessor order: root syntax is observed before the optional
-    // base URI and before resource URI/source entries.
     let root = format.parse(source, ctx)?;
     ctx.charge_work(source.len(), Utf16::default())?;
     let retained_source = source.clone();
@@ -493,8 +469,6 @@ pub fn get_openapi_node(
     selected.root.subtree_clone(pointer, ctx)
 }
 
-/// Literal URI plus JSON Pointer lookup. This does not resolve OpenAPI or
-/// JSON Schema identifiers, named anchors, dynamic scope or closure.
 pub fn lookup_openapi_resource(
     document: &Value,
     reference: &Utf16,
@@ -905,8 +879,6 @@ fn tree_value(tree: &NativeJsonTree, ctx: &mut Context<'_>) -> Result<Value, Eng
     serialization::read_json_value(rendered.units(),Format::Json,ctx)
 }
 
-/// Mirror `standaloneOpenapiObjectSchema`: an object validator has no outer
-/// dynamic binding, so the upstream `#meta` dynamic reference is made static.
 fn rewrite_standalone_dynamic_meta(value: &mut Value, ctx: &mut Context<'_>) -> Result<(), EngineError> {
     ctx.charge_work(1, Utf16::default())?;
     match value {
@@ -930,9 +902,6 @@ fn rewrite_standalone_dynamic_meta(value: &mut Value, ctx: &mut Context<'_>) -> 
     Ok(())
 }
 
-/// Draft 4 treats a trailing empty fragment on `id` as the resource URI
-/// without a fragment. Canonicalize the two pinned legacy roots in memory so
-/// local fragment references and the closed-resource lookup use that same URI.
 fn normalize_draft4_empty_fragment_id(value: &mut Value, ctx: &mut Context<'_>) -> Result<(), EngineError> {
     let Some(Value::String(id)) = field(value, "id") else {
         return Ok(());
@@ -1043,7 +1012,6 @@ pub struct OpenapiEffectiveAnnotations {
 }
 
 impl OpenapiReferenceResolution {
-    /// Materialize the predecessor's `reference-result.schema` DTO exactly.
     pub fn to_value(&self, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
         let target = vec![
             (key("uri"), Value::String(self.target.uri.clone())),
@@ -1375,11 +1343,8 @@ fn inspect_native_tree(
                 ));
                 return Ok(diagnostics);
             }
-            // Structural candidates stay validated even when unknown tagged
-            // representation fields are retained: run the pinned object rules on
-            // a copy withheld of those fields, so invalid edits still refuse
-            // (US-011 AC2). The disclosure below reports the withheld content,
-            // and native export still refuses documents that would discard it.
+            // US-011 AC2: run pinned object rules on a copy withheld of unknown tagged fields.
+            
             let validation_tree;
             let checked_tree: &NativeJsonTree = if tree.has_representation_extras() {
                 validation_tree = tree.clone_without_representation_extras(ctx)?;
@@ -1565,7 +1530,6 @@ fn inspect_embedded_schemas(
 }
 
 fn openapi_schema_positions<'a>(root: &'a Value, ctx: &mut Context<'_>) -> Result<Vec<( &'a Value, Utf16)>, EngineError> {
-    // Charge the complete native view before traversing nested maps/arrays.
     let _charged_copy = copy_json(root, ctx)?;
     fn map_objects<'a>(value: Option<&'a Value>, path: &Utf16, out: &mut Vec<(&'a Value, Utf16)>, f: fn(&'a Value, Utf16, &mut Vec<(&'a Value, Utf16)>)) {
         if let Some(Value::Object(items)) = value { for (name, child) in items { f(child, join_pointer_utf16(path, name), out); } }
@@ -1645,9 +1609,6 @@ fn append_utf16(base: &Utf16, suffix: &Utf16) -> Utf16 {
 }
 
 fn as_text(value: &Value) -> Option<String> {
-    // JavaScript's URL/string consumers replace unpaired UTF-16 surrogates
-    // with U+FFFD when materializing a host string. Keep the same string-kind
-    // acceptance while retaining the original UTF-16 in the native tree.
     match value { Value::String(text) => Some(lossy(text)), _ => None }
 }
 
@@ -1723,8 +1684,6 @@ fn assemble_document(id: &Utf16, payload: &OpenapiPayload, ctx: &mut Context<'_>
     ]))
 }
 
-/// Copy the owning document and replace only the OpenAPI payload. This keeps
-/// unrelated vocabularies, modules, element extensions and metadata intact.
 fn replace_openapi_payload(
     document: &Value,
     payload: &OpenapiPayload,
@@ -1838,8 +1797,6 @@ fn emit_native(
     if original_format == target_format && &archived == tree {
         return Ok(original_source.clone());
     }
-    // Native JSON output is also valid YAML 1.2; source layout remains in the
-    // archived source when the current tree differs.
     let _ = target_format;
     let rendered = tree.render_compact(ctx)?;
     ctx.charge_text(1, Utf16::default())?;

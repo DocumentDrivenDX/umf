@@ -41,7 +41,6 @@ function rustCall<T>(operation:()=>T,isNativeUmfCoreError:NativeCoreErrorGuard):
  }
 }
 
-/** Adapt the opt-in Rust model engine to the public TypeScript signatures and admission order. */
 export function bindCoreKeysRust(engine:CoreKeysRustEngine,isNativeUmfCoreError:NativeCoreErrorGuard=()=>false) {
  return Object.freeze({
   inspectCoreKeys(source:Document,identity:CoreRecordIdentity):CoreKeyInspection {
@@ -71,8 +70,6 @@ export function bindCoreKeysRust(engine:CoreKeysRustEngine,isNativeUmfCoreError:
   },
   verifyCoreKeyOperation(input:CoreKeyOperation,current:Document):CoreKeyOperation {
    const receipt=copyJson(input) as unknown as CoreKeyOperation;
-   // The predecessor copies first, then performs a host property read on a
-   // null receipt. Preserve that native TypeError without touching the input.
    if(receipt===null) (receipt as unknown as {version:unknown}).version;
    const prepared=rustCall(()=>engine.prepareCoreKeyVerification(receipt),isNativeUmfCoreError);
    let finishing=false;

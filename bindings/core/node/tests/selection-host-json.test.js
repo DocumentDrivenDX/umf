@@ -230,8 +230,6 @@ test('private Selection kindRuntime reads valid before final sourceValidation co
   try {
     typescriptSelectCoreElements(packet.source, packet.queries.all, referenceRegistry);
   } catch (error) {
-    // The final sourceValidation copy rejects this non-enumerable accessor
-    // after `.valid` was read.
     expect(error.code).toBe('NON_JSON');
     expect(error.path).toBe('/sourceValidation/valid');
   }
@@ -678,7 +676,6 @@ test('private host Selection catches abrupt spread iterator completion and Strin
   };
   const rust = run(registration => coreElementSelectionHostInput(addon, resources, packet.source,
     packet.queries.all, {get() { return registration; }}, UmfCoreError));
-  // The same-host TypeScript oracle is compared in selection-callback-suite.mjs.
   expect(rust.code).toBe('CORE_SELECTION_SOURCE');
   expect(rust.events).toEqual([
     'scope:document', 'callback:document:/extensions/future', 'iterator:get', 'error:toString',

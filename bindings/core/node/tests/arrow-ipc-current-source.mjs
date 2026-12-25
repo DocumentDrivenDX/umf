@@ -1,4 +1,3 @@
-// Replay the frozen Arrow IPC predecessor packet through a freshly built Node NAPI package.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile, writeFile} from 'node:fs/promises';

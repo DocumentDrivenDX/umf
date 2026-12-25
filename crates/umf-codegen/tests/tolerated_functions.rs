@@ -164,19 +164,15 @@ fn name_grammar_and_length_follow_canonical_postgresql_text() {
         let list: Vec<&str> = list.iter().map(String::as_str).collect();
         compiled(&compile(&engine, &text, &with_tolerated(base.clone(), names(&list))))
     };
-    // PostgreSQL prints quoted identifiers with embedded dots, parentheses and quotes.
     assert!(accepted(&["\"review(test\".\"Odd.Name\"()".to_string()]));
     assert!(accepted(&["\"a\"\"b\".f(integer)".to_string()]));
-    // The limit counts characters, as the JSON Schema `maxLength` does, not UTF-8 bytes.
     let args = |n: usize| format!("public.f(\"{}\")", "é".repeat(n));
     let head = "public.f(\"\")".chars().count();
     assert!(accepted(&[args(512 - head)]), "512 characters (more than 512 bytes) are accepted");
     assert!(!accepted(&[args(513 - head)]), "513 characters are refused");
-    // Not the canonical shape.
     for bad in ["public.f", "public..f()", ".f()", "\"\".f()", "Public.f()", "public.F()", "1a.f()", "public.f()x", "(public.f)", "public f()"] {
         assert!(!accepted(&[bad.to_string()]), "{bad} must be refused");
     }
-    // The install schema is refused even when written quoted.
     assert!(!accepted(&["\"note_inventory\".f()".to_string()]));
 }
 
@@ -251,7 +247,6 @@ fn an_explicit_change_plan_is_the_only_way_to_change_the_list() {
         assert!(engine.verify_table_migration(&edited, &mut Context::ordinary()).is_err());
     }
 
-    // Without the explicit change, a different list is still another installation.
     let ordinary = obj(vec![
         ("version", Value::string_utf8("umf.table-migration-options/0.1")),
         ("backfills", Value::Array(vec![])),

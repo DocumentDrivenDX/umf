@@ -40,9 +40,9 @@ with tempfile.TemporaryDirectory() as directory:
     sha = m.digest(raw)
     (archive.root / 'objects' / sha).write_bytes(raw)
     archive.latest[url] = {'url': url, 'sha256': sha, 'status': 'complete'}
-    assert archive.get(url) == raw  # Cached collection performs no network.
+    assert archive.get(url) == raw
     archive.event({'url': url, 'status': 'failed', 'error': 'timeout'})
-    assert archive.get(url) == raw  # Failure cannot displace successful bytes.
+    assert archive.get(url) == raw
     (archive.root / 'objects' / sha).write_bytes(b'tampered')
     try:
         archive.get(url)
@@ -75,7 +75,6 @@ assert change['added_proceedings'][0]['filing_status'] == 'submitted'
 assert len(change['missing_from_latest_snapshot']) == 1
 assert 'withdrawn' not in change
 assert m.compare_dockets(None, docket)['kind'] == 'initial_snapshot'
-# Batch selection covers each URL once, preserving unknown rights and case associations.
 spec2 = importlib.util.spec_from_file_location('batches', ROOT / 'scripts/domain-packs/supreme-court-batches.py')
 b = importlib.util.module_from_spec(spec2); spec2.loader.exec_module(b)
 with tempfile.TemporaryDirectory() as directory:

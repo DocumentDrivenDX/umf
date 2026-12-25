@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Suite mutation controls, not evidence of native Truss/Ashlar behavior.
-
-The catalogs are built by the actual installed Weft compiler from the retained
-native request. Only target behavior is fake, deliberately, to test detection.
-"""
-
 from __future__ import annotations
 
 import json
@@ -163,7 +157,6 @@ class Fixture:
 class SharedReadSelftests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Actual current compiler, complete original source/binding request.
         evidence = Path(__file__).resolve().parents[1] / "fixtures"
         request = json.loads((evidence / "original-engine-request.json").read_bytes())
         page_request = json.loads(

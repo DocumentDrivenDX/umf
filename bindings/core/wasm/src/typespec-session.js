@@ -2,8 +2,6 @@ import {encodeRequestWire,fromWire,resultError} from './wire.js';
 
 export const TYPESPEC_SESSION_PROFILE='umf.typespec-source-wire/1';
 
-/** Client for one Rust-owned TypeSpec session. Compiler/parser callbacks receive
- * only requests already admitted by Rust; continuation state stays in Rust. */
 export function createTypeSpecSessionOperations(executeSessionWire,executeCompilerRequest,executeParserRequest,controlDispatcher,hostWork,nativeError=f=>Object.assign(new Error(f.message),f)){
  if(typeof executeSessionWire!=='function'||typeof executeCompilerRequest!=='function'||typeof executeParserRequest!=='function')throw new TypeError('A Rust TypeSpec session and pinned host capabilities are required');
  const run=(op,fields={})=>{

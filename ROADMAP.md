@@ -27,10 +27,14 @@ exercises it.
   2026-12-18. Slice 1 (signer, fixed examples, verifying functions) is merged and used by nothing; slices 2
   onward are not built, and the open questions in section 12 wait for the owner
   (`docs/helix/02-design/solution-designs/SD-034-shared-role-signed-person.md`).
+- Row rules on field values, membership lookups without policy cycles, and refusal codes: proposed
+  design, nothing implemented (`docs/helix/02-design/solution-designs/SD-035-row-rule-values-and-memberships.md`).
 - The app vocabulary (`umf.app` 0.2.0): proposed specification, lowering to row rules, `tx/2` actions and read
-  sets, and corpus, as the pure `umf-app` crate; nothing implemented, and the questions in section 8 wait for the
-  owner (`docs/helix/02-design/solution-designs/SD-038-app-vocabulary-specification.md`).
+  sets, the preview store, and corpus, as the pure `umf-app` crate; nothing implemented, and the change lists wait
+  for the owner (`docs/helix/02-design/solution-designs/SD-038-app-vocabulary-specification.md`).
 - Saga and Actions: native execution conformance stays with the consumers; the vocabularies and assessment are here
   (`docs/helix/05-deploy/sagas.md`).
+- `umf.actions.tx/2` decisions as pure functions of the core, with execution left to the host: proposed, waiting for
+  the owner's review (`docs/helix/02-design/solution-designs/SD-911-tx2-decision-functions.md`).
 - Domain packs and the Pack Tools generator: more pack inputs and targets (`docs/helix/01-frame/domain-pack-roadmap.md`).
 - Praxis lifecycle asks (`docs/helix/01-frame/praxis-lifecycle-roadmap.md`).

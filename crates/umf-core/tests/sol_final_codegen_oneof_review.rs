@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Independent bounded Ajv predecessor control for the additive compiler mode.
 use umf_core::schema::{CompiledSchema, SchemaResources};
 use umf_core::{Context, Utf16};
 fn parse(text: &str) -> umf_core::Value {

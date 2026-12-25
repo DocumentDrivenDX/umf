@@ -12,17 +12,17 @@ class AsyncHost:
 
 sync = SyncClient(SyncHost())
 async_client = Client(AsyncHost())
-SyncClient(AsyncHost())  # reject: async-transport
-Client(SyncHost())  # reject: sync-transport
-Actions(sync)  # reject: async-action-binding
-SyncActions(async_client)  # reject: sync-action-binding
-Order.objects.using(sync).get(CustomerKey(customer_id="c-1"))  # reject: foreign-key
-SyncActions(sync).ship_order(order="o-1")  # reject: wrong-action-input
+SyncClient(AsyncHost())
+Client(SyncHost())
+Actions(sync)
+SyncActions(async_client)
+Order.objects.using(sync).get(CustomerKey(customer_id="c-1"))
+SyncActions(sync).ship_order(order="o-1")
 
 
 def needs_value() -> Order | None:
-    return Order.objects.using(async_client).get(OrderKey(order_id="o-1"))  # reject: unawaited
+    return Order.objects.using(async_client).get(OrderKey(order_id="o-1"))
 
 
 async def needs_awaitable() -> None:
-    await Order.objects.using(sync).get(OrderKey(order_id="o-1"))  # reject: sync-awaited
+    await Order.objects.using(sync).get(OrderKey(order_id="o-1"))

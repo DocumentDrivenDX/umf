@@ -133,7 +133,6 @@ test('G11 preserves unaffected authored seeds without replay when a Field mappin
 
 test('G11 supports definition removal at a middle source position and orders multiple fill targets by typed DAG',()=>{
  const removed=request();
- // The successor removes the old declaration as well as its membership/mapping.
  const pair=sourcePair(undefined,true),previous=compiledBundle(pair.before),next=compiledBundle(pair.after),reviewedChanges=discoverTableMigrationChanges(previous,next,{version:'umf.table-migration-discovery/0.3'}).map(({oldValue:_old,newValue:_new,oldPath:_oldPath,newPath:_newPath,...marker})=>marker);
  const result=compileTableMigration({...removed,previous,next,options:{...removed.options,reviewedChanges}});
  expect(result.status).toBe('compiled');if(result.status!=='compiled')throw new Error(JSON.stringify(result));
@@ -223,8 +222,6 @@ test('G11 rejects removal of an unselected unused Field and reordering retained 
 
 test('G11 projects a seed-free Legal domain replacement while preserving owner/via RLS and batch UPDATE denial',()=>{
  const before=legalSource(),after=structuredClone(before),module=before.modules[0]!,nextModule=after.modules[0]!,nextTables=nextModule.extensions['umf.tables'].tables;
- // This fixture is an explicit seed-free deployment projection: G11 does not
- // mutate or replay the Legal pack's bootstrap rows during this migration.
  module.extensions['umf.tables'].seedSets=[];nextModule.extensions['umf.tables'].seedSets=[];
  const legalRef=(element:string)=>({module:'legal_lifecycle',element});
  const previousCourt=legalRef('matters__court'),nextCourt=legalRef('matters__reviewCourt');
@@ -281,18 +278,12 @@ test('G11 represents deny-to-allow policy evolution and restores the typed updat
 test('G11 orders a referenced Key and its cross-table ForeignKey by typed dependency identity',()=>{
  const before=legalSource(),after=structuredClone(before),module=after.modules[0]!,payload=module.extensions['umf.tables'];
  for(const doc of [before,after])doc.modules[0]!.extensions['umf.tables'].seedSets=[];
- // Exercise the actual replacement profile as well as the cross-table
- // dependency delta: the old field is removed and a new optional Field takes
- // its SQL name, without changing retained command bodies beyond that Field.
  const replacementRef={module:'legal_lifecycle',element:'matters__reviewCourt'},record=module.elements.find((item:any)=>item.id==='matters');
  record.members=record.members.filter((item:any)=>item.element!=='matters__court');
  module.elements=module.elements.filter((item:any)=>item.id!=='matters__court');
  module.elements.push({id:'matters__reviewCourt',kind:'field',scalarType:'string',cardinality:'one',nullability:'absent-allowed',extensions:{}});record.members.push(replacementRef);
  const mattersTable=payload.tables.find((item:any)=>item.id==='matters');
  mattersTable.columns=mattersTable.columns.filter((item:any)=>item.field.element!=='matters__court');mattersTable.columns.push({field:replacementRef,name:'court',nativeType:{kind:'text'}});
- // Preserve the page command's primary-Key order. A second, explicitly named
- // Key is the FK target; its composite expansion exercises dependency order
- // without altering cursor semantics.
  const matters=module.elements.find((item:any)=>item.id==='matters');
  const oldMatterId={module:'legal_lifecycle',element:'matters__matter_id'},clientId={module:'legal_lifecycle',element:'matters__client_id'},timekeeperId={module:'legal_lifecycle',element:'matter_teams__timekeeper_id'};
  for(const doc of [before,after]){

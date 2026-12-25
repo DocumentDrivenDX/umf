@@ -54,9 +54,6 @@ mod host_json {
 #[cfg(all(feature = "metamodel-compiler", not(feature = "full-core")))]
 use host_json::{HostJsonReflection, unicode_count_host_copy};
 
-/// Canonical base-10 integer coefficient used when decimal text must stay
-/// linear in its number of digits instead of passing through BigInt radix
-/// conversion. Zero is always positive and has the single digit `0`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CanonicalInteger {
     negative: bool,
@@ -95,8 +92,6 @@ impl CanonicalInteger {
         }
     }
 
-    /// Add or subtract two canonical values with work admitted before output
-    /// allocation. The decimal algorithm is linear in the input digit count.
     pub fn arithmetic(
         &self,
         other: &Self,
@@ -132,7 +127,6 @@ impl CanonicalInteger {
         })
     }
 
-    /// Produce the public exact decimal spelling after its text/work precharge.
     pub fn to_decimal_string(&self, ctx: &mut Context<'_>) -> Result<String, EngineError> {
         let length = self.decimal_len();
         ctx.charge_work(length, Utf16::default())?;
@@ -292,18 +286,11 @@ fn text(value: &Value) -> Option<&Utf16> {
     }
 }
 
-/// Compatibility for the public TypeScript field-value API's dynamic
-/// `value.length` / `value.charCodeAt(i)` sequence. JSON copying creates
-/// null-prototype objects, so object-to-primitive conversion has no default.
 fn public_string_carrier_count(
     raw: &Value,
     host: &mut Option<&mut dyn HostJsonReflection>,
     ctx: &mut Context<'_>,
 ) -> Result<usize, EngineError> {
-    // These text values remain only for the historical direct-Rust R5
-    // compatibility surface. The installed host route replaces each native
-    // TypeError case with an adapter-local probe and never exposes this text
-    // as canonical JavaScript wording.
     let type_error = |message: &str| EngineError::new("TYPE_ERROR", Utf16::default(), message);
     let native_error = |host: &mut Option<&mut dyn HostJsonReflection>,
                         ctx: &mut Context<'_>,
@@ -381,8 +368,6 @@ fn public_string_carrier_count(
         Value::Number(value) => to_number(Primitive::Number(*value), ctx)?,
         Value::String(value) => to_number(Primitive::String(value), ctx)?,
         Value::Array(values) => {
-            // First walk the whole JSON subtree, admitting each node and its
-            // copied text before allocating the recursive Array#join result.
             let mut pending = vec![values.as_slice()];
             let mut text_units = 0usize;
             while let Some(items) = pending.pop() {
@@ -399,9 +384,6 @@ fn public_string_carrier_count(
                             text_units = text_units.saturating_add(5);
                         }
                         Value::Number(_) => {
-                            // Fixed-point Display of the smallest f64
-                            // subnormal is 326 characters; 400 safely admits
-                            // the conversion and output slot before formatting.
                             ctx.charge_work(400, Utf16::default())?;
                             text_units = text_units.saturating_add(400);
                         }
@@ -741,9 +723,6 @@ fn num_at(value: &Value, name: &str) -> Option<i64> {
         _ => None,
     }
 }
-/// Precision limits are counts compared with bounded input digits. On a
-/// narrower target, preserve any nonnegative i64 limit by saturating to the
-/// largest representable count; reachable input remains bounded by Context.
 fn precision_limit(value: Option<i64>) -> Option<usize> {
     let value = value?;
     if value < 0 {
@@ -854,8 +833,6 @@ fn policy_error(
         text(get(rule, "message").unwrap_or(&Value::Null)).unwrap_or(&empty_message);
     let marker: Vec<u16> = "{detail}".encode_utf16().collect();
     let units = message_source.units();
-    // The substitution scan itself is proportional to arbitrary model-owned
-    // text, so admit its work before inspecting any units.
     ctx.charge_work(units.len(), Utf16::default())?;
     let mut occurrences = 0usize;
     let mut i = 0;
@@ -870,9 +847,6 @@ fn policy_error(
     let message_capacity = units
         .len()
         .saturating_add(error.detail.len().saturating_mul(occurrences));
-    // Charge every model-owned diagnostic string and the replacement buffer
-    // before cloning/allocating them. They are private copies, so this is
-    // cooperative work accounting rather than the serialized-text ceiling.
     ctx.charge_work(
         code_source
             .len()
@@ -907,9 +881,6 @@ fn policy_error(
     })
 }
 
-/// Upper bound the decimal chunk-by-growing-limb work used by num-bigint's
-/// pinned radix-10 parser. Charge before its opaque allocation/arithmetic loop
-/// so caller meters can refuse expensive coefficients.
 fn decimal_parse_work(digits: usize) -> u64 {
     if digits == 0 {
         return 0;
@@ -947,9 +918,6 @@ fn format_decimal(value: &BigInt, ctx: &mut Context<'_>) -> Result<String, Liter
     Ok(text)
 }
 
-/// Format a numeric BigInt for the JavaScript numeric adapter using the same
-/// precharged radix-10 work estimate and post-format cooperative checks as
-/// core literal evaluation.
 pub(crate) fn format_bigint_decimal_for_numeric(
     value: &BigInt,
     ctx: &mut Context<'_>,
@@ -971,9 +939,6 @@ fn parse_token_digits(
     ctx: &mut Context<'_>,
 ) -> Result<CanonicalInteger, LiteralFault> {
     let units = token.units();
-    // Numeric tokens are typed carrier strings, not serialized source text.
-    // Bound scanning before materializing ASCII digits; do not apply the
-    // source/output text ceiling to an admitted coefficient.
     ctx.charge_work(units.len(), Utf16::default())
         .map_err(LiteralFault::from_engine)?;
     let s = token.to_utf8().map_err(|_| fail("numeric-token"))?;
@@ -1048,8 +1013,6 @@ fn parse_token_digits(
         digits.push_str(&s[frac_start..frac_start + frac_len]);
     }
     let trimmed = digits.trim_start_matches('0');
-    // The predecessor canonicalizes zero before applying the exponent spelling
-    // bound; retain that behavior, including negative zero.
     if trimmed.is_empty() {
         return Ok(CanonicalInteger {
             negative: false,
@@ -1059,9 +1022,6 @@ fn parse_token_digits(
     let digits = trimmed;
     let exponent = if let Some((start, end)) = exponent_range {
         let source = &s[start..end];
-        // Preserve the shared literal/schema contract: the bound includes an
-        // optional sign. The tuple encoder applies its specific admission
-        // before calling this parser.
         if source.len() > 32 {
             return Err(fail("numeric-exponent"));
         }
@@ -1174,9 +1134,6 @@ pub fn exact_coefficient(
     })
 }
 
-/// Parse an exact numeric token into canonical sign/digits without constructing
-/// a BigInt. The parser is shared with [`exact_coefficient`] so grammar,
-/// exponent, scale, precision, and resource refusal order stay aligned.
 pub fn exact_coefficient_digits(
     token: &Utf16,
     scale: i64,
@@ -1379,8 +1336,6 @@ fn unicode_count(value: &Utf16) -> Result<usize, LiteralFault> {
     }
     Ok(count)
 }
-/// Admit one JSON value of the core `json` family: Unicode scalar strings and
-/// member names, unique member names and finite numbers, within the depth limit.
 fn check_json_value(
     value: &Value,
     depth: usize,
@@ -1503,8 +1458,6 @@ fn apply_refinements(
                     if width < bits {
                         true
                     } else if width == bits {
-                        // Charge before `abs` and the radix conversion allocate
-                        // private intermediates; this is work, not source text.
                         ctx.charge_work_u64(width, Utf16::default())
                             .map_err(LiteralFault::from_engine)?;
                         number
@@ -1759,8 +1712,8 @@ fn evaluate(
                 )?
             }
             if set {
-                // CONTRACT-084: set items are distinct under the item Field's
-                // exact core equality; order carries no meaning.
+                // CONTRACT-084 set items are distinct under exact core equality; order carries no meaning.
+                
                 let mut seen = std::collections::BTreeSet::new();
                 for child_value in array(items).unwrap() {
                     let identity = exact_identity(child, child_value, policy, ctx)?;
@@ -1807,8 +1760,8 @@ fn evaluate(
     let fam = family(field, policy).ok_or_else(|| fail("family"))?;
     let raw = carrier(value, fam).ok_or_else(|| fail("family"))?;
     if str_at(fam, "mechanic").as_deref() == Some("json") {
-        // CONTRACT-084: one exact JSON value. No core refinement applies, so
-        // defaults may carry it; allowed values still need equality and refuse.
+        // CONTRACT-084 one exact JSON value; defaults may carry it, allowed values still need equality.
+        
         if get(field, "allowedValues").is_some() {
             return Err(fail("equality"));
         }
@@ -1828,10 +1781,6 @@ fn evaluate(
         && str_at(fam, "mechanic").as_deref() == Some("unicode")
         && !matches!(raw, Value::String(_))
     {
-        // `identity()` calls unicodeCount first, then evaluate computes the
-        // count used by before/after refinements. The host path runs both
-        // checkpoints against the admitted copy; direct Rust callers retain
-        // their existing single portable compatibility pass.
         let count = if host.is_some() {
             let _ = public_string_carrier_count(raw, host, ctx)
                 .map_err(LiteralFault::from_engine)?;
@@ -1885,9 +1834,6 @@ fn evaluate(
             return Ok(());
         }
         if has_length {
-            // The dynamic unicode loop fails for positive lengths above; for
-            // zero-length carriers, continue through normal allowed-value
-            // evaluation rather than silently accepting them.
         }
     }
     let _identity = exact_identity(field, value, policy, ctx)?;
@@ -1929,9 +1875,6 @@ pub fn literal_errors(
     literal_errors_admitted(&document, &field, &value, enabled, policy, ctx)
 }
 
-/// Evaluate inputs that have already crossed ordinary `Value` admission in
-/// the current operation. Interpreter and binding internals use this helper
-/// to avoid charging a second copy of the same admitted values.
 pub(crate) fn literal_errors_admitted(
     document: &Value,
     field: &Value,
@@ -2213,8 +2156,6 @@ pub(crate) fn numeric_interval_admitted(
             if (end == "min" && !number.is_negative()) || (end == "max" && !number.is_positive()) {
                 return Ok(false);
             }
-            // `abs` copies the coefficient and `to_string` performs radix-10
-            // formatting. Charge their bounded cost before either allocation.
             ctx.charge_work_u64(decimal_format_work(number), Utf16::default())?;
             let digits = number.abs().to_string();
             return Ok(
@@ -2259,7 +2200,6 @@ pub(crate) fn numeric_interval_admitted(
             return Ok(false);
         }
         if target == 0 {
-            // A one-bit signed domain peaks at zero, whose radix-2 form holds no ones.
             return Ok(number.is_zero());
         }
         ctx.charge_work_u64(target, Utf16::default())?;

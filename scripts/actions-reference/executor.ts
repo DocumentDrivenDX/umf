@@ -49,10 +49,8 @@ function handlerLimitReason(error:unknown):HandlerLimitReason|undefined{
   default:return 'unclassified-limit';
  }
 }
-/** Native graph-write execution with bounded known-abort retries and explicit uncertain acknowledgement. */
 export class ReferenceActionExecutor {
  #invocationNamespaces=new Map<string,{token:symbol;guarded:boolean;invoke:(storeName:string,credential:unknown,requestInput:unknown)=>ReturnType<ReferenceActionExecutor['invoke']>}>();
- /** Trusted host construction only; artifact request fields cannot mint this lane. */
  reserveInvocationNamespace(prefix:string,beforeCommit?:(result:ReferenceCommittedResult|{status:'rejected'|'conflict';code:string})=>void|Promise<void>){
   if(!prefix)throw Error('An explicit reserved prefix is required');
   for(const name of this.#invocationNamespaces.keys())if(name!==prefix&&(name.startsWith(prefix)||prefix.startsWith(name)))throw Error('Overlapping invocation namespace');
@@ -71,10 +69,8 @@ export class ReferenceActionExecutor {
  private async invokeOwned(storeName:string,credential:unknown,requestInput:unknown,reservation?:symbol,beforeCommit?:(result:ReferenceCommittedResult|{status:'rejected'|'conflict';code:string})=>void|Promise<void>,timingObserve?:ReferenceHandlerTimingObserver):Promise<ReferenceLookupDecision|{status:'failed';code:string}|{status:'indeterminate'}>{
 
   let attemptId=randomUUID();
-  const observe=async(phase:'started'|'observed',decision:string,code:string|undefined,metadata:any)=>{try{await this.attempts.append({attemptId,phase,decision,...(code?{code}:{}),metadata:copyJson(metadata)});}catch{/* Instrumentation cannot classify business outcomes or trigger retries. */}};
+  const observe=async(phase:'started'|'observed',decision:string,code:string|undefined,metadata:any)=>{try{await this.attempts.append({attemptId,phase,decision,...(code?{code}:{}),metadata:copyJson(metadata)});}catch{}};
   const context:any={actor:null,requestedTarget:null,revision:null,deployment:null,policy:null,profile:{id:'umf.actions.tx',version:'1'},correlation:null};
-  // Snapshot caller data and authenticate before the first await; telemetry latency
-  // must never create a window for caller mutation of the admitted invocation.
   let request:ReferenceInvokeRequest|undefined,session:TrustedActionSession|undefined;
   let refusal:{status:'unsupported'|'denied';code:string}|undefined,unexpected:unknown;
   try{request=admitReferenceRequest(requestInput,'invoke');}catch(error){if(error instanceof UmfError)refusal={status:'unsupported',code:'PARAMETER'};else unexpected=error;}
@@ -123,15 +119,13 @@ export class ReferenceActionExecutor {
     await retainReferenceReceipt(tx,control,sequence);
     result={status:'committed',revision:prepared.target,outputs,changes,version,receipt:{store:control.store,epoch:control.epoch,version},noOp:changes.length===0,verification:'effects' in candidate?{kind:'recipe',effects:candidate.effects,postconditions,frames:'enforced',constraints:'verified'}:{kind:'handler',deployment:prepared.deployment!,postconditions,frames:'enforced',constraints:'verified',outputs:'verified'}};
    }
-   await beforeCommit?.(result); // Bound custody before business writes/outcome are committed.
+   await beforeCommit?.(result);
    if(request.key){const identity=encodeReferenceIdentity([session!.tenant,control.store,session!.principal,request.target.module,request.target.action,request.key]),fingerprint=referenceIntent(prepared.source,prepared.action,request);await tx`insert into action_outcome(store,identity,revision,fingerprint,original_intent,result) values (${control.id},${identity},${revision.id},${fingerprint},${encodeReferenceJson(request)},${encodeReferenceJson(result)})`;}
    await tx`insert into action_audit(store,expires_at,header,family,identity,revision,actor,deployment,policy_version,decision,correlation,details) values (${control.id},clock_timestamp()+make_interval(secs=>coalesce((select seconds from action_audit_retention where store=${control.id} and lookup=action_identity_lookup(${encodeReferenceIdentity([prepared.target.module,prepared.target.action])}) and identity=${encodeReferenceIdentity([prepared.target.module,prepared.target.action])}),2592000)),${encodeReferenceJson({attemptId,profile:{id:'umf.actions.tx',version:'1'},target:prepared.target})},${encodeReferenceIdentity([prepared.target.module,prepared.target.action])},${encodeReferenceIdentity(attemptId)},${revision.id},${encodeReferenceJson({principal:session!.principal,service:session!.service})},${encodeReferenceJson(prepared.deployment??null)},${control.policy_version.toString()},${result.status},${request.correlation?encodeReferenceJson(request.correlation):null},${encodeReferenceJson({attemptId,profile:{id:'umf.actions.tx',version:'1'},target:prepared.target,result})})`;
    return result;
   });}catch(error){
    if(referenceKnownAbort(error)){await observe('observed','rolled-back','TRANSIENT_ABORT',context);if(attempt<3)continue;return {status:'failed',code:'TRANSIENT_ABORT'};}
    if(error instanceof ReferenceCommitUncertain){await observe('observed','indeterminate',undefined,context);return {status:'indeterminate'};}
-   // These callback failures are classified only after begin() has rolled back.
-   // Other unexpected SQL and host failures remain visible; do not invent outcomes.
    const failure=referenceFailure(error,stage);if(failure){const reason=handlerLimitReason(error);await observe('observed',failure.status,failure.code,reason?{...context,limitDiagnostic:{profile:'umf.actions.limit-diagnostic/1',stage,reason}}:context);return failure;}
    await observe('observed','host-error',undefined,context);throw error;
   }

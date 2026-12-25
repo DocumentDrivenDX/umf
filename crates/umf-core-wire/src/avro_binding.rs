@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed tagged-wire API for the Rust Avro source-preservation operations.
 use std::collections::BTreeSet;
 
 use umf_core::{
@@ -645,10 +644,6 @@ fn inspect_document_representation(
     Ok(diagnostics)
 }
 
-/// Number tokens outside the exact JavaScript integer range cannot be host-
-/// interpreted without loss; they remain exact in the native tree. Fractional
-/// and exponent forms were interpretable approximately by the predecessor host
-/// profile and stay within range here.
 fn token_within_exact_js_range(token: &str) -> bool {
     let digits = token.strip_prefix('-').unwrap_or(token);
     match digits.parse::<u128>() {
@@ -657,13 +652,7 @@ fn token_within_exact_js_range(token: &str) -> bool {
     }
 }
 
-/// Scan retained native trees for semantics the bounded host profile retains
-/// but cannot interpret: exact integer tokens beyond the JavaScript range.
-/// They stay exact in the native tree; reporting them keeps SDK-level
-/// completeness honest so conservative edits refuse uninterpreted input
-/// instead of silently discarding meaning. Field-default conformance is owned
-/// by the admitted semantic validator, which reports every default the avsc
-/// 5.7.9 profile cannot compile as `AVRO_VALIDATOR_LIMIT` (CONTRACT-007).
+/// CONTRACT-007
 fn scan_native_interpretation(
     node: &NativeJsonNode,
     path: &Utf16,
@@ -720,13 +709,7 @@ fn inspect_native_interpretation(
     Ok(diagnostics)
 }
 
-/// Merge the two Rust inspection phases with representation and native
-/// interpretation findings into the SDK report. US-007-AC3: the report is
-/// complete when every present semantic is interpreted or explicitly retained
-/// within the bounded profile. Profile-scope notices and retained scalar
-/// defaults describe declared scope rather than loss; every other finding
-/// blocks completeness (CONTRACT-007 admission clause), including any
-/// default-conformance limit reported during admission.
+/// CONTRACT-007
 fn sdk_inspection(document: &Value, ctx: &mut Context<'_>) -> Result<Validation, EngineError> {
     let inspection = avro_document::inspect_avro_document(document, ctx)?;
     let mut validation = merge_inspection(inspection);
@@ -745,12 +728,7 @@ fn sdk_inspection(document: &Value, ctx: &mut Context<'_>) -> Result<Validation,
     Ok(validation)
 }
 
-/// Structural failures the avsc 5.7.9 compiler class refuses — unresolved
-/// named references in the supplied order and duplicate native declarations —
-/// are additionally reported as `AVRO_VALIDATOR_LIMIT`, the code CONTRACT-007
-/// reserves for validator compilation failures. The bounded profile never runs
-/// avsc itself, so the notice states the retention fact rather than claiming a
-/// compiler ran.
+/// CONTRACT-007
 fn augment_compiler_failures(validation: &mut Validation) {
     let triggers: Vec<Diagnostic> = validation
         .diagnostics
@@ -805,8 +783,6 @@ fn execute(request_value: &Value, ctx: &mut Context<'_>) -> Result<Value, Engine
             let dependencies = parse_tree_dependencies(field(payload, "dependencies"), ctx)?;
             let validation = inspect_trees(&root, &dependencies, ctx)?;
             let mut diagnostics = inspect_payload_representation(payload, ctx)?;
-            // The registry validator shares the admitted semantic checks so
-            // every surface reports the same non-conforming field defaults.
             diagnostics.extend(umf_core::avro_document::default_conformance_diagnostics(
                 payload, &[], ctx,
             )?);
@@ -912,8 +888,6 @@ fn execute(request_value: &Value, ctx: &mut Context<'_>) -> Result<Value, Engine
         "avro.editNode" | "avro.proposeNodeEdit" => {
             let document = required(request_value, "document")?;
             if op == "avro.editNode" {
-                // Conservative edits retain the pre-port gate: every present
-                // semantic must be interpreted before the change.
                 let validation = sdk_inspection(document, ctx)?;
                 if !validation.valid || !validation.complete {
                     return Err(EngineError::new(
@@ -940,7 +914,6 @@ fn execute(request_value: &Value, ctx: &mut Context<'_>) -> Result<Value, Engine
                     .map(|document| umf_core::value::copy_json(document, ctx))
                     .transpose()?
                     .ok_or_else(|| request("Avro edit proposal has no document"))?;
-                // The edited content must stay completely interpreted as well.
                 let validation = sdk_inspection(&edited, ctx)?;
                 if !validation.valid || !validation.complete {
                     return Err(EngineError::new(

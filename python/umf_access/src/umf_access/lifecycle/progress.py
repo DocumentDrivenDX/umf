@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fixed owner-only durable receipts for mixed migration phases."""
 from __future__ import annotations
 
 import hashlib
@@ -53,7 +52,6 @@ JOIN pg_catalog.pg_roles r ON r.oid=c.relowner WHERE n.nspname=%s AND c.relname=
 
 
 def _canonical_bytes(value: Any) -> bytes:
-    """Bounded JSON subset used for phase receipt hashes."""
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')
 
 
@@ -62,7 +60,6 @@ def _phase_digest(phase: dict[str, Any], steps: list[dict[str, Any]]) -> str:
 
 
 def _verified_phases(plan: dict[str, Any]) -> list[dict[str, Any]]:
-    """Check exact ordered step coverage before consulting or creating progress."""
     profile = plan.get('executionProfile')
     phases = plan.get('phases')
     options_version = plan.get('options', {}).get('version')
@@ -112,9 +109,6 @@ def _verified_phases(plan: dict[str, Any]) -> list[dict[str, Any]]:
             or type(phases) is not list or type(plan.get('steps')) is not list):
         raise CatalogError('mixed-phase-profile')
     if not phases:
-        # A v0.3 source-only plan can have no native operations (for example,
-        # an added typed command). It publishes through the host's atomic
-        # no-effect finalizer and must not create a progress relation.
         if options_version in ('umf.table-migration-options/0.3','umf.table-migration-options/0.4') and not plan['steps']:
             return phases
         raise CatalogError('mixed-phase-profile')
@@ -266,12 +260,6 @@ def _verified_phases(plan: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _verify_field_replacement_phase(plan: dict[str, Any], phase: dict[str, Any],
                                     selected: list[dict[str, Any]]) -> None:
-    """Validate the closed host-facing shape for the atomic G11 phase.
-
-    Compiler verification remains authoritative for complete source/dependency
-    correspondence and DAG construction. This boundary independently refuses
-    phase or target mutations before host custody or native effects.
-    """
     options = plan.get('options')
     steps = plan.get('steps')
     if (plan.get('version') != 'umf.table-migration/0.6'
@@ -422,7 +410,6 @@ def _create_progress(connection: Any, schema: str, name: str = PROGRESS) -> dict
 
 
 def _verify_progress_schema(connection: Any, source: dict[str, Any], *, create: bool = False) -> bool:
-    """Exact schema, owner, heap, constraints, indexes and default ACL check."""
     schema, owner = source['configuration']['schema'], source['configuration']['ownerRole']
     grantees = _tolerated_grantees(source['configuration'])
     state = _one(connection, _STATE, (schema, PROGRESS))
@@ -432,8 +419,6 @@ def _verify_progress_schema(connection: Any, source: dict[str, Any], *, create: 
         _create_progress(connection, schema)
         state = _one(connection, _STATE, (schema, PROGRESS))
     if tuple(state[:12]) != ('r','p',owner,False,False,False,False,False,'d',False,False,False):
-        # Relhasrules and relreplident are checked separately below; keep the
-        # expected tuple explicit to reject views, partitions, RLS and triggers.
         raise CatalogError('progress-catalog-mismatch')
     owner_id, relation_id = state[12:14]
     if state[14] != _one(connection, "SELECT oid FROM pg_catalog.pg_am WHERE amname='heap'")[0]:
@@ -478,7 +463,6 @@ def _progress_rows(connection: Any, schema: str) -> list[dict[str, Any]]:
 
 
 def _write_progress(connection: Any, schema: str, receipt: dict[str, Any]) -> None:
-    """Upsert is only called inside the same transaction as its required phase."""
     payload = json.dumps(receipt['completedSteps'], separators=(',', ':'))
     witness = None if receipt['prefixWitness'] is None else json.dumps(receipt['prefixWitness'], separators=(',', ':'))
     _execute(connection, 'INSERT INTO '+_q(schema)+'.'+_q(PROGRESS)+' (migration_id,plan_digest,expected_head,file_digest,phase_index,state,phase_digest,completed_steps,prefix_witness) VALUES (%s,%s,%s,%s,%s,%s,%s,%s::pg_catalog.jsonb,%s::pg_catalog.jsonb) ON CONFLICT (migration_id) DO UPDATE SET phase_index=EXCLUDED.phase_index,state=EXCLUDED.state,phase_digest=EXCLUDED.phase_digest,completed_steps=EXCLUDED.completed_steps,prefix_witness=EXCLUDED.prefix_witness',

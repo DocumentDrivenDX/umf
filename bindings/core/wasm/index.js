@@ -49,7 +49,6 @@ export {isWireAdmissionError} from './src/wire.js';
 export {isBit128EngineError};
 export {isHostJsonResponseError} from './src/host-json.js';
 
-/** Invoke the opt-in Rust reference pass over tagged wire. The caller must have structurally validated pack first. */
 export function executeArtifactReferencesBindingWire(module, wireJson, controlDispatcher) {
   if (typeof module?.executeArtifactReferencesWire !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   return module.executeArtifactReferencesWire(wireJson, controlDispatcher);
@@ -59,7 +58,6 @@ const weakSetHas = Function.call.bind(WeakSet.prototype.has);
 const weakSetAdd = Function.call.bind(WeakSet.prototype.add);
 export function isNativeUmfCoreError(error) { return error !== null && (typeof error === 'object' || typeof error === 'function') && weakSetHas(nativeUmfCoreErrors, error); }
 function nativeCoreError(failure) { const error = new UmfCoreError(failure.code, failure.message, failure.path); weakSetAdd(nativeUmfCoreErrors, error); return error; }
-// Host adapters call this constructor only for errors returned by Rust.
 function NativeCoreErrorType(code, message, path) { return nativeCoreError({code, message, path}); }
 export {JAVASCRIPT_NUMERIC_PROFILE};
 export {SECURITY_LOGIC_PROFILE};
@@ -90,7 +88,6 @@ export {AVRO_DOCUMENT_INSPECT_PROFILE};
 export const RECORD_TYPE_BINDING_PROFILE = 'umf.record-type-binding/1.0.0';
 export {JSON_SCHEMA_PROFILE};
 export {DOCUMENT_COMPARISON_PROFILE};
-/** Execute the explicitly selected Record Type tagged wire profile over WASM. */
 export function executeRecordTypeBindingWire(module, wireJson, controlDispatcher) {
   if (typeof module?.executeRecordTypeWire !== 'function' || typeof module?.recordTypeBindingProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.recordTypeBindingProfileVersion() !== RECORD_TYPE_BINDING_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -109,31 +106,26 @@ export function isCoreBit128FieldBindingError(error) {
   return error !== null && (typeof error === 'object' || typeof error === 'function') && coreBit128WeakSetHas(coreBit128FieldErrors, error);
 }
 
-/** Create the opt-in protection source identity and transform-reference resolver. */
 export function createSecurityProtectionSourceEngine(module) {
   if (typeof module?.executeSecurityProtectionSourceWire !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   return createSecurityProtectionSourceEngineWithWire(wire => module.executeSecurityProtectionSourceWire(wire), NativeCoreErrorType);
 }
 
-/** Create the Rust-owned Security policy source and V2 representation engine. */
 export function createSecurityPolicySourceEngine(module) {
   if (typeof module?.execute_security_policy_source_wire !== 'function') throw new Error('RUST_BINDING_MISSING');
   return createSecurityPolicySourceEngineWithWire(wire => module.execute_security_policy_source_wire(wire), NativeCoreErrorType);
 }
 
-/** Create the opt-in Rust engine for bounded protection-query property inspection. */
 export function createSecurityQueryPropertiesEngine(module) {
   if (typeof module?.executeSecurityQueryPropertiesWire !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   return createSecurityQueryPropertiesEngineWithWire(wire => module.executeSecurityQueryPropertiesWire(wire), NativeCoreErrorType);
 }
 
-/** Create the opt-in Rust engine for exact protection domain resolution. */
 export function createSecurityProtectionDomainsEngine(module) {
   if (typeof module?.executeSecurityDomainsWire !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   return createSecurityProtectionDomainsEngineWithWire(wire => module.executeSecurityDomainsWire(wire), NativeCoreErrorType);
 }
 
-/** Create the opt-in Rust engine for bounded typed protection-parameter literal admission. */
 export function createSecurityProtectionParametersEngine(module) {
   if (typeof module?.executeSecurityProtectionParametersWire !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   return createSecurityProtectionParametersEngineWithWire(wire => module.executeSecurityProtectionParametersWire(wire), NativeCoreErrorType);
@@ -143,7 +135,6 @@ function hasBrowserRuntime(host) {
   return !!host && typeof host.WebAssembly === 'object' && typeof host.WebAssembly.instantiate === 'function';
 }
 
-/** Create the opt-in synchronous trusted semantic validator registry over WASM. */
 function createSemanticTypeRegistryAdmitted(module, controls, callbackProfile = 'report-work') {
   if (typeof module?.executeSemanticValueWire !== 'function') throw new Error('WASM_BINDING_MISSING');
   return createSemanticTypeRegistryWithWire(module, {getControlBridge: () => hasControls(controls) ? createControlBridge(controls) : undefined, ErrorType: UmfCoreError,callbackProfile});
@@ -154,13 +145,11 @@ export function createSemanticTypeRegistry(module, options = {}) {
   return createSemanticTypeRegistryAdmitted(module, controls);
 }
 
-/** Create the default-root registry adapter with the exact TypeScript callback contract. */
 export function createDefaultSemanticTypeRegistry(module, options = {}) {
   const {controls} = codegenOptions(options);
   return createSemanticTypeRegistryAdmitted(module, controls, 'typescript');
 }
 
-/** Initialize the opt-in browser semantic value registry over the Rust/WASM module. */
 export async function initializeSemanticValueWasm(loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   const {controls} = codegenOptions(options);
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
@@ -169,7 +158,6 @@ export async function initializeSemanticValueWasm(loader = loadDefaultWasmModule
   return createSemanticTypeRegistryAdmitted(module, controls);
 }
 
-/** Initialize the default-root semantic registry with the TypeScript callback contract. */
 export async function initializeDefaultSemanticValueWasm(loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   const {controls} = codegenOptions(options);
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
@@ -207,7 +195,6 @@ export function createTemporalEngine(module) {
   });
 }
 
-/** Initialize the standalone temporal adapters without requiring engine resources. */
 export async function initializeTemporalWasm(loader = loadDefaultWasmModule, host = globalThis) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -217,12 +204,10 @@ export async function initializeTemporalWasm(loader = loadDefaultWasmModule, hos
 
 export const ACCESS_TEMPORAL_PROFILE = 'umf-access-temporal/0.1.0';
 
-/** Create the explicit CONTRACT-075 parser over the Rust tagged-wire operation. */
 export function createAccessTemporalEngine(module) {
   if (typeof module?.executeAccessTemporalWire !== 'function' || typeof module?.accessTemporalProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.accessTemporalProfileVersion() !== ACCESS_TEMPORAL_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
   return Object.freeze({parseAccessTemporal(kind, token) {
-    // Mirror the reference's observable precedence before any reflection or wire traversal.
     if (typeof token !== 'string') throw new TypeError('Access temporal requires text');
     if (typeof kind !== 'string') throw new RangeError('Access temporal kind');
     const wire = encodeRequestWire({op: 'parseAccessTemporal', args: {kind, token}});
@@ -237,7 +222,6 @@ export function createAccessTemporalEngine(module) {
   }});
 }
 
-/** Initialize only the explicitly selected access-temporal WASM operation. */
 export async function initializeAccessTemporalWasm(loader = loadDefaultWasmModule, host = globalThis) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -245,18 +229,15 @@ export async function initializeAccessTemporalWasm(loader = loadDefaultWasmModul
   return createAccessTemporalEngine(module);
 }
 
-/** Create the opt-in `umf-128/1` codec over a loaded Rust/WASM module. */
 export function createBit128Engine(module, options = {}) {
   if (typeof module?.executeBit128Wire !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   return createBit128EngineWithWire((wire, control) => module.executeBit128Wire(wire, control), options);
 }
-/** Create the opt-in `umf-json-number/0.1` exact number check over WASM. */
 export function createJsonNumberEngine(module, options = {}) {
   if (typeof module?.executeJsonNumberWire !== 'function' || typeof module?.jsonNumberProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.jsonNumberProfileVersion() !== JSON_NUMBER_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
   return createJsonNumberEngineWithWire((wire, control) => module.executeJsonNumberWire(wire, control), options, NativeCoreErrorType);
 }
-/** Initialize the opt-in exact JSON number operation in a browser. */
 export async function initializeJsonNumberWasm(loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -264,7 +245,6 @@ export async function initializeJsonNumberWasm(loader = loadDefaultWasmModule, h
   return createJsonNumberEngine(module, options);
 }
 
-/** Initialize the standalone `umf-128/1` Rust/WASM codec. */
 export async function initializeBit128Wasm(loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -272,7 +252,6 @@ export async function initializeBit128Wasm(loader = loadDefaultWasmModule, host 
   return createBit128Engine(module, options);
 }
 
-/** Initialize the distributed Rust/WASM module asynchronously; returned operations are synchronous. */
 export async function initializeWasm(loader = loadDefaultWasmModule, host = globalThis, resources, options) {
   if (descriptor(options ?? Object.create(null), 'profile', false) === 'hard-isolated') throw new UmfCoreError('RESOURCE_PROFILE_UNAVAILABLE', 'HardIsolated resource profile is unavailable');
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
@@ -282,7 +261,6 @@ export async function initializeWasm(loader = loadDefaultWasmModule, host = glob
   return createEngine(module, resources, options);
 }
 
-/** Initialize WASM and expose the additive core-model operation surface. */
 export async function initializeCoreModelWasm(resources, loader = loadDefaultWasmModule, host = globalThis, options) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -291,7 +269,7 @@ export async function initializeCoreModelWasm(resources, loader = loadDefaultWas
   return createCoreModelEngine(module, resources, options);
 }
 
-/** @internal Initialize the default-root model facade without tuple admission while tuple exports remain TypeScript. */
+/** @internal */
 export async function initializeCoreModelRootWasm(resources, loader = loadDefaultWasmModule, host = globalThis, options) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -300,7 +278,6 @@ export async function initializeCoreModelRootWasm(resources, loader = loadDefaul
   return createCoreModelRootEngine(module, resources, options);
 }
 
-/** Initialize the opt-in Rust-owned umf.host-json/1 record-values input route. */
 export async function initializeCoreRecordValuesHostInputWasm(resources, loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -317,7 +294,6 @@ export async function initializeCoreRecordValuesHostInputWasm(resources, loader 
   });
 }
 
-/** Initialize Rust-owned staged host admission for the core kind/nullability operations. */
 export async function initializeCoreKindNullabilityHostInputWasm(resources, loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -327,8 +303,6 @@ export async function initializeCoreKindNullabilityHostInputWasm(resources, load
   const rawResourceControls = descriptor(options, 'resourceControls', false);
   const resourceControls = rawResourceControls === undefined ? controls : codegenOptions({controls:rawResourceControls}).controls;
   const names = ['coreSchema', 'referenceSchema', 'packageSchema', 'constraints', 'domainPolicy'];
-  // Resource setup is a factory operation with its own fresh control ledger;
-  // operation calls below receive separate fresh ledgers.
   const initializeBridge = hasControls(resourceControls) ? createControlBridge(resourceControls) : undefined;
   const initializeWork = admissionWork(initializeBridge);
   initializeWork?.(1);
@@ -369,7 +343,6 @@ export async function initializeCoreKindNullabilityHostInputWasm(resources, load
   });
 }
 
-/** Initialize the opt-in Rust-owned source/input/receipt admission route for full Dataset values. */
 export async function initializeCoreDatasetValuesHostInputWasm(resources, loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -409,7 +382,6 @@ export async function initializeCoreDatasetValuesHostInputWasm(resources, loader
   });
 }
 
-/** Initialize the standalone Iceberg schema JSON engine using pinned WASM resources. */
 export async function initializeIcebergSchemaWasm(loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -417,7 +389,6 @@ export async function initializeIcebergSchemaWasm(loader = loadDefaultWasmModule
   return createIcebergSchemaEngine(module, options);
 }
 
-/** Initialize the opt-in CONTRACT-002 adapter in a browser-compatible WASM host. */
 export async function initializeJsonSchemaWasm(loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   codegenOptions(options);
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
@@ -426,7 +397,6 @@ export async function initializeJsonSchemaWasm(loader = loadDefaultWasmModule, h
   return createJsonSchemaEngine(module, options);
 }
 
-/** Initialize the opt-in Protobuf descriptor inspector in a browser. */
 export async function initializeProtobufInspectWasm(loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -471,9 +441,6 @@ function runRawJsonValue(module, nativeFunction, input, format, controls, encode
   return fromWire(JSON.parse(response.wire));
 }
 
-// Match src/model/json.ts copyJson admission before converting host values to wire.
-// The explicit catalog opt-in raises only the finite value budget; depth and
-// every other bound stay at their ordinary values.
 function copyTypescriptJsonHostValue(input, work, maxValues) {
   const active = new Set();
   let values = 0;
@@ -755,8 +722,6 @@ function callbackFailureText(error) {
   if (typeof error === 'string' || typeof error === 'number' || typeof error === 'boolean' || typeof error === 'bigint' || error == null) {
     return String(error);
   }
-  // Walk data descriptors only: preserve inherited built-in Error names
-  // without invoking message/name accessors or hostile proxy traps.
   try {
     const message = Object.getOwnPropertyDescriptor(error, 'message');
     if (message && Object.hasOwn(message, 'value') && typeof message.value === 'string') {
@@ -770,7 +735,7 @@ function callbackFailureText(error) {
         current = Object.getPrototypeOf(current);
       }
     }
-  } catch { /* hostile proxy */ }
+  } catch {  }
   return 'Host callback failed';
 }
 
@@ -790,9 +755,6 @@ function invoke(module, request, callbacks, profile, controls, accountHost = fal
   };
   const controlBridge = sharedControlBridge ?? (hasControls(controls) ? createControlBridge(controls) : undefined);
   const hostWork = accountHost ? (sharedHostWork ?? admissionWork(controlBridge)) : undefined;
-  // CONTRACT-001 public signaling: unadmittable host graphs throw coded errors
-  // at validateDocument; ancestor-cycle detection keeps cycles out of the
-  // depth-budget classification on this validation boundary.
   const requestWire = encodeRequestWire(request, hostWork, {detectCycles: request.op === 'validate'});
   let responseText;
   if (editor) {
@@ -853,23 +815,21 @@ export function createEngine(module, resources, options = {}) {
   return createEngineInternal(module, resources, options, false);
 }
 
-/** Create the opt-in cardinality/kind/nullability ideal API over WASM. */
 export function createCoreModelEngine(module, resources, options = {}) {
   return createEngineInternal(module, resources, options, true);
 }
 
-/** @internal Create the default-root model facade without tuple admission while tuple exports remain TypeScript. */
+/** @internal */
 export function createCoreModelRootEngine(module, resources, options = {}) {
   return createEngineInternal(module, resources, options, true, false, true);
 }
 
-/** @internal Create the default-root model facade with retained Rust key-tuple operations. */
+/** @internal */
 export function createCoreModelRootKeyTupleEngine(module, resources, options = {}) {
   const {encodeCoreKeyTuple, verifyCoreKeyTuple, ...model} = createEngineInternal(module, resources, options, true, true, true);
   return Object.freeze(model);
 }
 
-/** Private opt-in retained model and Kind/Nullability dispatcher. */
 export async function initializeCoreModelRootKindNullabilityWasm(resources, loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -881,7 +841,6 @@ export async function initializeCoreModelRootKindNullabilityWasm(resources, load
   return Object.freeze(api);
 }
 
-/** Create the private opt-in Rust-owned host-admission engine for Core Cardinality. */
 export function createCoreCardinalityHostInputEngine(module, resources, options = {}) {
   const {controls} = codegenOptions(options);
   const rawResourceControls = descriptor(options ?? Object.create(null), 'resourceControls', false);
@@ -890,7 +849,6 @@ export function createCoreCardinalityHostInputEngine(module, resources, options 
   return createEngineInternal(module, resources, options, false, false, false, true);
 }
 
-/** Create the opt-in current-core 0.10.0 Bit128/UUID Field authoring route. */
 export function createCoreBit128FieldEngine(module, resources, options = {}) {
   if (typeof module?.executeCoreBit128FieldRequestWire !== 'function') throw new UmfCoreError('RUST_WASM_BINDING_MISSING', 'WASM binding does not expose the closed Core Bit128 Field route');
   const {profile, controls} = codegenOptions(options);
@@ -905,7 +863,6 @@ export function createCoreBit128FieldEngine(module, resources, options = {}) {
     const bridge = hasControls(controls) ? createControlBridge(controls) : undefined;
     const work = admissionWork(bridge);
     work?.(1);
-    // Preserve predecessor copy order and do not traverse a wrong scalar type.
     const sourceCopy = copyCoreJsonInput(source, CoreBit128FieldBindingError);
     const identityCopy = copyCoreJsonInput(identity, CoreBit128FieldBindingError);
     const selectedType = scalarType === 'bits128' || scalarType === 'uuid' ? scalarType : null;
@@ -921,7 +878,6 @@ export function createCoreBit128FieldEngine(module, resources, options = {}) {
   });
 }
 
-/** Initialize the opt-in browser current-core Bit128/UUID Field authoring route. */
 export async function initializeCoreBit128FieldWasm(resources, loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -929,7 +885,6 @@ export async function initializeCoreBit128FieldWasm(resources, loader = loadDefa
   return createCoreBit128FieldEngine(module, resources, options);
 }
 
-/** Create the opt-in retained WASM Record Type declaration/verification engine. */
 export function createCoreRecordTypeEngine(module, resources, options = {}) {
   const Runtime = module?.CoreRecordTypeVerificationRuntime;
   if (typeof Runtime !== 'function' || typeof Runtime.prototype?.prepareVerification !== 'function' ||
@@ -1035,7 +990,6 @@ export function createCoreRecordTypeEngine(module, resources, options = {}) {
   return Object.freeze(api);
 }
 
-/** Create the opt-in retained WASM Core Record Members inspector. */
 export function createCoreRecordMembersEngine(module, resources, options = {}) {
   const Runtime = module?.CoreRecordMembersInspectionRuntime;
   if (typeof Runtime !== 'function' || typeof Runtime.prototype?.inspect !== 'function') {
@@ -1071,7 +1025,6 @@ export function createCoreRecordMembersEngine(module, resources, options = {}) {
     const work = admissionWork(bridge);
     work?.(1);
     try {
-      // Keep predecessor argument admission order: serialize source before identity.
       const sourceWire = encodeWire(source, {maxDepth: 128, maxValues: 100_000, work});
       const identityWire = encodeWire(identity, {maxDepth: 128, maxValues: 100_000, work});
       return nativeKeyTupleResult(runtime.inspect(sourceWire, identityWire, bridge), work);
@@ -1087,7 +1040,6 @@ export function createCoreRecordMembersEngine(module, resources, options = {}) {
   });
 }
 
-/** Create the opt-in retained Rust Core Key tuple engine over an initialized WASM module. */
 export function createCoreKeyTupleEngine(module, resources, options = {}) {
   const runtimePrototype = module?.CoreKeyTupleRuntime?.prototype;
   if (typeof module?.CoreKeyTupleRuntime !== 'function' || typeof runtimePrototype?.prepare !== 'function' || typeof runtimePrototype?.prepareVerification !== 'function' || typeof runtimePrototype?.prepareEncoding !== 'function' || typeof module.PreparedCoreKeyTupleEncodeHandle?.prototype?.encodeWithOptions !== 'function') {
@@ -1102,7 +1054,6 @@ export function createCoreKeyTupleEngine(module, resources, options = {}) {
   });
 }
 
-/** Initialize WASM and create the opt-in retained Rust Core Key tuple engine. */
 export async function initializeCoreKeyTupleWasm(resources, loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -1111,7 +1062,6 @@ export async function initializeCoreKeyTupleWasm(resources, loader = loadDefault
   return createCoreKeyTupleEngine(module, resources, options);
 }
 
-/** Create the opt-in standalone Iceberg schema JSON engine over pinned Rust resources. */
 export function createIcebergSchemaEngine(module, options = {}) {
   if (typeof module?.executeIcebergWire !== 'function' || typeof module?.icebergSchemaProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.icebergSchemaProfileVersion() !== ICEBERG_SCHEMA_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -1139,7 +1089,6 @@ export function createIcebergSchemaEngine(module, options = {}) {
   });
 }
 
-/** Create the opt-in Iceberg table engine over the closed Rust table wire. */
 export function createIcebergTableEngine(module, options = {}) {
   if (typeof module?.executeIcebergTableWire !== 'function' || typeof module?.icebergTableProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.icebergTableProfileVersion() !== ICEBERG_TABLE_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -1173,7 +1122,6 @@ export function createIcebergTableEngine(module, options = {}) {
 }
 
 
-/** Create the opt-in Delta schema/table source engine over the closed Rust wire. */
 export function createDeltaSchemaTableEngine(module, options = {}) {
   const native = module;
   if (typeof native.executeDeltaSchemaTableWire !== 'function' || typeof native.deltaSchemaTableProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
@@ -1195,7 +1143,6 @@ export function createDeltaSchemaTableEngine(module, options = {}) {
   });
 }
 
-/** Create the opt-in Delta JSONL source/action/history engine over the closed Rust wire. */
 export function createDeltaLogEngine(module, options = {}) {
   const native = module;
   if (typeof native.executeDeltaLogWire !== 'function' || typeof native.deltaLogProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
@@ -1211,7 +1158,6 @@ export function createDeltaLogEngine(module, options = {}) {
   return Object.freeze({ capture(source,id) {return call('delta/log.capture',{source,id});}, export(document) {return call('delta/log.export',{document});}, inspect(document) {return call('delta/log.inspect',{document});}, inspectActions(document) {return call('delta/log.inspectActions',{document});}, reconcileCommits(commits) {return call('delta/log.reconcileCommits',{commits});}, reconcileCheckpointSidecars(checkpoint,commits,sidecars) {return call('delta/log.reconcileCheckpointSidecars',{checkpoint,commits,sidecars});} });
 }
 
-/** Create the opt-in Arrow integration-schema JSON preservation engine. */
 export function createArrowSchemaEngine(module, options = {}) {
   if (typeof module?.ArrowSchemaResourcesRuntime !== 'function' || typeof module?.arrowSchemaProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.arrowSchemaProfileVersion() !== ARROW_SCHEMA_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -1262,7 +1208,6 @@ export function createArrowSchemaEngine(module, options = {}) {
   });
 }
 
-/** Create the opt-in exact-source Arrow IPC capture engine over WASM. */
 export function createArrowIpcEngine(module, options = {}) {
   if (typeof module?.executeArrowIpcWire !== 'function' || typeof module?.arrowIpcProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.arrowIpcProfileVersion() !== ARROW_IPC_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -1281,7 +1226,6 @@ export function createArrowIpcEngine(module, options = {}) {
   });
 }
 
-/** Create the opt-in bounded Parquet capture/footer inspection engine over WASM. */
 export function createParquetCaptureEngine(module, options = {}) {
   if (typeof module?.executeParquetCaptureWire !== 'function' || typeof module?.parquetCaptureProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.parquetCaptureProfileVersion() !== PARQUET_CAPTURE_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -1340,7 +1284,6 @@ export function createDbtEngine(module, options = {}) {
 }
 
 export {RDF_PROFILE};
-/** Create the opt-in Rust RDF 1.1 and generalized-dataset engine over WASM. */
 export function createRdfEngine(module, options = {}) {
   if (typeof module?.executeRdfWire !== 'function' || typeof module?.rdfProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.rdfProfileVersion() !== RDF_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -1360,7 +1303,6 @@ export function createRdfEngine(module, options = {}) {
 }
 
 export {GRAPHQL_PROFILE};
-/** Create the Rust GraphQL SDL engine with callback edits inside Rust validation. */
 export function createGraphqlEngine(module, options = {}) {
   if (typeof module?.executeGraphqlWire !== 'function' || typeof module?.executeGraphqlEditWire !== 'function' || typeof module?.graphqlProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.graphqlProfileVersion() !== GRAPHQL_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -1370,7 +1312,6 @@ export function createGraphqlEngine(module, options = {}) {
   return createGraphqlOperations(module, UmfCoreError, controlBridge, hostWork, nativeCoreError);
 }
 
-/** Create the shared closed-family Rust adapter dispatcher over WASM. */
 export function createNativeFamilyDispatcher(module, options = {}) {
   if (typeof module?.executeNativeFamilyWire !== 'function' || typeof module?.nativeFamilyDispatcherProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.nativeFamilyDispatcherProfileVersion() !== NATIVE_FAMILY_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -1386,13 +1327,11 @@ export function createNativeFamilyDispatcher(module, options = {}) {
 }
 
 export {JSONLD_PROFILE};
-/** Create the public JSON-LD API over the closed Rust native-family dispatcher. */
 export function createJsonLdEngine(module, options = {}) {
   const operations = createNativeFamilyDispatcher(module, options).jsonld;
   return createJsonLdOperations((operation, fields) => operations[operation](fields));
 }
 
-/** Create one Rust-owned parser continuation session for an explicitly supplied host backend. */
 export function createPostgresqlParserSessionEngine(module, options = {}) {
   if (typeof module?.PostgresqlParserSession !== 'function') throw new Error('RUST_POSTGRESQL_PARSER_SESSION_MISSING');
   const {controls} = codegenOptions(options);
@@ -1408,7 +1347,6 @@ export function createPostgresqlParserSessionEngine(module, options = {}) {
   );
 }
 
-/** Create a Rust-owned TypeSpec source/compiler session with explicit pinned host capabilities. */
 export function createTypeSpecSessionEngine(module, {executeCompilerRequest, executeParserRequest, ...options} = {}) {
   if (typeof module?.TypeSpecSession !== 'function') throw new Error('RUST_TYPESPEC_SESSION_MISSING');
   if (typeof executeCompilerRequest !== 'function' || typeof executeParserRequest !== 'function') throw new TypeError('Pinned TypeSpec compiler and parser host callbacks are required');
@@ -1427,7 +1365,6 @@ export function createTypeSpecSessionEngine(module, {executeCompilerRequest, exe
   );
 }
 
-/** Create one Rust-owned Smithy session for explicit caller-supplied host backends. */
 export function createSmithySessionEngine(module, options = {}) {
   if (typeof module?.SmithySession !== 'function') throw new Error('RUST_SMITHY_SESSION_MISSING');
   const {controls} = codegenOptions(options);
@@ -1438,7 +1375,6 @@ export function createSmithySessionEngine(module, options = {}) {
   return createSmithySessionOperations((wire, control) => session.executeSmithySessionWire(wire, control), hostWork, nativeCoreError);
 }
 
-/** Create the opt-in pure reciprocal-rank fusion scorer over WASM. */
 export function createAccessRrfEngine(module, options = {}) {
   if (typeof module?.executeAccessRrfWire !== 'function' || typeof module?.accessRrfProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.accessRrfProfileVersion() !== ACCESS_RRF_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -1460,7 +1396,6 @@ export function createAccessRrfEngine(module, options = {}) {
   });
 }
 
-/** Create the opt-in bounded Rust Protobuf descriptor inspector. */
 export function createProtobufInspector(module, options = {}) {
   if (typeof module?.executeProtobufInspectWire !== 'function' || typeof module?.protobufInspectProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.protobufInspectProfileVersion() !== PROTOBUF_INSPECT_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -1482,7 +1417,6 @@ export function createProtobufInspector(module, options = {}) {
   });
 }
 
-/** Create the opt-in descriptor/document packet; source compiler callbacks remain separate. */
 const typedArrayPrototype = Object.getPrototypeOf(Uint8Array.prototype);
 const typedArrayTag = Object.getOwnPropertyDescriptor(typedArrayPrototype, Symbol.toStringTag).get;
 const typedArrayLength = Object.getOwnPropertyDescriptor(typedArrayPrototype, 'length').get;
@@ -1561,7 +1495,6 @@ export function createProtobufDescriptorDocumentEngine(module, options = {}) {
   });
 }
 
-/** Initialize the opt-in descriptor/document packet. */
 export async function initializeProtobufDescriptorDocumentWasm(loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   codegenOptions(options);
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
@@ -1570,7 +1503,6 @@ export async function initializeProtobufDescriptorDocumentWasm(loader = loadDefa
   return createProtobufDescriptorDocumentEngine(module, options);
 }
 
-/** Explicit caller-supplied source compiler import; export reflection remains held. */
 export function createProtobufSourceImportEngine(module, options = {}) {
   if (typeof module?.ProtobufSourceSession !== 'function' || module.protobufSourceProfileVersion?.() !== 'umf-r8-protobuf-source/0.1.0') throw new Error('RUST_WASM_BINDING_MISSING');
   const {controls} = codegenOptions(options);
@@ -1600,7 +1532,6 @@ export function createProtobufSourceImportEngine(module, options = {}) {
   });
 }
 
-/** Explicit caller-supplied source emitter. Export remains opt-in. */
 export function createProtobufSourceExportEngine(module, options = {}) {
   if (typeof module?.ProtobufSourceSession !== 'function' || module.protobufSourceProfileVersion?.() !== 'umf-r8-protobuf-source/0.1.0') throw new Error('RUST_WASM_BINDING_MISSING');
   const {controls} = codegenOptions(options);
@@ -1615,14 +1546,10 @@ export function createProtobufSourceExportEngine(module, options = {}) {
       const descriptorBytes = snapshotDescriptorBytes(prepared.binary);
       hostWork?.(descriptorBytes.byteLength);
       const result = await emitter.emit(descriptorBytes);
-      // A rejected callback propagates by identity; the boundary checkpoint is
-      // reached only after successful fulfillment.
       hostWork?.(0);
       try {
         coreProtobufSourceHostResponse(session, 'admitEmitterResultHost', result, UmfCoreError, controlBridge);
       } catch (error) {
-        // Rust has already copied the null result. Reproduce the predecessor's
-        // ordinary result.files access so null remains a native TypeError.
         if (result === null && error?.code === 'PROTOBUF_EMIT') result.files;
         throw error;
       }
@@ -1662,7 +1589,6 @@ function sourceResponseValue(response, hostWork) {
   return fromWire(JSON.parse(envelope.wire), hostWork);
 }
 
-/** Create the opt-in CONTRACT-002 Rust adapter and tree-operation surface over WASM. */
 export function createJsonSchemaEngine(module, options = {}) {
   if (typeof module?.executeJsonSchemaWire !== 'function' || typeof module?.jsonSchemaProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.jsonSchemaProfileVersion() !== JSON_SCHEMA_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -1683,7 +1609,6 @@ export function createJsonSchemaEngine(module, options = {}) {
   return createJsonSchemaOperations(call, preflight);
 }
 
-/** Private staged import profile; callers opt in and inputs are string-only. */
 import {finishJsonSchemaSourceObservation, stageJsonSchemaSource} from './src/json-schema-import-source.js';
 export const JSON_SCHEMA_STAGED_IMPORT_PROFILE = 'umf-r8-json-schema-staged-wasm-private/0.1.0';
 
@@ -1696,7 +1621,6 @@ function stagedImportUri(uri) {
   }
 }
 
-/** Create a private staged import facade. This does not change the default route. */
 export function createJsonSchemaStagedImportEngine(module) {
   if (typeof module?.JsonSchemaImportSessionHandle !== 'function' ||
       module.jsonSchemaImportSessionProfileVersion?.() !== JSON_SCHEMA_STAGED_IMPORT_PROFILE) {
@@ -1706,7 +1630,6 @@ export function createJsonSchemaStagedImportEngine(module) {
     importJsonSchema(source, options) {
       return runStagedJsonSchemaImport(module, source, options, false);
     },
-    /** Private opt-in ToString-compatible source profile; default import stays string-only. */
     importJsonSchemaHostCoercion(source, options) {
       return runStagedJsonSchemaImport(module, source, options, true);
     },
@@ -1755,7 +1678,6 @@ function runStagedJsonSchemaImport(module, source, options, hostCoercion) {
       return dispatch('finish');
 }
 
-/** Create the prepared opt-in JSON Schema adapter with a retained immutable Rust resource runtime. */
 export function createPreparedJsonSchemaEngine(module, options = {}) {
   if (typeof module?.PreparedJsonSchemaRuntimeHandle !== 'function' || typeof module?.jsonSchemaProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.jsonSchemaProfileVersion() !== JSON_SCHEMA_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -1801,7 +1723,6 @@ export function createPreparedJsonSchemaEngine(module, options = {}) {
   }));
 }
 
-/** Create the opt-in structural document comparison adapter. */
 export function createDocumentComparisonEngine(module, options = {}) {
   if (typeof module?.executeDocumentComparisonWire !== 'function' || typeof module?.documentComparisonProfile !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.documentComparisonProfile() !== DOCUMENT_COMPARISON_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -1813,7 +1734,6 @@ export function createDocumentComparisonEngine(module, options = {}) {
   });
 }
 
-/** Create the opt-in bounded Avro field-metadata projection over WASM. */
 export function createAvroFieldsEngine(module, options = {}) {
   if (typeof module?.executeAvroFieldsWire !== 'function' || typeof module?.avroFieldsProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.avroFieldsProfileVersion() !== AVRO_FIELDS_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -1833,19 +1753,16 @@ export function createAvroFieldsEngine(module, options = {}) {
   }});
 }
 
-/** Create the opt-in bounded Avro structural inspector over WASM. */
 export function createAvroInspector(module, options = {}) {
   const {controls} = codegenOptions(options);
   return createAvroInspectorWire(module, {controls, ErrorType: UmfCoreError});
 }
 
-/** Create the opt-in bounded Avro whole-document inspector over WASM. */
 export function createAvroDocumentInspector(module, options = {}) {
   const {controls} = codegenOptions(options);
   return createAvroDocumentInspectorWire(module, {controls, ErrorType: UmfCoreError});
 }
 
-/** Initialize the opt-in Avro whole-document inspector in a browser. */
 export async function initializeAvroDocumentInspectorWasm(loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -1853,13 +1770,11 @@ export async function initializeAvroDocumentInspectorWasm(loader = loadDefaultWa
   return createAvroDocumentInspector(module, options);
 }
 
-/** Create the opt-in Avro document candidate editor over WASM. */
 export function createAvroCandidateEditor(module, options = {}) {
   const {controls} = codegenOptions(options);
   return createAvroCandidateEditorWire(module, {controls, ErrorType: UmfCoreError});
 }
 
-/** Initialize the opt-in Avro structural inspector in a browser. */
 export async function initializeAvroInspectorWasm(loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -1867,7 +1782,6 @@ export async function initializeAvroInspectorWasm(loader = loadDefaultWasmModule
   return createAvroInspector(module, options);
 }
 
-/** Initialize the opt-in Avro candidate editor in a browser. */
 export async function initializeAvroCandidateEditorWasm(loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -1875,7 +1789,6 @@ export async function initializeAvroCandidateEditorWasm(loader = loadDefaultWasm
   return createAvroCandidateEditor(module, options);
 }
 
-/** Initialize the opt-in Avro field-metadata projection in a browser. */
 export async function initializeAvroFieldsWasm(loader = loadDefaultWasmModule, host = globalThis, options = {}) {
   if (!hasBrowserRuntime(host)) throw new Error('WASM_RUNTIME_UNAVAILABLE');
   const module = await loader();
@@ -1934,7 +1847,6 @@ function createEngineInternal(module, resources, options, withModel, includeKeyT
       fixedResources[name] = fromWire(toWire(resource, {maxDepth: 128, maxValues: 1_000_000, work: hostWork}), hostWork);
     }
   } else {
-    // The transport bundle is not one semantic resource tree.
     const snapshot = fromWire(toWire(resources, {maxDepth: 256, maxValues: Number.MAX_SAFE_INTEGER}));
     for (const key of names) if (!Object.hasOwn(snapshot, key)) throw new TypeError(`Missing explicit engine resource ${key}`);
     fixedResources = Object.fromEntries(names.map((key) => [key, snapshot[key]]));
@@ -2029,26 +1941,22 @@ function createEngineInternal(module, resources, options, withModel, includeKeyT
   return Object.freeze(api);
 }
 
-/** Create the opt-in Rust-backed CONTRACT-049 numeric adapter. */
 export function createJavascriptNumericEngine(module, resources, options = {}) {
   if (typeof module?.executeJavascriptNumericWire !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (resources !== undefined && typeof module.JavascriptNumericRuntime !== 'function') throw new Error('RUST_NUMERIC_PREPARED_RUNTIME_MISSING');
   return createNumericEngine(module, resources, options);
 }
 
-/** Create the opt-in Rust engine for bounded CONTRACT-062 truth/composition operations. */
 export function createSecurityLogicEngine(module, options = {}) {
   if (typeof module?.executeSecurityLogicWire !== 'function' || typeof module?.securityNotScalar !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   return createSecurityLogicEngineWithWire((wire, control, candidate) => module.executeSecurityLogicWire(wire, control, candidate), options, UmfCoreError, (value, control) => module.securityNotScalar(value, control));
 }
 
-/** Create the private Rust compact-condition evaluator with lazy host reads. */
 export function createSecurityCandidateConditionEngine(module) {
   if (typeof module?.executeSecurityCandidateConditionWire !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   return createSecurityCandidateConditionOperations((wire, callback) => module.executeSecurityCandidateConditionWire(wire, callback), UmfCoreError);
 }
 
-/** Create the opt-in pure protection-function reference engine. */
 export function createSecurityFunctionsEngine(module) {
   if (typeof module?.executeSecurityFunctionsWire !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   return createSecurityFunctionsEngineWithWire(wire => module.executeSecurityFunctionsWire(wire), NativeCoreErrorType, (source, rawControls) => {
@@ -2079,7 +1987,6 @@ function codegenOptions(options) {
   return {profile, controls};
 }
 
-/** Additive R3 compiler API over caller-supplied immutable resources. */
 export function createCodegenEngine(module, resources, options = {}) {
   const {profile, controls} = codegenOptions(options);
   if (typeof module.copyJsonWire !== 'function' || typeof module.executeRequestWire !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
@@ -2092,8 +1999,6 @@ export function createCodegenEngine(module, resources, options = {}) {
   const fixedResources = Object.create(null);
   for (const name of names) {
     const resource = descriptor(resources, name);
-    // Catalog resources have independent one-million-value budgets. The
-    // nine-resource wrapper is not one semantic resource tree.
     fixedResources[name] = fromWire(toWire(resource, {maxDepth: 128, maxValues: 1_000_000, work}), work);
   }
   const sagaPackage = descriptor(resources, 'sagaPackage', false);
@@ -2185,7 +2090,6 @@ export function createCodegenEngine(module, resources, options = {}) {
   });
 }
 
-/** Create an opt-in WASM engine that compiles explicit resources once per handle. */
 export function createRetainedCodegenEngine(module, resources, options = {}) {
   const Runtime = module?.RetainedCodegenResourcesRuntime;
   if (typeof Runtime !== 'function') throw new UmfCoreError('RUST_CODEGEN_HANDLE_UNAVAILABLE', 'WASM binding does not expose retained codegen resources');
@@ -2290,7 +2194,6 @@ export function createRetainedCodegenEngine(module, resources, options = {}) {
   });
 }
 
-/** Create one closed Rust-owned Action Plan session. */
 export function createActionPlanSessionEngine(module, options = {}) {
   if (typeof module?.ActionPlanSession !== 'function') throw new Error('RUST_ACTION_PLAN_SESSION_MISSING');
   const {controls} = codegenOptions(options);
@@ -2352,8 +2255,6 @@ export function createWorkflowEngine(module) {
   if (typeof module?.compileWorkflowJson !== 'function') {
     throw new Error('RUST_WORKFLOW_PROFILE_MISSING');
   }
-  // Modules built before the decision functions still serve inspect and compile; the
-  // decision functions then fail when called, not when the engine is created.
   const decide = name => (source, profile, request) => {
     if (typeof module[name] !== 'function') throw new Error('RUST_WORKFLOW_DECISIONS_MISSING');
     const encoded = encodeWorkflowRequest(request);

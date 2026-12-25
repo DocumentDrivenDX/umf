@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Generated source presence controls and historic compiler-artifact refusals.
-
-Current 0.10 generated models retain nullable and missing states separately.
-Historic compiler exports remain frozen evidence and are not positive support
-claims for the current engine profile.
-"""
 import hashlib
 import json
 import unittest

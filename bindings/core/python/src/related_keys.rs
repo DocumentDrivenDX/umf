@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! PyO3 bridge for the opt-in related-Key JSON parser.
-//!
-//! Python owns the outer codec and its exception choreography. This module
-//! accepts/returns Python objects only at the boundary and transports text as
-//! UTF-32LE with `surrogatepass`, so no lone surrogate passes through Rust
-//! `String`.
+//! Text crosses the boundary as UTF-32LE with `surrogatepass`, keeping lone surrogates on the Python side.
 
 use pyo3::{
     exceptions::PyValueError,
@@ -18,11 +14,8 @@ use umf_core::access_related_keys::{
 pub const PROFILE_VERSION: &str = "umf-r6-related-key-json/0.1.0";
 pub const TRUSS_COMPONENT_PROFILE_VERSION: &str = "umf-r6-truss-related-key-component/0.1.0";
 
-/// Return `(tree, failure_kind, diagnostic, offset)`.
-///
-/// Failure details are data rather than raised exceptions because the Python
-/// facade must reproduce the frozen `json.loads` exception as the suppressed
-/// context of its outer `CodecError`.
+/// Return `(tree, failure_kind, diagnostic, offset)`; failures are data so the Python facade
+/// can re-raise the frozen json.loads exception as suppressed context.
 #[pyfunction]
 pub fn related_keys_parse(
     py: Python<'_>,
@@ -52,18 +45,12 @@ pub fn related_keys_parse(
 
     let parsed = match parse_related_key_json(&input, diagnostic_profile) {
         Ok(value) => {
-            // CPython's JSON decoder enters its recursion budget once per
-            // array/object. This boundary replay also accounts for the
-            // json.loads frame on CPython 3.11; the Rust parser stays iterative
-            // and does not grow the native stack.
             let recursion =
                 RecursionBudget::enter_for_json_containers(py, &input, diagnostic_profile)?;
             drop(recursion);
             value
         }
         Err(failure) => {
-            // Check only through the first parser refusal. Invalid trailing
-            // text or later containers must not replace an earlier JSON error.
             let recursion = RecursionBudget::enter_for_json_containers(
                 py,
                 &input[..failure.offset.min(input.len())],
@@ -151,13 +138,6 @@ impl RecursionBudget {
             match point {
                 x if x == b'"' as u32 => in_string = true,
                 x if x == b'[' as u32 => {
-                    // CPython 3.11's json.loads frame consumes one recursion
-                    // level for the duration of decoding. This post-parse
-                    // replay is outside json.loads, so account for that frame
-                    // once alongside the first container.
-                    // CPython 3.14's recursion accounting no longer needs this
-                    // adjustment (and the direct-call matrix matches without
-                    // it).
                     if !modeled_json_loads_frame && profile == DiagnosticProfile::Cpython311 {
                         budget.enter(py, " while decoding a JSON array from a unicode string")?;
                     }
@@ -214,9 +194,7 @@ pub fn related_keys_profile_version() -> &'static str {
     PROFILE_VERSION
 }
 
-/// Match the bounded Truss component profile over an already encoded JSON
-/// metadata fragment. Python retains generated-Key identity and other decoder
-/// admission; this operation does not inspect native engine values.
+/// Match the bounded Truss component profile over an already encoded JSON metadata fragment.
 #[pyfunction]
 pub fn related_keys_truss_component_profile_matches(
     text: &str,

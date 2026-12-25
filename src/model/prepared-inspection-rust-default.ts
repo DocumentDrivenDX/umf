@@ -20,7 +20,6 @@ function freeze(value:unknown):void {
     Object.freeze(value);
   }
 }
-/** Rust owns source admission, exact identity lookup and each selected meaning. */
 export function createPreparedCoreInspectionRustDefault(engine:Engine,isNativeError:(error:unknown)=>boolean=()=>false){
   const call=<T>(work:()=>unknown):T=>{try{return work() as T;}catch(error){
     if(!isNativeError(error))throw error;

@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Schedule closed native-head checks through existing per-call session leases.
-
-These observations never grant data-operation admission. No source plan SQL,
-installer authority, process-global pool or caller-selected query is accepted.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -21,7 +16,7 @@ from .session_sync import SyncSession
 
 
 def _prepare(session, identity, bundle, reference, correspondence=False):
-    session.policy.role(identity)  # reject unregistered subjects before source work or leases
+    session.policy.role(identity)
     if not session.policy.catalog_only:
         raise SessionError('head observation requires catalog-only session resolution')
     options = {'statement_timeout_ms':session.policy.statement_timeout_ms,'lock_timeout_ms':session.policy.lock_timeout_ms}
@@ -91,7 +86,6 @@ async def _drive_async(session, native, steps):
 
 def observe_table_head(session: SyncSession, identity: SessionIdentity,
                        bundle: dict[str, object], reference: dict[str, object]) -> dict[str, Any]:
-    """Use one authenticated sync lease, preserving its declared TX ownership."""
     probe = _prepare(session,identity,bundle,reference)
     try:
         with session.open(identity,read_only=True) as native:
@@ -104,10 +98,6 @@ def observe_table_head(session: SyncSession, identity: SessionIdentity,
 
 async def observe_table_head_async(session: AsyncSession, identity: SessionIdentity,
                                   bundle: dict[str, object], reference: dict[str, object]) -> dict[str, Any]:
-    """Async counterpart; cancellation propagates after shielded lease cleanup."""
-    # Source preparation invokes the synchronous native bundle verifier. Run it
-    # off the event loop; it has no driver/lease access, so cancelled preparation
-    # cannot later acquire a connection. All database IO stays async.
     probe = await asyncio.to_thread(_prepare,session,identity,bundle,reference)
     try:
         async with session.open(identity,read_only=True) as native:
@@ -120,7 +110,6 @@ async def observe_table_head_async(session: AsyncSession, identity: SessionIdent
 
 def verify_table_correspondence(session: SyncSession, identity: SessionIdentity,
                                 bundle: dict[str, object], reference: dict[str, object]) -> dict[str, Any]:
-    """Observe live roles/ACLs/table shape in one lease; never admit an operation."""
     probe = _prepare(session,identity,bundle,reference,True)
     try:
         with session.open(identity,read_only=True) as native:
@@ -133,7 +122,6 @@ def verify_table_correspondence(session: SyncSession, identity: SessionIdentity,
 
 async def verify_table_correspondence_async(session: AsyncSession, identity: SessionIdentity,
                                            bundle: dict[str, object], reference: dict[str, object]) -> dict[str, Any]:
-    """Async live correspondence using the same fixed checks and cleanup contract."""
     probe = await asyncio.to_thread(_prepare,session,identity,bundle,reference,True)
     try:
         async with session.open(identity,read_only=True) as native:
@@ -145,7 +133,6 @@ async def verify_table_correspondence_async(session: AsyncSession, identity: Ses
 
 
 def _prepare_generated(session, identity, admitted, reference, correspondence=True):
-    """Prepare compiler-free source checks from an issued native projection."""
     session.policy.role(identity)
     if not session.policy.catalog_only:
         raise SessionError('head observation requires catalog-only session resolution')

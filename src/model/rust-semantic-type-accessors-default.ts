@@ -22,7 +22,6 @@ function invoke<T>(operation:()=>T,isHostJsonResponseError:HostJsonResponseError
  }
 }
 
-/** Bind the retained prototype extension accessors to the shared Rust core. */
 export function bindSemanticTypeAccessorsRust(engine:SemanticTypeAccessorRustEngine,isHostJsonResponseError:HostJsonResponseErrorGuard=()=>false){
  return Object.freeze({
   getSemanticTypes(document:Document,module:string,element:string):SemanticTypeAnnotation {

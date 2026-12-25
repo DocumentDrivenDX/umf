@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Finite reachable typed-factory graph controls; native oracle is separate."""
 import importlib.util
 import json
 import subprocess
@@ -83,8 +82,6 @@ class JoinRefinementMatrix(unittest.TestCase):
                     ),
                 ),
             )
-        # Legacy Join metadata has no navigation-root constructor gate; its
-        # finite graph admission must independently reject the same corruption.
         relation = OptionalJoin(Order.c.parent.ref, Order.objects.ref, optional=True)
         with self.assertRaisesRegex(ValueError, "distinct explicit alias"):
             nullable_join_owners((Node("join", (relation, "inner")),))

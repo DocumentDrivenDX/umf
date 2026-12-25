@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Native role reachability for explicitly selected person identities.
-
-This administrative check does not infer people from all role memberships:
-trusted pool issuers can intentionally issue both person and batch sessions.
-ACL containment and runtime admission remain separate requirements.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -23,14 +17,6 @@ def verify_native_role_scope(connection: Any, bundle: dict[str, object], *,
                              person_roles: tuple[str, ...],
                              statement_timeout_ms: int = 30_000,
                              lock_timeout_ms: int = 5_000) -> dict[str, object]:
-    """Verify exact selected people and configured role boundaries, without ACL admission.
-
-    The trusted host must supply its actual person registry, excluding its pool
-    issuer. Each selected person must inherit the person audience as that person;
-    SET-only membership cannot substitute an umbrella identity for them. Checks
-    include SET reachability followed by inherited privileges, not MEMBER alone.
-    The caller owns the install transaction; no commit or role mutation occurs.
-    """
     return _verify_native_role_scope(
         connection, bundle, person_roles=person_roles,
         statement_timeout_ms=statement_timeout_ms, lock_timeout_ms=lock_timeout_ms,

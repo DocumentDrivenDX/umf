@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Canonical *logical Weft* text at build time; never native SQL lowering.
-
-Weft owns backend acceptance and execution artifacts. Page continuation stays in
-captured metadata, outside this grammar (S7). Logical existence uses WR-A7's
-LIMIT 1 probe, whose terminal kind is retained for catalog result decoding.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -140,8 +133,6 @@ def _value(node: Node, mutation: bool = False) -> str:
             raise CaptureError("CAPTURE_UNSUPPORTED", "Decimal literal exceeds exact token profile")
         token = format(decimal_value, "f")
         return token if "." in token else token + ".0"
-    # Temporal/binary literal spelling is not specified by WR-A8. Keep typed
-    # named parameters, rather than substituting text with weaker meaning.
     raise CaptureError(
         "CAPTURE_UNSUPPORTED", "literal requires typed parameter or newer Weft grammar"
     )
@@ -213,7 +204,6 @@ def _render_logical(
     binding: Mapping[str, object] | None,
     owner_bound: bool = False,
 ) -> str:
-    """Render a captured build-time variant; runtime input is never accepted."""
     node = variant.node
     record = cast(RecordRef, node.args[0])
     steps = cast(tuple[Node, ...], node.args[1])
@@ -419,7 +409,6 @@ def _render_logical(
     if node.op in ("first", "exists"):
         limit = 1
     elif node.op == "one":
-        # Two rows distinguish exactly one from more-than-one without truncation.
         limit = 2
     elif node.op == "page":
         limit = cast(int, node.args[2])
@@ -496,7 +485,6 @@ def render_related_logical(
     variant: LogicalVariant, *, binding: Mapping[str, object] | None = None,
     owner_bound: bool = False,
 ) -> RelatedLogical | None:
-    """Retain both original logical queries for the distinct owner endpoint."""
     steps = cast(tuple[Node, ...], variant.node.args[1])
     related = tuple(step for step in steps if step.op == "related")
     if not related:

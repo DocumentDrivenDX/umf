@@ -5,6 +5,5 @@ export interface IcebergBindingResidual {path:string;reason:string;choice:unknow
 export interface IcebergBindingProjection {
   status:'blocked'|'reported'|'projected';logical:Document;binding:Document;nativeArchive:Document;
   target:BindingPayload['target'];residuals:IcebergBindingResidual[];
-  /** Complete metadata proposal only; no catalog commit or sorted data-file claim. */
   candidate?:string;
 }

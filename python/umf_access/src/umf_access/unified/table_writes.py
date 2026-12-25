@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Declared atomic mutations and authenticated effect-only recovery over Weft."""
 from __future__ import annotations
 
 import asyncio
@@ -28,7 +27,6 @@ from .table_reads import _TableReader
 
 
 class WriteOutcomeUnknown(SessionError):
-    """Commit/lease completion failed after execution; observe this key afresh."""
     public_code = "WRITE_OUTCOME_UNKNOWN"
 
     def __init__(self, key):
@@ -44,7 +42,6 @@ class _Frame:
 
 
 def _effect_frames(program):
-    """Decode the same ordered item results for scalar and set-based programs."""
     outputs = program['outputs']
     names = [output['name'] for output in outputs] + [program['result']['affectedMarker']]
     count = len(program['nativeInputs'])
@@ -98,7 +95,6 @@ class _TableWriter(_TableReader):
         batch = prepared[1].get('nativeBatch')
         if batch is not None and batch.get('version') != 'weft.table-insert-batch/0.1':
             raise SessionError('unsupported native batch execution profile')
-        # Refuse old read-only installations before acquiring a lease.
         prepared[0].outcome_steps('read',1,'0'*64)
         return prepared
 
@@ -140,7 +136,6 @@ class _TableWriter(_TableReader):
 
 
 class SyncTableWriter(_TableWriter):
-    """Sync declared writes; no automatic retry and no historical row replay."""
     def _invoke(self, identity, operation, inputs, key, items, observe):
         response=None
         try:
@@ -169,7 +164,6 @@ class SyncTableWriter(_TableWriter):
 
 
 class AsyncTableWriter(_TableWriter):
-    """Async counterpart; cancellation propagates after shielded session cleanup."""
     async def _invoke(self, identity, operation, inputs, key, items, observe):
         response=None
         try:

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fixed installed action-runtime resource inventory and dispatch boundary."""
 
 from __future__ import annotations
 
@@ -34,7 +33,6 @@ def _source_package_root(root: Path) -> Path:
 
 
 def _package_copy(destination: Path) -> Path:
-    """Build an installed-style package tree from the official source assets."""
     package = destination / "umf"
     package.mkdir(parents=True)
     shutil.copyfile(
@@ -137,7 +135,7 @@ def test_oversized_resource_is_refused_by_stat_bound_before_json_parse(
         action_runtime._load_resources()
 
     assert failure.value.code == "ACTION_RUNTIME_INTEGRITY"
-    assert len(parses) == 1  # inventory only; the oversized asset was not parsed
+    assert len(parses) == 1
 
 
 def test_aggregate_resource_bound_is_checked_before_any_payload_parse(
@@ -159,7 +157,7 @@ def test_aggregate_resource_bound_is_checked_before_any_payload_parse(
         action_runtime._load_resources()
 
     assert failure.value.code == "ACTION_RUNTIME_INTEGRITY"
-    assert len(parses) == 1  # inventory only; no resource JSON expanded
+    assert len(parses) == 1
 
 
 @pytest.mark.skipif(not hasattr(os, "symlink"), reason="symlinks are unavailable")

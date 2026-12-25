@@ -158,10 +158,6 @@ fn execute(request: &Value, ctx: &mut Context<'_>, family: Option<&str>) -> Resu
     validate_members(request, allowed(op_name).unwrap(), ctx)?;
     validate_inputs(op_name, request)?;
 
-    // ContractRuntime constructs the pinned LinkML 1.11 / ODCS 3.0–3.2 schema
-    // registries and the shared core Engine from embedded repository resources.
-    // Caller-controlled LinkML import resources are passed only to importContext/importMerge.
-    // No operation follows a URI or fetches a resource.
     let runtime = contracts::ContractRuntime::prepared(ctx)?;
     let result = match op_name {
         "linkml.import" => {

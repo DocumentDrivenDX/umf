@@ -1,4 +1,3 @@
-//! Outer transport only. No semantic operation or new result grammar.
 use serde::Serialize;
 use std::io::{self, Write};
 use umf_core::{Context, EngineError, Utf16};
@@ -77,8 +76,6 @@ impl Write for Output<'_, '_> {
                 "Envelope writing refused",
             ));
         }
-        // Complete output allocation/copy was charged before reserving capacity.
-        // No growth/reallocation is possible; each serializer chunk polls controls.
         self.bytes.extend_from_slice(bytes);
         Ok(bytes.len())
     }
@@ -91,8 +88,6 @@ fn encode<T: Serialize>(
     input_work: usize,
     ctx: &mut Context<'_>,
 ) -> Result<String, EngineError> {
-    // Borrowed metadata/string input: no serde Value clone or resource tree copy.
-    // Admit the sizing traversal before it runs; the first pass allocates no output.
     ctx.charge_work(input_work, Utf16::default())?;
     let size = {
         let mut writer = Sizer {
@@ -132,8 +127,6 @@ fn encode<T: Serialize>(
         .map_err(|_| EngineError::new("ENCODING", Utf16::default(), "Outer envelope UTF-8 failed"))
 }
 
-/// Same closed JSON result/error envelope as result_envelope, under the caller's
-/// existing Context. Never catches a denial to encode a second error envelope.
 pub fn result_envelope_with_context(
     result: Result<String, EngineError>,
     ctx: &mut Context<'_>,

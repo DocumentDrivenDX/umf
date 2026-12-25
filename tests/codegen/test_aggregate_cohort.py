@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Synthetic closure, tamper and selector controls for aggregate cohorts."""
 from __future__ import annotations
 
 import hashlib

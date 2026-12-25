@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! One-shot Rust-owned TypeSpec compiler host protocol.
 use crate::{decode, encode, field, result_envelope};
 use std::collections::BTreeMap;
 use umf_core::{
@@ -111,7 +110,6 @@ pub fn execute_wire_with_session(
     crate::result_envelope(result)
 }
 
-/// Return the normal wire envelope when a binding's session is already in use.
 pub fn busy_session_envelope() -> String {
     result_envelope(Err(EngineError::new(
         "TYPESPEC_SESSION_BUSY",

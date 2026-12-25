@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Private candidate property comparison; public query inspection is Rust-owned. */
 import {canonicalSchemaJson} from '../../../model/schema-literals';
 import {UmfError,type Json,type Diagnostic} from '../../../model/types';
 import {protectionFieldIndex,type ProtectionParameterValidation} from './parameters';
@@ -11,7 +10,6 @@ export interface ProtectionQueryPropertyInspection extends Omit<ProtectionParame
 }
 export type ProtectionQueryPropertyInspector=(policy:unknown,catalog:unknown,closure:unknown,use:unknown)=>ProtectionQueryPropertyInspection;
 function freeze<T>(value:T):T{if(value!==null&&typeof value==='object'){for(const item of Object.values(value as Record<string,unknown>))freeze(item);Object.freeze(value);}return value;}
-/** Internal conditional kernel. Selection must be resolved by its source owner; no admission. */
 export function compareSelectedProtectionQueryProperties(parameters:ProtectionParameterValidation,use:Json,transform:any,budget:ProtectionLiteralBudget,diagnostics:Diagnostic[]):ProtectionQueryPropertyInspection {
  const u=use as any,authoredProperties:Json[]=[],impliedProperties:Json[]=[],effectiveProperties:Json[]=[],requiredProperties:Json[]=[],missingProperties:Json[]=[];
  const finish=(status:ProtectionQueryPropertyInspection['status'])=>freeze<ProtectionQueryPropertyInspection>({status,complete:false,authority:false,policy:parameters.policy,catalog:parameters.catalog,closure:parameters.closure,use,authoredProperties,impliedProperties,effectiveProperties,requiredProperties,missingProperties,diagnostics});
@@ -23,8 +21,6 @@ export function compareSelectedProtectionQueryProperties(parameters:ProtectionPa
    const bucket=(property as any).bucket,ref=bucket.field;
    const field=fields.get(ref);if(!field)throw new UmfError('PROTECTION_QUERY_PROPERTY_FIELD','Qualified requirement Field missing');
    if(canonicalSchemaJson(bucket.value).length>4096)throw new UmfError('PROTECTION_QUERY_BOUND','resource-exhausted: requirement literal exceeds4096 UTF-16 units');
-   // Coordinates here only intern an already qualified exact Field in this one
-   // retained closure; they are never reconstructed global/logical row identity.
    return budget.retain(JSON.stringify(['range',field.documentIndex,field.moduleIndex,field.elementIndex,budget.identity(field.doc,field.field,bucket.value)]));
   }
   return budget.retain(canonicalSchemaJson(property));

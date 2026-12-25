@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""G02 row expressions remain migration-only before ordinary runtime effects."""
 from __future__ import annotations
 
 import unittest

@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Per-call native session composition for the Weft transport boundary.
-
-Executors must enforce every compiler obligation. These adapters manage native
-identity, leases and transactions; they do not reinterpret Weft SQL or actions.
-"""
 from __future__ import annotations
 
 import copy
@@ -27,7 +22,6 @@ class _ResponseError(Exception):
 
 
 class SyncSessionTransport:
-    """Bind a trusted identity, acquiring a fresh lease for every generated call."""
     def __init__(self, session: SyncSession, identity: SessionIdentity,
                  binding: Mapping[str, object], compiler: object, read: ReadExecutor,
                  *, cursor_secret: bytes, target: str = "postgresql18",
@@ -56,7 +50,7 @@ class SyncSessionTransport:
                                               action_executor=action if self.action else None)
                 response = binding.execute(request)
                 if "error" in response:
-                    raise _ResponseError(response)  # roll back before returning a wire error
+                    raise _ResponseError(response)
                 return response
         except _ResponseError as error:
             return error.response
@@ -68,7 +62,6 @@ class SyncSessionTransport:
 
 
 class AsyncSessionTransport:
-    """Async counterpart; cancellation propagates after lease cleanup completes."""
     def __init__(self, session: AsyncSession, identity: SessionIdentity,
                  binding: Mapping[str, object], compiler: object, read: AsyncReadExecutor,
                  *, cursor_secret: bytes, target: str = "postgresql18",

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Native catalog controls for the narrow raw-read Key equality profile."""
 import os
 import unittest
 
@@ -11,7 +10,6 @@ class NativeKeyAdmission(unittest.TestCase):
     def test_default_keys_pass_but_alternate_equality_refuses(self):
         import psycopg
         with psycopg.connect(os.environ["UMF_PG_TEST_DSN"], autocommit=True) as connection:  # noqa: SIM117 -- Keep transaction/test failure scopes explicit.
-            # All controls are transaction-local and roll back, including collations.
             with connection.transaction(force_rollback=True):
                 connection.execute("CREATE TEMP TABLE umf_key_default (id text PRIMARY KEY)")
                 connection.execute("CREATE TEMP TABLE umf_key_pattern (id text NOT NULL)")

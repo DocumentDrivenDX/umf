@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Separate signed authority for existing-head initial generation enrollment.
-
-This module owns only the logical two-scope approval domain.  It does not
-create PostgreSQL roles, epochs, fences, or public generation capabilities.
-Those effects require the original native provider and its independently
-qualified issuer.
-"""
 from __future__ import annotations
 
 import base64
@@ -204,8 +197,6 @@ def _target_custody(value: object) -> dict[str, Any]:
 
 
 def _name(value: object) -> str:
-    # Native role identifiers may be quoted UTF-8 names; preserve their
-    # semantics while enforcing PostgreSQL's established 63-byte bound.
     return _text(value, 63)
 
 
@@ -317,7 +308,6 @@ def _config(value: object) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     normalized = _json_copy(config)
     if len(_canonical(normalized)) > _MAX_CONFIG:
         _fail('generation-authority-capacity')
-    # Force full bounded validation while retaining the original exact config.
     return normalized, keys_by_id
 
 
@@ -468,9 +458,6 @@ def _validate_intent(scope: str, raw: dict[str, Any], config: dict[str, Any],
     principals = _validate_principals(item['principals'], original)
     if _sha(_canonical(principals)) != item['principalsDigest']:
         _fail('generation-authority-principals-digest-mismatch')
-    # The receipt digest is asserted by the native provider.  The logical
-    # authority binds the activation request to the exact earlier signed
-    # preparation, but cannot manufacture or authenticate that provider receipt.
     if (item['prepareRequestDigest'] != prepared['intentDigest']
             or item['prepareApprovalDigest'] != prepared['approvalDigest']):
         _fail('generation-authority-activation-binding-mismatch')
@@ -526,8 +513,6 @@ __all__ = (
 )
 
 class InitialEnrollmentIdentity(_ImmutableOpaque):
-    """Opaque pair of original enrollment and preallocated initial epoch IDs."""
-
     __slots__ = ('_context', '_issuer', 'enrollment_id', 'initial_epoch')
 
     def __init__(self, seal: object, issuer: object, context: GenerationEnrollmentAuthorityContext,
@@ -614,8 +599,6 @@ class VerifiedInitialGenerationApproval(_ImmutableOpaque):
 
 
 class InitialGenerationReservation(_ImmutableOpaque):
-    """One-shot logical reservation; not authority to perform a native effect."""
-
     __slots__ = ('_issuer', '_request', '_reservation_digest', '_reservation_id')
 
     def __init__(self, seal: object, issuer: object,
@@ -640,8 +623,6 @@ class InitialGenerationReservation(_ImmutableOpaque):
 
 
 class _VerifiedInitialGenerationOutcome(_ImmutableOpaque):
-    """Opaque source/native-provider outcome. The source-test path is marked."""
-
     __slots__ = ('_issuer', '_receipt_digest', '_reservation', '_source_test_only', '_status')
 
     def __init__(self, seal: object, issuer: object, reservation: InitialGenerationReservation,
@@ -664,8 +645,6 @@ class _VerifiedInitialGenerationOutcome(_ImmutableOpaque):
 
 
 class ConfiguredGenerationEnrollmentAuthority:
-    """Configured two-scope authority; it never performs native effects."""
-
     __slots__ = (
         '_approvals',
         '_config',
@@ -715,10 +694,6 @@ class ConfiguredGenerationEnrollmentAuthority:
             _fail('generation-authority-ledger-path-mismatch')
         if projection['configurationDigest'] != self._config_digest:
             _fail('generation-authority-context-mismatch')
-        # A context is already an original enrollment.  Therefore its missing
-        # ledger or lock is evidence loss, never permission to initialize a new
-        # history.  First-ledger creation belongs to the original bootstrap
-        # enrollment path, which is not yet integrated for production.
         records = self._ledger.events(create=False)
         replay = _replay(records)
         self._identities: dict[str, InitialEnrollmentIdentity] = {}
@@ -742,8 +717,6 @@ class ConfiguredGenerationEnrollmentAuthority:
         return self._context
 
     def allocate_identity(self) -> InitialEnrollmentIdentity:
-        # The original issuer durably reserved both logical IDs at context
-        # birth. They are separate from the trust-registry entry ID.
         enrollment_id = self._context._logical_enrollment_id
         epoch = self._context._initial_epoch
         entries = [event['payload'] for event in self._ledger.events(create=False)
@@ -814,7 +787,6 @@ class ConfiguredGenerationEnrollmentAuthority:
         try:
             self._ledger._append('request-prepared', logpayload)
         except GenerationEnrollmentAuthorityError:
-            # A process may have appended the stable effect key concurrently.
             latest = _replay(self._ledger.events(create=False))
             winner_id = latest['effectKeys'].get(effect_key)
             if winner_id is None:
@@ -884,8 +856,6 @@ class ConfiguredGenerationEnrollmentAuthority:
             if existing is not None:
                 return existing
         else:
-            # Re-read before appending so a concurrent process that verified
-            # this exact signed envelope is observed as the original decision.
             current = _replay(self._ledger.events(create=False))['requests'].get(
                 request.request_id)
             if current is None:
@@ -1088,7 +1058,6 @@ class ConfiguredGenerationEnrollmentAuthority:
     def _record_source_test_outcome(self, reservation: InitialGenerationReservation,
                                     status: str, receipt_digest: str
                                     ) -> dict[str, Any]:
-        """Test-only logical exercise; explicitly unavailable to production contexts."""
         if (self._context.public_reference.get('sourceTestOnly') is not True
                 or type(reservation) is not InitialGenerationReservation
                 or reservation._issuer is not self

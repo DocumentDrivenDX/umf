@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Explicit administrative new/check/apply entrypoint; offline commands do no I/O to DB."""
 from __future__ import annotations
 
 import argparse
@@ -20,7 +19,6 @@ def _load(path):
 
 
 def check_chain(paths, *, current_bundle=None, manifest=None):
-    """Verify original file bytes when pinned, complete source and terminal snapshot."""
     from umf_codegen import verify_table_deployment, verify_table_migration
 
     previous = None

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Compatibility imports for Rust-owned literal validation mechanics."""
 
 from ._rust import literal_errors as _literal_errors
 from ._rust import literal_identity as _literal_identity

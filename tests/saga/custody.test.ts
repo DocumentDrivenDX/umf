@@ -156,7 +156,6 @@ test('producer receipt refuses qualification-input or tested-artifact changes du
  }finally{await rm(root,{recursive:true,force:true});}
 });
 
-// Pure presentation/oracle controls: no native engine, WASM or product build.
 function detachedSourceVector():SagaVector {
  return {id:'source-custody-only',covers:[1],source:{id:'original',modules:[{id:'module'}]},expected:{valid:true,complete:true}};
 }

@@ -1,5 +1,3 @@
-"""Immutable values exchanged by generated-artifact admission and binding."""
-
 from __future__ import annotations
 
 import hashlib
@@ -360,11 +358,8 @@ class GeneratedForwardConnectionCall:
 
         def add_text(value: str) -> None:
             nonlocal total
-            # Six escaped ASCII characters per code point is a conservative
-            # pre-allocation bound; UTF-8 encoding can expand by at most 4x.
             if len(value) > limit // 6:
                 raise OverflowError("forward connection call exceeds its byte budget")
-            # JSON escaping can expand each UTF-8 byte to six ASCII bytes.
             total += 6 * len(value.encode("utf-8", errors="strict")) + 8
             if total > limit:
                 raise OverflowError("forward connection call exceeds its byte budget")
@@ -1295,9 +1290,6 @@ class GeneratedJoinedReadCall:
     def from_mapping(cls, value: object) -> GeneratedJoinedReadCall:
         if not isinstance(value, Mapping):
             raise ValueError("joined read wire call must be bounded JSON object")
-        # Mapping inputs may be caller-controlled and potentially very large or
-        # deeply nested. Bound their shape and exact canonical size before the
-        # serializer allocates a copy of the complete wire representation.
         from umf_access_generated_executor._ordinary_page import _bounded_canonical_json_size
         from umf_access_generated_executor._errors import GeneratedExecutionError
 

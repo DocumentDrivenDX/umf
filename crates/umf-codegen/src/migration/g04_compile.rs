@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Version 0.7 checked conversion-plan compiler, kept separate from legacy plans.
 use super::*;
 
 fn v<'a>(value: &'a Value, key: &str) -> &'a Value {
@@ -259,8 +258,6 @@ fn validate_source_delta(
         for key in ["typeSchema", "typeName", "typeMod", "definitionSql"] {
             assign_member(new_column, key, get(old_column, key), ctx)?;
         }
-        // The generated domain CHECK carries declared precision, so it follows
-        // the converted Field's native type definition.
         let domain = format!(
             "domain:{}.{}",
             get(field, "module").and_then(text).unwrap_or_default(),
@@ -474,8 +471,6 @@ pub(super) fn compile(
         }
     }
     let selections = items(get(options, "conversions"));
-    // Discovery validates each closed recipe, exact logical/native domains, the
-    // exact changed Field, and source-bound before/after conversion meanings.
     charge(
         ctx,
         selections.len().saturating_mul(64),
@@ -561,7 +556,6 @@ pub(super) fn compile(
             Some("change-column-type") => type_candidates.push(candidate),
             Some("conversion-effects") => effect_candidates.push(candidate),
             Some("change-operation-context") => {}
-            // validate_source_delta admits only the selected Fields' domain CHECKs.
             Some("replace-check") => {}
             _ => {
                 return Err(fail(

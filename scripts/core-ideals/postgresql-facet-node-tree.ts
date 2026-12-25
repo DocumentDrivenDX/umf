@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Bounded reader for the analyzed PostgreSQL 17.4 node subset used by CHECKs.
- * This is not a general pg_node_tree codec. Unknown fields are retained here
- * and must be refused by the semantic interpreter. */
 export interface PgFacetNode {tag:string;fields:Record<string,PgFacetValue>}
 export type PgFacetValue=string|PgFacetValue[]|PgFacetNode;
 export function readFacetNodeTree(text:string):PgFacetNode|undefined{
@@ -26,9 +23,6 @@ export function readFacetNodeTree(text:string):PgFacetNode|undefined{
  }
  try{const n=value(0);return at===tokens.length&&typeof n==='object'&&!Array.isArray(n)?n:undefined;}catch{return;}
 }
-/** Pinned little-endian, 64-bit Datum representation. No host-endian inference.
- * Numeric layout: PostgreSQL REL_17_4 numeric.c. Returned decimal is mathematical
- * value, with display-scale zeroes omitted; NaN/infinities remain unsupported. */
 export function decodeFacetConstant(node:PgFacetNode):string|undefined{
  if(node.tag!=='CONST')return;
  const f=node.fields,keys=['consttype','consttypmod','constcollid','constlen','constbyval','constisnull','location','constvalue'];
@@ -49,7 +43,6 @@ export function decodeFacetConstant(node:PgFacetNode):string|undefined{
  const scale=short?(header&0x1f80)>>7:header&0x3fff;
  const digits:number[]=[];for(let i=start;i<bytes.length;i+=2){const digit=view.getUint16(i,true);if(digit>9999)return;digits.push(digit);}
  if(!digits.length)return '0';if(digits[0]===0||digits.at(-1)===0)return;
- // Bound allocated text independently of the stored weight/scale.
  if(Math.abs(weight)>1000||digits.length>1000)return;
  const raw=digits.map(d=>String(d).padStart(4,'0')).join(''),point=(weight+1)*4;
  let rendered=point<=0?'0.'+'0'.repeat(-point)+raw:point>=raw.length?raw+'0'.repeat(point-raw.length):raw.slice(0,point)+'.'+raw.slice(point);

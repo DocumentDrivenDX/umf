@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""The frozen capture DTO must retain semantically present null dataclass fields."""
-
 import json
 import unittest
 from pathlib import Path

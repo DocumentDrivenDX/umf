@@ -1,14 +1,3 @@
-"""Load and convert UMF between split and JSON formats.
-
-Split format: Directory structure for git-friendly development (default)
-JSON format: Single JSON file as canonical artifact standard
-Legacy inline YAML: single-file whole-UMF documents, migration-only
-
-Primary use: Loading UMF from supported authoring / artifact formats via
-auto-detection
-Secondary use: Converting between supported formats
-"""
-
 from enum import Enum
 import json
 from pathlib import Path
@@ -20,27 +9,13 @@ from tablespec.models import UMF
 
 
 class UMFFormat(str, Enum):
-    """UMF storage format."""
-
     SPLIT = "split"
     JSON = "json"
     INLINE = "inline"
 
 
 class UMFLoader:
-    """Load and convert UMF between multiple formats.
-
-    Supported formats:
-    - Split: Directory structure with table.yaml + columns/*.yaml (default, git-friendly)
-    - JSON: Single JSON file (artifact standard)
-    - Inline YAML: legacy single-file whole-UMF documents, accessible only via
-      explicit migration helpers
-
-    Primary purpose: Load UMF from supported formats with automatic format detection.
-    """
-
     def __init__(self) -> None:
-        """Initialize loader with YAML handler."""
         self.yaml = YAML()
         self.yaml.default_flow_style = False
         self.yaml.preserve_quotes = True
@@ -49,7 +24,6 @@ class UMFLoader:
         original_construct_scalar = self.yaml.constructor.construct_scalar
 
         def preserve_quoted_strings(_constructor_self, node):
-            """Override scalar construction to preserve quoted strings."""
             if hasattr(node, "style") and node.style in ("'", '"'):
                 return str(node.value)
             return original_construct_scalar(node)
@@ -62,18 +36,6 @@ class UMFLoader:
 
     @staticmethod
     def _convert_yaml_to_plain_strings(obj: Any) -> Any:
-        """Recursively convert all YAML string types to plain Python str.
-
-        This ensures YAML LiteralScalarString and other special types from ruamel.yaml
-        are converted to plain str objects that can be safely serialized by Spark.
-
-        Args:
-            obj: Object to convert (dict, list, or scalar)
-
-        Returns:
-            Object with all string types converted to plain str
-
-        """
         if isinstance(obj, dict):
             return {
                 k: UMFLoader._convert_yaml_to_plain_strings(v) for k, v in obj.items()
@@ -85,46 +47,11 @@ class UMFLoader:
         return obj
 
     def load(self, path: str | Path) -> UMF:
-        """Load UMF from any format (auto-detect).
-
-        Supports all UMF formats:
-        - JSON: Single JSON file (.json)
-        - Split: Directory with table.yaml and columns/*.yaml
-        - Legacy inline YAML files are intentionally not auto-detected; use the
-          explicit migration helper for those.
-
-        Args:
-            path: Path to UMF source (file or directory)
-
-        Returns:
-            Loaded and validated UMF model
-
-        Raises:
-            ValueError: If format cannot be detected
-            FileNotFoundError: If source files are missing
-            ValidationError: If UMF data is invalid
-
-        """
         path = Path(path)
         format_type = self.detect_format(path)
         return self._load(path, format_type)
 
     def validate_filename_pattern(self, umf: UMF) -> list[str]:
-        """Validate that filename_pattern is properly configured.
-
-        Checks that:
-        1. filename_pattern.regex is a valid regex
-        2. All capture group indices in captures are valid
-        3. Capture group indices match regex groups
-        4. Each captured column exists in UMF (for filename-sourced columns)
-
-        Args:
-            umf: UMF model to validate
-
-        Returns:
-            List of validation error messages (empty if valid)
-
-        """
         import re
 
         errors = []
@@ -180,19 +107,6 @@ class UMFLoader:
         return errors
 
     def detect_format(self, path: Path) -> UMFFormat:
-        """Auto-detect UMF format from path.
-
-        Args:
-            path: File or directory path
-
-        Returns:
-            Detected UMF format
-
-        Raises:
-            FileNotFoundError: If path doesn't exist
-            ValueError: If format cannot be detected
-
-        """
         if not path.exists():
             msg = f"Path does not exist: {path}"
             raise FileNotFoundError(msg)
@@ -233,11 +147,6 @@ class UMFLoader:
         dest: Path,
         target_format: UMFFormat | None = None,
     ) -> None:
-        """Migrate a legacy single-file YAML UMF into a supported format.
-
-        This is the explicit compatibility path for `.yaml` / `.yml` / `.umf`
-        whole-document UMFs. Normal `load()` calls do not auto-detect those files.
-        """
         source = Path(source)
         dest = Path(dest)
 
@@ -258,18 +167,6 @@ class UMFLoader:
         dest: Path,
         target_format: UMFFormat | None = None,
     ) -> None:
-        """Convert UMF from source to dest.
-
-        Args:
-            source: Source UMF (file or directory)
-            dest: Destination path
-            target_format: Target format (auto-detected if None)
-
-        Raises:
-            ValueError: If formats cannot be determined
-            FileNotFoundError: If source doesn't exist
-
-        """
         source_format = self.detect_format(source)
 
         if target_format is None:
@@ -282,20 +179,6 @@ class UMFLoader:
         self.save(umf, dest, target_format)
 
     def _load(self, path: Path, format_type: UMFFormat) -> UMF:
-        """Load UMF from path.
-
-        Args:
-            path: Source path
-            format_type: Source format
-
-        Returns:
-            Loaded UMF model
-
-        Raises:
-            FileNotFoundError: If required files are missing
-            ValueError: If UMF is invalid
-
-        """
         if format_type == UMFFormat.JSON:
             return self._load_json(path)
         if format_type == UMFFormat.INLINE:
@@ -303,12 +186,6 @@ class UMFLoader:
         return self._load_column_centric(path)
 
     def _load_inline_yaml(self, file_path: Path) -> UMF:
-        """Load UMF from a single inline YAML document (.yaml/.yml/.umf).
-
-        This is the legacy whole-document form used only by explicit migration
-        helpers. Mirrors ``_load_json``'s legacy-field handling so YAML and JSON
-        single-file sources behave identically during migration.
-        """
         try:
             with file_path.open(encoding="utf-8") as f:
                 data = self.yaml.load(f) or {}
@@ -331,19 +208,6 @@ class UMFLoader:
         return umf
 
     def _load_json(self, file_path: Path) -> UMF:
-        """Load UMF from JSON file.
-
-        Args:
-            file_path: Path to JSON file
-
-        Returns:
-            Loaded UMF model
-
-        Raises:
-            FileNotFoundError: If file doesn't exist
-            ValueError: If JSON is invalid or doesn't match UMF schema
-
-        """
         try:
             with file_path.open() as f:
                 data = json.load(f)
@@ -366,25 +230,6 @@ class UMFLoader:
         return umf
 
     def _load_column_centric(self, dir_path: Path) -> UMF:
-        """Load UMF from split directory structure.
-
-        Loads from split format:
-        - table.yaml (table metadata, includes relationships)
-        - columns/ directory (column definitions)
-        - validation_rules.yaml (optional, formerly cross_column_validations.yaml)
-        - pending_validations.yaml (optional)
-
-        Args:
-            dir_path: Directory containing split UMF
-
-        Returns:
-            Loaded UMF model
-
-        Raises:
-            FileNotFoundError: If required files are missing
-            ValueError: If data is invalid
-
-        """
         table_file = dir_path / "table.yaml"
         try:
             with table_file.open() as f:
@@ -530,14 +375,6 @@ class UMFLoader:
     def save(
         self, umf: UMF, path: str | Path, format: UMFFormat = UMFFormat.SPLIT
     ) -> None:
-        """Save UMF to path in specified format.
-
-        Args:
-            umf: UMF model to save
-            path: Destination path
-            format: Target format (defaults to SPLIT)
-
-        """
         path = Path(path)
         if format == UMFFormat.JSON:
             self.save_json(umf, path)
@@ -548,13 +385,6 @@ class UMFLoader:
             raise ValueError(msg)
 
     def save_json(self, umf: UMF, file_path: Path) -> None:
-        """Save UMF as single JSON file (canonical artifact format).
-
-        Args:
-            umf: UMF model to save
-            file_path: Output JSON file path
-
-        """
         file_path.parent.mkdir(parents=True, exist_ok=True)
 
         data = umf.model_dump(exclude_none=True)
@@ -564,21 +394,6 @@ class UMFLoader:
             json.dump(sorted_data, f, indent=2, default=str)
 
     def _save_split(self, umf: UMF, dir_path: Path) -> None:
-        """Save UMF in split format (table.yaml + columns/).
-
-        Structure:
-        - table.yaml: Table metadata + relationships + table-level config
-        - validation_rules.yaml: Multi-column validation rules (formerly cross_column_validations.yaml)
-        - columns/{column_name}.yaml: Column metadata + column-specific validations/derivations
-
-        Note: Relationships are now embedded in table.yaml (not separate relationships.yaml).
-        Includes: foreign_keys, indexes, referenced_by, outgoing, incoming, summary.
-
-        Args:
-            umf: UMF model to save
-            dir_path: Output directory path
-
-        """
         dir_path.mkdir(parents=True, exist_ok=True)
 
         table_data: dict[str, Any] = {
@@ -861,17 +676,6 @@ class UMFLoader:
                 self._write_yaml(columns_dir / f"{col_name}.yaml", col_data)
 
     def _write_yaml(self, path: Path, data: dict) -> None:
-        """Write YAML with deterministic formatting.
-
-        Args:
-            path: Output file path
-            data: Data to write
-
-        Note:
-            Uses tablespec.formatting to apply consistent formatting if available.
-            Falls back to ruamel.yaml output if formatting module is not installed.
-
-        """
         sorted_data = self._sort_recursive(data)
         cleaned_data = self._strip_trailing_whitespace(sorted_data)
 
@@ -901,18 +705,6 @@ class UMFLoader:
         path.write_text(formatted_yaml, encoding="utf-8")
 
     def _sort_recursive(self, obj: Any) -> Any:
-        """Sort object recursively for deterministic YAML output.
-
-        IMPORTANT: Never sorts lists - order matters for columns and expectations!
-        Only sorts dictionary keys for deterministic output.
-
-        Args:
-            obj: Object to sort
-
-        Returns:
-            Sorted dict keys (recursively) but preserved list order
-
-        """
         if isinstance(obj, dict):
             filtered = {k: v for k, v in obj.items() if v is not None}
             return {
@@ -925,15 +717,6 @@ class UMFLoader:
         return obj
 
     def _strip_trailing_whitespace(self, obj: Any) -> Any:
-        """Recursively strip trailing whitespace from all string values.
-
-        Args:
-            obj: Object to clean
-
-        Returns:
-            Cleaned version of object
-
-        """
         if isinstance(obj, dict):
             return {k: self._strip_trailing_whitespace(v) for k, v in obj.items()}
         if isinstance(obj, list):

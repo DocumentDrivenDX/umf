@@ -1,4 +1,3 @@
-"""Source-level controls for the G02 native fixture's RLS-independent observer."""
 from __future__ import annotations
 
 import ast

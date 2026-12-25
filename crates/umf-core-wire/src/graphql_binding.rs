@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in tagged-wire dispatcher for native GraphQL SDL operations.
 use umf_core::{Context, EngineError, Utf16, Value};
 use umf_graphql::engine_registry::{self, GraphqlResources};
 
@@ -332,9 +331,6 @@ fn execute_context(wire: &str, mut ctx: Context<'_>) -> String {
     result_envelope(result)
 }
 
-/// Execute a GraphQL request with a host callback for `graphql.editAstHost`.
-/// The editor receives a borrowed AST only after Rust prevalidation and shares
-/// the operation's cumulative Context for all host value copies and checks.
 pub fn execute_wire_with_editor(
     wire: &str,
     editor: &mut GraphqlAstEditor<'_>,

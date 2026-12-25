@@ -27,7 +27,6 @@ function rustCall<T>(operation: () => T, isNativeUmfCoreError: NativeCoreErrorGu
   }
 }
 
-/** Select the retained Rust Record Type v6 operations while preserving predecessor admission order. */
 export function bindCoreRecordTypeRust(
   engine: CoreRecordTypeRustEngine,
   isNativeUmfCoreError: NativeCoreErrorGuard = () => false,
@@ -54,7 +53,6 @@ export function bindCoreRecordTypeRust(
         try {
           engine.discardCoreRecordTypeVerification(handle);
         } catch {
-          // Preserve the original host-admission or finish failure.
         }
         throw error;
       }

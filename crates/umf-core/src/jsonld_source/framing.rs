@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! JSON-LD 1.1 framing (<https://www.w3.org/TR/json-ld11-framing/>) for CONTRACT-026.
-//!
-//! The pinned processor expands the source and compacts the result. This module supplies what it
-//! lacks: frame expansion, node map generation, frame matching and embedding, blank label pruning,
-//! null restoration and the `omitGraph` shape. Work and depth are charged on every traversal.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,16 +13,10 @@ use json_ld::{
 
 use super::*;
 
-/// A blocked proposal, as opposed to an exhausted budget.
 const INVALID: &str = "JSONLD_FRAME_INVALID";
-/// Stands for a `null` default until compaction is done. The result is compacted with each of the
-/// two, and only the places where the outputs differ become `null`, so no input text can be
-/// mistaken for a marker.
 const NULL: [&str; 2] = ["_:umf-null-a-", "_:umf-null-b-"];
-/// Member naming an embedded node; node maps never produce this key.
 const SLOT: &str = "\u{0}";
 
-/// Keywords that only frames use; the context processor does not know them.
 const FRAMING_KEYWORDS: [&str; 5] = ["@default", "@embed", "@explicit", "@omitDefault", "@requireAll"];
 
 type Active = json_ld::Context<IriIndex, BlankIdIndex>;
@@ -91,7 +81,6 @@ fn is_absolute(iri: &str) -> bool {
     })
 }
 
-/// Exact decimal identity of a JSON number token; negative zero stays distinct.
 fn decimal(token: &str) -> (bool, String, String) {
     let (mantissa, exponent) = token.split_once(['e', 'E']).unwrap_or((token, "0"));
     let (negative, mantissa) = match mantissa.strip_prefix('-') {
@@ -116,8 +105,6 @@ fn shift_exponent(exponent: &str, scale: i128) -> String {
         let magnitude = digits.parse::<i128>().unwrap_or(0);
         return (if negative { -magnitude } else { magnitude } + scale).to_string();
     }
-    // The scale is a difference of token lengths, so it cannot change the sign here.
-    // Add it in decimal to keep work linear even for arbitrarily long exponents.
     let mut carry = if negative { -scale } else { scale };
     let mut reversed = Vec::with_capacity(digits.len() + 2);
     for digit in digits.bytes().rev() {
@@ -137,7 +124,6 @@ fn shift_exponent(exponent: &str, scale: i128) -> String {
     reversed.into_iter().rev().map(char::from).collect()
 }
 
-/// Canonical spelling used for value equality and duplicate removal.
 fn identity(value: &Json, out: &mut String, depth: usize, ctx: &mut Context<'_>) -> Result<(), EngineError> {
     let depth = step(depth, ctx)?;
     match value {
@@ -181,8 +167,6 @@ fn same(a: &Json, b: &Json, ctx: &mut Context<'_>) -> Result<bool, EngineError> 
     Ok(left == right)
 }
 
-// ---------------------------------------------------------------------------------------------
-// Contexts and frame expansion
 
 struct Processor<'a, 'c> {
     vocabulary: LexicalVocabulary,
@@ -190,14 +174,11 @@ struct Processor<'a, 'c> {
     mode: json_ld::ProcessingMode,
     base: IriIndex,
     warnings: ProcessorWarnings,
-    /// Terms the frame's contexts declare for framing keywords.
     aliases: BTreeMap<String, &'static str>,
-    /// Content the processor would drop without saying so.
     events: Vec<String>,
     ctx: &'a mut Context<'c>,
 }
 
-/// One expanded node or value pattern under construction.
 type Members = BTreeMap<String, Json>;
 
 fn append(members: &mut Members, key: &str, values: Vec<Json>) {
@@ -235,7 +216,6 @@ impl Processor<'_, '_> {
         self.events.push(format!("Dropping property `{key}` that did not expand into an absolute IRI or keyword"));
     }
 
-    /// Expansion discards top-level and `@graph` nodes that only name themselves. Report them.
     fn free_floating(&mut self, active: &Active, value: &Json, depth: usize) -> Result<(), EngineError> {
         let depth = step(depth, self.ctx)?;
         if let Json::Array(values) = value {
@@ -266,7 +246,6 @@ impl Processor<'_, '_> {
         Ok(())
     }
 
-    /// The context scoped to `term`, or `active` when it has none.
     fn scoped(&mut self, active: &Active, term: &str, propagate: bool) -> Result<Active, EngineError> {
         let Some(definition) = active.get(term) else { return Ok(active.clone()) };
         let Some(local) = definition.context() else { return Ok(active.clone()) };
@@ -338,8 +317,6 @@ impl Processor<'_, '_> {
         Ok(object(members))
     }
 
-    /// Frame expansion: expansion that keeps wildcards, framing keywords and free-floating
-    /// patterns. `frame` is false inside `@default`, whose content is data.
     fn expand(&mut self, active: &Active, property: Option<&str>, element: &Json, frame: bool, depth: usize) -> Result<Vec<Json>, EngineError> {
         let depth = step(depth, self.ctx)?;
         match element {
@@ -412,7 +389,6 @@ impl Processor<'_, '_> {
         if !frame && matches!(members.get("@value"), Some(Json::Null)) {
             return Ok(Vec::new());
         }
-        // A value object's datatype is one string, except in a frame's value pattern.
         if !frame && members.contains_key("@value") {
             if let Some([one]) = members.get("@type").map(items) {
                 let one = one.clone();
@@ -512,7 +488,6 @@ impl Processor<'_, '_> {
                     append(members, "@included", included);
                 }
                 "@default" => {
-                    // A default is data, expanded as a value of the property it belongs to.
                     let default = self.expand(active, property, value, false, depth)?;
                     append(members, "@default", default);
                 }
@@ -572,7 +547,6 @@ impl Processor<'_, '_> {
             return Ok(vec![object([("@type".to_owned(), text("@json")), ("@value".to_owned(), value.clone())])]);
         }
         let scoped = self.scoped(active, key, true)?;
-        // A wildcard or pattern object is not a container map, even under a map container.
         let map = value.as_object().is_some() && entries(value).any(|(k, _)| !k.starts_with('@') || k == "@none");
         let mut values = if map && has(ContainerKind::Language) {
             let mut out = Vec::new();
@@ -631,8 +605,6 @@ impl Processor<'_, '_> {
     }
 }
 
-/// Frame flags and identifier/type patterns are checked before any subject is matched.
-/// `@default` and `@value` hold data and are not entered.
 fn validate_frame(value: &Json, options: &FramingOptions, depth: usize, ctx: &mut Context<'_>) -> Result<(), EngineError> {
     let depth = step(depth, ctx)?;
     if let Json::Array(values) = value {
@@ -670,8 +642,6 @@ fn validate_frame(value: &Json, options: &FramingOptions, depth: usize, ctx: &mu
     Ok(())
 }
 
-// ---------------------------------------------------------------------------------------------
-// Node map generation
 
 #[derive(Default)]
 struct Property {
@@ -680,7 +650,6 @@ struct Property {
 }
 
 impl Property {
-    /// Append `value` unless an equal value is present. Lists always repeat.
     fn add(&mut self, value: Json, ctx: &mut Context<'_>) -> Result<(), EngineError> {
         let mut key = String::new();
         if get(&value, "@list").is_none() {
@@ -717,7 +686,6 @@ impl NodeMap {
         label
     }
 
-    /// The node map label of an expanded node object.
     fn name(&mut self, node: &Json) -> String {
         match get(node, "@id").and_then(Json::as_str) {
             Some(id) if !id.starts_with("_:") => id.to_owned(),
@@ -735,7 +703,6 @@ impl NodeMap {
         if iri.starts_with("_:") { self.label(Some(iri)) } else { iri.to_owned() }
     }
 
-    /// Add the node object `input`, known as `name`, to `graph`.
     fn node(&mut self, input: &Json, graph: &str, name: &str, depth: usize, ctx: &mut Context<'_>) -> Result<(), EngineError> {
         let depth = step(depth, ctx)?;
         ctx.charge_text(name.len(), Utf16::default())?;
@@ -805,7 +772,6 @@ impl NodeMap {
         Ok(())
     }
 
-    /// The node map form of a property value: node objects become references.
     fn object(&mut self, item: &Json, graph: &str, depth: usize, ctx: &mut Context<'_>) -> Result<Option<Json>, EngineError> {
         let depth = step(depth, ctx)?;
         if get(item, "@value").is_some() {
@@ -815,7 +781,6 @@ impl NodeMap {
                     let label = self.label(Some(blank));
                     object(entries(item).map(|(k, v)| (k.to_owned(), if k == "@type" { text(&label) } else { v.clone() })))
                 }
-                // Language tags compare case-insensitively; use one spelling.
                 None => object(entries(item).map(|(k, v)| {
                     let v = match v.as_str() {
                         Some(tag) if k == "@language" => text(&tag.to_lowercase()),
@@ -840,7 +805,6 @@ impl NodeMap {
         Ok(Some(single("@id", text(&name))))
     }
 
-    /// The union of every graph, used unless the frame addresses the default graph.
     fn merged(&self, ctx: &mut Context<'_>) -> Result<Graph, EngineError> {
         let mut merged = Graph::new();
         for graph in self.graphs.values() {
@@ -863,8 +827,6 @@ impl NodeMap {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Framing
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Embed {
@@ -938,13 +900,9 @@ struct State<'a> {
 struct Framer<'a, 'c> {
     graphs: &'a BTreeMap<String, Graph>,
     options: FramingOptions,
-    /// Output node objects; parents hold placeholders so `@last` can replace an embed.
     arena: Vec<Members>,
-    /// Per graph: embedded subject to its arena slot and its parent's.
     unique: BTreeMap<String, BTreeMap<String, (usize, Option<usize>)>>,
     stack: Vec<(String, String)>,
-    /// Values visited. An ordinary context meters work without capping it, and `@always` can
-    /// embed exponentially, so framing enforces its own ceiling.
     spent: usize,
     ctx: &'a mut Context<'c>,
 }
@@ -953,7 +911,6 @@ fn node_values<'a>(node: &'a Node, property: &str) -> &'a [Json] {
     node.get(property).map_or(&[], |p| &p.values)
 }
 
-/// The single frame object of an expanded frame.
 fn frame_object(frame: &[Json]) -> Result<&Json, EngineError> {
     match frame {
         [one] if one.is_object() => Ok(one),
@@ -961,7 +918,6 @@ fn frame_object(frame: &[Json]) -> Result<&Json, EngineError> {
     }
 }
 
-/// A node pattern that is more than a wildcard: it names an identifier, type or property.
 fn constrains_node(pattern: &Json) -> bool {
     entries(pattern).any(|(key, _)| key == "@id" || key == "@type" || !key.starts_with('@'))
 }
@@ -979,7 +935,6 @@ impl Framer<'_, '_> {
         self.ctx.charge_work(amount, Utf16::default())
     }
 
-    /// Charge for copying or comparing a whole value.
     fn weigh(&mut self, value: &Json) -> Result<(), EngineError> {
         match value {
             Json::String(s) => self.spend(1 + s.len() / 16),
@@ -1038,7 +993,6 @@ impl Framer<'_, '_> {
         }
     }
 
-    /// Frame matching (framing algorithm, "node pattern" rules).
     fn matches(&mut self, graph: &str, id: &str, node: &Node, frame: &Json, require_all: bool, depth: usize) -> Result<bool, EngineError> {
         let depth = step(depth, self.ctx)?;
         self.spend(node.len() + 1 + frame.as_object().map_or(0, Object::len))?;
@@ -1048,7 +1002,6 @@ impl Framer<'_, '_> {
         keys.sort_by_key(|(key, _)| *key);
         for (key, pattern) in keys {
             let patterns = items(pattern);
-            // `@id` and `@type` compare every pattern with every value.
             self.spend(patterns.len().saturating_mul(1 + if key == "@type" { node_values(node, key).len() } else { 0 }))?;
             let matched;
             if key == "@id" {
@@ -1135,7 +1088,6 @@ impl Framer<'_, '_> {
         Self::slot(self.arena.len() - 1)
     }
 
-    /// `@last`: turn an earlier embed back into a reference and forget what it contained.
     fn remove_embed(&mut self, graph: &str, id: &str) -> Result<(), EngineError> {
         self.spend(self.unique.get(graph).map_or(0, BTreeMap::len))?;
         let Some(unique) = self.unique.get(graph) else { return Ok(()) };
@@ -1155,7 +1107,6 @@ impl Framer<'_, '_> {
         Ok(())
     }
 
-    /// An implicit frame inherits the flags of the frame above it.
     fn implicit(flags: FramingOptions) -> Vec<Json> {
         vec![object([
             ("@embed".to_owned(), Json::Array(vec![text(flags.embed.name())])),
@@ -1187,7 +1138,6 @@ impl Framer<'_, '_> {
         for (id, node) in matches {
             self.spend(1 + node.values().map(|p| p.values.len()).sum::<usize>())?;
             self.ctx.charge_text(id.len(), Utf16::default())?;
-            // Each top-level match is its own embedding scope.
             if state.top {
                 self.unique.clear();
             }
@@ -1215,7 +1165,6 @@ impl Framer<'_, '_> {
             let nested = State { embedded: false, ..child };
             let mut members = Members::new();
 
-            // The subject names a graph.
             if let Some(graph_nodes) = graphs.get(id) {
                 let subframe = match get(frame, "@graph") {
                     None => (state.graph != "@merged").then(|| object([])),
@@ -1291,7 +1240,6 @@ impl Framer<'_, '_> {
 
             self.defaults(frame, &mut members)?;
 
-            // Reverse properties: nodes referring to this subject.
             if let Some(patterns) = get(frame, "@reverse") {
                 let mut reverse = Members::new();
                 for (property, subframe) in entries(patterns) {
@@ -1315,7 +1263,6 @@ impl Framer<'_, '_> {
         Ok(output)
     }
 
-    /// Absent properties named by the frame take `@default`, or `null`.
     fn defaults(&mut self, frame: &Json, members: &mut Members) -> Result<(), EngineError> {
         for (property, pattern) in entries(frame) {
             self.spend(1)?;
@@ -1337,7 +1284,6 @@ impl Framer<'_, '_> {
                     .iter()
                     .map(|d| if keys_are(d, "@value") && get(d, "@value").and_then(Json::as_str) == Some("@null") { null() } else { d.clone() })
                     .collect(),
-                // A wildcard pattern for an absent property: `null` marks that it was asked for.
                 None => vec![null()],
             };
             append(members, property, values);
@@ -1345,7 +1291,6 @@ impl Framer<'_, '_> {
         Ok(())
     }
 
-    /// Replace placeholders with their nodes.
     fn materialize(&mut self, value: &Json, depth: usize) -> Result<Json, EngineError> {
         let depth = step(depth, self.ctx)?;
         Ok(match value {
@@ -1353,7 +1298,6 @@ impl Framer<'_, '_> {
             Json::Object(_) => {
                 if let Some(Json::Number(index)) = get(value, SLOT) {
                     let index: usize = index.as_str().parse().map_err(|_| invalid("Invalid embed"))?;
-                    // Each slot has one placeholder, so its members can be moved out.
                     let members = std::mem::take(&mut self.arena[index]);
                     let mut out = Object::new();
                     for (key, value) in &members {
@@ -1397,7 +1341,6 @@ fn count_blank_labels(value: &Json, counts: &mut BTreeMap<String, usize>) {
     }
 }
 
-/// Drop `@id` blank labels that occur once.
 fn prune(value: &Json, counts: &BTreeMap<String, usize>) -> Json {
     match value {
         Json::Array(values) => Json::Array(values.iter().map(|v| prune(v, counts)).collect()),
@@ -1410,8 +1353,6 @@ fn prune(value: &Json, counts: &BTreeMap<String, usize>) -> Json {
     }
 }
 
-/// Where `defaults` wants a `null`: an object keyed by `SLOT`, which no expanded input can hold
-/// outside a literal. Each compaction writes its own marker there.
 fn mark_nulls(value: &Json, marker: &str, next: &mut usize) -> Json {
     match value {
         Json::Array(values) => Json::Array(values.iter().map(|v| mark_nulls(v, marker, next)).collect()),
@@ -1436,8 +1377,6 @@ fn null_marker_index(first: &str, second: &str) -> Option<usize> {
     index.parse().ok()
 }
 
-/// Merge the two compactions: what differs between them came from a marker and is `null`, dropped
-/// from arrays. Everything equal is kept as it is.
 fn restore_nulls(first: Json, second: &Json) -> Result<Json, EngineError> {
     if first == *second {
         return Ok(first);
@@ -1471,7 +1410,6 @@ fn restore_nulls(first: Json, second: &Json) -> Result<Json, EngineError> {
     })
 }
 
-/// The shortest, lexically least alias of a keyword, as compaction would choose it.
 fn keyword_alias(active: &Active, keyword: Keyword) -> String {
     use json_ld::context::BindingRef;
     active.definitions().iter()
@@ -1489,7 +1427,6 @@ fn parse_json(source: &Utf16, ctx: &mut Context<'_>) -> Result<Json, EngineError
     Ok(Json::parse_str(&source).map_err(|e| error_owned("JSONLD_SOURCE", e.to_string()))?.0)
 }
 
-/// A tag of JSON-LD's `alnum{1,8}` subtags that the processor's stricter BCP47 check refused.
 fn is_accepted_language_warning(message: &str) -> bool {
     message.strip_prefix("invalid language tag `")
         .and_then(|rest| rest.split_once('`'))
@@ -1518,7 +1455,6 @@ fn expanded_document(processor: &mut Processor<'_, '_>, value: Json) -> Result<j
         .map_err(|_| invalid("The framed result is not expanded JSON-LD"))
 }
 
-/// Frame the expanded source and compact the result with the frame's context.
 fn run(processor: &mut Processor<'_, '_>, expanded: &Json, request: &Request<'_>) -> Result<Json, EngineError> {
     let root = Active::new(Some(processor.base));
     let context = get(request.frame, "@context").cloned().unwrap_or_else(|| object([]));
@@ -1610,7 +1546,6 @@ fn run(processor: &mut Processor<'_, '_>, expanded: &Json, request: &Request<'_>
     Ok(result)
 }
 
-/// Propose a framed view of the source. The source and contexts stay archived in the candidate.
 #[allow(clippy::too_many_arguments)]
 pub fn propose_jsonld_framing(
     document: &Value,
@@ -1639,7 +1574,6 @@ pub fn propose_jsonld_framing(
         return Err(error("JSONLD_OPTIONS", "A JSON-LD frame must be an object"));
     }
     let frame = parse_json(frame_source, ctx)?;
-    // Rejection is decided below, over the warnings framing reports.
     let expanded = propose_jsonld_expansion(document, &Utf16::from("report"), runtime, ctx)?;
 
     let mut framing_options = vec![
@@ -1674,8 +1608,6 @@ pub fn propose_jsonld_framing(
                 }
                 "JSONLD_EVENT" => {
                     let message = string(field(item, "message")).and_then(|c| c.to_utf8().ok()).unwrap_or_default();
-                    // The processor repeats some warnings, and warns about short language
-                    // tags that JSON-LD accepts and framing preserves.
                     if !is_accepted_language_warning(&message) && warnings.insert(message) {
                         diagnostics.push(copy_json(item, ctx)?);
                     }
@@ -1723,8 +1655,6 @@ pub fn propose_jsonld_framing(
             ctx: &mut *ctx,
         };
         let outcome = run(&mut processor, &expanded_root, &request);
-        // The frame's contexts report their own warnings. The processor cannot know framing
-        // keywords, so aliasing one is not a warning.
         let context_warnings = std::mem::take(&mut processor.warnings.messages).into_iter().filter(|message| {
             !is_accepted_language_warning(message)
                 && !FRAMING_KEYWORDS.iter().any(|k| *message == format!("keyword-like value `{k}`"))

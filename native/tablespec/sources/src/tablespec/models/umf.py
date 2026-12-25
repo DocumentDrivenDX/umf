@@ -1,9 +1,3 @@
-"""UMF Pydantic Models
-
-Type-safe models for Universal Metadata Format (UMF) files.
-Provides runtime validation and serialization/deserialization.
-"""
-
 import logging
 import warnings
 from datetime import datetime
@@ -71,17 +65,6 @@ INGESTED_QUALITY_CHECK_TYPES: frozenset[str] = frozenset(
 def classify_validation_type(
     expectation_type: str,
 ) -> Literal["raw", "ingested", "unknown"]:
-    """Classify a validation expectation type as raw or ingested.
-
-    Args:
-        expectation_type: Great Expectations expectation type name
-
-    Returns:
-        "raw" if validation runs on Bronze.Raw
-        "ingested" if validation runs on Bronze.Ingested (quality check)
-        "unknown" if type is not recognized
-
-    """
     if expectation_type in RAW_VALIDATION_TYPES:
         return "raw"
     if expectation_type in INGESTED_QUALITY_CHECK_TYPES:
@@ -95,12 +78,6 @@ _domain_type_registry_cache: "DomainTypeRegistry | None" = None
 
 
 def _get_domain_type_registry() -> "DomainTypeRegistry":
-    """Get cached DomainTypeRegistry instance for validation.
-
-    Lazy loads the registry on first use so importing the UMF models does not
-    pay the registry construction cost, and repeated column validation does
-    not re-parse domain_types.yaml.
-    """
     global _domain_type_registry_cache
     if _domain_type_registry_cache is None:
         from tablespec.inference.domain_types import DomainTypeRegistry
@@ -172,25 +149,6 @@ class FileFormatSpec(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def normalize_filename_pattern(cls, data: Any) -> Any:
-        """Normalize flat filename_pattern structure to nested FilenamePattern object.
-
-        Supports legacy YAML structure where captures is a sibling to filename_pattern:
-        ```
-        file_format:
-          filename_pattern: "regex..."
-          captures:
-            '1': col1
-        ```
-
-        Converts to nested structure:
-        ```
-        file_format:
-          filename_pattern:
-            regex: "regex..."
-            captures:
-              1: col1
-        ```
-        """
         if not isinstance(data, dict):
             return data
 
@@ -339,7 +297,6 @@ class JdbcSource(BaseModel):
 
     @model_validator(mode="after")
     def validate_dbtable_xor_query(self) -> Self:
-        """Require exactly one of dbtable / query."""
         if (self.dbtable is None) == (self.query is None):
             msg = "JdbcSource requires exactly one of 'dbtable' or 'query'"
             raise ValueError(msg)
@@ -460,18 +417,12 @@ class DerivationCandidate(BaseModel):
 
     @model_validator(mode="after")
     def validate_column_or_expression(self) -> "DerivationCandidate":
-        """Ensure either column or expression is provided (but not necessarily both)."""
         if self.column is None and self.expression is None:
             msg = "Either 'column' or 'expression' must be provided"
             raise ValueError(msg)
         return self
 
     def parse_table_reference(self) -> "TableReference":
-        """Parse table field into TableReference with optional pipeline qualification.
-
-        Returns:
-            TableReference with pipeline and table components
-        """
         from tablespec.models.pipeline import TableReference
 
         return TableReference.parse(self.table)
@@ -549,15 +500,6 @@ class UMFColumnDerivation(BaseModel):
 
     @model_validator(mode="after")
     def validate_candidates_not_empty(self) -> "UMFColumnDerivation":
-        """Ensure candidates list is not empty if present.
-
-        An empty candidates list indicates a configuration error:
-        - If column has source candidates, list them
-        - If column has NO source candidates, omit derivation section entirely
-
-        This prevents SQL generation bugs where empty candidates with default_value
-        could be misinterpreted as literal string values.
-        """
         if self.candidates is not None and len(self.candidates) == 0:
             msg = (
                 "Derivation candidates list cannot be empty. "
@@ -798,7 +740,6 @@ class UMFColumn(BaseModel):
     @field_validator("length")
     @classmethod
     def length_required_for_varchar(cls, v, info) -> int | None:
-        """Validate that VARCHAR columns have length specified."""
         if info.data.get("data_type") == "VARCHAR" and v is None:
             pass
         return v
@@ -806,14 +747,12 @@ class UMFColumn(BaseModel):
     @field_validator("precision")
     @classmethod
     def precision_recommended_for_decimal(cls, v, info) -> int | None:
-        """Validate that DECIMAL columns should have precision specified."""
         if info.data.get("data_type") == "DECIMAL" and v is None:
             pass
         return v
 
     @model_validator(mode="after")
     def validate_embedding_dimension(self) -> Self:
-        """Validate EMBEDDING dimension requirements and reject stray dimension values."""
         umf_type = self.data_type.upper()
         if umf_type == "EMBEDDING":
             if self.dimension is None:
@@ -831,11 +770,6 @@ class UMFColumn(BaseModel):
         return self
 
     def is_nullable_for_all_contexts(self) -> bool:
-        """Check if column is nullable across all contexts.
-
-        Returns True if nullable for all contexts or if nullable is not specified.
-        Returns False if required (non-nullable) for any context.
-        """
         if self.nullable is None:
             return True
         if isinstance(self.nullable, bool):
@@ -848,25 +782,10 @@ class UMFColumn(BaseModel):
         return all(fields.values())
 
     def is_required_for_any_context(self) -> bool:
-        """Check if column is required (non-nullable) for any context.
-
-        Returns True if required for at least one context.
-        Returns False if nullable for all contexts.
-        """
         return not self.is_nullable_for_all_contexts()
 
     @model_validator(mode="after")
     def validate_domain_type_compatibility(self) -> Self:
-        """Validate that domain_type is compatible with data_type.
-
-        Uses DomainTypeRegistry to check if the domain type's expected base type
-        is compatible with the column's declared data_type. String types (VARCHAR,
-        TEXT, CHAR) are allowed if a format is specified (Bronze layer pattern where
-        strings will be cast to the target type).
-
-        Raises:
-            ValueError: If domain_type is incompatible with data_type
-        """
         if self.domain_type is None:
             return self
 
@@ -941,7 +860,6 @@ class ValidationRules(BaseModel):
 
     @model_validator(mode="after")
     def warn_misclassified_expectations(self) -> Self:
-        """Warn if expectations contain ingested-stage types that belong in quality_checks."""
         if self.expectations is None:
             return self
 
@@ -1017,7 +935,6 @@ class QualityChecks(BaseModel):
 
     @model_validator(mode="after")
     def warn_misclassified_checks(self) -> Self:
-        """Warn if quality_checks contain raw-stage types that belong in validation_rules."""
         if not self.checks:
             return self
 
@@ -1084,7 +1001,6 @@ class ForeignKey(BaseModel):
     @field_validator("references_table", mode="before")
     @classmethod
     def parse_references_table(cls, v, info) -> str | None:
-        """Parse table name from legacy references field."""
         if (
             v is None
             and info.data
@@ -1099,7 +1015,6 @@ class ForeignKey(BaseModel):
     @field_validator("references_column", mode="before")
     @classmethod
     def parse_references_column(cls, v, info) -> str | None:
-        """Parse column name from legacy references field."""
         if (
             v is None
             and info.data
@@ -1112,11 +1027,6 @@ class ForeignKey(BaseModel):
         return v
 
     def parse_table_reference(self) -> "TableReference":
-        """Parse references_table into TableReference with optional pipeline qualification.
-
-        Returns:
-            TableReference with pipeline and table components
-        """
         from tablespec.models.pipeline import TableReference
 
         return TableReference.parse(self.references_table)
@@ -1273,11 +1183,6 @@ class OutgoingRelationship(BaseModel):
     )
 
     def parse_table_reference(self) -> "TableReference":
-        """Parse target_table into TableReference with optional pipeline qualification.
-
-        Returns:
-            TableReference with pipeline and table components
-        """
         from tablespec.models.pipeline import TableReference
 
         return TableReference.parse(self.target_table)
@@ -1306,11 +1211,6 @@ class IncomingRelationship(BaseModel):
     )
 
     def parse_table_reference(self) -> "TableReference":
-        """Parse source_table into TableReference with optional pipeline qualification.
-
-        Returns:
-            TableReference with pipeline and table components
-        """
         from tablespec.models.pipeline import TableReference
 
         return TableReference.parse(self.source_table)
@@ -1600,7 +1500,6 @@ class ExpectationMeta(BaseModel):
     generated_from: str | None = None
 
     def to_gx_meta(self) -> dict[str, Any]:
-        """Serialize to GX-compatible meta dict."""
         meta: dict[str, Any] = {}
         if self.stage != "unknown":
             meta["validation_stage"] = self.stage
@@ -1619,7 +1518,6 @@ class ExpectationMeta(BaseModel):
     def from_gx_meta(
         cls, meta: dict[str, Any], expectation_type: str | None = None
     ) -> "ExpectationMeta":
-        """Parse from GX meta dict. Auto-classifies stage from expectation_type if not in meta."""
         stage = meta.get("validation_stage", "unknown")
         if stage == "unknown" and expectation_type:
             stage = classify_validation_type(expectation_type)
@@ -1641,7 +1539,6 @@ class Expectation(BaseModel):
     meta: ExpectationMeta = Field(default_factory=ExpectationMeta)
 
     def to_gx_dict(self) -> dict[str, Any]:
-        """Convert to GX expectation dict format."""
         return {
             "type": self.type,
             "kwargs": self.kwargs,
@@ -1650,7 +1547,6 @@ class Expectation(BaseModel):
 
     @classmethod
     def from_gx_dict(cls, d: dict[str, Any]) -> "Expectation":
-        """Parse from GX expectation dict."""
         exp_type = d.get("type", d.get("expectation_type", ""))
         raw_meta = d.get("meta", {})
         return cls(
@@ -1670,17 +1566,14 @@ class ExpectationSuite(BaseModel):
 
     @property
     def raw(self) -> list[Expectation]:
-        """Expectations for Bronze.Raw stage."""
         return [e for e in self.expectations if e.meta.stage == "raw"]
 
     @property
     def ingested(self) -> list[Expectation]:
-        """Expectations for Bronze.Ingested stage."""
         return [e for e in self.expectations if e.meta.stage == "ingested"]
 
     @property
     def unclassified(self) -> list[Expectation]:
-        """Expectations with unknown stage."""
         return [e for e in self.expectations if e.meta.stage == "unknown"]
 
 
@@ -1793,14 +1686,6 @@ class UMF(BaseModel):
     def effective_source(
         self,
     ) -> "DelimitedSource | ParquetSource | JsonSource | JdbcSource":
-        """Resolve the effective source shape for this table (ADR-015).
-
-        Returns ``source`` when declared; otherwise derives a
-        :class:`DelimitedSource` from ``file_format`` (or pure defaults when
-        neither is declared). Never mutates the model -- a legacy UMF that
-        declares only ``file_format`` (or nothing) must round-trip
-        byte-identically through load -> save.
-        """
         if self.source is not None:
             return self.source
         if self.file_format is not None:
@@ -1809,7 +1694,6 @@ class UMF(BaseModel):
 
     @model_validator(mode="after")
     def validate_json_source_projection(self) -> Self:
-        """Require JSON source projections to cover every UMF column exactly once."""
         if not isinstance(self.source, JsonSource):
             return self
         column_names = [col.name for col in self.columns]
@@ -1834,7 +1718,6 @@ class UMF(BaseModel):
     @field_validator("columns")
     @classmethod
     def unique_column_names(cls, v) -> list[UMFColumn]:
-        """Validate that column names are unique."""
         names = [col.name for col in v]
         if len(names) != len(set(names)):
             msg = "Column names must be unique"
@@ -1844,11 +1727,6 @@ class UMF(BaseModel):
     @field_validator("primary_key")
     @classmethod
     def validate_primary_key_columns(cls, v, info) -> list[str] | None:
-        """Validate that primary key columns exist in the columns list.
-
-        Note: meta_* columns (added during ingestion) are skipped
-        since they don't exist in the UMF columns list.
-        """
         if v is None:
             return v
 
@@ -1873,7 +1751,6 @@ class UMF(BaseModel):
 
     @model_validator(mode="after")
     def validate_context_column(self) -> Self:
-        """Validate that context_column references an existing column."""
         if self.context_column is not None:
             col_names = {col.name for col in self.columns}
             if self.context_column not in col_names:
@@ -1883,12 +1760,6 @@ class UMF(BaseModel):
 
     @model_validator(mode="after")
     def warn_deprecated_legacy_fields(self) -> Self:
-        """Emit DeprecationWarning when legacy expectation fields are populated.
-
-        ADR-005 Phase C: consumers have migrated to ExpectationSuite.
-        The validation_rules and quality_checks fields are retained for
-        backward-compatible loading but should not be populated directly.
-        """
         if self.validation_rules is not None:
             warnings.warn(
                 "UMF.validation_rules is deprecated. Use UMF.expectations "
@@ -1908,7 +1779,6 @@ class UMF(BaseModel):
     @field_validator("version")
     @classmethod
     def validate_version_format(cls, v) -> str:
-        """Validate version format is numeric."""
         parts = v.split(".")
         try:
             [int(part) for part in parts]
@@ -1919,15 +1789,6 @@ class UMF(BaseModel):
 
     @property
     def effective_primary_key(self) -> list[str]:
-        """Return the primary key, defaulting to meta_checksum if not configured.
-
-        This property provides the merge key for upsert operations. If no explicit
-        primary_key is configured, it defaults to meta_checksum (row-level hash)
-        to enable row-level deduplication.
-
-        Returns:
-            Primary key columns, or DEFAULT_PRIMARY_KEY if not configured.
-        """
         return self.primary_key if self.primary_key else DEFAULT_PRIMARY_KEY
 
     model_config = ConfigDict(
@@ -1957,19 +1818,6 @@ class UMF(BaseModel):
 
 
 def load_umf_from_yaml(yaml_path: str | Path) -> UMF:
-    """Load and validate UMF from YAML file.
-
-    Args:
-        yaml_path: Path to UMF YAML file
-
-    Returns:
-        Validated UMF model
-
-    Raises:
-        ValidationError: If UMF data is invalid
-        FileNotFoundError: If file doesn't exist
-
-    """
     from pathlib import Path
 
     import yaml
@@ -1986,13 +1834,6 @@ def load_umf_from_yaml(yaml_path: str | Path) -> UMF:
 
 
 def save_umf_to_yaml(umf: UMF, yaml_path: str | Path) -> None:
-    """Save UMF model to YAML file.
-
-    Args:
-        umf: UMF model to save
-        yaml_path: Output YAML file path
-
-    """
     from pathlib import Path
 
     yaml_file = Path(yaml_path)

@@ -283,8 +283,6 @@ fn aggregate_value_and_input_byte_limits_cover_the_exact_preflight_edge() {
         Value::string_utf8("core-0.8-absent-string-additions/0.1"),
     )]);
 
-    // Policy contributes two Values; each source array contributes its root
-    // plus its items.  49,998 nulls therefore lands exactly at 100,000 Values.
     let at_value_limit = Value::Array(vec![Value::Null; 49_998]);
     assert_eq!(
         inspect_core_evolution(
@@ -312,11 +310,8 @@ fn aggregate_value_and_input_byte_limits_cover_the_exact_preflight_edge() {
         "LIMIT"
     );
 
-    // For this ASCII-only malformed source pair, aggregate preflight bytes are
-    // the exact policy JSON size plus two quoted strings.  The at-limit input
-    // proceeds to the semantic source refusal; the next byte is rejected.
     let profile_len = "core-0.8-absent-string-additions/0.1".len();
-    let policy_bytes = 14 + profile_len; // {"profile":"<profile>"}
+    let policy_bytes = 14 + profile_len;
     let padding = (4_000_000 - policy_bytes) / 2 - 2;
     assert_eq!(policy_bytes + 2 * (padding + 2), 4_000_000);
     let at_byte_limit = Value::string_utf8(&"x".repeat(padding));
@@ -486,9 +481,6 @@ fn verifier_aggregate_bound_includes_recomputed_retained_output() {
         ));
     }
 
-    // Inspection retains one source copy in its receipt and accepts this
-    // source. Verification additionally retains the supplied receipt, the
-    // independently supplied source, and its recomputed receipt together.
     let receipt = inspect_core_evolution(
         &engine,
         &before,

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Stateful wire bridge for Rust-owned authority-guard generations.
 use umf_core::{
     security_authority_guard::SecurityAuthorityGuardState, Context, EngineError, Utf16, Value,
 };

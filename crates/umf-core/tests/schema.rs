@@ -390,7 +390,6 @@ fn draft3_keyword_activation_and_legacy_schema_valued_types_match_the_profile() 
         .iter()
         .any(|error| error.keyword == "type"));
 
-    // These keywords were not registered by Draft3Validator.
     let draft3_inert = compile_consumer(
         r#"{"$schema":"http://json-schema.org/draft-03/schema#","allOf":[false],"minProperties":2,"maxProperties":0}"#,
         SchemaDialect::Draft3,

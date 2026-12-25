@@ -62,9 +62,6 @@ impl umf_core::read_json_value_host::ReadJsonValueHost for Host {
     }
 }
 
-/// Private test-only entry. The dispatcher retains raw values and exact thrown
-/// objects in its invocation-local table. Its string framing is private and
-/// bounded, but the Context does not meter N-API frame conversion.
 #[napi(js_name = "executeReadJsonValueRawHostPrivate")]
 pub fn execute_read_json_value_raw_host_private(env: Env, raw: u32, format: u32, dispatcher: JsFunction) -> String {
     let mut host = Host { env, dispatcher, raw, format, bad_frame: false };

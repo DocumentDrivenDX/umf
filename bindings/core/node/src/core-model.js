@@ -1,4 +1,3 @@
-/** Opt-in authored core ideals over the existing tagged core request path. */
 export function createCoreModelOperations(invoke, {ErrorType = Error} = {}) {
   const identity = (module, element) => ({module, element});
   const preparedCardinalityReceipts = new WeakMap();
@@ -39,8 +38,6 @@ export function createCoreModelOperations(invoke, {ErrorType = Error} = {}) {
     resolveCoreDefault(source, field, state) {
       try {
         const receipt = invoke('model/resolveCoreDefault', {source, field, state});
-        // The TypeScript predecessor returns its copied input state directly
-        // as result when no default applies; preserve that observable alias.
         if (!receipt.applied) receipt.result = receipt.input;
         return receipt;
       }

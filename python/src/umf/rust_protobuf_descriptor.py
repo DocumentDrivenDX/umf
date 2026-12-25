@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in bridge for Rust-owned Protobuf descriptor binary semantics.
-
-This module is a qualification surface; it does not replace the default TypeScript
-adapter and does not claim browser or WASM support.
-"""
 
 from __future__ import annotations
 
@@ -17,12 +12,10 @@ def protobuf_descriptor_profile_version() -> str:
 
 
 def read_descriptor_set(binary: bytes) -> dict[str, object]:
-    """Decode exact bytes into the descriptor tree, retaining raw unknown values."""
     return _rust._rust_core.protobuf_read_descriptor_set(binary)
 
 
 def write_descriptor_set(node: object) -> bytes:
-    """Encode a descriptor tree after Rust validates its representation."""
     return _rust._rust_core.protobuf_write_descriptor_set(node)
 
 

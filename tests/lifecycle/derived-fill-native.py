@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Synthetic G02 host-path acceptance against disposable local PostgreSQL databases."""
 from __future__ import annotations
 
 import argparse
@@ -35,10 +34,6 @@ def bundle(source,cfg):
     assert result['status']=='compiled',result
     return result['bundle']
 
-# These controls exercise carrier inference only; they must be refused before
-# migration planning or any database side effect. Keep them in the same native
-# qualification runner so the report binds the installed compiler used for the
-# accepted row-expression cases below.
 for control in fixture.get('compileOnlyControls',[]):
     source=control['source']
     text=source['utf8'] if isinstance(source,dict) and set(source)=={'format','utf8'} else json.dumps(source,separators=(',',':'))

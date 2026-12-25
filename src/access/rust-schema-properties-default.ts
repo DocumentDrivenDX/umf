@@ -12,7 +12,6 @@ type CoreDefaultResolution={
  input:CoreDefaultInput;result:CoreDefaultInput;applied:boolean;
 };
 
-/** Rust host-json operations selected by the default V4 root. */
 export interface CoreSchemaPropertiesRustEngine {
  inspectCoreSchemaProperties(source:unknown,identity:unknown):unknown;
  declareCoreSchemaProperties(source:unknown,identity:unknown,patch:unknown):unknown;
@@ -20,7 +19,6 @@ export interface CoreSchemaPropertiesRustEngine {
  resolveCoreDefault(source:unknown,identity:unknown,state:unknown):unknown;
 }
 
-/** Keep the public schema-property signatures while forwarding original host values once. */
 export function bindCoreSchemaPropertiesRust(engine:CoreSchemaPropertiesRustEngine) {
  return Object.freeze({
   inspectCoreSchemaProperties(source:Document,identity:CoreSchemaPropertyIdentity):CoreSchemaPropertyInspection {

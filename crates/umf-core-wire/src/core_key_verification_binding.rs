@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Rust-owned, one-use receipt-first verification stages for Core Key operations.
 use std::sync::Arc;
 
 use umf_core::{
@@ -91,8 +90,6 @@ impl CoreKeyVerificationRuntime {
         Ok(Self::from_shared(Arc::new(engine), Arc::new(registry)))
     }
 
-    /// Bind staged Core Key verification to an already admitted model engine.
-    /// This avoids decoding and admitting the resource catalog a second time.
     pub fn from_shared(engine: Arc<Engine>, registry: Arc<Registry>) -> Self {
         Self {
             engine,
@@ -136,8 +133,6 @@ impl CoreKeyVerificationRuntime {
         prepared.stage.verify_current(current, context)
     }
 
-    /// Deterministically release an engine-bound stage when host admission of
-    /// the current operand fails before `finish` can consume it.
     pub fn discard(&self, prepared: PreparedCoreKeyVerification) -> Result<(), EngineError> {
         if !Arc::ptr_eq(&prepared.owner, &self.owner) {
             return Err(EngineError::new(
@@ -322,9 +317,6 @@ mod tests {
 
     #[test]
     fn staged_verification_moves_large_retained_unknown_receipt_without_recopy() {
-        // The predecessor packet exercises 700k retained units. Add the same
-        // unknown root member to the valid source and target so receipt
-        // recomputation must preserve it through both stages.
         let mut receipt = receipt();
         let retained = Value::String(Utf16::from("x".repeat(700_000)));
         let mut source = get(&receipt, "source").clone();

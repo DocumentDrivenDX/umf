@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Generated Unicode 17.0 lowercase and case-ignorable tables.
-// Inert language-kernel data; do not edit.
 const LOWERCASE_MAPPINGS: &[(u32, &[u16])] = &[
     (65, &[97]),
     (66, &[98]),

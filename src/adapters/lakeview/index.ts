@@ -10,7 +10,6 @@ export const lakeviewPackage=manifest as unknown as ExtensionPackage;
 export interface LakeviewOptions {id:string;title?:string;namespace?:string;}
 export interface LakeviewImport {document:Document;issues:LakeviewIssue[];}
 export type RegistryConstructor=new(runtime:ExtensionKindRuntime)=>RegistryBase;
-/** Host capability only: all native retention and data-shape semantics run in Rust. */
 export interface LakeviewRuntime extends ExtensionKindRuntime {
   importLakeviewDashboard(source:string,options:LakeviewOptions):unknown;
   exportLakeviewDashboard(document:unknown):string;
@@ -34,7 +33,6 @@ export function importLakeviewDashboard(text:string,options:LakeviewOptions,runt
 export function exportLakeviewDashboard(document:Document,runtime:LakeviewRuntime):string {
   return required(runtime).exportLakeviewDashboard(document);
 }
-/** Strict UTF-8 boundary; retain an optional BOM as a source character. */
 export function importLakeviewDashboardBytes(bytes:Uint8Array,options:LakeviewOptions,runtime:LakeviewRuntime):LakeviewImport {
   const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
   return importLakeviewDashboard(text,options,runtime);
@@ -42,6 +40,4 @@ export function importLakeviewDashboardBytes(bytes:Uint8Array,options:LakeviewOp
 export function exportLakeviewDashboardBytes(document:Document,runtime:LakeviewRuntime):Uint8Array {
   return new TextEncoder().encode(exportLakeviewDashboard(document,runtime));
 }
-// Legacy projection remains available from the Rust-backed V4 public roots.
-// This adapter barrel owns native Lakeview interchange only.
 export type {LakeviewIds,LakeviewProjection} from './projection-types';

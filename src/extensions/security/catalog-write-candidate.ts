@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Private logical transaction guard. Never a native permit or an effects receipt. */
 import {copyJson} from '../../model/json';
 import {encodeCoreKeyTuple,type CoreKeyTupleValue} from '../../model/key-tuple';
 import {canonicalSchemaJson,type CoreLiteral} from '../../model/schema-literals';
@@ -51,7 +50,6 @@ function run(handle:unknown,ownerInput:unknown,profileInput:unknown,requestInput
  const admissionInput={actionPurposes:[...purposes].map(([action,values])=>({action,purposes:values})),profiles:[...profiles].map(([type,p])=>({type,members:[...p.members.keys()],objectActions:[p.source.createAction,p.source.updateAction,p.source.deleteAction],policyAction:p.source.policyAction,ownershipAction:p.source.ownershipAction,readAction:p.source.readProtection.readAction,fieldActions:[...p.actions],blindActions:[...p.blind],policyFields:[...p.policyFields],ownershipFields:[...p.ownershipFields]}))};
  admitCatalogWriteProfiles(admissionInput);
  for(const p of profiles.values()){const s=p.source;for(const action of [s.createAction,s.updateAction,s.deleteAction,s.policyAction,s.ownershipAction,s.readProtection.readAction,...p.actions.values()])step();}for(const p of profiles.values())for(const action of p.blind.values())step();
- // Traverse the original typed terms natively with lexical occurrence scope.
  const dependencyResult=validateCatalogWriteDependencies({conditions:program.conditions,associations:program.ontology.associations,profiles:[...profiles].map(([type,p])=>({type:p.source.type,policyFields:p.source.policyFields}))}) as {dependencyAssociations:readonly number[];workUnits:number};step(dependencyResult.workUnits);const dependencyAssociations=new Set(dependencyResult.dependencyAssociations);
  const associations=program.ontology.associations,bindings=new Map<number,any>();
  for(const binding of profile.associations){step();shape(binding,['source','mode'],['ownerType','anchor']);shape(binding.source,['kind','ref']);if(!['record-members','core-relationship'].includes(binding.source.kind))fail();if(binding.source.kind==='record-members')ref(binding.source.ref);else{shape(binding.source.ref,['documentId','moduleId','relationshipId']);Object.values(binding.source.ref).forEach(text);}
@@ -59,8 +57,6 @@ function run(handle:unknown,ownerInput:unknown,profileInput:unknown,requestInput
  }
  const associationIndexes=admitCatalogWriteAssociations({associations,bindings:profile.associations,profileTypes:[...profiles.values()].map((p:any)=>({type:p.source.type}))}) as number[];associationIndexes.forEach((index,bindingIndex)=>bindings.set(index,profile.associations[bindingIndex]));if(bindings.size!==associations.length)fail();
  const first=request.mutations[0];shape(first,['operation','type','key']);const firstProfile=profiles.get(ref(first.type))??fail();if(!['create','update','delete'].includes(first.operation))fail();const validationAction=first.operation==='create'?firstProfile.source.createAction:first.operation==='delete'?firstProfile.source.deleteAction:firstProfile.source.updateAction;
- // Empty object-action evaluations validate each entire cut without inventing a
- // read dependency that an independently granted blind action could bypass.
  for(const cut of [request.before,request.after]){const result=evaluateCandidateCatalogActionWithinOperation(handle,owner,cut,{action:validationAction,resources:[],targets:[first.type],fields:[]},budget);if(result.status!=='evaluated')fail();}
  const selectedKeys=new Map<string,any>();for(const e of entities.values()){step();selectedKeys.set(id(e.type),records.get(id(e.type)).keys.find((k:any)=>k.id===e.keyId));}
  const keyOf=(type:any,values:any)=>{step();const e=entities.get(ref(type))??fail(),key=selectedKeys.get(id(type));list(values,64);if(values.length!==key.fields.length)fail();

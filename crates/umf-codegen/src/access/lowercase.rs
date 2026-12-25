@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Retained Bun1.4.3 / Unicode17 default lowercase, independent of host case tables.
 use umf_core::{Context, EngineError, Utf16};
 include!("unicode_lowercase_data.rs");
 
 fn in_ranges(cp: u32, ranges: &[(u32, u32)], ctx: &mut Context<'_>) -> Result<bool, EngineError> {
-    // Fixed trusted tables have fewer than512 intervals; reserve the complete
-    // binary-search bound before comparing, with no copied strings.
     ctx.charge_work(12, Utf16::default())?;
     let index = ranges.partition_point(|(_, end)| *end < cp);
     Ok(ranges.get(index).is_some_and(|(start, _)| *start <= cp))
@@ -34,7 +31,6 @@ pub(super) fn lowercase(value: &Utf16, ctx: &mut Context<'_>) -> Result<Utf16, E
             );
             i += 2;
         } else {
-            // Unpaired code units retain identity and break casing context.
             scalars.push(u32::from(first));
             i += 1;
         }
@@ -58,7 +54,6 @@ pub(super) fn lowercase(value: &Utf16, ctx: &mut Context<'_>) -> Result<Utf16, E
             following_cased = in_ranges(cp, CASED_RANGES, ctx)?;
         }
     }
-    // Captured default lowercase expands at most two UTF16 units per input unit.
     ctx.charge_work(
         value.len().saturating_mul(2).saturating_add(1),
         Utf16::default(),

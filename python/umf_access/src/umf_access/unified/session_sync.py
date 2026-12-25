@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Psycopg 3 synchronous per-call leases; the host owns connections and pools."""
 from __future__ import annotations
 
 import os
@@ -25,7 +24,6 @@ from .shared_session import SharedRolePolicy, TransactionIdentities, finish, ref
 
 
 def _drive(cursor, steps):
-    """Run a shared lease's steps; the session function's refusal becomes a session error."""
     try:
         step = next(steps)
         while True:
@@ -62,13 +60,6 @@ def _lease(factory, identity):
 
 
 class SyncSession:
-    """Use a factory returning a direct-connection or pool lease context manager.
-
-    The factory runs once per call, after authentication. It must release the
-    connection on exit and discard closed/broken connections. This adapter never
-    creates a pool, changes autocommit, or closes a healthy caller connection.
-    Create this object and its host pool after spawning a child process.
-    """
     def __init__(self, factory: Callable[[Any], AbstractContextManager[Any]],
                  policy: SessionPolicy | SharedRolePolicy,
                  *, transaction_owner: Literal["adapter", "caller"] = "adapter"):
@@ -89,7 +80,6 @@ class SyncSession:
         return connection.cursor(row_factory=_tuple_row)
 
     def control_cursor(self, native):
-        """Private control work on an already leased connection; never acquire."""
         return self._control_cursor(self._prepare_connection(native))
 
     @contextmanager
@@ -98,7 +88,7 @@ class SyncSession:
             raise SessionError("create session factories and pools after process creation")
         if type(read_only) is not bool:
             raise ValueError("read_only must be bool")
-        settings = self.policy.settings(identity)  # reject before acquiring a lease
+        settings = self.policy.settings(identity)
         with _lease(self.factory, identity) as connection:
             key = id(connection)
             with self._lock:
@@ -152,15 +142,13 @@ class SyncSession:
                         _,observed = _effective_settings(cursor.fetchone(),settings["role"],session_user)
                         if observed != effective:
                             raise SessionError("session settings changed during execution")
-                        # RELEASE SAVEPOINT preserves SET LOCAL. Restore the caller's
-                        # values explicitly before releasing a successful nested lease.
                         if not owned:
                             cursor.execute(SET_SETTINGS, _setting_values(previous))
                 entered = False
                 try:
                     transaction.__exit__(None, None, None)
                 except BaseException:
-                    connection.close()  # uncertain commit/cleanup must not recycle
+                    connection.close()
                     raise
             except BaseException:
                 if entered:

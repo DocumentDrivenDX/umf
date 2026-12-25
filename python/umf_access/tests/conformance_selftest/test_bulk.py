@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Synthetic exercising controls; never native Truss qualification."""
-
 import json
 import sys
 import unittest

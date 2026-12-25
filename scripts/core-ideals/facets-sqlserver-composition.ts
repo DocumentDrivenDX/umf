@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Compose emitted SQL with independently captured catalog tables, preserving
- * native inference separately from retained author intent. */
 import assert from 'node:assert/strict';
 import {assertJsonDataEqual} from './json-data-assert';
 import {createHash} from 'node:crypto';
@@ -14,8 +12,6 @@ for(const [index,row] of facetsSqlServerProjectionCases().entries()){
  if(index%40===0)console.log(JSON.stringify({case:index}));
  const projection=u.projectFacetsToSqlServer(row.author,row.request),native=proof.cases[index];assert.equal(projection.status,native.status);if(projection.status==='blocked')continue;assert.equal(projection.nativeSql,native.nativeSql);
  const table=capture.tables.find((t:any)=>t.name===row.request.tableName&&t.schema===row.request.namespace);assert.ok(table);
- // Explicit single-table view: retain every property of the selected native table.
- // Full aggregate catalog recovery is qualified separately by the native oracle.
  const nativeSource=JSON.stringify({...capture,tables:[table]},null,2)+'\n';
  let source=u.importSqlServerCatalog(nativeSource,{id:'sqlserver-facet-composition'});
 
@@ -31,7 +27,6 @@ for(const [index,row] of facetsSqlServerProjectionCases().entries()){
  results.push({name:row.name,table:row.request.tableName,encoding:row.request.encoding,mode:row.request.mode,obligation:row.request.obligation,authored,emitted:projection.mapping.facets,classified:classification.mapping.facets,recoversAuthoredFacets:same,nativeRefinements,residuals:residuals.map(r=>({reason:r.reason,outcome:r.outcome}))});
 }
 assert.equal(results.length,proof.projected);
-// Also exercise the original aggregate capture, not only table views.
 let full=u.importSqlServerCatalog(proof.sourceText,{id:'sqlserver-full-composition'});
 
 const fullRow=facetsSqlServerProjectionCases().find(r=>r.name==='smallint-8-true'&&r.request.mode==='report'&&r.request.encoding==='checked')!;

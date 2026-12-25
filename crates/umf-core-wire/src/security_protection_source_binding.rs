@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Tagged wire for Rust-owned Security protection source and catalog inspection.
 
 use umf_core::{Context, EngineError, Value};
 

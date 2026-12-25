@@ -12,7 +12,6 @@ async function parserEvidence(engine:Engine,source:Document,request:PostgresqlDd
  if(backend?.identity!=='@libpg-query/parser@17.6.10'||typeof backend.parse!=='function')throw new UmfError('POSTGRESQL_DDL_KIND_PARSER','Pinned PostgreSQL parser backend required');
  let prepared:{sql:string};
  try{prepared=engine.postgresql.prepareDdlParserRequest({source,request}) as {sql:string}}catch(error){raise(error,isNativeUmfCoreError)}
- // The caller owns only the admitted parser capability. Rust checks the returned AST against its retained tree.
  return backend.parse(prepared.sql);
 }
 export function createPostgresqlDdlRustDefault(engine:Engine,isNativeUmfCoreError:Guard=()=>false){return Object.freeze({

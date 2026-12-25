@@ -156,8 +156,6 @@ describe('opt-in Rust dbt facade', () => {
   });
 });
 
-// Replay the same complete outcomes over the actual JS/native boundary.
-// One runtime and one process cover the family rather than rebuilding per case.
 test('production native DBT host matches the complete frozen predecessor packet', () => {
   const engine = createDbtEngine();
   const routes = {
@@ -189,7 +187,6 @@ test('production native DBT host matches the complete frozen predecessor packet'
     } catch (error) {
       actual = {status: 'error', code: error.code ?? null, pathUnits: units(error.path ?? ''), messageUnits: units(error.message)};
     }
-    // Avoid dumping an entire native document on mismatch.
     expect(JSON.stringify(actual) === JSON.stringify(item.expected), item.label).toBe(true);
   }
 }, 60000);

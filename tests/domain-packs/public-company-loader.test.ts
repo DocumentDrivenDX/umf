@@ -17,7 +17,6 @@ test('@covers US-078-AC6 @covers US-078-AC7 shared companion exports exact closu
   const inventory=await Bun.file(join(root,'inventory.json')).json();expect(inventory.entries).toHaveLength(50);expect(inventory.request_interval_ms).toBe(1000);
   expect(inventory.entries.every((e:any)=>e.metadata.membership_basis==='selected-research-universe'&&e.license.redistribution==='allowed')).toBe(true);
   const selection=await Bun.file(join(root,'source-selection.json')).json(),input=selection.inputs[0],bytes=new Uint8Array(await Bun.file(join(root,input.reference)).arrayBuffer());
-  // Injected response fixture; this is not a live response from the selected URL.
   const inv={...inventory,entries:[{...inventory.entries[0],metadata:{...inventory.entries[0].metadata,transport:'injected-scoped-json-fixture'}}]};
   const options={state:join(dir,'state'),pack:p,packHash:hash(snapshot.entries.get('domain-pack.json')!),inventoryText:JSON.stringify(inv),mode:'backfill' as const,rights:'redistribute' as const,userAgent:'UMF test fixture test@example.invalid'};
   expect((await runLoader(options,{fetch:async()=>new Response(bytes,{headers:{'content-type':'application/json'}})})).status).toBe('complete');

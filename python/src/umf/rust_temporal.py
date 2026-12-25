@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Public, versioned Python bridge for the Rust access temporal profile."""
 
 from . import _rust
 

@@ -10,7 +10,7 @@ _SELECTED_KEY_PROFILE = "umf-access-capture-selected-key-observation/0.1.0"
 
 
 class FieldOwnerObservationUnavailable(RuntimeError):
-    """The installed umf-core does not provide the observation profile."""
+    pass
 
 
 def observe_selected_key_preflight(

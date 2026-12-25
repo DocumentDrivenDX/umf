@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Source-side access-view inspection shared by access admission and diffing.
-//!
-//! This is deliberately separate from package emission: it preserves authored
-//! JSON values and reports contextual declaration diagnostics without claiming
-//! native enforcement.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -313,8 +308,6 @@ fn find_element_metered<'a>(
     }
     Ok(None)
 }
-// A source document may encode a long collection chain with shallow JSON.
-// Follow that graph iteratively; JSON admission depth does not bound its length.
 fn metered_reference(
     value: &Value,
     ctx: &mut Context<'_>,
@@ -593,9 +586,6 @@ fn known_or_partial_facets(
     Ok((interpreted_facets(field, ctx)?, unknown))
 }
 
-/// Resolve the shared core meaning needed when access admission reaches a
-/// referenced dependency Field. Partial facet paths are returned in source
-/// validation order so callers can preserve their own diagnostic ordering.
 pub(super) fn resolve_dependency_field(
     engine: &CodegenEngine<'_>,
     document: &Value,
@@ -654,8 +644,6 @@ pub(super) fn resolve_dependency_field_with_validation(
     Ok((facets, properties, paths))
 }
 
-/// Mirrors admission `inspectAccessViews`: return semantic records and ordered
-/// diagnostics from the source model plus all explicitly supplied bindings.
 pub(super) fn inspect_access_views(
     engine: &CodegenEngine<'_>,
     document: &Value,
@@ -698,7 +686,7 @@ pub(super) fn inspect_access_views(
         ctx,
     )?
     .is_some()
-    { /* exact version is encoded by the vocabulary value below */ }
+    {}
     if get_metered(
         member(
             member(document, "vocabularies").unwrap_or(&Value::Null),
@@ -1009,8 +997,6 @@ pub(super) fn inspect_access_views(
             )?;
         }
     }
-    // Binding and column declarations are checked before selected Views, just
-    // as in the TypeScript source. All lookups are metered before scans.
     ctx.charge_work(columns.len().saturating_mul(64), Utf16::default())?;
     let mut seen_sets = BTreeSet::new();
     for (set, p) in &columns {
@@ -1074,9 +1060,6 @@ pub(super) fn inspect_access_views(
             )?;
             continue;
         }
-        // Binding-specific complete profile checks are performed below on the
-        // retained source payload; malformed or unknown semantics never count
-        // as a successful native declaration.
         inspect_binding_declaration(
             engine,
             &source,
@@ -1103,8 +1086,6 @@ pub(super) fn inspect_access_views(
             )?;
             continue;
         };
-        // Source locate(ref) retains the module position even when the
-        // element is absent, and spells missing positions as -1.
         let mut missing_module = -1isize;
         let mut located = None;
         for (mi, module) in array(document, "modules").iter().enumerate() {
@@ -1611,7 +1592,6 @@ pub(super) fn inspect_access_views(
             if let Some(Value::String(cardinality)) = cardinality_value {
                 ctx.charge_work(cardinality.len(), Utf16::default())?;
                 // Core sets (CONTRACT-084) are not yet an access shape. Report
-                // them instead of letting the descriptor below read as unspecified.
                 if cardinality == &Utf16::from("set") {
                     push_unknown_diag(&mut out.diagnostics, &source, fp16.clone(), ctx)?;
                 }
@@ -1879,8 +1859,6 @@ fn native_name(value: &Utf16, ctx: &mut Context<'_>) -> Result<bool, EngineError
     }
     Ok(true)
 }
-// Pinned Bun17 oracle: these are every non-ASCII scalar whose toUpperCase()
-// result is entirely ASCII. Native accepted spellings are entirely ASCII.
 fn native_ascii_uppercase(
     value: &str,
     ctx: &mut Context<'_>,
@@ -2048,9 +2026,6 @@ fn native_compatible(
     })())
 }
 
-/// Rust port of the registered binding package callback. The callback is run
-/// by Engine validation after the actual package schema has been evaluated;
-/// it deliberately keeps unknown authored properties as warnings.
 struct BindingSemantics;
 impl Capabilities for BindingSemantics {
     fn validate_extension(
@@ -2681,10 +2656,6 @@ fn inspect_binding_declaration(
     let logical_version = string_member(logical, "umf");
     let profile = string_member(payload, "profile");
 
-    // `getBinding` first copies and validates the complete binding document
-    // against both registered package schemas and their semantic callback.
-    // Keep the operation's live Context so schema work and host controls are
-    // cumulative with access inspection.
     let vocabulary = member(
         member(binding_doc, "vocabularies").unwrap_or(&Value::Null),
         "umf.binding",
@@ -2709,8 +2680,6 @@ fn inspect_binding_declaration(
         };
         let registration = registry.get(&Utf16::from("umf.binding"), version);
         let package_schema = member(package, "schema");
-        // These immutable snapshots are equal by construction; the retained
-        // consistency guard still accounts for both complete comparisons.
         ctx.with_work_phase("native-resource-consistency-comparison", |ctx| {
             binding_value_work(compiled.schema_value(), ctx)?;
             binding_value_work(compiled.schema_value(), ctx)
@@ -2741,9 +2710,6 @@ fn inspect_binding_declaration(
         binding_access_add(diagnostics, source, "ACCESS_REFERENCE", &binding_path, ctx)?;
         return Ok(());
     }
-    // `inspectBinding` resolves every authored reference against the supplied
-    // logical document. Its failure is caught by the access inspector at the
-    // binding declaration boundary, so preserve that single diagnostic.
     let mut correspondence_valid = true;
     if string_member(
         member(payload, "logical").unwrap_or(&Value::Null),
@@ -2846,8 +2812,6 @@ fn inspect_binding_declaration(
         return Ok(());
     }
 
-    // TypeScript calls getBinding and checks reference correspondence before
-    // projecting binding completeness or unknown ColumnSet content.
     if !validation.complete {
         ctx.charge_work(
             source
@@ -3235,9 +3199,6 @@ fn inspect_binding_declaration(
             )?;
         }
     }
-    // Unknown content is retained by the schema/semantic callback. Raw
-    // profiles require complete interpretation, so they cannot claim a
-    // declarative projection when any warning remains.
     if !validation.complete && raw_profile {
         binding_access_add(diagnostics, source, "ACCESS_REFERENCE", &profile_path, ctx)?;
     }

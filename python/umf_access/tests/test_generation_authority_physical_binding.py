@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Source controls binding original root requests to the physical .3 context."""
 from __future__ import annotations
 
 import copy
@@ -36,8 +35,6 @@ class GenerationAuthorityPhysicalBindingTests(unittest.TestCase):
                 serialization.Encoding.Raw, serialization.PublicFormat.Raw)
             policy['keys'][0]['publicKey'] = enrollment_tests.authority._b64encode_bytes(public_key)
 
-            # The generation root policy is present in the original installation record
-            # before the first fixed session opens its native-free fixture boundary.
             enrollment['generationAuthorityRoots'] = policy
             for name in ('owner-bootstrap-enrollment.json',
                          'owner-bootstrap-context.json', 'owner-bootstrap-setup.lock'):

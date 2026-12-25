@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Behavioral controls for the actual fixed G03 serial dispatch loop."""
 import unittest
 import sys
 from pathlib import Path

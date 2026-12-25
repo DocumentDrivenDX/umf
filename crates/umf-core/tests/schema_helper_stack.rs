@@ -50,7 +50,6 @@ fn pattern_annotation_reference_chain_fits_normal_stack() {
 #[test]
 fn combinator_reference_chain_fits_normal_stack() {
     let body = r##""allOf":[{"type":"object","properties":{"child":{"$ref":"#/$defs/node"}}}]"##;
-    // Root reference + 42 recursive three-edge steps + final allOf reaches 128.
     run_family(body, false, 43, false, true);
     run_family(body, false, 44, true, true);
 }

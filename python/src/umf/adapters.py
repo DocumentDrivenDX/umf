@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Public Python transport for the shared Rust adapter operations."""
 
 from __future__ import annotations
 
@@ -11,7 +10,6 @@ from .rust_iceberg_schema import _controls
 
 
 def adapter_info(family: str) -> dict[str, Any]:
-    """Describe a closed adapter family using the compiled Rust registry."""
     if type(family) is not str:
         raise TypeError("family must be a string")
     response = _rust._rust_core.native_adapter_metadata(family)
@@ -30,12 +28,6 @@ def execute_adapter(
     deadline_ms=None,
     **fields: Any,
 ) -> Any:
-    """Run a Rust adapter operation with optional cumulative host controls.
-
-    Family and operation are positional-only so request fields may use those names.
-    Use ``adapter_info(family)["operations"]`` for available operation names.
-    Request fields use the shared API's names; source text is passed unchanged.
-    """
     if type(operation) is not str:
         raise TypeError("operation must be a string")
     if "profile" in fields or "op" in fields:

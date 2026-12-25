@@ -1,10 +1,3 @@
-"""Repository-only original manifest-control assertions (STP-087 AC6).
-
-The owner supplies its actual host plan, issued capabilities, independent native
-observations and original-result extractors. These are fixture hooks, never a
-new shipped control union, authority issuer or engine implementation.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -22,28 +15,22 @@ BULK_CASES = ("bulk.seal_submit", "bulk.control_recovery")
 class BulkScenario:
     name: str
     plan: object
-    # Exact original host-issued objects; the suite cannot construct replacements.
     attempt: object
     reference: Callable[[], object]
     original_bytes: Callable[[object], bytes]
-    # Owner maps original engine discriminants, never scenario names/results inferred by SDK.
     classify: Callable[[object], str]
     recovery_ref: Callable[[object], object | None]
     job_ref: Callable[[object], object | None]
     native_attempts: Callable[[], int]
     expected_attempts: int
-    # Independent native boundary observations, not SDK wrapper counters.
     control_inputs: Callable[[], tuple[object, ...]]
     sdk_control_writes: Callable[[], int]
     durable_state: Callable[[], object]
     sealed: object | None = None
     submission_key: str | None = None
-    # For successful materialize/seal, owner invokes original seal inspection.
     inspect_seal: Callable[[object], bytes] | None = None
     reference_seal: Callable[[], bytes] | None = None
-    # Independent retained outcome after original recoverControl, not reinvocation.
     recovered_reference: Callable[[], object] | None = None
-    # Owner-bound probe uses already issued native capability; suite mints none.
     probe_fresh_mutation: Callable[[], object] | None = None
     fresh_reference: Callable[[], object] | None = None
 

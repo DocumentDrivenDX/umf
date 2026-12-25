@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Rust-owned admission and first-set action plan operations.
-//!
-//! This is a scratch implementation of `src/extensions/actions/plans.ts`.
-//! It deliberately keeps the external selection interpreter behind the wire
-//! continuation; the interpreter never supplies plan eligibility or action
-//! validation results.
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -177,10 +172,6 @@ impl ActionPlanRuntime {
         })
     }
 
-    /// Inspect one original manifest after its nested Action Plan has already
-    /// passed the staged Registry and selection continuations. The plan
-    /// inspection is checked against the exact nested source before its
-    /// resolved pins and Rust Action analysis are used.
     pub fn inspect_manifest(
         &self,
         artifact: &Value,
@@ -190,9 +181,8 @@ impl ActionPlanRuntime {
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
         const MANIFEST_MAX: usize = 16_777_216;
-        // CONTRACT-903: one frozen manifest carrier frames at most 1,000,000
-        // JSON nodes with its own text allowance; independently typed core
-        // documents keep ordinary admission limits outside this window.
+        // CONTRACT-903 frozen manifest carrier framing window.
+        
         ctx.with_manifest_framing_limit(MANIFEST_MAX, |ctx| {
             self.inspect_manifest_carrier(artifact, plan_inspection, models, actions, ctx)
         })
@@ -233,9 +223,8 @@ impl ActionPlanRuntime {
         let mut diagnostics = Vec::new();
         let validation = (|| {
             let manifest = parsed?;
-            // CONTRACT-903: separately supplied original core documents keep
-            // ordinary core admission, so they resolve and validate outside
-            // the opaque carrier frame instead of inside its inflated window.
+            // CONTRACT-903 typed core documents keep ordinary admission outside the carrier frame.
+            
             let mut admission = Context::ordinary();
             let framing_limits = field(
                 field(plan_inspection, "plan")
@@ -256,16 +245,10 @@ impl ActionPlanRuntime {
                     return Err(err("PAP_LIMIT", "Original plan manifest limit exceeded"));
                 }
             }
-            // The parsed carrier is retained verbatim only once admitted: a
-            // refused instance must never ride along in the inspection result.
             manifest_value = Some(copy_json(&manifest, ctx)?);
             plan_value = Some(copy_json(plan_inspection, ctx)?);
-            // The carrier instance already passed the framing parser, which
-            // caps it at the CONTRACT-903 structural depth budget. The schema
-            // walker's own $ref/keyword accounting can add a few levels above
-            // the instance depth, so grant a bounded allowance for this walk;
-            // source admission stays at the framing ceiling and the allowance
-            // restores afterward.
+            // CONTRACT-903 caps instance depth; grant bounded $ref/keyword headroom for this walk only.
+            
             let schema_walk = ctx
                 .with_schema_depth_allowance(crate::context::FRAMING_MAX_DEPTH + 16, |ctx| {
                     validate_schema(&self.manifest_schema, &manifest, "PAP_INVALID", ctx)
@@ -318,10 +301,8 @@ impl ActionPlanRuntime {
                 &["id", "version"],
                 "PAP_UNKNOWN",
             )?;
-            // The inspection output retains the admitted carrier verbatim, so
-            // its schema walk meets the same $ref-offset accounting above the
-            // framing depth cap; output validation must not be stricter than
-            // the source admission window that produced it.
+            // CONTRACT-903 framing-depth headroom applies to the output walk as well.
+            
             ctx.with_schema_depth_allowance(crate::context::FRAMING_MAX_DEPTH + 16, |ctx| {
                 validate_schema(&self.inspection_schema, plan_inspection, "PAP_INVALID", ctx)
             })?;
@@ -466,9 +447,8 @@ impl ActionPlanRuntime {
             };
             for (index, item) in items.iter().enumerate() {
                 let path = format!("/items/{index}");
-                // CONTRACT-903: typed items keep ordinary core admission
-                // inside the carrier frame; oversized typed content stays
-                // refused even when it fits the framing budget.
+                // CONTRACT-903 typed items keep ordinary core admission inside the carrier frame.
+                
                 copy_json(item, &mut admission).map_err(|failure| {
                     if failure.code == "LIMIT" {
                         EngineError::new(
@@ -558,11 +538,6 @@ impl ActionPlanRuntime {
                 let components = field(entity, "components")
                     .ok_or_else(|| err("PAP_INVALID", "Key components missing"))?;
                 let mut native_capabilities = NativeActionCapabilities;
-                // One shared source validation per manifest carrier: every item
-                // encodes against the identical original document, so the
-                // custody diagnostics are computed once and reused per item;
-                // that full document validation also carries the receipt's
-                // source conformance for the whole loop.
                 let tuple = crate::core_key_tuple::core_key_tuple_hex(
                     &document,
                     key,
@@ -641,9 +616,6 @@ impl ActionPlanRuntime {
             Ok(())
         })();
         if let Err(failure) = validation {
-            // A discarded or unverified inspection claim carries no authorized
-            // original plan, so its manifest refusals surface as the pinned
-            // source-qualified error instead of a diagnostic-only result.
             if failure.is_control_failure() || matches!(plan_inspection, Value::Null) {
                 return Err(failure);
             }
@@ -656,9 +628,6 @@ impl ActionPlanRuntime {
             ("eligible", Value::Bool(diagnostics.is_empty())),
             ("diagnostics", Value::Array(diagnostics)),
         ]);
-        // Same boundary rationale as the admit walks above: the result retains
-        // the admitted carrier verbatim, so its schema walk must not be stricter
-        // than the framing window that sourced it.
         ctx.with_schema_depth_allowance(crate::context::FRAMING_MAX_DEPTH + 16, |ctx| {
             validate_schema(
                 &self.manifest_inspection_schema,
@@ -740,8 +709,8 @@ impl ActionPlanRuntime {
             field(request, "basis").ok_or_else(|| err("PAP_INVALID", "Manifest basis missing"))?;
         let plan_source = field(plan_inspection, "source")
             .ok_or_else(|| err("PAP_INVALID", "Plan inspection source missing"))?;
-        // Enforce byte bounds on the fixed envelope and repeated plan-constant
-        // expansion before copying per-row values or serializing output (CONTRACT-902/903).
+        // CONTRACT-902/903 byte bounds before copying per-row values or serializing.
+        
         const ENVELOPE_OVERHEAD: usize =
             r#"{"action":,"basis":,"batches":[],"items":[],"plan":,"protocol":"umf.actions.manifest/1"}"#
                 .len();
@@ -762,7 +731,6 @@ impl ActionPlanRuntime {
                     .ok_or_else(|| err("PAP_INVALID", "Assignment input missing"))?;
                 let value = field(assignment, "value")
                     .ok_or_else(|| err("PAP_INVALID", "Assignment value missing"))?;
-                // Each assignment contributes `,<input>:<value>` inside `item.inputs`.
                 assignments_bytes_per_row =
                     assignments_bytes_per_row.checked_add(2).ok_or_else(|| {
                         err("PAP_LIMIT", "Manifest serialized JSON exceeds byte limit")
@@ -864,7 +832,6 @@ impl ActionPlanRuntime {
                     "Original selected Key receipt tuple mismatch",
                 ));
             }
-            // Charge this item's entity, guard and repeated constant bytes before copying them.
             running_bytes = running_bytes
                 .checked_add(assignments_bytes_per_row)
                 .ok_or_else(|| err("PAP_LIMIT", "Manifest serialized JSON exceeds byte limit"))?;
@@ -980,8 +947,8 @@ impl ActionPlanRuntime {
         plan_assessment: &Value,
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
-        // CONTRACT-903: assessment carries the frozen manifest inspection, so it
-        // frames at the same manifest carrier budget as inspection itself.
+        // CONTRACT-903 assessment frames at the manifest carrier budget.
+        
         const MANIFEST_MAX: usize = 16_777_216;
         ctx.with_manifest_framing_limit(MANIFEST_MAX, |ctx| {
             self.assess_manifest_framed(supplied, fresh, capabilities, plan_assessment, ctx)
@@ -1133,8 +1100,6 @@ impl ActionPlanRuntime {
         prepared_artifact(value, ctx)
     }
 
-    /// Source that a caller-supplied Registry must validate before this
-    /// operation is allowed to return a portable artifact.
     pub fn model_registry_source(
         &self,
         model_pin: &Value,
@@ -1156,10 +1121,6 @@ impl ActionPlanRuntime {
         copy_json(&document, ctx)
     }
 
-    /// Admit the external Action Plan artifact exactly as the public read
-    /// boundary does, before any non-throwing inspection report is created.
-    /// Admit the artifact wrapper for inspection. A digest mismatch is report
-    /// data: the supplied wrapper is returned with the integrity failure.
     pub fn read_inspection_source(
         &self,
         artifact: &Value,
@@ -1174,8 +1135,6 @@ impl ActionPlanRuntime {
         }
     }
 
-    /// Ordinary inspection failures after artifact admission are report data,
-    /// matching the synchronous public Action Plan contract.
     pub fn blocked_inspection(
         &self,
         source: Value,
@@ -1185,8 +1144,6 @@ impl ActionPlanRuntime {
         if failure.is_control_failure() {
             return Err(failure);
         }
-        // Retain the parsed plan, including uninterpreted members, when the
-        // authenticated source is a well-formed plan.
         let mut plan = Value::Null;
         if failure.code != "PAP_INTEGRITY" {
             match parse_artifact(&source, ctx).and_then(|parsed| {
@@ -1216,8 +1173,6 @@ impl ActionPlanRuntime {
         Ok(result)
     }
 
-    /// The report envelope wraps an already admitted plan and its original
-    /// source, so a plan at its own node bound needs framing headroom here.
     fn validate_inspection(&self, value: &Value, ctx: &mut Context<'_>) -> Result<(), EngineError> {
         ctx.with_manifest_framing_limit(16_777_216, |ctx| {
             ctx.with_schema_depth_allowance(crate::context::FRAMING_MAX_DEPTH + 16, |ctx| {
@@ -1226,8 +1181,6 @@ impl ActionPlanRuntime {
         })
     }
 
-    /// Assessment is always a report, including failures before the fresh
-    /// selection continuation can be requested.
     pub fn blocked_assessment(
         &self,
         failure: EngineError,
@@ -1249,8 +1202,6 @@ impl ActionPlanRuntime {
         Ok(result)
     }
 
-    /// Admit only diagnostics produced by the explicitly installed host
-    /// Registry. Rust still computes first-set semantics and eligibility.
     pub fn registry_diagnostics_refusal(
         &self,
         document: &Value,
@@ -1311,8 +1262,6 @@ impl ActionPlanRuntime {
                 refusal = true;
                 continue;
             }
-            // Rust owns Action meaning; foreign Registry warnings block only
-            // when they touch a model dependency this plan relies on.
             if !code.starts_with("ACTION_")
                 && model_paths
                     .iter()
@@ -1592,7 +1541,6 @@ impl ActionPlanRuntime {
             "PAP_INVALID",
             ctx,
         )?;
-        // The supplied envelope wraps an admitted plan; see validate_inspection.
         let supplied =
             ctx.with_manifest_framing_limit(16_777_216, |ctx| copy_json(supplied_inspection, ctx))?;
         let capabilities = copy_json(capabilities, ctx)?;
@@ -1868,8 +1816,8 @@ impl ActionPlanRuntime {
             ) {
                 return Err(err("PAP_PROFILE", "Invalid action claim status"));
             }
-            // CONTRACT-900 executor profiles bound neither evidence count nor
-            // locator length; the carrier limits above still apply.
+            // CONTRACT-900 executor profiles bound neither evidence count nor locator length.
+            
             if array_field(claim, "evidence").is_none_or(|items| {
                 items
                     .iter()
@@ -2521,10 +2469,6 @@ fn first_set_subset(
     })
 }
 
-/// Add the full recursively reachable model inventory for the admitted Action.
-/// This inventory is independent of first-set code generation eligibility: the
-/// plan compiler can refuse an Action while assessment still reports every
-/// source dependency used by native Action inspection.
 pub fn augment_action_model_obligations(
     document: &Value,
     action: &Value,
@@ -2621,8 +2565,6 @@ pub fn augment_action_model_obligations(
                 Some("set") => {
                     if let Some(entity) = field(effect, "entity") {
                         if let Some(reference) = field(entity, "parameter") {
-                            // Entity parameters carry a Record/Key reference. The
-                            // source parameter is already included above.
                             let _ = reference;
                         }
                     }
@@ -3399,8 +3341,8 @@ fn parse_artifact(a: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError
         }
     })
 }
-/// CONTRACT-902 JSON bounds: 64 nested containers, valid Unicode text and no
-/// negative zero.
+/// CONTRACT-902 JSON bounds.
+
 fn require_bounded_unicode_json(value: &Value, ctx: &mut Context<'_>) -> Result<(), EngineError> {
     let unicode = |units: &Utf16| {
         units
@@ -3440,9 +3382,6 @@ fn read_artifact(a: &Value, max: usize, ctx: &mut Context<'_>) -> Result<Value, 
     Ok(source)
 }
 
-/// Read and authenticate an artifact wrapper without parsing its content.
-/// Inspection calls this outside its report-producing boundary so malformed
-/// JSON can be retained in the blocked report, matching the public API.
 fn read_artifact_source(
     a: &Value,
     max: usize,

@@ -556,9 +556,7 @@ fn frozen_typescript_near_threshold_controls_are_adjacent_and_source_bound() {
         _ => panic!("refused records"),
     };
     assert_eq!(accepted_count + 1, refused_count);
-    // Re-calibrated from 349/350 when core 0.10.0 gained json and set
-    // (CONTRACT-084): the larger core literal schema costs more work per
-    // record. The predecessor's 349-record work ledger no longer applies.
+    // Work-ledger counts were recalibrated for the core 0.10.0 literal schema (CONTRACT-084).
     assert_eq!(accepted_count, 344);
     assert_eq!(refused_count, 345);
     let thrown = get(&refused, "thrown").unwrap();
@@ -640,8 +638,6 @@ fn direct_compact_api_bounds_caller_owned_tree_depth_without_recursing() {
     let input = get(&case, "input").unwrap();
     let engine = engine();
 
-    // `title` is one level below the source root, so 127 nested arrays put the
-    // leaf exactly at the ordinary Context max_depth of 128.
     let mut at_limit = source.clone();
     replace_title(&mut at_limit, nested_arrays(127));
     let error = validate(&at_limit, input, &engine)

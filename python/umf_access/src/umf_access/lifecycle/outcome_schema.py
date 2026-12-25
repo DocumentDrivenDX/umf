@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fixed native effect-receipt storage; no business-row history or authority issuer."""
 from __future__ import annotations
 
 import hashlib
@@ -39,8 +38,7 @@ _CONSTRAINTS = [
 ]
 _PRINCIPAL = '(principal_oid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = CURRENT_USER))'
 
-# CONTRACT-087 Saved results: on the signed-identity profile a row belongs to a signed kind and
-# subject, not to the shared native role.
+# CONTRACT-087
 _SUBJECT_COLUMNS = [
     'subject_kind pg_catalog.text COLLATE pg_catalog."C" NOT NULL',
     'subject pg_catalog.text COLLATE pg_catalog."C" NOT NULL',
@@ -60,7 +58,6 @@ def _subject_rule(schema, audience):
 
 
 def subject_outcomes(configuration):
-    """Whether saved results are kept per signed subject (CONTRACT-087 Saved results)."""
     from .identity_functions import shared_profile
 
     return shared_profile(configuration)
@@ -107,7 +104,6 @@ def _create_outcomes(connection, source, name=OUTCOMES):
 
 
 def _verify_outcomes(connection, source):
-    """Administrative proof against the original fixed schema on the same server."""
     cfg=source['configuration'];schema=cfg['schema']
     grantees=_tolerated_grantees(cfg)
     actual=_outcome_shape(connection,schema,grantees)
@@ -140,7 +136,6 @@ FROM pg_catalog.aclexplode(pg_catalog.acldefault('r',%s::pg_catalog.oid))""",(ow
 
 
 def _outcome_owner(owner):
-    """`principal_oid`, or `(kind, subject)` on the signed-identity profile, as a slot prefix."""
     if type(owner) is int and 0<owner<2**32:
         return 'umf.table-outcome/0.1',(owner,),'principal_oid=%s',('principal_oid',),str(owner)
     if (type(owner) is tuple and len(owner)==2 and owner[0] in ('person','batch') and type(owner[1]) is str
@@ -151,7 +146,6 @@ def _outcome_owner(owner):
 
 
 def _outcome_steps(schema, owner, key_digest, action, row=None):
-    """Closed storage protocol; scheduling callers must first verify correspondence."""
     if type(key_digest) is not str or not re.fullmatch('[a-f0-9]{64}',key_digest):
         raise CatalogError('outcome-slot-invalid')
     version,prefix,where,columns,lock_text=_outcome_owner(owner)

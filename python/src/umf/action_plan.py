@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Rust-owned portable Action Plan preparation and assessment transport.
-
-This module exposes only the current first-set-action surface. Consumer
-registries and selection interpreters remain explicit caller capabilities.
-"""
 from __future__ import annotations
 
 import json
@@ -18,7 +13,6 @@ PROFILE = "umf.actions-plan-wire/1"
 
 
 class ActionPlanSession:
-    """A per-instance Rust continuation session for Action Plan operations."""
 
     def __init__(self, *, max_work=None, meter=None, is_cancelled=None,
                  now=None, deadline_ms=None):
@@ -51,9 +45,6 @@ class ActionPlanSession:
 
 
 def _registry_response(document, registry: Registry):
-    # Every registered callback is a caller capability. Rust adds standard
-    # Action meaning independently; custom constraints on the Action package
-    # still run here like every other registered semantic validator.
     validation_registry = Registry()
     from dataclasses import replace
     for extension, manifest, kinds in registry.registrations():

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {assertJsonDataEqual} from './json-data-assert';
-/** Native discovery: array layout, domain and JSON boundaries; no binding claim. */
 import assert from 'node:assert/strict';
 import {importPostgresqlCatalogCapture} from "../../src/index-node-v4";
 import {classifyPostgresqlCardinality,recoverPostgresqlCardinalitySource} from "../../src/index-node-v4";

@@ -19,7 +19,6 @@ function fixture(){
 test('typed disclosure preserves null, absence, withholding and replacement domain',()=>{
   const {policy,resolution,batch}=fixture();
   expect(JSON.parse(JSON.stringify(decodeSecurityDisclosure(encodeSecurityDisclosure(batch,policy,resolution),policy,resolution)))).toEqual(batch);
-  // This codec accepts structurally valid originals even when the policy withholds them: it is not authorization.
   expect(batch.rows[3]![0]!.disposition).toBe('original');
 });
 test('whole batch refuses malformed or extra representations without exposing values',()=>{

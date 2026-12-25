@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Invocation-scoped trusted semantic value checks over tagged JSON wire.
 use umf_core::{
     Capabilities, Context, Diagnostic, Engine, EngineError, ResourceSet, SemanticContext, Utf16,
     Value,
@@ -46,9 +45,6 @@ impl Capabilities for NoCapabilities {
     }
 }
 
-/// Executes `registry/admit`, `registry/lookup`, `registry/check`, or
-/// `model/validateCoreSemanticTypeValue`. Entries and tokens are supplied by
-/// the caller for this invocation only; no document data selects code.
 pub fn execute(
     wire_json: &str,
     validators: &mut dyn SemanticTypeValidator,
@@ -58,9 +54,6 @@ pub fn execute(
     execute_with_context(wire_json, validators, &mut ctx)
 }
 
-/// Execute a semantic-value request inside a host-assembled invocation
-/// Context. Python uses this to carry meter, cancellation and deadline hooks
-/// through decode, registration, callback work, and result encoding.
 pub fn execute_with_context(
     wire_json: &str,
     validators: &mut dyn SemanticTypeValidator,
@@ -73,8 +66,6 @@ pub fn execute_with_context(
         let mut entries = SemanticTypeRegistry::default();
         if let Some(Value::Array(items)) = field(&request, "entries") {
             if op == "registry/prepareCheck" {
-                // This ordering-only projection intentionally carries no
-                // definitions or executable capability tokens.
             } else {
                 for item in items {
                     let reference = field(item, "reference")

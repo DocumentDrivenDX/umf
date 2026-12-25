@@ -5,7 +5,6 @@ const CONTROL_CODES=new Set(['LIMIT','CAPACITY','RESOURCE_LIMIT','CANCELLED','ME
 
 type TableLifecycleNativeEngine={inspectTableLifecycle(source:unknown):unknown};
 
-/** Route public lifecycle inspection through the Rust codegen engine. */
 export function createTableLifecycleRustDefault(
  createEngine:()=>TableLifecycleNativeEngine,
  isNativeError:(error:unknown)=>boolean,

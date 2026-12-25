@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Private test dispatcher. This module is intentionally absent from package roots.
 const parseFrame = JSON.parse;
 const fromCharCode = String.fromCharCode;
 const charCodeAt = Function.call.bind(String.prototype.charCodeAt);

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in tagged-value boundary for the explicit Gregorian civil-date profile.
-//! This is not a raw JavaScript host-value adapter or default route.
 use umf_core::{Context, EngineError, Utf16, Value, gregorian_date};
 
 use crate::{decode, encode, fail, field, result_envelope};

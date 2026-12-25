@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Schema and fixture integrity tests for umf.actions tx/2 and action effect profiles."""
 
 from __future__ import annotations
 
@@ -116,7 +115,6 @@ def test_actions_schemas_enforce_profile_rules():
             registry=registry,
         )
 
-    # Composite cursor and step.last
     invoke_v = make_validator("tx-v2.schema.json", "invokeRequest")
     assert list(
         invoke_v.iter_errors(
@@ -142,25 +140,21 @@ def test_actions_schemas_enforce_profile_rules():
         assert not invoke_v.is_valid({"inputs": {}, "cursor": out_of_domain})
         assert not step_v.is_valid({"matched": 1, "more": False, "last": out_of_domain})
 
-    # expect requires min or max even when on_unmet is set
     expect_v = make_validator("sets.schema.json", "expect")
     assert list(expect_v.iter_errors({"min": 1, "on_unmet": "report"})) == []
     assert list(expect_v.iter_errors({"on_unmet": "report"})) != []
 
-    # patchOp JSON Pointer validation
     patch_op_v = make_validator("patch.schema.json", "patchOp")
     assert list(patch_op_v.iter_errors({"set": "/a~1b/c", "value": 1})) == []
     assert list(patch_op_v.iter_errors({"set": "no-leading-slash", "value": 1})) != []
     assert list(patch_op_v.iter_errors({"append": "/arr", "value": 1, "keep_last": 0})) != []
 
-    # fieldMergeDecl enforces type compatibility
     merge_field_v = make_validator("merge.schema.json", "fieldMergeDecl")
     assert list(merge_field_v.iter_errors({"type": "text_set", "merge": "add_only"})) == []
     assert list(merge_field_v.iter_errors({"type": "int", "merge": "add_only"})) != []
     assert list(merge_field_v.iter_errors({"type": "timestamp", "merge": "non_decreasing"})) == []
     assert list(merge_field_v.iter_errors({"type": "text", "merge": "non_decreasing"})) != []
 
-    # selectEffect and readEffect limits
     select_v = make_validator("read.schema.json", "selectEffect")
     assert (
         list(

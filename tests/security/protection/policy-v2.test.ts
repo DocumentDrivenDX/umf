@@ -15,7 +15,7 @@ test('representation upgrade changes only version/revision and preserves exact l
  expect(result.target).toEqual({...source,version:'0.2.0',revision:'policy-new'});expect(result.diagnostics.map(d=>d.path)).toEqual(['/future']);expect(result.complete).toBe(false);expect(result.authority).toBe(false);
  expect(Object.isFrozen((result.target as any).rules[0].condition)).toBe(true);expect((result.target as any).rules).not.toBe((result.source as any).rules);
  const back=downgradeSecurityPolicySource(result.target,'policy-back');expect(back.status).toBe('migrated');expect(back.target).toEqual({...source,revision:'policy-back'});
- expect(inspectSecurityPolicy(back.target,securityFixture().resolution).complete).toBe(false); // retained unknown content blocks interpretation
+ expect(inspectSecurityPolicy(back.target,securityFixture().resolution).complete).toBe(false);
 });
 test('new revision, source shape and source/target text budgets are enforced',()=>{
  const source=securityFixture().policy;
@@ -56,7 +56,7 @@ test('known legacy roundtrip retains constant behavior but never refreshes a hos
  expect(evaluateSecurityAccess(restored,f.resolution,f.cut,request,f.resource).decision).toBe('indeterminate');
  const separatelyAuthoredFixtureCut={...f.cut,policyRevision:'p3'};
  expect(evaluateSecurityAccess(restored,f.resolution,separatelyAuthoredFixtureCut,request,f.resource)).toEqual(before);
- expect(inspectSecurityPolicy(upgraded.target,f.resolution).valid).toBe(false); // active0.1 interpreter does not activate0.2
+ expect(inspectSecurityPolicy(upgraded.target,f.resolution).valid).toBe(false);
 });
 
 
@@ -65,7 +65,7 @@ test('forward0.2 legacy embedding evaluates the original revision and refuses un
  const request={action:'read',output:[ref('salary')]};
  const expected:SecurityAccessResult={decision:'permit',output:[{field:ref('salary'),disposition:'transformed',outputType:ref('staffId'),value:{string:'redacted'}}]};
  const upgraded=upgradeSecurityPolicySource(f.policy,'p2');expect(upgraded.status).toBe('migrated');
- const freshCut={...f.cut,policyRevision:'p2'}; // separately authored fixture attestation
+ const freshCut={...f.cut,policyRevision:'p2'};
  const result=evaluateSecurityPolicyV2LegacyAccess(upgraded.target,f.resolution,freshCut,request,f.resource);
  expect(result.result).toEqual(expected);expect(result.authority).toBe(false);expect(result.source).toEqual(upgraded.target!);expect(Object.isFrozen(result.result.output)).toBe(true);
  expect(evaluateSecurityPolicyV2LegacyAccess(upgraded.target,f.resolution,f.cut,request,f.resource).result).toEqual({decision:'indeterminate',output:[]});

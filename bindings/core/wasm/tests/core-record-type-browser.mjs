@@ -1,4 +1,3 @@
-// Real Chromium replay for the opt-in retained WASM Core Record Type route.
 import assert from 'node:assert/strict';
 import {mkdir, readFile, readdir, writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';

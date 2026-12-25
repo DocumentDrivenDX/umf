@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in Protobuf descriptor/document host packet.
-//!
-//! Binary descriptors cross the binding as an owned byte buffer, not as hex
-//! text or a JSON number array. All tree/document values use core-wire/1.
 
 use super::{
     as_utf16, decode, encode, fail, field, object, result_envelope, text_field, validation_value,
@@ -11,9 +7,6 @@ use umf_core::{protobuf_descriptor, protobuf_document, Context, EngineError, Utf
 
 pub const PROFILE: &str = "umf-r8-protobuf-descriptor-document/0.1.0";
 
-/// Result of one packet operation. `wire_envelope` contains the normal
-/// `umf.core-wire/1` envelope; `binary` is populated only by write/export and
-/// bundle operations, avoiding a lossy or over-limit text encoding.
 pub struct Response {
     pub wire_envelope: String,
     pub binary: Vec<u8>,
@@ -29,10 +22,6 @@ pub fn execute<'a>(
             crate::protobuf_source::PhaseControl::Uncontrolled => Context::ordinary_construction(),
             crate::protobuf_source::PhaseControl::Controlled(control) => Context::ordinary().with_host_control(control),
         };
-        // Tagged transport can expand the contract's four-megabyte binary
-        // ceiling into eight megabytes of descriptor hex. Keep that transport
-        // allowance scoped to the envelope; descriptor/core operations apply
-        // their own ordinary and profile-specific limits below.
         let request =
             context.with_tagged_transport_limit(|transport| decode(wire_json, transport))?;
         let operation = text_field(&request, "op")

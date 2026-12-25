@@ -7,6 +7,6 @@ class Owner:
 class Other:
     pass
 
-# @covers US-082-AC2
+
 def misuse(root: Query[Owner, Owner, str], foreign: Column[Other, str]):
     root.filter(foreign == "a")

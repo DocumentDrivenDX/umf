@@ -19,7 +19,6 @@ test('saga gateway reserves native keys against direct caller execution',async()
   const observer=new SQL({url:provider.store.url});try{const [count]=await observer`select count(*)::int as n from action_outcome`;expect(count.n).toBe(0);}finally{await observer.close();}
   const ticket=randomUUID();expect(await provider.gateway.register(ticket,'tenant-a',request,provider.credential)).toBe('registered');
   const delivered=await provider.gateway.deliver(ticket,provider.credential,request);expect(delivered.status).toBe('committed');
-  // Direct delivery still cannot create a fresh execution after a retained saga outcome.
   expect((await provider.executor.invoke(provider.storeName,provider.credential,request)).status).toBe('unsupported');
  }finally{await provider.gateway.close();}
 }),{timeout:120000});
@@ -75,7 +74,6 @@ test('gateway snapshots nested inputs before awaiting admission and enforces UTF
   const pending=provider.gateway.deliver(ticket,provider.credential,request);await ready;
   (request.inputs.order as any).components[0].string='mutated';release();
   const result=await pending;expect(result.status).toBe('committed');expect(provider.gateway.isOriginalDisposition(ticket,original,result)).toBe(true);expect(provider.gateway.isOriginalDisposition(ticket,request,result)).toBe(false);
-  // Astral characters consume two UTF-16 units. JSON envelope consumes 14.
   const boundary={...original,inputs:{padding:{string:'😀'.repeat(32754)+'x'.repeat(12)}}} as any;
   const base=JSON.stringify({padding:{string:''}}).length;boundary.inputs.padding.string='😀'.repeat(Math.floor((65536-base)/2))+'x'.repeat((65536-base)%2);
   expect(JSON.stringify(boundary.inputs).length).toBe(65536);

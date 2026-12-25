@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Public versioned bridge for owner-declared stream page-size decisions."""
 
 from . import _rust
 

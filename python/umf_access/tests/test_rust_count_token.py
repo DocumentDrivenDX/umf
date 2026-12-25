@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Private bounded Rust predicate for declared count tokens."""
 import unittest
 from unittest.mock import patch
 

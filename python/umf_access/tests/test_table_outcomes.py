@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Effect-receipt custody, occupied-slot and exact-bound negative controls."""
 import hashlib
 import hmac
 import json

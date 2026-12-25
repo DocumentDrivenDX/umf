@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Explicit trusted-install fixture for primary owner-bootstrap context0.3."""
 from __future__ import annotations
 
 import hashlib
@@ -19,7 +18,6 @@ from umf_access.lifecycle.owner_approval_core import (
 def install_pending_owner_setup(control_home: Path, enrollment: dict[str, Any],
                                 enrollment_bytes: bytes, ledger_path: Path, *,
                                 generation_registry_id: str | None = None) -> dict[str, Any]:
-    """Represent the original operator boundary, before any runtime factory."""
     config, _keys = _validate_config(enrollment['ownerConfiguration'])
     config_digest = _digest_bytes(_canonical_bytes(config))
     owner_body = {'profile': OWNER_LEDGER_PROFILE, 'authorityId': config['authorityId'],

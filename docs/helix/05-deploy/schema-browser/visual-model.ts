@@ -25,7 +25,6 @@ export function recordMapProjection<T extends ComponentModel>(input:T,focus='',a
  const edges=focus?source.edges.filter(edge=>edge.source===focus||edge.target===focus):source.edges;
  const neighborhood=new Set([focus,...edges.flatMap(edge=>[edge.source,edge.target])]);
  const records=focus?source.records.filter(record=>neighborhood.has(record.id)):source.records;
- // Index in the complete source keeps identity stable when focus changes.
  const identities=new Map(source.records.map((record,index)=>[record.id,'record-'+(index+1)]));
  const relationships=new Map(source.edges.map((edge,index)=>[edge.id,'relationship-'+(index+1)]));
  const unresolved=edges.filter(edge=>!recordIds.has(edge.source)||!recordIds.has(edge.target));

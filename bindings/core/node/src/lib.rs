@@ -168,8 +168,6 @@ pub fn execute_security_candidate_condition_wire(
     security_candidate_condition::execute(env, &wire_json, dispatcher, control_dispatcher)
 }
 
-/// Run the native GraphQL editor with the host callback invoked between Rust's
-/// prevalidation and postvalidation phases. The callback exchanges tagged wire.
 #[napi(js_name = "executeGraphqlEditWire")]
 pub fn execute_graphql_edit_wire(
     env: Env,
@@ -268,7 +266,6 @@ pub fn domain_pack_schema_json(version: String) -> NapiResult<String> {
         .map_err(|error| Error::from_reason(error.code))
 }
 
-/// Default-route schema graph with Rust-owned intra-result alias metadata.
 #[napi(js_name = "domainPackSchemaGraphJson")]
 pub fn domain_pack_schema_graph_json() -> NapiResult<String> {
     umf_core::domain_pack_schema::domain_pack_schema_graph_json()
@@ -420,9 +417,6 @@ pub fn execute_codegen_host_read_v3_wire(
     }
 }
 
-/// Narrow V3 bridge probe: call the JS-owned closed dispatcher synchronously
-/// and return its already-serialized wire response without touching the
-/// original host exception value.
 #[napi(js_name = "executeCodegenHostReadV3Probe")]
 pub fn execute_codegen_host_read_v3_probe(env: Env, dispatcher: JsFunction) -> NapiResult<String> {
     let event = env.create_string("InitialPackage")?;
@@ -589,8 +583,6 @@ fn temporal_value(value: JsUnknown) -> NapiResult<Value> {
     }
     let string: JsString = unsafe { value.cast() };
     let mut units = string.into_utf16()?.as_slice().to_vec();
-    // N-API's UTF-16 getter includes a trailing NUL sentinel. Preserve
-    // embedded NUL code units and drop only that terminator.
     if units.last() == Some(&0) {
         units.pop();
     }
@@ -635,8 +627,6 @@ pub fn execute_request_wire(
     }
 }
 
-/// Opt-in closed current-core Bit128 Field authoring route. This deliberately
-/// accepts one wire operation and does not widen the default request router.
 #[napi(js_name = "executeCoreBit128FieldRequestWire")]
 pub fn execute_core_bit128_field_request_wire(
     env: Env,
@@ -1434,8 +1424,6 @@ impl NodeControl {
     }
 }
 
-/// Opt-in owner for compiled codegen resources. Setup and calls receive
-/// separate explicit control callbacks from the JS wrapper.
 #[napi]
 pub struct RetainedCodegenResourcesRuntime {
     inner: Option<umf_core_wire::CodegenResourcesHandle>,
@@ -1536,8 +1524,6 @@ impl RetainedCodegenResourcesRuntime {
     }
 }
 
-/// Opt-in owner for compiled Arrow schema grammar/resources. Control
-/// callbacks are used only during construction or an individual call.
 #[napi]
 pub struct ArrowSchemaResourcesRuntime {
     inner: Option<umf_core_wire::ArrowSchemaResourcesHandle>,

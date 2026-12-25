@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Exhaustive finite original-kernel composition, not native permission. */
 import source from './protection/query-value-route-guards.json';
 import {compileCandidateCatalogProgram} from '../../src/extensions/security/catalog-program-candidate';
 import {evaluateCandidateQueryValueRoutes} from '../../src/extensions/security/query-value-route-evaluation-candidate';
@@ -23,8 +22,6 @@ export function runQueryValueThreeValuedCorpus(start=0,end=13122,stride=1){
    let remainder=n;const states=Array.from({length:8},()=>{const t=remainder%3;remainder=Math.floor(remainder/3);return t;});
    resource.fields=structuredClone(base);resource.absent=[];
    for(let i=0;i<8;i++)if(states[i]===2)resource.absent.push(ref('guard'+i));else resource.fields.push({field:ref('guard'+i),value:{boolean:states[i]===1}});
-   // Independent oracle over authored effects: every unknown fails closed;
-   // require must hold, forbid must not hold, at least one permit must hold.
    const expectedDecision=states.includes(2)?'indeterminate':states[6]===1||states[7]!==1||!states.slice(0,6).includes(1)?'deny':'permit';
    const a=states[0]===1||states[1]===1,b=states[2]===1,w=states[4]===1;
    const expectedRoute=w?'withheld':a&&b?'conflict':a?'mask-A':b?'mask-B':states[3]===1?'original':'missing';

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Owned actual Spark4/Delta4: CLI catalog -> public typed snapshot reads."""
-
 import hashlib
 import json
 import os
@@ -166,8 +164,6 @@ try:
     duplicate_version = spark.sql("DESCRIBE HISTORY sdk_spark.orders").first()[
         "version"
     ]
-    # Rebuild with the actual later snapshot; duplicate detection must precede
-    # result release even though Delta's primary keys are informational.
     from umf_access.reviewed import ReviewedSQL
 
     duplicate_entry = ReviewedSQL(

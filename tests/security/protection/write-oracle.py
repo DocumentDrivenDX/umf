@@ -106,7 +106,6 @@ def generate():
     out=[]
     def add(case,name,f,expected):out.append(dict(case=case,id=name,input=copy.deepcopy(f),expected=expected))
     subsets=[[],['before'],['after'],['before','after']]
-    # Independently evaluate the required two-state OR, not implementation output.
     for d in ['original','withheld','inline','catalog']:
       for reads in subsets:
        for blinds in subsets:
@@ -144,7 +143,6 @@ def generate():
       rule(f,'ordinary')['actions'].remove('change-owner');add('S24',mode+'-ownership-required',f,'deny')
     for mode in ['flat','record']:
       f=fixture(mode);owned(f);setv(f['request']['after'],'Link','note',dict(string='changed'));f['request']['mutations'].append(mutation('Link','l1'));no_blind(f,'Link');f['ontology']['entities'][2]['fields'][-1]['protection']='protected';add('S24',mode+'-association-field-cannot-bypass-read',f,'deny')
-    # Conservative full-population and exact-source boundaries are failures, not empty permits.
     for name in ['unlisted','subject','coverage','generation','pin','profile','blind-alias','cross-type-alias']:
       f=fixture()
       if name=='unlisted':setv(f['request']['after'],'Link','note',dict(string='changed'))
@@ -167,7 +165,6 @@ def generate():
       if t=='Link':setv(f['request']['after'],'Link','note',dict(string='changed'));f['request']['mutations'].append(mutation('Link','l1'))
       no_blind(f,t);f['policy']['rules'].append(dict(id='forbid-read',effect='forbid',actions=['read'],target=[ref(t)],condition=TRUE));add('S24','read-forbidden-'+field_name,f,'deny')
     f=fixture();no_blind(f);disposition(f,'inline');r=copy.deepcopy(rule(f,'read-rule'));r['id']='second-mask';r['disclosure'][0]['disposition']['value']=dict(integerToken='1');f['policy']['rules'].append(r);add('S24','conflicting-effective-masks',f,'indeterminate')
-    # Unknown read/blind conditions may be bypassed only by the other actual permit.
     for read_ok,blind_ok in [(True,False),(False,True),(False,False)]:
       f=fixture();absent(f['request']['before'],'Asset','amount')
       if not read_ok:rule(f,'read-rule')['condition']=condition_for(['after'])

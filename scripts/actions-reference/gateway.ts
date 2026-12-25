@@ -11,7 +11,6 @@ import {knownActionModel,knownActionRelationship} from '../../src/extensions/act
 import {actionFieldValueKey,type ActionBusinessState} from '../../src/index-node-v4';
 import type {CoreLiteral} from '../../src/model/schema-literals';
 import {validateReferenceFields,type FrozenReferenceState,type NativeReferenceEntity,type NativeReferenceLink} from './state';
-/** Candidate state only. Persistence, other primitives and terminal commit remain executor responsibilities. */
 export class ReferenceMutationGateway {
  readonly #source:Document;
  readonly #frames:FrozenReferenceState['frames'];
@@ -89,7 +88,6 @@ export class ReferenceMutationGateway {
  }
  link(relationship:{module:string;relationship:string},sourceFrame:string,targetFrame:string):'changed'|'no-op'{return this.mutateLink('link',relationship,sourceFrame,targetFrame);}
  unlink(relationship:{module:string;relationship:string},sourceFrame:string,targetFrame:string):'changed'|'no-op'{return this.mutateLink('unlink',relationship,sourceFrame,targetFrame);}
- /** Net set changes only; restored membership has no business change. */
  linkChanges():{kind:'linked'|'unlinked';link:NativeReferenceLink}[]{
   if(this.#aborted)throw new UmfError('FRAME_ACCESS','Aborted gateway cannot persist');
   return this.#linkOrder.flatMap<{kind:'linked'|'unlinked';link:NativeReferenceLink}>(key=>{const before=this.#beforeLinks.find(link=>encodeReferenceIdentity(link)===key),after=this.#links.find(link=>encodeReferenceIdentity(link)===key);if(!!before===!!after)return [];return [{kind:after?'linked':'unlinked',link:copyJson(after??before!) as unknown as NativeReferenceLink}];});
@@ -123,7 +121,6 @@ export class ReferenceMutationGateway {
    validateReferenceFields(this.#source,record,fields);
    for(const alias of aliases)if(this.#aliasOwners.has(alias.identity))return this.fail('CONSTRAINT','Created Key already belongs to another resource');
    const entity:NativeReferenceEntity={id:'created:'+this.#order.length,record,fields,version:'pending'};
-   // Only exact supplied tuples establish new alias equality inside the frozen native boundary.
    for(const candidate of this.#frames)if(!candidate.entity&&candidate.identity.key.module===record.module&&candidate.identity.key.element===record.element){const identity=referenceAliasIdentity(candidate.identity,encodeCoreKeyTuple(this.#source,candidate.identity.key,candidate.identity.components as CoreKeyTupleValue[]).bytesHex);if(aliases.some(alias=>alias.identity===identity))candidate.canonical=frame.canonical;}
    this.#current.set(frame.canonical,entity);this.#order.push(frame.canonical);this.#journal.push({kind:'entity',identity:frame.canonical});for(const alias of aliases)this.#aliasOwners.set(alias.identity,frame.canonical);return 'changed';
   }catch(error){this.#aborted=true;if(error instanceof UmfError&&error.code==='CORE_SCHEMA_PROPERTIES')throw new UmfError('CONSTRAINT',error.message);throw error;}
@@ -147,7 +144,6 @@ export class ReferenceMutationGateway {
    if(changed){entity.fields=candidate;if(!this.#order.includes(frame.canonical)){this.#order.push(frame.canonical);this.#journal.push({kind:'entity',identity:frame.canonical});}}return changed?'changed':'no-op';
   }catch(error){this.#aborted=true;if(error instanceof UmfError&&error.code==='CORE_SCHEMA_PROPERTIES')throw new UmfError('CONSTRAINT',error.message);throw error;}
  }
- /** Rule snapshots expose declared READ fields and relationship pairs; writes never confer read access. */
  ruleState(phase:'pre'|'post'):ActionBusinessState{
   if(this.#aborted)throw new UmfError('FRAME_ACCESS','Aborted gateway cannot read');
   const entities=phase==='pre'?this.#before:this.#current,frames:ActionBusinessState['frames']=Object.create(null);
@@ -173,7 +169,6 @@ export class ReferenceMutationGateway {
   return this.#order.flatMap<{kind:'created'|'updated'|'deleted';entity:NativeReferenceEntity}>(canonical=>{const before=this.#before.get(canonical);if(!before)return [{kind:'created' as const,entity:copyJson(this.#current.get(canonical)!) as unknown as NativeReferenceEntity}];if(this.#deleted.has(canonical))return [{kind:'deleted' as const,entity:copyJson(before) as unknown as NativeReferenceEntity}];const update=updates.get(before.id);return update?[{kind:'updated' as const,entity:update}]:[];});
  }
 
- /** First actual modification order across entity and relationship primitives, filtered to final net changes. */
  candidateChanges():({kind:'created'|'updated'|'deleted';entity:NativeReferenceEntity}|{kind:'linked'|'unlinked';link:NativeReferenceLink})[]{
   const entities=new Map(this.changes().map(change=>[change.entity.id,change])),links=new Map(this.linkChanges().map(change=>[encodeReferenceIdentity(change.link),change]));
   return this.#journal.flatMap<ReturnType<ReferenceMutationGateway['candidateChanges']>[number]>(entry=>{if(entry.kind==='link'){const change=links.get(entry.identity);return change?[change]:[];}const entity=this.#current.get(entry.identity)??this.#before.get(entry.identity),change=entity?entities.get(entity.id):undefined;return change?[change]:[];});

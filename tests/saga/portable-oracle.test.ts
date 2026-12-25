@@ -16,8 +16,6 @@ for(const item of vectors.cases)test(`native source matches independent portable
  const report=verifySagaVectors(engine,[item]);
  expect(report.results.filter(item=>!item.passed)).toEqual([]);
  expect(report.passed).toBe(1);
-// The authoring vector performs multiple independent inspect/declare/edit calls.
-// This is its aggregate harness budget; individual product budgets are unchanged.
 },item.id==='recipe-declaration'?60_000:30_000);
 
 test('dedicated Saga shape diagnostics retain generic validation and attachment scope guards',()=>{

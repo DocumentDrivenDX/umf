@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Exact result and cursor trust boundaries; native scheduling is tested separately."""
 import copy
 import math
 import struct
@@ -201,8 +200,6 @@ class TableReadValues(unittest.TestCase):
         text=copy.deepcopy(p)
         text['result']['kind']='many'
         text['outputs']=[{'name':'value','field':{'module':'demo','element':'text'},'carrier':'string','nullable':False}]
-        # Native octets fit, but JSON escaping exceeds the wire limit: no frame
-        # or partial response can escape the final SDK bound.
         with self.assertRaises(SessionError):result_frame(text,[('\x01'*1_500_000,)],{},b'x'*32)
 
 

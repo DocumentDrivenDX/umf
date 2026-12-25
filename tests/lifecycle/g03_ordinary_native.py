@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Focused G03-N12 execution through the public sync/async table adapters.
-
-This helper is called only after the lifecycle runner has created its owned
-database, roles, native-only schema, table and historical rows.  It creates a
-second schema in that same database for the matching logical-default source;
-the caller's verified database drop is the cleanup boundary for both.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -41,7 +34,6 @@ def _binding(bundle: dict[str, Any], schema: str) -> dict[str, Any]:
 
 
 def _expected_slot(identity, principal_oid, schema, key):
-    """Independent implementation of the fixed v0.1 slot tuple for observation."""
     value = ["umf.table-outcome/0.1", schema, "demo", identity.kind,
              identity.subject, principal_oid, "create_note_explicit", key]
     canonical = json.dumps(value, ensure_ascii=False, sort_keys=True,
@@ -86,7 +78,6 @@ def _integer(value: int) -> dict[str, str]:
 
 
 class _LostSyncCommitSession:
-    """Raise once after the delegated adapter has successfully committed."""
     def __init__(self, delegate):
         self.delegate = delegate
         self.policy = delegate.policy
@@ -174,7 +165,6 @@ def _configuration_digest(configuration: dict[str, Any]) -> str:
 def preflight_ordinary_source_admission(
         fixture: dict[str, Any], configuration: dict[str, Any],
         logical_configuration: dict[str, Any]) -> dict[str, Any]:
-    """Run the real installed Weft module compiler before any target resources exist."""
     from weft import prepare_table_operation_module_json
 
     receipts = []
@@ -397,7 +387,6 @@ def run_ordinary_n12(*, dsn: str, fixture: dict[str, Any], configuration: dict[s
             {"adapter": "async", "profile": SELECTED, "sourceFamily": "native-only", "status": "admitted"},
         ]
 
-        # A source owner and its prepared page token are profile-bound in both directions.
         for label, owner_reader, target_policy, token in (
             ("legacy-to-selected", legacy[1], _policy(schema, alice, bob, batch, SELECTED), legacy[3]["cursor"]),
             ("selected-to-legacy", selected[1], _policy(schema, alice, bob, batch, LEGACY), selected[3]["cursor"]),
@@ -421,7 +410,6 @@ def run_ordinary_n12(*, dsn: str, fixture: dict[str, Any], configuration: dict[s
                             refused_reader.read(ALICE, "read_notes", {}, size=1, cursor=token),
                 "invalid cursor")
 
-        # Repeat the owner/cache/token checks on the async public adapter path.
         async def async_profile_controls():
             for label, owner_reader, token in (
                 ("async-legacy-to-selected", async_legacy[1], async_legacy[3]["cursor"]),
@@ -454,8 +442,6 @@ def run_ordinary_n12(*, dsn: str, fixture: dict[str, Any], configuration: dict[s
                     raise AssertionError("G03-N12 async cursor crossed module profile")
         asyncio.run(async_profile_controls())
 
-        # Occupied outcome keys are stable across profiles; invocation mismatch
-        # must refuse at the same independently derived physical slot.
         for first_profile, second_profile, suffix in ((LEGACY, SELECTED, "cross-a"),
                                                        (SELECTED, LEGACY, "cross-b")):
             first_policy = _policy(schema, alice, bob, batch, first_profile)
@@ -515,8 +501,6 @@ def run_ordinary_n12(*, dsn: str, fixture: dict[str, Any], configuration: dict[s
                     and physical == [(principal_oid, physical_slot)]
                     and physical_after == physical and effect_row == ("g03_n12_"+suffix, alice, 23))
 
-        # Keep verifier/input variation distinct from the profile-only slot
-        # controls above. Both must address the same same-profile physical key.
         stable_writer = SyncTableWriter(SyncSession(_factory(dsn),
             _policy(schema, alice, bob, batch, SELECTED)), bundle, reference,
             native_binding, outcome_secret=SECRET)
@@ -553,7 +537,6 @@ def run_ordinary_n12(*, dsn: str, fixture: dict[str, Any], configuration: dict[s
                 stable_created["status"] == "applied" and stable_rows == [(stable_oid, stable_slot)]
                 and stable_effects == [("g03_n12_stable_slot", alice, 41)])
 
-        # Caller-owned rollback: the effect and outcome row remain pending until caller commit.
         rollback_connection = psycopg.connect(dsn, autocommit=True, connect_timeout=5)
         rollback_connection.autocommit = False
         rollback_connection.execute("BEGIN")
@@ -577,7 +560,6 @@ def run_ordinary_n12(*, dsn: str, fixture: dict[str, Any], configuration: dict[s
         recovery_observations.append({"kind": "sync-caller-rollback", "pendingDurability": pending.get("durability"),
                                       "afterRollback": absent.get("status")})
 
-        # A response lost after adapter commit is settled through the durable outcome key.
         lost_key = "g03-n12-lost-commit-"+tag
         lost_session = _LostSyncCommitSession(SyncSession(
             _factory(dsn), _policy(schema, alice, bob, batch, LEGACY)))
@@ -653,16 +635,10 @@ def run_ordinary_n12(*, dsn: str, fixture: dict[str, Any], configuration: dict[s
 
         asyncio.run(async_lost_and_rollback())
 
-        # Apply the successor only after every baseline-generation rollback and
-        # lost-response control has completed.  Then prove the same occupied
-        # physical slot is refused under the genuine successor authority.
         before_generation_rows = _rows(dsn, schema)
         next_bundle, next_reference, generation_proof = generation_callback()
         _assert(checks, "source-derived-next-generation-was-applied",
                 generation_proof["status"] == "applied"
-                # The compiler emits the integerToken literal as a numeric
-                # SQL expression. PostgreSQL's information_schema preserves
-                # that exact expression form on this int4 column.
                 and generation_proof["beforeDefault"] == "'5'::numeric"
                 and generation_proof["afterDefault"] == "'9'::numeric"
                 and generation_proof["beforeNativeType"] == {"oid": 23, "typeName": "int4", "formatted": "integer"}
@@ -687,7 +663,6 @@ def run_ordinary_n12(*, dsn: str, fixture: dict[str, Any], configuration: dict[s
                 and generation_effects == [("g03_n12_stable_slot", alice, 41)]
                 and _rows(dsn, schema) == before_generation_rows)
 
-        # Logical matching defaults are admitted by selected module .2 only.
         (logical_schema, logical_bundle, logical_reference, logical_binding,
          logical_configuration, logical_membership_witness) = _logical_schema(
             connection, dsn, fixture, configuration, owner, (alice, bob), batch, logical_roles, tag)

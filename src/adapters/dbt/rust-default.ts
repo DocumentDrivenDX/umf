@@ -76,7 +76,6 @@ type DbtOperations={
  selectDbtManifestDependencies:(document:Parameters<SelectDbtManifestDependencies>[0],options:Parameters<SelectDbtManifestDependencies>[1])=>ReturnType<SelectDbtManifestDependencies>;
 };
 
-/** Bind the opt-in Rust DBT family while retaining the public UMF error identity. */
 export function bindDbtRust(engine:DbtRustEngine,isNativeUmfCoreError:NativeCoreErrorGuard=()=>false,isHostJsonResponseError:NativeCoreErrorGuard=()=>false,isDbtHostError:NativeCoreErrorGuard=()=>false):DbtOperations {
  const call=<T>(operation:()=>unknown):T=>{
   try{return operation() as T;}
@@ -110,7 +109,6 @@ export function bindDbtRust(engine:DbtRustEngine,isNativeUmfCoreError:NativeCore
  });
 }
 
-/** Construct the three public DBT registries with Rust-owned payload semantics. */
 export function createDbtRegistriesRustDefault(
  engine:Pick<DbtOperations,'inspectPayload'>,
  createRegistry:()=>BaseRegistry,

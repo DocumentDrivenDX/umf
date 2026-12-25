@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Host-neutral execution boundary for source-verified table migrations.
-
-The host owns credentials, target identity, locks, approval custody and native
-transactions. UMF owns the verified plan and ordered phase state machine. A
-host must provide whole-phase transactions; per-statement receipts do not meet
-this protocol.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -20,8 +13,6 @@ from .catalog import CatalogError
 
 @dataclass(frozen=True, slots=True)
 class HostCapabilities:
-    """Verified host guarantees required by the selected migration profile."""
-
     exclusive_custody: bool
     authenticated_target_identity: bool
     durable_approval_custody: bool
@@ -53,8 +44,6 @@ class HostCapabilities:
 
 @dataclass(frozen=True, slots=True)
 class MigrationRequest:
-    """Plan and caller-bound predecessor data needed to open host custody."""
-
     plan: dict[str, Any]
     expected_head: str
     file_digest: str
@@ -63,8 +52,6 @@ class MigrationRequest:
 
 @dataclass(frozen=True, slots=True)
 class PhaseReceipt:
-    """Source-bound evidence of the completed contiguous phase prefix."""
-
     phase_index: int
     phase_digest: str
     completed_steps: tuple[str, ...]
@@ -100,29 +87,25 @@ class PhaseReceipt:
 
 @runtime_checkable
 class RequiredPhaseTransaction(Protocol):
-    """Atomic effect, native witness and completion receipt for one phase."""
-
     def execute_statement(self, statement: str) -> None:
-        """Run only the already source-verified statement for this phase."""
+        pass
 
     def execute_data_step(self, plan: dict[str, Any], step: dict[str, Any]) -> None:
-        """Execute a typed Weft-owned data operation, never caller SQL."""
+        pass
 
     def verify_boundary(self, plan: dict[str, Any], phase: dict[str, Any],
                         prior: PhaseReceipt) -> None:
-        """Lock and recheck native roles, ACLs and unaffected source prefix."""
+        pass
 
     def observe_prefix(self, plan: dict[str, Any]) -> dict[str, Any]:
-        """Return exact native witness while the phase transaction is held."""
+        pass
 
     def record_completion(self, receipt: PhaseReceipt) -> None:
-        """Persist completion in this same transaction as all phase effects."""
+        pass
 
 
 @runtime_checkable
 class MigrationLease(Protocol):
-    """Exclusive host custody spanning approval, phases, recovery and publish."""
-
     @property
     def target(self) -> TargetIdentity: ...
 
@@ -135,10 +118,10 @@ class MigrationLease(Protocol):
     def observe_prefix(self, plan: dict[str, Any]) -> dict[str, Any]: ...
 
     def begin(self, request: MigrationRequest, initial: PhaseReceipt) -> None:
-        """Create selected metadata, fence the head and persist initial state atomically."""
+        pass
 
     def fence_head(self, request: MigrationRequest) -> None:
-        """Durably deny generated clients before any committed phase effect."""
+        pass
 
     def required_phase(self, phase: dict[str, Any], *,
                        prior: PhaseReceipt | None) -> AbstractContextManager[RequiredPhaseTransaction]: ...
@@ -164,8 +147,6 @@ class MigrationLease(Protocol):
 
 @runtime_checkable
 class MigrationHost(Protocol):
-    """Typed host adapter; raw database connections are not part of this API."""
-
     @property
     def capabilities(self) -> HostCapabilities: ...
 
@@ -178,14 +159,6 @@ class MigrationHost(Protocol):
 
 
 class PsycopgMigrationHost:
-    """Reference PostgreSQL adapter using one authenticated idle Psycopg session.
-
-    The connection remains private to this adapter. Callers get no raw SQL,
-    cursor, or callback surface; only source-selected plan operations can cross
-    the typed lease. The caller is responsible for opening the connection as
-    the installation owner and setting ``autocommit=True``.
-    """
-
     def __init__(self, connection: Any, *, person_roles: tuple[str, ...],
                  target_profile: str, installation_id: str,
                  statement_timeout_ms: int = 30_000,
@@ -813,7 +786,7 @@ def verify_host_approval(lease: MigrationLease,
 
 
 class HostOutcomeUnknown(RuntimeError):
-    """A dispatched native phase must be observed before its next action."""
+    pass
 
 
 def _steps_for_phase(plan: dict[str, Any], phase: dict[str, Any]) -> list[dict[str, Any]]:
@@ -830,12 +803,6 @@ def apply_migration_on_host(host: MigrationHost, plan: dict[str, Any], *,
                             approval_id: str | None = None,
                             statement_timeout_ms: int = 30_000,
                             lock_timeout_ms: int = 5_000) -> dict[str, Any]:
-    """Apply a current source-verified 0.3 plan through host custody.
-
-    The host supplies trusted identity, database custody and native transactions;
-    this function owns ordered phases, approval binding and recovery decisions.
-    No raw driver connection or host decision callback crosses this API.
-    """
     from .ledger import _authorize_new_effects, _verified_plan
     from .progress import _phase_digest, _verified_phases
 
@@ -928,8 +895,6 @@ def apply_migration_on_host(host: MigrationHost, plan: dict[str, Any], *,
                     continue
                 if state != "absent":
                     raise CatalogError("migration-outcome-unknown-observe-progress")
-                # A fresh exact absence observation permits a new dispatch; an
-                # unobserved dispatch is never retried in the same call.
                 prior_digest = (_phase_digest(phases[index - 1],
                                               _steps_for_phase(source_plan, phases[index - 1]))
                                 if index else hashlib.sha256(b"").hexdigest())
@@ -1122,7 +1087,6 @@ def _verify_transition_predecessor(lease: _PsycopgLease,
                                    request: MigrationRequest,
                                    latest: dict[str, Any],
                                    history: list[dict[str, Any]]) -> None:
-    """Admit only the exact 0.3 predecessor transition or its receipt prefix."""
     from .approval import APPROVAL_PROFILE
     from .catalog import _installation
     from .mixed import (

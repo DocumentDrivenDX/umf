@@ -1,5 +1,4 @@
 import type {LoadInput} from './truss-browser/store.js';
-/** Reserve one immutable load before dispatch. Later callers may only recover it. */
 export async function admitOriginalLoad(input:LoadInput):Promise<'first'|'recover'>{
  const text=JSON.stringify({profile:'umf.demo.load-intent/1',input});
  if(new TextEncoder().encode(text).length>1024*1024)throw Error('Bounded original load intent required');

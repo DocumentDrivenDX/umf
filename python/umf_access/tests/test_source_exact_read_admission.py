@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Incomplete native schema metadata never becomes a qualified PG read."""
-
 import copy
 import unittest
 
@@ -33,8 +31,6 @@ class SourceExactAdmissionTests(unittest.TestCase):
                         _require_source_exact({"target": target, "obligations": obligations})
                     with self.assertRaises(ReadBuildError):
                         _projection_admissions(obligations, "app")
-        # Admission parsing remains original-owner SQL/binder validation; the
-        # marker cannot promote a fabricated empty native admission statement.
         with self.assertRaises(ReadBuildError):
             _projection_admissions({"nativeProjection": good}, "app")
 

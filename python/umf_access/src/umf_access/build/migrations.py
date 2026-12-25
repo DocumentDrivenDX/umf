@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Build-time issuance of compiler-free PostgreSQL migration artifacts."""
-
 import json
 from collections.abc import Sequence
 
@@ -17,7 +15,6 @@ from umf_access.lifecycle.prepared import (
 
 
 def prepare_table_migrations(plans: Sequence[dict[str, object]]) -> bytes:
-    """Verify historical predecessors and compile-admit the selected final plan."""
     if not 1 <= len(plans) <= _MAX_PLANS:
         raise ValueError("migration plan count differs")
     verified = [_verified_plan(plan) for plan in plans]

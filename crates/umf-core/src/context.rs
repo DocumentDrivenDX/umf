@@ -41,8 +41,6 @@ pub type Clock<'a> = dyn FnMut() -> Option<u64> + 'a;
 pub type FallibleCancellationCheck<'a> = dyn FnMut() -> Result<bool, EngineError> + 'a;
 pub type FallibleClock<'a> = dyn FnMut() -> Result<Option<u64>, EngineError> + 'a;
 
-// A scratch path is already admitted storage. It moves only on Context-owned
-// refusal; host errors retain their own origin/path without consuming scratch.
 enum WorkPath<'p> { Owned(Utf16), Scratch(&'p mut Utf16) }
 impl WorkPath<'_> {
     fn take(&mut self) -> Utf16 {
@@ -50,8 +48,7 @@ impl WorkPath<'_> {
     }
 }
 
-/// Per-invocation limits and explicit host capabilities. The context owns all
-/// counters; no global or ambient runtime state is consulted.
+/// Per-invocation limits and explicit host capabilities.
 pub struct Context<'a> {
     pub(crate) evaluation_paths: Option<std::rc::Rc<std::cell::RefCell<crate::schema::owned_plans::EvaluationPaths>>>,
     limits: Limits,
@@ -66,7 +63,6 @@ pub struct Context<'a> {
     fallible_cancellation: Option<&'a mut FallibleCancellationCheck<'a>>,
     fallible_clock: Option<&'a mut FallibleClock<'a>>,
     deadline_ms: Option<u64>,
-    // Explicit optional owner-only observation; no ambient/thread-local state.
     pub(crate) owned_core_operation:Option<std::sync::Arc<()>>,
     pub(crate) schema_construction: Option<std::rc::Rc<std::cell::RefCell<crate::schema::ConstructionState>>>,
     work_phase_observer: Option<&'a std::cell::Cell<&'static str>>,
@@ -76,8 +72,6 @@ pub struct Context<'a> {
 }
 
 /// Work accumulated by transport decoders for one host operation.
-/// Bindings reuse this value across independent response decodes, while a new
-/// host operation starts with `Default` or calls `reset`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TransportUsage {
     charged_work: u64,
@@ -106,16 +100,12 @@ impl TransportUsage {
         self.constraint_steps
     }
 
-    /// Add metered work from another transport transition to this operation.
     pub fn add_usage(&mut self, charged_work: u64, constraint_steps: usize) {
         self.charged_work = self.charged_work.saturating_add(charged_work);
         self.constraint_steps = self.constraint_steps.saturating_add(constraint_steps);
     }
 }
 
-/// Restores a temporary trusted schema traversal allowance on both normal
-/// return and Rust unwinding; all counters and host capabilities remain owned
-/// by the original Context throughout the scope.
 struct SchemaDepthScope<'ctx, 'cap> {
     context: &'ctx mut Context<'cap>,
     original: usize,
@@ -126,31 +116,22 @@ impl Drop for SchemaDepthScope<'_, '_> {
     }
 }
 
-/// Restores the ordinary source-text bound after parsing a bounded aggregate
-/// whose individually admitted documents are carried as string values.
 struct AggregateTextScope<'ctx, 'cap> {
     context: &'ctx mut Context<'cap>,
     original: usize,
 }
 
-/// Restores the ordinary source-text bound after parsing a bounded aggregate
-/// archive. The frozen-manifest framing scope stores the full original limit
-/// set so both text and structural budgets resume together.
 struct ManifestFramingScope<'ctx, 'cap> {
     context: &'ctx mut Context<'cap>,
     original: Limits,
     framing: bool,
 }
 
-/// CONTRACT-903 independent frozen-manifest framing budget: one opaque
-/// carrier frames at most this many JSON nodes nested no deeper than this
-/// many levels, whatever the host ceilings are.
+/// CONTRACT-903 frozen-manifest framing budget.
 pub const FRAMING_MAX_NODES: usize = 1_000_000;
 pub const FRAMING_MAX_DEPTH: usize = 64;
-/// The frozen manifest carrier itself caps at 16 MiB of UTF-8 source.
 const MANIFEST_FRAMING_MAX_TEXT_UNITS: usize = 16 * 1024 * 1024;
-/// CONTRACT-904 bulk outcome envelope; only bulk-result framing may raise
-/// the clamp above the manifest carrier bound.
+/// CONTRACT-904 bulk outcome envelope bound.
 const BULK_RESULT_FRAMING_MAX_TEXT_UNITS: usize = 96 * 1024 * 1024;
 
 impl Drop for ManifestFramingScope<'_, '_> {
@@ -160,15 +141,10 @@ impl Drop for ManifestFramingScope<'_, '_> {
     }
 }
 
-/// Restores the ordinary tree value ceiling after admitting one or more
-/// trusted catalog resources. Counters and host capabilities remain attached
-/// to the original operation Context.
 struct CatalogValueScope<'ctx, 'cap> {
     context: &'ctx mut Context<'cap>,
     original: usize,
 }
-/// Temporarily admits the larger tagged-wire representation while retaining
-/// this invocation's counters and host controls.
 struct TaggedTransportScope<'ctx, 'cap> {
     context: &'ctx mut Context<'cap>,
     original: Limits,
@@ -246,8 +222,6 @@ impl<'a> Context<'a> {
         })
     }
 
-    /// Fresh ordinary context for a binding-owned request without controls.
-    /// The construction state cannot outlive this request context.
     #[doc(hidden)]
     pub fn ordinary_construction() -> Self {
         let mut ctx = Self::ordinary();
@@ -256,9 +230,6 @@ impl<'a> Context<'a> {
         ctx
     }
 
-    /// Internal owner construction scope. It conveys no caller-selectable proof:
-    /// only completed admissions created in this cold lifetime are eligible.
-    /// State drops on return/error/unwind; counters and controls never reset.
     #[doc(hidden)]
     pub fn with_codegen_construction<T>(&mut self, operation: impl FnOnce(&mut Self) -> Result<T, EngineError>) -> Result<T, EngineError> {
         struct Scope<'c, 'a> { ctx: &'c mut Context<'a>, prior: Option<std::rc::Rc<std::cell::RefCell<crate::schema::ConstructionState>>> }
@@ -273,15 +244,11 @@ impl<'a> Context<'a> {
     #[doc(hidden)]
     pub fn in_codegen_construction(&self) -> bool { self.schema_construction.is_some() }
 
-    /// Attach fixed-size phase metadata for a private owner diagnostic. This
-    /// changes no work amount, callback order, capability or Context lifetime.
     pub fn with_work_phase_observer(mut self, phase: &'a std::cell::Cell<&'static str>) -> Self {
         self.work_phase_observer = Some(phase);
         self
     }
 
-    /// Private fixed-root metadata uses the same scoped Cell/restore protocol as
-    /// work phases. It is never admission authority or a notification boundary.
     #[doc(hidden)]
     pub fn with_constructor_root_observer(mut self, root: &'a std::cell::Cell<&'static str>) -> Self {
         self.constructor_root_observer = Some(root);
@@ -299,16 +266,12 @@ impl<'a> Context<'a> {
         operation(self)
     }
 
-    /// Constructor sites are invisible to legacy/call-attributed observers.
-    /// No callback or charge is generated when entering or restoring a site.
     #[doc(hidden)]
     pub fn with_constructor_site<T>(&mut self, label: &'static str, operation: impl FnOnce(&mut Self) -> T) -> T {
         if self.constructor_root_observer.is_some() { self.with_work_phase(label, operation) }
         else { operation(self) }
     }
 
-    /// Nested observational label, restored on return, refusal and unwinding.
-    /// No notification/callback/charge occurs at a label boundary.
     pub fn with_work_phase<T>(&mut self, label: &'static str, operation: impl FnOnce(&mut Self) -> T) -> T {
         struct Restore<'a> { cell: Option<&'a std::cell::Cell<&'static str>>, prior: &'static str }
         impl Drop for Restore<'_> {
@@ -324,9 +287,6 @@ impl<'a> Context<'a> {
         self
     }
 
-    /// Attach an explicit host-owned cooperative control hook. Bindings use
-    /// this for cancellation, deadlines, and additional work budgets. It is
-    /// called during Rust work admission and never selected by document data.
     pub fn with_host_control(mut self, control: &'a mut WorkMeter<'a>) -> Self {
         self.host_control = Some(control);
         self
@@ -365,11 +325,6 @@ impl<'a> Context<'a> {
         self.limits
     }
 
-    /// Allow bounded schema-only hops while interpreting a trusted fixed schema
-    /// over input that has already passed this Context's ordinary JSON admission.
-    /// This is not source admission: the original depth is restored afterward,
-    /// including on unwind, and work/instruction counters and capabilities are
-    /// never copied or reset.
     pub fn with_schema_depth_allowance<T>(
         &mut self,
         maximum: usize,
@@ -384,11 +339,6 @@ impl<'a> Context<'a> {
         operation(&mut *scope.context)
     }
 
-    /// Parse an internal aggregate archive with a separate bounded text budget.
-    /// The requested allowance never exceeds32 Mi UTF-16 units. Individual
-    /// source documents must still enforce their own original admission bound.
-    /// This changes only the text ceiling: all counters and host capabilities
-    /// stay in this Context, and the original ceiling is restored on unwind.
     pub fn with_aggregate_text_limit<T>(
         &mut self,
         maximum: usize,
@@ -403,13 +353,7 @@ impl<'a> Context<'a> {
         operation(&mut *scope.context)
     }
 
-    /// Temporarily applies the independent frozen-manifest framing budget
-    /// (CONTRACT-903): one manifest carrier frames at most 1,000,000 JSON
-    /// nodes nested no deeper than 64 levels and carries its own text
-    /// allowance for the opaque carrier source. Independently typed core
-    /// documents and separately supplied originals keep ordinary admission
-    /// limits outside this window; every counter and host capability stays
-    /// attached to this Context and the original ceilings restore on unwind.
+    /// CONTRACT-903 frozen-manifest framing window.
     pub fn with_manifest_framing_limit<T>(
         &mut self,
         text_units: usize,
@@ -418,11 +362,7 @@ impl<'a> Context<'a> {
         self.with_structural_framing_scope(text_units, MANIFEST_FRAMING_MAX_TEXT_UNITS, operation)
     }
 
-    /// Frames one portable bulk-result aggregate for transport (CONTRACT-
-    /// 904). The structural budget matches frozen-manifest framing; only the
-    /// bulk outcome envelope raises the source-text ceiling to its 96 MiB
-    /// bound. Counters and host capabilities stay attached to this Context
-    /// and the original ceilings restore on unwind.
+    /// CONTRACT-904 bulk-result framing window.
     pub fn with_bulk_result_framing_limit<T>(
         &mut self,
         text_units: usize,
@@ -450,9 +390,6 @@ impl<'a> Context<'a> {
         operation(&mut *scope.context)
     }
 
-    /// Temporarily allow the independently bounded catalog value budget while
-    /// admitting trusted engine resources. Ordinary input admission resumes
-    /// before the caller performs its semantic operation.
     pub fn with_catalog_value_limit<T>(
         &mut self,
         operation: impl FnOnce(&mut Context<'a>) -> T,
@@ -466,9 +403,6 @@ impl<'a> Context<'a> {
         operation(&mut *scope.context)
     }
 
-    /// Temporarily apply the independent tagged-wire text, depth, and
-    /// structural bounds. Work, constraint counters, and host controls remain
-    /// cumulative on this Context and ordinary limits are restored on unwind.
     pub fn with_tagged_transport_limit<T>(
         &mut self,
         operation: impl FnOnce(&mut Context<'a>) -> T,
@@ -488,9 +422,6 @@ impl<'a> Context<'a> {
         self.profile
     }
 
-    /// Built-in resource owners may retain immutable, fully admitted plans
-    /// only on an ordinary uncontrolled construction call. This is never
-    /// permission to reuse caller input or to omit a live control callback.
     #[doc(hidden)]
     pub fn can_reuse_fixed_resources(&self) -> bool {
         self.can_reuse_fixed_resource_profile(Limits::ordinary())
@@ -521,9 +452,6 @@ impl<'a> Context<'a> {
             && self.can_batch_work()
     }
 
-    // Exact work-only aggregation is independent of schema ownership or
-    // evaluator path custody. Without a live control capability, individual
-    // notifications cannot be observed; overflow still uses the original path.
     pub(crate) fn can_batch_work(&self) -> bool {
         self.work_ceiling.is_none() && self.meter.is_none() && self.host_control.is_none()
             && self.cancellation.is_none() && self.fallible_cancellation.is_none()
@@ -538,7 +466,6 @@ impl<'a> Context<'a> {
         operation(scope.ctx)
     }
 
-    /// True while an opaque manifest carrier frames at its own budget.
     pub(crate) fn manifest_framing(&self) -> bool {
         self.manifest_framing
     }
@@ -598,16 +525,11 @@ impl<'a> Context<'a> {
         self.constraint_steps
     }
 
-    /// Seed an already-accounted transport decoder with counters accumulated
-    /// by earlier response decodes in the same host operation. This does not
-    /// charge the host meter again; subsequent work is charged normally.
     pub fn carry_transport_usage(&mut self, charged_work: u64, constraint_steps: usize) {
         self.charged_work = charged_work;
         self.constraint_steps = constraint_steps;
     }
 
-    /// Admit UTF-16 source/output units before allocating their storage.
-    /// Direct value/interpreter copies use `charge_work` without a text ceiling.
     pub fn charge_text(&mut self, units: usize, path: Utf16) -> Result<(), EngineError> {
         if units > self.limits.max_text_units {
             return Err(EngineError::new("LIMIT", path, "Text-unit limit exceeded"));
@@ -644,23 +566,14 @@ impl<'a> Context<'a> {
         self.charge_work_u64(amount as u64, path)
     }
 
-    /// Wide operation estimates and totals have identical representation on
-    /// native and wasm32. Host notifications use the same bounded chunks on
-    /// both targets, preserving the existing usize callback interface.
     pub fn charge_work_u64(&mut self, amount: u64, path: Utf16) -> Result<(), EngineError> {
         self.charge_work_path(amount, WorkPath::Owned(path))
     }
 
-    /// Same work/control state machine. Success borrows the admitted buffer;
-    /// Context-generated refusal moves it, host refusal never substitutes it.
-    /// Fixed error code/message construction remains the existing behavior.
     pub fn charge_work_with_path(&mut self, amount: usize, path: &mut Utf16) -> Result<(), EngineError> {
         self.charge_work_path(amount as u64, WorkPath::Scratch(path))
     }
 
-    // Crate-owned admission needs the same movable diagnostic custody for
-    // wide key/comparison bounds. This delegates the exact existing state
-    // machine, including zero/wide chunks and first host-error provenance.
     pub(crate) fn charge_work_u64_with_path(&mut self, amount:u64, path:&mut Utf16)->Result<(),EngineError> {
         self.charge_work_path(amount,WorkPath::Scratch(path))
     }
@@ -834,8 +747,6 @@ mod tests {
         );
         assert_eq!(ctx.charged_work(), 12);
 
-        // A later operation phase crosses the same finite host budget. A
-        // separately constructed transport Context would incorrectly pass.
         let error = ctx.charge_work(9, Utf16::default()).unwrap_err();
         assert_eq!(error.code, "RESOURCE_LIMIT");
         assert!(error.is_control_failure());
@@ -845,8 +756,6 @@ mod tests {
     #[test]
     fn temporary_catalog_and_ordinary_phases_keep_the_same_wide_counter() {
         let mut ctx = Context::ordinary();
-        // Model work already charged by tagged decode, leaving room for only
-        // one phase. Separate fresh Contexts would each accept these charges.
         ctx.carry_transport_usage(u64::MAX - 10, 0);
         ctx.with_catalog_value_limit(|ctx| {
             ctx.charge_work(6, Utf16::default()).unwrap();

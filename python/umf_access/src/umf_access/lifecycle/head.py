@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Trusted install-reference issuance and read-only current-head observation.
-
-References are trusted host configuration, never client-supplied capabilities.
-Observing a head does not admit a data operation or freeze native role catalogs.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -36,7 +31,6 @@ def _normalized(value: Any) -> Any:
 
 
 def _issue_reference(connection: Any, source: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
-    """Call only after full original-source native verification under install lock."""
     schema, grantees = source['configuration']['schema'], _tolerated_grantees(source['configuration'])
     reference = _normalized({'version':'umf.table-installation/0.1',
         'bundleDigest':source['bundleDigest'],'sourceDigest':source['sourceDigest'],
@@ -94,11 +88,6 @@ def _checked_reference(reference: dict[str, object], source: dict[str, Any]) -> 
 
 
 class TableHeadProbe:
-    """Prepared library-owned metadata checks; not a data admission capability.
-
-    Construct with prepare_table_head. Source and expected native metadata are
-    copied by their original verifiers. Drivers only schedule its fixed queries.
-    """
     __slots__ = ('_expected', '_lock_timeout_ms', '_source', '_statement_timeout_ms')
 
     def __init__(self, source: dict[str, Any], expected: dict[str, Any], statement_timeout_ms: int, lock_timeout_ms: int):
@@ -115,11 +104,6 @@ class TableHeadProbe:
 
 def prepare_table_head(bundle: dict[str, object], reference: dict[str, object], *,
                        statement_timeout_ms: int = 30_000, lock_timeout_ms: int = 5_000) -> TableHeadProbe:
-    """Reverify original source and trusted reference before any lease or query.
-
-    The reference is trusted deployment configuration, never wire authority.
-    No connection, executable callback or SQL text is accepted from a document.
-    """
     for timeout in (statement_timeout_ms,lock_timeout_ms):
         if type(timeout) is not int or not 1 <= timeout <= 300_000:
             raise ValueError('head timeouts must be 1..300000 milliseconds')
@@ -128,9 +112,6 @@ def prepare_table_head(bundle: dict[str, object], reference: dict[str, object], 
     except RuntimeError:
         source = _original_source(bundle)
     else:
-        # A synchronous host call remains synchronous inside a running loop.
-        # Only bounded CPU verification moves to a worker, never the connection;
-        # no coroutine is run or scheduled by this synchronous entry point.
         with ThreadPoolExecutor(max_workers=1) as worker:
             source = worker.submit(_original_source,bundle).result()
     return TableHeadProbe(source,_checked_reference(reference,source),statement_timeout_ms,lock_timeout_ms)
@@ -146,11 +127,6 @@ def _original_source(bundle: dict[str, object]) -> dict[str, Any]:
 
 def read_table_head(connection: Any, bundle: dict[str, object], reference: dict[str, object], *,
                     statement_timeout_ms: int = 30_000, lock_timeout_ms: int = 5_000) -> dict[str, object]:
-    """Psycopg3 caller-transaction observer; never commit or admit data methods.
-
-    Ordinary adapters schedule the same prepared checks through per-call leases.
-    The shared lifecycle lock lasts until the caller ends this transaction.
-    """
     from psycopg import Error as NativeError
 
     probe = prepare_table_head(bundle,reference,statement_timeout_ms=statement_timeout_ms,lock_timeout_ms=lock_timeout_ms)
@@ -174,8 +150,6 @@ def _head_steps(source, expected, statement_timeout_ms, lock_timeout_ms):
         raise CatalogError('head-context-mismatch')
     lock = int.from_bytes(hashlib.sha256(('umf.table-lifecycle/0.1\x00' + schema).encode()).digest()[:8], 'big', signed=True)
     yield _Query('one', 'SELECT pg_catalog.pg_advisory_xact_lock_shared(%s)', (lock,))
-    # The shapes below leave out the listed roles, so prove the list first. The reader itself may
-    # be an administrator who reaches such a role; correspondence checks its own principal.
     proof = _grantee_query(source['configuration'],())
     if proof is not None and (yield _Query('one',*proof)) != (len(grantees),):
         raise CatalogError('tolerated-grantee-invalid')
@@ -219,12 +193,6 @@ def _head_steps(source, expected, statement_timeout_ms, lock_timeout_ms):
 
 
 def _operation_head_steps(source, expected, principal, isolation="read committed"):
-    """Take the short operation observation under the shared lifecycle lock.
-
-    The install reference is already verified and owned by this prepared probe.
-    This deliberately checks only immutable head/location pins and session
-    context; diagnostic ``steps()`` remains the full catalog auditor.
-    """
     schema = source['configuration']['schema']
     lock = int.from_bytes(hashlib.sha256(('umf.table-lifecycle/0.1\x00' + schema).encode()).digest()[:8], 'big', signed=True)
     yield _Query('one', 'SELECT pg_catalog.pg_advisory_xact_lock_shared(%s)', (lock,))

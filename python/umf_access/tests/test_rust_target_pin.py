@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Direct parity and admission checks for the opt-in Rust target pin matcher."""
-
 from __future__ import annotations
 
 import re
@@ -43,7 +41,6 @@ def load_candidate_library() -> None:
 
 
 def python_matches(pin: object, identity: object) -> bool:
-    """Current Python target-pin behavior, including duplicate-name rejection."""
     identity_fields = (
         identity.kind,
         identity.backend_id,
@@ -60,8 +57,6 @@ def python_matches(pin: object, identity: object) -> bool:
     )
     if identity_fields != pin_fields or len(identity.platform) != len(pin.platform):
         return False
-    # Mirrors the pre-port method's single argument read before the helper
-    # traverses that captured value; keep live-object observations exact.
     observed = identity.platform
     pinned_names = tuple(name for name, _ in pin.platform)
     observed_names = tuple(name for name, _ in observed)
@@ -351,7 +346,7 @@ class RustTargetPinTests(unittest.TestCase):
                         result = matcher(pin, identity)
                     except (
                         RuntimeError
-                    ) as exc:  # injected host exceptions are part of this seam
+                    ) as exc:
                         result = (type(exc).__name__, str(exc))
                     traces.append(trace)
                     results.append(result)
@@ -362,7 +357,6 @@ class RustTargetPinTests(unittest.TestCase):
                     self.assertEqual(traces[0].count("identity.platform"), 2)
 
     def test_host_candidate_dynamic_field_and_container_parity(self) -> None:
-        """Preserve equality and iteration behavior for host-provided objects."""
         self.require_host_matcher()
 
         class EqualValue:
@@ -450,7 +444,6 @@ class RustTargetPinTests(unittest.TestCase):
         )
 
     def test_host_candidate_custom_equality_and_exception_controls(self) -> None:
-        """Compare dynamic __eq__ effects and propagated faults on both routes."""
         self.require_host_matcher()
         trace = []
 
@@ -547,12 +540,10 @@ class RustTargetPinTests(unittest.TestCase):
             try:
                 result = matcher(pin, identity)
             except (RuntimeError, TypeError, ValueError) as exc:
-                # Python 3.14 appends ", got N" to "too many values to unpack (expected 2)".
                 message = re.sub(r"(too many values to unpack \(expected \d+), got \d+\)", r"\1)", str(exc))
                 result = (type(exc).__name__, message)
             return result, trace
 
-        # Pin-name iteration is the first platform traversal and faults first.
         expected = evaluate(
             python_matches,
             pin_values=[("driver", ("3.2",))],
@@ -575,8 +566,6 @@ class RustTargetPinTests(unittest.TestCase):
         )
         self.assertEqual(public, expected)
 
-        # During all(...), the first unsupported component returns False, so
-        # the next iterator item (which would fail) is never requested.
         expected = evaluate(
             python_matches,
             pin_values=[("driver", ("3.2",))],

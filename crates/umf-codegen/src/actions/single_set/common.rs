@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bounded, inert admission for one generated graph-write/1 string SET.
-//!
-//! This module does not authorize a caller or perform an effect. It adapts the
-//! existing action and core literal semantics to generated scalar carriers.
 
 use crate::value::{array_items, member, object_members, string_member};
 use std::collections::BTreeSet;

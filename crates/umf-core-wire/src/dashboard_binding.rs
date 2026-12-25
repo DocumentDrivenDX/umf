@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed host transport for the public Dashboard operations.
 use crate::{decode, encode, result_envelope};
 use umf_core::{
     context::Context,

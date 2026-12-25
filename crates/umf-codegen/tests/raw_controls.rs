@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Public raw entry points must never convert host-origin failures into data.
 use std::{fs, path::Path};
 use umf_codegen::{CodegenEngine, CodegenResources};
 use umf_core::serialization::{read_json_value, Format};

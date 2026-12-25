@@ -76,7 +76,6 @@ def test_operation_probe_has_three_fixed_control_queries_and_explain_is_head_onl
             result = _operation(conn, probe)
         assert result["operationAdmission"] is False
         assert "nativeTableCorrespondenceVerified" not in result
-        # Count the protocol statements from their fixed SQL signatures on a second direct call.
         seen = []
         class CountingCursor(psycopg.Cursor):
             def execute(self, query, params=None, **kwargs):
@@ -210,8 +209,6 @@ def test_leased_operation_cost_includes_fixed_session_controls():
         operation_queries = [q for q in observed if isinstance(q, str) and
                              ("pg_advisory_xact_lock_shared" in q or "h.generation" in q or "pg_has_role" in q)]
         assert len(operation_queries) == 3
-        # Setup is two statements, the fixed operation protocol is three, and
-        # exit performs one authority/settings check before releasing the lease.
         assert len(observed) == 6, [q for q in observed]
     finally:
         _cleanup(admin, cfg, roles)
@@ -224,7 +221,6 @@ def test_caller_owned_transaction_settings_restore_before_savepoint_release():
         policy = SessionPolicy({"alice": user}, {}, cfg["schema"], catalog_only=True)
         @contextmanager
         def factory(_identity):
-            # The caller owns this connection and outer transaction.
             yield conn
         conn = psycopg.connect(DSN)
         try:
@@ -265,7 +261,7 @@ def test_async_adapter_owned_lease_uses_vector_settings_and_checks_authority():
                 row = await (await conn.execute("SELECT current_user, current_setting('search_path'), current_setting('row_security')")).fetchone()
                 assert row == (user, "pg_catalog", "on")
         asyncio.run(run())
-        assert len(observed) == 4, observed  # vector SET, authority check, body SELECT, exit authority check
+        assert len(observed) == 4, observed
     finally:
         _cleanup(admin, cfg, roles)
 

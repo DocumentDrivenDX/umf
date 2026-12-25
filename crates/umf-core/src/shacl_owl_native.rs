@@ -1393,8 +1393,6 @@ pub fn evaluate_shacl_property_path(
     run(&qs, &path, &initial, false, &mut work, ctx)
 }
 
-/// Returns the SHACL Core target union. This is target selection only; it does
-/// not perform constraint validation, entailment, or remote import resolution.
 pub fn get_shacl_target_nodes(
     rt: &RdfRuntime,
     shapes: &Value,
@@ -1544,7 +1542,6 @@ pub fn get_shacl_target_nodes(
             _ => {}
         }
     }
-    // Implicit class targets follow shapes-graph rdf:type/rdfs:subClassOf* membership.
     let has_rdf_type = selected_shape.iter().any(|q| {
         member(member(q, "predicate").unwrap_or(&Value::Null), "value")
             == Some(&Value::String(rdf_type.clone()))
@@ -1629,8 +1626,6 @@ pub fn get_shacl_target_nodes(
     Ok(Value::Array(selected))
 }
 
-/// Loss-preserving declared SHACL metadata projection. This deliberately does
-/// not infer constraint behavior; the original graph remains in `source`.
 pub fn get_shacl_shape_metadata(
     rt: &RdfRuntime,
     document: &Value,
@@ -1868,9 +1863,6 @@ pub fn get_shacl_shape_metadata(
     ]))
 }
 
-/// Minimal explicit native SHACL subset. It evaluates
-/// targetNode/targetClass and property paths with minCount/maxCount only; other
-/// constraint semantics are refused rather than treated as passing.
 #[derive(Clone)]
 struct NativeShaclViolation {
     focus: Value,
@@ -2201,10 +2193,6 @@ fn shacl_list_values(
     ))
 }
 
-/// Check every Core constraint-component list before evaluation, mirroring the
-/// retired TypeScript pre-pass: a malformed list blocks the whole run even when
-/// the constraint itself would never be evaluated (for example sh:ignoredProperties
-/// on an open shape).
 fn check_shacl_constraint_lists(
     sq: &[Value],
     ctx: &mut Context<'_>,
@@ -2603,9 +2591,8 @@ fn shacl_numeric_order(
         ) else {
             return Ok(None);
         };
-        // Parse at each operand's declared precision before promoting to the
-        // wider type. Exact integer/decimal operands are converted at the
-        // promoted width; xsd:float is rounded to binary32 before promotion.
+        // Parse at each operand's declared precision before promoting to the wider type.
+        
         let ordering = shacl_binary_float(&lvalue, left_double, ctx)?
             .zip(shacl_binary_float(&rvalue, right_double, ctx)?)
             .and_then(|(l, r)| l.partial_cmp(&r));
@@ -2960,9 +2947,6 @@ fn evaluate_nested_path(
     }
 }
 
-/// Evaluate a nested property shape without inventing target selection. The
-/// nested evaluator consumes the same sequence/alternative/inverse/repetition
-/// path language as the public property-path evaluator.
 fn shacl_nested_shape_conforms(
     shapes: &[Value], data: &[Value], shape: &Value, focus: &Value,
     ctx: &mut Context<'_>, depth: usize,
@@ -2972,8 +2956,6 @@ fn shacl_nested_shape_conforms(
     Ok(violations.is_empty())
 }
 
-// All targeted and nested shapes share this evaluator. Quads are admitted once
-// at the operation boundary; recursion and path work retain their own bounds.
 fn evaluate_shacl_shape(
     shapes: &[Value], data: &[Value], shape: &Value, focus: &Value,
     violations: &mut Vec<NativeShaclViolation>, ctx: &mut Context<'_>, depth: usize,
@@ -3045,8 +3027,6 @@ fn evaluate_shacl_shape(
     }) {
         let property = member(link, "object").ok_or_else(|| path_error("sh:property lacks a shape"))?;
         shacl_declared_path_term(shapes, property, ctx)?;
-        // Property constraints are evaluated for each value node of the parent;
-        // direct node shapes have exactly their focus node as the value set.
         for value in nested_values.as_ref().map(|(_, values)| values.as_slice())
             .unwrap_or_else(|| std::slice::from_ref(focus)) {
             evaluate_shacl_shape(shapes, data, property, value, violations, ctx, depth + 1)?;
@@ -3242,8 +3222,6 @@ fn evaluate_shacl_constraints(
                     })
                     .and_then(|row| member(row, "object"))
                 else {
-                    // Without qualifiedValueShape this shape has no qualified
-                    // value constraint; unrelated constraints still apply.
                     continue;
                 };
                 if qs
@@ -3462,8 +3440,6 @@ fn evaluate_shacl_constraints(
                                 "Closed shape property must declare exactly one path",
                             ));
                         }
-                        // Complex paths still validate through their property shape.
-                        // Only a path that is itself a predicate allows that predicate.
                         if text(member(paths[0], "kind")) == Some(&u("iri")) {
                             allowed.insert(term_key_metered(paths[0], ctx)?);
                         }
@@ -4295,9 +4271,6 @@ pub fn propose_shacl_engine_validation_sync(
             "deactivated",
             "defaultValue",
         ];
-        // The shapes graph may also contain ordinary RDF data such as an
-        // embedded SHACL validation report. Only inspect SHACL predicates on
-        // nodes participating in shape declarations or reachable shape links.
         let sh = "http://www.w3.org/ns/shacl#";
         let rdf_type = u("http://www.w3.org/1999/02/22-rdf-syntax-ns#type");
         let mut outgoing = BTreeMap::<Vec<u16>, Vec<usize>>::new();
@@ -4560,8 +4533,6 @@ pub fn propose_shacl_engine_validation_sync(
                 _ => (),
             }
         }
-        // Implicit class targets apply when a named shape is both a NodeShape
-        // or PropertyShape and an rdfs:Class.
         let mut shape_types = BTreeMap::<Vec<u16>, (Value, BTreeSet<Vec<u16>>)>::new();
         for q in &sq {
             ctx.charge_work(1, Utf16::default())?;
@@ -4885,8 +4856,6 @@ fn owl_header_values(
 const OWL: &str = "http://www.w3.org/2002/07/owl#";
 const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 
-// These views consume an already admitted RDF graph projected from the pinned
-// `umf.owl` payload by the public wrapper.
 pub fn get_owl_expression_view(
     document: &Value,
     node: &Value,
@@ -5277,8 +5246,6 @@ fn grouped(
     rows: &[Value],
     ctx: &mut Context<'_>,
 ) -> Result<Vec<(Vec<u16>, (Value, Vec<(usize, Value)>))>, EngineError> {
-    // Preserve first-subject encounter order while retaining indexed lookup for
-    // subsequent rows in each group.
     let mut groups = Vec::new();
     let mut group_indexes = BTreeMap::<Vec<u16>, usize>::new();
     for (index, row) in rows.iter().enumerate() {
@@ -5641,8 +5608,6 @@ fn triple_key(
     Ok(key)
 }
 
-/// Finds reifications of one selected source occurrence and the finite nested
-/// annotation graph attached to them. The source snapshot remains included.
 pub fn get_owl_axiom_annotations(
     rt: &RdfRuntime,
     document: &Value,
@@ -5930,9 +5895,6 @@ pub fn get_owl_declarations(
         (format!("{OWL}AnnotationProperty"), "annotationProperty"),
         (format!("{OWL}NamedIndividual"), "namedIndividual"),
     ];
-    // Preserve first encounter order from the source quad stream. The index map
-    // is for identity lookup only; iterating a BTreeMap here sorted declarations
-    // by RDF term and changed the established OWL view order.
     let mut declaration_index = BTreeMap::<(Vec<u16>, &'static str), usize>::new();
     let mut declarations = Vec::<(Value, &'static str, Vec<usize>)>::new();
     for (index, row) in rows.iter().enumerate() {
@@ -5957,8 +5919,6 @@ pub fn get_owl_declarations(
         let position = if let Some(position) = declaration_index.get(&key) {
             *position
         } else {
-            // The map key is caller-derived and cloning it duplicates a potentially
-            // large RDF identifier, so admit that work before the clone.
             ctx.charge_work(key.0.len(), Utf16::default())?;
             reserve_items(&mut declarations, 1, ctx)?;
             let position = declarations.len();

@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Bounded Parquet footer/schema decoder for the R8 record-type subset.
-//!
-//! This reads the Parquet file's Compact Protocol FileMetaData schema directly
-//! from retained bytes. It does not decode page bodies or rewrite the capture.
 
 use crate::{
     context::Context, error::EngineError, parquet_record_type_candidate::SchemaElement,
@@ -15,17 +12,8 @@ const MAX_NODES: usize = 50_000;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DecodedSchema {
     pub schema: Vec<SchemaElement>,
-    /// Complete ordered native SchemaElement fields decoded from the footer.
-    /// The narrow `schema` projection above is for the current classifier;
-    /// consumers that need native parameters or competing annotations must use
-    /// this retained representation.
     pub native_schema_elements: Vec<NativeSchemaElement>,
-    /// Complete ordered FileMetaData fields, including key/value metadata and
-    /// fields unknown to this Parquet IDL revision. Values retain their
-    /// Compact Protocol types so an opt-in consumer can inspect them without
-    /// flattening native semantics into the narrow schema projection.
     pub native_file_metadata_fields: Vec<(i16, NativeWireValue)>,
-    /// The metadata bytes after the FileMetaData struct, retained for audit.
     pub trailing_footer_bytes: usize,
 }
 
@@ -34,8 +22,6 @@ pub struct NativeSchemaElement {
     pub fields: Vec<(i16, NativeWireValue)>,
 }
 
-/// Byte range selected by the file trailer. A located range may still contain
-/// a signature or crypto metadata; it is not automatically FileMetaData.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FooterRegion {
     pub offset: usize,
@@ -43,7 +29,6 @@ pub struct FooterRegion {
     pub encrypted: bool,
 }
 
-/// A bounded Compact Protocol tree for the located footer bytes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DecodedFooter {
     pub region: FooterRegion,
@@ -52,9 +37,6 @@ pub struct DecodedFooter {
     pub trailing_bytes: usize,
 }
 
-/// Ordered view of FileMetaData.key_value_metadata. The original typed fields
-/// remain available in `DecodedSchema::native_file_metadata_fields`; this
-/// view only makes the standard key/value pair explicit for opt-in readers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NativeKeyValueMetadata {
     pub index: usize,
@@ -78,9 +60,6 @@ pub enum ArrowSchemaMetadata {
     },
 }
 
-/// Extract the standard key/value envelope without decoding or normalizing
-/// values. Duplicate keys and malformed entries remain observable; in
-/// particular, ARROW:schema is never silently selected by first/last wins.
 pub fn inspect_file_key_value_metadata(
     decoded: &DecodedSchema,
 ) -> (Vec<NativeKeyValueMetadata>, ArrowSchemaMetadata) {
@@ -167,8 +146,6 @@ pub fn inspect_file_key_value_metadata(
     (metadata, arrow)
 }
 
-/// Owned Compact Protocol value. Integer widths, collection kinds, booleans,
-/// floating point bits and UUID bytes stay distinguishable for native readers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NativeWireValue {
     Bool(bool),
@@ -195,8 +172,6 @@ struct Decoder<'a, 'b, 'c> {
     ts_prefix: bool,
 }
 
-/// Locate the footer byte range without interpreting it. This mirrors the
-/// public framing operation's deliberately incomplete claim.
 pub fn locate_footer(bytes: &[u8]) -> Result<FooterRegion, EngineError> {
     if bytes.len() < 12 {
         return Err(EngineError::new(
@@ -241,8 +216,6 @@ pub fn locate_footer(bytes: &[u8]) -> Result<FooterRegion, EngineError> {
     })
 }
 
-/// Decode one bounded Compact Protocol struct prefix from a plaintext footer.
-/// Trailing bytes are counted and retained by the caller's original source.
 pub fn decode_compact_footer(
     bytes: &[u8],
     ctx: &mut Context<'_>,
@@ -250,8 +223,6 @@ pub fn decode_compact_footer(
     decode_compact_footer_mode(bytes, ctx, false)
 }
 
-/// Public wire-view decoding follows the TypeScript Compact prefix diagnostics.
-/// Schema and metadata callers retain the legacy native decoder profile.
 pub fn decode_compact_footer_wire_view(
     bytes: &[u8],
     ctx: &mut Context<'_>,
@@ -304,7 +275,6 @@ fn decode_compact_footer_mode(
     })
 }
 
-/// Decode one bounded Compact struct prefix, including a page header.
 pub fn decode_compact_struct_prefix(
     bytes: &[u8],
     ctx: &mut Context<'_>,
@@ -622,17 +592,10 @@ fn binary(fields: &[(i16, WireValue)], id: i16) -> Result<Option<String>, Engine
     }
 }
 
-/// Decode FileMetaData.schema through the existing narrow LIST adapter. This
-/// compatibility entry point refuses fields it cannot represent, preventing
-/// callers from classifying a lossy projection.
 pub fn decode_schema(bytes: &[u8], ctx: &mut Context<'_>) -> Result<DecodedSchema, EngineError> {
     decode_schema_mode(bytes, ctx, false)
 }
 
-/// Decode the full ordered SchemaElement wire values alongside the narrow
-/// LIST-adapter projection. Use this route when native parameters, unknown
-/// fields, or competing annotations must remain available to an explicit
-/// native-aware consumer. The ordinary classifier entry point remains strict.
 pub fn decode_schema_retaining(
     bytes: &[u8],
     ctx: &mut Context<'_>,
@@ -714,8 +677,6 @@ fn decode_schema_mode(
         if !retain_unprojected && fields.iter().any(|(id, _)| !matches!(*id, 1..=10)) {
             return decoder.fail("Unknown SchemaElement fields are not interpreted");
         }
-        // Retain the complete field sequence before making a narrow projection.
-        // This includes fields unknown to this Parquet IDL revision.
         native_schema_elements.push(NativeSchemaElement {
             fields: fields.clone(),
         });
@@ -832,8 +793,6 @@ fn decode_schema_mode(
         return decoder.fail("Only absent or REQUIRED root repetition is interpreted");
     }
     let trailing_footer_bytes = region.len().saturating_sub(decoder.at);
-    // A trailing signature may occur in real files; it remains in the source
-    // and is reported separately. The schema view does not interpret it.
     Ok(DecodedSchema {
         schema,
         native_schema_elements,
@@ -1016,7 +975,6 @@ mod tests {
             ),
             WireValue::Uuid([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
         );
-        // One map entry: i32 key 1, binary value "x".
         assert_eq!(
             decode_one(11, &[1, 0x58, 2, 1, b'x'], false),
             WireValue::Map(
@@ -1084,7 +1042,6 @@ mod tests {
             ])],
         );
         assert_eq!(key_value.1, expected);
-        // The narrow adapter intentionally does not expose file-level metadata.
         assert_eq!(decoded.schema.len(), decoded.native_schema_elements.len());
         let (entries, arrow) = inspect_file_key_value_metadata(&decoded);
         assert_eq!(entries.len(), 1);

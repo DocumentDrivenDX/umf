@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Focused parser and negative-control tests for the R4 binary closure gate."""
 from __future__ import annotations
 
 import contextlib

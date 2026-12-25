@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Configured, durable Ed25519 owner approval for G11 host operations.
-
-This module verifies a signed, scope-bound decision from an independently
-configured owner authority.  It does not create signing keys or authorize
-native effects by itself.  The supervisor remains responsible for binding a
-verified approval to its own original native evidence and effect journal.
-"""
 from __future__ import annotations
 
 import base64
@@ -57,8 +50,6 @@ _PENDING_EFFECT_SEAL = object()
 
 
 class OwnerAuthorityError(RuntimeError):
-    """Fixed owner-authority refusal without private signed material."""
-
     def __init__(self, code: str):
         super().__init__(code)
         self.code = code
@@ -174,7 +165,6 @@ def _base64url_encoded(value: bytes) -> str:
 def _plain_json(value: object, *, depth: int = 0, count: list[int] | None = None,
                 byte_count: list[int] | None = None,
                 byte_limit: int = _MAX_LEDGER) -> object:
-    """Copy a strict JSON value and reject subclasses, floats, and cycles."""
     if count is None:
         count = [0]
     if byte_count is None:
@@ -364,8 +354,6 @@ def _validate_registration_without_approval(registration: object) -> dict[str, s
     registration = _closed(registration, {'profile', 'registrationId', 'custodianId',
                                           'providerId', 'installationId', 'origin',
                                           'endpointControl'}, 'owner-intent-invalid')
-    # Reuse the adopted custody shape checker with a local, never-exported marker.
-    # This marker is not part of the intent and is not signed or persisted.
     marker = {'authorityId': '00000000-0000-4000-8000-000000000000',
               'approvalId': '00000000-0000-4000-8000-000000000000',
               'approvalDigest': '0' * 64,
@@ -388,7 +376,6 @@ def _validate_scope_intent(scope: str, intent: dict[str, Any], *, authority_id: 
                            policy_revision: str,
                            context: OwnerAuthorityContext,
                            journal_metadata: dict[str, Any]) -> tuple[dict[str, str], tuple[object, ...]]:
-    """Validate one frozen owner intent and derive its stable idempotency key."""
     if scope == 'local-target-creation':
         journal = journal_metadata['supervisorJournal']
         legacy = journal is None
@@ -846,8 +833,6 @@ def _validate_ledger_events(records: list[dict[str, Any]],
 
 @dataclass(frozen=True)
 class _LedgerReplayContext:
-    """Bound context reconstructed only to validate signed ledger semantics."""
-
     _purpose: str
     _custodian_id: str
     _supervisor_id: str
@@ -866,8 +851,6 @@ def _no_duplicates(items: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 class _ApprovalLedger:
-    """Small append-only fsynced ledger, separate from the PostgreSQL data dir."""
-
     __slots__ = ('authority_id', 'configuration_digest', 'journal_metadata',
                  'lock_path', 'path')
 
@@ -1029,7 +1012,6 @@ class _ApprovalLedger:
             os.close(lock_fd)
 
     def _with_existing_records(self, operation):
-        """Read existing history under its lock without creating either file."""
         lock_fd = -1
         fd = -1
         flags = os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0)
@@ -1099,7 +1081,6 @@ class _ApprovalLedger:
                               target: dict[str, str], intent: dict[str, Any],
                               intent_bytes: bytes, effect_key: tuple[object, ...],
                               context: OwnerAuthorityContext) -> dict[str, Any]:
-        """Resolve an exact prior request without initializing or appending history."""
         full_effect_key = [context._purpose, context._custodian_id,
                            context._supervisor_id, context._provider_id,
                            context._installation_id, *effect_key]
@@ -1142,7 +1123,6 @@ class _ApprovalLedger:
 
     def find_original_approval(self, request_id: str,
                                intent_digest: str) -> dict[str, Any]:
-        """Read the exact originally reserved signature for restart recovery."""
         def apply(_fd: int, records: list[dict[str, Any]]) -> dict[str, Any]:
             request = next((row['payload'] for row in records[1:]
                             if row['kind'] == 'request-prepared'
@@ -1272,8 +1252,6 @@ def _fsync_parent(parent: Path) -> None:
 
 
 class OwnerApprovalRequest:
-    """Opaque immutable request bound to exact configured authority and bytes."""
-
     __slots__ = ('_approval_id', '_context', '_effect_key', '_intent_bytes',
                  '_intent_digest', '_issuer', '_kind', '_payload_bytes', '_scope')
 
@@ -1312,8 +1290,6 @@ class OwnerApprovalRequest:
 
 
 class VerifiedOwnerApproval:
-    """Opaque verified decision. It is not an effect receipt or native outcome."""
-
     __slots__ = ('_approval_digest', '_envelope_bytes', '_issuer', '_kind',
                  '_payload_bytes', '_request')
 
@@ -1371,8 +1347,6 @@ class VerifiedOwnerApproval:
 
 
 class _BoundPendingEffect:
-    """Core-issued proof that one exact reservation digest is durably bound."""
-
     __slots__ = ('_core', '_kind', '_request', '_reservation_digest')
 
     def __init__(self, seal: object, core: object, request: OwnerApprovalRequest,
@@ -1396,8 +1370,6 @@ class _BoundPendingEffect:
 
 @dataclass(frozen=True, slots=True)
 class OriginalApprovalOutcome:
-    """Read-only durable approval state; never asserts that a native effect committed."""
-
     approval_id: str
     scope: str
     intent_digest: str
@@ -1417,8 +1389,6 @@ def _serialize_registry_access(method):
 
 
 class OwnerApprovalCore:
-    """Configured Ed25519 signature verifier with an independent fsynced ledger."""
-
     __slots__ = (
         '_authority_id',
         '_config',
@@ -1475,7 +1445,6 @@ class OwnerApprovalCore:
         return self._context
 
     def _ensure_ledger_initialized(self) -> None:
-        """Durably write the original ledger header before native binding."""
         self._ledger._with_records(lambda _fd, _records: None)
 
     @_serialize_registry_access
@@ -1539,11 +1508,6 @@ class OwnerApprovalCore:
     def _recover_original_request(self, scope: str, exact_intent_bytes: bytes, *,
                                   context: OwnerAuthorityContext,
                                   expected_approval_id: str) -> OwnerApprovalRequest:
-        """Recreate a request capability only from its exact existing ledger row.
-
-        This path is for recovery after process restart. It never creates a ledger,
-        reserves a request, or substitutes a newly allocated approval identifier.
-        """
         if (type(context) is not OwnerAuthorityContext or context is not self._context
                 or _CONTEXTS.get(id(context)) is not context
                 or context._issuer_registry is not context._issuer
@@ -1591,7 +1555,6 @@ class OwnerApprovalCore:
     @_serialize_registry_access
     def _recover_verified_approval(
             self, original_request: OwnerApprovalRequest) -> VerifiedOwnerApproval:
-        """Re-verify only the original durably stored signature; never allocate."""
         request = self._require_request(original_request)
         envelope = self._ledger.find_original_approval(
             request._approval_id, request._intent_digest)
@@ -1713,7 +1676,6 @@ class OwnerApprovalCore:
     def _consume_verified_approval(self, value: object, *,
                                    original_request: OwnerApprovalRequest,
                                    scope: str, intent_digest: str) -> VerifiedOwnerApproval:
-        """Refuse legacy dispatch without an original native reservation."""
         self._resolve_verified_approval(
             value, original_request=original_request, scope=scope,
             intent_digest=intent_digest)
@@ -1722,7 +1684,6 @@ class OwnerApprovalCore:
     @_serialize_registry_access
     def _bind_effect_digest(self, verified_approval: VerifiedOwnerApproval,
                             reservation_digest: str) -> _BoundPendingEffect:
-        """Bind a façade-verified reservation and return a native-checkable proof."""
         request = self._require_request(
             verified_approval._request if type(verified_approval) is VerifiedOwnerApproval else None)
         self._resolve_verified_approval(
@@ -1744,7 +1705,6 @@ class OwnerApprovalCore:
                                 original_request: OwnerApprovalRequest,
                                 reservation_digest: str,
                                 mode: str = 'execute') -> _BoundPendingEffect:
-        """Verify the exact private core handle against original ledger records."""
         request = self._require_request(original_request)
         digest = _digest(reservation_digest)
         if (type(value) is not _BoundPendingEffect or value._core is not self

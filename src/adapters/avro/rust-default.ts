@@ -15,7 +15,6 @@ type ImportAvroSchema = (text: string, options: { id: string; dependencies?: { i
 type InspectAvro = (document: Document) => Validation;
 type ProposeAvroNodeEdit = (input: Document, path: string, text: string, dependencyId?: string | undefined) => AvroNodeEditProposal;
 
-/** Members of the opt-in Rust `umf-r5-avro-candidate/0.1.0` envelope that the public proposal uses. */
 interface RustAvroCandidateReport {
   source: Document;
   document: Document;
@@ -51,7 +50,6 @@ function avroPayload(document: Document): AvroPayload {
   return value as unknown as AvroPayload;
 }
 
-/** Preserve the current synchronous Avro API over the closed Rust family dispatcher. */
 export function createAvroRustDefault(
   engine: AvroNativeFamilyEngine,
   isNativeUmfCoreError: NativeErrorGuard = () => false,
@@ -71,9 +69,6 @@ export function createAvroRustDefault(
     }
   };
   const admittedPayload = (document: Document): AvroPayload => {
-    // Archive admission and Avro interpretation are separate Rust operations.
-    // Reading the root checks the UMF envelope and tagged native tree without
-    // turning an unresolved/invalid native schema into a failed archive import.
     call<NativeJson>(() => engine.avro.getNode({document, path: ''}));
     return avroPayload(document);
   };
@@ -136,11 +131,6 @@ export function createAvroRustDefault(
     ): ReturnType<ProposeAvroNodeEdit> {
       admittedPayload(document);
       const report = call<RustAvroCandidateReport>(() => engine.avro.proposeNodeEdit({document, path, replacementJson: text, ...(dependencyId === undefined ? {} : {dependencyId})}));
-      // The Rust operation answers on the alternate umf-r5-avro-candidate/0.1.0
-      // envelope (CONTRACT-007); this method ships node-edit-proposal.schema.json.
-      // Diagnostics and completeness come from the same inspection as inspectAvro
-      // on the proposed document. valid reports admission, which that schema pins
-      // to true: a candidate is admitted, not certified, and may carry errors.
       const inspection = call<Validation>(() => engine.avro.inspect({document: report.document}));
       return {
         status: 'candidate',
