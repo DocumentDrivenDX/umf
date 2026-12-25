@@ -2,11 +2,11 @@
 //! `preparedTables/admit` (CONTRACT-918, SD-040 3.1): a pure function that admits a
 //! `umf.prepared-tables/1` artifact against a pinned digest and the host's references.
 use std::collections::BTreeMap;
-use std::fmt;
 
-use serde_json::{Map, Number, Value as Json};
+use serde_json::{Map, Value as Json};
 use sha2::{Digest, Sha256};
 use umf_core::{
+    canonical_json::canonical_sha256,
     serialization::{read_json_value, stringify_compact, Format},
     Context, EngineError, Utf16, Value,
 };
@@ -29,7 +29,6 @@ const SHAPE_NAMES: &[&str] = &[
     "item",
 ];
 const MAX_ARTIFACT_BYTES: usize = 32 * 1024 * 1024;
-const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_992.0;
 
 const TOP_MEMBERS: &[&str] = &[
     "version",
@@ -81,128 +80,30 @@ impl Refusal {
     }
 }
 
-/// JSON that refuses a duplicate member instead of keeping the last one.
-struct Strict(Json);
-
-impl<'de> serde::Deserialize<'de> for Strict {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct Visitor;
-        impl<'de> serde::de::Visitor<'de> for Visitor {
-            type Value = Json;
-            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter.write_str("JSON")
-            }
-            fn visit_bool<E>(self, value: bool) -> Result<Json, E> {
-                Ok(Json::Bool(value))
-            }
-            fn visit_i64<E>(self, value: i64) -> Result<Json, E> {
-                Ok(Json::Number(value.into()))
-            }
-            fn visit_u64<E>(self, value: u64) -> Result<Json, E> {
-                Ok(Json::Number(value.into()))
-            }
-            fn visit_f64<E: serde::de::Error>(self, value: f64) -> Result<Json, E> {
-                Number::from_f64(value)
-                    .map(Json::Number)
-                    .ok_or_else(|| E::custom("non-finite number"))
-            }
-            fn visit_str<E>(self, value: &str) -> Result<Json, E> {
-                Ok(Json::String(value.to_owned()))
-            }
-            fn visit_unit<E>(self) -> Result<Json, E> {
-                Ok(Json::Null)
-            }
-            fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Json, A::Error> {
-                let mut items = Vec::new();
-                while let Some(Strict(item)) = seq.next_element()? {
-                    items.push(item);
-                }
-                Ok(Json::Array(items))
-            }
-            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<Json, A::Error> {
-                let mut members = Map::new();
-                while let Some((key, Strict(value))) = map.next_entry::<String, Strict>()? {
-                    if members.insert(key.clone(), value).is_some() {
-                        return Err(serde::de::Error::custom(format!("duplicate member {key}")));
-                    }
-                }
-                Ok(Json::Object(members))
-            }
-        }
-        deserializer.deserialize_any(Visitor).map(Strict)
-    }
-}
-
+/// Strict JSON text, read by the core reader (which refuses duplicate members), as a navigable tree.
 fn parse(text: &str) -> Result<Json, String> {
-    serde_json::from_str::<Strict>(text)
-        .map(|strict| strict.0)
-        .map_err(|error| error.to_string())
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let value = read_json_value(&units, Format::Json, &mut Context::ordinary())
+        .map_err(|error| error.code.clone())?;
+    let compact = stringify_compact(&value)
+        .and_then(|units| units.to_utf8().map_err(|_| unreachable_text()))
+        .map_err(|error| error.code.clone())?;
+    serde_json::from_str(&compact).map_err(|error| error.to_string())
 }
 
-fn utf16_order(left: &str, right: &str) -> std::cmp::Ordering {
-    left.encode_utf16().cmp(right.encode_utf16())
+fn unreachable_text() -> EngineError {
+    EngineError::new("TEXT", Utf16::default(), "text is not well-formed UTF-16")
 }
 
-/// RFC 8785 canonical JSON. A number must be a finite integer within the safe range.
-fn canonical(value: &Json, out: &mut String) -> Result<(), String> {
-    match value {
-        Json::Null => out.push_str("null"),
-        Json::Bool(flag) => out.push_str(if *flag { "true" } else { "false" }),
-        Json::Number(number) => {
-            let float = number
-                .as_f64()
-                .filter(|float| float.is_finite())
-                .ok_or("non-finite number")?;
-            if float.fract() != 0.0 || float.abs() >= MAX_SAFE_INTEGER {
-                return Err("a number must be an integer within the safe range".into());
-            }
-            out.push_str(&umf_core::ecma_number_to_string(float));
-        }
-        Json::String(text) => string(text, out),
-        Json::Array(items) => {
-            out.push('[');
-            for (index, item) in items.iter().enumerate() {
-                if index > 0 {
-                    out.push(',');
-                }
-                canonical(item, out)?;
-            }
-            out.push(']');
-        }
-        Json::Object(members) => {
-            let mut keys: Vec<&String> = members.keys().collect();
-            keys.sort_by(|left, right| utf16_order(left, right));
-            out.push('{');
-            for (index, key) in keys.into_iter().enumerate() {
-                if index > 0 {
-                    out.push(',');
-                }
-                string(key, out);
-                out.push(':');
-                canonical(&members[key], out)?;
-            }
-            out.push('}');
-        }
-    }
-    Ok(())
-}
-
-fn string(text: &str, out: &mut String) {
-    out.push('"');
-    for character in text.chars() {
-        match character {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\u{8}' => out.push_str("\\b"),
-            '\t' => out.push_str("\\t"),
-            '\n' => out.push_str("\\n"),
-            '\u{c}' => out.push_str("\\f"),
-            '\r' => out.push_str("\\r"),
-            control if control < ' ' => out.push_str(&format!("\\u{:04x}", control as u32)),
-            other => out.push(other),
-        }
-    }
-    out.push('"');
+/// SHA-256 over the one core canonical JSON (RFC 8785).
+fn canonical_digest(value: &Json) -> Result<String, String> {
+    let units: Vec<u16> = value.to_string().encode_utf16().collect();
+    let mut context = Context::ordinary();
+    let value = read_json_value(&units, Format::Json, &mut context)
+        .map_err(|error| error.code.clone())?;
+    canonical_sha256(&value, &mut context)
+        .map(|digest| hex(&digest))
+        .map_err(|error| error.code.clone())
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -224,10 +125,8 @@ fn digest_without(value: &Json, member: &str, path: &str) -> Result<String, Refu
     };
     let mut rest = members.clone();
     rest.remove(member);
-    let mut text = String::new();
-    canonical(&Json::Object(rest), &mut text)
-        .map_err(|message| refuse("PREPARED_TABLES_SHAPE", path, message))?;
-    Ok(sha256(text.as_bytes()))
+    canonical_digest(&Json::Object(rest))
+        .map_err(|message| refuse("PREPARED_TABLES_SHAPE", path, message))
 }
 
 fn is_digest(text: &str) -> bool {
@@ -403,17 +302,16 @@ fn admit_module(module: &Json, path: &str) -> Result<Admitted, Refusal> {
                 == bundle_digest,
         ),
         ("sourceDigest", sha256(source.as_bytes()) == source_digest),
-        ("configurationDigest", {
-            let mut canonical_text = String::new();
-            canonical(configuration, &mut canonical_text).map_err(|message| {
+        (
+            "configurationDigest",
+            canonical_digest(configuration).map_err(|message| {
                 refuse(
                     "PREPARED_TABLES_SHAPE",
                     &format!("{deployment_path}/configuration"),
                     message,
                 )
-            })?;
-            sha256(canonical_text.as_bytes()) == configuration_digest
-        }),
+            })? == configuration_digest,
+        ),
     ] {
         if !valid {
             return Err(refuse(

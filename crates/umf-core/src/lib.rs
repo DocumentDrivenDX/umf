@@ -41,6 +41,7 @@ pub mod python_value;
 pub mod schema;
 #[cfg(all(feature = "metamodel-compiler", not(feature = "full-core")))]
 pub mod serialization;
+pub mod canonical_json;
 #[cfg(all(feature = "metamodel-compiler", not(feature = "full-core")))]
 pub mod value;
 
