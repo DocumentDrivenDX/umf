@@ -711,6 +711,21 @@
           "type": "object",
           "properties": {
             "kind": {
+              "const": "where"
+            },
+            "expr": {
+              "$ref": "#/$defs/expression"
+            }
+          },
+          "required": [
+            "kind",
+            "expr"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
               "const": "related"
             },
             "record": {

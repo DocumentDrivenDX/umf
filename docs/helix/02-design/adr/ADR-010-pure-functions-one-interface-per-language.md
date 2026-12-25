@@ -3,7 +3,7 @@ ddx:
   id: ADR-010
   type: adr
   activity: design
-  status: draft
+  status: accepted
   authoring:
     home: repo
   links:
@@ -29,9 +29,9 @@ ddx:
 
 # ADR-010: UMF is pure functions over one Rust core, with one interface per language
 
-**Status:** decided by the owner on 2026-12-23. It amends ADR-006, DB-001,
-CONTRACT-072, CONTRACT-079 and CONTRACT-081 in the same change. The section "Open
-questions" waits for the owner. The four draft designs SD-035 (row rules), SD-911
+**Status:** accepted; decided by the owner on 2026-12-23. It amends ADR-006,
+DB-001, CONTRACT-072, CONTRACT-079 and CONTRACT-081. Open question 3 waits for the
+owner and does not block acceptance. The four draft designs SD-035 (row rules), SD-911
 (`tx/2`), SD-037 (read sets) and SD-038 with ADR-009 (`umf.app`) follow this record
 and do not restate it.
 

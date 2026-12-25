@@ -6377,7 +6377,37 @@ fn py_exception_engine_error(py: Python<'_>, code: &str, error: PyErr) -> Engine
     result
 }
 
+fn python_control_failure(py: Python<'_>, error: &PyErr) -> Option<EngineError> {
+    let value = error.value_bound(py);
+    let class = py
+        .import_bound("umf._rust")
+        .ok()?
+        .getattr("UmfCoreError")
+        .ok()?;
+    if !value.is_instance(&class).ok()? {
+        return None;
+    }
+    let code: String = value.getattr("code").ok()?.extract().ok()?;
+    let path = extract_utf16(py, &value.getattr("path").ok()?).ok()?;
+    matches!(
+        code.as_str(),
+        "RESOURCE_LIMIT"
+            | "CANCELLED"
+            | "CANCELLATION_CAPABILITY"
+            | "CANCELLATION_CHECK_FAILURE"
+            | "METER_FAILURE"
+            | "CLOCK_CAPABILITY"
+            | "CLOCK_CAPABILITY_REQUIRED"
+            | "DEADLINE"
+            | "DEADLINE_EXCEEDED"
+    )
+    .then(|| EngineError::new(code, path, py_error_utf16(py, error.clone_ref(py))))
+}
+
 fn capability_py_error(py: Python<'_>, error: PyErr, ctx: &mut Context<'_>) -> CapabilityError {
+    if let Some(failure) = python_control_failure(py, &error) {
+        return CapabilityError::Engine(failure);
+    }
     match error.value_bound(py).str() {
         Ok(value) => match python_value::pytext_from_python(&value, ctx) {
             Ok(origin) => CapabilityError::HostPython {

@@ -88,8 +88,10 @@ class CliParity(unittest.TestCase):
 
 
 class Preload(unittest.TestCase):
-    def test_preload_warms_the_engine(self):
+    def test_preload_loads_the_engine_once(self):
         _native.preload()
-        started = time.monotonic()
-        verify_table_deployment(_bundle(), timeout_seconds=1)
-        self.assertLess(time.monotonic() - started, 1)
+        engine = _native._engine
+        self.assertIsNotNone(engine)
+        _native.preload()
+        self.assertIs(_native._engine, engine)
+        self.assertEqual(verify_table_deployment(_bundle()), _bundle())

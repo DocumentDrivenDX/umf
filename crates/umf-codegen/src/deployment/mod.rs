@@ -2864,6 +2864,11 @@ fn emit_table_policies(
             if shared {
                 identity_rule_support(rule, audience, &p, 0, ctx)?;
             }
+            let principal = if shared {
+                identity::call(&schema, identity::PERSON_SUBJECT)
+            } else {
+                OWNER_PRINCIPAL.to_owned()
+            };
             let mut expr = policy_sql(
                 rule,
                 table,
@@ -2872,6 +2877,7 @@ fn emit_table_policies(
                 &schema,
                 group_roles,
                 audience,
+                &principal,
                 &p,
                 None,
                 0,
@@ -2883,18 +2889,7 @@ fn emit_table_policies(
                 } else {
                     identity::PERSON_VERIFIED
                 };
-                let subject = identity::call(&schema, identity::PERSON_SUBJECT);
-                expr = format!(
-                    "({} AND {})",
-                    identity::call(&schema, verified),
-                    expr.replace(OWNER_PRINCIPAL, &subject)
-                );
-                if expr.contains("CURRENT_USER") {
-                    return Err(Refusal::unsupported(
-                        &p,
-                        "A rule that reads the native role is not supported with the signed-identity profile",
-                    ));
-                }
+                expr = format!("({} AND {expr})", identity::call(&schema, verified));
             }
             reserve_policy(expr.len().saturating_mul(4).saturating_add(2048), &p, ctx)?;
             let clauses = match command {
@@ -3017,6 +3012,7 @@ fn policy_sql(
     schema: &str,
     group_roles: &Value,
     audience: &str,
+    principal: &str,
     path: &Utf16,
     alias: Option<&str>,
     depth: usize,
@@ -3045,7 +3041,19 @@ fn policy_sql(
             let prefix = alias
                 .map(|a| format!("{}.", quote_ident(a)))
                 .unwrap_or_default();
-            Ok(format!("({prefix}{} COLLATE pg_catalog.\"C\" = {OWNER_PRINCIPAL} COLLATE pg_catalog.\"C\")",quote_ident(&column)))
+            Ok(format!("({prefix}{} COLLATE pg_catalog.\"C\" = {principal} COLLATE pg_catalog.\"C\")",quote_ident(&column)))
+        }
+        "where" => {
+            let sql = expression_sql(member(rule, "expr").unwrap_or(&Value::Null), table, ctx)
+                .map_err(|refusal| match refusal {
+                    Refusal::Semantic { code, message, .. } => Refusal::Semantic {
+                        code,
+                        path: append_path(path, "expr"),
+                        message,
+                    },
+                    other => other,
+                })?;
+            Ok(format!("({sql})"))
         }
         "memberOfRole" => {
             let alias = string_member(rule, "role")
@@ -3085,6 +3093,7 @@ fn policy_sql(
                     schema,
                     group_roles,
                     audience,
+                    principal,
                     &append_path(&append_path(path, "rules"), &i.to_string()),
                     alias,
                     depth + 1,
@@ -3193,6 +3202,7 @@ fn policy_sql(
                 schema,
                 group_roles,
                 audience,
+                principal,
                 &append_path(path, "rule"),
                 Some(&target_alias),
                 depth + 1,
@@ -3221,6 +3231,7 @@ fn policy_sql(
             schema,
             group_roles,
             audience,
+            principal,
             path,
             alias,
             depth,
@@ -3237,6 +3248,7 @@ fn policy_via_sql(
     schema: &str,
     group_roles: &Value,
     audience: &str,
+    principal: &str,
     path: &Utf16,
     alias: Option<&str>,
     depth: usize,
@@ -3253,6 +3265,7 @@ fn policy_via_sql(
         schema: &str,
         group_roles: &Value,
         audience: &str,
+        principal: &str,
         path: &Utf16,
         depth: usize,
         ctx: &mut Context<'_>,
@@ -3268,6 +3281,7 @@ fn policy_via_sql(
                 schema,
                 group_roles,
                 audience,
+                principal,
                 &append_path(path, "rule"),
                 current_alias,
                 depth + 1,
@@ -3391,6 +3405,7 @@ fn policy_via_sql(
             schema,
             group_roles,
             audience,
+            principal,
             path,
             depth,
             ctx,
@@ -3420,6 +3435,7 @@ fn policy_via_sql(
         schema,
         group_roles,
         audience,
+        principal,
         path,
         depth,
         ctx,
@@ -3504,6 +3520,7 @@ mod admission_tests {
                 "schema",
                 &groups,
                 "person",
+                super::OWNER_PRINCIPAL,
                 &Utf16::default(),
                 None,
                 0,
@@ -3534,6 +3551,7 @@ mod admission_tests {
             "schema",
             &groups,
             "person",
+            super::OWNER_PRINCIPAL,
             &Utf16::default(),
             None,
             0,
