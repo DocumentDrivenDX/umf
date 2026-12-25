@@ -12,10 +12,11 @@ pub(crate) fn execute(operation: &str, request: &Value, ctx: &mut Context<'_>) -
             if !has_exact_members(request, &["op"]) {
                 return Err(fail("REQUEST", "truss/contractVersions takes no members besides op"));
             }
-            let members = umf_truss_storage::CONTRACT_VERSIONS
-                .iter()
-                .map(|(name, version)| (Utf16::from(*name), Value::string_utf8(version)))
-                .collect();
+            let members = vec![
+                (Utf16::from("umfk1"), Value::string_utf8(umf_core::core_key_tuple::V1)),
+                (Utf16::from("wire"), Value::string_utf8(umf_truss_storage::WIRE_CONTRACT_VERSION)),
+            ];
+            let members = members.into_iter().collect();
             encode(&Value::Object(members), ctx)
         }
         _ => Err(fail("REQUEST", format!("Unknown truss operation {operation}"))),
