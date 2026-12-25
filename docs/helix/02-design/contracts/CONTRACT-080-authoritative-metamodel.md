@@ -168,16 +168,24 @@ and merge order:
   after main's checks have passed on the commit the previous merge produced.
 
 **What the owner should know.** A stale generated file can still reach main in
-one narrow case. Two pull requests each pass their checks and merge without a
-conflict, but together they change a generated file that neither of them
-regenerated. Nothing checks the exact merged result before it lands. The check
-runs on main right after the merge. The next pull request waits until main is
-green again, so at most one commit on main is stale, and that is fixed by one
-regeneration pull request. No release can be cut from that commit, because the
-tagged run checks the outputs too. Before this change, a textual conflict
-prevented the case. After it, the case is detected right after the merge instead
-of being prevented, in exchange for no regeneration and no conflicts in
-pull requests that do not change generated content.
+two ways. In the first, two pull requests each pass their checks and merge
+without a conflict, but together they change a generated file that neither of
+them regenerated. Nothing checks the exact merged result before it lands; the
+check runs on main right after the merge. If the next code pull request merges
+only after main is green again, at most one code merge sits on the stale state,
+and one regeneration pull request fixes it. That bound rests on the
+one-at-a-time merge order being followed. Nothing in the repository enforces
+it: main has no protection and no required checks. Pull requests that change
+documents only are outside that order. They can merge on top of a stale main
+before anyone reads main's check, so more than one commit can sit on the stale
+state, although they add no staleness of their own. In the second, a single pull
+request merged with red or unrun checks lands stale generated content directly,
+with no race at all. That is possible today too. Until now, though, the
+digest-line conflicts made most such merges fail as text conflicts, and this
+change removes those conflicts. A stale commit cannot qualify as a release,
+because the tagged run's record step is a `--check`, although the tag itself can
+still be pushed. In exchange, pull requests that do not change generated content
+need no regeneration and no longer conflict.
 
 **Generators and checks that change.**
 - `crates/umf-metamodel` renders the two-value header. `umf-metamodel-cli` and
