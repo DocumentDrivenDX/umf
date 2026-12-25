@@ -201,7 +201,7 @@ class ExternalCustodyJournal:
                 birth_handle, issuer=resolver.adapter._bootstrap_issuer,
                 context=resolver._context,
                 supervisor=resolver.adapter, control_lease=control_lease)
-        except Exception:  # noqa: BLE001 - redact bootstrap details at journal boundary
+        except Exception:  # noqa: BLE001 -- fail-closed redaction boundary: custody internals map to the shared typed error; narrowing/chaining changes the public surface
             raise CustodyJournalError('journal-origin-unverified') from None
         path = Path(descriptor['path'])
         parent = path.parent
@@ -235,7 +235,7 @@ class ExternalCustodyJournal:
             descriptor = _resolve_original_target_custody_journal_birth(
                 self._birth_handle, issuer=self._issuer, context=self._context,
                 supervisor=self._supervisor, control_lease=lease)
-        except Exception:  # noqa: BLE001 - every missing/changed binding refuses
+        except Exception:  # noqa: BLE001 -- fail-closed redaction boundary: custody internals map to the shared typed error; narrowing/chaining changes the public surface
             raise CustodyJournalError('journal-origin-unverified') from None
         if _canonical(descriptor) != self._birth_bytes:
             raise CustodyJournalError('journal-origin-unverified')

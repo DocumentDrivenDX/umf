@@ -695,7 +695,7 @@ class PostgresActionExecutor:
                             )
                     except ActionFailed:
                         raise
-                    except BaseException:  # noqa: BLE001, S110
+                    except BaseException:  # noqa: BLE001, S110 -- best-effort guard; fall-through quarantine keeps unknown termination un-failed and identities redacted (CONTRACT-904)
                         pass
                     finally:
                         if recovered is not None:
@@ -704,7 +704,7 @@ class PostgresActionExecutor:
             if began:
                 try:
                     self.connection.rollback()
-                except BaseException:  # noqa: BLE001
+                except BaseException:  # noqa: BLE001 -- quarantine fallback keeps unknown termination un-failed and identities redacted (CONTRACT-904); original failure is not masked
                     return self._quarantine(state)
             details = state.details("rolled-back")
             code = getattr(error, "sqlstate", None)
@@ -802,7 +802,7 @@ class AsyncPostgresActionExecutor:
         try:
             async with asyncio.timeout(1):
                 await self.admission.quarantine(self.connection, state.scope)
-        except BaseException:  # noqa: BLE001, S110
+        except BaseException:  # noqa: BLE001, S110 -- best-effort guard; fall-through quarantine keeps unknown termination un-failed and identities redacted (CONTRACT-904)
             pass
         return Indeterminate(state.details("indeterminate"))
 
@@ -879,7 +879,7 @@ class AsyncPostgresActionExecutor:
                         await self.connection.commit()
                         began = False
                         result = None
-        except BaseException as error:  # noqa: BLE001
+        except BaseException as error:  # noqa: BLE001 -- fail-closed settle: generic ActionOutcome; unknown termination un-failed, identities redacted (CONTRACT-904)
             async def settle(
                 original_error: BaseException = error,
             ) -> ActionOutcome | ValidationResult:
@@ -913,7 +913,7 @@ class AsyncPostgresActionExecutor:
                                 )
                         except ActionFailed:
                             raise
-                        except BaseException:  # noqa: BLE001, S110
+                        except BaseException:  # noqa: BLE001, S110 -- best-effort guard; fall-through quarantine keeps unknown termination un-failed and identities redacted (CONTRACT-904)
                             pass
                         finally:
                             if recovered is not None:
@@ -922,7 +922,7 @@ class AsyncPostgresActionExecutor:
                 if began:
                     try:
                         await self.connection.rollback()
-                    except BaseException:  # noqa: BLE001
+                    except BaseException:  # noqa: BLE001 -- quarantine fallback keeps unknown termination un-failed and identities redacted (CONTRACT-904); original failure is not masked
                         return await self._quarantine(state)
                 details = state.details("rolled-back")
                 code = getattr(original_error, "sqlstate", None)

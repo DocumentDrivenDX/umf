@@ -51,7 +51,7 @@ def _registered_entry(issuer: _GenerationTrustIssuer,
     try:
         entry = supervisor._resolve_generation_authority_enrollment(
             enrollment._entry_id, supervisor, issuer._custodian, issuer._ingress_store)
-    except Exception:  # noqa: BLE001 - native diagnostics remain private
+    except Exception:  # noqa: BLE001 -- native diagnostics remain private; _logical_fail raises the fixed fail-closed trust diagnostic
         _logical_fail('generation-authority-original-trust-unverified')
     if entry is not enrollment:
         _logical_fail('generation-authority-original-trust-unverified')
@@ -63,7 +63,7 @@ def _verify_original_native_trust(issuer: _GenerationTrustIssuer,
     try:
         observation = issuer._supervisor._verify_generation_authority_trust(
             entry, issuer._custodian, issuer._ingress_store)
-    except Exception:  # noqa: BLE001 - native diagnostics remain private
+    except Exception:  # noqa: BLE001 -- native diagnostics remain private; _logical_fail raises the fixed fail-closed trust diagnostic
         _logical_fail('generation-authority-original-trust-unverified')
     _verify_trust_observation(entry, observation)
 
