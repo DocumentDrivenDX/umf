@@ -1,0 +1,200 @@
+diff -ruN a/src/document.rs b/src/document.rs
+--- a/src/document.rs
++++ b/src/document.rs
+@@ -141,6 +141,11 @@
+ 			)
+ 			.await?;
+ 
++		// Keep the flattened graph array even when its sole node compacts to an object.
++		if compacted_output.is_object() {
++			compacted_output = json_syntax::Value::Array(vec![compacted_output]);
++		}
++
+ 		compacted_output.embed_context(vocabulary, context, options)?;
+ 
+ 		Ok(compacted_output)
+diff -ruN a/src/iri.rs b/src/iri.rs
+--- a/src/iri.rs
++++ b/src/iri.rs
+@@ -106,13 +106,17 @@
+ 
+ 	if vocab {
+ 		if let Some(entry) = active_context.inverse().get(var) {
++			// Framing's preserved null is a primitive for term selection. It has no
++			// index or node ID, so only @set and @none are eligible, preferring
++			// @id coercion followed by the generic type mapping.
++			let frame_null = value.and_then(crate::frame_null_marker).is_some();
+ 			// Initialize containers to an empty array.
+ 			// This array will be used to keep track of an ordered list of preferred container
+ 			// mapping for a term, based on what is compatible with value.
+ 			let mut containers = Vec::new();
+ 			let mut type_lang_value = None;
+ 
+-			if let Some(value) = value {
++			if let Some(value) = value.filter(|_| !frame_null) {
+ 				if value.index().is_some() && !value.is_graph() {
+ 					containers.push(Container::Index);
+ 					containers.push(Container::IndexSet);
+@@ -122,7 +126,9 @@
+ 			let mut has_index = false;
+ 			let mut is_simple_value = false; // value object with no type, no index, no language and no direction.
+ 
+-			if reverse {
++			if frame_null {
++				containers.push(Container::Set);
++			} else if reverse {
+ 				type_lang_value = Some(TypeLangValue::Type(TypeSelection::Reverse));
+ 				containers.push(Container::Set);
+ 			} else {
+@@ -288,7 +294,7 @@
+ 
+ 			containers.push(Container::None);
+ 
+-			if options.processing_mode != ProcessingMode::JsonLd1_0 && !has_index {
++			if !frame_null && options.processing_mode != ProcessingMode::JsonLd1_0 && !has_index {
+ 				containers.push(Container::Index);
+ 				containers.push(Container::IndexSet)
+ 			}
+@@ -308,7 +314,16 @@
+ 			}
+ 
+ 			// If type/language value is @reverse, append @reverse to preferred values.
+-			let selection = if is_empty_list {
++			let selection = if frame_null {
++				Selection::Type(vec![
++					if reverse {
++						TypeSelection::Reverse
++					} else {
++						TypeSelection::Type(Type::Id)
++					},
++					TypeSelection::Type(Type::None),
++				])
++			} else if is_empty_list {
+ 				Selection::Any
+ 			} else {
+ 				match type_lang_value {
+@@ -446,7 +461,7 @@
+ 						// and value is null, set compact IRI to candidate.
+ 						let candidate_def = active_context.get(candidate.as_str());
+ 						if (compact_iri.is_empty()
+-							|| (candidate.len() <= compact_iri.len() && candidate < compact_iri))
++							|| (candidate.len() < compact_iri.len() || (candidate.len() == compact_iri.len() && candidate < compact_iri)))
+ 							&& (candidate_def.is_none()
+ 								|| (candidate_def.is_some()
+ 									&& (candidate_def.and_then(|def| def.value()) == Some(var))
+diff -ruN a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -29,6 +29,21 @@
+ use property::*;
+ use value::*;
+ 
++/// Reserved index prefix for the framing adapter's synthetic untyped null values.
++/// Expansion discards untyped nulls. JSON literals, including JSON null, are distinct.
++pub const FRAME_NULL_INDEX_PREFIX: &str = "\0umf-frame-null:";
++
++fn frame_null_marker<I, B>(value: &Indexed<impl Any<I, B>>) -> Option<&str> {
++	if matches!(
++		value.inner().as_ref(),
++		json_ld_core::object::Ref::Value(Value::Literal(json_ld_core::object::Literal::Null, None))
++	) {
++		value.index()?.strip_prefix(FRAME_NULL_INDEX_PREFIX)
++	} else {
++		None
++	}
++}
++
+ #[derive(Debug, thiserror::Error)]
+ pub enum Error {
+ 	#[error("IRI confused with prefix")]
+diff -ruN a/src/property.rs b/src/property.rs
+--- a/src/property.rs
++++ b/src/property.rs
+@@ -467,19 +467,25 @@
+ 					.await?
+ 				}
+ 				_ => {
+-					let mut compacted_item = Box::pin(expanded_item.compact_fragment_full(
+-						vocabulary,
+-						active_context,
+-						active_context,
+-						Some(&item_active_property),
+-						loader,
+-						options,
+-					))
+-					.await?;
++					let marker = crate::frame_null_marker(expanded_item);
++					let mut compacted_item = match marker {
++						Some(marker) => marker.into(),
++						None => Box::pin(expanded_item.compact_fragment_full(
++							vocabulary,
++							active_context,
++							active_context,
++							Some(&item_active_property),
++							loader,
++							options,
++						))
++						.await?,
++					};
+ 
+ 					// if container includes @language, @index, @id,
+-					// or @type and container does not include @graph:
+-					if !container.contains(ContainerKind::Graph)
++					// or @type and container does not include @graph.
++					// Framing defaults are primitives, so even a graph map on
++					// the fallback key gets an @none entry.
++					if (marker.is_some() || !container.contains(ContainerKind::Graph))
+ 						&& (container.contains(ContainerKind::Language)
+ 							|| container.contains(ContainerKind::Index)
+ 							|| container.contains(ContainerKind::Id)
+@@ -541,7 +547,10 @@
+ 						// the value associated with its @value entry.
+ 						// Set `map_key` to the value of @language in `expanded_item`,
+ 						// if any.
+-						let map_key = if container_type == ContainerKind::Language
++						let map_key = if marker.is_some() {
++							// The internal marker index is not a data index.
++							None
++						} else if container_type == ContainerKind::Language
+ 							&& expanded_item.is_value()
+ 						{
+ 							if let object::Ref::Value(value) = expanded_item.inner().as_ref() {
+@@ -557,10 +566,20 @@
+ 
+ 									// Reinitialize `container_key` by
+ 									// IRI compacting `index_key`.
++                                    // Expand a custom index's compact prefix before inverse-context
++                                    // lookup. Treating ex:name as a fresh absolute IRI confuses it
++                                    // with the declared prefix and loses the actual container key.
++                                    let expanded_index = if let Some((prefix,suffix))=index_key.as_str().split_once(':') {
++                                        active_context.get(prefix).filter(|definition|definition.prefix()).and_then(|definition|match definition.value() {
++                                            Some(Term::Id(Id::Valid(rdf_types::Id::Iri(id))))=>Some(format!("{}{suffix}",vocabulary.iri(id).unwrap().as_str())),
++                                            _=>None,
++                                        }).unwrap_or_else(||index_key.to_string())
++                                    } else { index_key.to_string() };
++                                    let index_id = Id::from_string_in(vocabulary, expanded_index);
+ 									container_key = compact_iri(
+ 										vocabulary,
+ 										active_context,
+-										&Term::Id(Id::Invalid(index_key.to_string())),
++										&Term::Id(index_id),
+ 										true,
+ 										false,
+ 										options,
+@@ -613,7 +632,7 @@
+ 													map,
+ 													container_key.as_deref().unwrap(),
+ 													value,
+-													false,
++													!options.compact_arrays,
+ 												)
+ 											}
+ 										}
+@@ -744,6 +763,7 @@
+ 					} else {
+ 						// Otherwise, use `add_value` to add `compacted_item` to the
+ 						// `item_active_property` entry in `nest_result` using `as_array`.
++						let as_array = as_array || (marker.is_some() && container.contains(ContainerKind::List));
+ 						add_value(nest_result, &item_active_property, compacted_item, as_array)
+ 					}
+ 				}
