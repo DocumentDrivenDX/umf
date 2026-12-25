@@ -4,7 +4,6 @@ version = "0.10.24"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 publish = false
-build = "build.rs"
 
 [lib]
 name = "umf_core_c"
@@ -16,7 +15,7 @@ umf-core-wire = { path = "../../../crates/umf-core-wire" }
 [features]
 default = []
 # Adds an operation that panics, for the INTERNAL status test. Release builds refuse it.
-test-panic = []
+test-panic = ["umf-core-wire/test-panic"]
 native-postgresql = ["umf-core-wire/native-postgresql"]
 
 [dev-dependencies]

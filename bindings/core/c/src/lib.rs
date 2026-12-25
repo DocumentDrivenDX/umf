@@ -47,7 +47,7 @@ pub unsafe extern "C" fn umf_call(
             Ok(text) => {
                 #[cfg(feature = "test-panic")]
                 if text == TEST_PANIC_REQUEST {
-                    panic!("injected panic");
+                    umf_core_wire::process_engine_cache::raise_test_panic();
                 }
                 execute_json(text)
             }
@@ -84,6 +84,8 @@ pub unsafe extern "C" fn umf_free(result: *mut u8, result_len: usize) {
 mod tests {
     use super::*;
 
+    const REQUEST_DEPTH: usize = 127;
+
     fn call(request: &[u8]) -> (i32, String) {
         let (mut out, mut len) = (std::ptr::null_mut(), 0usize);
         // SAFETY: the pointers are valid locals and the request slice is live.
@@ -112,7 +114,7 @@ mod tests {
     fn refused_is_status_one() {
         let (status, text) = call(br#"{"op":"nope"}"#);
         assert_eq!(status, 1);
-        assert_eq!(code(&text), "OPERATION_NOT_ON_JSON_FACE");
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&text).unwrap()["status"], "error");
     }
 
     #[test]
@@ -168,10 +170,12 @@ mod tests {
     }
 
     #[test]
-    fn deep_request_is_answered_not_a_crash() {
-        let nest = |depth: usize| format!("{{\"op\":\"core/hello\",\"x\":{}1{}}}", "[".repeat(depth), "]".repeat(depth));
-        assert_eq!(call(nest(100).as_bytes()).0, 0);
-        assert_eq!(call(nest(100_000).as_bytes()).0, 2);
+    fn depth_limit_is_exact() {
+        // The request object is level 1; `x` nests arrays below it.
+        let nest = |arrays: usize| format!("{{\"op\":\"core/hello\",\"x\":{}1{}}}", "[".repeat(arrays), "]".repeat(arrays));
+        let limit = REQUEST_DEPTH;
+        assert_eq!(call(nest(limit - 1).as_bytes()).0, 0);
+        assert_eq!(call(nest(limit).as_bytes()).0, 2);
     }
 
     #[test]

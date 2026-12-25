@@ -83,6 +83,8 @@ func TestConcurrentCalls(t *testing.T) {
 	group.Wait()
 }
 
+const maxDepth = 127
+
 func nested(depth int) []byte {
 	return []byte(`{"op":"core/hello","x":` + strings.Repeat("[", depth) + "1" + strings.Repeat("]", depth) + "}")
 }
@@ -93,11 +95,11 @@ func TestDeepRequestOnGoroutineThread(t *testing.T) {
 	go func() {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
-		if _, err := Call(nested(120)); err != nil {
+		if _, err := Call(nested(maxDepth - 1)); err != nil {
 			done <- err
 			return
 		}
-		_, err := Call(nested(100000))
+		_, err := Call(nested(maxDepth))
 		var refusal *Error
 		if !errors.As(err, &refusal) || refusal.Code != "ABI_REQUEST" {
 			done <- fmt.Errorf("expected ABI_REQUEST for an over-deep request, got %v", err)
