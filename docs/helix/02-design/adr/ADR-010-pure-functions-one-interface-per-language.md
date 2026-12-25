@@ -144,7 +144,8 @@ migration"), and DB-001 left that conflict open.
    | 6 | The table-command outcome store in `umf_access` (`unified/table_writes.py`) | The `tx/2` receipt record and scope digest as core functions (SD-911); the host keeps the store |
    | 7 | The host's receipt, set and emit code where a UMF function replaces it | The `tx/2` functions (binding digest, horizon check, emit ids, outcome interpretation) and Weft's statement programs. The host keeps its transactions, receipt store and I/O |
    | 8 | The members of the studio's JavaScript library that `umf.app` 0.2.0 covers (in the studio's repository) | The `umf.app` interpreter passing the app corpus through the WebAssembly interface. Action steps, data steps and notify stay in the studio |
-   | 9 | `umf_access` raw-table execution and lifecycle execution (DB-001) | The host owns the equivalent execution, calling UMF for every plan and decision. Last: hosts run on this code today, and no studio work waits on it |
+   | 9 | `umf-access-generated-executor` and its fixed-query binder | SD-040: prepared tables bound by `preparedTables/bind`, with the absence gate green (SD-040 U4d) |
+   | 10 | `umf_access` raw-table execution and lifecycle execution (DB-001) | The host owns the equivalent execution, calling UMF for every plan and decision. Last: hosts run on this code today, and no studio work waits on it |
 
 ## Why
 
