@@ -1,8 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
 import {copyJson,withCatalogResourceProfile,LIMITS} from '../src/model/json';
+import {inspectExtensionKinds as inspectThroughRegistry} from '../src/model/extension-kinds';
 import {readJsonValue} from '../src/model/serialization';
-import {copyJson as nativeCopyJson,writeJsonValue} from '../src/index-node-v4';
+import {copyJson as nativeCopyJson,inspectExtensionKinds,readDocument,validateDocument,writeDocument,writeJsonValue} from '../src/index-node-v4';
+import conformance from '../fixtures/metamodel/catalog-scope-conformance.json';
+const catalogDocument=({records,fieldsPerRecord,members,fieldProperties}:{records:number;fieldsPerRecord:number;members:boolean;fieldProperties:object}):any=>({
+ umf:'0.10.0',id:'catalog',vocabularies:{},modules:[{id:'m',namespace:'m',elements:Array.from({length:records},(_,record)=>{
+  const ids=Array.from({length:fieldsPerRecord},(_,field)=>`r${record}f${field}`);
+  return [{id:`r${record}`,kind:'record',extensions:{},...(members&&{members:ids.map(element=>({module:'m',element}))})},
+   ...ids.map(id=>({...fieldProperties,id,kind:'field',extensions:{}}))];
+ }).flat()}],
+});
 test('catalog opt-in retains the ordinary profile and restores it on success and failure',()=>{
  const data=Array.from({length:100_001},()=>null);const text=JSON.stringify(data);
  expect(()=>copyJson(data)).toThrow(/structural limit/);
@@ -41,3 +50,22 @@ test('catalog opt-in reaches the public native copy and write utilities',()=>{
  expect(typeof written).toBe('string');
  expect(JSON.parse(written)).toEqual(data);
 });
+for(const item of conformance.cases)test('catalog scope conformance: '+item.id,()=>{
+ const document=catalogDocument(item),validate=()=>validateDocument(document);
+ const run=()=>item.catalogScope?withCatalogResourceProfile(validate):validate();
+ if(item.refusal===null)expect(run()).toMatchObject({valid:true,complete:true});
+ else expect(run).toThrow(expect.objectContaining({code:'LIMIT',message:item.refusal}));
+},120_000);
+test('catalog opt-in reaches public document reading, writing and extension-kind inspection',()=>{
+ const document:any={umf:'0.10.0',id:'catalog',vocabularies:{},modules:[],future:Array(100_001).fill(null)},text=JSON.stringify(document);
+ expect(()=>readDocument(text,'json')).toThrow(expect.objectContaining({code:'LIMIT'}));
+ expect(()=>writeDocument(document,'json')).toThrow(expect.objectContaining({code:'LIMIT'}));
+ for(const inspect of [inspectExtensionKinds,inspectThroughRegistry]){
+  expect(()=>inspect(document)).toThrow(expect.objectContaining({code:'LIMIT'}));
+  expect(withCatalogResourceProfile(()=>inspect(document)).entries).toEqual([]);
+ }
+ withCatalogResourceProfile(()=>{
+  expect(readDocument(text,'json')).toEqual(document);
+  expect(JSON.parse(writeDocument(document,'json'))).toEqual(document);
+ });
+},30_000);

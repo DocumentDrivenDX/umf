@@ -6,6 +6,11 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Inside the catalog resource scope of CONTRACT-001 one validation may execute 50,000,000 constraint instructions,
+  so a catalog the scope admits is no longer refused by that ceiling. Outside the scope the ceiling stays
+  5,000,000 (CONTRACT-080). The JavaScript `validateDocument`, `readDocument`, `writeDocument` and
+  `inspectExtensionKinds` now follow `withCatalogResourceProfile`.
+
 ## [0.10.24] - 2026-12-22
 
 - Fixed: the `umf-migration-runtime` wheel attached to the 0.10.23 GitHub release could not apply any prepared
