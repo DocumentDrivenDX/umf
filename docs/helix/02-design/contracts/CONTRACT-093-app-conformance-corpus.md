@@ -95,12 +95,12 @@ second implementation to compare with.
 | Run | Who runs it | Where |
 | --- | --- | --- |
 | The example app's seven checks, as two different signed people | CI | PostgreSQL 18, on every pull request that touches `umf-app` or `fixtures/app` |
-| The gates: the same cases, with a stated corpus version | The host's workers, with the harness, as ADR-010 decision 4 decides | PostgreSQL 18 and the managed PostgreSQL service; the log is attached to the promotion pull request |
+| The gates: the same cases, with a stated corpus version | The host's workers, with the harness, as ADR-010 decision 4 decides | PostgreSQL 18 and the managed PostgreSQL service; the log is attached to the acceptance pull request |
 | `app.preview` over the same cases | CI | Informative only, never a gate |
 
-The gates control promotion, not design approval: CONTRACT-091 to CONTRACT-093 become
-normative, and `umf.app` 0.2.0 becomes selectable by a host, only after both gate runs
-pass.
+The gate runs are the evidence for accepting CONTRACT-091 to CONTRACT-093 under
+ADR-011, once that ADR is accepted. `umf.app` 0.2.0 becomes selectable by a host only
+after both gate runs pass.
 Neither run has been done.
 
 ## Versioning

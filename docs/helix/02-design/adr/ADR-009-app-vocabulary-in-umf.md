@@ -51,11 +51,13 @@ agree with.
 3. The `umf.app` interpreter is UMF, as its own pure Rust crate, `umf-app`, outside
    `umf-core`, as ADR-010 decision 5 records. It is shipped through the Python and
    TypeScript interfaces.
-4. The build is approved when the owner accepts the change lists (CONTRACT-091 C-1
-   to C-14 and CONTRACT-092 D-1 to D-11) as one decision. The database gates
-   of CONTRACT-093 (ADR-010 decision 4) control promotion: the contracts
-   become normative, and `umf.app` 0.2.0 becomes selectable by a host, only after they
-   pass.
+4. The read-only work of SD-038's track A may be built now, under the draft
+   contracts, to produce the studio's change report. The owner then decides the
+   change lists (CONTRACT-091 C-1 to C-14 and CONTRACT-092 D-1 to D-11) as one
+   decision, SD-038's Q-1. That answer is needed before CONTRACT-091 and 092 are
+   accepted and before track B starts. Acceptance itself follows ADR-011, once that
+   ADR is accepted; the database gates of CONTRACT-093 (ADR-010 decision 4) are its
+   evidence, and `umf.app` 0.2.0 becomes selectable by a host only after they pass.
 
 ## Why
 

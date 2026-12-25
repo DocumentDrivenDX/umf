@@ -32,8 +32,9 @@ ddx:
 # CONTRACT-092: App lowering and interpretation functions for `umf.app`
 
 **Package:** `umf.app` 0.2.0. **Status:** proposed. Nothing in UMF implements it,
-and it does not become normative until the owner accepts the change list at the end
-(SD-038 section 8).
+and it is not accepted before the owner answers Q-1 (SD-038 section 8). Acceptance
+itself follows ADR-011 (contract acceptance), once that ADR is accepted: a `Fixtures:`
+line under every normative rule, its evidence, and the owner's approval.
 
 This contract defines what an app document means, as pure functions from data to data.
 The functions are in the `umf-app` crate, outside `umf-core`, and reach each language

@@ -26,8 +26,9 @@ ddx:
 # CONTRACT-091: App expression language `umf.app.expr/2`
 
 **Profile:** `umf.app.expr/2`. **Status:** proposed. Nothing in UMF implements it,
-and it does not become normative until the owner accepts the change list at the end
-(SD-038 section 8).
+and it is not accepted before the owner answers Q-1 (SD-038 section 8). Acceptance
+itself follows ADR-011 (contract acceptance), once that ADR is accepted: a `Fixtures:`
+line under every normative rule, its evidence, and the owner's approval.
 
 This is one version of the language. It keeps the studio's JavaScript language
 (`umf.app.expr/1`, defined only by `expr.mjs`) operator for operator, and replaces its
