@@ -474,7 +474,7 @@ jobs:
           path: ${{ runner.temp }}/fixtures-selftest.json
           if-no-files-found: ignore
       # xdist, one worker per file: the serial run took 13-15 minutes.
-      - name: Weft SQL text depends on call values only where the design says
+      - name: Weft SQL text depends on call values only where SD-040 says (umf-weft 0.4.59 is batten's lock; move this pin with it)
         run: |
           python -m venv "$RUNNER_TEMP/weft-sql-text"
           "$RUNNER_TEMP/weft-sql-text/bin/python" -m pip install pytest 'umf-weft==0.4.59'

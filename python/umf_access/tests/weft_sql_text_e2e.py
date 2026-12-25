@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -21,7 +22,7 @@ SOURCES = (
     "fixtures/table-lifecycle/legal/indexed.json",
     "fixtures/table-lifecycle/legal/owner-via.json",
 )
-TEXT_KEYS = ("dbapiSql", "sql", "nativeDescriptionSql")
+VALUE_MEMBERS = {"nativeInputs", "nativeAfter", "nativeValue", "idempotencyKey"}
 SAMPLES = {
     "string": ({"string": "a"}, {"string": "a much longer value, with ' and \" and %s"}),
     "integer": ({"integerToken": "1"}, {"integerToken": "123456789"}),
@@ -64,9 +65,18 @@ def binding(document, module):
     }, fields
 
 
-def operations():
+def sources():
     for name in SOURCES:
-        document = json.loads((ROOT / name).read_text())
+        yield name, json.loads((ROOT / name).read_text())
+    nullable = json.loads((ROOT / SOURCES[0]).read_text())
+    for element in nullable["modules"][0]["elements"]:
+        if element["id"] == "owner":
+            element["nullability"] = "absent-allowed"
+    yield SOURCES[0] + " (owner absent-allowed)", nullable
+
+
+def operations():
+    for name, document in sources():
         for module in document["modules"]:
             commands = module["extensions"]["umf.tables"]["commands"]
             if not commands:
@@ -81,11 +91,22 @@ def operations():
 
 
 def carrier(fields, ref):
-    return fields[ref["element"]]["scalarType"]
+    scalar = fields[ref["element"]]["scalarType"]
+    assert scalar in SAMPLES, f"the corpus has a {scalar} field: add sample values for it to SAMPLES"
+    return scalar
+
+
+def nullable(fields, ref):
+    return fields[ref["element"]]["nullability"] == "absent-allowed"
 
 
 def inputs(command, fields, variant):
-    return {p["id"]: SAMPLES[carrier(fields, p["field"])][variant] for p in command["parameters"]}
+    """Variant 0 and 1 are two sample values; variant 2 is null where the field admits it."""
+    return {
+        p["id"]: None if variant == 2 and nullable(fields, p["field"])
+        else SAMPLES[carrier(fields, p["field"])][min(variant, 1)]
+        for p in command["parameters"]
+    }
 
 
 def cursor(command, fields, tables, variant):
@@ -96,14 +117,17 @@ def cursor(command, fields, tables, variant):
 
 
 def texts(program, path=""):
-    """Every SQL text in the program, at any depth, keyed by its path."""
+    """The whole program as {path: leaf}, minus the members that carry the call's own values."""
     found = {}
-    for key, value in program.items():
-        here = f"{path}.{key}" if path else key
-        if key in TEXT_KEYS and isinstance(value, str):
-            found[here] = value
-        elif isinstance(value, dict):
+    items = enumerate(program) if isinstance(program, list) else program.items()
+    for key, value in items:
+        if key in VALUE_MEMBERS:
+            continue
+        here = f"{path}[{key}]" if isinstance(program, list) else f"{path}.{key}" if path else key
+        if isinstance(value, dict | list):
             found.update(texts(value, here))
+        else:
+            found[here] = value
     return found
 
 
@@ -122,6 +146,7 @@ def survey():
         paged = reads and body["result"] == "page"
         sized = reads and body["result"] in ("many", "page")
         key = {} if reads else {"idempotencyKey": "k"}
+        has_null = any(nullable(fields, p["field"]) for p in command["parameters"])
 
         def record(shape, axis, left, right):
             if left is None or right is None:
@@ -129,8 +154,9 @@ def survey():
                 return
             found[(name, shape, axis)] = sorted(k for k in left.keys() | right.keys() if left.get(k) != right.get(k))
 
-        def compiled(call, connection=False):
-            program = bind(operation, {"call": call, **key}, connection)
+        def compiled(call, connection=False, idempotency=None):
+            sent = {"idempotencyKey": idempotency} if idempotency and key else key
+            program = bind(operation, {"call": call, **sent}, connection)
             return texts(program) if program.get("status") == "compiled" else None
 
         shapes = [("single", {"kind": "single"})]
@@ -143,6 +169,10 @@ def survey():
                 return {**base, "items": [inputs(command, fields, variant)] * extra.pop("count", 1), **extra}
 
             record(shape, "input-values", compiled(make(0)), compiled(make(1)))
+            if has_null:
+                record(shape, "null-values", compiled(make(0)), compiled(make(2)))
+            if key:
+                record(shape, "idempotency-key", compiled(make(0)), compiled(make(0), idempotency="another key"))
             if shape == "batch":
                 counts = [compiled(make(0, count=n)) for n in (1, 2, command["batch"]["maxItems"])]
                 record(shape, "item-count", counts[0], counts[1])
@@ -169,29 +199,34 @@ def survey():
     return found
 
 
-READ_LIMIT = ["dbapiSql", "sql"]
+SQL = {"dbapiSql", "sql"}
+SHAPE = (  # members that follow from which parameters the call shape has, not from a value
+    r"dbapiParameterOrder\[\d+\]|parameterOrder\[\d+\]|parameterSources\[\d+\]\..*"
+)
+# axis -> (differing paths that must all appear, pattern every differing path must match)
 VALUE_DEPENDENT = {
-    "size": READ_LIMIT,
-    "after-presence": READ_LIMIT,
-    "after-with-size": READ_LIMIT,
-    "connection-size": READ_LIMIT,
-    "connection-after-size": READ_LIMIT,
-    "item-count": ["nativeBatch.dbapiSql", "nativeBatch.sql"],
-    "item-count-to-maximum": ["nativeBatch.dbapiSql", "nativeBatch.sql"],
+    "size": (SQL | {"result.maxRows"}, r"dbapiSql|sql|result\.maxRows"),
+    "after-presence": (SQL, rf"dbapiSql|sql|{SHAPE}"),
+    "after-with-size": (SQL | {"result.maxRows"}, rf"dbapiSql|sql|result\.maxRows|{SHAPE}"),
+    "connection-size": (SQL | {"result.maxRows"}, r"dbapiSql|sql|result\.maxRows"),
+    "connection-after-size": (SQL | {"result.maxRows"}, r"dbapiSql|sql|result\.maxRows"),
+    "item-count": ({"nativeBatch.dbapiSql", "nativeBatch.sql"}, r"nativeBatch\.(dbapiSql|sql)"),
+    "item-count-to-maximum": ({"nativeBatch.dbapiSql", "nativeBatch.sql"}, r"nativeBatch\.(dbapiSql|sql)"),
 }
 
 
 def test_the_value_dependent_sql_text_is_exactly_the_known_set():
     found = survey()
-    unbound = sorted(k for k, v in found.items() if v == ["unbound"])
-    assert not unbound
-    unexpected = {
-        k: v for k, v in found.items() if v != VALUE_DEPENDENT.get(k[2], [])
-    }
-    assert not unexpected
+    assert not sorted(k for k, v in found.items() if v == ["unbound"])
+    wrong = {}
+    for (name, shape, axis), paths in found.items():
+        required, allowed = VALUE_DEPENDENT.get(axis, (set(), "(?!)"))
+        if not required <= set(paths) or not all(re.fullmatch(allowed, p) for p in paths):
+            wrong[(name, shape, axis)] = paths
+    assert not wrong
     axes = {axis for _, _, axis in found}
-    assert set(VALUE_DEPENDENT) <= axes
-    assert len({name for name, _, _ in found}) >= 25
+    assert set(VALUE_DEPENDENT) | {"null-values", "idempotency-key"} <= axes
+    assert len({name for name, _, _ in found}) >= 30
 
 
 if __name__ == "__main__":
