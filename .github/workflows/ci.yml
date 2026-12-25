@@ -701,6 +701,7 @@ jobs:
           key: smithy-maven-${{ hashFiles('scripts/prepare-smithy-js.py', 'native/smithy/browser/pom.xml') }}-${{ github.run_id }}
       - run: bun run typecheck
       - name: Reference site (the reference tests read the built site)
+        if: ${{ !cancelled() }}
         run: |
           bun scripts/site/build.ts --only static,visuals,demo,explorer,schema-browser,stamp
           bun run build:reference && bun run build:docs
