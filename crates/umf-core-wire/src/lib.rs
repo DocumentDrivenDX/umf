@@ -1160,7 +1160,6 @@ fn execute_json_schema_wire_inner(
     runtime: Option<&umf_core::json_schema_adapter::JsonSchemaRuntime>,
     validator_cache: Option<&Mutex<HashMap<String, Arc<umf_core::schema::CompiledSchema>>>>,
 ) -> String {
-    use umf_core::json_schema_adapter as schema;
     let result = (|| {
         let mut ctx = Context::ordinary().with_host_control(control);
         let request = decode(wire_json, &mut ctx)?;
@@ -1172,11 +1171,27 @@ fn execute_json_schema_wire_inner(
         }
         let op = text_field(&request, "op")
             .ok_or_else(|| fail("REQUEST", "JSON Schema operation is required"))?;
+        let value = json_schema_operation(&op, &request, runtime, validator_cache, &mut ctx)?;
+        encode(&value, &mut ctx)
+    })();
+    result_envelope(result)
+}
+
+#[cfg(feature = "embedded-adapters")]
+fn json_schema_operation(
+    op: &str,
+    request: &Value,
+    runtime: Option<&umf_core::json_schema_adapter::JsonSchemaRuntime>,
+    validator_cache: Option<&Mutex<HashMap<String, Arc<umf_core::schema::CompiledSchema>>>>,
+    mut ctx: &mut Context<'_>,
+) -> Result<Value, EngineError> {
+    use umf_core::json_schema_adapter as schema;
+    {
         let document = || {
             field(&request, "document")
                 .ok_or_else(|| fail("REQUEST", "JSON Schema document is required"))
         };
-        let value = match op.as_str() {
+        let value = match op {
             "validatorRegisterSchema" => {
                 if let Some(Value::Array(identities)) = field(&request, "identities") {
                     for id in identities {
@@ -1476,9 +1491,8 @@ fn execute_json_schema_wire_inner(
             }
             _ => return Err(fail("REQUEST", "Unknown JSON Schema operation")),
         };
-        encode(&value, &mut ctx)
-    })();
-    result_envelope(result)
+        Ok(value)
+    }
 }
 
 pub const ICEBERG_SCHEMA_PROFILE: &str = "umf-r5-iceberg-schema/0.1.0";
@@ -2943,6 +2957,13 @@ fn execute_request_inner(
     }
     if op == fixtures_binding::COMPARE_OPERATION {
         return fixtures_binding::execute(&request, &mut operation_context);
+    }
+    #[cfg(feature = "embedded-adapters")]
+    if let Some(operation) = op.strip_prefix("json-schema/") {
+        drop(operation_context);
+        let mut ctx = Context::ordinary().with_host_control(control);
+        let value = json_schema_operation(operation, &request, None, None, &mut ctx)?;
+        return encode(&value, &mut ctx);
     }
     #[cfg(feature = "codegen")]
     if let Some(operation) = op.strip_prefix("codegen/") {
