@@ -12,3 +12,5 @@ declare `"targets": ["postgresql"]` for the reason given in `fixtures/table-life
 `lakebase-rule-role-creator-holds-admin` declares `"targets": ["lakebase"]`. It records the ADMIN-only membership the
 creating role holds on `ruleRole` (design proof P5) and has run only on a local PostgreSQL 18, not on a Lakebase
 instance. Whether the role-scope check accepts that membership on the managed service is unproven.
+
+The three `creator-*` and `revoked-creator-*` cases show why the guard refuses the creator's ADMIN row and what removing it does (SD-035, "The creator's row"). They ran on a local PostgreSQL 18 only.

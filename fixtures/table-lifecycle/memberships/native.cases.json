@@ -16394,6 +16394,87 @@
   },
   {
    "kind": "database",
+   "id": "creator-admin-grants-itself-the-rule-role",
+   "statements": [
+    {
+     "sql": "CREATE ROLE rule_creator CREATEROLE NOLOGIN"
+    },
+    {
+     "sql": "CREATE ROLE teams_rules NOLOGIN",
+     "role": "rule_creator"
+    },
+    {
+     "sql": "GRANT teams_rules TO rule_creator",
+     "role": "rule_creator"
+    },
+    {
+     "sql": "SELECT pg_catalog.pg_has_role('rule_creator', 'teams_rules', 'USAGE') AS usable"
+    }
+   ],
+   "expect": {
+    "rows": [
+     {
+      "usable": true
+     }
+    ],
+    "unordered": false
+   }
+  },
+  {
+   "kind": "database",
+   "id": "revoked-creator-cannot-grant-the-rule-role",
+   "statements": [
+    {
+     "sql": "CREATE ROLE rule_creator CREATEROLE NOLOGIN"
+    },
+    {
+     "sql": "CREATE ROLE teams_rules NOLOGIN",
+     "role": "rule_creator"
+    },
+    {
+     "sql": "REVOKE teams_rules FROM rule_creator"
+    },
+    {
+     "sql": "GRANT teams_rules TO rule_creator",
+     "role": "rule_creator"
+    }
+   ],
+   "expect": {
+    "failure": {
+     "sqlstate": "42501"
+    }
+   }
+  },
+  {
+   "kind": "database",
+   "id": "creator-cannot-revoke-its-own-admin-row",
+   "statements": [
+    {
+     "sql": "CREATE ROLE rule_creator CREATEROLE NOLOGIN"
+    },
+    {
+     "sql": "CREATE ROLE teams_rules NOLOGIN",
+     "role": "rule_creator"
+    },
+    {
+     "sql": "REVOKE ADMIN OPTION FOR teams_rules FROM rule_creator",
+     "role": "rule_creator"
+    },
+    {
+     "sql": "SELECT m.admin_option AS admin FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles r ON r.oid = m.roleid WHERE r.rolname = 'teams_rules'"
+    }
+   ],
+   "expect": {
+    "rows": [
+     {
+      "admin": true
+     }
+    ],
+    "unordered": false
+   }
+  },
+  {
+   "kind": "database",
    "id": "lakebase-rule-role-creator-holds-admin",
    "targets": [
     "lakebase"
