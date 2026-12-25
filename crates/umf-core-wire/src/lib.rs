@@ -361,6 +361,8 @@ mod codegen;
 pub mod core_key_tuple_binding;
 mod fixtures_binding;
 mod read_sets_binding;
+#[cfg(feature = "truss")]
+mod truss_binding;
 pub mod core_key_verification_binding;
 pub mod core_record_type_verification_binding;
 #[cfg(feature = "embedded-adapters")]
@@ -3079,6 +3081,10 @@ pub(crate) fn dispatch(
     }
     if failures_binding::OPERATIONS.contains(&op.as_str()) {
         return failures_binding::execute(&op, &request, &mut operation_context);
+    }
+    #[cfg(feature = "truss")]
+    if let Some(operation) = op.strip_prefix("truss/") {
+        return truss_binding::execute(operation, &request, &mut operation_context);
     }
     #[cfg(feature = "codegen")]
     if let Some(operation) = op.strip_prefix("codegen/") {
