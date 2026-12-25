@@ -3,7 +3,7 @@ resolver = "2"
 # The default local test command selects UMF's native libraries and CLI.
 # Foreign-host bindings and vendored upstream suites have separate entry points.
 default-members = [
-  "crates/umf-core", "crates/umf-core-wire", "crates/umf-tagged-wire",
+  "crates/umf-core", "crates/umf-core-wire", "crates/umf-truss-storage", "crates/umf-tagged-wire",
   "crates/umf-codegen", "crates/umf-metamodel", "crates/umf-metamodel-cli",
   "crates/umf-cli", "crates/umf-graphql",
 ]
@@ -22,6 +22,7 @@ exclude = [
 members = [
   "crates/umf-core",
   "crates/umf-core-wire",
+  "crates/umf-truss-storage",
   "crates/umf-tagged-wire",
   "crates/umf-metamodel-cli",
   "crates/umf-codegen",
