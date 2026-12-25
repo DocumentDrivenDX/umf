@@ -3,7 +3,7 @@ ddx:
   id: ADR-008
   type: adr
   activity: design
-  status: draft
+  status: accepted
   authoring:
     home: repo
   links:
@@ -19,13 +19,14 @@ ddx:
 
 # ADR-008: One shared database role with a signed person
 
-**Status:** resumed by the owner on 2026-12-21, after a pause from 2026-12-18. The
-owner accepted the weaker isolation in the database that section "What is lost" of
+**Status:** accepted by the owner on 2026-12-21, with the weaker isolation in the
+database that section "What is lost" of
 [SD-034](../solution-designs/SD-034-shared-role-signed-person.md) states. Slices 1
-to 4 of SD-034 are built and released in 0.10.24, so a new installation can select
-the profile. Slice 6 (Weft group rules) waits for an application that needs it, and
-slice 7 checks each managed service before any promise for it. The owner has
-answered every question in SD-034 section 12.
+to 4 of SD-034 are built and released in 0.10.23, so a new installation can select
+the profile. Slice 5 (roles and groups) is not built: `memberOf` and `memberOfRole`
+are refused. Slice 6 (current person in rows, through Weft) waits until an
+application needs it, and slice 7 checks each managed service before any promise
+for it. The owner has answered every question in SD-034 section 12.
 
 ## Problem
 

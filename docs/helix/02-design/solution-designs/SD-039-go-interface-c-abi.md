@@ -17,8 +17,7 @@ ddx:
 
 # SD-039: The Go interface, a C ABI over the one dispatch
 
-**Status:** accepted on 2026-12-24; the owner approved building its slices. Nothing
-here is built yet. It follows ADR-010: pure functions over one Rust core, one interface per
+**Status:** accepted on 2026-12-24. Nothing here is built yet. It follows ADR-010: pure functions over one Rust core, one interface per
 language, and "Go uses cgo over the C ABI, linked as a static library" with "one
 entry-point convention and one C ABI". It answers the Truss request in Truss
 ADR-015 (D11, D16, D20) and its plan (`docs/helix/02-design/shared-rust-logic-plan.md`
@@ -347,7 +346,7 @@ UMF's Go interface is one small Go package, written once in this repository at
 
 ```text
 bindings/core/go/
-  go.mod                  module path: see choice 2
+  go.mod                  module path: named by slice 4 (choice 2)
   umf.go                  Call, Error, NativeFailure, the sentinel errors, the ABI check
   umf.h                   the header
   link_linux_amd64.go     //go:build linux && amd64 && cgo: #cgo LDFLAGS for lib/linux_amd64
@@ -412,9 +411,7 @@ finalize run of `release.yml` publishes. Nothing is published from a laptop.
    that run's `SHA256SUMS`. Under choice 2 it copies
    `bindings/core/go` from the tagged commit into the distribution repository, adds
    the libraries and `lib/SHA256SUMS`, commits and tags `vX.Y.Z` (the UMF version).
-   With one repository it instead makes a commit whose parent is the tagged commit,
-   force-adds only `bindings/core/go/lib/` and tags `bindings/core/go/vX.Y.Z`. Either
-   way it pushes only the tag, and the commit is never on main.
+   Nothing is committed to this repository's main.
 3. **Consumer smoke.** On each platform, a fresh module runs `go get` of that tag
    through `GOPROXY=direct`, builds with `CGO_ENABLED=1`, runs `core/hello` and
    checks the reported version. Go's checksum database then pins the module's
@@ -478,9 +475,7 @@ same dispatch and asks the same core comparison for the verdict.
 
 ## 6. Settled choices
 
-These were settled on 2026-12-24 as technical choices, under the owner's standing
-instruction to pick one form for how pure functions are linked. The owner was told
-and approved building the slices.
+These were settled on 2026-12-24 as technical choices, and the design was merged.
 
 1. **The C ABI takes plain JSON**, through a JSON face of the one dispatch in
    `umf-core-wire` (section 3.2), not the tagged UTF-16 wire form the wheel uses.
@@ -494,7 +489,8 @@ and approved building the slices.
    every clone of a repository holding them would fetch them. Source stays authored
    here in `bindings/core/go`; the finalize job copies that directory and the
    libraries to the distribution repository and tags `vX.Y.Z` there, so there is no
-   second code base.
+   second code base. Release slice 4 names the module path and the distribution
+   repository.
 3. **Weft does not register its operations in UMF's dispatch.** Go reaches Weft
    only through the Truss storage crate's operations, which use Weft inside
    (ADR-015 D3). Weft keeps its own interfaces for its own consumers.
