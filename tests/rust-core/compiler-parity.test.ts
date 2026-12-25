@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+// @test-exclusive
 import {afterAll,beforeAll,describe,expect,test} from 'bun:test';
 import {mkdtemp,readFile,writeFile,unlink,rm,mkdir,chmod} from 'node:fs/promises';
 import {tmpdir} from 'node:os';

@@ -3,7 +3,7 @@ ddx:
   id: SD-039
   type: solution-design
   activity: design
-  status: draft
+  status: accepted
   authoring:
     home: repo
   links:
@@ -17,14 +17,13 @@ ddx:
 
 # SD-039: The Go interface, a C ABI over the one dispatch
 
-**Status:** draft, for the owner. Docs only; nothing here is built. It follows
-ADR-010 (draft, UMF PR 354): pure functions over one Rust core, one interface per
+**Status:** accepted on 2026-12-24. Nothing here is built yet. It follows ADR-010: pure functions over one Rust core, one interface per
 language, and "Go uses cgo over the C ABI, linked as a static library" with "one
 entry-point convention and one C ABI". It answers the Truss request in Truss
 ADR-015 (D11, D16, D20) and its plan (`docs/helix/02-design/shared-rust-logic-plan.md`
 in the Truss repository, stage 4 and "Upstream requests to UMF"): "C ABI static
-libraries per platform, with Weft linked inside, for Go". Section 6 asks the owner
-three questions.
+libraries per platform, with Weft linked inside, for Go". Section 6 records three
+settled choices.
 
 ## 1. What Go needs
 
@@ -338,7 +337,7 @@ Weft is linked as Rust library crates, not as a C library:
   the same archive. A CI check lists the archive's exported symbols and fails on any
   that does not start with `umf_`.
 - Weft's own operations reach Go only through the Truss storage crate's operations
-  (question 3).
+  (choice 3).
 
 ### 4.4 The Go module
 
@@ -347,7 +346,7 @@ UMF's Go interface is one small Go package, written once in this repository at
 
 ```text
 bindings/core/go/
-  go.mod                  module path: see question 2
+  go.mod                  module path: named by slice 4 (choice 2)
   umf.go                  Call, Error, NativeFailure, the sentinel errors, the ABI check
   umf.h                   the header
   link_linux_amd64.go     //go:build linux && amd64 && cgo: #cgo LDFLAGS for lib/linux_amd64
@@ -393,7 +392,7 @@ measurement did not include. Libraries ship with debug symbols stripped (`strip
 
 Every release commit stays reachable through its tag, and `git clone` fetches all
 tags, so each release adds its libraries to every clone of the repository holding
-them. At about 45 to 60 MB a release that is the deciding cost of question 2.
+them. At about 45 to 60 MB a release that is the deciding cost of choice 2.
 
 ### 4.6 Releases in CI
 
@@ -409,12 +408,10 @@ finalize run of `release.yml` publishes. Nothing is published from a laptop.
    the fixture loop.
 2. **Finalize** (`release.yml` dispatched with the qualified run ID). A `go-module`
    job downloads the three libraries from the qualified run and checks each against
-   that run's `SHA256SUMS`. With the recommended answer to question 2 it copies
+   that run's `SHA256SUMS`. Under choice 2 it copies
    `bindings/core/go` from the tagged commit into the distribution repository, adds
    the libraries and `lib/SHA256SUMS`, commits and tags `vX.Y.Z` (the UMF version).
-   With one repository it instead makes a commit whose parent is the tagged commit,
-   force-adds only `bindings/core/go/lib/` and tags `bindings/core/go/vX.Y.Z`. Either
-   way it pushes only the tag, and the commit is never on main.
+   Nothing is committed to this repository's main.
 3. **Consumer smoke.** On each platform, a fresh module runs `go get` of that tag
    through `GOPROXY=direct`, builds with `CGO_ENABLED=1`, runs `core/hello` and
    checks the reported version. Go's checksum database then pins the module's
@@ -476,31 +473,27 @@ same dispatch and asks the same core comparison for the verdict.
   skips with that reason. CI always sets it, and a CI run in which no case ran
   fails.
 
-## 6. Questions for the owner
+## 6. Settled choices
 
-1. **Should the C ABI take plain JSON (a new JSON face of the dispatch in
-   `umf-core-wire`) rather than the tagged UTF-16 wire form the wheel uses today?**
-   Recommendation: plain JSON, as section 3.2 describes. It matches "JSON in, JSON
-   out" in ADR-010 and ADR-015 and spares Go a third copy of the tagged codec. The
-   cost: the `Value`-level split of the dispatch, a JSON transport codec beside the
-   tagged one, lone surrogates refused on this face, and a second envelope profile
-   kept for as long as the tagged wire serves the wheel and WebAssembly.
-2. **Should the Go module's release commits live in this repository, or in a
-   distribution-only repository that CI alone writes to?** Recommendation: a
-   distribution-only repository (for example `DocumentDrivenDX/umf-go`). Every tag
-   keeps 45 to 60 MB of libraries reachable, and every clone of the repository
-   holding them fetches them. Source stays authored here in `bindings/core/go`; the
-   finalize job copies that directory and the libraries to the distribution
-   repository and tags `vX.Y.Z` there, so there is no second code base. If the owner
-   prefers one repository, the design works unchanged with the module path
-   `github.com/DocumentDrivenDX/umf/bindings/core/go` and tags
-   `bindings/core/go/vX.Y.Z`.
-3. **Should Weft's own generic operations be registered in UMF's dispatch so Go can
-   call them directly?** Recommendation: no. Go reaches Weft only through the Truss
-   storage crate's operations, which use Weft inside (ADR-015 D3: Weft holds no
-   Truss logic, and Truss holds the operations). Registering Weft's operations
-   would give UMF's dispatch a second owner of names and versions; Weft keeps its
-   own interfaces for its own consumers.
+These were settled on 2026-12-24 as technical choices, and the design was merged.
+
+1. **The C ABI takes plain JSON**, through a JSON face of the one dispatch in
+   `umf-core-wire` (section 3.2), not the tagged UTF-16 wire form the wheel uses.
+   It matches "JSON in, JSON out" in ADR-010 and spares Go a third copy of the
+   tagged codec. The cost: the `Value`-level split of the dispatch, a JSON
+   transport codec beside the tagged one, lone surrogates refused on this face, and
+   a second envelope profile kept for as long as the tagged wire serves the wheel
+   and WebAssembly.
+2. **The Go module's release commits live in a distribution-only repository that
+   CI alone writes to.** Every tag keeps 45 to 60 MB of libraries reachable, and
+   every clone of a repository holding them would fetch them. Source stays authored
+   here in `bindings/core/go`; the finalize job copies that directory and the
+   libraries to the distribution repository and tags `vX.Y.Z` there, so there is no
+   second code base. Release slice 4 names the module path and the distribution
+   repository.
+3. **Weft does not register its operations in UMF's dispatch.** Go reaches Weft
+   only through the Truss storage crate's operations, which use Weft inside
+   (ADR-015 D3). Weft keeps its own interfaces for its own consumers.
 
 ## 7. Slices
 
@@ -512,7 +505,7 @@ the `unsafe` code in slices 1 and 2 line by line. Sizes are agent-days.
 | 1 | **Hello on three platforms.** The `Value`-level split of section 3.2, so `execute_request` and `execute_json` are thin codecs over one `dispatch` from the first slice, with the existing loops passing unchanged; the JSON transport codec for ordinary values; `core/hello` in the dispatch; `umf-core-c` with the three symbols; `umf.h`; the Go package with `Call` and the ABI check; `scripts/go-interface.sh`; a CI job running it on `ubuntu-24.04`, `ubuntu-24.04-arm` and `macos-15` (the two non-Linux-amd64 legs are manually dispatched and nightly, per `AGENTS.md`). Records the library sizes with the release features and the `native-static-libs` lists | M, 4 to 5 | ADR-010 merged |
 | 2 | **ABI hardening.** Every status code with a test: null pointers, zero length, invalid UTF-8, non-JSON, over-limit, an injected panic (a test-only operation behind a feature that release builds refuse), raised after the caches and memos are warm and followed by a full fixture run in the same process; the header check; concurrent calls under `go test -race`; the maximum-depth request on a goroutine thread on each platform; the exported-symbol check | S, 2 | 1 |
 | 3 | **The full JSON face and conformance.** The codec's edge cases (lone surrogates refused, `-0`, extreme doubles, depth, duplicate keys) with their fixture file; each family's capability refusal code pinned by a fixture; `fixtures/compare` reading `umf.core-json/1`; the Go fixture loop; byte-identity digests; the loop in `ci.yml` on linux/amd64 | M, 3 | 1 |
-| 4 | **Release.** The qualify, finalize and consumer-smoke steps of section 4.6, the size budget, `lib/SHA256SUMS`, the distribution repository if question 2 says so, the README for Go consumers | M, 3 to 4 | 2, 3, question 2 |
+| 4 | **Release.** The qualify, finalize and consumer-smoke steps of section 4.6, the size budget, `lib/SHA256SUMS`, the distribution repository (choice 2), the README for Go consumers | M, 3 to 4 | 2, 3 |
 | 5 | **Cross toolchain.** The `zig cc` recipe in the README and its two CI checks (section 4.7) | S, 1 to 2 | 4 |
 | 6 | **Weft and Truss inside.** The `truss` feature, Weft's four published crates at exact versions, the single-`umf-core` check, and the release build switched to `native-postgresql,truss` once slice 4 exists | S, 2 | 1; the Truss storage crate in the dispatch (Truss family L0) |
 | 7 | **Classifier in Go.** The five sentinel errors and `*NativeFailure`, tested against the classifier's fixtures | S, 1 | 3; the classifier operation (ADR-010 decision 4) |

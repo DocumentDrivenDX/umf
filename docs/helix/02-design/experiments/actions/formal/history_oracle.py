@@ -1,6 +1,6 @@
 """Independent sequential specification for original synthetic PG profile only.
 Search concurrent linearizations respecting recorded real-time intervals.
-No imported SQL/harness logic and no CONTRACT-053 implementation claim.
+No imported SQL/harness logic and no CONTRACT-901 implementation claim.
 """
 import copy,hashlib,itertools,json
 from pathlib import Path

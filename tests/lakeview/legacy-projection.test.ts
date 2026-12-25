@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Regression coverage for CONTRACT-083's explicit legacy compatibility view. */
+/** Regression coverage for CONTRACT-088's explicit legacy compatibility view. */
 import {expect,test} from 'bun:test';
 import {projectLakeviewToLegacyDashboard} from '../../src/index-node-v4';
 import {elementKey} from '../../src/adapters/lakeview/projection-types';

@@ -131,7 +131,7 @@ value shapes, and present errors from the bindings.
 
 | Slice | Dependencies and scope | Local acceptance |
 | --- | --- | --- |
-| Lakeview legacy dashboard projection | CONTRACT-083. Preserve the projection signature, ordered module and element maps, and loss diagnostics. Keep the native import and export routes. | Use `tests/lakeview/legacy-projection.test.ts`, `tests/lakeview/interchange.test.ts` and `scripts/lakeview-browser.ts` for ordinary projection, unsupported native meaning and exact native round trip. |
+| Lakeview legacy dashboard projection | CONTRACT-088. Preserve the projection signature, ordered module and element maps, and loss diagnostics. Keep the native import and export routes. | Use `tests/lakeview/legacy-projection.test.ts`, `tests/lakeview/interchange.test.ts` and `scripts/lakeview-browser.ts` for ordinary projection, unsupported native meaning and exact native round trip. |
 | Bulk action coordination | CONTRACT-904 and STP-907. Move the transition, decision, fence and token operations together. Preserve receipt shape, refusal precedence and exact decimal fences. | Use `tests/actions-bulk-state.test.ts` and `scripts/actions-bulk-state-browser.ts` for submission, claim, authorization and guard refusal, stale fences, reconciliation and token handling. |
 | Raw table binding inspection | Both V4 roots use Rust for profile validation, membership and diagnostics. The TypeScript host presents binding errors and exports the profile data and public types. | Use `tests/binding/raw-profiles-rust-route.test.ts` and `scripts/binding/raw-profiles-rust-browser.ts` for acceptance and refusal. Route the retained cases through the public owners before deleting the predecessor inspector. |
 
