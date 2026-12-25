@@ -160,6 +160,11 @@ of:
 {"profile":"umf.core-json/1","status":"error","code":"REQUEST","path":"/source","message":"..."}
 ```
 
+**Limits and statuses.** The reader is the tagged transport's bounded parser, so a request is
+admitted at depth 256 exactly and refused at 257 with `LIMIT`, as on the tagged face. Text that is
+not JSON and duplicate keys are `BAD_CALL` (`ABI_REQUEST`); a limit or a lone surrogate is a
+refusal with its own code.
+
 **Lone surrogates are refused.** Strings are UTF-16 inside the core, and a string
 may hold a lone surrogate. JSON can spell one as `\uD800`, but Go's
 `encoding/json` turns it into U+FFFD, so a face that passed it through would lose it

@@ -4,7 +4,11 @@ A fixture file is JSON named `*.cases.json`. Every interface runs the same files
 `crates/umf-core-wire/tests/fixtures_corpus.rs` (Rust), `python/tests/test_fixtures_corpus.py` with
 `scripts/db-harness/umf_fixture_loop.py` (the Python wheel) and `tests/fixtures-corpus.test.ts` (Bun over
 WebAssembly). A loop reads the files, calls each operation case's operation through its interface and sends the
-response to the core operation `fixtures/compare`. The comparison lives only in the core.
+response to the core operation `fixtures/compare`. The comparison lives only in the core. The Go interface (`bindings/core/go/fixtures_test.go`, run by
+`scripts/go-interface.sh` with `UMF_FIXTURES_DIR`) is a fourth loop, over the JSON face, and writes the SHA-256 of every
+result envelope. `fixtures/json-face/edge-cases.json` is not a `*.cases.json` file: it pins the JSON face's envelopes
+for `-0`, the extreme doubles, depth 256 and 257, duplicate keys and lone surrogates, and is run by
+`crates/umf-core-wire/tests/json_face_edge_cases.rs` and by Go.
 
 ```json
 {"profile": "umf.fixtures/1", "corpus": "name", "version": "1", "cases": []}
@@ -101,7 +105,7 @@ this option on its connection.
 ## Verdict
 
 `fixtures/compare` takes `{"case": case, "observed": observed}`. For an operation case `observed` is the response
-envelope text; for a database case it is the final outcome plus `steps` and `log` when present. It returns
+envelope text, of profile `umf.core-wire/1` or `umf.core-json/1`; for a database case it is the final outcome plus `steps` and `log` when present. It returns
 `{"pass": bool, "differences": [{"path": "/json/pointer", "expected": v, "observed": v}]}`.
 A malformed case refuses with `FIXTURE_CASE` and a malformed observation with `FIXTURE_OBSERVED`.
 

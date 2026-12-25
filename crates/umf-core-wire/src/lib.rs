@@ -2812,14 +2812,37 @@ fn execute_request_inner(
     capabilities: &mut dyn Capabilities,
     control: &mut dyn FnMut(usize) -> Result<(), EngineError>,
     retained_engine: Option<&Engine>,
-    mut editor: Option<&mut dyn ModelExtensionEditor>,
+    editor: Option<&mut dyn ModelExtensionEditor>,
     controlled: bool,
 ) -> Result<String, EngineError> {
-    let mut operation_context = if controlled { Context::ordinary().with_host_control(control) } else { Context::ordinary_construction() };
     let registry_member = (!controlled && retained_engine.is_some()).then_some("registry");
-    let (mut request, registry_bytes) = operation_context.with_tagged_transport_limit(|ctx| {
-        decode_with_member_bytes(wire_json, registry_member, ctx)
-    })?;
+    let (request, registry_bytes, carried) = {
+        let mut context = if controlled { Context::ordinary().with_host_control(&mut *control) } else { Context::ordinary_construction() };
+        let (request, registry_bytes) = context.with_tagged_transport_limit(|ctx| {
+            decode_with_member_bytes(wire_json, registry_member, ctx)
+        })?;
+        (request, registry_bytes, (context.charged_work(), context.constraint_steps()))
+    };
+    let value = dispatch(request, registry_bytes, carried, capabilities, control, retained_engine, editor, controlled)?;
+    let mut transport = if controlled { transport_context().with_host_control(control) } else { transport_context() };
+    encode(&value, &mut transport)
+}
+
+/// The one dispatch behind both faces: every operation branch lives here and returns a
+/// `Value`. The tagged face and the JSON face decode before and encode after it. SD-039 section 3.2.
+#[allow(clippy::too_many_arguments, reason = "the dispatch is the one place the two faces' settings meet")]
+pub(crate) fn dispatch(
+    mut request: Value,
+    registry_bytes: Option<&str>,
+    carried: (u64, usize),
+    capabilities: &mut dyn Capabilities,
+    control: &mut dyn FnMut(usize) -> Result<(), EngineError>,
+    retained_engine: Option<&Engine>,
+    mut editor: Option<&mut dyn ModelExtensionEditor>,
+    controlled: bool,
+) -> Result<Value, EngineError> {
+    let mut operation_context = if controlled { Context::ordinary().with_host_control(&mut *control) } else { Context::ordinary_construction() };
+    operation_context.carry_transport_usage(carried.0, carried.1);
     let op = field(&request, "op")
         .and_then(as_utf16)
         .and_then(|v| v.to_utf8().ok())
@@ -2942,11 +2965,10 @@ fn execute_request_inner(
             "Closed Record Type request and exact five-resource set required",
         ));
     }
-    if op == json_face::HELLO_OPERATION {
-        return encode(&json_face::hello_value(), &mut operation_context);
-    }
-    if op == fixtures_binding::COMPARE_OPERATION {
-        return fixtures_binding::execute(&request, &mut operation_context);
+    match op.as_str() {
+        json_face::HELLO_OPERATION => return Ok(json_face::hello_value()),
+        fixtures_binding::COMPARE_OPERATION => return fixtures_binding::execute(&request, &mut operation_context),
+        _ => {}
     }
     #[cfg(feature = "codegen")]
     if let Some(operation) = op.strip_prefix("codegen/") {
@@ -3407,8 +3429,7 @@ fn execute_request_inner(
             _ => return Err(fail("REQUEST", "Unknown core operation")),
         }
     };
-    let mut transport = if controlled { transport_context().with_host_control(control) } else { transport_context() };
-    encode(&value, &mut transport)
+    Ok(value)
 }
 
 fn model_operation(

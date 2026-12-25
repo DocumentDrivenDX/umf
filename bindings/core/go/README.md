@@ -5,9 +5,14 @@ function, `Call(request []byte) (json.RawMessage, error)`, over the one dispatch
 and tested with `scripts/go-interface.sh`, which needs Go with `CGO_ENABLED=1`, a C
 compiler and Rust. The library is built into `lib/`, which is not tracked.
 
-The Go package serves the operations the JSON face registers. `json_face::dispatch` is a
-placeholder that serves `core/hello` only and refuses every other operation; the split into
-one dispatch shared with the tagged face is slice 3's first item.
+The Go package reaches every operation in the dispatch through the JSON face. Operations
+that need a compiler-extension callback refuse, because the face registers none.
+
+## Conformance
+
+`fixtures_test.go` is the Go fixture loop: it runs every operation case under `UMF_FIXTURES_DIR`
+through `fixtures/compare` and writes the SHA-256 of each result envelope to `UMF_DIGEST_FILE`, in
+case order. `scripts/go-interface.sh` sets both; without `UMF_FIXTURES_DIR` the loop skips.
 
 ## Library size and link libraries
 

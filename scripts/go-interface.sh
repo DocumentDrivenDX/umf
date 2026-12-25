@@ -42,5 +42,7 @@ cargo rustc --profile release-c --locked -p umf-core-c --features "$features" --
 
 cd "$root/bindings/core/go"
 export GOWORK=off
+export UMF_FIXTURES_DIR="$root/fixtures"
+export UMF_DIGEST_FILE="${UMF_DIGEST_FILE:-$root/target/go-digests-${os}_${arch}.txt}"
 go vet ./...
 go test -count=1 ./...
