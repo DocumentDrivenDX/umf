@@ -8,7 +8,6 @@ import {classifyAvroCardinality,recoverAvroCardinalityBundle} from '../../src/in
 import {type CardinalityAvroProjection} from "../../src/core-ideals/cardinality-avro-projection";
 import {recoverCardinalityFromAvro} from "../../src/index-node-v4";
 import {readJsonValue, writeJsonValue} from '../../src/model/serialization';
-/** Fresh native import is independent of the retained author receipt. */
 export function verifyAvroCardinalityComposition(projection:CardinalityAvroProjection){
  assert.ok(projection.nativeBundle);const bundle=projection.nativeBundle,request=projection.request;
  const full=request.namespace?request.namespace+'.'+request.recordName:request.recordName;

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Security dependency reports are computed by the Rust V4 roots.
 import type {SecurityRef} from './types';
 
 export interface SecurityDependencies {fields:SecurityRef[];associations:SecurityRef[]}

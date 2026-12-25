@@ -129,8 +129,6 @@ fn prepared_current_bytes_and_original_archive_remain_independent() {
     let expected_bytes = protobuf_document::export_descriptor_set(&input, &mut context).unwrap();
     let prepared = protobuf_source::prepare_source_export(&input, &mut context).unwrap();
     assert_eq!(prepared.descriptor_set(), expected_bytes);
-    // Models a trusted asynchronous emitter mutating its caller-owned closure
-    // capture after bytes were prepared and before finish resumes.
     if let Value::Object(fields) = &mut input {
         fields
             .iter_mut()
@@ -335,9 +333,6 @@ fn cancellation_after_emitter_result_is_checked_before_final_copy() {
 
 #[test]
 fn work_meter_failure_at_final_gate_prevents_final_output_copy() {
-    // First count the operation's zero-cost control calls. The final tree copy
-    // contributes exactly one such call per empty string/container, so the
-    // preceding zero call is the explicit gate immediately before that copy.
     let source_document = document();
     let zero_calls = Cell::new(0usize);
     let mut meter = |amount: usize| {

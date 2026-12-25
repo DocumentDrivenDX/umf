@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Reuse the production dispatcher for the historical whole-result edit corpus.
 use std::{fs, path::PathBuf};
 use umf_core::{
     context::{Limits, ResourceProfile},
@@ -48,8 +47,6 @@ fn read(path: &str) -> Value {
             .join(path),
     )
     .unwrap();
-    // Test fixture ingestion has an explicit bound; each production call below
-    // retains its ordinary operation/transport limits.
     let mut limits = Limits::catalog();
     limits.max_text_units = 8_000_000;
     serialization::read_json_value(

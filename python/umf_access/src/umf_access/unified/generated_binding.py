@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Async compiler-free native reader for verifier-issued fixed query artifacts."""
-
 from __future__ import annotations
 
 import asyncio
@@ -135,7 +133,6 @@ def _read_native_types(
 
 
 async def _finish_request_cleanup(operation) -> None:
-    """Complete a cancelled request task drain before the leases unwind."""
     task = asyncio.create_task(operation)
     cancellation = None
     while True:
@@ -174,7 +171,6 @@ def _field_id(reference: Mapping[str, object]) -> str:
 
 
 def _generated_native_error(error: Exception) -> GeneratedNativeError:
-    """Reduce generated request failures to a fixed code, never driver text."""
     if isinstance(error, GeneratedNativeError):
         return error
     try:
@@ -220,8 +216,6 @@ def _generated_native_error(error: Exception) -> GeneratedNativeError:
 
 
 class GeneratedReadRequest:
-    """Request-owned two-lease reader for verified algebra-v4 artifacts."""
-
     def __init__(
         self,
         binding: GeneratedNativeTableBinding,
@@ -470,7 +464,6 @@ class GeneratedReadRequest:
     async def execute_forward_connection(
         self, prepared: PreparedForwardConnection
     ) -> dict[str, object]:
-        """Execute one prepared v5 connection on this request's held leases."""
         if not self._active or self._failed:
             raise SessionError("request snapshot is closed or poisoned")
         task = asyncio.current_task()
@@ -769,8 +762,6 @@ class GeneratedReadRequest:
 
 
 class GeneratedNativeTableBinding:
-    """One host-authenticated fixed-query adapter; it never loads UMF/Weft."""
-
     def __init__(
         self,
         session: AsyncSession,
@@ -944,7 +935,6 @@ class GeneratedNativeTableBinding:
         identity: SessionIdentity,
         scope: ExecutionScope,
     ) -> PreparedForwardConnection:
-        """Authenticate and bind a v5 connection without opening a lease."""
         from umf_access_generated_executor import (
             ExecutionScope as _ExecutionScope,
             GeneratedForwardConnectionCall,
@@ -1055,8 +1045,6 @@ class GeneratedNativeTableBinding:
         if type(program) is not dict or program.get("version") != "umf.generated-forward-connection-bound/1":
             raise GeneratedNativeError("SCHEMA_MISMATCH")
 
-        # The cursor binds the pure binder's normalized filter and stable
-        # authority context; selection and page size remain outside the token.
         context: dict[str, object] = {
             "version": "umf.generated-connection-cursor-context/1",
             "applicationId": cursor_scope.application_id,
@@ -1101,17 +1089,14 @@ class GeneratedNativeTableBinding:
 
     @property
     def target(self):
-        """The immutable target verified with the artifact receipt."""
         return self._target
 
     @property
     def connection_routes(self) -> Mapping[str, GeneratedConnectionRoute]:
-        """Read-only configured route pins for trusted host composition."""
         return self._connection_routes
 
     @property
     def read_profile(self) -> str | None:
-        """Read-only profile marker from the admitted executor descriptor."""
         return self._executor.read_profile
 
     @property
@@ -1124,12 +1109,10 @@ class GeneratedNativeTableBinding:
 
     @property
     def artifact_digest(self) -> str:
-        """Digest of the verified executor artifact bound to this reader."""
         return self._executor.trusted_artifact.artifact_digest
 
     @property
     def receipt_digest(self) -> str:
-        """Receipt digest pinned by the verified executor for this reader."""
         return self._executor.trusted_artifact.receipt_digest
 
     @property
@@ -1184,7 +1167,6 @@ class GeneratedNativeTableBinding:
         identity: SessionIdentity,
         scope: ExecutionScope,
     ) -> dict[str, object]:
-        """Execute one compiler-free composed read through the separate /2 seam."""
         try:
             from umf_access_generated_executor import (
                 BoundReadProgram,
@@ -1209,7 +1191,6 @@ class GeneratedNativeTableBinding:
             if call.module != self.module or configuration["module"] != call.module:
                 raise SessionError("generated read module differs")
 
-            # Binding is pure and runs before head observations or a lease.
             bound = self._executor.bind_read(call, scope)
             if time.monotonic() >= scope.deadline_monotonic:
                 raise SessionError("generated read scope expired")
@@ -1343,7 +1324,6 @@ class GeneratedNativeTableBinding:
         identity: SessionIdentity,
         scope: ExecutionScope,
     ) -> dict[str, object]:
-        """Execute one G3 Boolean/terminal call through the separate v2 seam."""
         try:
             from umf_access_generated_executor import (
                 BoundReadProgramV2,
@@ -1562,7 +1542,6 @@ class GeneratedNativeTableBinding:
         *,
         data_session: AsyncSession,
     ) -> AsyncIterator[GeneratedReadRequest]:
-        """Hold distinct RC authority and RR data leases for a v4 request."""
         async with _open_generated_request(
             self, identity, scope, data_session
         ) as request:
@@ -1575,7 +1554,6 @@ class GeneratedNativeTableBinding:
         identity: SessionIdentity,
         scope: ExecutionScope,
     ) -> dict[str, object]:
-        """Execute a Rust-issued, server-byte-guarded composed read."""
         try:
             from umf_access_generated_executor import (
                 BoundReadProgramV3,
@@ -1597,8 +1575,6 @@ class GeneratedNativeTableBinding:
                     "weft.generated-read-algebra/3",
                     "weft.generated-read-algebra/4",
                     "weft.generated-read-algebra/5",
-                    # V6 retains the closed V4 composed-read terminal schema;
-                    # only the separately issued ordinary Page operation is new.
                     "weft.generated-read-algebra/6",
                     "weft.generated-read-algebra/7",
                     "weft.generated-read-algebra/8",
@@ -1617,7 +1593,6 @@ class GeneratedNativeTableBinding:
             if call.module != self.module or configuration["module"] != call.module:
                 raise SessionError("generated v3 read module differs")
 
-            # The issued SQL and values are checked before observing a head or opening a lease.
             bound = self._executor.bind_read_v3(call, scope)
             if time.monotonic() >= scope.deadline_monotonic:
                 raise SessionError("generated v3 read scope expired")
@@ -1842,7 +1817,6 @@ class GeneratedNativeTableBinding:
     async def execute_ordinary_page(
         self, call: object, *, identity: SessionIdentity, scope: ExecutionScope
     ) -> dict[str, object]:
-        """Execute one verified ordinary Page/6 against the caller's live native head."""
         try:
             from umf_access_generated_executor import (
                 ExecutionScope, GeneratedOrdinaryPageCall, GeneratedExecutionError,
@@ -1864,8 +1838,6 @@ class GeneratedNativeTableBinding:
             prepared = self._executor.prepare_ordinary_page(page_call)
             if type(prepared) is not PreparedOrdinaryPage:
                 raise SessionError("ordinary Page preparation provenance differs")
-            # Rebind immediately from the exact verified executor; caller SQL never
-            # enters this method and the equality check detects mutation/drift.
             if self._executor.prepare_ordinary_page(page_call) != prepared:
                 raise SessionError("ordinary Page issuer output changed")
             algebra = _NativePort.loads(self._executor.read_algebra_json)
@@ -1982,7 +1954,6 @@ class GeneratedNativeTableBinding:
             return {"schema": self.schema, "error": {"code": code}}
 
     def ordinary_page_identity(self, call: object) -> bytes:
-        """Purely preflight Page/6 through this binding's verified executor."""
         from umf_access_generated_executor import GeneratedOrdinaryPageCall
 
         if self.read_profile not in {"weft.generated-read-algebra/6", "weft.generated-read-algebra/7", "weft.generated-read-algebra/8"} or type(call) is not GeneratedOrdinaryPageCall:
@@ -1994,22 +1965,18 @@ class GeneratedNativeTableBinding:
 
     @property
     def ordinary_page_roots(self) -> tuple[GeneratedOrdinaryPageRoot, ...]:
-        """Immutable eligible Page root projection from this admitted executor."""
         return self._executor.ordinary_page_roots
 
     def validate_ordinary_page_result(self, result: object, call: object) -> bool:
-        """Purely validate a Page callback frame against fresh issuer preparation."""
         from .generated_page import valid_ordinary_page_result
 
         return valid_ordinary_page_result(result, call, self._executor)
 
     @property
     def joined_read_roots(self) -> tuple[GeneratedJoinedReadRoot, ...]:
-        """Eligible root/Relationship pairs from this same verified executor."""
         return self._executor.joined_read_roots
 
     def joined_read_identity(self, call: object) -> str:
-        """Purely preflight an issued joined call without acquiring a lease."""
         from umf_access_generated_executor import GeneratedJoinedReadCall
 
         if self.read_profile != "weft.generated-read-algebra/8" or type(call) is not GeneratedJoinedReadCall:
@@ -2020,7 +1987,6 @@ class GeneratedNativeTableBinding:
             raise _generated_native_error(error) from None
 
     def validate_joined_read_result(self, result: object, call: object) -> bool:
-        """Validate against fresh authoritative preparation of the original call."""
         from umf_access_generated_executor import GeneratedJoinedReadCall
 
         if self.read_profile != "weft.generated-read-algebra/8" or type(call) is not GeneratedJoinedReadCall:
@@ -2031,7 +1997,6 @@ class GeneratedNativeTableBinding:
             return False
 
     async def execute_joined_read(self, call: object, *, identity: SessionIdentity, scope: ExecutionScope) -> dict[str, object]:
-        """Execute one required-to-one inner join in an ordinary statement scope."""
         from .generated_join import execute_joined_read
 
         return await execute_joined_read(self, call, identity=identity, scope=scope)
@@ -2194,8 +2159,6 @@ async def _open_generated_request(
         not in {
             "weft.generated-read-algebra/4",
             "weft.generated-read-algebra/5",
-            # V6's request/key-batch artifacts use the unchanged V4 frame and
-            # native guard. This does not admit the V5 forward Relay profile.
             "weft.generated-read-algebra/6",
             "weft.generated-read-algebra/7",
             "weft.generated-read-algebra/8",

@@ -10,18 +10,12 @@ const read: FacetEvidenceReader = async path => new Uint8Array(await Bun.file(pa
 const file = (name: string) => `fixtures/validation/${name}.json`;
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
-/** Checks retained historical proofs, not authentication or fresh native execution.
- * Passing this check alone does not admit the ideal: executable round trips and
- * useful nonempty authored mappings remain separate admission requirements.
- */
 export async function verifyFacetEvidence(reader: FacetEvidenceReader = read, options: {allowUnqualifiedHistorical?: boolean} = {}) {
  const bytes = new Map<string, Uint8Array>();
  const proofs = new Map<string, any>();
  const pending: {path: string; record: any}[] = [];
  let fingerprints = 0;
  function local(path: string) {
-  // Older TableSpec oracle records captured this checkout prefix. Resolve
-  // those proof names against this worktree only; never read the old checkout.
   const legacy = '/home/user/Projects/umf/';
   const source = path.startsWith(legacy) ? path.slice(legacy.length) : path;
   const p = relative(process.cwd(), resolve(source)).split(sep).join('/');
@@ -122,8 +116,6 @@ export async function verifyFacetEvidence(reader: FacetEvidenceReader = read, op
   }
   queue(path, r); records.push({path, sha256: digest(await content(path))});
  }
- // Validate all structural requirements first so omitted proofs cannot hide behind
- // unrelated stale fingerprints. Every actual file is read once per verification.
  for (const {path, record} of pending) for (const [p, h] of Object.entries(record.sha256)) {
   let current:string;const expected=String(h);
   try{current=digest(await content(p));}catch(error){
@@ -153,7 +145,6 @@ export async function verifyFacetEvidence(reader: FacetEvidenceReader = read, op
  return {systems: [...facetSystems], records, fingerprints, revalidated: [...revalidated].sort(), unlocated, historicalQualification:unlocated.length?'PARTIALLY_REVALIDATED':'COMPLETE', currentCoreQualification:'UNQUALIFIED', refreshSha256: digest(await content(refreshPath)), idealAdmitted: false, nativeEquivalence: false};
 }
 
-/** Historical native/browser observations cannot establish present-core qualification. */
 export function requireCurrentCoreFacetQualification(evidence: {currentCoreQualification: string}): void {
  if (evidence.currentCoreQualification !== 'QUALIFIED') throw new Error('Fresh current-core facet qualification evidence is required');
 }

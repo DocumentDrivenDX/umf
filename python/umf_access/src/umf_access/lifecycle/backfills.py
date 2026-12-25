@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Explicit administrative backfills; Weft owns all UPDATE SQL and literals."""
 from __future__ import annotations
 
 import json
@@ -55,7 +54,6 @@ def _apply_backfill(connection, plan, step):
             raise CatalogError('backfill-parameter-refused')
         arguments.append(source['nativeValue'])
     relation = _q(bundle['configuration']['schema']) + '.' + _q(table['name'])
-    # The enclosing approved migration savepoint restores RLS on any failure.
     _execute(connection, 'ALTER TABLE ' + relation + ' DISABLE ROW LEVEL SECURITY')
     try:
         with _cursor(connection) as cursor:
@@ -70,7 +68,6 @@ def _apply_backfill(connection, plan, step):
     except Exception as error:
         if not derived:
             raise
-        # Keep PostgreSQL's machine-readable class while dropping DETAIL and row data.
         from psycopg import Error as PsycopgError
         if isinstance(error, PsycopgError):
             raise CatalogError('derived-backfill-native-error', sqlstate=error.sqlstate) from None

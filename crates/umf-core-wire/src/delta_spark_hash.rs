@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in JSON wire adapter for Delta's scalar multipart file-key hash.
-//! This is not registered in the default host dispatcher.
 
 use umf_core::{
     Context, EngineError, Utf16, Value,
@@ -8,10 +6,6 @@ use umf_core::{
     serialization::{Format, read_json_value, write_json_value},
 };
 
-/// Decode one request, dispatch `delta/sparkStringHash`, and encode its result.
-/// Request shape: `{"op":"delta/sparkStringHash","value":string|null,"seed":i32?}`.
-/// Result shape: `{"hash":i32}`. The request and result use the ordinary UMF
-/// JSON text bounds. No adapter resources or host capabilities are consulted.
 pub fn execute_json(request: &str) -> Result<String, EngineError> {
     let mut ctx = Context::ordinary();
     let value = read_json_value(

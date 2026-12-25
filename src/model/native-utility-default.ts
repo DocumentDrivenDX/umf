@@ -16,7 +16,6 @@ interface NativeUtilities {
  securityRefIdentity(ref:SecurityRef):string;
 }
 const CONTROLS=new Set(['RESOURCE_LIMIT','CANCELLED','METER_FAILURE','CANCELLATION_CHECK_FAILURE','CLOCK_CAPABILITY_REQUIRED','DEADLINE','DEADLINE_EXCEEDED','HOST_CONTROL']);
-/** Public data and security utility signatures over their existing Rust owners. */
 export function createNativeUtilityDefaults(engine:NativeUtilities,isNative:(error:unknown)=>boolean,createRegistry:()=>Registry){
  const call=<T>(run:()=>unknown):T=>{try{return run() as T}catch(error){if(!isNative(error))throw error;const e=error as {code?:unknown;message?:unknown;path?:unknown};if(typeof e.code!=='string'||CONTROLS.has(e.code))throw error;throw new UmfError(e.code,String(e.message??''),typeof e.path==='string'?e.path:'');}};
  return Object.freeze({

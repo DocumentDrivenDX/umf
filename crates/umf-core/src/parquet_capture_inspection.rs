@@ -87,8 +87,6 @@ pub fn capture_parquet(
         ),
         ("modules", array([parquet])),
     ]);
-    // Match the TypeScript constructor's final export admission. This checks
-    // the generated extension package and the caller's core identity.
     export_parquet_capture(&document, engine, registry, capabilities, ctx)?;
     Ok(document)
 }
@@ -3050,8 +3048,6 @@ mod tests {
             Some(&Value::String(lone_id.clone()))
         );
 
-        // An unknown vocabulary member is legal extension content. Its key
-        // and value deliberately contain isolated UTF-16 code units.
         let unknown_key = Utf16::new(vec![0x0066, 0xdfff, 0x006e]);
         let unknown_value = Utf16::new(vec![0x0076, 0xd800, 0x0078]);
         let mut document = imported.clone();

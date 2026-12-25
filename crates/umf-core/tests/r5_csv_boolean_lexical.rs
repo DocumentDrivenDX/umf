@@ -135,8 +135,6 @@ fn receipt_source_schema_admission_precedes_independent_expected_inputs() {
     let s = source();
     let mut good =
         validate_csv_boolean_lexical(&s, &request("true"), &e, &mut Context::ordinary()).unwrap();
-    // Unknown extension payload is structurally admitted and retained by the
-    // receipt schema; preparing a receipt must not apply semantic interpretation.
     if let Value::Object(fields) = get_mut(&mut good, "source").unwrap() {
         fields.push((
             Utf16::from("extensions"),
@@ -237,18 +235,9 @@ fn final_receipt_copy_enforces_envelope_depth_and_control_failure_provenance() {
 
 #[test]
 fn oversized_pair_and_receipt_ceilings_refuse_with_limit_without_truncation() {
+    // @covers CONTRACT-053
     let e = engine();
     let s = source();
-    // CONTRACT-053 (docs/helix/02-design/contracts/CONTRACT-053-domain-pack-profiles.md,
-    // lines 132-135): serialized UTF-8 JSON of the source/request pair and of the
-    // complete receipt MUST each be at most 4,000,000 bytes, and excess input or
-    // receipt MUST refuse without truncation. The engine enforces both ceilings
-    // with budget()/bytes() in src/csv_boolean_lexical.rs: they count compact JSON
-    // UTF-8 bytes directly over the value tree and abort the moment the running
-    // total crosses 4,000,000, so the engine measures instead of serializing the
-    // whole value, and a refusal never carries a truncated serialization.
-
-    // Compact JSON UTF-8 byte count, identical to what budget() measures.
     fn json_bytes(v: &Value) -> usize {
         String::from_utf16(stringify_compact(v).unwrap().units())
             .unwrap()
@@ -268,9 +257,6 @@ fn oversized_pair_and_receipt_ceilings_refuse_with_limit_without_truncation() {
         r
     }
 
-    // An oversized pair refuses with LIMIT, and the Err carries no receipt or
-    // partial payload: no Ok value ever exists, and the error exposes only its
-    // code and message with an empty path and no private origin text.
     let oversized_request = sized_request("patients.active", &"x".repeat(4_000_000));
     assert!(json_bytes(&pair_object(&s, &oversized_request)) > 4_000_000);
     let refused = validate_csv_boolean_lexical(&s, &oversized_request, &e, &mut Context::ordinary());
@@ -280,13 +266,6 @@ fn oversized_pair_and_receipt_ceilings_refuse_with_limit_without_truncation() {
     assert!(error.path.units().is_empty());
     assert!(error.python_message_origin.is_none());
 
-    // The ceiling is inclusive at exactly 4,000,000 bytes: a pair sized to exactly
-    // the ceiling passes the pair gate. End-to-end success at that exact size is
-    // impossible under the current engine because the assembled receipt adds its
-    // envelope to the pair and therefore crosses the receipt ceiling, so the proof
-    // here is that any refusal comes downstream of the pair gate rather than from
-    // it: steering the same exactly-sized pair at a non-Boolean Field must refuse
-    // with the Field verdict instead of LIMIT.
     let probe = sized_request("patients.birth_date", "");
     let overhead = json_bytes(&pair_object(&s, &probe));
     assert!(overhead < 4_000_000);
@@ -295,10 +274,6 @@ fn oversized_pair_and_receipt_ceilings_refuse_with_limit_without_truncation() {
     let error = validate_csv_boolean_lexical(&s, &probe, &e, &mut Context::ordinary()).unwrap_err();
     assert_eq!(error.code, "CSV_BOOLEAN_LEXICAL");
 
-    // The receipt ceiling fires independently of the pair ceiling: inflate the
-    // retained context so the embedded {source, request} pair stays below
-    // 4,000,000 bytes while the complete receipt crosses it. Verification
-    // admission then refuses with LIMIT rather than a truncated receipt.
     let receipt = validate_csv_boolean_lexical(&s, &request("true"), &e, &mut Context::ordinary()).unwrap();
     let receipt_source = get(&receipt, "source").unwrap().clone();
     let receipt_request = get(&receipt, "request").unwrap().clone();

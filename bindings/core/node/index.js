@@ -69,7 +69,6 @@ const weakSetHas = Function.call.bind(WeakSet.prototype.has);
 const weakSetAdd = Function.call.bind(WeakSet.prototype.add);
 export function isNativeUmfCoreError(error) { return error !== null && (typeof error === 'object' || typeof error === 'function') && weakSetHas(nativeUmfCoreErrors, error); }
 function nativeCoreError(failure) { const error = new UmfCoreError(failure.code, failure.message, failure.path); weakSetAdd(nativeUmfCoreErrors, error); return error; }
-// Host adapters call this constructor only for errors returned by Rust.
 function NativeCoreErrorType(code, message, path) { return nativeCoreError({code, message, path}); }
 
 const require = createRequire(import.meta.url);
@@ -107,7 +106,6 @@ export function copyJson(value, limits, catalog = false) {
 
 export const engineVersion = addon.engineVersion();
 
-/** Rust-computed CONTRACT-052 schema graph for the Node V4 default route. */
 export function domainPackSchemaGraphJson() {
   return schemaGraphProviders.domainPackSchemaGraphJson();
 }
@@ -128,7 +126,6 @@ export function loaderInventorySchemaGraphJson() {
   return schemaGraphProviders.loaderInventorySchemaGraphJson();
 }
 
-/** Invoke the opt-in Rust reference pass over tagged wire. The caller must have structurally validated pack first. */
 export function executeArtifactReferencesBindingWire(wireJson, controlDispatcher) {
   return addon.executeArtifactReferencesWire(wireJson, controlDispatcher);
 }
@@ -146,32 +143,27 @@ export function createBit128Engine(options = {}) {
   if (typeof addon.executeBit128Wire !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   return createBit128EngineWithWire((wire, control) => addon.executeBit128Wire(wire, control), options);
 }
-/** Create the opt-in `umf-json-number/0.1` exact number check. */
 export function createJsonNumberEngine(options = {}) {
   if (typeof addon.executeJsonNumberWire !== 'function' || typeof addon.jsonNumberProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.jsonNumberProfileVersion() !== JSON_NUMBER_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
   return createJsonNumberEngineWithWire((wire, control) => addon.executeJsonNumberWire(wire, control), options, NativeCoreErrorType);
 }
-/** Create the opt-in Rust-backed CONTRACT-049 numeric adapter. */
 export function createJavascriptNumericEngine(resources, options = {}) {
   if (typeof addon.executeJavascriptNumericWire !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (resources !== undefined && typeof addon.JavascriptNumericRuntime !== 'function') throw new Error('RUST_NUMERIC_PREPARED_RUNTIME_MISSING');
   return createNumericEngine(addon, resources, options);
 }
 
-/** Create the opt-in Rust engine for bounded CONTRACT-062 truth/composition operations. */
 export function createSecurityLogicEngine(options = {}) {
   if (typeof addon.executeSecurityLogicWire !== 'function' || typeof addon.securityNotScalar !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   return createSecurityLogicEngineWithWire((wire, control, candidate) => addon.executeSecurityLogicWire(wire, control, candidate), options, UmfCoreError, (value, control) => addon.securityNotScalar(value, control));
 }
 
-/** Create the private Rust compact-condition evaluator with lazy host reads. */
 export function createSecurityCandidateConditionEngine() {
   if (typeof addon.executeSecurityCandidateConditionWire !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   return createSecurityCandidateConditionOperations((wire, callback) => addon.executeSecurityCandidateConditionWire(wire, callback), UmfCoreError);
 }
 
-/** Create the opt-in pure protection-function reference engine. */
 export function createSecurityFunctionsEngine() {
   if (typeof addon.executeSecurityFunctionsWire !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   return createSecurityFunctionsEngineWithWire(wire => addon.executeSecurityFunctionsWire(wire), NativeCoreErrorType, (source, rawControls) => {
@@ -183,31 +175,26 @@ export function createSecurityFunctionsEngine() {
   });
 }
 
-/** Create the opt-in protection source identity and transform-reference resolver. */
 export function createSecurityProtectionSourceEngine() {
   if (typeof addon.executeSecurityProtectionSourceWire !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   return createSecurityProtectionSourceEngineWithWire(wire => addon.executeSecurityProtectionSourceWire(wire), NativeCoreErrorType);
 }
 
-/** Create the Rust-owned Security policy source and V2 representation engine. */
 export function createSecurityPolicySourceEngine() {
   if (typeof addon.executeSecurityPolicySourceWire !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   return createSecurityPolicySourceEngineWithWire(wire => addon.executeSecurityPolicySourceWire(wire), NativeCoreErrorType);
 }
 
-/** Create the opt-in Rust engine for bounded protection-query property inspection. */
 export function createSecurityQueryPropertiesEngine() {
   if (typeof addon.executeSecurityQueryPropertiesWire !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   return createSecurityQueryPropertiesEngineWithWire(wire => addon.executeSecurityQueryPropertiesWire(wire), NativeCoreErrorType);
 }
 
-/** Create the opt-in Rust engine for exact protection domain resolution. */
 export function createSecurityProtectionDomainsEngine() {
   if (typeof addon.executeSecurityDomainsWire !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   return createSecurityProtectionDomainsEngineWithWire(wire => addon.executeSecurityDomainsWire(wire), NativeCoreErrorType);
 }
 
-/** Create the opt-in Rust engine for bounded typed protection-parameter literal admission. */
 export function createSecurityProtectionParametersEngine() {
   if (typeof addon.executeSecurityProtectionParametersWire !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   return createSecurityProtectionParametersEngineWithWire(wire => addon.executeSecurityProtectionParametersWire(wire), NativeCoreErrorType);
@@ -241,20 +228,17 @@ export function executeAvroCardinalityBindingWire(wireJson, controlDispatcher) {
 export const RECORD_TYPE_BINDING_PROFILE = 'umf.record-type-binding/1.0.0';
 export {JSON_SCHEMA_PROFILE};
 export {DOCUMENT_COMPARISON_PROFILE};
-/** Execute the explicitly selected Record Type tagged wire profile. */
 export function executeRecordTypeBindingWire(wireJson, controlDispatcher) {
   if (typeof addon.executeRecordTypeWire !== 'function' || typeof addon.recordTypeBindingProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.recordTypeBindingProfileVersion() !== RECORD_TYPE_BINDING_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
   return addon.executeRecordTypeWire(wireJson, controlDispatcher);
 }
-/** Create the opt-in invocation-scoped trusted semantic validator registry. */
 export function createSemanticTypeRegistry(options = {}) {
   if (typeof addon.executeSemanticValueWire !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   const {controls} = codegenOptions(options);
   return createSemanticTypeRegistryEngine(addon, {getControlBridge:()=>hasControls(controls)?createControlBridge(controls):undefined,ErrorType:UmfCoreError});
 }
 
-/** Create the default-root registry adapter with the exact TypeScript callback contract. */
 export function createDefaultSemanticTypeRegistry(options = {}) {
   if (typeof addon.executeSemanticValueWire !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   const {controls} = codegenOptions(options);
@@ -282,7 +266,6 @@ function temporalResult(wire) {
   if (wire === 'RangeError') throw new RangeError('Temporal token is outside the selected profile');
   return wire.split('|');
 }
-/** Create the opt-in Gregorian and RFC3339 temporal adapter engine. */
 export function createTemporalEngine() {
   const parseGregorianDate = (token) => {
     const [, year, month, day] = temporalResult(addon.temporalParseGregorianDateWire(token));
@@ -342,8 +325,6 @@ function callbackFailureText(error) {
   if (typeof error === 'string' || typeof error === 'number' || typeof error === 'boolean' || typeof error === 'bigint' || error == null) {
     return String(error);
   }
-  // Walk data descriptors only: preserve inherited built-in Error names
-  // without invoking message/name accessors or hostile proxy traps.
   try {
     const message = Object.getOwnPropertyDescriptor(error, 'message');
     if (message && Object.hasOwn(message, 'value') && typeof message.value === 'string') {
@@ -357,7 +338,7 @@ function callbackFailureText(error) {
         current = Object.getPrototypeOf(current);
       }
     }
-  } catch { /* hostile proxy */ }
+  } catch {  }
   return 'Host callback failed';
 }
 
@@ -377,9 +358,6 @@ function runRequest(request, callbacks, profile, controls, accountHost = false, 
   };
   const controlBridge = sharedControlBridge ?? (hasControls(controls) ? createControlBridge(controls) : undefined);
   const hostWork = accountHost ? (sharedHostWork ?? admissionWork(controlBridge)) : undefined;
-  // CONTRACT-001 public signaling: unadmittable host graphs throw coded errors
-  // at validateDocument; ancestor-cycle detection keeps cycles out of the
-  // depth-budget classification on this validation boundary.
   const requestWire = encodeRequestWire(request, hostWork, {detectCycles: request.op === 'validate'});
   let responseText;
   if (editor) {
@@ -437,9 +415,6 @@ function runRawJsonValue(nativeFunction, input, format, controls, encodeOptions,
   return fromWire(JSON.parse(response.wire));
 }
 
-// Match src/model/json.ts copyJson admission before converting host values to wire.
-// The explicit catalog opt-in raises only the finite value budget; depth and
-// every other bound stay at their ordinary values.
 function copyTypescriptJsonHostValue(input, work, maxValues) {
   const active = new Set();
   let values = 0;
@@ -637,17 +612,12 @@ function createNativeKeyTupleOperations(addon, resources, controls, setup = {}) 
   };
 }
 
-// These native runtimes compile UMF's core resources when constructed, about a second each. One created
-// without resource controls is built on first use instead, so importing the package does not pay for
-// engines a caller never uses. With controls, construction stays eager: its work and limits are charged to
-// the factory call, as before.
 function deferredRuntime(bridge, Runtime, ...args) {
   if (bridge !== undefined) return new Runtime(...args);
   let instance;
   const real = () => (instance ??= new Runtime(...args));
   return new Proxy(Object.create(null), {
     get(_, key) {
-      // Reading a method (to check the binding exposes it, or to call it later) does not build the runtime.
       if (instance === undefined && typeof Runtime.prototype[key] === 'function') return (...callArgs) => real()[key](...callArgs);
       const target = real();
       const value = target[key];
@@ -764,17 +734,14 @@ function createControlBridge(controls) {
   };
 }
 
-/** Create a synchronous Rust engine over an explicit immutable resource set. */
 export function createEngine(resources, options = {}) {
   return createEngineInternal(resources, options, false);
 }
 
-/** Create the opt-in cardinality/kind/nullability ideal API. */
 export function createCoreModelEngine(resources, options = {}) {
   return createEngineInternal(resources, options, true);
 }
 
-/** Create the opt-in retained Rust Core Record Type v6 engine. */
 export function createCoreRecordTypeEngine(resources, options = {}) {
   const {profile, controls} = codegenOptions(options);
   const setupControls = dataProperty(options, 'setupControls', false) ?? Object.create(null);
@@ -790,7 +757,6 @@ export function createCoreRecordTypeEngine(resources, options = {}) {
   });
 }
 
-/** Create the opt-in retained Rust Core Record Members inspector. */
 export function createCoreRecordMembersEngine(resources, options = {}) {
   const {profile, controls} = codegenOptions(options);
   const setupControls = dataProperty(options, 'setupControls', false) ?? Object.create(null);
@@ -843,18 +809,17 @@ export function createCoreRecordMembersEngine(resources, options = {}) {
   return createCoreRecordMembersInspectionOperations(native, {ErrorType: UmfCoreError});
 }
 
-/** @internal Create the default-root model facade without tuple admission while tuple exports remain TypeScript. */
+/** @internal */
 export function createCoreModelRootEngine(resources, options = {}) {
   return createEngineInternal(resources, options, true, true, false);
 }
 
-/** @internal Create the default-root model facade with retained Rust key-tuple operations. */
+/** @internal */
 export function createCoreModelRootKeyTupleEngine(resources, options = {}) {
   const {encodeCoreKeyTuple, verifyCoreKeyTuple, ...model} = createEngineInternal(resources, options, true, true, true);
   return Object.freeze(model);
 }
 
-/** Private opt-in retained model and Kind/Nullability dispatcher. */
 export function createCoreModelRootKindNullabilityEngine(resources, options = {}) {
   const staged = createCoreKindNullabilityHostInputEngine(resources, options);
   const {encodeCoreKeyTuple, verifyCoreKeyTuple, ...model} = createEngineInternal(resources, options, true, true, true, false, false, false, staged[CORE_KIND_NULLABILITY_RUNTIME], staged[CORE_KIND_NULLABILITY_PREPARED], staged[CORE_KIND_NULLABILITY_RUNTIME]);
@@ -863,7 +828,6 @@ export function createCoreModelRootKindNullabilityEngine(resources, options = {}
   return Object.freeze(api);
 }
 
-/** Create the opt-in retained Rust Core Key tuple engine. */
 export function createCoreKeyTupleEngine(resources, options = {}) {
   const runtimePrototype = addon.CoreKeyTupleRuntime?.prototype;
   if (typeof addon.CoreKeyTupleRuntime !== 'function' || typeof runtimePrototype?.prepare !== 'function' || typeof runtimePrototype?.prepareVerification !== 'function' || typeof runtimePrototype?.prepareEncoding !== 'function' || typeof addon.PreparedCoreKeyTupleEncodeHandle?.prototype?.encodeWithOptions !== 'function') {
@@ -878,13 +842,11 @@ export function createCoreKeyTupleEngine(resources, options = {}) {
   });
 }
 
-/** Create the opt-in private Rust-owned host-input route for schema properties. */
 export function createCoreSchemaPropertiesHostInputEngine(resources, options = {}) {
   if (typeof addon.executeDeclareCoreSchemaPropertiesHostJson !== 'function') throw new UmfCoreError('RUST_NODE_BINDING_MISSING', 'Node binding does not expose umf.host-json/1');
   return createEngineInternal(resources, options, true, true);
 }
 
-/** Create the private Rust-owned host-admission engine for Core Cardinality. */
 export function createCoreCardinalityHostInputEngine(resources, options = {}) {
   if (typeof addon.executeCoreCardinalityHostJson !== 'function') throw new UmfCoreError('RUST_NODE_BINDING_MISSING', 'Node binding does not expose umf.host-json/1 Core Cardinality');
   const {controls} = codegenOptions(options);
@@ -894,7 +856,6 @@ export function createCoreCardinalityHostInputEngine(resources, options = {}) {
   return createEngineInternal(resources, options, false, false, false, false, false, true);
 }
 
-/** Create the opt-in current-core 0.10.0 Bit128/UUID Field authoring route. */
 export function createCoreBit128FieldEngine(resources, options = {}) {
   if (typeof addon.executeCoreBit128FieldRequestWire !== 'function') throw new UmfCoreError('RUST_NODE_BINDING_MISSING', 'Node binding does not expose the closed Core Bit128 Field route');
   const {profile, controls} = codegenOptions(options);
@@ -913,8 +874,6 @@ export function createCoreBit128FieldEngine(resources, options = {}) {
     const controlBridge = hasControls(controls) ? createControlBridge(controls) : undefined;
     const hostWork = admissionWork(controlBridge);
     hostWork?.(1);
-    // Match the TypeScript predecessor's observable copy order. scalarType is
-    // a strict primitive choice; wrong objects are never traversed or coerced.
     const sourceCopy = copyCoreJsonInput(source, CoreBit128FieldBindingError);
     const identityCopy = copyCoreJsonInput(identity, CoreBit128FieldBindingError);
     const selectedType = scalarType === 'bits128' || scalarType === 'uuid' ? scalarType : null;
@@ -934,7 +893,6 @@ export function createCoreBit128FieldEngine(resources, options = {}) {
   return operation;
 }
 
-/** Create the opt-in Rust-owned host-input route for logical Record values. */
 export function createCoreRecordValuesHostInputEngine(resources, options = {}) {
   if (typeof addon.executeValidateCoreRecordValuesHostJson !== 'function') throw new UmfCoreError('RUST_NODE_BINDING_MISSING', 'Node binding does not expose umf.host-json/1 record values');
   const {controls} = codegenOptions(options);
@@ -948,15 +906,12 @@ export function createCoreRecordValuesHostInputEngine(resources, options = {}) {
   });
 }
 
-/** Create a Rust-owned host-input route for the six core kind/nullability operations. */
 export function createCoreKindNullabilityHostInputEngine(resources, options = {}) {
   if (typeof addon.CoreKindNullabilityRuntime !== 'function') throw new UmfCoreError('RUST_NODE_BINDING_MISSING', 'Node binding does not expose retained core kind/nullability resources');
   const {profile, controls} = codegenOptions(options);
   const rawResourceControls = dataProperty(options, 'resourceControls', false);
   const resourceControls = rawResourceControls === undefined ? controls : codegenOptions({controls:rawResourceControls}).controls;
   const names = ['coreSchema', 'referenceSchema', 'packageSchema', 'constraints', 'domainPolicy'];
-  // Resource setup is a factory operation with its own fresh control ledger;
-  // operation calls below receive separate fresh ledgers.
   const initializeBridge = hasControls(resourceControls) ? createControlBridge(resourceControls) : undefined;
   const initializeWork = admissionWork(initializeBridge);
   initializeWork?.(1);
@@ -997,7 +952,6 @@ export function createCoreKindNullabilityHostInputEngine(resources, options = {}
   });
 }
 
-/** Create the opt-in Rust-owned source/input/receipt admission route for full Dataset values. */
 export function createCoreDatasetValuesHostInputEngine(resources, options = {}) {
   if (typeof addon.CoreDatasetValuesRuntime !== 'function') throw new UmfCoreError('RUST_NODE_BINDING_MISSING', 'Node binding does not expose retained Dataset values resources');
   const {controls} = codegenOptions(options);
@@ -1034,7 +988,6 @@ export function createCoreDatasetValuesHostInputEngine(resources, options = {}) 
   });
 }
 
-/** Create the opt-in standalone Iceberg schema JSON engine over pinned Rust resources. */
 export function createIcebergSchemaEngine(options = {}) {
   if (typeof addon.executeIcebergWire !== 'function' || typeof addon.icebergSchemaProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.icebergSchemaProfileVersion() !== ICEBERG_SCHEMA_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1062,7 +1015,6 @@ export function createIcebergSchemaEngine(options = {}) {
   });
 }
 
-/** Create the opt-in Iceberg table engine over the closed Rust table wire. */
 export function createIcebergTableEngine(options = {}) {
   if (typeof addon.executeIcebergTableWire !== 'function' || typeof addon.icebergTableProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.icebergTableProfileVersion() !== ICEBERG_TABLE_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1096,7 +1048,6 @@ export function createIcebergTableEngine(options = {}) {
 }
 
 
-/** Create the opt-in Delta schema/table source engine over the closed Rust wire. */
 export function createDeltaSchemaTableEngine(options = {}) {
   const native = addon;
   if (typeof native.executeDeltaSchemaTableWire !== 'function' || typeof native.deltaSchemaTableProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
@@ -1118,7 +1069,6 @@ export function createDeltaSchemaTableEngine(options = {}) {
   });
 }
 
-/** Create the opt-in Delta JSONL source/action/history engine over the closed Rust wire. */
 export function createDeltaLogEngine(options = {}) {
   const native = addon;
   if (typeof native.executeDeltaLogWire !== 'function' || typeof native.deltaLogProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
@@ -1134,7 +1084,6 @@ export function createDeltaLogEngine(options = {}) {
   return Object.freeze({ capture(source,id) {return call('delta/log.capture',{source,id});}, export(document) {return call('delta/log.export',{document});}, inspect(document) {return call('delta/log.inspect',{document});}, inspectActions(document) {return call('delta/log.inspectActions',{document});}, reconcileCommits(commits) {return call('delta/log.reconcileCommits',{commits});}, reconcileCheckpointSidecars(checkpoint,commits,sidecars) {return call('delta/log.reconcileCheckpointSidecars',{checkpoint,commits,sidecars});} });
 }
 
-/** Create the opt-in Arrow integration-schema JSON preservation engine. */
 export function createArrowSchemaEngine(options = {}) {
   if (typeof addon.ArrowSchemaResourcesRuntime !== 'function' || typeof addon.arrowSchemaProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.arrowSchemaProfileVersion() !== ARROW_SCHEMA_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1185,7 +1134,6 @@ export function createArrowSchemaEngine(options = {}) {
   });
 }
 
-/** Create the opt-in exact-source Arrow IPC capture engine. */
 export function createArrowIpcEngine(options = {}) {
   if (typeof addon.executeArrowIpcWire !== 'function' || typeof addon.arrowIpcProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.arrowIpcProfileVersion() !== ARROW_IPC_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1204,7 +1152,6 @@ export function createArrowIpcEngine(options = {}) {
   });
 }
 
-/** Create the opt-in bounded Parquet capture/footer inspection engine. */
 export function createParquetCaptureEngine(options = {}) {
   if (typeof addon.executeParquetCaptureWire !== 'function' || typeof addon.parquetCaptureProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.parquetCaptureProfileVersion() !== PARQUET_CAPTURE_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1263,7 +1210,6 @@ export function createDbtEngine(options = {}) {
 }
 
 export {RDF_PROFILE};
-/** Create the opt-in Rust RDF 1.1 and generalized-dataset engine. */
 export function createRdfEngine(options = {}) {
   if (typeof addon.executeRdfWire !== 'function' || typeof addon.rdfProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.rdfProfileVersion() !== RDF_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1283,7 +1229,6 @@ export function createRdfEngine(options = {}) {
 }
 
 export {GRAPHQL_PROFILE};
-/** Create the Rust GraphQL SDL engine with callback edits inside Rust validation. */
 export function createGraphqlEngine(options = {}) {
   if (typeof addon.executeGraphqlWire !== 'function' || typeof addon.executeGraphqlEditWire !== 'function' || typeof addon.graphqlProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.graphqlProfileVersion() !== GRAPHQL_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1293,7 +1238,6 @@ export function createGraphqlEngine(options = {}) {
   return createGraphqlOperations(addon, UmfCoreError, controlBridge, hostWork, nativeCoreError);
 }
 
-/** Create the shared closed-family Rust adapter dispatcher. */
 export function createNativeFamilyDispatcher(options = {}) {
   if (typeof addon.executeNativeFamilyWire !== 'function' || typeof addon.nativeFamilyDispatcherProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.nativeFamilyDispatcherProfileVersion() !== NATIVE_FAMILY_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1308,7 +1252,6 @@ export function createNativeFamilyDispatcher(options = {}) {
   );
 }
 
-/** Create one Rust-owned parser continuation session for an explicitly supplied host backend. */
 export function createPostgresqlParserSessionEngine(options = {}) {
   if (typeof addon.PostgresqlParserSession !== 'function') throw new Error('RUST_POSTGRESQL_PARSER_SESSION_MISSING');
   const {controls} = codegenOptions(options);
@@ -1324,7 +1267,6 @@ export function createPostgresqlParserSessionEngine(options = {}) {
   );
 }
 
-/** Create a Rust-owned TypeSpec source/compiler session with explicit pinned host capabilities. */
 export function createTypeSpecSessionEngine({executeCompilerRequest, executeParserRequest, ...options} = {}) {
   if (typeof addon.TypeSpecSession !== 'function') throw new Error('RUST_TYPESPEC_SESSION_MISSING');
   if (typeof executeCompilerRequest !== 'function' || typeof executeParserRequest !== 'function') throw new TypeError('Pinned TypeSpec compiler and parser host callbacks are required');
@@ -1343,7 +1285,6 @@ export function createTypeSpecSessionEngine({executeCompilerRequest, executePars
   );
 }
 
-/** Create one Rust-owned Smithy session for explicit caller-supplied host backends. */
 export function createSmithySessionEngine(options = {}) {
   if (typeof addon.SmithySession !== 'function') throw new Error('RUST_SMITHY_SESSION_MISSING');
   const {controls} = codegenOptions(options);
@@ -1354,7 +1295,6 @@ export function createSmithySessionEngine(options = {}) {
   return createSmithySessionOperations((wire, control) => session.executeSmithySessionWire(wire, control), hostWork, nativeCoreError);
 }
 
-/** Create the feature-gated native libpg_query raw-SQL engine. */
 export function createPostgresqlSqlEngine(options = {}) {
   if (typeof addon.executePostgresqlNativeSqlWire !== 'function' || typeof addon.postgresqlNativeSqlProfileVersion !== 'function') throw new Error('RUST_POSTGRESQL_NATIVE_BINDING_MISSING');
   const profile = 'umf.postgresql-sql-wire/1';
@@ -1393,13 +1333,11 @@ export function createPostgresqlSqlEngine(options = {}) {
 }
 
 export {JSONLD_PROFILE};
-/** Create the public JSON-LD API over the closed Rust native-family dispatcher. */
 export function createJsonLdEngine(options = {}) {
   const operations = createNativeFamilyDispatcher(options).jsonld;
   return createJsonLdOperations((operation, fields) => operations[operation](fields));
 }
 
-/** Create the opt-in pure reciprocal-rank fusion scorer. */
 export function createAccessRrfEngine(options = {}) {
   if (typeof addon.executeAccessRrfWire !== 'function' || typeof addon.accessRrfProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.accessRrfProfileVersion() !== ACCESS_RRF_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1421,7 +1359,6 @@ export function createAccessRrfEngine(options = {}) {
   });
 }
 
-/** Create the opt-in CONTRACT-075 temporal parser backed by the shared Rust core. */
 export function createAccessTemporalEngine() {
   if (typeof addon.executeAccessTemporalWire !== 'function' || typeof addon.accessTemporalProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.accessTemporalProfileVersion() !== ACCESS_TEMPORAL_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1438,7 +1375,6 @@ export function createAccessTemporalEngine() {
   });
 }
 
-/** Create the opt-in bounded Rust Protobuf descriptor inspector. */
 export function createProtobufInspector(options = {}) {
   if (typeof addon.executeProtobufInspectWire !== 'function' || typeof addon.protobufInspectProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.protobufInspectProfileVersion() !== PROTOBUF_INSPECT_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1460,7 +1396,6 @@ export function createProtobufInspector(options = {}) {
   });
 }
 
-/** Create the opt-in descriptor/document packet; source compiler callbacks remain separate. */
 const typedArrayPrototype = Object.getPrototypeOf(Uint8Array.prototype);
 const typedArrayTag = Object.getOwnPropertyDescriptor(typedArrayPrototype, Symbol.toStringTag).get;
 const typedArrayLength = Object.getOwnPropertyDescriptor(typedArrayPrototype, 'length').get;
@@ -1481,9 +1416,6 @@ function snapshotDescriptorBytes(input, ErrorType = JsonSchemaUmfError) {
   return snapshot;
 }
 function snapshotDescriptorByteLength(input, ErrorType = JsonSchemaUmfError) {
-  // The TypeScript predecessor reads `.length` before entering its parser
-  // catch (and, for import, after evaluating options.id). Preserve that host
-  // boundary while retaining intrinsic byte copying for Uint8Array inputs.
   const hostLength = input.length;
   if (hostLength > 4_000_000) throw new ErrorType('LIMIT', 'Descriptor input exceeds limit');
   let tag;
@@ -1518,9 +1450,6 @@ export function createProtobufDescriptorDocumentEngine(options = {}) {
     const envelope = JSON.parse(response.wireEnvelope);
     const failure = resultError(envelope);
     if (failure) {
-      // CONTRACT-003's TypeScript operations expose the package's public
-      // UmfError. Keep host-control failures distinct, as the Rust binding
-      // controls are an opt-in binding capability rather than adapter errors.
       if (['RESOURCE_LIMIT', 'CANCELLED', 'METER_FAILURE', 'CANCELLATION_CHECK_FAILURE', 'CLOCK_CAPABILITY_REQUIRED', 'DEADLINE'].includes(failure.code)) throw nativeCoreError(failure);
       throw new ErrorType(failure.code, failure.message, failure.path);
     }
@@ -1532,8 +1461,6 @@ export function createProtobufDescriptorDocumentEngine(options = {}) {
     readDescriptorSet(binary) { return invoke('protobuf.descriptor.read', {}, binary).value; },
     writeDescriptorSet(descriptorSet) { return invoke('protobuf.descriptor.write', {descriptorSet}).binary; },
     importProtobufDescriptorSet(binary, options) {
-      // Match the predecessor's object-literal evaluation order: id is read
-      // before readDescriptorSet admits/checks the binary input.
       return invoke('protobuf.document.import', () => ({id: options.id}), binary).value;
     },
     getProtobufDescriptorSet(document) { return invoke('protobuf.document.get', {document}).value; },
@@ -1548,7 +1475,6 @@ export function createProtobufDescriptorDocumentEngine(options = {}) {
   });
 }
 
-/** Explicit callback-only source import. Export host-document reflection remains held. */
 export function createProtobufSourceImportEngine(options = {}) {
   if (typeof addon.ProtobufSourceSession !== 'function' || addon.protobufSourceProfileVersion?.() !== 'umf-r8-protobuf-source/0.1.0') throw new Error('RUST_NODE_BINDING_MISSING');
   const {controls} = codegenOptions(options);
@@ -1578,7 +1504,6 @@ export function createProtobufSourceImportEngine(options = {}) {
   });
 }
 
-/** Explicit caller-supplied source emitter. Export remains opt-in. */
 export function createProtobufSourceExportEngine(options = {}) {
   if (typeof addon.ProtobufSourceSession !== 'function' || addon.protobufSourceProfileVersion?.() !== 'umf-r8-protobuf-source/0.1.0') throw new Error('RUST_NODE_BINDING_MISSING');
   const {controls} = codegenOptions(options);
@@ -1593,14 +1518,10 @@ export function createProtobufSourceExportEngine(options = {}) {
       const descriptorBytes = snapshotDescriptorBytes(prepared.binary);
       hostWork?.(descriptorBytes.byteLength);
       const result = await emitter.emit(descriptorBytes);
-      // A rejected callback propagates by identity; the boundary checkpoint is
-      // reached only after successful fulfillment.
       hostWork?.(0);
       try {
         coreProtobufSourceHostResponse(session, 'admitEmitterResultHost', result, UmfCoreError, controlBridge);
       } catch (error) {
-        // Rust has already copied the null result. Reproduce the predecessor's
-        // ordinary result.files access so null remains a native TypeError.
         if (result === null && error?.code === 'PROTOBUF_EMIT') result.files;
         throw error;
       }
@@ -1624,7 +1545,6 @@ function sourceResponseValue(response, hostWork) {
   return fromWire(JSON.parse(envelope.wire), hostWork);
 }
 
-/** Create the opt-in Avro structural inspector; complete is always false. */
 export function createAvroInspector(options = {}) {
   if (typeof addon.executeAvroInspectWire !== 'function' || typeof addon.avroInspectProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.avroInspectProfileVersion() !== AVRO_INSPECT_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1649,7 +1569,6 @@ export function createAvroInspector(options = {}) {
   });
 }
 
-/** Create the opt-in Rust Avro document inspector. This does not activate the default adapter. */
 export function createAvroDocumentInspector(options = {}) {
   if (typeof addon.executeAvroDocumentInspectWire !== 'function' || typeof addon.avroDocumentInspectProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.avroDocumentInspectProfileVersion() !== AVRO_DOCUMENT_INSPECT_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1671,7 +1590,6 @@ export function createAvroDocumentInspector(options = {}) {
   }});
 }
 
-/** Create the opt-in Avro document candidate editor; this does not activate the default adapter. */
 export function createAvroCandidateEditor(options = {}) {
   if (typeof addon.executeAvroCandidateWire !== 'function' || typeof addon.avroCandidateProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.avroCandidateProfileVersion() !== AVRO_CANDIDATE_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1699,7 +1617,6 @@ export function createAvroCandidateEditor(options = {}) {
   }});
 }
 
-/** Create the opt-in CONTRACT-002 Rust adapter and tree-operation surface. */
 export function createJsonSchemaEngine(options = {}) {
   if (typeof addon.executeJsonSchemaWire !== 'function' || typeof addon.jsonSchemaProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.jsonSchemaProfileVersion() !== JSON_SCHEMA_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1721,7 +1638,6 @@ export function createJsonSchemaEngine(options = {}) {
   return createJsonSchemaOperations(call, preflight);
 }
 
-/** Create the prepared opt-in JSON Schema adapter with a retained immutable Rust resource runtime. */
 export function createPreparedJsonSchemaEngine(options = {}) {
   if (typeof addon.PreparedJsonSchemaRuntimeHandle !== 'function' || typeof addon.jsonSchemaProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.jsonSchemaProfileVersion() !== JSON_SCHEMA_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1763,7 +1679,6 @@ export function createPreparedJsonSchemaEngine(options = {}) {
   }));
 }
 
-/** Create the opt-in structural document comparison adapter. */
 export function createDocumentComparisonEngine(options = {}) {
   if (typeof addon.executeDocumentComparisonWire !== 'function' || typeof addon.documentComparisonProfile !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.documentComparisonProfile() !== DOCUMENT_COMPARISON_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1775,7 +1690,6 @@ export function createDocumentComparisonEngine(options = {}) {
   });
 }
 
-/** Create the opt-in bounded Avro field-metadata projection. */
 export function createAvroFieldsEngine(options = {}) {
   if (typeof addon.executeAvroFieldsWire !== 'function' || typeof addon.avroFieldsProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.avroFieldsProfileVersion() !== AVRO_FIELDS_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -1802,8 +1716,6 @@ function createEngineInternal(resources, options, withModel, withSchemaPropertie
   const names = ['coreSchema', 'referenceSchema', 'packageSchema', 'constraints', 'domainPolicy'];
   const resourceBridge = preparedResources ? preparedResources.resourceBridge : withModel && hasControls(resourceControls) ? createControlBridge(resourceControls) : undefined;
   const hostWork = preparedResources ? preparedResources.hostWork : withModel ? admissionWork(resourceBridge) : undefined;
-  // Model factories meter their host-side resource snapshot, with one catalog
-  // budget per resource. Legacy engine snapshot semantics remain unchanged.
   let fixedResources;
   if (preparedResources) {
     fixedResources = preparedResources.fixedResources;
@@ -1950,7 +1862,6 @@ function codegenOptions(options) {
   return {profile, controls};
 }
 
-/** Additive R3 compiler API over caller-supplied immutable resources. */
 export function createCodegenEngine(resources, options = {}) {
   const {profile, controls} = codegenOptions(options);
   const work = admissionWork(hasControls(controls) ? createControlBridge(controls) : undefined);
@@ -1962,8 +1873,6 @@ export function createCodegenEngine(resources, options = {}) {
   const fixedResources = Object.create(null);
   for (const name of names) {
     const resource = dataProperty(resources, name);
-    // Catalog resources have independent one-million-value budgets. The
-    // nine-resource wrapper is not one semantic resource tree.
     fixedResources[name] = fromWire(toWire(resource, {maxDepth: 128, maxValues: 1_000_000, work}), work);
   }
   const sagaPackage = dataProperty(resources, 'sagaPackage', false);
@@ -2055,7 +1964,6 @@ export function createCodegenEngine(resources, options = {}) {
   });
 }
 
-/** Create an opt-in engine that compiles explicit resources once per handle. */
 export function createRetainedCodegenEngine(resources, options = {}) {
   if (typeof addon.RetainedCodegenResourcesRuntime !== 'function') throw new UmfCoreError('RUST_CODEGEN_HANDLE_UNAVAILABLE', 'Node binding does not expose retained codegen resources');
   const profile = dataProperty(options, 'profile', false) ?? 'cooperative';
@@ -2176,7 +2084,6 @@ function admissionWork(bridge) {
   };
 }
 
-/** Create one closed Rust-owned Action Plan session. */
 export function createActionPlanSessionEngine(options = {}) {
   if (typeof addon.ActionPlanSession !== 'function') throw new Error('RUST_ACTION_PLAN_SESSION_MISSING');
   const {controls} = codegenOptions(options);
@@ -2207,7 +2114,6 @@ export function createSecurityAuthorityGuardEngine() {
   }, NativeCoreErrorType);
 }
 
-// This private staged importer is opt-in and is not connected to the default adapter.
 import {createJsonSchemaStagedImportSession, JSON_SCHEMA_STAGED_IMPORT_PROFILE} from './src/json-schema-import-session.js';
 export {JSON_SCHEMA_STAGED_IMPORT_PROFILE};
 export function createJsonSchemaStagedImportSessionEngine() {

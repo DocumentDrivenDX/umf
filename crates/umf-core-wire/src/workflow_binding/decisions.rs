@@ -1,28 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! JSON-in/JSON-out wrappers over the pure workflow decision functions.
-//!
-//! Every function takes the exact source bytes, the compile profile and one request
-//! document, recompiles, calls the Rust decision function and encodes its result in
-//! the shared `{ok, value | findings}` envelope. Nothing here reads a clock or
-//! performs I/O; the consumer supplies every instant, ordinal, snapshot and
-//! observation. Stateful Rust values (the effect await window and the wait
-//! registration) are rebuilt on each call and driven through the supplied
-//! observation or call log, so no state survives between calls.
-//!
-//! Guards are decided once, when an intent or wait is prepared. The durable records
-//! those calls return (the intent's identity, digests and action revision, and the wait
-//! `registration`) are what later calls take; replay never re-evaluates guards or
-//! re-reads the record.
-//!
-//! The durable records these functions return (the effect intent, the wait registration
-//! and the intervention) carry a `format` tag and an integrity `digest` over their other
-//! members. A later call refuses an unknown format (`FORMAT`) and a record whose digest
-//! does not match its members (`INTEGRITY`); the digest detects corruption and mismatched
-//! edits, it does not authenticate the host's storage.
-//!
-//! Request objects have closed shapes: an unknown member is a `REQUEST` finding, so a
-//! misspelled optional member cannot silently change a decision. Finding paths are JSON
-//! Pointers into the request document, not into the definition.
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -45,9 +21,7 @@ use super::result_json;
 type Outcome<T> = Result<T, WorkflowError>;
 type Rules<'a> = &'a [(&'a str, &'a str)];
 
-/// Largest integer a JSON number carries exactly in every host.
 const SAFE_INTEGER: u64 = 9_007_199_254_740_991;
-/// Largest request document accepted, in bytes. The definition has its own limit.
 pub const MAX_REQUEST_BYTES: usize = 8 * 1024 * 1024;
 
 fn fail<T>(code: &'static str, path: &str, message: impl Into<String>) -> Outcome<T> {
@@ -58,8 +32,6 @@ fn fail<T>(code: &'static str, path: &str, message: impl Into<String>) -> Outcom
     }]))
 }
 
-/// Re-express a core finding path as a pointer into the request. The first rule whose
-/// source is the path or a parent of it applies; `prefix` is prepended afterwards.
 fn remap(error: WorkflowError, rules: Rules<'_>, prefix: &str) -> WorkflowError {
     WorkflowError(
         error
@@ -92,7 +64,6 @@ fn core<T>(result: Result<T, WorkflowError>, rules: Rules<'_>, prefix: &str) -> 
     result.map_err(|error| remap(error, rules, prefix))
 }
 
-/// A request member together with its JSON Pointer, for precise findings.
 #[derive(Clone)]
 struct At<'a> {
     value: &'a Value,
@@ -119,7 +90,6 @@ impl<'a> At<'a> {
         )
     }
 
-    /// A present, non-null member; null is the same as absent.
     fn optional(&self, key: &str) -> Option<At<'a>> {
         self.value
             .get(key)
@@ -130,7 +100,6 @@ impl<'a> At<'a> {
             })
     }
 
-    /// Require an object whose members are all in `allowed`.
     fn only(&self, allowed: &[&str]) -> Outcome<&'a Map<String, Value>> {
         let object = self.object()?;
         match object.keys().find(|key| !allowed.contains(&key.as_str())) {
@@ -157,8 +126,6 @@ impl<'a> At<'a> {
         }
     }
 
-    /// A nonnegative integer no greater than `limit`. Integral floats (`10.0`, which some
-    /// hosts emit for whole numbers) are accepted; fractions and negatives are not.
     fn count(&self, limit: u64) -> Outcome<u64> {
         let whole = self.value.as_u64().or_else(|| {
             self.value
@@ -217,8 +184,6 @@ fn deadline_json(deadline: &Deadline) -> Value {
     })
 }
 
-/// A workflow duration object. Its shape is checked here; parsing and the grammar's
-/// restrictions (for example elapsed day and week spellings) are the core's.
 fn duration(at: &At<'_>) -> Outcome<ExactDuration> {
     let kind = at.child("kind")?;
     match kind.text()? {
@@ -241,9 +206,6 @@ fn duration(at: &At<'_>) -> Outcome<ExactDuration> {
     workflow::duration(at.value, &at.path)
 }
 
-/// Scalars travel as `{"type": domain, "value": ...}`. Integers are canonical
-/// decimal strings, durations use the workflow's duration object and instants are
-/// RFC 3339 text.
 fn scalar(at: &At<'_>) -> Outcome<Scalar> {
     at.only(&["type", "value"])?;
     let domain = at.child("type")?;
@@ -307,10 +269,6 @@ fn record_json<'a>(record: impl IntoIterator<Item = (&'a String, &'a Scalar)>) -
     )
 }
 
-/// An enrollment pin. The pinned digest is the digest of the exact source bytes,
-/// `sourceDigest`. `definitionDigest` is not a pin member: it names the digest of the
-/// lowered definition in compile results and evidence, and a pin built from it would
-/// never match, so it is refused with that explanation.
 fn enrollment(at: &At<'_>) -> Outcome<Enrollment> {
     if let Some(legacy) = at.optional("definitionDigest") {
         return fail(
@@ -340,9 +298,6 @@ fn enrollment_json(value: &Enrollment) -> Value {
     })
 }
 
-/// Compile the pinned source, decode the request and run one decision. Requests
-/// that are empty mean `{}`. A panic in a decision is contained as an `INTERNAL`
-/// finding on targets that unwind; on wasm32 the engine is built to abort.
 fn run(
     source: &[u8],
     profile: &str,
@@ -387,7 +342,6 @@ fn step_view(request: &At<'_>) -> Outcome<(String, bool)> {
     ))
 }
 
-/// Core paths that name the step or the entry selection, for every step-taking request.
 const STEP_RULES: Rules<'static> = &[
     ("/steps", "/step"),
     ("/entry", "/entering"),
@@ -395,10 +349,6 @@ const STEP_RULES: Rules<'static> = &[
     ("/runState", "/snapshot"),
 ];
 
-/// Decide admission for candidates against the workflow's complete history.
-///
-/// Request: `{candidates: [{record, enrollmentId}], history: [{enrollment,
-/// terminalAt?: string | null}], now}`.
 pub fn admit(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         request.only(&["candidates", "history", "now"])?;
@@ -460,8 +410,6 @@ pub fn admit(source: &[u8], profile: &str, request: &str) -> String {
     })
 }
 
-/// The run-state values a newly admitted enrollment starts with. The request is empty:
-/// any member is a `REQUEST` finding.
 pub fn initial_run_state(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         request.only(&[])?;
@@ -469,7 +417,6 @@ pub fn initial_run_state(source: &[u8], profile: &str, request: &str) -> String 
     })
 }
 
-/// Validate and merge the host's record and run state. Request: `{record, runState?}`.
 pub fn snapshot_with_run_state(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         request.only(&["record", "runState"])?;
@@ -480,8 +427,6 @@ pub fn snapshot_with_run_state(source: &[u8], profile: &str, request: &str) -> S
     })
 }
 
-/// First due guard that matches. Request: `{step, entering, snapshot, fresh?}`;
-/// `fresh` carries the effect facts and is only read at effect steps.
 pub fn matching_guard(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         request.only(&["step", "entering", "snapshot", "fresh"])?;
@@ -504,7 +449,6 @@ pub fn matching_guard(source: &[u8], profile: &str, request: &str) -> String {
     })
 }
 
-/// Successor of a branch step. Request: `{step, entering, snapshot}`.
 pub fn branch_destination(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         request.only(&["step", "entering", "snapshot"])?;
@@ -519,7 +463,6 @@ pub fn branch_destination(source: &[u8], profile: &str, request: &str) -> String
     })
 }
 
-/// Update and successor for a set step. Request: `{step, entering, snapshot}`.
 pub fn prepare_set(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         request.only(&["step", "entering", "snapshot"])?;
@@ -566,8 +509,6 @@ fn effect_request(at: &At<'_>) -> Outcome<EffectRequest> {
     })
 }
 
-/// A run-state workflow's `record` member is the merged snapshot (see
-/// `snapshotWorkflowRunState`), so run-state findings point into it.
 const EFFECT_RULES: Rules<'static> = &[
     ("/effectFacts", "/fresh"),
     ("/steps", "/step"),
@@ -597,13 +538,6 @@ fn invocation<'w>(
     })
 }
 
-/// Effect intent for a step, or the guard exit that suppresses it. Request:
-/// `{step, entering, record, fresh?, enrollment}`. For a workflow with run state,
-/// `record` is the merged snapshot (record fields plus every run-state value, as
-/// `snapshotWorkflowRunState` returns it). A returned invocation carries the durable
-/// intent (`durable`: `format`, `identity`, `bodyDigest`, `action`, `actionRevision`,
-/// `digest`) the consumer stores for `compareWorkflowEffect`; the same members are also
-/// returned flat.
 pub fn prepare_effect(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         let effect = effect_request(request)?;
@@ -630,8 +564,6 @@ const INTENT_FORMAT: &str = "umf.workflow.intent/1";
 const REGISTRATION_FORMAT: &str = "umf.workflow.wait-registration/1";
 const INTERVENTION_FORMAT: &str = "umf.workflow.intervention/1";
 
-/// SHA-256 of the compact JSON array of a durable record's members, in the fixed order
-/// each record documents. Every member is a string, number, null or array of those.
 fn record_digest(parts: &Value) -> String {
     workflow::digest(&serde_json::to_vec(parts).expect("durable record parts are JSON"))
 }
@@ -656,9 +588,6 @@ fn intent_digest(intent: &DurableIntent) -> String {
     ]))
 }
 
-/// The stored effect intent: `format`, `identity`, `bodyDigest`, `action`,
-/// `actionRevision`, and `digest`, the SHA-256 of
-/// `[format, identity, bodyDigest, action, actionRevision]` as compact JSON.
 fn durable_intent_json(intent: &DurableIntent) -> Value {
     json!({
         "format": INTENT_FORMAT,
@@ -670,8 +599,6 @@ fn durable_intent_json(intent: &DurableIntent) -> Value {
     })
 }
 
-/// Require a known `format`. Checked before any other member is read, so a record of a
-/// future format is a `FORMAT` finding rather than a shape error.
 fn format_tag(at: &At<'_>, format: &str) -> Outcome<()> {
     at.object()?;
     let tag = at.child("format")?;
@@ -685,7 +612,6 @@ fn format_tag(at: &At<'_>, format: &str) -> Outcome<()> {
     Ok(())
 }
 
-/// Require a `digest` that matches the record's other members.
 fn verified(at: &At<'_>, expected: impl FnOnce() -> String) -> Outcome<()> {
     let digest = at.child("digest")?;
     if digest.text()? != expected() {
@@ -718,17 +644,9 @@ fn durable_intent(at: &At<'_>) -> Outcome<DurableIntent> {
     Ok(intent)
 }
 
-/// Compare a proposed effect with the durable original and optionally ask whether
-/// a retry is admitted. Request: `{current: <effect request>, original: {format, identity,
-/// bodyDigest, action, actionRevision, digest}, retry?: {outcome, retriesSoFar, reconciled,
-/// wasAccepted}}`; `original` is the `durable` record `prepareWorkflowEffect` returned
-/// when the intent was first made, so a changed action revision is a conflict and an
-/// unknown format or mismatched digest is refused.
 pub fn compare_effect(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         request.only(&["current", "original", "retry"])?;
-        // The stored record is checked first, so a record in an unknown format is reported
-        // as such before any problem with the proposed effect.
         let original = durable_intent(&request.child("original")?)?;
         let current = effect_request(&request.child("current")?)?;
         let retry = match request.optional("retry") {
@@ -778,13 +696,6 @@ struct Observation {
     output: Option<Scalar>,
 }
 
-/// Replay an effect's observation log through its await window. Request:
-/// `{step, at, enrollment, observations: [{at, kind: "acceptance" | "outcome" |
-/// "watermark", id?, output?}]}`. `at` is the durable intent time and `enrollment` the
-/// pin the intent was prepared under; a pin that differs from the supplied definition is
-/// a `PIN` finding. No guard is evaluated: the intent was decided when it was prepared. The result carries the window `deadline` and one
-/// resolution per observation, in order. Supply only observations the consumer has
-/// admitted; a refused observation fails the call and its finding paths name its index.
 pub fn observe_effect(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         request.only(&["step", "at", "enrollment", "observations"])?;
@@ -869,14 +780,6 @@ pub fn observe_effect(source: &[u8], profile: &str, request: &str) -> String {
     })
 }
 
-/// Register a wait: evaluate its guards once and capture the durable `registration`
-/// the consumer stores for `resolveWorkflowWait`. Request: `{step, entering, record,
-/// enrollment, ordinal, previous, registered}`; `previous` is the prior step's
-/// completion and anchors relative waits. For a workflow with run state, `record` is the
-/// merged snapshot. Result: `{kind: "suppressed", exit}` or `{kind: "registered",
-/// deadline, registration}`. The registration carries `format` and a `digest` of
-/// `[format, step, [workflow, version, sourceDigest, record, id], ordinal, previous,
-/// registered, key]` (compact JSON; `key` is null or `[type, canonical]`).
 pub fn register_wait(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         request.only(&[
@@ -942,8 +845,6 @@ pub fn register_wait(source: &[u8], profile: &str, request: &str) -> String {
     })
 }
 
-/// A scalar as a digest part: `[type, canonical text or boolean]`; durations as
-/// nanoseconds and instants in their original spelling.
 fn scalar_part(value: &Scalar) -> Value {
     match value {
         Scalar::Boolean(flag) => json!(["boolean", flag]),
@@ -997,16 +898,6 @@ fn event_row(at: &At<'_>) -> Outcome<WaitEventRow> {
     })
 }
 
-/// Replay a registered wait's resolution calls. Request: `{registration, calls:
-/// [{watermark, events: [{kind, id, key, enrollment | null, at, ordinal}]}]}` where
-/// `registration` is the one `registerWorkflowWait` returned (an unknown `format` is a
-/// `FORMAT` finding and a mismatched `digest` an `INTEGRITY` finding). No guard is
-/// evaluated and the record is not read. Each call receives the complete event set up to
-/// its watermark; a call after the wait has resolved is refused exactly as in Rust.
-/// Because every call carries the complete set, a host that has seen only `pending` may
-/// send just the latest call instead of the whole log. The
-/// result carries the deadline, one decision per call and the conflicting event IDs
-/// recorded so far.
 pub fn resolve_wait(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         request.only(&["registration", "calls"])?;
@@ -1110,12 +1001,6 @@ pub fn resolve_wait(source: &[u8], profile: &str, request: &str) -> String {
     })
 }
 
-/// Type-check the reported outcome of an effect and name its route. Request: `{step,
-/// enrollment, outcome, output}`. Result: `{next}`, where `next` is the successor the
-/// declared outcome routes to, or null for an unawaited effect (which has no outcome
-/// routes). Findings: `PIN` for an enrollment pinned to another definition, `STEP`/
-/// `STEP_KIND` for a step that is not an effect, `OUTCOME` at `/outcome` for an
-/// undeclared outcome and at `/output` for an output of the wrong type.
 pub fn effect_outcome(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         request.only(&["step", "enrollment", "outcome", "output"])?;
@@ -1140,9 +1025,6 @@ struct InterventionRequest {
     target: Option<CompiledWorkflow>,
 }
 
-/// Decode `{id, enrollment, queued, target?: {source, profile}}`. `source` is the target
-/// version's exact definition text; it is compiled under `profile` like the main
-/// definition, and every compile finding is reported at `/target/source`.
 fn intervention_request(at: &At<'_>) -> Outcome<InterventionRequest> {
     at.only(&["id", "enrollment", "queued", "target"])?;
     let target = match at.optional("target") {
@@ -1185,8 +1067,6 @@ fn intervention(
     request: &InterventionRequest,
     prefix: &str,
 ) -> Outcome<Intervention> {
-    // The disposition is chosen by the target: a repin names one, a cancel is the
-    // request without one, so both point at `/target`.
     let rules: Rules<'_> = &[("/disposition", "/target")];
     core(
         workflow.prepare_intervention(
@@ -1220,10 +1100,6 @@ fn intervention_digest(intervention: &Intervention) -> String {
     ]))
 }
 
-/// The stored intervention: `format`, `id`, `kind` (`cancel` or `repin`), `original` (the
-/// enrollment acted on), `target` (the repinned enrollment, or null) and `digest`, the
-/// SHA-256 of `[format, id, kind, [workflow, version, sourceDigest, record, id], target]`
-/// as compact JSON, with `target` null or the same five-part array.
 fn intervention_json(intervention: &Intervention) -> Value {
     json!({
         "format": INTERVENTION_FORMAT,
@@ -1238,14 +1114,6 @@ fn intervention_json(intervention: &Intervention) -> Value {
     })
 }
 
-/// Prepare an idempotent operator cancellation or queued-only repin. Request: `{id,
-/// enrollment, queued, target?: {source, profile}}`: `id` is `name@record`, `queued` is
-/// true only before entry has started, and a `target` (the other version's exact source
-/// text and compile profile) asks for a repin; without one the request is a cancel. The
-/// result is the durable intervention record to store (see `intervention_json`). The
-/// declared dispositions, the `id@key` form and the queued, same-workflow, different
-/// version rule for repins are the core's; authorization and atomic custody stay with
-/// the consumer.
 pub fn prepare_intervention(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         let prepared = intervention_request(request)?;
@@ -1253,12 +1121,6 @@ pub fn prepare_intervention(source: &[u8], profile: &str, request: &str) -> Stri
     })
 }
 
-/// Classify a proposed intervention against the stored one. Request: `{current:
-/// <prepare request>, original: <stored intervention record>}`. Result: `{replay}` with
-/// `sameBody` (an idempotent replay), `conflictingBody` (the same scoped ID with a
-/// different disposition, target or enrollment) or `differentIdentity`. The stored record
-/// is refused when its `format` is unknown (`FORMAT`) or its `digest` does not match
-/// (`INTEGRITY`).
 pub fn compare_intervention(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         request.only(&["current", "original"])?;
@@ -1296,8 +1158,6 @@ pub fn compare_intervention(source: &[u8], profile: &str, request: &str) -> Stri
     })
 }
 
-/// The declared suppression write for a typed event, or null. Request:
-/// `{event, key}`.
 pub fn suppression_write(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         request.only(&["event", "key"])?;
@@ -1381,8 +1241,6 @@ fn evidence(at: &At<'_>) -> Outcome<Evidence> {
     })
 }
 
-/// Whether recorded evidence still covers the compiled definition. Request: the
-/// evidence record in its serialized `umf.workflow.evidence/1` form.
 pub fn assess_evidence(source: &[u8], profile: &str, request: &str) -> String {
     run(source, profile, request, |workflow, request| {
         let record = evidence(request)?;

@@ -1,6 +1,5 @@
 #![cfg(feature = "embedded-adapters")]
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bounded replay of the frozen TypeScript RDF 1.1 predecessor corpus.
 use std::{collections::{BTreeMap, HashMap}, fs, path::PathBuf};
 
 use serde_json::Value as Json;
@@ -415,8 +414,6 @@ fn frozen_nquads_turtle_and_trig_corpora_match_complete_predecessor_outcomes() {
 
     let mut checked = 0usize;
     let mut failures = Vec::new();
-    // Each fixture remains independent. Retain bounded failure summaries while
-    // testing all pinned inputs; one mismatch must not hide later parser gaps.
     let previous_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
     for case in nquads["results"].as_array().unwrap() {

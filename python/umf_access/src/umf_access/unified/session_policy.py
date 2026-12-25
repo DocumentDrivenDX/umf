@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Trusted host identity and connection-local policy; never supplied on the wire."""
 from __future__ import annotations
 
 import hashlib
@@ -12,11 +11,10 @@ from typing import Literal
 
 
 class SessionError(RuntimeError):
-    """A native session could not establish or preserve its declared authority."""
+    pass
 
 
 def _tuple_row(cursor):
-    """Psycopg3 row-factory protocol without importing an optional driver."""
     return tuple
 
 
@@ -32,12 +30,6 @@ class SessionIdentity:
 
 @dataclass(frozen=True)
 class SessionPolicy:
-    """Host-authenticated subject registry, isolated schema and bounded timeouts.
-
-    Entries authorize role selection, not authentication. Construct identities
-    only after host authentication, outside the generated request payload.
-    Batch subjects have a separate registry and may not share person roles.
-    """
     people: Mapping[str, str]
     batches: Mapping[str, str]
     schema: str
@@ -91,11 +83,9 @@ class SessionPolicy:
         }
 
     def cursor_secret(self, identity: SessionIdentity, secret: bytes) -> bytes:
-        """Bind page tokens to the authenticated authority and policy, across calls."""
         if type(secret) is not bytes or len(secret) < 32:
             raise ValueError("cursor root secret requires at least 256 bits")
         if self.table_operation_module_profile == "weft.table-operation-module/0.1":
-            # Keep the historical 0.1 derivation byte-for-byte stable.
             scope = json.dumps([identity.kind, identity.subject, self.settings(identity)], sort_keys=True)
         else:
             scope = json.dumps([
@@ -112,7 +102,6 @@ def _identifier(value: object) -> bool:
     return type(value) is str and bool(value) and "\x00" not in value and len(value.encode()) <= 63
 
 
-# Fully qualified catalog references prevent caller search_path from changing admission.
 ROLE_CHECK = """SELECT current_user, session_user, r.rolsuper, r.rolbypassrls
 FROM pg_catalog.pg_roles AS r WHERE r.rolname = current_user"""
 SET_LOCAL = "SELECT pg_catalog.set_config(%s, %s, true)"
@@ -165,8 +154,6 @@ GeneratedNativeErrorCode = Literal[
 
 
 class GeneratedNativeError(SessionError):
-    """A sanitized fixed-code refusal from a generated native read."""
-
     __slots__ = ("_code",)
 
     def __init__(self, code: GeneratedNativeErrorCode) -> None:

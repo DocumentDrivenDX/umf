@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in tagged wire for the bounded V2 protection reference functions.
 
 use umf_core::{Context, EngineError, Value};
 
@@ -315,9 +314,6 @@ mod tests {
             let Some(sources) = member(case, "sources") else {
                 continue;
             };
-            // The native JSON Schema engine collapses nested oneOf diagnostics
-            // for this malformed integer-token input; retain the case in the
-            // predecessor but exclude its diagnostic-array parity claim.
             if matches!(
                 member(case, "id")
                     .and_then(|value| match value {
@@ -460,7 +456,6 @@ mod tests {
                 Ok(())
             };
             let value = run(&mut Context::ordinary().with_host_control(&mut measure)).unwrap();
-            // Refuse the final recipe charge while allowing its complete admission.
             let mut remaining = observed - 1;
             let mut limit = |amount| {
                 remaining = remaining.checked_sub(amount).ok_or_else(|| {
@@ -599,9 +594,6 @@ fn inspect_literal_request(request: &Value, source: &Value, profile: LiteralBudg
     Ok(output)
 }
 
-/// Immutable source only: every current Field/value request receives the same
-/// Protection 100,000-work/text ceilings and original literal work receipt.
-/// Controls are invocation capabilities, never retained in the source owner.
 pub struct PreparedSecurityLiteralSource { source: Value }
 impl PreparedSecurityLiteralSource {
     pub fn new(source_wire: &str, control: Option<&mut dyn FnMut(usize) -> Result<(), EngineError>>) -> Result<Self, EngineError> {

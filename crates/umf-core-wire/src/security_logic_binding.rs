@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in wire boundary for the bounded shared security truth operators.
 
 use umf_core::{Context, EngineError, Utf16, Value, security_logic};
 
@@ -8,8 +7,6 @@ use crate::{decode, encode, fail, field, result_envelope};
 pub const SECURITY_LOGIC_PROFILE: &str = "umf.security-logic/1.0.0";
 
 /// Execute the scalar CONTRACT-062 negation without the generic JSON wire.
-/// The host admits the raw value before calling this function; Rust still
-/// validates the token, owns the truth decision, and charges operation work.
 pub fn execute_security_not_scalar_with_control(
     value: &str,
     control: &mut dyn FnMut(usize) -> Result<(), EngineError>,
@@ -62,13 +59,10 @@ fn exact_members(value: &Value, required: &[&str], allowed: &[&str]) -> Result<(
     Ok(())
 }
 
-/// Execute one security truth operation using `umf.core-wire/1` tagged values.
-/// This operation performs no policy selection or host authorization.
 pub fn execute_security_logic_wire(wire_json: &str) -> String {
     execute_security_logic_request(wire_json, Context::ordinary_construction(), false)
 }
 
-/// Execute a security truth operation with cumulative invocation work control.
 pub fn execute_security_logic_wire_with_control(
     wire_json: &str,
     control: &mut dyn FnMut(usize) -> Result<(), EngineError>,
@@ -94,8 +88,6 @@ fn execute_security_logic_request(
 ) -> String {
     let result = (|| {
         let request = if candidate {
-            // Catalog DTOs combine separately bounded source and fact cuts.
-            // Their own limits apply after the aggregate transport is decoded.
             if wire_json.len() > 64_000_000 {
                 return Err(fail("LIMIT", "Candidate catalog transport is too large"));
             }

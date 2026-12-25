@@ -71,7 +71,6 @@ const FAMILIES=Object.freeze({
  spark:{profile:'umf.spark-wire/1',operations:['import','inspect','inspectPayload','export','getNode','editNode','renameField']},
 });
 
-/** Route a closed adapter family and operation to Rust without reinterpreting its payload. */
 export function createNativeFamilyOperations(executeNativeFamilyWire,controlDispatcher,hostWork,nativeError=(failure)=>Object.assign(new Error(failure.message),failure)){
  if(typeof executeNativeFamilyWire!=='function')throw new TypeError('A native family wire executor is required');
  const invoke=(family,operation,fields={})=>{

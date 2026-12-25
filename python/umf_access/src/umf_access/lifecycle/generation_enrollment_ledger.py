@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Separate signed authority for existing-head initial generation enrollment.
-
-This module owns only the logical two-scope approval domain.  It does not
-create PostgreSQL roles, epochs, fences, or public generation capabilities.
-Those effects require the original native provider and its independently
-qualified issuer.
-"""
 from __future__ import annotations
 
 import base64
@@ -61,8 +54,6 @@ _OUTCOME_SEAL = object()
 
 
 class GenerationEnrollmentAuthorityError(RuntimeError):
-    """Fixed refusal without signed payloads, secrets, or filesystem paths."""
-
     def __init__(self, code: str):
         super().__init__(code)
         self.code = code
@@ -230,8 +221,6 @@ def _target_custody(value: object) -> dict[str, Any]:
 
 
 def _name(value: object) -> str:
-    # Native role identifiers may be quoted UTF-8 names; preserve their
-    # semantics while enforcing PostgreSQL's established 63-byte bound.
     return _text(value, 63)
 
 
@@ -343,7 +332,6 @@ def _config(value: object) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     normalized = _json_copy(config)
     if len(_canonical(normalized)) > _MAX_CONFIG:
         _fail('generation-authority-capacity')
-    # Force full bounded validation while retaining the original exact config.
     return normalized, keys_by_id
 
 
@@ -431,8 +419,6 @@ def _validate_principals(value: object, prepared: dict[str, Any]) -> list[dict[s
 
 
 class _Ledger:
-    """Bound append-only ledger; existing-history reads never create files."""
-
     __slots__ = ('_authority_id', '_config_digest', '_context_digest', '_path', '_purpose')
 
     def __init__(self, path: str | os.PathLike[str], authority_id: str,
@@ -452,7 +438,6 @@ class _Ledger:
 
     @contextmanager
     def _locked(self, *, create: bool, birth: bool = False, exclusive: bool = False):
-        # The lock and ledger must already live in an owned private directory.
         parent = self._path.parent
         try:
             pstat = parent.lstat()
@@ -552,14 +537,11 @@ class _Ledger:
             return records
 
     def _append(self, kind: str, payload: dict[str, Any]) -> dict[str, Any]:
-        # The read/validate/append sequence must be exclusive across processes;
-        # a shared lock can let two effect-key contenders both validate empty history.
         with self._locked(create=False, exclusive=True):
             records = self._read_locked(create=False)
             return self._append_locked(records, kind, payload)
 
     def _initialize_identity(self, enrollment_id: str, initial_epoch: str) -> None:
-        """Settle only the exact IDs in a durable pending context-birth intent."""
         enrollment_id = _uuid(enrollment_id); initial_epoch = _uuid(initial_epoch)
         with self._locked(create=True, birth=True):
             records = self._read_locked(create=True)
@@ -588,8 +570,6 @@ class _Ledger:
             encoded = _canonical(record) + b'\n'
             if sum(len(_canonical(item)) + 1 for item in records) + len(encoded) > _MAX_LEDGER:
                 _fail('generation-authority-ledger-capacity')
-            # Validate the full state transition before durable append. This
-            # rejects duplicate effect keys atomically across processes.
             _replay([*records, record])
             try:
                 fd = os.open(self._path, os.O_WRONLY | os.O_APPEND | getattr(os, 'O_NOFOLLOW', 0))

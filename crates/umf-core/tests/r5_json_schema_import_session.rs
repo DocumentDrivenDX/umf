@@ -156,8 +156,6 @@ fn session_resource_parse_failure_precedes_later_resource_observation() {
         .unwrap_err();
     assert_eq!(error.code, "JSON_SCHEMA_SYNTAX");
 
-    // The failed resource stage closes this session; a later URI cannot be
-    // admitted after the earlier parse refusal.
     let later = import.add_resource(
         &Utf16::from("relative-later-uri"),
         &units(r#"{"type":"boolean"}"#),
@@ -202,8 +200,6 @@ fn resource_stages_share_the_context_work_limit_and_failure_blocks_finish() {
     first_resource.unwrap();
     drop(ctx);
 
-    // Arm the host work ceiling at the cumulative total from the first two
-    // stages. The next resource stage must see that same Context counter.
     work_limit.set(total_work.get());
     let mut ctx = Context::ordinary().with_host_control(&mut control);
     usage.seed(&mut ctx);

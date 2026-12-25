@@ -58,12 +58,6 @@ class StaleContinuation(ReadObligationUnmet):
 
 
 class StreamLimitReached(RuntimeError):
-    """The row bound was reached before natural exhaustion was established.
-
-    truncated=True proves buffered rows remain. None means the original cursor
-    may have more rows; reaching an exact full-page boundary does not prove it.
-    """
-
     def __init__(self, max_rows: int, *, truncated: bool | None):
         self.max_rows = max_rows
         self.emitted = max_rows
@@ -76,7 +70,6 @@ class StreamLimitReached(RuntimeError):
 def stream_page_size(
     artifact: Mapping[str, object], requested: int | None
 ) -> int | None:
-    """Validate the original owner's optional bounded stream-size parameter."""
     native = _native_stream_page_size_bridge()
     if not native.access_stream_page_size_request_valid(requested):
         raise ValueError("page_size must be an integer from 1 through 1000")
@@ -163,7 +156,6 @@ def stream_page_size(
 
 
 def _native_stream_page_size_bridge() -> Any:
-    """Require the installed Rust capability; never fall back to Python rules."""
     try:
         from umf import rust_streams
     except ImportError:

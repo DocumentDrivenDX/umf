@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! SOURCE ONLY; separate cfg(test) child of binding python_value module.
-//! Actual conversion path helpers + actual Context, no model resolver/codec.
 use super::*;
 use std::cell::{Cell, RefCell};
 
@@ -50,8 +49,6 @@ fn growth_refusal_precedes_append_and_preserves_exact_host_failure_without_later
     let mut path = Utf16::new(units);
     let original = path.clone();
     let expected = Utf16::from("/p/a~1~0");
-    // Allocation request plus relocation of the CURRENT prefix, derived from
-    // this fixture's exact material, not a historical total/cost constant.
     let growth_charge = expected.len() + original.len();
     let denied = Cell::new(false);
     let after = Cell::new(0usize);

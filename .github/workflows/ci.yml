@@ -258,7 +258,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        partition: [1, 2, 3, 4, 5, 6, 7, 8]
+        partition: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -278,7 +278,7 @@ jobs:
       - run: >-
           cargo nextest run --archive-file rust-tests.tar.zst --extract-to . --extract-overwrite
           --workspace-remap .
-          --no-fail-fast --partition count:${{ matrix.partition }}/8
+          --no-fail-fast --partition count:${{ matrix.partition }}/4
 
   ts:
     needs: native-addon
@@ -462,6 +462,17 @@ jobs:
       - name: README quickstart
         run: cd "$RUNNER_TEMP" && python "$GITHUB_WORKSPACE/scripts/smoke_quickstart.py"
       - run: ruff check --select E9,F63,F7,F82 python  # real errors only (syntax, undefined names); style rules are not gated
+      - name: Fixture self-test on PostgreSQL 18
+        run: |
+          python scripts/db-harness/run.py --dsn "host=127.0.0.1 port=5432 user=postgres dbname=postgres" \
+            --corpus fixtures/fixtures-selftest --lowerer scripts/db-harness/stub_providers.py \
+            --actions scripts/db-harness/stub_providers.py --log "$RUNNER_TEMP/fixtures-selftest.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fixtures-selftest-log-${{ matrix.python }}
+          path: ${{ runner.temp }}/fixtures-selftest.json
+          if-no-files-found: ignore
       # xdist, one worker per file: the serial run took 13-15 minutes.
       - run: python -m pytest -q -p no:cacheprovider -n 4 --dist loadfile python/tests python/umf_codegen/tests python/umf_access/tests tools/tests
       # The run above covers the D1 target on SQLite. This repeats it on the D1 that Wrangler runs locally,
@@ -484,6 +495,12 @@ jobs:
     needs: python-native
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # One job per test file: the four files ran serially in one 16-25 minute job, the longest
+        # path of the whole run. The same files run with the same arguments.
+        kind: [functions, grantees, extensions, change]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -516,7 +533,7 @@ jobs:
       - name: Tolerated functions, grantees and extensions on PostgreSQL 18
         run: |
           initdb --version | grep -F ' 18.'
-          python -m pytest -q -p no:cacheprovider --noconftest -n 4 python/umf_access/tests/test_tolerated_*_native.py
+          python -m pytest -q -p no:cacheprovider --noconftest -n 4 python/umf_access/tests/test_tolerated_${{ matrix.kind }}_native.py
 
   python-signed-identity-native:
     needs: python-native

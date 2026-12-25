@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Source-derived PG18 catalog checks within a caller-owned install transaction.
-
-The verifier checks relation/column shape, defaults, constraints, indexes and
-policies. It cannot authorize data execution: ACL and transitive role closure
-remain separate gates. Expected shape always comes from recompiled source.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -18,22 +12,17 @@ from .tolerated_names import valid_tolerated_grantees
 
 
 class CatalogError(RuntimeError):
-    """Fixed administrative failure reason, without native diagnostics or data."""
-
     def __init__(self, message: str, *, sqlstate: str | None = None):
         super().__init__(message)
         self.sqlstate = sqlstate
 
 
-# Appended to every query that reads the ACL (`x`) of an object the install owns. It leaves out
-# entries whose grantee is exactly an operator-named role (CONTRACT-081 "Tolerated platform
-# grantees"). PUBLIC is not a role row, so a PUBLIC entry is never left out. Parameter: names.
+# CONTRACT-081
 _UNTOLERATED = """ AND NOT EXISTS(SELECT FROM pg_catalog.pg_roles t
  WHERE t.oid=x.grantee AND t.rolname=ANY(%s::pg_catalog.text[]))"""
 
 
 def _tolerated_grantees(configuration: dict[str, Any]) -> list[str]:
-    """The operator's role list, bound by the configuration digest; empty when absent."""
     if 'toleratedGrantees' not in configuration:
         return []
     names = configuration['toleratedGrantees']
@@ -47,7 +36,6 @@ def _q(value: str) -> str:
 
 
 def _q_bound(value: str) -> str:
-    """Identifier in a fixed DBAPI statement that also binds parameters."""
     return _q(value).replace('%','%%')
 
 
@@ -59,7 +47,6 @@ def _cursor(connection: Any) -> Any:
 
 def _one(connection: Any, statement: str, parameters: tuple[Any, ...] = ()) -> Any:
     with _cursor(connection) as cursor:
-        # No parameters means no DBAPI percent interpretation for compiler SQL.
         cursor.execute(statement, parameters) if parameters else cursor.execute(statement)
         return cursor.fetchone()
 
@@ -156,8 +143,6 @@ def _verify_table_shape(connection: Any, bundle: dict[str, Any], table: dict[str
                  column["identity"], "")
         if tuple(row[:8]) != shape:
             raise CatalogError("catalog-mismatch")
-    # Reparse original column declarations on a fresh private-schema relation.
-    # No permanent column or dropped-attribute tombstone is added to real tables.
     temporary = "umf_verify_" + uuid4().hex
     relation = _q(schema) + "." + _q(temporary)
     definitions = [c["definitionSql"] for c in expected]
@@ -226,7 +211,6 @@ def _check_timeouts(statement_timeout_ms: int, lock_timeout_ms: int) -> None:
 @contextmanager
 def _installation(connection: Any, bundle: dict[str, object], *,
                   statement_timeout_ms: int, lock_timeout_ms: int) -> Iterator[dict[str, Any]]:
-    """Shared source, install authority, lock, deadline and savepoint boundary."""
     _check_timeouts(statement_timeout_ms, lock_timeout_ms)
     from umf_codegen import verify_table_deployment
 
@@ -242,7 +226,6 @@ def _installation(connection: Any, bundle: dict[str, object], *,
 @contextmanager
 def _installation_verified(connection: Any, source: dict[str, Any], *,
                            statement_timeout_ms: int, lock_timeout_ms: int) -> Iterator[dict[str, Any]]:
-    """Enter the native authority boundary for an already verified source."""
     _check_timeouts(statement_timeout_ms, lock_timeout_ms)
     from psycopg import Error as NativeError
     if int(connection.info.transaction_status) != 2:
@@ -272,13 +255,6 @@ FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_namespace n ON n.nspname=%s WHERE 
 
 def verify_native_catalog(connection: Any, bundle: dict[str, object], *,
                           statement_timeout_ms: int = 30_000, lock_timeout_ms: int = 5_000) -> dict[str, object]:
-    """Check source shape/policies; never commit the caller or admit data methods.
-
-    Requires a healthy active Psycopg3 transaction, configured NOLOGIN install
-    owner and exactly pg_catalog resolution. Success leaves no scratch objects;
-    failure rolls back this function's savepoint. Full lifecycle admission remains
-    false until grants and transitive role closure also qualify.
-    """
     return _verify_native_catalog(connection, bundle, statement_timeout_ms=statement_timeout_ms,
                                   lock_timeout_ms=lock_timeout_ms)
 
@@ -309,8 +285,6 @@ FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespac
 WHERE n.nspname=%s AND c.relname=%s""", (schema, table["name"]))
             if native != ("r", True, True, owner, "p", False, False, False, False, False, "d",heap):
                 raise CatalogError("catalog-mismatch")
-            # Initial/source reproof establishes the same boundary later used
-            # by ordinary connections, rather than blessing first observations.
             boundary = _one(connection,TABLE_BOUNDARY,(relation_ids,relation_ids,schema,table['name']))
             if boundary != ('r','p',True,True,False,False,False,'d',owner_id,heap,False,8,False,False):
                 raise CatalogError('catalog-mismatch')

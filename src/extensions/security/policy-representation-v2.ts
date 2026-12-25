@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Proposed0.2 wire operations only. No interpreter or native authority. */
 import manifest from '../../../spec/extensions/security-v0.2/package.json';
 import originalSchema from '../../../spec/extensions/security/schema.json';
 import {copyJson} from '../../model/json';
@@ -18,7 +17,6 @@ const diagnostic=(code:string,path:string,message:string,severity:'error'|'warni
 function frozen<T>(input:T):T {
  if(input!==null&&typeof input==='object'){for(const value of Object.values(input))frozen(value);Object.freeze(input);}return input;
 }
-/** Post-snapshot ledger only; no total snapshot heap/CPU or parser refinement proof. */
 function bounded(source:Json):boolean {
  let units=0;const pending:Json[]=[source];
  while(pending.length){const value=pending.pop()!;

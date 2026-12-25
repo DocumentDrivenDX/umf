@@ -93,13 +93,6 @@ def _column_renames(table: str, old: list[Any], new: list[Any]) -> list[str]:
 
 
 def _closed_catalog_guard(guard: str, tables: list[str]) -> str:
-    # SQLite can rewrite dependencies outside the selected UMF catalog.
-    # Refuse untracked objects, while allowing the exact independent write
-    # receipt table, SQLite autoindexes and D1's own tables. D1 adds internal
-    # tables such as _cf_KV and _cf_METADATA without notice and refuses every
-    # user object whose name starts with _cf_, so the prefix identifies them.
-    # ANALYZE and PRAGMA optimize create sqlite_stat tables. SQLite reserves the
-    # name and refuses indexes and triggers on them.
     from .d1_writes import _DDL as write_receipt_ddl
 
     names = ", ".join(map(_literal, [*tables, "umf_d1_history"]))
@@ -122,9 +115,6 @@ def _require_prefix(previous: list[Any], successor: list[Any]) -> None:
 
 
 def _assert_head(guard: str, head: str) -> str:
-    # The normal case conflicts with the one known row and changes nothing.
-    # A failed guard attempts NULL, which violates the ledger's NOT NULL
-    # constraint even when the ledger is empty.
     return (
         'INSERT INTO "umf_d1_history" ("head") '
         f"VALUES (CASE WHEN EXISTS ({guard}) THEN {_literal(head)} ELSE NULL END) "
@@ -139,7 +129,6 @@ def prepare_d1_migration(
     policy: str,
     column_changes: Mapping[str, Any] | None = None,
 ) -> bytes:
-    """Issue fixed SQL for table additions, physical renames and approved column changes."""
     previous = json.loads(prepare_d1_read(previous_source, policy=policy))
     successor = json.loads(prepare_d1_read(successor_source, policy=policy))
     old_head, new_head = previous["head"], successor["head"]

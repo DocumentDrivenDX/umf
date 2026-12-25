@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Value-graph and inventory boundaries for generated codecs, without I/O."""
-
 from collections.abc import Sequence
 from typing import Annotated, Any, TypedDict, TypeVar, cast, get_args, get_origin
 
@@ -93,7 +91,6 @@ def _field_names(model_type: type[BaseModel], seen: set[type[BaseModel]]) -> set
 
 
 def revalidate_model(model_type: type[M], value: M) -> M:
-    """Reconstruct every raw model/container before validation; never dump it."""
     if not isinstance(value, model_type):
         raise CodecError("codec requires the declared model type")
     raw = _raw_graph(value, set(), [10000], annotation=model_type)
@@ -101,12 +98,9 @@ def revalidate_model(model_type: type[M], value: M) -> M:
 
 
 def validate_graph(model_type: type[M], raw: object) -> M:
-    """Persistence validation with locations limited to authored field names."""
     try:
         return model_type.model_validate(raw, strict=True)
     except ValidationError as error:
-        # Locations may contain input map keys/extra names. Publish only names
-        # from trusted model declarations, never error messages/context/input.
         names = _field_names(model_type, set())
         fields: list[str] = []
         for detail in error.errors(
@@ -132,7 +126,6 @@ def _build_mapping(columns: Sequence[str], row: Sequence[object]) -> dict[str, o
 def checked_row(
     expected: Sequence[str], columns: Sequence[str], row: Sequence[object]
 ) -> dict[str, object]:
-    """Check the complete inventory and row size before constructing a mapping."""
     if (
         isinstance(expected, (str, bytes))
         or isinstance(columns, (str, bytes))
@@ -154,8 +147,6 @@ def checked_row(
 
 
 class CodecField(TypedDict):
-    """Resolved local carrier metadata; never a guessed target transport tag."""
-
     python: str
     field: str
     kind: str
@@ -205,11 +196,6 @@ def _codec_inventory(model_type: type[M], fields: tuple[CodecField, ...]) -> Non
 def encode_model(
     model_type: type[M], value: M, fields: tuple[CodecField, ...]
 ) -> dict[str, object]:
-    """Revalidate the entire graph and copy admitted local carriers by Field ID.
-
-    This is the local Python carrier boundary. A target must still supply its
-    recognized Weft carrier conversion; this helper makes no native claim.
-    """
     _codec_inventory(model_type, fields)
     checked = revalidate_model(model_type, value)
     return {
@@ -225,11 +211,8 @@ def decode_model(
     row: Sequence[object],
     fields: tuple[CodecField, ...],
 ) -> M:
-    """Check inventory before mapping and sanitize validation errors at ingress."""
     _codec_inventory(model_type, fields)
     values = checked_row(tuple(field["field"] for field in fields), columns, row)
-    # model_construct is deliberately followed by raw graph revalidation. This
-    # keeps decode and encode on the same sanitized, non-trusting boundary.
     checked = revalidate_model(
         model_type,
         model_type.model_construct(
@@ -281,7 +264,6 @@ def initialize_action_rejection(
     retryable: dict[str, bool],
     override: bool | None = None,
 ) -> bool:
-    """New generated action ABI; retain the original three-argument helper."""
     initialize_rejection(error, code, retryable)
     resolved = retryable[code] if override is None else override
     error.retryable = resolved  # type: ignore[attr-defined]
@@ -294,7 +276,6 @@ def make_projection_model(
     *,
     nullable_fields: tuple[str, ...] = (),
 ) -> type[StrictModel]:
-    """Build-time and inert stage-two projection metadata, reusing Field validators."""
     from copy import copy
 
     from pydantic import create_model
@@ -341,12 +322,6 @@ def make_scalar_projection_model(
     name: str,
     fields: tuple[tuple[str, type[StrictModel], str, str, object, bool], ...],
 ) -> type[StrictModel]:
-    """Closed aggregate/bucket row metadata; never reuse input numeric bounds.
-
-    Group columns and extrema retain their original exact Field validators.
-    SUM/bucket/AVG outputs use fresh unbounded numeric domains: their result can
-    exceed the input's width, range, allowed set or decimal precision.
-    """
     from copy import copy
     from decimal import Decimal
 

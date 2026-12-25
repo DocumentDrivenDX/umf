@@ -1,4 +1,3 @@
-// Private umf.core-wire/1 admission for JavaScript hosts. Inspect before stringify.
 const hasOwn = Function.call.bind(Object.prototype.hasOwnProperty);
 const getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
 const getOwnPropertyDescriptors = Object.getOwnPropertyDescriptors;
@@ -21,9 +20,6 @@ const mapSet = Function.call.bind(Map.prototype.set);
 const mapGet = Function.call.bind(Map.prototype.get);
 const mapDelete = Function.call.bind(Map.prototype.delete);
 const mapClear = Function.call.bind(Map.prototype.clear);
-// The envelope combines independently bounded catalog resources and an
-// ordinary operation tree. Its structural limits allow those payloads plus
-// their wire wrappers; copied string/key content has no aggregate text cap.
 const REQUEST_LIMITS = Object.freeze({maxDepth: 256, maxValues: Number.MAX_SAFE_INTEGER});
 
 export const HOST_READ_RESPONSE_FRAME_UNITS = 8192;
@@ -33,11 +29,6 @@ const HOST_READ_RESPONSE_PREFIX = 'UMF-HOST-READ-V3';
 const HOST_READ_FRAME_PREFIX = 'UMF-HOST-FRAME-V3';
 const HEX_DIGITS = '0123456789abcdef';
 
-/**
- * Keep host response strings in JS and expose only bounded UTF-16 frames to
- * native/WASM. The returned dispatcher intercepts private frame events so
- * user host getters still run only for the original closed semantic events.
- */
 export function createHostReadResponseFrames(readHost) {
   const pending = new Map();
   let nextToken = 1;
@@ -173,9 +164,6 @@ function objectKeys(value, path, work) {
   if (proto !== Object.prototype && proto !== null) {
     fail('UNSUPPORTED_OBJECT', 'Only plain objects are accepted', path);
   }
-  // The first key snapshot preserves host work-control timing and performs the
-  // symbol check. copyJson then takes a second key snapshot while collecting
-  // descriptors; use that one descriptor snapshot for paths and values.
   const keySnapshot = ownKeys(value);
   work?.(keySnapshot.length);
   for (const key of keySnapshot) {
@@ -237,13 +225,8 @@ export function toWire(value, limits = {}) {
     limits.work?.(1);
     values++;
     if (values > (limits.maxValues ?? 100_000)) fail('RESOURCE_LIMIT', 'JSON value count exceeds the admission limit', path);
-    // An ancestor re-entry is a cycle even when it sits past the depth budget,
-    // so the ancestor set is consulted before the nesting-depth failure.
     if (active && item !== null && typeof item === 'object' && active.has(item)) fail('CYCLE', 'Cyclic value', path);
     if (depth > maxDepth) fail('RESOURCE_LIMIT', 'JSON nesting exceeds the admission limit', path);
-    // Parquet's tagged encoder classifies malformed data values through its
-    // Rust admission rules. Null preserves each member name as a transport
-    // carrier so Rust can issue the operation-specific error.
     if (limits.unsupportedValuesAsNull && (item === undefined || typeof item === 'function' || typeof item === 'symbol' || typeof item === 'bigint')) {
       if (item === undefined) limits.undefinedPaths?.push(path);
       return {kind: 'null'};
@@ -272,14 +255,10 @@ export function toWire(value, limits = {}) {
 function escapePointer(text) { return text.replaceAll('~', '~0').replaceAll('/', '~1'); }
 
 export function encodeWire(value, limits) {
-  // JSON.stringify is safe only after toWire built fresh, data-only transport objects.
   return JSON.stringify(toWire(value, limits));
 }
 
 export function encodeRequestWire(value, work, {unsupportedValuesAsNull = false, detectCycles = false} = {}) {
-  // The exposed validation paths enable ancestor-cycle detection so a cyclic
-  // host graph refuses with the coded CYCLE error instead of exhausting the
-  // nesting-depth budget and being misclassified as a resource-depth failure.
   if (!unsupportedValuesAsNull) return encodeWire(value, {...REQUEST_LIMITS, work, detectCycles});
   const undefinedPaths = [];
   const wire = toWire(value, {...REQUEST_LIMITS, work, unsupportedValuesAsNull, undefinedPaths, detectCycles});
@@ -320,7 +299,6 @@ export function fromWire(wire, work) {
   }
 }
 
-/** Validate a Rust result envelope and return its exact host-side error, if any. */
 export function resultError(result) {
   if (!result || result.profile !== 'umf.core-wire/1' || !['ok', 'error'].includes(result.status)) {
     throw new TypeError('Malformed umf.core-wire/1 result envelope');

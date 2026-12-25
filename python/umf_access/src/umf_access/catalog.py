@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Inert precompiled read catalogs. No discovery, filesystem or compiler imports."""
-
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator, Awaitable, Generator, Mapping
@@ -36,8 +34,6 @@ class TargetPin:
     platform: tuple[tuple[str, tuple[str, ...]], ...]
 
     def matches(self, identity: TargetIdentity) -> bool:
-        # Import lazily so constructing/reading inert catalog data does not load
-        # the native extension until target qualification is actually requested.
         from .rust_target_pin_host import matches
 
         return matches(self, identity)
@@ -71,7 +67,6 @@ class ReadVariant:
     presence: tuple[str, ...]
     pin: TargetPin
     entry: CatalogRead[Any, Any]
-    # Native parameter name, original argument, optional exact Key component.
     parameters: tuple[tuple[str, str, str | None], ...]
 
 

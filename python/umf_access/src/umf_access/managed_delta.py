@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Caller-owned managed Delta mutation target. No native capability is implied.
-
-The initial managed profile is synchronous. A qualified native owner supplies
-current source/identity/role/deployment fencing and exact commit metadata; the
-SDK never creates a connection, synthesizes a receipt, retries or replays.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -35,12 +28,6 @@ class ManagedNativeScope(Protocol):
     rollback_confirmed: bool
 
     def require_exact_commit_receipt(self) -> None:
-        """Refuse unless original qualified native metadata identifies this commit.
-
-        A boolean, label, latest history version or ledger correlation is not
-        evidence. The native owner retains its original capability/admission
-        proof in this scope through settlement, including the human mapping.
-        """
         ...
 
     def recheck(self) -> None: ...
@@ -53,7 +40,6 @@ class ManagedNativeScope(Protocol):
 
 class ManagedDeltaAdmission(Protocol):
     def identity(self, connection: Any) -> TargetIdentity:
-        """Observe current native platform/target identity; no configured label substitute."""
         ...
 
     def hold(
@@ -64,14 +50,6 @@ class ManagedDeltaAdmission(Protocol):
         *,
         deadline: float,
     ) -> AbstractContextManager[ManagedNativeScope]:
-        """Require idle caller connection and retain original native fence until settled.
-
-        Entry proves original source/native table identities, current actor and
-        roles, settings, Key custody and deployed lifecycle/sole-writer fence.
-        Exit positively settles rollback, including validation/preview. It must
-        never close, reconnect or replay the caller connection. Uncertain exit
-        keeps original attempt custody and is quarantined by the executor.
-        """
         ...
 
     def quarantine(self, original: object, error: BaseException) -> None: ...
@@ -91,12 +69,6 @@ class UnityCatalogConfiguration:
 
 
 class UnityCatalogTarget:
-    """Mutation-only managed target; reads/search have distinct original profiles.
-
-    Programs are immutable source-bound catalog artifacts. No asynchronous or
-    replay capability is supplied by this target.
-    """
-
     def __init__(
         self,
         connection: Any,

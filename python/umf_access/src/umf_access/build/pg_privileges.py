@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Review-only, source-gated PG18.6 fixed read-runtime privilege evidence.
-
-This module neither connects to PostgreSQL nor applies grant statements.
-Compiler programs and other target/version profiles retain independent custody.
-"""
-
 from __future__ import annotations
 
 import ast
@@ -15,7 +9,6 @@ from typing import Any
 
 from ..reviewed import catalog_fence
 
-# Derived from the retained native resolver/revocation packet, never a host flag.
 _EVIDENCE: dict[str, Any] = json.loads(r"""{
   "version": "umf.sdk-pg-runtime-advisory/0.1",
   "evidence": {
@@ -1455,7 +1448,6 @@ def _reference_grants(data: dict[str, Any]) -> list[str]:
 def postgres_runtime_advisory(
     target: dict[str, Any], entries: list[dict[str, Any]]
 ) -> dict[str, Any]:
-    """Expose a partial reference proposal; never an inventory-complete claim."""
     data: dict[str, Any] = json.loads(json.dumps(_EVIDENCE))
     snapshot = _source_snapshot()
     expected = {key: value["sha256"] for key, value in data["fixedSql"].items()}

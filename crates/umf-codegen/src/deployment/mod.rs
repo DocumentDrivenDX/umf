@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Table deployment compiler and verifier.
-//!
-//! The operation boundary uses [`umf_core::Value`] so object order and UTF-16
-//! code units survive admission. The compiler emits inert reviewable SQL only.
 
 use crate::{
     canonical::{canonical_json_admitted, canonical_sha256_admitted, sha256_source_text},
@@ -59,7 +55,6 @@ impl PathArgument for String {
 }
 
 impl CodegenEngine<'_> {
-    /// Compile a source-bound, inert PostgreSQL deployment bundle.
     pub fn compile_table_deployment(
         &self,
         input: &Value,
@@ -68,11 +63,6 @@ impl CodegenEngine<'_> {
         self.compile_table_deployment_host(input, None, ctx)
     }
 
-    /// [`Self::compile_table_deployment`] for documents that declare host
-    /// extensions registered with
-    /// [`crate::CodegenResources::register_host_extension`]. `host` validates
-    /// their semantics; the configuration's `independentExtensions` names the
-    /// ones whose payloads do not change the generated DDL.
     pub fn compile_table_deployment_with_host(
         &self,
         input: &Value,
@@ -104,8 +94,6 @@ impl CodegenEngine<'_> {
         }
     }
 
-    /// Recompile the exact embedded source/configuration and compare the full
-    /// bundle; a self-consistent digest alone is never authority.
     pub fn verify_table_deployment(
         &self,
         input: &Value,
@@ -114,8 +102,6 @@ impl CodegenEngine<'_> {
         self.verify_table_deployment_host(input, None, &[false, true], ctx)
     }
 
-    /// [`Self::verify_table_deployment`] with the same host capabilities the
-    /// bundle was compiled with.
     pub fn verify_table_deployment_with_host(
         &self,
         input: &Value,
@@ -125,8 +111,6 @@ impl CodegenEngine<'_> {
         self.verify_table_deployment_host(input, Some(host), &[false, true], ctx)
     }
 
-    /// [`Self::verify_table_deployment`], or with `rounding_only` just the
-    /// bundles the earlier column shape reproduces.
     pub(crate) fn verify_table_deployment_shapes(
         &self,
         input: &Value,
@@ -188,9 +172,6 @@ impl CodegenEngine<'_> {
             ("format", s(format)),
             ("configuration", configuration.clone()),
         ]);
-        // Bundles already deployed with numeric(p,s) and timestamp(p) columns,
-        // which round on assignment, still verify against that exact earlier
-        // shape so they can be migrated. New compilation never emits it.
         let mut host = host;
         for &rounding_columns in shapes {
             let reborrowed: Option<&mut dyn Capabilities> = match host {
@@ -342,9 +323,6 @@ impl CodegenEngine<'_> {
     }
 }
 
-/// Count UTF-8 source bytes without allocating the encoded source. The
-/// deployment admission boundary is byte-based even though core strings use
-/// UTF-16. Stop as soon as the operation-specific ceiling is exceeded.
 fn utf8_len_bounded(
     text: &Utf16,
     ceiling: usize,
@@ -474,8 +452,6 @@ fn blocked_diagnostics(diagnostics: Vec<umf_core::Diagnostic>) -> Value {
         ),
     ])
 }
-/// The Access schema can accompany table DDL with an explicit operator
-/// assertion. Keep the unchecked semantics diagnostic in lifecycle inspection.
 fn only_independent_access_warning(
     inspection: &Value,
     configuration: &Value,
@@ -521,9 +497,6 @@ fn diagnostic(code: &str, path: &Utf16, message: &str) -> Value {
         ("severity", s("error")),
     ])
 }
-// Native identifier admission follows TextEncoder length semantics. Canonical
-// identity hashing later rejects unpaired surrogates without moving that error
-// ahead of configuration checks that the predecessor performs first.
 fn valid_native_identifier(text: &Utf16, ctx: &mut Context<'_>) -> Result<bool, Refusal> {
     if text.is_empty() || text.len() > 63 || text.units().contains(&0) {
         return Ok(false);
@@ -767,7 +740,6 @@ fn identity_configuration(
     Ok(())
 }
 
-/// One login named by the signed-identity profile: an exact role name outside this
 /// installation and outside the key readers (CONTRACT-087, Native roles).
 fn identity_login<'a>(
     configuration: &'a Value,
@@ -801,8 +773,6 @@ fn identity_login<'a>(
     Ok(Some(name))
 }
 
-/// Refuses the rule kinds the signed-identity profile does not support yet: group rules
-/// (SD-034 slice 5) and `owner` for the batch audience, which has no person.
 fn identity_rule_support(
     rule: &Value,
     audience: &str,
@@ -854,7 +824,6 @@ fn identity_rule_support(
     }
 }
 
-/// Refuses a `currentPrincipal` value anywhere in the tables: it compiles to the native role's
 /// name, which under the signed-identity profile is the shared role (CONTRACT-087, Row rules).
 fn refuse_current_principal(value: &Value, path: &Utf16, ctx: &mut Context<'_>) -> Result<(), Refusal> {
     reserve_policy(1, path, ctx)?;
@@ -884,12 +853,6 @@ fn refuse_current_principal(value: &Value, path: &Utf16, ctx: &mut Context<'_>) 
     }
 }
 
-/// The decoded schema of a `schema.function(argument types)` name, or `None`
-/// when the text is not that shape. Each of the two leading identifiers is
-/// either quoted (`"..."`, `""` for a quote, nonempty) or unquoted lower-case
-/// (`[a-z_][a-z0-9_]*`, the only form PostgreSQL prints unquoted); the argument
-/// list is any text up to the final `)`, because the live catalog comparison
-/// proves it exactly.
 fn canonical_function_schema(text: &str) -> Option<String> {
     fn identifier(rest: &str) -> Option<(String, &str)> {
         if let Some(quoted) = rest.strip_prefix('"') {
@@ -920,12 +883,7 @@ fn canonical_function_schema(text: &str) -> Option<String> {
     rest.ends_with(')').then_some(schema)
 }
 
-/// Operator-named platform functions whose PUBLIC `EXECUTE` the native
 /// privilege check tolerates (CONTRACT-081). Entries are the exact canonical
-/// `pg_catalog.regprocedure` text of a function outside the install schema,
-/// at most 512 characters.
-/// The list is part of the configuration and therefore of its digest: it is
-/// never defaulted, never a pattern, and ordered so one set has one digest.
 fn tolerated_functions(
     configuration: &Value,
     ctx: &mut Context<'_>,
@@ -973,9 +931,7 @@ fn tolerated_functions(
     Ok(out)
 }
 
-/// Operator-named platform roles whose privileges on the installation's own objects the
 /// native checks ignore (CONTRACT-081): never `PUBLIC`, a `pg_` role or one of the
-/// configured `principals`.
 fn tolerated_grantees(
     configuration: &Value,
     principals: &BTreeSet<Vec<u16>>,
@@ -1005,7 +961,6 @@ fn tolerated_extensions(configuration: &Value, ctx: &mut Context<'_>) -> Result<
     )
 }
 
-/// An optional list of 1 to 32 strictly ascending native names without wildcards.
 fn exact_names(
     configuration: &Value,
     key: &str,
@@ -1038,9 +993,7 @@ fn exact_names(
     Ok(())
 }
 
-/// Host-asserted extension identities whose payloads do not change generated
 /// DDL (CONTRACT-081). Each entry is an exact `{id,version}`; `umf.tables`
-/// itself and duplicate IDs refuse.
 fn independent_extensions(
     configuration: &Value,
     ctx: &mut Context<'_>,
@@ -1073,8 +1026,6 @@ fn independent_extensions(
     Ok(out)
 }
 
-/// True when every member of `extensions` is `also_allowed` or a
-/// host-asserted independent extension the document declares at that version.
 fn only_independent(
     extensions: Option<&Value>,
     independent: &[(Utf16, Utf16)],
@@ -1286,9 +1237,7 @@ fn build_deployment_bundle(
                 .then(|| u8ext(member(native, "element").unwrap_or(&Value::Null), "kind"))
                 .flatten();
             let scalar_kind = element_kind.clone().unwrap_or_else(|| kind.clone());
-            // A scalar float8 column stores the core float family as IEEE 754
             // binary64 (CONTRACT-081). Float literals, arrays and float4 stay
-            // unqualified, so no default or check can carry a rounded value.
             if ["char", "float4", "timestamp"].contains(&scalar_kind.as_str())
                 || scalar_kind == "float8" && kind == "array"
             {
@@ -1535,7 +1484,6 @@ fn build_deployment_bundle(
         )?;
         let _ = record;
     }
-    // Foreign keys are emitted after all table/key declarations exist.
     for (ti, table) in tables.iter().enumerate() {
         let table_id = u8ext(table, "id").unwrap_or_default();
         let table_name = u8ext(table, "name").unwrap_or_default();
@@ -1976,7 +1924,6 @@ fn hash_value(value: &Value, ctx: &mut Context<'_>) -> Result<String, EngineErro
 fn native_type(value: &Value, rounding_columns: bool) -> Result<(String, String, i32), String> {
     let kind = u8ext(value, "kind").unwrap_or_default();
     if kind == "array" {
-        // One-dimensional PostgreSQL array of a scalar native element.
         let element = member(value, "element").unwrap_or(&Value::Null);
         if u8ext(element, "kind").as_deref() == Some("array") {
             return Err("Nested native arrays are not in this profile".into());
@@ -2004,9 +1951,6 @@ fn native_type(value: &Value, rounding_columns: bool) -> Result<(String, String,
         _ => return Err("Unknown native type".into()),
     };
     let declared_precision = number_member(value, "precision");
-    // PostgreSQL assignment to numeric(p,s) or timestamptz(p) with p<6 rounds
-    // before CHECK. Store the unconstrained type and refuse rounding in CHECK.
-    // timestamptz(6) matches native microsecond storage; finer input still rounds.
     let roundless_instant = !rounding_columns
         && matches!(kind.as_str(), "timestamp" | "timestamptz")
         && declared_precision.is_some_and(|p| p < 6.0);
@@ -2042,14 +1986,10 @@ fn native_type(value: &Value, rounding_columns: bool) -> Result<(String, String,
     Ok((sql, name.to_string(), tm))
 }
 
-/// Shared native SQL type mapping for migration compilation. The caller must
-/// charge for its authored input before invoking this bounded enum mapper.
 pub(crate) fn native_type_sql(value: &Value, rounding_columns: bool) -> Result<String, String> {
     native_type(value, rounding_columns).map(|(sql, _, _)| sql)
 }
 
-/// An unconstrained millisecond column refuses a finer instant, so its
-/// transaction-timestamp default has to be produced at the declared precision.
 pub(crate) fn current_timestamp_sql(native: &Value, rounding_columns: bool) -> String {
     match number_member(native, "precision") {
         Some(precision) if precision < 6.0 && !rounding_columns => {
@@ -2121,7 +2061,6 @@ fn literal_sql(value: &Value, ctx: &mut Context<'_>) -> Result<String, Refusal> 
     }
     if let (Some(json), true) = (member(value, "json"), object_members(value).is_some_and(|m| m.len() == 1)) {
         // CONTRACT-084 json literal as PostgreSQL jsonb. jsonb cannot hold
-        // U+0000 in strings or member names; refuse instead of altering it.
         if json_contains_nul(json) {
             return Err(Refusal::unsupported(
                 "",
@@ -2157,7 +2096,6 @@ pub(crate) fn stored_literal_sql_for_migration(value: &Value, native: &Value, fi
     }
 }
 
-/// Render a literal with its exact native capacity, including typed empty arrays.
 fn column_literal_sql(value: &Value, native: &Value, rounding_columns: bool, ctx: &mut Context<'_>) -> Result<String, Refusal> {
     if value == &Value::Null { return Ok("NULL".into()); }
     if u8ext(native, "kind").as_deref() == Some("array") {
@@ -2188,7 +2126,6 @@ fn json_contains_nul(value: &Value) -> bool {
     }
 }
 
-/// Element kinds qualified for native array columns in this cut.
 const ARRAY_ELEMENT_KINDS: &[&str] = &[
     "boolean",
     "text",
@@ -2201,7 +2138,6 @@ const ARRAY_ELEMENT_KINDS: &[&str] = &[
     "jsonb",
 ];
 
-/// Refuse array/set column shapes whose element refinements or defaults this
 /// profile cannot enforce natively (CONTRACT-081/084).
 fn check_array_column(
     column: &Value,
@@ -2266,10 +2202,6 @@ fn check_array_column(
     Ok(())
 }
 
-/// Reuse deployment literal admission/emission in migration plans without
-/// duplicating the accepted carrier set or SQL escaping. Control failures keep
-/// their original origin; semantic failures are projected only at this shared
-/// helper boundary for the migration caller.
 pub(crate) fn literal_sql_for_migration(
     value: &Value,
     ctx: &mut Context<'_>,
@@ -2509,10 +2441,6 @@ fn domain_predicates(
     let facets = member(field, "facets").unwrap_or(&Value::Null);
     let mut out = Vec::new();
     if kind == "array" {
-        // A UMF array/set is one-dimensional and one-based. Required items
-        // exclude NULL elements. CASE orders the checks because
-        // array_position refuses multidimensional input. Set distinctness and
-        // canonical order are writer obligations, not native constraints.
         let item_required = member(field, "itemType")
             .and_then(|item| resolve_ref(document, item))
             .is_some_and(|item| string_member(item, "nullability") == Some(&Utf16::from("required")));
@@ -2524,8 +2452,6 @@ fn domain_predicates(
         let element = member(native, "element").unwrap_or(&Value::Null);
         let element_kind = u8ext(element, "kind").unwrap_or_default();
         if element_kind == "numeric" {
-            // Unconstrained numeric accepts NaN and infinities; refuse them here.
-            // numeric(p,s) already refuses infinities.
             element_checks.push(format!(
                 "pg_catalog.array_position({quoted}, 'NaN'::pg_catalog.numeric) IS NULL"
             ));
@@ -2556,8 +2482,6 @@ fn domain_predicates(
             }
         }
         if let Some((lo, hi)) = temporal_domain_bounds(&element_kind) {
-            // Check the extreme non-null values. Empty and all-null arrays
-            // have no out-of-domain item. The outer CASE checks shape first.
             element_checks.push(format!(
                 "COALESCE((pg_catalog.array_sort({quoted}, false, false))[1] >= {lo} AND (pg_catalog.array_sort({quoted}, true, false))[1] <= {hi}, TRUE)"
             ));
@@ -2582,9 +2506,6 @@ fn domain_predicates(
             }
         }
         let scalar_column = object(vec![("name", s("__umf_item")), ("nativeType", element.clone())]);
-        // Scalar ordered predicates hold for every item iff they hold at both
-        // extrema. Native sorting preserves exact numeric ordering and NaN;
-        // NULL is governed separately by item availability above.
         let sorted = format!("pg_catalog.array_sort(pg_catalog.array_remove({quoted}, NULL))");
         let first = format!("({sorted})[1]");
         let last = format!("({sorted})[pg_catalog.cardinality({sorted})]");
@@ -3036,14 +2957,10 @@ fn emit_table_policies(
                 )?;
             }
         }
-        // An identity column's sequence needs no grant: PostgreSQL 18 draws
-        // its default for any role allowed to INSERT into the table, so an
         // insert-allowed audience gets the table grant alone (CONTRACT-081).
     }
     Ok(())
 }
-/// The person an `owner` rule compares with. The signed-identity profile replaces it with the
-/// verified subject.
 const OWNER_PRINCIPAL: &str = "CURRENT_USER::pg_catalog.text";
 
 fn reserve_policy(amount: usize, path: &Utf16, ctx: &mut Context<'_>) -> Result<(), Refusal> {
@@ -3475,8 +3392,6 @@ fn policy_via_sql(
             group_roles,
             audience,
             path,
-            // Via steps share the enclosing policy depth; index identifies
-            // each hop, matching the authored-policy alias namespace.
             depth,
             ctx,
         )?;
@@ -3641,9 +3556,6 @@ mod admission_tests {
             4_000_000
         );
 
-        // A two-byte scalar crosses the byte ceiling while staying below the
-        // same number of UTF-16 code units. The bounded scan stops at the
-        // first excess byte rather than converting the whole source.
         let multibyte = Utf16::from(format!("{}é", "a".repeat(3_999_999)));
         assert_eq!(
             utf8_len_bounded(&multibyte, 4_000_000, &mut Context::ordinary()).unwrap(),

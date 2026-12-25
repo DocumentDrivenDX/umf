@@ -132,9 +132,6 @@ fn tagged_facet_operations_match_frozen_predecessor_and_regressions() {
     );
     assert_eq!(verified.unwrap(), receipt);
 
-    // Staged verification admits and recomputes the receipt before the host
-    // copies the later current argument. Finish also revalidates caller wire
-    // input rather than trusting a forged prepared value.
     let (_, prepared) = run(
         "model/prepareCoreFacetVerification",
         &[("receipt", &receipt)],

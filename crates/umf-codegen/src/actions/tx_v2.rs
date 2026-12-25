@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Portable validation and admission rules for `umf.actions.tx/2` (CONTRACT-911),
 //! `umf.actions.sets/1` (CONTRACT-912), `umf.actions.emit/1` (CONTRACT-913),
-//! `umf.actions.insert/1`, `umf.actions.read/1`, `umf.actions.patch/1`,
-//! and `umf.actions.merge/1`.
 
 use std::collections::BTreeSet;
 
@@ -11,36 +9,26 @@ use umf_core::{EngineError, Utf16, Value};
 
 use crate::value::{array_items, member, object_members, string_member};
 
-/// Transactional action execution protocol v2.
 pub const PROFILE_TX_V2: &str = "umf.actions.tx/2";
-/// Set-selecting action effects (`set`, `delete`, `assert`).
 pub const PROFILE_SETS_V1: &str = "umf.actions.sets/1";
-/// Transactional outbox publication effect (`emit`).
 pub const PROFILE_EMIT_V1: &str = "umf.actions.emit/1";
-/// Batch insert effect (`insert`).
 pub const PROFILE_INSERT_V1: &str = "umf.actions.insert/1";
-/// Bounded query and declared read effects (`select`, `read`).
 pub const PROFILE_READ_V1: &str = "umf.actions.read/1";
-/// In-place JSON document field patch effect (`patch`).
 pub const PROFILE_PATCH_V1: &str = "umf.actions.patch/1";
-/// Monotonic field merge rules (`add_only`, `non_decreasing`, `override_merge`).
 pub const PROFILE_MERGE_V1: &str = "umf.actions.merge/1";
 
-/// Isolation level declared by an executor or required by an action.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum IsolationLevel {
     ReadCommitted = 1,
     Serializable = 2,
 }
 
-/// Guard evaluation mode declared by an executor.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EvaluationMode {
     ExternalSnapshot,
     InDatabase,
 }
 
-/// Concurrency predicate-protection boundary declared by an executor.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum PredicateProtection {
     None = 0,
@@ -48,14 +36,12 @@ pub enum PredicateProtection {
     Predicate = 2,
 }
 
-/// Caller key policy for an action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CallerKeyPolicy {
     Required,
     Optional,
 }
 
-/// Executor capability declaration for `umf.actions.tx/2` admission.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ExecutorCapabilities {
     pub isolation: IsolationLevel,
@@ -68,7 +54,6 @@ pub struct ExecutorCapabilities {
     pub supports_step: bool,
 }
 
-/// Action-side capability requirements checked at admission.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ActionRequirements {
     pub profiles: BTreeSet<String>,
@@ -116,7 +101,6 @@ fn days_in_month(year: i64, month: u32) -> u32 {
     }
 }
 
-/// Convert civil date (UTC) to days since 1970-01-01 (Howard Hinnant's algorithm).
 fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
     let y = year - i64::from(month <= 2);
     let era = if y >= 0 { y } else { y - 399 } / 400;
@@ -128,9 +112,6 @@ fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
     era * 146_097 + doe as i64 - 719_468
 }
 
-/// Parse a strict UTC RFC 3339 timestamp ending in `Z` into epoch milliseconds.
-///
-/// Rejects relative strings, bare dates, non-`Z` offsets, and invalid calendar dates.
 pub fn parse_utc_rfc3339_ms(text: &str, path: &str) -> Result<i64, EngineError> {
     let bytes = text.as_bytes();
     if bytes.len() < 20 || bytes[bytes.len() - 1] != b'Z' {
@@ -220,9 +201,6 @@ pub fn parse_utc_rfc3339_ms(text: &str, path: &str) -> Result<i64, EngineError> 
 }
 
 /// Evaluate `CONTRACT-911` future-skew and persisted monotonic horizon bounds.
-///
-/// Returns `Ok(())` when `issued_at_ms` is within bounds, or an error with code
-/// `"invalid"` (future skew) or `"receipt_expired"` (before effective horizon).
 pub fn check_horizon(
     issued_at_ms: i64,
     store_now_ms: i64,
@@ -257,7 +235,6 @@ pub fn check_horizon(
 }
 
 /// Validate capability admission for an action against an executor (`CONTRACT-911` / `912` / `913`
-/// and extended portable action profiles).
 pub fn check_executor_admission(
     executor: &ExecutorCapabilities,
     action: &ActionRequirements,
@@ -365,7 +342,6 @@ pub fn check_executor_admission(
     Ok(())
 }
 
-/// Derive a deterministic, domain-separated `message_id` from caller key and ordinal.
 pub fn derive_emit_message_id(caller_key: &str, ordinal: usize) -> String {
     let mut hasher = Sha256::new();
     hasher.update(b"batten.action.message/1\0");
@@ -376,7 +352,6 @@ pub fn derive_emit_message_id(caller_key: &str, ordinal: usize) -> String {
     format!("m-{}", hex_prefix(&digest, 16))
 }
 
-/// Derive a deterministic, domain-separated `causation_id` from caller key.
 pub fn derive_emit_causation_id(caller_key: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(b"batten.action.cause/1\0");
@@ -634,7 +609,6 @@ fn collect_predicate_fields(pred: &Value, fields: &mut BTreeSet<String>) -> bool
         "not" => collect_predicate_fields(arg, fields),
         "and" | "or" => array_items(arg)
             .is_some_and(|terms| terms.iter().all(|t| collect_predicate_fields(t, fields))),
-        // Cross-record exists cannot be satisfied by a single-table covering index alone.
         "exists" => false,
         _ => false,
     }
@@ -657,7 +631,6 @@ fn has_top_level_indexed_access(pred: &Value, indexed: &BTreeSet<String>) -> boo
             .is_some_and(|field| indexed.contains(&field)),
         "and" => array_items(&members[0].1)
             .is_some_and(|terms| terms.iter().any(|t| has_top_level_indexed_access(t, indexed))),
-        // A term inside `or`, `ne`, or a standalone range (`lt`/`lte`/`gt`/`gte`) is insufficient.
         _ => false,
     }
 }
@@ -894,7 +867,6 @@ pub fn validate_emit_effect(
     Ok(())
 }
 
-/// Validate a batch `insert` effect against `umf.actions.insert/1`.
 pub fn validate_insert_effect(
     effect: &Value,
     allow_merge: bool,
@@ -990,7 +962,6 @@ pub fn validate_insert_effect(
     Ok(())
 }
 
-/// Validate a bounded `select` effect against `umf.actions.read/1`.
 pub fn validate_select_effect(
     effect: &Value,
     indexed_fields: &BTreeSet<String>,
@@ -1305,7 +1276,6 @@ pub fn validate_select_effect(
     Ok(())
 }
 
-/// Validate a declared `read` invocation effect against `umf.actions.read/1`.
 pub fn validate_read_effect(effect: &Value, path: &str) -> Result<(), EngineError> {
     if string_member(effect, "kind").and_then(|s| s.to_utf8().ok()).as_deref() != Some("read") {
         return Err(err("READ_EFFECT_INVALID", path, "expected kind read"));
@@ -1378,7 +1348,6 @@ fn is_valid_json_pointer(ptr: &str) -> bool {
     true
 }
 
-/// Validate a JSON field `patch` effect against `umf.actions.patch/1`.
 pub fn validate_patch_effect(
     effect: &Value,
     indexed_fields: &BTreeSet<String>,
@@ -1593,10 +1562,6 @@ pub fn validate_patch_effect(
     Ok(())
 }
 
-/// Validate a field merge rule declaration against `umf.actions.merge/1`.
-///
-/// - `add_only` is valid only on `text_set` / `set` fields.
-/// - `non_decreasing` is valid only on `int`, `integer`, `float`, or `timestamp` fields.
 pub fn validate_merge_rule(field_type: &str, rule: &str, path: &str) -> Result<(), EngineError> {
     match rule {
         "add_only" => {
@@ -1670,18 +1635,15 @@ mod tests {
         let t1 = parse_utc_rfc3339_ms("2026-01-15T12:00:00.500Z", "/issued_at").unwrap();
         assert_eq!(t1 - t0, 500);
 
-        // Leap year accepted; non-leap Feb 29 rejected; non-Z offset rejected; relative rejected.
         assert!(parse_utc_rfc3339_ms("2024-02-29T00:00:00Z", "/t").is_ok());
         assert!(parse_utc_rfc3339_ms("2026-02-29T00:00:00Z", "/t").is_err());
         assert!(parse_utc_rfc3339_ms("2026-01-15T12:00:00+00:00", "/t").is_err());
         assert!(parse_utc_rfc3339_ms("now", "/t").is_err());
         assert!(parse_utc_rfc3339_ms("2026-01-15", "/t").is_err());
 
-        // Future skew refused as invalid.
         let skew_err = check_horizon(t0 + 400_000, t0, None, 86_400_000, 300_000).unwrap_err();
         assert_eq!(skew_err.code, "invalid");
 
-        // Monotonic horizon survives clock rewind.
         let pruned_horizon = t0 + 86_400_000;
         let rewound_now = t0 + 60_000;
         let exp_err =
@@ -1693,7 +1655,6 @@ mod tests {
     fn sets_index_rule_and_expect_validation() {
         let indexed: BTreeSet<String> = ["id", "week"].into_iter().map(String::from).collect();
 
-        // Valid: top-level eq, top-level in, conjunctive and with indexed eq + range.
         assert!(validate_sets_where(&parse_json(r#"{"eq":["week","w1"]}"#), &indexed, "/w").is_ok());
         assert!(validate_sets_where(&parse_json(r#"{"in":["week",["w1","w2"]]}"#), &indexed, "/w").is_ok());
         assert!(validate_sets_where(
@@ -1703,7 +1664,6 @@ mod tests {
         )
         .is_ok());
 
-        // Invalid: unindexed eq, range-only on indexed field, bare or, ne.
         assert!(validate_sets_where(&parse_json(r#"{"eq":["locked",false]}"#), &indexed, "/w").is_err());
         assert!(validate_sets_where(&parse_json(r#"{"gt":["week","w1"]}"#), &indexed, "/w").is_err());
         assert!(validate_sets_where(
@@ -1714,13 +1674,11 @@ mod tests {
         .is_err());
         assert!(validate_sets_where(&parse_json(r#"{"ne":["week","w1"]}"#), &indexed, "/w").is_err());
 
-        // expect.min > expect.max rejected.
         let bad_expect = parse_json(
             r#"{"id":"e1","kind":"assert","record":"entries","where":{"eq":["week","w1"]},"limit":8,"expect":{"min":5,"max":2}}"#,
         );
         assert!(validate_sets_effect(&bad_expect, &indexed, "/e").is_err());
 
-        // on_limit: step restricts expect bounds to <= limit.
         let bad_step_expect = parse_json(
             r#"{"id":"e2","kind":"set","record":"entries","where":{"eq":["week","w1"]},"limit":2,"on_limit":"step","expect":{"min":0,"max":3},"values":{"locked":true}}"#,
         );
@@ -1745,13 +1703,11 @@ mod tests {
         );
         assert!(validate_emit_effect(&forbidden_id, &channels, "/e").is_err());
 
-        // Message ID derivation is deterministic and domain-separated (no concat collisions).
         assert_eq!(derive_emit_message_id("K1", 0), derive_emit_message_id("K1", 0));
         assert_ne!(derive_emit_message_id("k1", 0), derive_emit_message_id("k", 10));
         assert!(derive_emit_message_id("K1", 0).starts_with("m-"));
         assert!(derive_emit_causation_id("K1").starts_with("a-"));
 
-        // Admission checks.
         let exec = ExecutorCapabilities {
             isolation: IsolationLevel::ReadCommitted,
             evaluation: EvaluationMode::InDatabase,
@@ -1781,22 +1737,16 @@ mod tests {
         };
         assert!(check_executor_admission(&exec, &req).is_ok());
 
-        // Predicate protection stronger than executor -> refused.
         req.min_predicate_protection = Some(PredicateProtection::Predicate);
         assert!(check_executor_admission(&exec, &req).is_err());
         req.min_predicate_protection = Some(PredicateProtection::MatchedRows);
 
-        // Emit with optional caller key -> refused.
         req.caller_key = CallerKeyPolicy::Optional;
         assert!(check_executor_admission(&exec, &req).is_err());
     }
 
-    // --- In-memory reference simulator for fixtures/actions-tx/*.json ---
-
     #[derive(Clone, Debug, PartialEq)]
     struct SimRow {
-        /// Typed row identity: string, integer, or composite-key object.
-        /// Integer `42` and string `"42"` are distinct rows and cursors.
         id: Value,
         fields: BTreeMap<String, Value>,
     }
@@ -1863,8 +1813,6 @@ mod tests {
         parse_json(&s)
     }
 
-    /// Type discriminant used for the deterministic total order over typed row
-    /// identities: null < bool < number < string < array/object.
     fn id_rank(v: &Value) -> u8 {
         match v {
             Value::Null => 0,
@@ -1875,8 +1823,6 @@ mod tests {
         }
     }
 
-    /// Renders a value as canonical JSON with object members sorted by key, so
-    /// composite-key bindings and comparisons do not depend on member order.
     fn sort_json_members(v: &serde_json::Value) -> serde_json::Value {
         match v {
             serde_json::Value::Object(map) => {
@@ -1895,9 +1841,6 @@ mod tests {
     }
 
     /// Total order over typed row identities (CONTRACT-911 step continuation):
-    /// numbers compare numerically, strings lexicographically, composite keys by
-    /// canonical JSON; values of different kinds never compare equal, and integer
-    /// `42` never equals or orders like string `"42"`.
     fn cmp_ids(a: &Value, b: &Value) -> std::cmp::Ordering {
         use std::cmp::Ordering;
         let (ra, rb) = (id_rank(a), id_rank(b));
@@ -1916,8 +1859,6 @@ mod tests {
         }
     }
 
-    /// Canonical, type-preserving rendering of a cursor value for idempotency
-    /// bindings: integer `42` renders `42`, string `"42"` renders `"42"`.
     fn canonical_cursor(c: &Value) -> String {
         sort_json_members(&umf_to_json(c)).to_string()
     }
@@ -2144,9 +2085,6 @@ mod tests {
     }
 
     /// Normalizes `invoke.cursor` (CONTRACT-911 line 138: a single-column string
-    /// or integer key, a composite-key object, or null) keeping its typed form
-    /// for idempotency bindings and step-continuation comparisons.
-    /// Absent and explicit null both mean "no cursor".
     fn cursor_key(cursor: &Value) -> Option<Value> {
         match cursor {
             Value::Null => None,
@@ -2169,7 +2107,6 @@ mod tests {
         s
     }
 
-    /// Collects every `{"param": "<name>"}` reference inside `value`.
     fn collect_param_refs(value: &Value, out: &mut BTreeSet<String>) {
         if let Some(entries) = object_members(value) {
             if entries.len() == 1 {
@@ -2189,10 +2126,6 @@ mod tests {
     }
 
     /// CONTRACT-915 admission for `read` effects: `(name, version)` must be a
-    /// declared read, every declared parameter must be supplied, and every
-    /// `{"param": ...}` reference in the declared select must name a declared
-    /// parameter. Invalid bindings are rejected here instead of silently
-    /// substituting null at resolution time.
     fn check_read_binding(
         effect: &Value,
         declared_reads: &BTreeMap<(String, i64), Value>,
@@ -2243,7 +2176,6 @@ mod tests {
             .unwrap_or_default();
         let allow_merge = profiles.contains(PROFILE_MERGE_V1);
 
-        // Parse record merge declarations and validate them with validate_merge_rule.
         let mut merge_rules: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
         if let Some(records) = member(&doc, "records").and_then(object_members) {
             for (rec_name, rec_val) in records {
@@ -2264,7 +2196,6 @@ mod tests {
             }
         }
 
-        // Parse declared reads.
         let mut declared_reads: BTreeMap<(String, i64), Value> = BTreeMap::new();
         if let Some(reads) = member(&doc, "reads").and_then(array_items) {
             for r in reads {
@@ -2274,7 +2205,6 @@ mod tests {
             }
         }
 
-        // Collect all actions (single "action" or multi "actions" map) and validate every effect + IR serde.
         let mut actions_map: BTreeMap<String, Value> = BTreeMap::new();
         let default_action_name: Option<String>;
         if let Some(single) = member(&doc, "action") {
@@ -2291,7 +2221,6 @@ mod tests {
         }
 
         for (aname, action) in &actions_map {
-            // Verify every fixture action deserializes cleanly into typed serde ActionDoc IR.
             let action_json = umf_to_json(action);
             let parsed_ir: crate::actions::ir::ActionDoc = serde_json::from_value(action_json)
                 .unwrap_or_else(|e| panic!("fixture {} action {aname} IR serde failed: {e}", path.display()));
@@ -2351,7 +2280,6 @@ mod tests {
             }
         }
 
-        // Load initial state.
         let init = member(&doc, "initial_state").unwrap();
         let mut tables: BTreeMap<String, Vec<SimRow>> = BTreeMap::new();
         for (k, v) in object_members(init).unwrap() {
@@ -2420,7 +2348,6 @@ mod tests {
                 let issued_str = string_member(invoke, "issued_at").unwrap().to_utf8().unwrap();
                 let inputs = member(invoke, "inputs").unwrap();
                 // CONTRACT-911 line 138: cursor may be a string, an integer,
-                // a composite-key object, or null; never only a string.
                 let cursor = member(invoke, "cursor").and_then(cursor_key);
                 let binding = format!(
                     "{step_action_name}|{}",
@@ -2461,7 +2388,6 @@ mod tests {
                                 r
                             }
                         } else {
-                            // Savepoint copy of tables & outbox.
                             let mut tx_tables = tables.clone();
                             let mut tx_outbox = outbox.clone();
                             let mut rejection: Option<(String, String, usize)> = None;
@@ -2541,7 +2467,6 @@ mod tests {
                                                     statuses.push(serde_json::json!({"key": umf_to_json(&row_id), "status": "updated"}));
                                                 }
                                                 "merge" => {
-                                                    // Check if any non_decreasing field is strictly stale.
                                                     let stale = rec_rules.is_some_and(|rules| {
                                                         rules.iter().any(|(f, rule)| {
                                                             rule == "non_decreasing"
@@ -2736,7 +2661,6 @@ mod tests {
                             }
 
                             let outcome = if let Some((code, eid, eidx)) = rejection {
-                                // Savepoint rollback: discard tx_tables & tx_outbox, commit rejection receipt.
                                 SimResponse {
                                     status: "rejected".into(),
                                     code: Some(code),
@@ -2902,7 +2826,6 @@ mod tests {
     fn extended_predicates_not_null_and_exists() {
         let indexed: BTreeSet<String> = ["id", "week"].into_iter().map(String::from).collect();
 
-        // Valid conjunctive predicate using not, is_null, not_null, and exists with nested where.
         let ok_pred = parse_json(
             r#"{
                 "and": [
@@ -2916,7 +2839,6 @@ mod tests {
         );
         assert!(validate_sets_where(&ok_pred, &indexed, "/w").is_ok());
 
-        // Standalone not / is_null / not_null / exists do not satisfy index rule.
         assert!(validate_sets_where(&parse_json(r#"{"not":{"eq":["week","w1"]}}"#), &indexed, "/w").is_err());
         assert!(validate_sets_where(&parse_json(r#"{"is_null":"week"}"#), &indexed, "/w").is_err());
         assert!(validate_sets_where(&parse_json(r#"{"not_null":"week"}"#), &indexed, "/w").is_err());
@@ -2927,7 +2849,6 @@ mod tests {
         )
         .is_err());
 
-        // Invalid syntax inside is_null / not_null / exists.
         assert!(validate_sets_where(
             &parse_json(r#"{"and":[{"eq":["week","w1"]},{"is_null":123}]}"#),
             &indexed,
@@ -2959,7 +2880,6 @@ mod tests {
         )
         .is_err());
 
-        // Depth limit 32 respected through `not` chains.
         let mut deep = String::from(r#"{"eq":["week","w1"]}"#);
         for _ in 0..33 {
             deep = format!(r#"{{"not":{deep}}}"#);
@@ -2972,25 +2892,21 @@ mod tests {
     fn expect_on_unmet_and_override_merge_validation() {
         let indexed: BTreeSet<String> = ["id", "week"].into_iter().map(String::from).collect();
 
-        // on_unmet: report and override_merge: true on set -> valid.
         let ok_set = parse_json(
             r#"{"id":"s1","kind":"set","record":"entries","key":"e1","values":{"count":0},"override_merge":true,"expect":{"min":1,"max":1,"on_unmet":"report"}}"#,
         );
         assert!(validate_sets_effect(&ok_set, &indexed, "/e").is_ok());
 
-        // on_unmet: report on assert -> valid.
         let ok_assert = parse_json(
             r#"{"id":"a1","kind":"assert","record":"entries","where":{"eq":["week","w1"]},"limit":10,"expect":{"max":0,"on_unmet":"report"}}"#,
         );
         assert!(validate_sets_effect(&ok_assert, &indexed, "/e").is_ok());
 
-        // Invalid on_unmet value -> error.
         let bad_unmet = parse_json(
             r#"{"id":"a2","kind":"assert","record":"entries","key":"e1","expect":{"min":1,"on_unmet":"ignore"}}"#,
         );
         assert!(validate_sets_effect(&bad_unmet, &indexed, "/e").is_err());
 
-        // override_merge on delete -> error; non-boolean override_merge on set -> error.
         let bad_ov_del = parse_json(
             r#"{"id":"d1","kind":"delete","record":"entries","key":"e1","override_merge":true}"#,
         );
@@ -3009,7 +2925,6 @@ mod tests {
         );
         assert!(validate_insert_effect(&ok_ins, false, "/e").is_ok());
 
-        // on_conflict: merge requires allow_merge = true.
         let merge_ins = parse_json(
             r#"{"id":"i2","kind":"insert","record":"entries","rows":[{"id":"e1","tags":["a"]}],"on_conflict":"merge"}"#,
         );
@@ -3017,7 +2932,6 @@ mod tests {
         assert_eq!(merge_err.code, "INSERT_MERGE_NOT_ALLOWED");
         assert!(validate_insert_effect(&merge_ins, true, "/e").is_ok());
 
-        // Empty rows, empty row object, and invalid on_conflict rejected.
         let empty_rows = parse_json(r#"{"id":"i3","kind":"insert","record":"entries","rows":[]}"#);
         assert!(validate_insert_effect(&empty_rows, false, "/e").is_err());
 
@@ -3034,13 +2948,11 @@ mod tests {
     fn select_and_read_effect_validation() {
         let indexed: BTreeSet<String> = ["id", "week"].into_iter().map(String::from).collect();
 
-        // Valid indexed fields select with order_by.
         let ok_sel = parse_json(
             r#"{"id":"q1","kind":"select","record":"entries","where":{"eq":["week","w1"]},"fields":["id","hours"],"order_by":[{"field":"id","desc":true}],"limit":50}"#,
         );
         assert!(validate_select_effect(&ok_sel, &indexed, "/e").is_ok());
 
-        // Valid aggregate select covered by index (no where) and with indexed where.
         let ok_agg = parse_json(
             r#"{"id":"q2","kind":"select","record":"entries","aggregate":{"n":"count"},"group_by":["week"],"order_by":[{"field":"n","desc":true}],"limit":20}"#,
         );
@@ -3051,7 +2963,6 @@ mod tests {
         );
         assert!(validate_select_effect(&ok_agg_p, &indexed, "/e").is_ok());
 
-        // Row select without where or with unindexed where rejected.
         let no_where = parse_json(
             r#"{"id":"q4","kind":"select","record":"entries","fields":["id"],"limit":10}"#,
         );
@@ -3065,7 +2976,6 @@ mod tests {
             "SETS_INDEX_REQUIRED"
         );
 
-        // Both fields and aggregate, or group_by with fields, or order_by outside output -> rejected.
         let both = parse_json(
             r#"{"id":"q6","kind":"select","record":"entries","where":{"eq":["week","w1"]},"fields":["id"],"aggregate":{"n":"count"},"limit":10}"#,
         );
@@ -3076,7 +2986,6 @@ mod tests {
         );
         assert!(validate_select_effect(&bad_order, &indexed, "/e").is_err());
 
-        // Declared read validation.
         let ok_read = parse_json(
             r#"{"id":"r1","kind":"read","name":"open_entries","version":1,"params":{"week":"w1"}}"#,
         );
@@ -3090,7 +2999,6 @@ mod tests {
     fn patch_effect_and_merge_rule_validation() {
         let indexed: BTreeSet<String> = ["id", "week"].into_iter().map(String::from).collect();
 
-        // Key-addressed patch with all 4 ops and on_unmet: report.
         let ok_patch = parse_json(
             r#"{
                 "id":"p1",
@@ -3109,7 +3017,6 @@ mod tests {
         );
         assert!(validate_patch_effect(&ok_patch, &indexed, "/e").is_ok());
 
-        // Where-addressed patch with indexed access and step.
         let ok_where_patch = parse_json(
             r#"{
                 "id":"p2",
@@ -3124,7 +3031,6 @@ mod tests {
         );
         assert!(validate_patch_effect(&ok_where_patch, &indexed, "/e").is_ok());
 
-        // Bad JSON pointer, keep_last: 0, empty ops, unindexed where -> rejected.
         let bad_ptr = parse_json(
             r#"{"id":"p3","kind":"patch","record":"entries","key":"e1","field":"body","ops":[{"set":"status","value":1}]}"#,
         );
@@ -3148,7 +3054,6 @@ mod tests {
             "SETS_INDEX_REQUIRED"
         );
 
-        // Merge rules (`umf.actions.merge/1`).
         assert!(validate_merge_rule("text_set", "add_only", "/f").is_ok());
         assert!(validate_merge_rule("set", "add_only", "/f").is_ok());
         assert!(validate_merge_rule("text", "add_only", "/f").is_err());
@@ -3194,7 +3099,6 @@ mod tests {
             supports_step: true,
         };
 
-        // Every extension profile without tx/2 is refused.
         for ext in [
             PROFILE_SETS_V1,
             PROFILE_EMIT_V1,
@@ -3220,7 +3124,6 @@ mod tests {
             );
         }
 
-        // read/1 with tx/2 but without sets/1 is refused; with sets/1 it is admitted.
         let mut read_req = ActionRequirements {
             profiles: [PROFILE_TX_V2, PROFILE_READ_V1]
                 .into_iter()
@@ -3240,7 +3143,6 @@ mod tests {
         read_req.profiles.insert(PROFILE_SETS_V1.into());
         assert!(check_executor_admission(&exec, &read_req).is_ok());
 
-        // insert/1, patch/1, merge/1 with tx/2 are admitted.
         for ext in [PROFILE_INSERT_V1, PROFILE_PATCH_V1, PROFILE_MERGE_V1] {
             let req = ActionRequirements {
                 profiles: [PROFILE_TX_V2, ext].into_iter().map(String::from).collect(),

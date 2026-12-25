@@ -1,4 +1,3 @@
-//! Scratch tagged-wire binding for native PostgreSQL catalog capture operations.
 use crate::{decode, encode, field, result_envelope};
 use umf_core::{postgresql_catalog as pg, Context, EngineError, Utf16, Value};
 pub const PROFILE: &str = "umf.postgresql-catalog-wire/1";
@@ -521,8 +520,6 @@ fn validate<'a>(request: &'a Value, ctx: &mut Context<'_>) -> Result<&'static st
     Ok(op)
 }
 
-/// Parser-dependent native counterpart of the opaque browser ParserSession.
-/// The runtime injects the admitted backend; caller input cannot select one.
 pub fn execute_with_parser_backend(
     request: &Value,
     backend: &dyn umf_core::parser_backend_protocol::PostgresqlParserBackend,
@@ -536,8 +533,6 @@ pub fn execute_with_parser_backend(
             "Pinned PostgreSQL parser backend required",
         ));
     }
-    // An explicit parser response remains an explicit caller capability. The
-    // native backend is selected only when the caller supplied none.
     if field(request, "parser").is_some()
         && matches!(
             op,
@@ -1456,9 +1451,6 @@ fn execute_wire_context(wire: &str, ctx: &mut Context<'_>, owned: bool) -> Strin
     result_envelope(result)
 }
 
-/// Parser-enabled wire entrypoint used by runtimes that have explicitly
-/// admitted a PostgreSQL parser backend. The backend itself is never chosen
-/// from request data and receives the same controlled operation context.
 pub fn execute_wire_with_parser_backend_default(wire: &str, backend: &dyn umf_core::parser_backend_protocol::PostgresqlParserBackend) -> String {
     execute_backend_context(wire, backend, &mut Context::ordinary(), true)
 }

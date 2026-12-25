@@ -41,8 +41,6 @@ fn kind_nullability_operation(
     }
 }
 
-/// Retained immutable resources/engine for one Core kind/nullability factory.
-/// Construction admits resources once; each method gets a fresh operation Context.
 #[wasm_bindgen]
 pub struct CoreKindNullabilityRuntime {
     engine: Arc<Engine>,
@@ -132,7 +130,6 @@ impl CoreKindNullabilityRuntime {
             .map_err(|error| Error::new(&umf_core_wire::error_envelope(error)).into())
     }
 
-    /// Stage receipt-first Core Key verification on this runtime's retained Engine.
     #[wasm_bindgen(js_name = prepareVerification)]
     pub fn prepare_verification(
         &self,
@@ -171,7 +168,6 @@ impl CoreKindNullabilityRuntime {
             .map_err(|error| Error::new(&umf_core_wire::error_envelope(error)).into())
     }
 
-    /// Finish the one-use stage; consume it before decoding current as before.
     #[wasm_bindgen(js_name = finishVerification)]
     pub fn finish_verification(
         &self,
@@ -332,8 +328,6 @@ impl CoreKindNullabilityRuntime {
         };
         umf_core_wire::result_envelope(result)
     }
-    /// Execute the Rust-owned extension edit with one cumulative operation
-    /// Context across prevalidation, callback and postvalidation.
     #[wasm_bindgen(js_name = executeModelEditWire)]
     pub fn execute_model_edit_wire(
         &self,
@@ -524,7 +518,6 @@ struct WasmHostJson {
     string_lengths: BTreeMap<u64, usize>,
 }
 
-/// Reuse the invocation-local opaque reflection adapter for source import.
 pub(super) fn protobuf_source_host(dispatcher: &Function) -> impl HostJsonReflection {
     WasmHostJson {
         dispatcher: dispatcher.clone(),
@@ -564,8 +557,6 @@ impl HostJsonReflection for WasmHostJson {
     fn release_descriptor_snapshot(&mut self, _token: u64) {}
 }
 
-/// Opt-in general JSON admission over opaque host handles. Reflection order,
-/// cycles, limits and the copied value are owned by the shared Rust core.
 #[wasm_bindgen(js_name = executeCopyJsonHostJson)]
 pub fn execute_copy_json_host_json(
     value_handle: u32,
@@ -741,7 +732,6 @@ pub fn execute_core_schema_properties_host_json(
     umf_core_wire::result_envelope(result)
 }
 
-/// Private opt-in Core Cardinality route with one Rust-owned operation Context.
 #[wasm_bindgen(js_name = executeCoreCardinalityHostJson)]
 pub fn execute_core_cardinality_host_json(
     resources_wire: &str,
@@ -797,7 +787,6 @@ pub fn execute_core_cardinality_host_json(
     umf_core_wire::result_envelope(result)
 }
 
-/// Private opt-in host route for R8 Selection. Kept outside the package roots.
 #[wasm_bindgen(js_name = executeCoreElementSelectionHostJson)]
 pub fn execute_core_element_selection_host_json(
     resources_wire: &str,
@@ -850,7 +839,6 @@ pub fn execute_core_element_selection_host_json(
     umf_core_wire::result_envelope(result)
 }
 
-/// Private R8 carrier probe: return a host-owned invocation result by identity.
 #[wasm_bindgen(js_name = executeCoreOpaqueReturnHostJson)]
 pub fn execute_core_opaque_return_host_json(
     function_handle: u32,
@@ -876,7 +864,6 @@ pub fn execute_core_opaque_return_host_json(
     umf_core_wire::result_envelope(result)
 }
 
-/// Private staged caller-owned Registry.kindRuntime validation delegation.
 #[wasm_bindgen(js_name = executeCoreKindRuntimeValidationHostJson)]
 pub fn execute_core_kind_runtime_validation_host_json(
     has_registry: bool,
@@ -1486,7 +1473,6 @@ fn bridge_error() -> EngineError {
     )
 }
 
-/// Retained immutable engine and Dataset schemas for the host-admission facade.
 #[wasm_bindgen]
 pub struct CoreDatasetValuesRuntime {
     engine: Engine,

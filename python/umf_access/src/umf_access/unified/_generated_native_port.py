@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Narrow target-owned port for verifier-issued generated native reads.
-
-This port is the only cross-layer surface used by the generated adapter. It
-keeps session leasing, lifecycle observations, result validation, and error
-redaction owned by UMF's established native runtime.
-"""
-
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
@@ -35,8 +28,6 @@ from .table_reads import _supported_obligations, _TableReader
 
 
 class GeneratedNativeExecutionPort:
-    """Fixed operations shared by generated readers and UMF native sessions."""
-
     prepare_probe = staticmethod(_prepare_generated)
     check_principal = staticmethod(_check_principal)
     drive_async = staticmethod(_drive_async)
@@ -55,13 +46,11 @@ class GeneratedNativeExecutionPort:
     async def open_request_snapshot(
         session, identity: SessionIdentity
     ) -> AsyncIterator[object]:
-        """Open only the generated request's adapter-owned RR data lease."""
         async with session._open_snapshot(identity) as native:
             yield native
 
     @staticmethod
     async def request_settings(session, native, identity, expected=None):
-        """Recheck the admitted host role and settings on one held lease."""
         async with session.control_cursor(native) as cursor:
             await cursor.execute(ROLE_SETTINGS_CHECK)
             row = await cursor.fetchone()

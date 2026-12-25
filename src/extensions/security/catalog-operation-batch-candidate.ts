@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Private atomic logical evaluation. Supplied operation completeness and cut trust are premises. */
 import {copyJson} from '../../model/json';
 import {readCandidateCatalogProgram} from './catalog-program-candidate';
 import {CandidateSecurityOperationBudget} from './operation-budget-candidate';
@@ -11,7 +10,6 @@ export interface CandidateCatalogOperationBatchResult {
 }
 const fail=():never=>{throw Error('SECURITY_OPERATION_BATCH_REFUSED');};
 function freeze<T>(v:T):T{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v).forEach(freeze);Object.freeze(v);}return v;}
-/** Completed means evaluated, never permitted. A denied/unknown action remains an explicit decision. */
 export function evaluateCandidateCatalogOperationBatch(handle:unknown,ownerInput:unknown,cutInput:unknown,operationsInput:unknown):CandidateCatalogOperationBatchResult {
  const refused=()=>freeze<CandidateCatalogOperationBatchResult>({status:'refused',complete:false,authority:false,operations:[]});
  try{

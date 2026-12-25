@@ -33,9 +33,6 @@ fn dispatch(input_le:&[u8],source_id_le:&[u8],project:fn(&[u16],&[u16])->Result<
     if input_le.len()%2!=0 { return wire_error("UTF16_WIRE","Malformed UTF-16 input buffer") }
     if input_le.len()/2>INPUT_LIMIT { return wire_error("LIMIT","Native JSON exceeds text limit") }
     let input=utf16le(input_le).expect("even UTF-16 byte length checked");
-    // Check the caller-owned buffer before copying its units. Oversized and
-    // malformed source IDs remain an ordinary identity refusal in core, after
-    // JSON parsing, matching the predecessor's error order.
     let source=if source_id_le.len()>0 && source_id_le.len()%2==0 && source_id_le.len()/2<=SOURCE_LIMIT {
         utf16le(source_id_le).expect("even bounded source length checked")
     } else { Vec::new() };
@@ -46,7 +43,6 @@ pub fn project_sec_submissions_utf16_wire(input_le:Buffer,source_id_le:Buffer)->
 #[napi(js_name="projectSecCompanyFactsUtf16Wire")]
 pub fn project_sec_company_facts_utf16_wire(input_le:Buffer,source_id_le:Buffer)->String { dispatch(input_le.as_ref(),source_id_le.as_ref(),domain_pack_sec::project_sec_company_facts) }
 
-/// N-API's UTF-16 conversion includes a terminator; remove only its final sentinel.
 #[allow(dead_code)]
 fn napi_string_units(value:JsUnknown)->NapiResult<Vec<u16>> {
     if value.get_type()?!=ValueType::String { return Err(Error::new(Status::InvalidArg,"input must be JSON text")) }

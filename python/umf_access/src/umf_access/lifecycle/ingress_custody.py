@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Durable external journal primitives for G11 target custody.
-
-The journal is deliberately separate from the PostgreSQL ingress store.  Its
-append chain is an external source of original intent and sequence; it is not
-by itself proof that a local server, process, data directory, or endpoint is
-owned.  Production ``TargetCustodian`` issuance remains fail-closed until the
-bootstrap-enrolled native owner/supervisor adapter is implemented.
-"""
 from __future__ import annotations
 
 import fcntl
@@ -55,8 +47,6 @@ _CUSTODY_SEAL = object()
 
 
 class _OwnerRegistrationEvidence:
-    """Private result tied to the exact bootstrap-enrolled resolver object."""
-
     __slots__ = ('native_attestation', 'observation', 'payload', 'request', 'resolver')
 
     def __init__(self, seal: object, resolver: object, request: object, payload: dict[str, Any],
@@ -74,8 +64,6 @@ class _OwnerRegistrationEvidence:
 
 
 class _OwnerRegistrationResolver:
-    """Exact enrolled resolver binding; a structural protocol is not accepted."""
-
     __slots__ = ('_context', '_observe', '_resolve', 'adapter', 'issuer')
 
     def __init__(self, seal: object, issuer: object, adapter: object,
@@ -94,7 +82,6 @@ class _OwnerRegistrationResolver:
         self._observe = observe
 
     def require_control_lease(self, value: object, *, operation_kind: str) -> object:
-        """Resolve the fixed physical bootstrap lease without an adapter callback."""
         from .owner_bootstrap import _resolve_original_control_lease
 
         return _resolve_original_control_lease(
@@ -130,7 +117,6 @@ class _OwnerRegistrationResolver:
 
 def _bind_owner_registration_resolver(issuer: object, adapter: object,
                                       control_context: object) -> _OwnerRegistrationResolver:
-    """Private bootstrap seam; only trusted host bootstrap may call this."""
     return _OwnerRegistrationResolver(_OWNER_RESOLVER_SEAL, issuer, adapter,
                                       control_context)
 
@@ -138,7 +124,6 @@ def _bind_owner_registration_resolver(issuer: object, adapter: object,
 def _issue_owner_registration_evidence(resolver: _OwnerRegistrationResolver, request: object,
                                        payload: dict[str, Any], observation: dict[str, Any],
                                        native_attestation: object) -> _OwnerRegistrationEvidence:
-    """Private issuer seam used by the enrolled native owner adapter."""
     from .generation_ingress import OwnerEnrollmentRequest
 
     if (type(resolver) is not _OwnerRegistrationResolver
@@ -157,8 +142,6 @@ def _issue_owner_registration_evidence(resolver: _OwnerRegistrationResolver, req
 
 
 class _VerifiedTargetCustody:
-    """Nonserializable binding from an issued handle to its retained origin."""
-
     __slots__ = ('_seal', 'custodian', 'native_attestation', 'reference', 'registration')
 
     def __init__(self, seal: object, custodian: object, registration: dict[str, Any],
@@ -176,12 +159,6 @@ class _VerifiedTargetCustody:
 
 
 class ExternalCustodyJournal:
-    """Private append journal; it cannot detect replacement by an older copy alone.
-
-    The enrolled native owner/controller must compare this sequence against its
-    independently retained original custody chain before issuing capabilities.
-    """
-
     __slots__ = ('_birth_bytes', '_birth_handle', '_context', '_custodian_id',
                  '_issuer', '_lock_path', '_path', '_profile', '_resolver',
                  '_supervisor')
@@ -213,7 +190,6 @@ class ExternalCustodyJournal:
     def _open_original_02(cls, birth_handle: object, *, resolver: _OwnerRegistrationResolver,
                           control_lease: object,
                           operation_kind: str) -> ExternalCustodyJournal:
-        """Open only the bootstrap-selected original 0.2 journal under its lease."""
         from .owner_bootstrap import _resolve_original_target_custody_journal_birth
         if type(resolver) is not _OwnerRegistrationResolver:
             raise CustodyJournalError('journal-origin-unverified')
@@ -297,8 +273,6 @@ class ExternalCustodyJournal:
                 chunks.extend(chunk)
             if len(chunks) > _MAX_BYTES:
                 raise CustodyJournalError('journal-capacity')
-            # Re-observation after an interrupted replace fsyncs the visible
-            # inode and parent entry before any capability may be reissued.
             os.fsync(fd)
         except OSError:
             raise CustodyJournalError('journal-read-failed') from None
@@ -370,7 +344,6 @@ class ExternalCustodyJournal:
             os.close(fd)
 
     def _append(self, kind: str, payload: dict[str, Any]) -> dict[str, Any]:
-        """Internal trusted-adapter seam; never accept a caller authorization here."""
         allowed_kinds = _KINDS_02 if self._profile == JOURNAL_PROFILE_02 else _KINDS
         if kind not in allowed_kinds:
             raise CustodyJournalError('journal-invalid')
@@ -489,7 +462,6 @@ class ExternalCustodyJournal:
                     pass
 
     def snapshot(self) -> dict[str, Any]:
-        """Return only non-secret journal state for diagnostics; payloads stay private."""
         doc = self._load()
         state = _replay(doc['events'], profile=self._profile)
         pending = {key: value['id'] for key, value in state.items()
@@ -508,13 +480,6 @@ class ExternalCustodyJournal:
             return self._read()
 
 class LocalTargetCustodian:
-    """External journal plus identity-bound custody handle issuance.
-
-    The constructor is private-bootstrap-only.  The enrolled adapter must
-    resolve an original owner request and return object-bound native evidence;
-    this file journal cannot establish physical target ownership on its own.
-    """
-
     __slots__ = ('_handles', '_issuer', '_journal', '_resolver', 'custodian_id', 'provider_id')
 
     def __init__(self, seal: object, journal: ExternalCustodyJournal,
@@ -546,8 +511,6 @@ class LocalTargetCustodian:
         document = self._journal._load()
         current = _replay(document['events'], profile=self._journal._profile)['registration']
         if current is None:
-            # An original durable intent is recorded before any subsequent
-            # provider enrollment operation.  It is never replaced on restart.
             _validate_observation(evidence.observation, payload)
             approval = payload['ownerApproval']
             expected_intent = {
@@ -562,9 +525,6 @@ class LocalTargetCustodian:
                     control_lease, operation_kind='registration-apply')
                 self._journal._append('registration-intent', expected_intent)
             except CustodyJournalError:
-                # The atomic replace may have completed before its acknowledgement
-                # was lost.  Reconcile only the same original intent; never retry
-                # with a new registration identity.
                 observed = self._journal._load()
                 intents = [event['payload'] for event in observed['events']
                            if event['kind'] == 'registration-intent']
@@ -633,13 +593,6 @@ class LocalTargetCustodian:
 
     def reattach_confirmed_target(self, owner_enrollment: object, *,
                                   control_lease: object) -> object:
-        """Reissue volatile custody for the exact already-confirmed registration.
-
-        This recovery path is deliberately read-only: it requires the original
-        intent and confirmation in the journal, re-resolves the exact owner
-        request, and obtains a fresh native observation.  It never appends an
-        observation or confirmation and cannot create a new registration.
-        """
         from .generation_ingress import OwnerEnrollmentRequest, TargetCustody
 
         self._resolver.require_control_lease(
@@ -727,7 +680,6 @@ class LocalTargetCustodian:
 def _bootstrap_local_target_custodian(journal: ExternalCustodyJournal,
                                       custodian_id: str, provider_id: str,
                                       resolver: _OwnerRegistrationResolver) -> LocalTargetCustodian:
-    """Private trusted-bootstrap entry; not a user-selected resolver API."""
     return LocalTargetCustodian(_CUSTODY_SEAL, journal, custodian_id, provider_id, resolver)
 
 
@@ -735,7 +687,6 @@ def _bootstrap_original_02_target_custodian(
         birth_handle: object, *, custodian_id: str, provider_id: str,
         resolver: _OwnerRegistrationResolver, control_lease: object,
         operation_kind: str) -> LocalTargetCustodian:
-    """Select the fresh external 0.2 journal only through original birth custody."""
     journal = ExternalCustodyJournal._open_original_02(
         birth_handle, resolver=resolver, control_lease=control_lease,
         operation_kind=operation_kind)
@@ -744,7 +695,6 @@ def _bootstrap_original_02_target_custodian(
 
 
 def _target_capability_seal() -> object:
-    """Internal access to the opaque-handle seal, never a public issuer API."""
     from . import generation_ingress
 
     return generation_ingress._CAPABILITY_SEAL

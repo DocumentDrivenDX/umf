@@ -42,6 +42,11 @@ packages depend on it; it never imports generated packages by name. Hosts own
 connections, pools, credentials, configuration and deployment. Engine adapters
 for Truss and Ashlar implement these protocols in their own repositories
 (CONTRACT-069). Native SQL action semantics for raw tables are CONTRACT-073.
+Under [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md) and
+the DB-001 outcome, the raw-table adapters and the table lifecycle leave UMF for
+the host, in the order ADR-010 decision 6 gives. Until they move, the decisions
+they make move into core functions, and the adapters keep only connections,
+transactions and statement execution.
 
 ## Normative Surface
 

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Portable Python client generation. The input source is retained verbatim;
-//! all generated model data is derived from the admitted core value.
 
 use super::{
     python::{self, string_literal},
@@ -251,8 +249,6 @@ fn host_selection_v4(
     if length > max_items {
         return Err(EngineError::new("RESOURCE_LIMIT", path.into(), "V4 host-read resource limit exceeded"));
     }
-    // Charge the bounded captured-position inventory before reserving or
-    // reading any indexed values. A meter callback here may mutate unread slots.
     ctx.charge_work(length, Utf16::default())?;
     let mut result = Vec::new();
     result.try_reserve(length).map_err(|_| EngineError::new("RESOURCE_LIMIT", path.into(), "V4 host-read resource limit exceeded"))?;
@@ -387,8 +383,6 @@ fn py_name(
         }
         expanded.push(ch);
     }
-    // JS split(/[_. -]+/) retains empty leading/trailing words. In class
-    // position its optional first-character expression spells them undefined.
     let mut words = Vec::new();
     let mut word = String::new();
     let mut separator = false;
@@ -1387,9 +1381,6 @@ fn generate_inner(
             }
         }
     }
-    // Legacy checks qualified identities and legacy action declarations
-    // before evaluating the records expression. Keep that getter behind both
-    // semantic refusal gates.
     let mut selected_units = 0usize;
     if let Some(host) = host_read.as_deref_mut() {
         records_req = if v4 {
@@ -1398,13 +1389,7 @@ fn generate_inner(
             host_selection(host_read_value(host, "SelectRecords", None)?, "/records", ctx)?
         };
     }
-    // Validate the general UMF envelope. Semantic extensions are admitted only
-    // after their operation-specific inspectors have completed successfully.
 
-    // Match tableClients' selection boundary: a tables package is inspected
-    // only when at least one record in that module is selected. A document may
-    // retain an unrelated or empty tables extension without making it part of
-    // this generated client's semantic closure.
     let mut has_tables = false;
     for module in modules {
         ctx.charge_work(1, Utf16::default())?;
@@ -1501,7 +1486,6 @@ fn generate_inner(
             ctx,
         )?;
     }
-    // Core read uses the core-only default registry, matching the TS reader.
 
     let mut records = Vec::<Record>::new();
     for module in modules {
@@ -2252,8 +2236,6 @@ fn generate_inner(
             }
         }
     }
-    // Stage-one output is intentionally separate; this operation returns a
-    // Python-client inventory and keeps source text exact.
     let mut description = Value::Object(vec![
         (Utf16::from("contract"), strval("umf.access/1")),
         (Utf16::from("umf"), strval("0.10.0")),
@@ -2544,8 +2526,6 @@ fn action_meta(a: &ActionInfo, ctx: &mut Context<'_>) -> Result<Value, EngineErr
 }
 fn field_meta(f: &Field, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     let path = Utf16::from(format!("/fields/{}", f.id));
-    // Reserve the fixed metadata members and copied text before constructing
-    // their Values. Opaque trees go through the core metered copy kernel below.
     let text_units =
         f.id.len()
             .saturating_add(f.name.len())

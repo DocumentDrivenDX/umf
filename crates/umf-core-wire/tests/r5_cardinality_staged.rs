@@ -226,8 +226,6 @@ fn cardinality_identity_shape_uses_domain_refusal_after_transport_admission() {
         );
     }
 
-    // Duplicate member names are rejected by tagged transport admission
-    // before model dispatch, so they cannot reach cardinality identity logic.
     let duplicate = r#"{"op":"model/inspectCoreCardinality","resources":{},"source":{},"identity":{"module":"m","module":"other","element":"e"}}"#;
     let response: serde_json::Value = serde_json::from_str(&execute_request(
         duplicate,

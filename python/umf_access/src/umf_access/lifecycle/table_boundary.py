@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Fixed source-table boundaries, including incoming references and triggers."""
-
-# Parameters: complete module relation OIDs twice, then schema/table names.
-# Constraint triggers must belong to known module constraints and native
-# pg_catalog implementations. User triggers and cross-module incoming FKs are
-# outside this profile even if a prior table witness did not record them.
 TABLE_BOUNDARY = """SELECT c.relkind,c.relpersistence,c.relrowsecurity,c.relforcerowsecurity,
 c.relispartition,c.relhassubclass,c.relhasrules,c.relreplident,c.relowner,c.relam,
 EXISTS(SELECT FROM pg_catalog.pg_inherits i WHERE i.inhrelid=c.oid),

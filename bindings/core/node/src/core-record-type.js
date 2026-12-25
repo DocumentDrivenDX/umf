@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Opt-in Core Record Type v6 authoring and staged Rust verification. */
 export function createCoreRecordTypeOperations(invoke, nativeVerification, {ErrorType = Error} = {}) {
   const staged = new WeakMap();
   const outstanding = new Set();

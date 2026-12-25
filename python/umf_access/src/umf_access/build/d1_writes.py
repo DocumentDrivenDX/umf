@@ -92,7 +92,6 @@ def prepare_d1_writes(
     policy: str,
     writable_fields: Mapping[str, Sequence[str]],
 ) -> bytes:
-    """Issue fixed statements for explicitly authorized person writes."""
     expected = prepare_d1_read(source_bytes, policy=policy)
     _require(
         expected == prepared_read, "D1 read artifact must match the original UMF source"

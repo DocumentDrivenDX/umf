@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed transport for the explicitly named Lakeview 0.1 dashboard view.
 use crate::{field, result_envelope};
 use umf_core::{lakeview_legacy_projection, Context, EngineError, Utf16, Value};
 
@@ -26,8 +25,6 @@ fn execute(value: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     let title = text(field(value, "title"), "title")?;
     lakeview_legacy_projection::project(view, ids, title, ctx)
 }
-// Fixed schemas are prepared in one admitted cold lifetime. Caller data,
-// counters and limits stay on this Context; no cross-call input cache exists.
 pub fn execute_wire(wire: &str) -> String {
     execute_wire_context(wire, &mut Context::ordinary(), true)
 }

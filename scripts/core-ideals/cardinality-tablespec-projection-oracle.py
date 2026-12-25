@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Independently validate emitted native schemas and their vector value boundaries."""
 import os,sys,json,hashlib,runpy
 from pathlib import Path
 os.environ.setdefault('SPARK_LOCAL_IP','127.0.0.1');os.environ['PYSPARK_PYTHON']=sys.executable
@@ -29,7 +28,6 @@ try:
         if request['nativeType']=='EMBEDDING':
             assert model.columns[0].dimension==request['dimension']==3
             assert result['residuals'] and result['mapping']['outcome']!='exact'
-            # Independent expected cases, not expectations read from the adapter report.
             for name,value,json_ok in [('ordered',[3.0,1.0,2.0],True),('duplicates',[1.0,1.0,1.0],True),('empty',[],False),('short',[1.0],False),('long',[1.0,2.0,3.0,4.0],False),('null-item',[None,1.0,2.0],False),('narrowing',[1.0000000000000002,1.0,2.0],True)]:
                 data={'value':value};assert validator.is_valid(data)==json_ok
                 actual=spark.createDataFrame([data],schema).collect()[0].asDict()['value']

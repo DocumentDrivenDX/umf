@@ -10,8 +10,6 @@ import kindSource from '../../../../tests/rust-core/fixtures/r5/kind-nullability
 import kindFrozen from '../../../../tests/rust-core/fixtures/r5/kind-nullability/frozen-typescript.json' with {type: 'json'};
 
 const resources = {coreSchema, referenceSchema, packageSchema, constraints, domainPolicy};
-// This runtime contains immutable schemas and no per-operation document state.
-// Build it once; each assertion still executes the production native host route.
 const engine = createCoreModelRootKindNullabilityEngine(resources);
 const extension = 'umf.semantic-types';
 const annotation = {types: [{vocabulary: 'example.contact', version: '1.0.0', term: 'email', future: {kept: true}}], future: {opaque: true}};

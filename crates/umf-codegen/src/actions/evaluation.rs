@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in, read-only evaluator for the current `umf.actions.rules/1` subset.
-//!
-//! This operation evaluates one already selected rule. It never authorizes an
-//! action, mutates caller state, or changes the default action inspection path.
 
 use umf_core::literal::CanonicalInteger;
 use umf_core::{Context, EngineError, Utf16, Value};
@@ -20,14 +16,6 @@ enum RuntimeValue {
     Integer(CanonicalInteger),
 }
 
-/// Evaluate one rules/1 boolean expression against an immutable JSON-like
-/// state snapshot. `document`, `action`, `rule`, and `state` are caller-owned
-/// values; the function copies/adopts state only after compile-time checks.
-///
-/// This is an opt-in current-core 0.10.0 operation. It implements the bounded
-/// rules/1 scalar/frame/link subset and does not claim executor, transaction,
-/// authorization, or host snapshot semantics. `Context` controls work,
-/// cancellation, deadlines and resource bounds per invocation.
 pub fn evaluate_action_rule(
     resources: &CodegenResources,
     document: &Value,
@@ -54,7 +42,6 @@ pub fn evaluate_action_rule(
             "",
         ));
     }
-    // Match the predecessor's compile-before-runtime-state refusal order.
     if phase != "pre" && phase != "post" {
         return Err(action_rule_error(
             "ACTION_RULE_PHASE",
@@ -134,8 +121,6 @@ pub fn evaluate_action_rule(
     let ty = match ty_result {
         Ok(value) => value,
         Err(mut error) if error.code == "CORE_SCHEMA_PROPERTIES" => {
-            // The TypeScript literal checker reports scalar-policy failures at
-            // the operation root even when the literal is nested in an AST.
             error.path = Utf16::default();
             return Err(error);
         }
@@ -149,8 +134,6 @@ pub fn evaluate_action_rule(
         ));
     }
 
-    // A fresh core copy is local to this call. All subsequent state reads are
-    // from this snapshot, so the caller's Value is never modified.
     let state = umf_core::copy_json(state, ctx)?;
     validate_inputs(resources, &document, &action, &state, ctx)?;
     let result = evaluate_node(
@@ -198,8 +181,6 @@ fn validate_inputs(
         if group == "outputs" && is_falsy(supplied) {
             continue;
         }
-        // The predecessor first rejects every unknown key, then validates
-        // supplied values in declaration order (not map insertion order).
         let Some(entries) = value::object(supplied) else {
             return Err(action_rule_error(
                 "ACTION_PARAMETER",
@@ -526,8 +507,6 @@ fn evaluate_node(
             let a = integer(first, ctx)?;
             let b = integer(second, ctx)?;
             let value = a.arithmetic(&b, op == "sub", ctx)?;
-            // The canonical result already knows its exact signed decimal
-            // width, so refuse before formatting or allocating a token.
             if value.decimal_len() > ctx.limits().max_text_units {
                 return Err(action_rule_error(
                     "LIMIT",
@@ -790,8 +769,6 @@ mod tests {
     fn fixture() -> (CodegenResources, Value, Value) {
         let resources = action_closure_tests::resources();
         let mut document = parse(include_str!("../../../../fixtures/actions/approve.json"));
-        // Resolve the fixture action using ordered array access, retaining the
-        // exact Value tree used by the codegen compiler.
         let modules = value::array(value::get(&document, "modules").unwrap()).unwrap();
         let module = &modules[0];
         let extension =
@@ -1085,8 +1062,6 @@ mod tests {
         let expected = value::array(value::get(&packet, "cases").unwrap()).unwrap();
         let (resources, mut document, mut action) = fixture();
 
-        // Mirror the separately captured current-source TypeScript cohort:
-        // a read frame exposes an integer field with a 64-bit width.
         let mut modules = value::array(value::get(&document, "modules").unwrap())
             .unwrap()
             .to_vec();
@@ -1444,7 +1419,7 @@ mod tests {
         for (index, case) in cases.iter().enumerate() {
             let id = string_member(case, "id").unwrap().to_utf8().unwrap();
             if id == "valid-rule-then-accessor-runtime-state-refuses" {
-                continue; // JavaScript accessors cannot be represented by Value.
+                continue;
             }
             let result = evaluate_frozen_case(
                 &resources,

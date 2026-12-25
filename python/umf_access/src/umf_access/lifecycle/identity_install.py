@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Lifecycle checks of an installation on the proposed `umf.signed-identity/0.1` profile.
-
-CONTRACT-087 (Native roles, Key, Verification): the installed key table and functions must
-match the compiled source; the host's login, and a separate batch login if one is named, hold
-only SET on the roles they use; and nobody outside the owner role, its members, the predefined
-roles themselves and `identityKeyReaders` may read or change the key.
-"""
 from __future__ import annotations
 
 import re
@@ -29,10 +22,7 @@ ORDER BY 1"""
 _CONSTRAINTS = """SELECT co.contype, pg_catalog.pg_get_constraintdef(co.oid)
 FROM pg_catalog.pg_constraint co WHERE co.conrelid=%s::pg_catalog.regclass ORDER BY 1, 2"""
 
-# Every role that may read or change the key and is not allowed to (CONTRACT-087, Key): a role
-# that is not a superuser, a predefined role, a member of the owner role or a member of a named
-# reader, and that reaches by membership, with or without INHERIT, a role with access. SET ROLE
-# needs membership only, so inherited privileges alone would miss a NOINHERIT member.
+# CONTRACT-087
 _EXPOSED = """SELECT r.rolname::pg_catalog.text FROM pg_catalog.pg_roles r
 WHERE NOT r.rolsuper AND r.rolname !~ '^pg_'
  AND NOT pg_catalog.pg_has_role(r.oid, (SELECT o.oid FROM pg_catalog.pg_roles o WHERE o.rolname=%s), 'MEMBER')
@@ -44,10 +34,7 @@ WHERE NOT r.rolsuper AND r.rolname !~ '^pg_'
    OR pg_catalog.has_any_column_privilege(x.oid, %s::pg_catalog.regclass, 'SELECT,INSERT,UPDATE,REFERENCES')))
 ORDER BY 1"""
 
-# One named login (CONTRACT-087, Native roles): whether it may log in and neither it nor any role it
-# reaches has platform-wide attributes, the configured roles it holds with exactly SET (no INHERIT, no ADMIN), whether it
-# reaches a configured role any other way, whether it reaches a key reader, and whether any
-# role it reaches can read or change the key.
+# CONTRACT-087
 _LOGIN = """WITH l AS (SELECT oid, rolcanlogin AS plain
   FROM pg_catalog.pg_roles WHERE rolname=%s),
  reach AS (SELECT r.oid, r.rolname::pg_catalog.text AS name FROM pg_catalog.pg_roles r, l
@@ -68,7 +55,6 @@ FROM l"""
 
 
 def _verify_identity_logins(connection: Any, cfg: dict[str, Any], keys: str) -> None:
-    """Refuse unless each named login holds exactly SET on its roles and reaches nothing more."""
     person, batch = cfg["personRole"], cfg["batchRole"]
     separate = cfg.get("identityBatchLogin")
     logins = [(cfg["identityHostLogin"], [person] if separate else sorted([person, batch]))]
@@ -83,7 +69,6 @@ def _verify_identity_logins(connection: Any, cfg: dict[str, Any], keys: str) -> 
 
 
 def _verify_identity_objects(connection: Any, source: dict[str, Any]) -> None:
-    """Refuse an installation whose identity objects differ from the source, or whose key is exposed."""
     cfg = source["configuration"]
     if not shared_profile(cfg):
         return
@@ -93,7 +78,6 @@ def _verify_identity_objects(connection: Any, source: dict[str, Any]) -> None:
     if [step["sql"] for step in source["steps"] if step["kind"] == "identity"] != statements:
         raise CatalogError("identity-source-mismatch")
     keys = _q(schema) + "." + KEYS
-    # Install a copy under a fresh suffix from the same source, and compare the two.
     suffix = "_v" + uuid4().hex[:12]
     copy = [s.replace(keys, keys + suffix) for s in statements if not s.startswith("DO ")]
     for name, _ in map(_split, FUNCTIONS):

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Approved migration seeds through Weft; no consumer query or receipt layer."""
 from __future__ import annotations
 
 import json
@@ -36,12 +35,6 @@ def _binding(bundle):
 
 
 def _apply_seeds(connection,plan,*,statement_timeout_ms,lock_timeout_ms):
-    """Called only inside the approved owner's locked migration savepoint.
-
-    Disabling RLS is scoped to source-selected tables and this transaction.
-    PostgreSQL constraints remain active. On failure/cancellation the enclosing
-    migration savepoint restores schema, policies, rows and ledger together.
-    """
     execution=plan['seedExecution']
     if execution=='none':
         return

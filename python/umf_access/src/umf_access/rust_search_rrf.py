@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Opt-in Rust scoring for the bounded PostgreSQL RRF result seam.
-
-This adapter deliberately does not change ``postgres_search._finish``. It
-admits only exact built-in string keys and rows, leaving arbitrary Python key
-and row equality/comparison behavior on the default path. It admits at most
-10,000 observations and identities, matching the native profile bound.
-"""
-
 from __future__ import annotations
 
 import json
@@ -18,11 +10,11 @@ _MAX_ITEMS = 10_000
 
 
 class RrfRustUnavailable(RuntimeError):
-    """The installed Rust extension does not expose the expected RRF profile."""
+    pass
 
 
 class RrfRustUnsupported(TypeError):
-    """The values use Python semantics outside this opt-in admission profile."""
+    pass
 
 
 def _core() -> Any:
@@ -41,16 +33,6 @@ def _core() -> Any:
 
 
 def finish_rrf_rust(variant: Any, legs: list[list[Any]], *, control: Any = None) -> Any:
-    """Finish a PostgreSQL search through the opt-in Rust RRF score seam.
-
-    Non-RRF variants retain their predecessor behavior by calling ``_finish``.
-    For RRF, Python performs complete-key dictionary equality, row equality,
-    key sorting, result construction, and flag aggregation. Rust receives only
-    dense identities and rank-ordered observations.
-
-    ``control``, when supplied, is forwarded to the Rust binding's cooperative
-    work callback. It may return ``None`` to continue or a native refusal tuple.
-    """
     from .dsl import Score, Scored, SearchResult
     from .postgres_search import SearchError, _finish
 
@@ -96,8 +78,6 @@ def finish_rrf_rust(variant: Any, legs: list[list[Any]], *, control: Any = None)
             current.append(identity)
         leg_ids.append(current)
 
-    # Resolve Python complete-key ordering before entering Rust. This is part
-    # of the host contract and intentionally uses the original tuple values.
     key_order = sorted(range(len(keys)), key=keys.__getitem__)
     core = _core()
     from umf import _rust

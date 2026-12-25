@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in artifact-reference inspection over the private tagged UTF-16 wire.
-//! Admission applies the ordinary core tree/work budgets, then narrows traversal
-//! to at most 64 collections, 1,000 schemas, and 10,000 reference entries.
 use umf_core::{copy_json, Context, EngineError, Utf16, Value};
 
 const MAX_COLLECTIONS: usize = 64;
@@ -29,8 +26,6 @@ fn array_len(value: Option<&Value>) -> usize {
     }
 }
 
-/// Inspect references after the caller has structurally validated the pack.
-/// This operation deliberately does not run structural validation itself.
 pub fn execute_wire(wire_json: &str) -> String {
     execute_wire_with_control(wire_json, &mut |_| Ok(()))
 }

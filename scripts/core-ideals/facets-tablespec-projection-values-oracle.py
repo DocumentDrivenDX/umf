@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Qualify explicit TableSpec expectation suites for zero lengths and integer domains."""
 import os,sys,json,runpy,hashlib,importlib.metadata
 from pathlib import Path
 from decimal import Decimal
@@ -58,7 +57,6 @@ try:
                 expected=value is None or row['kwargs']['min_value']<=measured<=row['kwargs']['max_value'];assert success==expected,(row['name'],value,success,expected)
             results.append({'value':value,'nativeValue':str(actual) if isinstance(actual,Decimal) else actual,'carrierAccepted':native_ok,'validationSuccess':success,'errorType':error});checks+=1
         observations.append({'case':row['name'],'source':source,'normalized':normalized,'gxRule':gx_rule,'sparkSchema':schema.jsonValue(),'values':results})
-    # A tolerated failure proportion is not an unconditional core bound.
     from pyspark.sql.types import StructType,StructField,IntegerType
     frame=spark.createDataFrame([{'value':127},{'value':128}],StructType([StructField('value',IntegerType(),True)]));batch=batchdef.get_batch(batch_parameters={'dataframe':frame});controls=[]
     for mostly,expected in [(1,False),(0.5,True)]:

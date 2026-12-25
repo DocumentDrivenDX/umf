@@ -172,7 +172,6 @@ export interface CoreIdealNativeFamilies {
 }
 const CONTROL_CODES=new Set(['LIMIT','CAPACITY','RESOURCE_LIMIT','CANCELLED','METER_FAILURE','CANCELLATION_CHECK_FAILURE','CLOCK_CAPABILITY_REQUIRED','DEADLINE','DEADLINE_EXCEEDED']);
 
-/** Public classifier and native recovery facades over existing Rust wire owners. */
 export function createCoreIdealRustDefault(engine:CoreIdealNativeFamilies,isNativeUmfCoreError:NativeErrorGuard=()=>false){
   const bytesHex=(bytes:Uint8Array):string=>{let out='';for(const byte of bytes)out+=byte.toString(16).padStart(2,'0');return out;};
   function call<T>(operation:()=>unknown):T{

@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! JSON-LD source-preservation and bounded processor proposal kernel for
-//! CONTRACT-026. Processor proposals are incomplete, report-only candidates;
-//! they do not claim full JSON-LD, RDF, or ontology conformance.
-// JSON-LD compares expanded IRIs lexically. iref's normalized IRI equality
-// folds dot segments, which is appropriate for resolution but not vocabulary
-// interning (e.g. an @vocab concatenation ending in /./).
+//! JSON-LD source-preservation and bounded processor proposal kernel for CONTRACT-026.
+
 mod lexical_vocabulary {
     use std::collections::BTreeMap;
     use json_ld::{Iri, IriBuf, rdf_types::{BlankId, BlankIdBuf, Literal, LiteralRef,
@@ -102,8 +98,6 @@ pub struct JsonLdPayload {
     pub expand_context: Option<NativeJsonTree>,
 }
 
-/// Owns the pinned core model, authored JSON-LD extension schema, and per-call
-/// processor resources. Remote contexts are restricted to caller-supplied data.
 pub struct JsonLdRuntime {
     engine: Engine,
     registry: Registry,
@@ -306,7 +300,6 @@ fn inspect_payload(
     if !matches!(
         string(field(payload, "processingMode"))
             .filter(|mode| {
-                // Do not allocate a UTF-8 copy of an unbounded mode value.
                 mode.len() <= 11
             })
             .map(Utf16::to_utf8)
@@ -511,7 +504,6 @@ fn inspect_payload(
     Ok(diagnostics)
 }
 
-/// Inspect one pinned JSON-LD payload using the caller's shared resource context.
 pub fn inspect_jsonld_payload(
     payload: &Value,
     ctx: &mut Context<'_>,
@@ -702,10 +694,6 @@ pub fn propose_jsonld_node_edit(
     Ok((candidate, validation))
 }
 
-/// Run JSON-LD 1.0/1.1 expansion using the pinned pure-Rust processor and only
-/// the exact URL keys supplied with this source document. The result is always
-/// an incomplete proposal: this operation does not claim processor-warning
-/// completeness, source equivalence, RDF equivalence, or ontology validity.
 pub fn propose_jsonld_expansion(
     document: &Value,
     loss_policy: &Utf16,
@@ -975,8 +963,6 @@ fn propose_jsonld_expansion_profile(
             if print_result.is_err() {
                 return Err(error("JSONLD_PRINT", "Unable to print expanded JSON-LD"));
             }
-            // The writer charged each emitted chunk before appending it. Charge
-            // again for the subsequent UTF-16 parse buffer before allocating it.
             let BoundedJsonWriter {
                 output,
                 units,
@@ -1057,8 +1043,6 @@ pub fn propose_jsonld_compaction(
     let (mut input, loader, base, mut options) = processor_input(&payload, ctx)?;
     ctx.charge_text(context_json.len(), Utf16::default())?;
     let context_tree = NativeJsonTree::parse_json(context_json.units(), ctx)?;
-    // The API accepts either a context value or a context document. The
-    // original tree stays in the report; only processing selects @context.
     let effective = if matches!(context_tree.root(), NativeJsonNode::Object(fields) if fields.iter().any(|(key,_)| key == &Utf16::from("@context"))) {
         context_tree.subtree_clone(&Utf16::from("/@context"), ctx)?
     } else { context_tree.clone_tree(ctx)? };
@@ -1226,9 +1210,6 @@ pub fn propose_jsonld_flatten(
         Some(source) => {
             ctx.charge_text(source.len(), Utf16::default())?;
             let tree = NativeJsonTree::parse_json(source.units(), ctx)?;
-            // The API accepts either a context value or a full context document; only
-            // processing selects @context, mirroring compaction. The original tree stays
-            // in the report so no supplied content is lost.
             let effective = if matches!(tree.root(), NativeJsonNode::Object(fields) if fields.iter().any(|(key,_)| key == &Utf16::from("@context"))) {
                 tree.subtree_clone(&Utf16::from("/@context"), ctx)?
             } else { tree.clone_tree(ctx)? };
@@ -1240,7 +1221,6 @@ pub fn propose_jsonld_flatten(
             use json_ld::syntax::TryFromJson;
             let context = json_ld::syntax::Context::try_from_json(value)
                 .map_err(|e| error_owned("JSONLD_CONTEXT", e.to_string()))?;
-            // A null target context means no compaction, as when none is given.
             let target = (!matches!(effective.root(), NativeJsonNode::Null)).then(|| {
                 json_ld::RemoteDocumentReference::Loaded(json_ld::RemoteDocument::new(
                     None, None, context,
@@ -1360,7 +1340,6 @@ async fn flatten_jsonld(
             vocabulary, &json_ld::Context::new(None), loader, input.url().or(options.base.as_ref()).cloned(),
             options.context_processing_options(), warnings,
         ).await.map_err(CompactError::ContextProcessing)?;
-        // Flatten supplies the source base for relative IRI compaction.
         context.set_base_iri(options.base.clone());
         flattened.compact_full(vocabulary, context.as_ref(), loader, options.compaction_options())
             .await.map_err(CompactError::Compaction)
@@ -1575,10 +1554,6 @@ fn source_copy_for_candidate(
     copy_json(document, ctx)
 }
 
-// RDF cannot represent an invalid base or any relative identifier resolved
-// through it. A null processing base keeps those identifiers invalid, while
-// preserving absolute IRIs and list structure. This policy is confined to the
-// derived RDF operation; expansion and all archived sources remain untouched.
 fn rdf_invalid_base_input(tree: &NativeJsonTree, ctx: &mut Context<'_>) -> Result<(Utf16, bool, Vec<Utf16>), EngineError> {
     fn scan(node: &NativeJsonNode, path: &str, context: bool, paths: &mut Vec<Utf16>, invalid: &mut Vec<Utf16>, ctx: &mut Context<'_>) -> Result<(), EngineError> {
         ctx.charge_work(1, Utf16::default())?;
@@ -1586,8 +1561,6 @@ fn rdf_invalid_base_input(tree: &NativeJsonTree, ctx: &mut Context<'_>) -> Resul
             NativeJsonNode::Array(items) => for (index, item) in items.iter().enumerate() { scan(item, &format!("{path}/{index}"), context, paths, invalid, ctx)?; },
             NativeJsonNode::Object(fields) => {
                 if fields.iter().any(|(key,value)| key == &Utf16::from("@type") && matches!(value, NativeJsonNode::String(value) if value == &Utf16::from("@json"))) { return Ok(()); }
-                // A malformed absolute datatype has no RDF term. Omit its
-                // value object only in the derived RDF processing copy.
                 if !context && fields.iter().any(|(key,_)| key == &Utf16::from("@value")) {
                     if let Some(NativeJsonNode::String(datatype))=fields.iter().find(|(key,_)| key == &Utf16::from("@type")).map(|(_,value)|value) {
                         let datatype=datatype.to_utf8().map_err(|_| error("JSONLD_IRI", "Invalid UTF-16 datatype"))?;
@@ -2048,9 +2021,6 @@ fn native_member<'a>(node: &'a NativeJsonNode, key: &str) -> Option<&'a NativeJs
     }
 }
 
-/// Projects the current generalized RDF term representation into expanded
-/// JSON-LD when every predicate is a named node. Generalized blank predicates
-/// have no JSON-LD property-key representation and are reported as blocked.
 pub fn propose_generalized_rdf_to_jsonld(
     rdf_document: &Value,
     id: &Utf16,
@@ -2120,10 +2090,6 @@ pub fn propose_generalized_rdf_to_jsonld(
     let mut groups: BTreeMap<Option<Utf16>, BTreeMap<Utf16, Vec<(Utf16, Value)>>> = BTreeMap::new();
     let mut raw_json_tokens = Vec::<(String, String)>::new();
     ctx.charge_work(quads.len(), Utf16::default())?;
-    // Generalized datasets may carry blank-node predicates in any term position;
-    // they project as "_:label" keys, mirroring the retired TypeScript engine whose
-    // patched fromRDF serialized every predicate through _nodeId regardless of mode
-    // or loss policy.
     let allow_blank_predicate = true;
     let mut seen_quads = BTreeSet::new();
     for quad in &quads {
@@ -2457,8 +2423,6 @@ mod tests {
         assert!(exported.contains("https://schema.org/number"));
     }
 }
-/// Proposes an ordinary RDF dataset projection while keeping the original
-/// JSON-LD document in the report. This does not claim lossless replacement.
 pub fn propose_jsonld_to_rdf(
     document: &Value,
     id: &Utf16,
@@ -2692,8 +2656,6 @@ pub fn propose_jsonld_to_rdf(
     let mut vocabulary: LexicalVocabulary =
         LexicalVocabulary::new();
     use json_ld::rdf_types::vocabulary::IriVocabularyMut;
-    // This input is already expanded. A second base resolution would invent
-    // absolute identities for relative terms intentionally left unresolved.
     options.base = None;
     let _ = base;
     let mut warnings = ProcessorWarnings::default();
@@ -3505,7 +3467,6 @@ fn rdf_resource(
     ))
 }
 
-/// Produces an expanded JSON-LD view from a validated RDF dataset.
 const RDF_VALUE_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#value";
 const RDF_DIRECTION_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#direction";
 const RDF_LANGUAGE_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#language";
@@ -3555,10 +3516,6 @@ fn compound_graph_key(
     Ok(Utf16::new(key))
 }
 
-/// Returns expanded compound values keyed by expanded blank-node identifier
-/// (`_:label`) and indices of component quads that must not appear as nodes.
-/// Any value/direction node with duplicate, cross-graph, malformed, or extra
-/// statements is refused instead of partially interpreted.
 fn index_compound_literals(
     quads: &[Value],
     ctx: &mut Context<'_>,
@@ -3566,7 +3523,6 @@ fn index_compound_literals(
     (
         std::collections::BTreeMap<Utf16, Value>,
         std::collections::BTreeSet<usize>,
-        // Whether folding omits additional properties of a compound node.
         bool,
     ),
     EngineError,
@@ -3582,8 +3538,6 @@ fn index_compound_literals(
             .ok_or_else(|| error("JSONLD_RDF_SOURCE", "Quad subject missing"))?;
         let graph =
             field(quad, "graph").ok_or_else(|| error("JSONLD_RDF_SOURCE", "Quad graph missing"))?;
-        // Track references even when the subject is named: otherwise a named
-        // node in another graph could borrow a compound blank label globally.
         if let Some(object) = field(quad, "object") {
             if string(field(object, "kind")) == Some(&Utf16::from("blank")) {
                 if let Some(object_id) = string(field(object, "value")) {
@@ -3700,8 +3654,6 @@ fn index_compound_literals(
                 ));
             }
         }
-        // A blank identifier used as a compound literal in multiple graphs is
-        // ambiguous to expanded JSON-LD's graph-local representation.
         let subject = key
             .units()
             .split(|unit| *unit == 0)
@@ -3771,7 +3723,6 @@ fn replace_compound_references(
     Ok(())
 }
 
-/// Every blocked ordinary projection has one stable code; the message names the cause.
 fn from_rdf_blocked(cause: &str, message: &str, severity: &str) -> Value {
     report_diagnostic(
         "JSONLD_FROM_RDF_BLOCKED",
@@ -3780,8 +3731,6 @@ fn from_rdf_blocked(cause: &str, message: &str, severity: &str) -> Value {
     )
 }
 
-/// The JSON number token for an XSD integer or double lexical form, keeping all
-/// of its digits. Forms JSON cannot express (INF, NaN, overflow) return None.
 fn native_number_token(lexical: &str, double: bool) -> Option<String> {
     let (negative, body) = match lexical.as_bytes().first()? {
         b'-' => (true, &lexical[1..]),
@@ -3831,12 +3780,8 @@ fn native_number_token(lexical: &str, double: bool) -> Option<String> {
 }
 
 type FromRdfGroups = BTreeMap<Option<Utf16>, BTreeMap<Utf16, Vec<(Utf16, Value)>>>;
-/// Graph, node, property and value position of one object reference.
 type FromRdfSlot = (Option<Utf16>, Utf16, Utf16, usize);
 
-/// List conversion of the JSON-LD "Serialize RDF as JSON-LD" algorithm: walk
-/// back from each rdf:nil through well-formed blank cells referenced exactly
-/// once in the dataset. Every other cell stays an ordinary node.
 fn convert_from_rdf_lists(
     groups: &mut FromRdfGroups,
     json_ld_10: bool,
@@ -3853,7 +3798,6 @@ fn convert_from_rdf_lists(
         Utf16::from("@type"),
         Utf16::from("@id"),
     );
-    // `None` marks a blank node referenced more than once.
     let mut referenced = BTreeMap::<Utf16, Option<FromRdfSlot>>::new();
     let mut nil_usages = Vec::<FromRdfSlot>::new();
     for (graph, nodes) in groups.iter() {
@@ -3889,7 +3833,6 @@ fn convert_from_rdf_lists(
         }
     }
 
-    // Each head reference maps to its cells, last cell first.
     let mut heads = BTreeMap::<FromRdfSlot, Vec<Utf16>>::new();
     let mut cells = BTreeSet::<(Option<Utf16>, Utf16)>::new();
     for usage in nil_usages {
@@ -3911,7 +3854,6 @@ fn convert_from_rdf_lists(
                 }
                 _ => name == &id_key,
             }) && fields.iter().any(|(name, _)| name == &first_key);
-            // A reference from another graph keeps the cell as a node.
             if !well_formed || reference.0 != graph || !cells.insert((graph.clone(), head.1.clone()))
             {
                 break;
@@ -3919,8 +3861,6 @@ fn convert_from_rdf_lists(
             chain.push(head.1.clone());
             head = reference.clone();
         }
-        // JSON-LD 1.0 has no lists of lists: a list that is itself a list
-        // member keeps its first cell as a node.
         if json_ld_10 && head.2 == first_key {
             let Some(cell) = chain.pop() else {
                 continue;
@@ -3938,7 +3878,6 @@ fn convert_from_rdf_lists(
         depth: usize,
         ctx: &mut Context<'_>,
     ) -> Result<Value, EngineError> {
-        // Also terminates a list that contains itself.
         if depth > 128 {
             return Err(error("JSONLD_RDF_LIST", "Cyclic or too deeply nested RDF collection"));
         }
@@ -3977,7 +3916,6 @@ fn convert_from_rdf_lists(
 
     let mut lists = Vec::new();
     for slot in heads.keys() {
-        // Heads inside converted cells are built with the enclosing list.
         if !cells.contains(&(slot.0.clone(), slot.1.clone())) {
             lists.push((slot.clone(), build(slot, groups, &heads, 0, ctx)?));
         }
@@ -4191,10 +4129,6 @@ pub fn propose_rdf_to_jsonld(
         )?;
         return Ok(report);
     }
-    // Build expanded JSON-LD nodes from the already validated occurrence
-    // array. Keeping this conversion over the public RDF projection also
-    // preserves graph names and exact literal lexical forms without relying
-    // on serializer behavior that hides empty named graphs.
     let mut groups: BTreeMap<Option<Utf16>, BTreeMap<Utf16, Vec<(Utf16, Value)>>> = BTreeMap::new();
     let mut raw_json_tokens = Vec::<(String, String)>::new();
     ctx.charge_work(quads.len(), Utf16::default())?;
@@ -4375,7 +4309,6 @@ pub fn propose_rdf_to_jsonld(
             .collect::<Vec<_>>();
         graphs.insert(graph_id, members);
     }
-    // Empty named graphs have no statements but stay in the inventory.
     for graph in named_graphs {
         let kind = string(field(&graph, "kind"));
         let mut id = string(field(&graph, "value"))
@@ -4390,7 +4323,6 @@ pub fn propose_rdf_to_jsonld(
         ctx.charge_text(id.len(), Utf16::default())?;
         graphs.entry(id).or_default();
     }
-    // A graph name that also describes a node is one node object.
     for (graph_id, members) in graphs {
         ctx.charge_text(graph_id.len(), Utf16::default())?;
         default_nodes
@@ -5240,7 +5172,6 @@ mod jsonld_rdf_projection_tests {
         assert!(output.contains("Ada Lovelace"));
         assert!(!output.contains("_:person"));
 
-        // omitDefault removes the injected value while retaining the selected node.
         let without_default = propose_jsonld_framing(
             &document,
             &frame,
@@ -5315,8 +5246,6 @@ mod jsonld_rdf_projection_tests {
             payload_from_valid_document(field(&graph_report, "candidate").unwrap(), &mut ctx)
                 .unwrap();
         let graph_root = graph_payload.root.root();
-        // Named graphs merge into the default graph; `omitGraph: false` keeps the one
-        // merged node inside `@graph`.
         let Some(NativeJsonNode::Array(merged)) = native_member(graph_root, "@graph") else {
             panic!("omitGraph: false keeps @graph")
         };

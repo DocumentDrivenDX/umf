@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/**
- * Internal Rust callback for bounded security candidate literal checks.
- * Candidate helpers are not part of the Node or Browser SDK surface.
- */
 import {UmfError,type Document, type Element} from '../../model/types';
 import type {CoreLiteral} from '../../model/schema-literals';
 import type {SecurityRef} from './types';
@@ -17,14 +13,12 @@ export type CandidateLiteralOperation=(source:Document,field:SecurityRef,value:C
 
 let operation:CandidateLiteralOperation|undefined;
 
-/** Wired only by the Rust-backed private protection engine, not a public root export. */
 export function configureCandidateLiteralOperation(next:CandidateLiteralOperation):void {
   if(typeof next!=='function')throw new UmfError('PROTECTION_LITERAL_ENGINE','Rust candidate literal operation is required');
   operation=next;
 }
 let coreOperation:CandidateLiteralOperation|undefined;
 
-/** Larger, core-profile limits for private actions-reference comparison. */
 export function configureCoreCandidateLiteralOperation(next:CandidateLiteralOperation):void {
   if(typeof next!=='function')throw new UmfError('CORE_LITERAL_ENGINE','Rust core literal operation is required');
   coreOperation=next;

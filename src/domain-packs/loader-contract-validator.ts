@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Small AJV-compatible facade backed by UMF's prepared Rust schema runtime. */
 import {semanticTypeReferenceSchema} from '../generated/core-model';
 export interface ValidatorError {instancePath:string;schemaPath:string;keyword:string;params:unknown;message:string}
 export interface CompiledValidator<T=unknown> { (data:unknown):data is T; errors:ValidatorError[]|null }
@@ -7,7 +6,6 @@ export interface Validator {addSchema(schema:unknown|unknown[],key?:string):this
 export interface ValidatorRuntime {compileValidator(key:string,schema:unknown,resources:{uri:string;schema:unknown}[],strict:boolean):unknown;validateValidator(key:string,data:unknown):ValidatorError[];copyValidatorSchema(value:unknown):unknown;validatorSchemasEqual(left:unknown,right:unknown):boolean;registerValidatorSchema(identities:string[],schema:unknown):void}
 function schemaId(schema:unknown):string|undefined {if(schema&&typeof schema==='object'&&!Array.isArray(schema)&&typeof (schema as {$id?:unknown}).$id==='string')return (schema as {$id:string}).$id;return undefined;}
 
-/** Create a callable validator. Supported operations are addSchema, compile, getSchema and errors. */
 export function createValidator(runtime:ValidatorRuntime,strict=true):Validator {
  const owned=(value:unknown)=>runtime.copyValidatorSchema(value),semantic=owned(semanticTypeReferenceSchema),semanticId=schemaId(semantic)!;
  const resources=new Map<string,{schema:unknown}>([[semanticId,{schema:semantic}]]),compiled=new Map<string,CompiledValidator>();let sequence=0;

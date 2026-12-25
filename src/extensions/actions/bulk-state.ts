@@ -19,8 +19,6 @@ type Guard=(value:unknown)=>boolean;
 function invoke<T>(isNative:Guard,run:()=>unknown):T {
  try {
   const result=run();
-  // The generic wire decodes into null-prototype objects. The public bulk
-  // result is a plain structured-cloned object, including retained state.
   return (result!==null&&typeof result==='object'?structuredClone(result):result) as T;
  } catch(error) {
   if(!isNative(error))throw error;
@@ -58,7 +56,6 @@ function normalizeDecisionInput(input:BulkDecisionInput):BulkDecisionInput {
  }
  return outer;
 }
-/** All bulk control semantics execute in the shared Rust engine. */
 export function createBulkActionsRustDefault(engine:NativeFamily,isNative:Guard){const family=engine['bulk-actions'];return Object.freeze({
  applyBulkEvent(state:BulkJobState|null,event:BulkEvent):BulkTransitionResult{return invoke(isNative,()=>family.applyBulkEvent({state,event})) as BulkTransitionResult;},
  bulkDecisionOrder(input:BulkDecisionInput):BulkDecision{

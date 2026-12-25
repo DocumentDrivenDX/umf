@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Public owner-approval facade and native lifecycle orchestration."""
 from __future__ import annotations
 
 import os
@@ -62,8 +61,6 @@ __all__ = [
 _EFFECT_SEAL = object()
 
 class OriginalEffectBinding:
-    """Opaque durable link from a verified approval to one native reservation."""
-
     __slots__ = ('_core_handle', '_issuer', '_kind', '_request', '_reservation',
                  '_reservation_digest')
 
@@ -90,8 +87,6 @@ class OriginalEffectBinding:
 
 
 class ConfiguredEd25519OwnerAuthority:
-    """Pure configured owner-approval facade over the native-free core."""
-
     __slots__ = ('_core',)
 
     def __init__(self, configuration: object, *, ledger_path: str | os.PathLike[str],
@@ -154,7 +149,6 @@ class ConfiguredEd25519OwnerAuthority:
 
 
 def _under_native_control_lease(operation_kind: str):
-    """Keep one fixed original physical lease across a complete facade call."""
     def decorate(method):
         @wraps(method)
         def invoke(self, *args, **kwargs):
@@ -169,8 +163,6 @@ def _under_native_control_lease(operation_kind: str):
 
 
 class OwnerAuthoritySession:
-    """Native owner-session facade; all core/native transitions are joined here."""
-
     __slots__ = ('_authority', '_bootstrap_issuer', '_effect_bindings', '_supervisor')
 
     def __init__(self, authority: ConfiguredEd25519OwnerAuthority, *,
@@ -262,7 +254,6 @@ class OwnerAuthoritySession:
         return binding
 
     def _pending_effect_handle(self, binding: object, *, mode: str = 'execute') -> object:
-        """Return only this session's exact core handle for native verification."""
         if (type(binding) is not OriginalEffectBinding or binding._issuer is not self
                 or self._effect_bindings.get(id(binding)) is not binding):
             _reject('owner-native-effect-binding-required')
@@ -309,7 +300,6 @@ class OwnerAuthoritySession:
 
     @_under_native_control_lease('target-recover')
     def reattach_original_target(self):
-        """Reattach native state, then settle its exact owner-ledger outcome."""
         target = self._supervisor.reattach_original_target()
         reservation = target._reservation
         binding = self.bind_native_effect(reservation._approval, reservation)
@@ -449,7 +439,6 @@ class OwnerAuthoritySession:
 
 def create_owner_authority_session(profile: LocalPostgresProfile, *,
                                    ledger_path: str | os.PathLike[str]) -> OwnerAuthoritySession:
-    """Create a native session only from original enrollment and a durably bound ledger."""
     from .ingress_local_postgres import (
         LocalPostgresSupervisor,
         _issue_local_owner_bootstrap_issuer,

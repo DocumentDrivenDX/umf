@@ -129,3 +129,13 @@ name the owner chooses.
 | Batten `packages/batten-umf-postgres` imports of `umf_access.lifecycle` and `umf_access.unified` | consumer source | Batten `4eb7bd0` (`codex/approval-desk`) | Migration cost |
 | Truss `packages/python/src/truss/access.py`, `scripts/check-module-boundaries.py` | consumer source | Truss `3b6bb312` (`thin-hosts-over-weft`) | Migration cost |
 | Ashlar, Arras, Lintel, Weft `umf_access` import sites | consumer source | Ashlar `b6e23ffa`, Arras `22fd2e6`, Lintel `40ea3f6`, Weft `ca86d095` | Migration cost |
+
+## Outcome — 2026-12-23
+
+The owner decided that UMF owns no execution or migration application
+([ADR-010](adr/ADR-010-pure-functions-one-interface-per-language.md)). That rules
+out A and B. Raw-table execution and lifecycle execution leave UMF for the host;
+deployment generation and migration planning stay in UMF as pure functions.
+CONTRACT-081 §Scope and Boundaries is amended accordingly. The code moves to the
+host after the first read-only screen ships (ADR-010 question 1, decided by the
+owner on 2026-12-23).

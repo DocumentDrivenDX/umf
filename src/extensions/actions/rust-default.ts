@@ -93,7 +93,6 @@ function selectResponse(stage: Record<string, unknown>, context: ActionPlanInspe
   ));
 }
 
-/** Public Action Plan surface over Rust-owned model, plan, and assessment semantics. */
 export function createActionPlanRustDefault(session: Session, isNative: Guard, validateWithRuntime: ValidateRegistry) {
   const call = <T>(op: string, fields: Record<string, unknown>) => nativeCall<T>(isNative, () => session.run(op, fields) as T);
   const cancel = (stage: Record<string, unknown>) => { try { session.run('cancel', {token: stage.token}); } catch {} };

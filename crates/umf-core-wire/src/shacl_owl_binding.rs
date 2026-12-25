@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed tagged-wire profiles for native SHACL and OWL adapters.
 use std::collections::BTreeSet;
 
 use crate::{decode, encode, field, result_envelope};
@@ -203,8 +202,6 @@ fn execute(
     }
     validate_members(request_value, operation_fields(operation).unwrap(), ctx)?;
     preflight(operation, request_value)?;
-    // No RDF runtime/schema resource is touched until the complete closed
-    // request and all required operation arguments have passed admission.
     let runtime = RdfRuntime::prepared(ctx)?;
     let result = match operation {
         "shacl.import" | "owl.import" => {

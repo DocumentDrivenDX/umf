@@ -165,7 +165,6 @@ fn charge_index_collision_bound(
                         endpoints = endpoints.saturating_add(items.len());
                     }
                 }
-                // Truthy association records mirror the frozen occurrence count.
                 if let Some(record) = member(relation, "associationRecord") {
                     if !matches!(record, Value::Null | Value::Bool(false)) {
                         endpoints = endpoints.saturating_add(1);
@@ -672,7 +671,6 @@ fn inspect_core_evolution_admitted(
     let mut presence_checks = Vec::new();
     let mut residuals = Vec::new();
     let mut breaking = false;
-    // Count the retained source once and reuse its cost for each receipt copy.
     let mut source_copy_cost = None;
     if before_modules.len() > after_modules.len() {
         record_change(
@@ -1254,16 +1252,12 @@ mod resource_boundary_tests {
         }
         let error = preflight_one(&too_deep, &mut ctx, &mut Admission::default()).unwrap_err();
         assert_eq!(error.code, "LIMIT");
-        // The root and depth 1..128 were admitted; depth 129 refuses before
-        // charging that node to the host work meter.
         assert_eq!(observed.get(), 129);
 
         observed.set(0);
         let oversized = Value::String(Utf16::from_utf8(&"x".repeat(4_000_001)));
         let error = preflight_one(&oversized, &mut ctx, &mut Admission::default()).unwrap_err();
         assert_eq!(error.code, "LIMIT");
-        // The string node is charged before its serialized bytes trigger the
-        // aggregate byte refusal.
         assert_eq!(observed.get(), 1);
     }
 
@@ -1275,8 +1269,6 @@ mod resource_boundary_tests {
             Ok(())
         };
         let mut ctx = Context::ordinary().with_meter(&mut meter);
-        // {"a":[1,2],"b":{"c":true}} has six nodes; counting it charges one
-        // unit per node on the shared ledger.
         let tree = obj(vec![
             (
                 "a",
@@ -1290,12 +1282,9 @@ mod resource_boundary_tests {
         assert_eq!(admission.work, 6);
         assert_eq!(observed.get(), 6);
 
-        // One member's document-scale copy fits exactly at the remaining edge...
         let cost = copy_cost.saturating_add(1);
         admission.work = MAX_SEMANTIC_WORK - cost;
         charge_budget(&mut ctx, &mut admission, cost, "/members").unwrap();
-        // ...and the next member refuses with the frozen wording before the
-        // host work meter sees the extra unit.
         observed.set(0);
         let error = charge_budget(&mut ctx, &mut admission, cost, "/members").unwrap_err();
         assert_eq!(error.code, "LIMIT");

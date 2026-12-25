@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Offline administrative containment check. Never opens a database connection."""
 import argparse
 import json
 import sys

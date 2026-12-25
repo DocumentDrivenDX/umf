@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in tagged-wire owner for the bounded Parquet source and footer views.
 
 use umf_core::{
     delta_actions::DeltaActionResources,
@@ -59,8 +58,6 @@ impl Resources {
                 return Ok(Arc::clone(resources));
             }
         }
-        // Construct outside an initialization lock: host controls may reenter.
-        // Cache only successful immutable embedded resource construction.
         let resources = Arc::new(Self::new(ctx)?);
         if ordinary {
             return Ok(umf_core::resource_cache::publish_completed(&RESOURCES, resources));

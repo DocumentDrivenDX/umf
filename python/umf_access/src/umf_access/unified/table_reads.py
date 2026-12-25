@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Declared native reads with source approval, live correspondence and scoped paging.
-
-The host supplies authenticated identities and session leases. Neither SQL nor
-compiled programs are accepted from callers. Writes require the separate durable
-outcome protocol and are deliberately refused by this read-only entry point.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -29,7 +23,6 @@ from .shared_session import SharedRolePolicy
 
 
 def _supported_obligations(value):
-    """Recognize the compiler ABI without re-deriving its trusted source proof."""
     return (type(value) is dict and set(value)=={
         'consistency','cursorScope','nativeExecutionQualified','nativeFunctionAndOperatorClosure',
         'replay','transaction','tableLifecycle'}
@@ -86,7 +79,6 @@ class _TableReader:
         self._descriptions = {}
 
     def _prepare(self, identity, operation, inputs, size, cursor, *, items=None, key=None):
-        """Prepare from one private copy for internal callers that pass shared data."""
         owned_inputs, owned_items = copy.deepcopy((inputs, items))
         return self._prepare_owned(
             identity, operation, owned_inputs, size, cursor, items=owned_items, key=key
@@ -103,8 +95,6 @@ class _TableReader:
         if policy.table_operation_module_profile != self._table_operation_module_profile:
             raise SessionError('table operation module profile differs from prepared source owner')
         role = policy.role(identity)
-        # The constructor owns these source/reference/binding snapshots. Cache
-        # only source meaning, never a lease, principal or native observation.
         with self._source_lock:
             if self._source_state is None or self._source_policy is not policy:
                 probe = _prepare(self._session, identity, self._bundle, self._reference, True)
@@ -119,8 +109,6 @@ class _TableReader:
                 source = loads(context['sourceUtf8'])
                 module = next(m for m in source['modules'] if m['id'] == context['module'])
                 declarations = {c['id']:c for c in module['extensions']['umf.tables'].get('commands', [])}
-                # Query ASTs are lazy: unused/unsupported declarations do not
-                # block independent CRUD or multiply first-use schema work.
                 self._queries = {}
                 self._operation_module = None
                 self._operations = {}
@@ -161,8 +149,6 @@ class _TableReader:
         if declaration is None:
             raise SessionError('operation is not declared in this module')
         if declaration.get('version') != 'umf.table-operation/0.1':
-            # Typed row expressions are migration-only at this runtime version.
-            # Refuse before program binding or any SQL/authority acquisition.
             raise SessionError('unsupported ordinary table operation version')
         query=declaration['body']['kind']=='query'
         read=query or declaration['body']['kind']=='read'
@@ -191,10 +177,6 @@ class _TableReader:
                 key=uuid4().hex
             if key is not None:
                 invocation['idempotencyKey']=key
-        # This exact optional public compiler boundary owns all statement text,
-        # parameter order, native scalar coercions and server-side frame guards.
-        # This is trusted in-process compiler output. External stored programs
-        # need Weft checking at their ingress; this API accepts no such program.
         if query:
             prepared,template=self._prepared_for(context,operation,query=True)
             bound=loads(prepared.bind_json(canonical({'inputs':inputs})))
@@ -226,7 +208,7 @@ class _TableReader:
         scope = prepared[2]
         role_scope = observed['roleScopeDigest']
         if isinstance(self._session.policy, SharedRolePolicy):
-            # CONTRACT-087 Session: one role for everybody, so the scope binds the signed members.
+            # CONTRACT-087
             role_scope = digest({'version': 'umf.operation-identity-scope/0.1', 'roleScopeDigest': role_scope,
                                  'identity': self._session.policy.members(identity)})
         scope.update(principalOid=observed['principalOid'], roleScopeDigest=role_scope)
@@ -239,8 +221,6 @@ class _TableReader:
             return program['operation'] in self._queries and program['operation'] not in self._descriptions
 
     def _accept_description(self, cursor, program):
-        # OIDs here describe the original typed SELECT, before wire formatting.
-        # No nullability/domain guarantee is inferred from native OIDs.
         allowed={'boolean':{16},'integer':{20,21,23},'decimal':{1700},
                  'string':{25,1042,1043},'float':{701},'date':{1082},
                  'timestamp':{1184},'uuid':{2950},'bits128':{17}}
@@ -254,8 +234,6 @@ class _TableReader:
                     or column[1] not in allowed.get(output['carrier'],())):
                 raise SessionError('declared query result type differs')
             metadata.append((column[0],column[1]))
-        # A concurrent first call may describe the same immutable query. Never
-        # hold a Python lock over driver I/O or cache a connection/authorization.
         with self._source_lock:self._descriptions[program['operation']]=tuple(metadata)
 
     @staticmethod
@@ -265,7 +243,6 @@ class _TableReader:
 
 
 class SyncTableReader(_TableReader):
-    """Synchronous declared reads through a per-call native session factory."""
     def read(self, identity: SessionIdentity, operation: str, inputs: dict[str, object], *,
              size: int | None = None, cursor: str | None = None) -> dict[str, object]:
         try:
@@ -292,7 +269,6 @@ class SyncTableReader(_TableReader):
 
 
 class AsyncTableReader(_TableReader):
-    """Async declared reads; cancellation propagates after session cleanup."""
     async def read(self, identity: SessionIdentity, operation: str, inputs: dict[str, object], *,
                    size: int | None = None, cursor: str | None = None) -> dict[str, object]:
         try:

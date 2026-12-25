@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Internal fixed catalog-query protocol shared by sync and async drivers.
-
-Only library-owned observation generators construct queries. This is neither a
-query authoring API nor an execution/admission capability.
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -20,7 +15,6 @@ class _Query:
 
 
 def _run(connection: Any, steps: Any) -> Any:
-    """Original Psycopg3 administrative driver for the same bounded protocol."""
     try:
         query = next(steps)
         while True:

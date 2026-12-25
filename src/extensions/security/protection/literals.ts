@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Private meter around the Rust-owned literal validation and identity operation. */
 import {UmfError,type Document,type Element} from '../../../model/types';
 import {candidateLiteralFieldRef,inspectCandidateLiteral,checkCandidateLiteralReceipt,type CandidateLiteralOperation,type CandidateLiteralLimits} from '../candidate-literal-runtime';
 export class ProtectionLiteralBudget {
  private work=0;private text=0;
  private prepared=new Map<Document,CandidateLiteralOperation>();
- /** An issued source owner may install its Rust snapshot without changing counters. */
  usePreparedSource(source:Document,operation:CandidateLiteralOperation){this.prepared.set(source,operation);}
  private inspect(source:Document,field:Element,value:unknown,limits:CandidateLiteralLimits){
   const operation=this.prepared.get(source),reference=candidateLiteralFieldRef(source,field);

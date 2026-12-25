@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! SOURCE ONLY, UNCOMPILED / NATIVE UNEXECUTED. Child of wire lib.rs.
-//! Fixed native factory is separate from same-body Ordinary fixture diagnostics.
 use super::*;
 use std::cell::{Cell, RefCell};
 
@@ -24,8 +22,6 @@ fn parse(source: &str) -> Value {
     .unwrap()
 }
 fn bundle() -> Value {
-    // Authored mutations start from REAL unadmitted fixed DATA, not fake tokens.
-    // Setup Context is fixture creation only; not a public constructor allowance.
     let v = umf_core::canonical_codegen_resources::materialize_installed_codegen_resources(
         &mut Context::catalog(),
     )
@@ -205,7 +201,6 @@ fn fw02_same_body_fixture_and_actual_explicit_handles_keep_ordinary_origin() {
         "",
         "Installed canonical source manifest is unavailable on this handle",
     );
-    // No hand-written origin assignment, new unchecked constructor or proof.
 }
 
 #[test]
@@ -250,7 +245,6 @@ fn fw03_full_admission_retains_native_bool_f64_bits_unknown_units_and_order() {
         panic!("actual native number");
     };
     assert_eq!(fraction.to_bits(), 0x3ff4000000000000);
-    // Native Value fidelity is not JSON source-lexeme/category preservation.
 }
 
 #[test]
@@ -330,8 +324,6 @@ fn fw05_schema_meta_reference_and_actual_registry_refuse_after_all_nine_admissio
                 ("SCHEMA_INVALID", "/title", "must be string")
             }
             2 => {
-                // Check actual authored resource DATA contains no supplied or
-                // embedded ID that could resolve this deliberately absent URI.
                 fn absent(v: &Value) {
                     match v {
                         Value::Object(fields) => {
@@ -390,8 +382,6 @@ fn fw05_schema_meta_reference_and_actual_registry_refuse_after_all_nine_admissio
         let mut expected = admission_prefix();
         expected.push("compile:start".into());
         assert_eq!(events, expected);
-        // Registry row changes a valid package-schema requirement, NOT helper
-        // preconditions such as missing scopes/id/schema or mismatched schema.
     }
 }
 
@@ -464,8 +454,6 @@ fn fw06_selected_actual_stage_denials_preserve_first_host_error_without_handle()
         assert_eq!(ctx.limits(), limits);
         assert!(ctx.charged_work() > 0);
     }
-    // Origin prewrite charge is observed from ONE real completed fixed trace,
-    // then only that callback is denied. No exhaustive full-factory matrix.
     let count = Cell::new(0usize);
     let target = Cell::new(None);
     let mut control = |_: usize| {

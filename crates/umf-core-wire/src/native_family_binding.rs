@@ -1,8 +1,3 @@
-//! Closed router for already-validated adapter wire families.
-//!
-//! This module never decodes a request or creates an adapter runtime. The
-//! selected wire implementation receives the original tagged wire and the
-//! same cumulative control callback exactly once.
 use umf_core::{Context, EngineError, Utf16, Value};
 
 pub const PROFILE: &str = "umf.native-family-dispatch/1";
@@ -84,7 +79,6 @@ fn bad_family() -> String {
     )))
 }
 
-/// Describe callable family operations without a host-owned profile table.
 pub fn metadata_wire(family: &str) -> String {
     let (profile, operations): (&str, &[&str]) = match family {
         "registry-policy" => (crate::registry_policy_binding::PROFILE, &["decide"]),
@@ -941,8 +935,6 @@ pub fn metadata_wire(family: &str) -> String {
 }
 
 pub fn execute_wire(family: &str, wire: &str) -> String {
-    // Explicit host controls keep their original call-attributed route.
-    // Uncontrolled projections retain completed admissions for one cold call.
     match family {
         "sqlserver" => crate::sqlserver_binding::execute_wire(wire),
         "tablespec" => crate::tablespec_binding::execute_wire(wire),

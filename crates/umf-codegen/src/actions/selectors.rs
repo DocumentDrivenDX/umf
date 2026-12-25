@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Rust-owned compiler and typed identity operations for actions/keys/1.
 use super::{
     action_literal_errors, action_literal_wrapper, exact_members, find_element,
     read_action_expression, string_member,
@@ -92,8 +91,6 @@ fn selected_key<'a>(
     Ok((record, key))
 }
 
-/// Compile one declared selector using the same Rust Action analyzer used by
-/// inspection; no TypeScript selector validator is consulted.
 pub fn compile_action_selector(
     engine: &CodegenEngine<'_>,
     document_input: &Value,
@@ -704,7 +701,6 @@ fn admit_inputs(
     Ok(supplied)
 }
 
-/// Admit a standalone declaration and source snapshot for prepared identity use.
 pub fn admit_action_declaration(
     engine: &CodegenEngine<'_>,
     document_input: &Value,
@@ -715,7 +711,6 @@ pub fn admit_action_declaration(
     Ok(action)
 }
 
-/// Admit typed Action input or output values without consulting a store.
 pub fn admit_action_inputs(
     engine: &CodegenEngine<'_>,
     document_input: &Value,
@@ -728,7 +723,6 @@ pub fn admit_action_inputs(
     admit_inputs(engine, &document, &action, inputs, outputs, ctx)
 }
 
-/// Resolve one frame identity from its exact compiled selector and typed inputs.
 pub fn select_action_identity(
     engine: &CodegenEngine<'_>,
     document_input: &Value,
@@ -796,7 +790,6 @@ pub fn select_action_identity(
             .ok_or_else(|| err("ACTION_PARAMETER", "Core Key tuple receipt is malformed"))?,
         ctx,
     )?;
-    // Return fresh admitted data so callers cannot mutate a cached declaration.
     entity = umf_core::copy_json(&entity, ctx)?;
     Ok(Value::Object(vec![
         (Utf16::from("entity"), entity),
@@ -936,7 +929,6 @@ fn collect_rule_dependencies(
     Ok(())
 }
 
-/// Compile one rules/1 expression using the shared ordered Action analyzer.
 pub fn compile_action_rule(
     engine: &CodegenEngine<'_>,
     document_input: &Value,

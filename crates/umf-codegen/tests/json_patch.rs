@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! RFC 6902 transformations through the same Rust entry point all hosts call.
 use umf_codegen::{CodegenEngine, CodegenResources};
 use umf_core::{serialization::{read_json_value, Format}, Context, EngineError, Utf16, Value};
 fn parse(text: &str) -> Value {

@@ -18,7 +18,6 @@ type System=typeof nullabilitySystems[number];
 type Reader=(path:string)=>Promise<Uint8Array>;
 const read:Reader=async p=>new Uint8Array(await Bun.file(p).arrayBuffer());
 const digest=(bytes:Uint8Array)=>createHash('sha256').update(bytes).digest('hex');
-// Test orchestration uses the adapters' individually schema-checked receipt types.
 interface NativeCase {source:Document;classify:(source:Document,mode:'strict'|'report',unresolved:boolean)=>any;recover:(receipt:any)=>unknown;expected:unknown;label:Nullability}
 interface Binding {namespace:string;project:(author:CoreNullabilityDeclaration,mode:'strict'|'report')=>any;recover:(receipt:any)=>any;natives:NativeCase[]}
 async function bindings():Promise<Record<System,Binding>>{

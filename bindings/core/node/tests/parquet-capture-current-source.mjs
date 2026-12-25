@@ -1,6 +1,3 @@
-// Invoke all bounded operations through the real built NAPI binding and public
-// package facade. The Rust tagged-wire profile is opt-in and does not alter
-// any TypeScript defaults.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';

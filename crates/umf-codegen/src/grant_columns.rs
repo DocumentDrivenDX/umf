@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Source-exact mutable UPDATE grant columns shared by inventory projection
-//! and deployment rendering.
 
 use std::collections::BTreeSet;
 
@@ -20,11 +18,6 @@ fn reference(value: &Value) -> Option<(String, String)> {
     ))
 }
 
-/// Match `mutableTableGrantColumns` in the selected TypeScript source.
-///
-/// The caller supplies the exact table record and its defining module. The
-/// output preserves declaration order and excludes every Key field, immutable
-/// column, and generated column. Invalid/ambiguous source bindings refuse.
 pub(crate) fn mutable_table_grant_columns(
     table: &Value,
     record_module: &str,

@@ -660,8 +660,6 @@ fn one_sided_string_length_bounds_use_core_literal_validation() {
     assert!(engine
         .admit_generated_action_invocation(&valid_minimum, &mut Context::ordinary())
         .is_ok());
-    // A minimum-only length profile remains supported; the core literal
-    // validator still rejects a value that violates its declared minimum.
     let mut minimum_rejects = minimum_only;
     let length = member_mut(
         member_mut(fixture_label_field_mut(&mut minimum_rejects), "facets"),

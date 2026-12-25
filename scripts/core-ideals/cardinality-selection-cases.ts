@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {CURRENT_CORE_VERSION} from '../../src/model/types';
-// Synthetic current-core fixture for active operation/projection behavior.
 import type {Document, CoreElementQuery} from '../../src';
 export function cardinalitySelectionCases(){
  const source:Document={umf:CURRENT_CORE_VERSION,id:'container-selection',vocabularies:{future:{version:'1.0.0'}},modules:[
