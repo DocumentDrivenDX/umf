@@ -454,14 +454,15 @@ Settled by this design:
 
 Decided by the owner on 2026-12-25:
 
-- **The App runs SQL text that the operator profile prepared, checked by the pinned
-  digest and with no signature.** The question asked was: "May the App run SQL
-  the operator prepared, checked by a pinned fingerprint but with no signature?"
-  The answer was: "Yes, accept without a signature."
-  - This accepts a security risk: `admit` cannot prove the SQL text derives from the
-    source. The pin inside `application.umf.json` and the row rules in the database
-    bound that risk, and prepared migrations already rest on the same digest model.
-  - A signature can be added later without changing the shape of
-    `umf.prepared-tables/1`. It would be a detached signature over
-    `artifactDigest`, held beside the pin, and `admit` would check it next to the
-    digest.
+- Question: "May the App run SQL the operator prepared, checked by a pinned
+  fingerprint but with no signature?" Answer: "Yes, accept without a signature."
+
+What the decision covers, in this design's terms: the App runs SQL text that the
+operator profile prepared, and `admit` cannot prove that text derives from the
+source. The pin inside `application.umf.json` and the row rules in the database
+bound that risk, and prepared migrations already rest on the same digest model.
+
+Not decided, a possible later addition: a detached signature over
+`artifactDigest`. It would leave the shape of `umf.prepared-tables/1` unchanged, but
+it would add a member to `application.umf.json` beside the pin, and `admit` would
+check it next to the digest.
