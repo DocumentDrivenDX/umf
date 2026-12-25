@@ -346,6 +346,13 @@ cannot acquire that capability. The runtime MUST distinguish native denial,
 constraint/conflict, precondition failure, unsupported capability, schema change
 and uncertain write outcome, without returning raw database diagnostics.
 
+**Field values, memberships and refusal codes (proposed).**
+[SD-035](../solution-designs/SD-035-row-rule-values-and-memberships.md) proposes a
+`where` row rule, declared membership lookups that let member tables be seen by
+members without a policy cycle, and declared refusal codes with one failure
+classifier. It is not implemented. The rules in this contract stay
+in force, including the cycle refusal.
+
 ### Binding, output and installed authority
 
 Deployment configuration is trusted host input:
