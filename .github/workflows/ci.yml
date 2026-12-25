@@ -96,6 +96,7 @@ jobs:
           cargo nextest archive --locked --archive-file rust-tests.tar.zst
           -p umf-core -p umf-core-wire -p umf-tagged-wire -p umf-codegen
           -p umf-metamodel -p umf-metamodel-cli -p umf-cli -p umf-graphql
+          -p umf-core-node -p umf-core-python -p umf-core-wasm -p umf-prepared-wasm
         env:
           CARGO_PROFILE_DEV_DEBUG: '0'
           CARGO_PROFILE_TEST_DEBUG: '0'
@@ -475,6 +476,11 @@ jobs:
           path: ${{ runner.temp }}/fixtures-selftest.json
           if-no-files-found: ignore
       # xdist, one worker per file: the serial run took 13-15 minutes.
+      - name: Weft SQL text depends on call values only where SD-040 says (umf-weft 0.4.59 is batten's lock; move this pin with it)
+        run: |
+          python -m venv "$RUNNER_TEMP/weft-sql-text"
+          "$RUNNER_TEMP/weft-sql-text/bin/python" -m pip install pytest 'umf-weft==0.4.59'
+          "$RUNNER_TEMP/weft-sql-text/bin/python" -m pytest -q -p no:cacheprovider python/umf_access/tests/weft_sql_text_e2e.py
       - run: python -m pytest -q -p no:cacheprovider -n 4 --dist loadfile python/tests python/umf_codegen/tests python/umf_access/tests tools/tests
       # The run above covers the D1 target on SQLite. This repeats it on the D1 that Wrangler runs locally,
       # which adds internal tables of its own. It needs no Cloudflare account.
