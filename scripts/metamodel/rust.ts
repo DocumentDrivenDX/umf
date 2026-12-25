@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Build-host bridge. UMF metamodel interpretation belongs to Rust.
 import {resolve,dirname} from 'node:path';
-import {existsSync,readFileSync,readdirSync,mkdirSync,writeFileSync,rmSync,mkdtempSync} from 'node:fs';
-import {createHash} from 'node:crypto';
+import {existsSync,readFileSync,readdirSync,mkdirSync,writeFileSync,rmSync,renameSync} from 'node:fs';
+import {createHash,randomUUID} from 'node:crypto';
 import {encodeWire,fromWire} from '../../bindings/core/node/src/wire.js';
 import {rustCompilePackages,rustCompileResources} from './source-closure';
 export const repositoryRoot=resolve(import.meta.dir,'../..');
@@ -45,9 +45,12 @@ function sourceArtifact():Artifact {
    if(typeof built!=='string')throw Error('METAMODEL_MISSING_NATIVE_EXECUTABLE');
    const bytes=readFileSync(built);
    if(inputs.fingerprint!==snapshot().fingerprint)continue;
-   const directory=mkdtempSync(resolve(cacheRoot,'executable-')),executable=resolve(directory,'umf');
-   writeFileSync(executable,bytes,{mode:0o555,flag:'wx'});
-   cached={...inputs,executable,binarySha256:hash(bytes)};return cached;
+   const binarySha256=hash(bytes),directory=resolve(cacheRoot,'executable-'+binarySha256),executable=resolve(directory,'umf');
+   if(!existsSync(executable)||hash(readFileSync(executable))!==binarySha256){
+    const staging=resolve(directory,randomUUID());mkdirSync(directory,{recursive:true});
+    writeFileSync(staging,bytes,{mode:0o555,flag:'wx'});renameSync(staging,executable);
+   }
+   cached={...inputs,executable,binarySha256};return cached;
   }
   throw Error('METAMODEL_SOURCE_CHANGED_DURING_BUILD');
  }finally{unlock();}
