@@ -78,7 +78,8 @@ could not serve tables at all.
 
 On 2026-12-24 the owner decided two things:
 
-- add both packages to the App lock now (batten PR 296);
+- add both packages to the App lock now (batten PR 296, still open; B3 assumes it
+  merged and drops out if it does not);
 - remove them when this design is built.
 
 The gain of this design is an App that serves tables with nothing added to its
@@ -154,28 +155,29 @@ into Rust is the last row of ADR-010's retirement table.
 
 ### 2.3 Operation entries, and what Weft writes into SQL text
 
-These facts come from Weft main `ca86d095`, read for this design. batten ADR-025
-locks Weft 0.4.59; slice W0 confirms the same facts at that version.
+These facts come from Weft v0.4.59 (`5915ba4f`), the version batten ADR-025 locks.
+Slice W0 confirms them over the whole corpus.
 
 - **Request values are parameter slots.** Inputs and cursor positions lower to
-  parameter sources (`weft-postgresql/src/table_operation.rs` around 215-225 for
+  parameter sources (`weft-postgresql/src/table_operation.rs:421` for
   `{"kind":"after"}`). The presence of `after` changes the predicate, so it is
   part of the call shape.
 - **The requested read size is written into the SQL text.**
   - For `read` operations with result `many` or `page`, `PreparedOperation::bind`
-    sets `max_rows` to the requested size (`weft-core/src/table_operation.rs:144-160`).
-  - Lowering writes `LIMIT {max_rows + 1}` (`weft-postgresql/src/table_operation.rs:289-296`).
+    sets `max_rows` to the requested size (`weft-core/src/table_operation.rs:177`).
+  - Lowering writes `LIMIT {max_rows + 1}` (`weft-postgresql/src/table_operation.rs:506`,
+    with the value at 513).
   - `bind_connection_json` compiles size 0 as size 1, then lowers with a limit of 0
-    (`table_operation.rs:480-490`).
+    (`table_operation.rs:769`).
   - `result.maxRows` in the program carries the same number.
 - **The write bound guard writes `count(*) <= {max_rows}` into the text**
-  (`table_operation.rs:420`). For writes, `max_rows` is always the declared maximum,
+  (`table_operation.rs:691`). For writes, `max_rows` is always the declared maximum,
   so this text is fixed per operation and needs no parameter.
 - **Batch inserts choose their shape by value size.**
   - `insert_batch::compile` sends item values as one `jsonb` matrix parameter, so
-    the item count is not in the text (`table_operation/insert_batch.rs:85-150`).
+    the item count is not in the text (`table_operation/insert_batch.rs:83`).
   - It falls back to the per-item program when the matrix exceeds 8 MiB or the
-    insert scope does not qualify.
+    insert scope does not qualify (`insert_batch.rs:94,127`).
 
 So the call shapes plus parameters cannot express a read whose size is requested.
 One program per (shape, size) up to the declared maximum would make the artifact
@@ -361,7 +363,7 @@ Fixture artifacts stay small enough for the size guard.
 | W0 | UMF | Using Weft 0.4.59 in the authoring CI job, run `bind_json` and `bind_connection_json` over the corpus. Confirm that nothing value-dependent reaches the SQL text beyond the read limit and the batch-matrix choice: no batch item count, no cursor field values and nothing on the connection path. Report the findings in the pull request. | The findings, listing the operations covered | S, 0.5 | none |
 | W1 | Weft | The read limit as a bind parameter; casts in SQL for every parameter; an export of the program for each call shape (`export_prepared_operation_json`), with both batch-insert programs and the matrix bound; a refusal at prepare time for anything not expressible this way. Release a Weft version. | Weft tests, plus a published vector file of (entry, call, `bind_json` result) for the corpus | M, 3 to 4 | W0 |
 | U1 | UMF | A contract and JSON Schema for `umf.prepared-tables/1`, plus `preparedTables/admit`. | Operation cases for one valid artifact and every admit refusal | M, 2 | none |
-| U2 | UMF | `preparedTables/bind`. | Operation cases from the W1 vectors: the parameters and program equal Weft's after canonicalization, and the database cases return the same rows | M, 2 to 3 | U1, W1 |
+| U2 | UMF | `preparedTables/bind`. | Operation cases from the W1 vectors: the parameters and program equal Weft's after canonicalization, and the database cases return the same rows. The database cases cover every carrier, not only the corpus defaults, because W1 replaces Weft's per-carrier native conversion with SQL casts | M, 2 to 3 | U1, W1 |
 | U3 | UMF | The issuer, `umf_access.build.prepared_tables.issue_prepared_tables` (per database, all or nothing), and the `umf-access prepare-tables` command. | A round trip, issue then `admit`, for every corpus module, plus refusal tests | S, 1 to 2 | U1, W1 |
 | U4a | UMF | The head and correspondence path consume `admit`. | The existing head and correspondence native suites pass from fixture artifacts | S, 1 | U3 |
 | U4b | UMF | The reader consumes `bind`. | The table read native suites pass from fixture artifacts | S, 1 | U2, U4a |
@@ -372,7 +374,7 @@ Fixture artifacts stay small enough for the size guard.
 | R | UMF | `umf-v0.11.0`, carrying U1 to U5. It is a minor version because the `umf-access` signatures change. | `scripts/check-release-versions.py --access` | — | U5 |
 | B1 | batten | `tables-prepare` (operator profile, per database) writes the artifact into the prepared deployment folder and records its path and digest in `application.umf.json`. `tables-migrate` refuses when a module's `bundleDigest` differs from the plan's next bundle. | Operator command tests | S, 1 | R |
 | B2 | batten | A new `databricks-apps` lock for `umf-access` 0.11.0 (an ADR-025 lock change). The App reads the artifact through `application.umf.json` and fails closed on the section 4 codes. | App end-to-end tests on PostgreSQL 18 and Lakebase serving declared tables and read sets | S, 1 | B1 |
-| B3 | batten | Remove `umf-codegen` and `umf-weft` from the App lock again, undoing the addition the owner made on 2026-12-24 (batten PR 296). | A lock check that both are absent, plus B2's end-to-end tests passing against the locked App | XS, 0.5 | B2 |
+| B3 | batten | Remove `umf-codegen` and `umf-weft` from the App lock again, undoing the addition the owner made on 2026-12-24 (batten PR 296). If PR 296 does not merge, this slice drops out. | A lock check that both are absent, plus B2's end-to-end tests passing against the locked App | XS, 0.5 | B2 |
 
 In total that is about 18 to 22 agent-days. W0, U1 and the contract can start in
 parallel now. U2 and U3 wait on W1. U5 also waits on PR 393. U6 can follow U4d
@@ -397,8 +399,8 @@ in parallel with U5. The release follows U5, and batten follows the release.
 
 ## 7. Not verified
 
-- The Weft facts in section 2.3 come from Weft main `ca86d095`, not from 0.4.59.
-  W0 confirms them at the locked version.
+- The Weft facts in section 2.3 were read at v0.4.59 for the cited code paths.
+  W0 confirms that no other value reaches the SQL text across the corpus.
 - Whether `lifecycle/seeds.py` and `build/catalog.py` import Weft on a run-time
   path. U4d's absence job settles it.
 - Whether SQL casts in place of Weft's native value conversion change any
