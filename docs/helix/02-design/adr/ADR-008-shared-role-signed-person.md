@@ -19,13 +19,13 @@ ddx:
 
 # ADR-008: One shared database role with a signed person
 
-**Status:** proposed. The owner paused it on 2026-12-18 and resumed it on
-2026-12-21, accepting the weaker isolation in the database that section "What is
-lost" of [SD-034](../solution-designs/SD-034-shared-role-signed-person.md) states.
-Slice 1 of SD-034 is merged: the signer, the fixed examples and the verifying
-functions, used by nothing. Slices 2 onward are not built, and nothing in UMF's
-behaviour for installations changes until they are. The open questions in SD-034
-section 12 wait for the owner.
+**Status:** resumed by the owner on 2026-12-21, after a pause from 2026-12-18. The
+owner accepted the weaker isolation in the database that section "What is lost" of
+[SD-034](../solution-designs/SD-034-shared-role-signed-person.md) states. Slices 1
+to 4 of SD-034 are built and released in 0.10.24, so a new installation can select
+the profile. Slice 6 (Weft group rules) waits for an application that needs it, and
+slice 7 checks each managed service before any promise for it. The owner has
+answered every question in SD-034 section 12.
 
 ## Problem
 
