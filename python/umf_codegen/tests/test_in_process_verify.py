@@ -2,7 +2,6 @@
 """The table head check runs inside the host process, starts no child and matches the CLI."""
 import json
 import subprocess
-import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
