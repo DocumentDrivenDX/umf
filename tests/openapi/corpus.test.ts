@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {importOpenapiDocument,exportOpenapiDocument,inspectOpenapi,readDocument,writeDocument,proposeOpenapiEdit} from '../../src/index-node-v4';
 import {parseNativeJson,parseNativeYaml,renderTree} from '../../src/model/native-json';
 import manifest from '../../fixtures/openapi/upstream/manifest.json';
+import {checkEvidence} from '../helpers/evidence';
 test('US-011-AC6: all pinned official examples retain content; fragments stay distinct from full descriptions',async()=>{
  const results=[];
  for(const entry of manifest.files){
@@ -19,7 +20,7 @@ test('US-011-AC6: all pinned official examples retain content; fragments stay di
   results.push({path:entry.path,role:'description',version,native,exported,diagnostics:inspectOpenapi(doc).diagnostics});
  }
  expect(results.length).toBe(46);expect(results.filter(r=>r.role==='description').length).toBe(38);
- await Bun.write('fixtures/openapi/corpus-results.json',JSON.stringify({commit:manifest.commit,results},null,2)+'\n');
+ await checkEvidence('fixtures/openapi/corpus-results.json',JSON.stringify({commit:manifest.commit,results},null,2)+'\n');
 },30000);
 test('US-011-AC7: legacy object validation catches version-specific shape errors without changing native semantics',async()=>{
  const cases=[];
@@ -32,5 +33,5 @@ test('US-011-AC7: legacy object validation catches version-specific shape errors
   const edited=proposeOpenapiEdit(doc,'/info/title','"Edited"');expect(JSON.parse(exportOpenapiDocument(edited.document)).info.title).toBe('Edited');expect(JSON.parse(exportOpenapiDocument(doc)).info.title).toBe('Legacy');
   cases.push({version,name:'valid',native:base,accepted:true});
  }
- await Bun.write('fixtures/openapi/legacy-validation-cases.json',JSON.stringify(cases,null,2)+'\n');
+ await checkEvidence('fixtures/openapi/legacy-validation-cases.json',JSON.stringify(cases,null,2)+'\n');
 });

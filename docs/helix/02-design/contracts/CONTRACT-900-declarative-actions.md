@@ -356,6 +356,7 @@ other installed registrations or overwrites their semantic callbacks.
 | Operation | Signature/return | Rules |
 | --- | --- | --- |
 | `registerActions` | `(registry:Registry):Registry` | Register exact package/semantic callback using existing duplicate-version refusal; no dynamic loading. |
+| `register_actions` (Python) | `(registry, engine=None) -> Registry` | Same package, validator and refusal as `registerActions`; control failures raise from validation. |
 | `declareAction` | `(source:Document,module:string,action:Action,registry:Registry):Document` | Add only a fresh action ID to an existing module; validate whole document and declaration; preserve unchecked rule text with warnings obtainable through inspection. |
 | `inspectActions` | `(source:Document,registry:Registry):ActionInspection` | Retain full source, validation and ordered copied actions with module/path and obligations; never evaluate rules. |
 | `editAction` | `(source:Document,identity:{module,action},replacement:Action,registry:Registry):Document` | Same stable ID; refuse if old/new action or required model dependencies contain unchecked relevant meaning. No partial patch or ID replacement. |
