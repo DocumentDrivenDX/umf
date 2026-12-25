@@ -23,8 +23,9 @@ ddx:
 database that section "What is lost" of
 [SD-034](../solution-designs/SD-034-shared-role-signed-person.md) states. Slices 1
 to 4 of SD-034 are built and released in 0.10.23, so a new installation can select
-the profile. Slice 5 (roles and groups) is not built: `memberOf` and `memberOfRole`
-are refused. Slice 6 (current person in rows, through Weft) waits until an
+the profile; the profile carries no support claim until the evidence in SD-034
+section 8 exists. Slice 5 (roles and groups) is not built: `memberOf` and
+`memberOfRole` are refused under this profile. Slice 6 (current person in rows, through Weft) waits until an
 application needs it, and slice 7 checks each managed service before any promise
 for it. The owner has answered every question in SD-034 section 12.
 
