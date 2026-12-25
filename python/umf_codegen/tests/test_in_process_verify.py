@@ -55,12 +55,11 @@ class InProcessVerify(unittest.TestCase):
 
     def test_deadline_expires_inside_the_native_call(self):
         bundle = _bundle()
-        verify_table_deployment(bundle)
-        started = time.monotonic()
-        with self.assertRaises(GenerationError) as expired:
-            verify_table_deployment(bundle, timeout_seconds=0.1)
+        _native.preload()
+        with patch.object(_native, "_now_ms", return_value=2**62), self.assertRaises(GenerationError) as expired:
+            verify_table_deployment(bundle)
         self.assertEqual(expired.exception.code, "GENERATION_TIMEOUT")
-        self.assertLess(time.monotonic() - started, 0.25)
+        self.assertEqual(getattr(expired.exception.__cause__, "code", None), "DEADLINE")
 
     def test_deadline_is_enforced_before_the_native_call(self):
         with self.assertRaises(GenerationError) as expired:
