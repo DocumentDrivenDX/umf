@@ -474,6 +474,11 @@ jobs:
           path: ${{ runner.temp }}/fixtures-selftest.json
           if-no-files-found: ignore
       # xdist, one worker per file: the serial run took 13-15 minutes.
+      - name: Weft SQL text depends on call values only where the design says
+        run: |
+          python -m venv "$RUNNER_TEMP/weft-sql-text"
+          "$RUNNER_TEMP/weft-sql-text/bin/python" -m pip install pytest 'umf-weft==0.4.59'
+          "$RUNNER_TEMP/weft-sql-text/bin/python" -m pytest -q -p no:cacheprovider python/umf_access/tests/weft_sql_text_e2e.py
       - run: python -m pytest -q -p no:cacheprovider -n 4 --dist loadfile python/tests python/umf_codegen/tests python/umf_access/tests tools/tests
       # The run above covers the D1 target on SQLite. This repeats it on the D1 that Wrangler runs locally,
       # which adds internal tables of its own. It needs no Cloudflare account.
