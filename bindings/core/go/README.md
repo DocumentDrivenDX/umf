@@ -5,20 +5,22 @@ function, `Call(request []byte) (json.RawMessage, error)`, over the one dispatch
 and tested with `scripts/go-interface.sh`, which needs Go with `CGO_ENABLED=1`, a C
 compiler and Rust. The library is built into `lib/`, which is not tracked.
 
-The Go package serves the operations the JSON face registers; slice 1 registers
-`core/hello` only and refuses every other operation with `OPERATION_NOT_ON_JSON_FACE`.
+The Go package serves the operations the JSON face registers. `json_face::dispatch` is a
+placeholder that serves `core/hello` only and refuses every other operation; the split into
+one dispatch shared with the tagged face is slice 3's first item.
 
 ## Library size and link libraries
 
-Release profile as the workspace defines it, feature `native-postgresql`, measured by
-the script (`go-interface` job logs print the same lines for every platform):
+Built with `--profile release-c` (fat LTO, one codegen unit, `crate-type = ["staticlib"]`
+only: an `rlib` beside the staticlib turns LTO off and the archive is over 100 MB) and the
+`native-postgresql` feature, as `scripts/go-interface.sh` prints. The library is small
+because only `core/hello` is reachable; record the sizes again once the shared dispatch is
+wired in.
 
 | Platform | Unstripped | `strip -S` | Gzipped stripped | `native-static-libs` |
 | --- | --- | --- | --- | --- |
-| darwin/arm64 | 115,242,152 | 96,207,264 | 25,800,357 | `-lpg_query -liconv -framework CoreFoundation -lSystem -lc -lm` |
-| linux/amd64 | see job log | see job log | see job log | see job log |
-| linux/arm64 | see job log | see job log | see job log | see job log |
+| darwin/arm64 | 9,902,136 | 5,076,936 | 1,150,846 | `-lpg_query -liconv -framework CoreFoundation -lSystem -lc -lm` |
+| linux/amd64 | see job log | see job log | see job log | `-lpg_query -lgcc_s -lutil -lrt -lpthread -lm -ldl -lc` |
+| linux/arm64 | first scheduled run | first scheduled run | first scheduled run | first scheduled run |
 
-The workspace sets no `[profile.release]`, so the archive is over GitHub's 100 MB
-per-file limit unstripped and close to it stripped. The release slice needs a size
-decision (LTO, one codegen unit) before libraries are committed anywhere.
+`-lpg_query` is bundled inside the archive, so the link files do not name it.

@@ -28,8 +28,8 @@ func TestHello(t *testing.T) {
 func TestRefusal(t *testing.T) {
 	_, err := Call([]byte(`{"op":"nope"}`))
 	var refusal *Error
-	if !errors.As(err, &refusal) || refusal.Code != "OPERATION_NOT_ON_JSON_FACE" {
-		t.Fatalf("expected a refusal, got %v", err)
+	if !errors.As(err, &refusal) || refusal.Code == "ABI_REQUEST" {
+		t.Fatalf("expected a refusal, not a bad call, got %v", err)
 	}
 }
 

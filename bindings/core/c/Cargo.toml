@@ -7,7 +7,7 @@ publish = false
 
 [lib]
 name = "umf_core_c"
-crate-type = ["staticlib", "rlib"]
+crate-type = ["staticlib"]
 
 [dependencies]
 umf-core-wire = { path = "../../../crates/umf-core-wire" }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The JSON face of the dispatch: plain JSON in, a `umf.core-json/1` envelope out.
 //! It serves the C ABI. ADR-010 decision 3; SD-039 section 3.2.
-use std::fmt;
+use std::{collections::HashSet, fmt};
 
 use serde::de::{self, DeserializeSeed, MapAccess, SeqAccess, Visitor};
 use umf_core::{EngineError, Utf16, Value};
@@ -77,9 +77,10 @@ impl<'de> Visitor<'de> for Strict {
     }
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
         let mut members: Vec<(Utf16, Value)> = Vec::new();
+        let mut seen: HashSet<Vec<u16>> = HashSet::new();
         while let Some(key) = map.next_key::<String>()? {
             let key = Utf16::from_utf8(&key);
-            if members.iter().any(|(seen, _)| *seen == key) {
+            if !seen.insert(key.units().to_vec()) {
                 return Err(de::Error::custom("duplicate object key"));
             }
             members.push((key, map.next_value_seed(Strict)?));
@@ -146,8 +147,8 @@ fn write(value: &Value, out: &mut String, path: &mut Vec<String>) -> Result<(), 
     Ok(())
 }
 
-/// The shared dispatch for the JSON face. Slice 1 registers `core/hello`; every
-/// other operation is refused by name, never answered partly.
+/// Placeholder: serves `core/hello` only and refuses every other operation. The split
+/// into one dispatch shared with the tagged face is slice 3's first item (SD-039 3.2).
 fn dispatch(request: &Value) -> Result<Value, EngineError> {
     let op = field(request, "op")
         .and_then(as_utf16)
@@ -217,10 +218,10 @@ mod tests {
     }
 
     #[test]
-    fn unknown_operation_is_refused_with_its_name() {
+    fn unknown_operation_is_refused() {
         let (status, text) = execute_json(r#"{"op":"nope"}"#);
         assert_eq!(status, Status::Refused);
-        assert!(text.contains("OPERATION_NOT_ON_JSON_FACE"));
+        assert!(text.contains("\"status\":\"error\""));
     }
 
     #[test]

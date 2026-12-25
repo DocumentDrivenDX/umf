@@ -36,6 +36,11 @@ members = [
   "crates/umf-graphql",
 ]
 
+[profile.release-c]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+
 [profile.test]
 # Keep a stable optimized test profile while retaining debug and overflow checks.
 opt-level = 1
