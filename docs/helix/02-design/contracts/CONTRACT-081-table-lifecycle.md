@@ -53,10 +53,13 @@ deployment and migration MUST retain the same complete source authority.
 Logical Fields, Records, Keys and relationships remain core0.10.0 meanings;
 a table is a physical binding of a Record, not an assertion that it is an entity
 or aggregate. `umf.tables` is a registered module-scope extension. Its native
-profile is explicit. UMF owns preservation, resolution, inspection and deployment
-generation; Weft owns query/command lowering; the UMF host runtime owns reviewed
-native program execution and migration. Hosts authenticate and configure native
-principals, own connection leases and approve administrative application.
+profile is explicit. UMF owns preservation, resolution, inspection, deployment
+generation and migration planning, as pure functions; Weft owns query/command
+lowering; the host executes reviewed native programs and applies migrations
+([ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md)). Hosts
+authenticate and configure native principals, own connection leases and approve
+administrative application. The rules below on leases, statement budgets and
+durable replay are obligations on the executing host.
 
 The PostgreSQL profile declares PostgreSQL row-level security (RLS), transaction
 and constraint behavior. It MUST NOT claim to implement `umf.security`0.1/0.2

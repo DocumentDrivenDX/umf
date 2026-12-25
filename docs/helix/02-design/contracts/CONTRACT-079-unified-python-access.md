@@ -25,6 +25,13 @@ This contract describes the implemented initial Python surface for UMF 0.10.0.
 FEAT-033 retains the broader requested behavior; this contract does not claim
 completion of every Praxis requirement. SQL compilation belongs to Weft.
 
+Under [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md),
+execution belongs to the host. The sections below that give `umf_access` sessions,
+leases, read execution, durable outcomes or SQLSTATE mapping describe current code.
+They are obligations on the executing host; UMF supplies the generated requests,
+admission and decision functions, and Weft the statements. That code retires in the
+order ADR-010 decision 6 gives.
+
 ## Generation
 
 `generatePythonClient({text, format?, package, records?, actions?})` accepts
