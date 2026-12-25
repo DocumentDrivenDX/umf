@@ -1901,9 +1901,9 @@ function createEngineInternal(module, resources, options, withModel, includeKeyT
     listKinds(registry = []) { return call('list-kinds', {}, registry); },
     getKind(reference, registry = []) { return call('get-kind', {reference}, registry) ?? undefined; },
     inspectExtensionKinds(document, registry = []) { return call('inspect-kinds', {document}, registry); },
-    validateDocument(document, registry = []) { return call('validate', {document}, registry); },
-    readDocument(source, format = 'json', registry = []) { return call('read', {source, format}, registry).document; },
-    writeDocument(document, format = 'json', registry = []) { return call('write', {document, format}, registry).source; },
+    validateDocument(document, registry = [], catalog = false) { return call('validate', {document, ...(catalog && {catalog})}, registry); },
+    readDocument(source, format = 'json', registry = [], catalog = false) { return call('read', {source, format, ...(catalog && {catalog})}, registry).document; },
+    writeDocument(document, format = 'json', registry = [], catalog = false) { return call('write', {document, format, ...(catalog && {catalog})}, registry).source; },
   };
   if (withModel) {
     const invoke = (op, args, extensions, editor) => call(op, args, extensions, editor);

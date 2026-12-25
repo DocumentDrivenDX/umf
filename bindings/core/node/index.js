@@ -1790,9 +1790,9 @@ function createEngineInternal(resources, options, withModel, withSchemaPropertie
     listKinds(registry = []) { return invoke('list-kinds', {}, registry); },
     getKind(reference, registry = []) { return invoke('get-kind', {reference}, registry) ?? undefined; },
     inspectExtensionKinds(document, registry = []) { return invoke('inspect-kinds', {document}, registry); },
-    validateDocument(document, registry = []) { return invoke('validate', {document}, registry); },
-    readDocument(source, format = 'json', registry = []) { return invoke('read', {source, format}, registry).document; },
-    writeDocument(document, format = 'json', registry = []) { return invoke('write', {document, format}, registry).source; },
+    validateDocument(document, registry = [], catalog = false) { return invoke('validate', {document, ...(catalog && {catalog})}, registry); },
+    readDocument(source, format = 'json', registry = [], catalog = false) { return invoke('read', {source, format, ...(catalog && {catalog})}, registry).document; },
+    writeDocument(document, format = 'json', registry = [], catalog = false) { return invoke('write', {document, format, ...(catalog && {catalog})}, registry).source; },
     readValue(source, format = 'json') { return runRawValue(addon.readValueWire, source, format, controls); },
     writeValue(value, format = 'json') { return runRawValue(addon.writeValueWire, value, format, controls); },
     readJsonValue(source, format = 'yaml', catalog = false) {

@@ -251,6 +251,8 @@ and 100,000 traversed values. Limit failures are explicit errors, never successf
 partial validation. These are bootstrap safety bounds, not performance claims.
 An explicit synchronous catalog resource scope permits up to 1,000,000 traversed
 values while retaining the same text, nesting, numeric and parser restrictions.
+It raises CONTRACT-080's constraint-instruction ceiling from 5,000,000 to
+50,000,000, so validation has the same tenfold allowance.
 The ordinary 100,000-value profile is restored on success and failure. This
 profile supports large catalog interpretation; it is not a default expansion.
 Trusted semantic validator execution is not sandboxed or time-bounded by this API.

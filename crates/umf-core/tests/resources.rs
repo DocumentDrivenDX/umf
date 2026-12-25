@@ -187,18 +187,97 @@ fn schema_resource_snapshot_ids_are_work_metered_without_a_source_cap() {
 }
 
 #[test]
-fn ordinary_constraint_instruction_budget_is_five_million_steps() {
-    let mut ctx = Context::ordinary();
-    for _ in 0..5_000_000 {
-        ctx.charge_constraint_step(Default::default()).unwrap();
+fn constraint_instruction_ceiling_is_tenfold_in_the_catalog_scope() {
+    let engine = engine();
+    let document = parse(r#"{"umf":"0.10.0","id":"x","vocabularies":{},"modules":[]}"#);
+    for (mut ctx, ceiling) in [
+        (Context::ordinary(), 5_000_000),
+        (Context::catalog(), 50_000_000),
+    ] {
+        for _ in 0..ceiling {
+            ctx.charge_constraint_step(Default::default()).unwrap();
+        }
+        assert_eq!(ctx.constraint_steps(), ceiling);
+        let error = engine
+            .validate_document(&document, &Registry::new(), &mut NoCapabilities, &mut ctx)
+            .unwrap_err();
+        assert_eq!(
+            (error.code.as_str(), error.message),
+            ("LIMIT", Utf16::from("Constraint instruction limit exceeded"))
+        );
     }
-    assert_eq!(ctx.constraint_steps(), 5_000_000);
-    assert_eq!(
-        ctx.charge_constraint_step(Default::default())
-            .unwrap_err()
-            .code,
-        "LIMIT"
-    );
+}
+
+fn catalog_document(case: &serde_json::Value) -> Value {
+    let elements = (0..case["records"].as_u64().unwrap())
+        .flat_map(|record| {
+            let ids = (0..case["fieldsPerRecord"].as_u64().unwrap())
+                .map(|field| format!("r{record}f{field}"))
+                .collect::<Vec<_>>();
+            let mut owner = serde_json::json!({
+                "id": format!("r{record}"), "kind": "record", "extensions": {},
+            });
+            if case["members"].as_bool().unwrap() {
+                owner["members"] = ids
+                    .iter()
+                    .map(|id| serde_json::json!({"module": "m", "element": id}))
+                    .collect();
+            }
+            let mut elements = vec![owner];
+            elements.extend(ids.iter().map(|id| {
+                let mut field = case["fieldProperties"].clone();
+                field["id"] = id.as_str().into();
+                field["kind"] = "field".into();
+                field["extensions"] = serde_json::json!({});
+                field
+            }));
+            elements
+        })
+        .collect::<Vec<_>>();
+    value(serde_json::json!({
+        "umf": "0.10.0", "id": "catalog", "vocabularies": {},
+        "modules": [{"id": "m", "namespace": "m", "elements": elements}],
+    }))
+}
+
+fn value(source: serde_json::Value) -> Value {
+    match source {
+        serde_json::Value::Array(items) => Value::Array(items.into_iter().map(value).collect()),
+        serde_json::Value::Object(members) => Value::Object(
+            members.into_iter().map(|(key, item)| (Utf16::from(key), value(item))).collect(),
+        ),
+        serde_json::Value::String(text) => Value::string_utf8(text),
+        _ => panic!("catalog documents hold only text and containers"),
+    }
+}
+
+#[test]
+fn catalog_scope_conformance() {
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../fixtures/metamodel/catalog-scope-conformance.json"
+    ))
+    .unwrap();
+    let engine = engine();
+    for case in fixture["cases"].as_array().unwrap() {
+        let mut ctx = if case["catalogScope"].as_bool().unwrap() {
+            Context::catalog()
+        } else {
+            Context::ordinary()
+        };
+        let result = engine.validate_document(
+            &catalog_document(case),
+            &Registry::new(),
+            &mut NoCapabilities,
+            &mut ctx,
+        );
+        match case["refusal"].as_str() {
+            None => assert!(result.unwrap().valid, "{}", case["id"]),
+            Some(message) => {
+                let error = result.unwrap_err();
+                assert_eq!((error.code.as_str(), error.message), ("LIMIT", Utf16::from(message)), "{}", case["id"]);
+            }
+        }
+    }
 }
 
 #[test]

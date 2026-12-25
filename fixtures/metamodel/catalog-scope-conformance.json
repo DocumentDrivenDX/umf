@@ -1,0 +1,32 @@
+{
+  "profile": "umf.catalog-scope-conformance/1",
+  "cases": [
+    {
+      "id": "catalog-of-13000-elements/inside-scope",
+      "catalogScope": true,
+      "records": 1000,
+      "fieldsPerRecord": 12,
+      "members": true,
+      "fieldProperties": {"name": "example", "title": "Example", "description": "Invented field", "scalarType": "string", "nullability": "nullable", "cardinality": "one", "aliases": ["field"]},
+      "refusal": null
+    },
+    {
+      "id": "catalog-of-13000-elements/outside-scope",
+      "catalogScope": false,
+      "records": 1000,
+      "fieldsPerRecord": 12,
+      "members": true,
+      "fieldProperties": {"name": "example", "title": "Example", "description": "Invented field", "scalarType": "string", "nullability": "nullable", "cardinality": "one", "aliases": ["field"]},
+      "refusal": "JSON structural value limit exceeded"
+    },
+    {
+      "id": "over-5000000-instructions/outside-scope",
+      "catalogScope": false,
+      "records": 1700,
+      "fieldsPerRecord": 12,
+      "members": false,
+      "fieldProperties": {},
+      "refusal": "Constraint instruction limit exceeded"
+    }
+  ]
+}

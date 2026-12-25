@@ -2985,7 +2985,14 @@ fn execute_request_inner(
     let prior_work = operation_context.charged_work();
     let prior_constraint_steps = operation_context.constraint_steps();
     drop(operation_context);
-    let mut operation = if controlled { Context::ordinary().with_host_control(control) } else { Context::ordinary_construction() };
+    let catalog = matches!(op.as_str(), "validate" | "read" | "write")
+        && field(&request, "catalog") == Some(&Value::Bool(true));
+    let mut operation = match (catalog, controlled) {
+        (true, true) => Context::catalog().with_host_control(control),
+        (true, false) => Context::catalog(),
+        (false, true) => Context::ordinary().with_host_control(control),
+        (false, false) => Context::ordinary_construction(),
+    };
     operation.carry_transport_usage(prior_work, prior_constraint_steps);
     let process_engine_eligible =
         operation.can_reuse_fixed_resource_profile(umf_core::Limits::ordinary());
