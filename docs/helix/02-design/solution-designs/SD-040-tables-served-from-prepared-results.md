@@ -15,6 +15,10 @@ ddx:
       kind: references
     - id: SD-035
       kind: references
+    - id: SD-037
+      kind: references
+    - id: SD-039
+      kind: references
     - id: SD-911
       kind: references
 ---
@@ -23,352 +27,401 @@ ddx:
 
 **Status:** draft, for the owner. Design only; nothing here is built.
 
-A host that serves declared tables needs two authoring packages at run time today.
-This design moves both pieces of work to the operator. The operator prepares the
-results once. The host then admits and binds them with `umf-core` and nothing else.
-UMF's pure-function rule is decided in
-[ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md). This design
-follows that rule and adds only what is specific to prepared tables.
+**The owner's question.** Should the App run SQL text prepared by the operator
+profile, which the App cannot prove derives from the source and which carries no
+signature, with the pin inside `application.umf.json` and the database's row rules
+as the bound? Recommendation: accept.
+
+A host that serves declared tables today does authoring work at run time. It
+recompiles the deployment bundle through `umf-codegen`, lowers each operation
+through `umf-weft`, and inspects the table lifecycle in the core for read sets.
+This design moves that work to the operator profile. The host admits and binds
+the prepared results with `umf-core` and nothing else. UMF's pure-function rule
+is decided in [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md).
+This design follows that rule and adds only what is specific to prepared tables.
 
 ## 1. The problem, with evidence
 
-A host built on `umf-access` imports two authoring distributions while it runs:
+### 1.1 What the host does at run time today
 
-- **`umf-codegen`, at start.** `observe_table_head(_async)`
-  (`python/umf_access/src/umf_access/unified/head_session.py:87,99`) calls `_prepare`.
-  `_prepare` calls `prepare_table_head` (`lifecycle/head.py:103`), and
-  `prepare_table_head` calls `_original_source`. `_original_source` runs
-  `from umf_codegen import verify_table_deployment` (`head.py:121`). That verifier
-  (`crates/umf-codegen/src/deployment/mod.rs:97-200`) recompiles the whole UMF source
-  in the bundle, once with rounding columns and once without. It then checks that
-  the canonical JSON equals the bundle. The table reader reaches the same path
-  through `_source_for` (`unified/table_reads.py:100`), and so do prepared writes and
-  the correspondence check.
-- **`umf-weft`, on the first call to each operation.**
-  `_TableReader._prepared_for` (`unified/table_reads.py:121-141`) runs
-  `from weft import prepare_table_operation_module_json`. It builds one module per
-  reader from `{version, target, binding, module}` and then calls
-  `module.prepare(op)` or `module.prepare_query(op)` once for each operation. It
-  caches the results until the session policy changes. Each request then calls
-  Weft's `bind_json` with the call: single or batch, size, cursor and idempotency
-  key. `_TableWriter` (`unified/table_writes.py:83`) reuses the same cache.
+- **It imports `umf-codegen` at start.**
+  - `observe_table_head(_async)`
+    (`python/umf_access/src/umf_access/unified/head_session.py:87,99`) calls
+    `_prepare`. From there the path runs through `prepare_table_head`
+    (`lifecycle/head.py:103`) to `_original_source`, which runs
+    `from umf_codegen import verify_table_deployment` (`head.py:121`).
+  - That verifier (`crates/umf-codegen/src/deployment/mod.rs:97-200`) recompiles
+    the whole UMF source in the bundle, with and without rounding columns. It then
+    checks that the canonical JSON equals the bundle.
+  - The table reader (`unified/table_reads.py:100`), prepared writes and the
+    correspondence check reach the same path.
+- **It imports `umf-weft` on the first call to each operation.**
+  - `_TableReader._prepared_for` (`unified/table_reads.py:121-141`) builds one Weft
+    module per reader. It prepares each operation once and caches the result until
+    the session policy changes.
+  - Each request then calls Weft's `bind_json` with the call.
+  - `_TableWriter` (`unified/table_writes.py:83`) shares the cache.
+- **It compiles for read sets on every call.** The read-set work (SD-037, PR 393)
+  does two things per call:
+  - `readSets/admit` runs `umf_codegen::CodegenEngine::inspect_table_lifecycle` over
+    the source inside the core (`crates/umf-core-wire/src/read_sets_binding.rs`,
+    PR 393 head `b47720b2`).
+  - SD-037 lowers each read set through Weft (`lowerReadSet`).
 
-Neither package is declared by `umf-access` (`python/umf_access/pyproject.toml:12`
-lists only pydantic, typing-extensions and `umf-core`). The App therefore has to add
-both to its lock by hand. Today that is the agreed stopgap.
+Neither package is declared by `umf-access` (`python/umf_access/pyproject.toml:12`).
 
-The run time needs very little of what these packages do:
+### 1.2 What this means for the App
+
+batten ADR-025 locks the App (`databricks-apps`) with neither package. Only the
+operator profile (`databricks-operator`) holds them. Under that lock, a locked App
+could not serve tables at all.
+
+On 2026-12-24 the owner decided two things:
+
+- add both packages to the App lock now (batten PR 296);
+- remove them when this design is built.
+
+The gain of this design is an App that serves tables with nothing added to its
+lock.
+
+### 1.3 What the run time actually needs
 
 - **The head check** reads `configuration`, `expectedCatalog`, `source.utf8` and the
-  three digests (`bundleDigest`, `sourceDigest`, `configurationDigest`). It compares
-  them with the installation reference and with the `umf_lifecycle_head` row. It
-  never uses the DDL `steps`. Recompiling buys one thing: proof that the bundle
-  really comes from its source. The operator already obtained that proof when it
-  compiled and verified the migration that wrote the head row.
-- **Operation lowering** depends only on declaration-time data: the source, the
-  module, the profile, the target and the binding. Request values reach Weft only at
-  `bind_json` (`test_fixed_query_preparation.py:36-52` asserts this split). Lowering
-  can therefore move entirely to the operator.
+  three digests. It compares them with the installation reference and with the
+  `umf_lifecycle_head` row. It never uses the DDL `steps`.
+- **Recompiling** proves only that the bundle comes from its source. The operator
+  already proves that when it compiles and verifies the migration that writes the
+  head row.
+- **Operation lowering** depends on declaration-time data, with one exception: the
+  requested read size (section 2.3).
 
-Hosts that run without authoring packages already exist in two places, and this
-design follows their trust model:
+Two paths already run without authoring packages, and this design follows their
+trust model:
 
-- **Prepared migrations.** `umf.prepared-table-migrations/2`
-  (`lifecycle/prepared.py`) is admitted against a trusted artifact digest without
-  `umf-codegen`. CI proves that the migration runtime installs with no authoring
-  package present (`.github/workflows/ci.yml:443-455`).
-- **The generated fixed-query path.** `prepare_generated_table_build` lowers at build
-  time. `umf-access-generated-executor` then binds without Weft. That executor is a
-  separate distribution and covers fixed queries only.
+- **Prepared migrations.** `umf.prepared-table-migrations/2` (`lifecycle/prepared.py`)
+  is admitted against a trusted digest. CI proves the migration runtime installs
+  with no authoring package (`.github/workflows/ci.yml:443-455`).
+- **The generated fixed-query path.** `umf-access-generated-executor` binds without
+  Weft, but it is a separate distribution and covers fixed queries only.
 
 ## 2. What "prepared" means
 
-### 2.1 One artifact: `umf.prepared-tables/1`
+### 2.1 One artifact per database: `umf.prepared-tables/1`
 
-The operator profile produces a single JSON document for each deployed module at
-`tables-prepare` time. It is written by an authoring function in `umf-access`'s
-build layer, which needs `umf-codegen` and `umf-weft` (slice U4). The members are:
+ADR-025 decision 6 makes `tables-prepare` per database, so the artifact is per
+database too. The operator profile writes it at `tables-prepare`, using an
+authoring function in `umf-access`'s build layer (slice U3). That function needs
+`umf-codegen` and `umf-weft`.
 
 | Member | Content |
 | --- | --- |
 | `version` | `"umf.prepared-tables/1"` |
 | `target` | `{"profile": "postgresql18" \| "lakebase18", "major": 18}` |
-| `issuer` | `{"umfVersion", "weftVersion", "codegenResourceDigest"}`, recorded for diagnosis only and never compared at run time |
-| `deployment` | the verified `umf.table-deployment/0.1` or `/0.2` bundle, unchanged, including its `bundleDigest` |
-| `binding` | the native binding the reader uses today: `modelJson`, `modelSha256`, `schema`, `nativeLifecycle` |
+| `issuer` | `{"umfVersion", "weftVersion", "codegenResourceDigest"}`, kept for diagnosis and never compared |
 | `operationProfile` | the table-operation module profile, for example `weft.table-operation-module/0.2` |
-| `operations` | one entry for every operation the module declares, keyed by operation id (section 2.3) |
+| `modules` | one member per module deployed to the database, keyed by module id (below) |
 | `artifactDigest` | SHA-256 over the RFC 8785 canonical JSON of every other member |
 
-The artifact is all or nothing. If Weft refuses any declared operation, or the
-deployment fails verification, the operator gets no artifact, and the refusal
-names the operation. The host never meets a partially prepared module.
+Each member of `modules` has these parts:
+
+| Member | Content |
+| --- | --- |
+| `deployment` | the bundle returned by `verify_table_deployment` (`umf.table-deployment/0.1` or `/0.2`), unchanged, with its `bundleDigest` |
+| `binding` | the native binding the reader uses today: `modelJson`, `modelSha256`, `schema`, `nativeLifecycle` |
+| `lifecycle` | the result of `inspect_table_lifecycle` over the source, which `readSets/admit` computes per call today |
+| `operations` | one entry for every declared operation (section 2.3) |
+| `readSets` | one entry for every declared read set (section 2.4) |
+
+The artifact is all or nothing. If Weft refuses any declared operation or read
+set, or any deployment fails verification, the operator gets no artifact, and the
+refusal names the module and the item.
 
 ### 2.2 The head evidence: a verified bundle in place of a recompiled one
 
 At prepare time the operator runs `verify_table_deployment` and stores the bundle
-it returns. At run time the core checks, with no compiler:
+it returns. At run time the core checks, with no compiler, for every module:
 
-1. `artifactDigest` equals the digest the host trusts (section 2.4) and equals the
-   recomputed canonical digest.
-2. `deployment.bundleDigest` equals the hash of the bundle body without its digest.
-   This is the same `hash_value` that `deployment/mod.rs:1820` uses.
-3. `sourceDigest` equals the SHA-256 of `source.utf8`, and `configurationDigest`
+1. `deployment.bundleDigest` equals the hash of the bundle body, the same
+   `hash_value` as `deployment/mod.rs:1820`.
+2. `sourceDigest` equals the SHA-256 of `source.utf8`, and `configurationDigest`
    equals the hash of `configuration`.
-4. The binding agrees with the bundle: `binding.modelJson` equals `source.utf8`,
-   `binding.modelSha256` equals `sourceDigest`, and `binding.nativeLifecycle`
-   equals `{module, configurationDigest, deploymentDigest: bundleDigest}`. This is
-   the check that `table_reads.py:96-104` makes today, moved into the core.
+3. The binding agrees with the bundle. This is the check `table_reads.py:96-104`
+   makes today, moved into the core.
 
-The core returns the bundle that `_original_source` returns today. Everything after
-it stays as it is: `_checked_reference`, the head steps against
-`umf_lifecycle_head`, and correspondence. Bringing those into Rust is ADR-010
-retirement row 9, which this design does not take on.
+The core then returns the bundle that `_original_source` returns today.
+`_checked_reference`, the head steps and correspondence are unchanged. Moving them
+into Rust is the last row of ADR-010's retirement table.
 
-What changes in trust: the host no longer re-proves that the bundle recompiles from
-its source. Instead it trusts the operator's pinned digest, and the head row that
-the operator's verified migration wrote. Prepared migrations already rest on the
-same model. Owner question 1 asks the owner to confirm it.
+### 2.3 Operation entries, and what Weft writes into SQL text
 
-### 2.3 The compiled operation modules: one entry per declared operation
+These facts come from Weft main `ca86d095`, read for this design. batten ADR-025
+locks Weft 0.4.59; slice W0 confirms the same facts at that version.
 
-Each entry in `operations` has these members:
+- **Request values are parameter slots.** Inputs and cursor positions lower to
+  parameter sources (`weft-postgresql/src/table_operation.rs` around 215-225 for
+  `{"kind":"after"}`). The presence of `after` changes the predicate, so it is
+  part of the call shape.
+- **The requested read size is written into the SQL text.**
+  - For `read` operations with result `many` or `page`, `PreparedOperation::bind`
+    sets `max_rows` to the requested size (`weft-core/src/table_operation.rs:144-160`).
+  - Lowering writes `LIMIT {max_rows + 1}` (`weft-postgresql/src/table_operation.rs:289-296`).
+  - `bind_connection_json` compiles size 0 as size 1, then lowers with a limit of 0
+    (`table_operation.rs:480-490`).
+  - `result.maxRows` in the program carries the same number.
+- **The write bound guard writes `count(*) <= {max_rows}` into the text**
+  (`table_operation.rs:420`). For writes, `max_rows` is always the declared maximum,
+  so this text is fixed per operation and needs no parameter.
+- **Batch inserts choose their shape by value size.**
+  - `insert_batch::compile` sends item values as one `jsonb` matrix parameter, so
+    the item count is not in the text (`table_operation/insert_batch.rs:85-150`).
+  - It falls back to the per-item program when the matrix exceeds 8 MiB or the
+    insert scope does not qualify.
+
+So the call shapes plus parameters cannot express a read whose size is requested.
+One program per (shape, size) up to the declared maximum would make the artifact
+too large. **Slice W1 is required:** Weft emits the read limit as a bind
+parameter, with the parameter source `{"kind":"limit"}` holding size plus one and
+the size-0 rule stated in the export.
+
+The settled rule is this: an operation Weft cannot express as a finite set of
+call shapes with every request value in a parameter is refused at prepare time.
+The run time never lowers.
+
+Each operation entry has these members:
 
 | Member | Content |
 | --- | --- |
-| `kind` | `query`, `read` or `write`, taken from the declaration's `body.kind` |
+| `kind` | `query`, `read` or `write`, taken from `body.kind` |
 | `declaration` | the `umf.table-operation/0.1` declaration, verbatim |
-| `shapes` | one prepared program for each call shape the declaration admits (below) |
+| `shapes` | one program for each call shape the declaration admits |
 | `entryDigest` | SHA-256 over the canonical entry without this member |
 
-A **call shape** is the part of a call that changes the statement, as opposed to
-the parameter values. A fixed query has one shape. An ordinary read or write has
-at most `single`, `batch`, `single+after` and `batch+after`. Each shape holds the
-Weft program with every value left as a parameter source:
+The call shapes are:
 
-- `dbapiSql` and `nativeDescriptionSql`
-- `dbapiParameterOrder`, `parameterSources` and `outputs`
-- `result` with its guards, `obligations`, `transport` and `version`
-- `programDigest`
+- one shape for a fixed query;
+- for ordinary reads and writes, at most `single`, `single+after`, `batch` and
+  `batch+after`;
+- for batch inserts, both the matrix program and the per-item program, with the
+  8 MiB matrix bound stated in the entry, so the core picks the program by the
+  same rule.
 
-Fixed queries reuse the existing export, `export_generated_program_json`, whose
-format is already checked by `build/generated_native.py:696-740`. The sealed program
-plus `nativeInputs` is exactly what the generated executor binds today
-(`umf_access_generated_executor/_executor.py:240-290`).
+Each program holds:
 
-For ordinary operations, Weft must export the same form for each shape. Weft
-0.4.55 exposes `program_json()` and `export_generated_program_json()` only on
-prepared queries. Slice W0 measures whether `bind_json` on an ordinary operation
-changes anything other than parameter values within one call shape. W1 adds the
-export if it is missing.
+- `dbapiSql` and `nativeDescriptionSql`;
+- `dbapiParameterOrder`, `parameterSources` and `outputs`;
+- `result` with its guards, plus `obligations`, `transport`, `version` and
+  `programDigest`.
 
-The settled rule is this: if any part of the statement depends on request values
-in a way a finite set of shapes cannot express, Weft refuses that operation at
-prepare time. The run time never lowers.
+Fixed queries reuse the existing export (`export_generated_program_json`, checked by
+`build/generated_native.py:696-740`).
 
-### 2.4 Storage, versioning and the trusted digest
+### 2.4 Read-set entries
 
-- **Storage.** The artifact is a file shipped with the App, next to the deployment
-  bundle it replaces. Its `artifactDigest` is written into the App's configuration
-  by `tables-prepare`, and both are reviewed in the same change, which is how
-  prepared migrations are pinned. The database is not changed. The head row already
-  binds `bundle_digest`, which is the revision that matters (section 2.5).
-- **Versioning.** The artifact version is `umf.prepared-tables/1`, and its JSON
-  Schema lives in `spec/`. A new member or shape means a new major version. The
-  core admits only the versions it knows and refuses any other version by name. The
-  operation profile and the program `version` (`weft.table-operation/0.1`) are
-  checked exactly as `table_reads.py:180` checks them today.
-- **Revision.** The deployed table revision is the `bundleDigest`. A migration that
-  changes tables, configuration or tolerated lists changes the bundle, and with it
-  the digest. A Weft upgrade with the same bundle produces a new `artifactDigest`
-  but keeps the revision, so the host accepts it once the operator re-pins.
+A read-set entry holds:
 
-### 2.5 How the host knows it has the right artifact for the deployed tables
+- the read-set declaration;
+- each node's lowered program, in the form of section 2.3;
+- the source digest that SD-037 uses as its `schema`.
 
-At start, and again whenever it re-reads the head, the host makes four checks:
+`readSets/admit` takes the admitted module (its `lifecycle` and the read-set entry)
+instead of the source, and lowering moves from the call to `tables-prepare`. This
+is not an owner question. ADR-010 decisions 1 and 6 (Weft lowers; one path) and
+ADR-025's rule that the App lock gains nothing already decide it. The change
+lands before SD-037's slices reach a host (slice U5).
 
-1. Its pinned digest admits the artifact (section 2.2 checks 1 to 4).
-2. The artifact's three digests equal those in the installation reference.
-   `_checked_reference` makes this comparison today, against the result of
-   recompilation.
-3. The head row's `bundle_digest`, `source_digest` and `configuration_digest`
-   equal the reference. The existing head steps compare these.
+### 2.5 Storage, pinning, versioning and revision
+
+- **Storage and pin.** The artifact goes in the prepared deployment folder. Its
+  path and `artifactDigest` are recorded inside `application.umf.json`, which the
+  approved environment digest already pins (batten ADR-024). A digest shipped
+  beside the artifact in App configuration would only attest itself.
+- **No database change.** The head row already binds `bundle_digest`.
+- **Versioning.**
+  - The artifact version is `umf.prepared-tables/1`, with its JSON Schema in
+    `spec/`.
+  - A new member or shape needs a new major version.
+  - `admit` checks the artifact version, the operation profile and every program
+    `version` (`weft.table-operation/0.1`). Version skew therefore fails at start,
+    not on the first call.
+- **Revision.** The deployed table revision of each module is its `bundleDigest`.
+  - A Weft upgrade with the same bundles gives a new `artifactDigest` with the same
+    revisions, and the operator re-pins it.
+
+### 2.6 How the host knows it has the right artifact
+
+At start, and whenever it re-reads the head, the host makes four checks:
+
+1. The digest pinned in `application.umf.json` admits the artifact
+   (sections 2.2 and 2.5).
+2. Each module's three digests equal those in that module's installation
+   reference.
+3. The head row's digests equal the reference. The existing head steps check this.
 4. The session policy's operation profile and target equal the artifact's.
 
-A mismatch at check 2 or 3 means the artifact was prepared for a different table
-revision than the one installed, so it is stale (section 4).
+A mismatch at check 2 or 3 means the artifact is stale (section 4).
 
 ## 3. The run-time interface
 
-### 3.1 Two pure functions in the core
+### 3.1 Pure functions in the core
 
-Both functions are registered once in `umf_core_wire::execute_request` (ADR-010
+All three are registered once in `umf_core_wire::execute_request` (ADR-010
 decision 3). Each takes one JSON request and returns one JSON result. They have no
 I/O, clock or state.
 
 **`preparedTables/admit`**
 
-- Request: `{"artifact": <UTF-8 JSON text>, "trustedDigest": <hex>, "expect": {"target", "operationProfile"}, "reference": <installation reference>}`
-- Result: `{"bundle", "binding", "module", "configuration", "bundleDigest", "sourceDigest", "configurationDigest", "operations": {<id>: {"kind", "entryDigest", "shapes": [<shape names>]}}}`, or a refusal (section 4).
-- It takes the text rather than parsed JSON. That way the digest it checks covers
-  exactly the bytes the host read, and duplicate members and non-finite numbers are
-  refused the same way in every language.
+- Request: `{"artifact": <UTF-8 JSON text>, "trustedDigest": <hex>, "expect": {"target", "operationProfile"}, "references": {<module>: <installation reference>}}`
+- Result: for each module, `{"bundle", "binding", "lifecycle", "configuration", "bundleDigest", "sourceDigest", "configurationDigest", "operations": {<id>: {"kind", "entryDigest", "shapes"}}, "readSets": {<id>: {"entryDigest"}}}`, or a refusal (section 4).
+- It takes text, so the digest covers exactly the bytes the host read. Duplicate
+  members and non-finite numbers are refused the same way in every language.
 
 **`preparedTables/bind`**
 
-- Request: `{"entry": <one operations entry>, "call": {"kind": "single" | "batch", "inputs" | "items", "size"?, "after"?}, "idempotencyKey"?}`
-- Result: `{"program": <bound program, the shape Weft's bind_json returns today>, "parameters": [<native values in dbapiParameterOrder>]}`, or a refusal.
-- It picks the shape from the call, normalizes each input by the declared parameter
-  type through the core's existing query codec (the codec behind
-  `test_rust_query_codec_vectors.py`), and fills `nativeInputs`. It then checks the
-  result kind, guards, obligations and transport. Those checks move into the core
-  from `table_reads.py:166-180`.
+- Request: `{"entry": <one operation entry>, "entryDigest": <from admit's result>, "call": {"kind": "single" | "batch", "inputs" | "items", "size"?, "after"?}, "idempotencyKey"?}`
+- What it does:
+  1. Recomputes the entry digest and refuses if it differs, so a host-supplied
+     entry is never trusted on its own.
+  2. Picks the shape and admits each input against its declared UMF field type,
+     using the core's own value admission (UMF type semantics, already in the core).
+  3. Places the admitted values, the cursor position and the limit in
+     `dbapiParameterOrder` and fills `nativeInputs` and `result.maxRows`.
+- Native carrier conversion stays in Weft's SQL text: W1 casts every parameter in
+  SQL, as `insert_batch` already does (`($n)::pg_catalog.numeric`). The core
+  therefore holds no copy of Weft's per-carrier value logic.
+- Result: `{"program", "parameters"}`, or a refusal.
 
-Lowering stays with Weft, at prepare time. Putting values into a prepared statement
-is data substitution, and it belongs in the core so that every language binding
-gets it. This follows ADR-010's "Weft lowers to statements", with the lowering done
-ahead of time.
+**`readSets/admit`** (changed by U5) takes the admitted module and the read-set
+entry, with its `entryDigest`, in place of the source. The other PR 393 operations
+(`decode`, `decodeCursor`, `encodeCursor`, `failures/classify`) are unchanged.
 
-The functions hold no state. The host keeps the admitted summary and the parsed
-entries in memory, as `_TableReader` keeps its caches today, and passes one entry
-to each `bind` call. Cursor tokens, the cursor secret, the scope digest, the head
-steps and execution all stay where they are, in the host layer.
+The host keeps the admitted results in memory, as `_TableReader` keeps its caches
+today. Cursor tokens, the cursor secret, the head steps and execution stay in the
+host layer.
 
-### 3.2 What `umf-access` changes
-
-The public signature change is in `umf-access` 0.11.0:
+### 3.2 What `umf-access` changes (0.11.0)
 
 - `observe_table_head(_async)`, the reader and writer factories, and
   `verify_table_correspondence` take `prepared_tables: bytes` and
-  `trusted_digest: str` in place of `bundle`. The reference and binding arguments
-  are folded in, because the artifact carries the binding.
+  `trusted_digest: str` in place of `bundle` and `binding`.
 - `_original_source` calls `preparedTables/admit`. Its `umf_codegen` import is
   deleted.
-- `_prepared_for` looks up the admitted entry and calls `preparedTables/bind`. Its
-  `weft` import and the module cache are deleted.
-- `lifecycle/catalog.py:215`, `ledger.py`, `concurrent.py` and `cli.py` keep their
-  `umf_codegen` imports. Those modules are the operator's `umf-table` commands and
-  run in the operator profile.
+- `_prepared_for` calls `preparedTables/bind`. Its `weft` import and the module
+  cache are deleted.
+- The operator's `umf-table` commands keep their `umf_codegen` imports. These are
+  `lifecycle/catalog.py:215`, `ledger.py`, `concurrent.py` and `cli.py`.
 
 ### 3.3 One code path
 
-The local host uses the same artifact. A developer runs `tables-prepare`, which is
-fast and uses the authoring packages the developer already has, and then the local
-host admits the artifact exactly as a deployed host does.
+The local host uses the same artifact. A developer runs `tables-prepare` with the
+authoring packages they already have, and the local host admits the artifact
+exactly as a deployed host does. There is no in-process compile fallback: the
+compile branches are deleted, not hidden behind a flag.
 
-There is no fallback that compiles in process when the artifact is absent. The
-compile branches are removed from `umf_access.unified` and `umf_access.lifecycle`
-(`head.py`) rather than kept behind a flag. The fake `weft` module in
-`test_fixed_query_preparation.py` and similar tests is replaced by fixture
-artifacts.
+`umf-access-generated-executor` has its own binder. It retires in slice U6, and
+this change adds that retirement to ADR-010 decision 6 as row 9.
 
 ## 4. What fails closed
 
-Each refusal is a diagnostic `{code, path, message}` with status 1 REFUSED at the
-C ABI (SD-039 3.1), never retryable. It is raised before any statement runs, so it
-never reaches the native-failure classifier. Codes follow the ADR-010 and SD-037
-style: UPPER_SNAKE with a family prefix. `umf-access` raises them unchanged,
-without remapping them to a kebab-case `CatalogError` code.
+Each refusal is a diagnostic `{code, path, message}`, with status 1 REFUSED at the
+C ABI (SD-039 3.1). None is retryable. Each is raised before any statement runs,
+so it never reaches the native-failure classifier. The codes are UPPER_SNAKE with a
+family prefix, as in ADR-010 and SD-037. `umf-access` raises them unchanged.
 
 | Code | Raised by | When |
 | --- | --- | --- |
-| `PREPARED_TABLES_MISSING` | host (`umf-access`) | no artifact or no trusted digest is configured |
-| `PREPARED_TABLES_SHAPE` | `admit` | not JSON, duplicate member, unknown `version`, a required member missing or extra, size over 32 MiB |
-| `PREPARED_TABLES_DIGEST` | `admit` | `artifactDigest` differs from the trusted digest or from recomputation; or a bundle, source, configuration, entry or program digest fails recomputation; or the binding disagrees with the bundle |
+| `PREPARED_TABLES_MISSING` | host | `application.umf.json` names no artifact, or the file is absent |
+| `PREPARED_TABLES_VERSION` | `admit` | unknown artifact `version`, or an unsupported operation profile or program `version` |
+| `PREPARED_TABLES_SHAPE` | `admit` | not JSON, a duplicate member, a missing or extra member, or more than 32 MiB |
+| `PREPARED_TABLES_DIGEST` | `admit`, `bind`, `readSets/admit` | `artifactDigest` differs from the pin or from recomputation; a bundle, source, configuration, entry or program digest fails recomputation; or the binding disagrees with the bundle |
 | `PREPARED_TABLES_PROFILE` | `admit` | the target or operation profile differs from what the host expects |
-| `PREPARED_TABLES_STALE` | `admit` | the artifact's bundle, source or configuration digest differs from the installation reference |
-| `PREPARED_OPERATION_UNDECLARED` | host | the operation id has no entry |
-| `PREPARED_OPERATION_SHAPE` | `bind` | the call shape is not among the entry's shapes (for example a batch on an operation prepared for single calls only) |
-| `PREPARED_OPERATION_BIND` | `bind` | the inputs do not fit the declared parameters (for example a missing input, a wrong type or out of range) |
-| `PREPARED_OPERATION_PROFILE` | `bind` | the program's version, guards, obligations or transport differ from the supported profile |
+| `PREPARED_TABLES_STALE` | `admit` | a module's digests differ from its installation reference, or a deployed module is absent from the artifact |
+| `PREPARED_OPERATION_UNDECLARED` | host | the operation or read-set id has no entry |
+| `PREPARED_OPERATION_SHAPE` | `bind` | the call shape is not among the entry's shapes |
+| `PREPARED_OPERATION_BIND` | `bind` | the inputs do not fit the declared fields, or the size is outside the declared bounds |
 
 How each is handled:
 
-- **Missing, shape, digest, profile and stale** stop the host from serving any
-  table. It does not start serving tables, and every table call reports the code.
-  The head row comparison that follows admission keeps its existing codes
-  (`installed-generation-mismatch`, `head-view-catalog-mismatch` and the rest). A
-  head row that moved after the host started shows up there as a stale result.
-- **The three operation codes** refuse that one call. `PREPARED_OPERATION_BIND` is
-  the caller's error. It replaces today's `SessionError('declared read compilation
-  refused')` for bad inputs.
-
-Once a statement runs, native failures are classified exactly as ADR-010 decision 4
-and SD-037 already specify. Reads produce only `DENIED`, `RETRY` and
-`NATIVE_FAILURE`, and writes add `CONFLICT` and `PRECONDITION_FAILED` through SD-035's
-refusal table.
+- **The `PREPARED_TABLES_` codes stop the host from serving tables.** It does not
+  start serving, and every table call reports the code.
+- **The head row comparison after admission** keeps its existing codes, such as
+  `installed-generation-mismatch`.
+- **The operation codes refuse one call.** `PREPARED_OPERATION_BIND` replaces
+  today's `SessionError('declared read compilation refused')` for bad inputs.
+- **After a statement runs**, native failures are classified as ADR-010 decision 4
+  specifies.
 
 ## 5. Slices
 
-Each slice is one pull request against main. Sonnet builds and Opus reviews.
-Sizes are in agent-days.
+Each slice is one pull request against main. Sizes are in agent-days. UMF proofs
+are operation cases in ADR-010's fixture format, so every generic loop runs them.
+Fixture artifacts stay small enough for the size guard.
 
 | # | Repo | Slice | Proof | Size | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| W0 | UMF | A spike in the authoring CI job that uses Weft 0.4.55. For every declared operation in the conformance corpus, it calls `bind_json` across call shapes and inputs and records whether `dbapiSql` and `result` vary only by shape. The output is a short findings note in the pull request, not a committed run. | The finding, with the operations it covers | S, 0.5 | none |
-| W1 | Weft | Export the prepared program for each call shape of an ordinary operation (`export_prepared_operation_json`), with refusal at prepare time when the operation is not expressible as shapes. Skip this slice if W0 shows an existing export suffices. | Weft tests, plus a published vector file of (entry, call, `bind_json` result) for the corpus | M, 2 to 3 | W0 |
-| U1 | UMF | A contract and JSON Schema for `umf.prepared-tables/1`, and `preparedTables/admit` in the core and the wire, with function fixtures for one valid artifact and each admit refusal. | `cargo test --locked`, plus the Python binding test that every fixture classifies the same | M, 2 | none |
-| U2 | UMF | `preparedTables/bind` in the core, with differential fixtures taken from the W1 vectors: for each fixture, the core's `bind` result equals Weft's `bind_json` byte for byte after canonicalization. | `cargo test --locked`, plus the fixture comparison in the `python -m pytest` job | M, 3 to 4 | W1 vectors, U1 |
-| U3 | UMF | The issuer, `umf_access.build.prepared_tables.issue_prepared_tables`, and the `umf-access prepare-tables` command (authoring, all or nothing), run over the native corpus. | A round trip, issue then `admit`, for every corpus module, plus refusal tests for an operation Weft refuses | S, 1 to 2 | U1, W1 |
-| U4 | UMF | Switch the run-time path: the head, reader, writer and correspondence code consume the artifact; the `umf_codegen` import in `head.py` and the `weft` import in `table_reads.py` are deleted; tests use fixture artifacts. | A new CI job, modelled on `ci.yml:443-455`, that installs only `umf-core` and `umf-access`, asserts `umf_codegen` and `weft` are absent, and runs the table read and write native suites on PostgreSQL 18 from a fixture artifact. The existing native suites stay green. | M, 3 | U2, U3 |
-| R | UMF | `umf-v0.11.0`, which carries U1 to U4. It is a minor version because the `umf-access` signatures change. | `scripts/check-release-versions.py --access` | — | U4 |
-| B1 | batten | `tables-prepare`, in the operator profile, writes the artifact and pins its digest in the App configuration. `tables-migrate` refuses when the artifact's `bundleDigest` differs from the plan's next bundle. | Operator command tests | S, 1 | R |
-| B2 | batten | The App passes the artifact and the pinned digest to `umf-access` 0.11.0 and fails closed on the section 4 codes. | App end-to-end tests on PostgreSQL 18 and Lakebase serving declared tables | S, 1 | B1 |
-| B3 | batten | Remove `umf-codegen` and `umf-weft` from the App lock. | A lock check that both are absent, plus the B2 end-to-end tests passing against the locked App | XS, 0.5 | B2 |
+| W0 | UMF | Using Weft 0.4.59 in the authoring CI job, run `bind_json` and `bind_connection_json` over the corpus. Confirm that nothing value-dependent reaches the SQL text beyond the read limit and the batch-matrix choice: no batch item count, no cursor field values and nothing on the connection path. Report the findings in the pull request. | The findings, listing the operations covered | S, 0.5 | none |
+| W1 | Weft | The read limit as a bind parameter; casts in SQL for every parameter; an export of the program for each call shape (`export_prepared_operation_json`), with both batch-insert programs and the matrix bound; a refusal at prepare time for anything not expressible this way. Release a Weft version. | Weft tests, plus a published vector file of (entry, call, `bind_json` result) for the corpus | M, 3 to 4 | W0 |
+| U1 | UMF | A contract and JSON Schema for `umf.prepared-tables/1`, plus `preparedTables/admit`. | Operation cases for one valid artifact and every admit refusal | M, 2 | none |
+| U2 | UMF | `preparedTables/bind`. | Operation cases from the W1 vectors: the parameters and program equal Weft's after canonicalization, and the database cases return the same rows | M, 2 to 3 | U1, W1 |
+| U3 | UMF | The issuer, `umf_access.build.prepared_tables.issue_prepared_tables` (per database, all or nothing), and the `umf-access prepare-tables` command. | A round trip, issue then `admit`, for every corpus module, plus refusal tests | S, 1 to 2 | U1, W1 |
+| U4a | UMF | The head and correspondence path consume `admit`. | The existing head and correspondence native suites pass from fixture artifacts | S, 1 | U3 |
+| U4b | UMF | The reader consumes `bind`. | The table read native suites pass from fixture artifacts | S, 1 | U2, U4a |
+| U4c | UMF | The writer consumes `bind`. | The table write native suites pass from fixture artifacts | S, 1 | U4b |
+| U4d | UMF | Delete the compile branches and both imports, and add an absence gate: a CI job, modelled on `ci.yml:443-455`, that installs only `umf-core` and `umf-access`, asserts that `umf_codegen` and `weft` are absent, and runs the read and write native suites on PostgreSQL 18. | The absence job | S, 1 | U4c |
+| U5 | UMF | Read-set entries in the artifact; `readSets/admit` takes the admitted module instead of the source; read-set lowering moves to `tables-prepare`; SD-037 is amended to match. | Read-set operation cases from the artifact, and the U4d absence job extended to read sets | M, 2 to 3 | U4d, PR 393 merged |
+| U6 | UMF | Retire `umf-access-generated-executor` (ADR-010 decision 6, row 9). | Its fixed-query suites pass through `bind`, and the package is removed from the workspace and CI | S, 1 to 2 | U4d |
+| R | UMF | `umf-v0.11.0`, carrying U1 to U5. It is a minor version because the `umf-access` signatures change. | `scripts/check-release-versions.py --access` | — | U5 |
+| B1 | batten | `tables-prepare` (operator profile, per database) writes the artifact into the prepared deployment folder and records its path and digest in `application.umf.json`. `tables-migrate` refuses when a module's `bundleDigest` differs from the plan's next bundle. | Operator command tests | S, 1 | R |
+| B2 | batten | A new `databricks-apps` lock for `umf-access` 0.11.0 (an ADR-025 lock change). The App reads the artifact through `application.umf.json` and fails closed on the section 4 codes. | App end-to-end tests on PostgreSQL 18 and Lakebase serving declared tables and read sets | S, 1 | B1 |
+| B3 | batten | Remove `umf-codegen` and `umf-weft` from the App lock again, undoing the addition the owner made on 2026-12-24 (batten PR 296). | A lock check that both are absent, plus B2's end-to-end tests passing against the locked App | XS, 0.5 | B2 |
 
-In total that is about 14 to 17 agent-days. W0, U1, and the contract draft can
-start in parallel today. U2 waits on W1's vectors, and U3 on W1's export. The
-release follows U4, and batten follows the release.
+In total that is about 18 to 22 agent-days. W0, U1 and the contract can start in
+parallel now. U2 and U3 wait on W1. U5 also waits on PR 393. U6 can follow U4d
+in parallel with U5. The release follows U5, and batten follows the release.
 
 ## 6. Alternatives rejected
 
-- **Ship Weft's binder, or Weft as a whole, inside `umf-core`.** This would put
-  another repository's compiler inside the core. The host needs only substitution.
-- **Make `umf-access-generated-executor` the run-time path.** It adds a third
-  distribution to the App, it covers fixed queries only, and it would keep a second
-  path beside the reader. This design reuses its export format instead.
-  Retiring that executor in favour of the artifact is separate work, and it should
-  follow U4.
-- **Keep an in-process compile fallback for local development.** That would be the
-  second path the task forbids, and it is how drift between local and deployed
-  hosts would come back.
+- **One program per (shape, size).** Reads declare maximums in the hundreds or
+  thousands, so the artifact would grow with every bound.
+- **Ship Weft's binder, or Weft as a whole, inside `umf-core`.** That would put
+  another repository's compiler in the core, when the host needs only
+  substitution.
+- **Port Weft's per-carrier value conversion into the core.** That would be a
+  second copy of Weft logic. Casts in SQL keep it in one place.
+- **Make `umf-access-generated-executor` the run-time path.** That adds a
+  distribution to the App and covers fixed queries only.
+- **Keep an in-process compile fallback for local development.** That is a second
+  path, and drift between local and deployed hosts returns through it.
 - **Record the artifact digest in the lifecycle ledger.** That needs a schema
-  migration for every installed database. It also adds nothing, because the head
-  row already binds the bundle digest, and the App's pinned digest covers the
-  lowering.
-- **Lower per call in the core.** This would duplicate Weft and break ADR-010's
-  split between them.
+  migration for every database. `application.umf.json` is already pinned by the
+  approved environment digest.
 
 ## 7. Not verified
 
-- Weft's source was not available here, because the wheel is not installed. What
-  this design says about the shape of prepared programs comes from the caller code
-  and its tests. Whether one shape per call kind is enough is exactly what W0
-  checks.
-- How much normalization `bind_json` does for each parameter type (decimal, time
-  and UUID canonical forms) is not confirmed. U2's differential fixtures are the
-  proof.
-- Whether `lifecycle/seeds.py` and `build/catalog.py` import Weft on any run-time
-  path. `architecture.md:716-723` lists them, and U4's absence job will settle it.
+- The Weft facts in section 2.3 come from Weft main `ca86d095`, not from 0.4.59.
+  W0 confirms them at the locked version.
+- Whether `lifecycle/seeds.py` and `build/catalog.py` import Weft on a run-time
+  path. U4d's absence job settles it.
+- Whether SQL casts in place of Weft's native value conversion change any
+  edge-case value. U2's database cases are the proof.
 
 ## 8. Decisions and questions
 
 Settled by this design:
 
-- **There is one artifact per module, and it is all or nothing.** The host never has
-  to reason about operations that are only partly prepared.
-- **The core binds and Weft lowers.** This follows ADR-010.
-- **The artifact is trusted through a pinned digest plus the head row.** There is no
-  signature and no database change, which matches prepared migrations.
-- **Refusal codes are UPPER_SNAKE in two families**, `PREPARED_TABLES_` and
-  `PREPARED_OPERATION_`, and they are raised before execution, outside the
-  native-failure classifier.
-- **The change is breaking, in `umf-access` 0.11.0.** No deprecated signature is
-  kept, because one code path is the point.
+- **There is one artifact per database, and it is all or nothing.** It is pinned
+  inside `application.umf.json`.
+- **Weft lowers at prepare time, and the core binds.** Size becomes a parameter in
+  Weft. An operation that cannot be expressed this way is refused at prepare time.
+- **`bind` recomputes the entry digest**, and `admit` checks every version at
+  start.
+- **Read sets are prepared too (U5).** ADR-010 decisions 1 and 6 already decide
+  this.
+- **Refusal codes are UPPER_SNAKE** in the `PREPARED_TABLES_` and
+  `PREPARED_OPERATION_` families, and they are raised before execution.
+- **The change is breaking, in `umf-access` 0.11.0, with no deprecated
+  signature.** The generated executor retires in U6.
 
-For the owner:
-
-| # | Question | Recommendation |
-| --- | --- | --- |
-| 1 | Can the host stop re-proving at run time that the bundle recompiles from its source, and trust the operator's pinned artifact digest plus the head row that the operator's verified migration wrote? | Yes. It is the same trust model as prepared migrations, and recompiling is exactly the work that needs `umf-codegen`. |
-| 2 | SD-037 (read sets, draft) lowers each read set through Weft per call (`lowerReadSet`), which would put Weft back into the App. Should read sets also be lowered at prepare time into this artifact, as one more entry kind, with the core binding them? | Yes. Amend SD-037 before its slices reach the host, or the App lock regains `umf-weft`. |
+For the owner: the single question at the top. Running SQL text that the operator
+profile prepared without a signature is a security risk acceptance. The pin inside
+`application.umf.json` and the row rules in the database bound it, and prepared
+migrations already accept the same digest model. Recommendation: accept.
