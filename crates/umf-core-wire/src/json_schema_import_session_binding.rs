@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Private staged tagged-wire boundary for the owned JSON Schema import session.
 use crate::{fail, field, result_envelope, text_field};
 use umf_core::{
     context::TransportUsage, json_schema_adapter::JsonSchemaImportSession, Context, EngineError,
     Utf16, Value,
 };
 
-/// One binding-owned import session. It stores Rust state and cumulative
-/// transport accounting, never a host callback or token-keyed global state.
 pub struct JsonSchemaImportSessionWire {
     session: Option<JsonSchemaImportSession>,
     usage: TransportUsage,
@@ -23,8 +20,6 @@ impl JsonSchemaImportSessionWire {
         }
     }
 
-    /// Execute exactly one stage request. Request strings are decoded as UTF-16
-    /// units and JSON parsing is performed only by the core session.
     pub fn execute_stage_with_control(
         &mut self,
         wire_json: &str,
@@ -229,8 +224,6 @@ mod tests {
             &[("baseUri", text("https://x.test/payload"))],
         )
         .unwrap();
-        // An escaped lone surrogate is valid JSON text and remains a UTF-16
-        // code unit throughout decode, core parse, and output encoding.
         let root = r#"{"title":"\ud800"}"#.encode_utf16().collect();
         call(&mut session, "root", &[("source", units(root))]).unwrap();
         call(&mut session, "id", &[("id", text("session-id"))]).unwrap();

@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Explicit host-compiler boundary for bounded Protobuf source import.
-//!
-//! The core validates and snapshots source text. It never resolves imports,
-//! starts a process, or discovers a compiler. A trusted host must supply the
-//! compiler capability and share this invocation's cooperative Context.
 
 use crate::{
     context::Context,
@@ -19,12 +15,9 @@ use std::collections::HashSet;
 
 const PROTOBUF_EXTENSION: &str = "umf.protobuf";
 
-/// A compiler capability that can participate in cooperative controls.
-/// Implementations must periodically charge/check the supplied Context while
-/// compiling; a non-interruptible compiler must not implement this capability.
+/// A compiler capability that participates in cooperative controls.
+
 pub trait ProtobufSourceCompiler {
-    /// False means the host cannot honor cooperative cancellation/deadlines;
-    /// the core refuses to dispatch it under this operation contract.
     fn supports_cooperative_controls(&self) -> bool;
     fn compile(
         &mut self,
@@ -33,13 +26,11 @@ pub trait ProtobufSourceCompiler {
     ) -> Result<ProtobufCompilerResult, EngineError>;
 }
 
-/// Compiler output is opaque to the source-import coordinator until finish.
 pub struct ProtobufCompilerResult {
     pub descriptor_set: Vec<u8>,
     pub compiler: Utf16,
 }
 
-/// Owned, isolated request plus immutable original-source snapshot.
 pub struct PreparedProtobufSourceImport {
     id: Option<Utf16>,
     request: Value,
@@ -47,30 +38,21 @@ pub struct PreparedProtobufSourceImport {
     roots: Value,
 }
 impl PreparedProtobufSourceImport {
-    /// Borrow the compiler-facing snapshot without granting mutation access.
     pub fn compiler_request(&self) -> &Value {
         &self.request
     }
 }
 
-/// Owned descriptor bytes prepared for a host emitter.
-/// This value is consumed by `finish_source_export`, so a prepared export can
-/// be finalized only once. The emitter never receives the archived source.
 pub struct PreparedProtobufSourceExport {
     descriptor_set: Vec<u8>,
 }
 
 impl PreparedProtobufSourceExport {
-    /// Current descriptor state encoded for the explicit host emitter.
     pub fn descriptor_set(&self) -> &[u8] {
         &self.descriptor_set
     }
 }
 
-/// Validate the document and prepare current descriptor bytes for a trusted
-/// host emitter. No compiler, printer, process, filesystem, or network is
-/// discovered or invoked here. The caller supplies its current document to
-/// finish after the callback; archived Protobuf sources are never replayed.
 pub fn prepare_source_export(
     document: &Value,
     context: &mut Context<'_>,
@@ -80,14 +62,6 @@ pub fn prepare_source_export(
     Ok(PreparedProtobufSourceExport { descriptor_set })
 }
 
-/// Prepare a source export from an opaque host document.
-///
-/// The first full JSON copy and inspection match `inspectProtobuf(document)`.
-/// Only after that succeeds does the host reflection follow the predecessor's
-/// `modules.find` / `elements.find` / vocabulary property-read sequence and
-/// copy the selected extension payload. The original payload, rather than its
-/// inspection snapshot, supplies descriptor bytes so mutation observed by
-/// those ordinary reads remains visible.
 pub fn prepare_source_export_host(
     document_handle: HostHandle,
     host: &mut dyn HostJsonReflection,
@@ -130,8 +104,6 @@ pub fn prepare_source_export_host(
     };
     let payload = read_property(host, extensions_handle, PROTOBUF_EXTENSION, context)?;
 
-    // The vocabulary/version expression is evaluated after payload lookup and
-    // before the payload schema/copy step in the TypeScript predecessor.
     let vocabularies = read_property(host, document_handle, "vocabularies", context)?;
     let version_value = match object_handle(vocabularies) {
         Some(vocabularies_handle) => {
@@ -185,9 +157,6 @@ fn find_host_array_item(
     host: &mut dyn HostJsonReflection,
     context: &mut Context<'_>,
 ) -> Result<Option<(usize, HostHandle)>, EngineError> {
-    // Touch the ordinary `.find` property before its length/index reads. The
-    // supported profile uses the native Array.prototype.find implementation;
-    // custom replacement methods are outside this host-reflection contract.
     let _find = read_property(host, array, "find", context)?;
     let length = read_property(host, array, "length", context)?;
     let HostJsonKind::Number(length) = length else {
@@ -204,8 +173,6 @@ fn find_host_array_item(
         context.charge_work(1, Utf16::default())?;
         let item = read_property(host, array, &index.to_string(), context)?;
         let Some(item_handle) = object_handle(item) else {
-            // The prior full copy/inspection admits ordinary non-null objects;
-            // a changed proxy result outside that subset is treated as absent.
             continue;
         };
         let id = read_property(host, item_handle, "id", context)?;
@@ -310,11 +277,6 @@ fn quote_json_utf16(text: &Utf16) -> String {
     output
 }
 
-/// Finalize a prepared source export using the explicit result returned by a
-/// trusted host emitter. The original Context must span both phases so late
-/// cancellation, deadlines, and work limits are checked before the final copy.
-/// Unknown emitter result fields are retained, matching the TypeScript result
-/// spread; source and diagnostics are replaced by core-owned values.
 pub fn finish_source_export(
     prepared: PreparedProtobufSourceExport,
     document_after_callback: &Value,
@@ -325,14 +287,10 @@ pub fn finish_source_export(
     finish_source_export_admitted(prepared, document_after_callback, result, context)
 }
 
-/// Copy and validate an emitter result before the caller admits the
-/// post-callback document. Bindings use this checkpoint to preserve the
-/// predecessor's result-before-source access order across an async callback.
 pub fn admit_source_export_result(
     emitter_result: &Value,
     context: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    // Copy first so duplicate keys are detected before emitter shape validation.
     let result = copy_json(emitter_result, context)?;
     let fields = object(&result).ok_or_else(|| emit_error("Invalid emitter result"))?;
     let files = get_metered(fields, "files", context)?
@@ -352,24 +310,16 @@ pub fn admit_source_export_result(
     Ok(result)
 }
 
-/// Finish source emission only after the emitter result has been admitted.
 pub fn finish_source_export_admitted(
     _prepared: PreparedProtobufSourceExport,
     document_after_callback: &Value,
     result: Value,
     context: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    // TypeScript copies source only after the awaited callback returns. Keep
-    // that timing explicit: a trusted callback which closes over and mutates
-    // the caller's document affects this returned source snapshot, while the
-    // emitter still received only the already-prepared descriptor bytes.
     let source = copy_json(document_after_callback, context)?;
     finish_source_export_owned_source(source, result, context)
 }
 
-/// Finish after the binding already copied the post-callback host document
-/// with `copy_host_json`. That copy is the returned source; inspection still
-/// performs its own predecessor-compatible copy internally.
 pub fn finish_source_export_host_admitted(
     source: Value,
     result: Value,
@@ -431,8 +381,6 @@ fn finish_source_export_owned_source(
         context,
     )?;
 
-    // A host cancellation/deadline check immediately precedes the final
-    // defensive copy, including when the emitter returns an empty file set.
     context.charge_work(0, Utf16::default())?;
     copy_json(&result, context)
 }
@@ -527,7 +475,6 @@ fn emit_error(message: &str) -> EngineError {
     EngineError::new("PROTOBUF_EMIT", Utf16::default(), message)
 }
 
-/// Validate and copy `{files, roots}` before a trusted compiler is called.
 pub fn prepare_source_import(
     request: &Value,
     id: &str,
@@ -536,8 +483,6 @@ pub fn prepare_source_import(
     prepare_source_import_admitted(request, Some(id), context)
 }
 
-/// Admit the public request before the callback, deferring `options.id` until
-/// descriptor-set import just as the TypeScript predecessor does.
 pub fn prepare_source_import_request(
     request: &Value,
     context: &mut Context<'_>,
@@ -550,7 +495,6 @@ fn prepare_source_import_admitted(
     id: Option<&str>,
     context: &mut Context<'_>,
 ) -> Result<PreparedProtobufSourceImport, EngineError> {
-    // Copy first so duplicate keys, depth and tree limits precede shape errors.
     let request = copy_json(request, context)?;
     let source =
         object(&request).ok_or_else(|| source_error("Expected files and nonempty roots"))?;
@@ -564,7 +508,6 @@ fn prepare_source_import_admitted(
         return Err(source_error("Expected files and nonempty roots"));
     }
 
-    // The predecessor checks request shape before rejecting unknown keys.
     for (key, _) in source {
         context.charge_work(1, Utf16::default())?;
         if !key_is(key, "files") && !key_is(key, "roots") {
@@ -595,9 +538,6 @@ fn prepare_source_import_admitted(
         }
     }
 
-    // JS JSON.stringify(request).length is the predecessor's admission bound.
-    // This count includes punctuation and escaping, including six units for a
-    // NUL or lone surrogate; it is performed only after shape/root refusals.
     let serialized_units = stringify_length(&request, context)?;
     if serialized_units > context.limits().max_text_units.min(4_000_000) {
         return Err(EngineError::new(
@@ -616,9 +556,6 @@ fn prepare_source_import_admitted(
     })
 }
 
-/// Invoke the explicit host capability, then validate and finalize its result.
-/// The Context spans request admission, callback work, descriptor decoding and
-/// final inspection. Compiler errors and host control failures propagate.
 pub fn import_sources(
     request: &Value,
     id: &str,
@@ -639,8 +576,6 @@ pub fn import_sources(
     finish_source_import(prepared, compiled, context)
 }
 
-/// Check compiler identity and bounded descriptor bytes, then attach the
-/// untouched archive snapshot to a validated imported descriptor document.
 pub fn finish_source_import(
     prepared: PreparedProtobufSourceImport,
     compiled: ProtobufCompilerResult,
@@ -654,8 +589,6 @@ pub fn finish_source_import(
     )
 }
 
-/// Finalize source import from a borrowed host byte snapshot. Bindings use this
-/// form to avoid an unmetered second descriptor-buffer allocation.
 pub fn finish_source_import_bytes(
     prepared: PreparedProtobufSourceImport,
     compiler: &Utf16,
@@ -670,8 +603,6 @@ pub fn finish_source_import_bytes(
     finish_source_import_bytes_with_id(prepared, compiler, descriptor_set, &id, context)
 }
 
-/// Finalize a request-only prepared import after predecessor-ordered host
-/// access has admitted compiler identity, descriptor bytes, and document id.
 pub fn finish_source_import_bytes_with_id(
     prepared: PreparedProtobufSourceImport,
     compiler: &Utf16,
@@ -694,8 +625,6 @@ pub fn finish_source_import_bytes_with_id(
     finish_source_import_document(prepared, document, compiler, context)
 }
 
-/// Decode the descriptor and build its UMF document before the predecessor
-/// reads the compiler identity a second time for the archive.
 pub fn begin_source_import_descriptor(
     descriptor_set: &[u8],
     id: &Utf16,
@@ -717,8 +646,6 @@ pub fn begin_source_import_descriptor(
     )
 }
 
-/// Attach source archive after descriptor import, preserving the callback
-/// result's second compiler property read and its place in predecessor order.
 pub fn finish_source_import_document(
     prepared: PreparedProtobufSourceImport,
     document: Value,
@@ -733,9 +660,6 @@ pub fn finish_source_import_document(
     )
 }
 
-/// Finalize using the callback's second `compiler` read. Non-string values
-/// remain values until ordinary descriptor inspection reports their schema
-/// mismatch, matching the predecessor's non-copying archive assignment.
 pub fn finish_source_import_document_value(
     prepared: PreparedProtobufSourceImport,
     mut document: Value,

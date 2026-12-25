@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Typed wire owner for Avro Field and Record classification operations.
 
 use crate::{decode, encode, field, result_envelope, text_field};
 use umf_core::{Context, EngineError, Utf16, Value};

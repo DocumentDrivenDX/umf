@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Exact, lossless JSON values for native adapters.
-//!
-//! This is intentionally separate from [`crate::Value`]: JSON number lexemes
-//! and arbitrary UTF-16 strings are part of the native representation.
 
 use crate::{
     context::Context,
@@ -11,13 +8,9 @@ use crate::{
     value::{Utf16, Value},
 };
 
-// Validation-only ECMAScript numeric view. The original native tree remains
-// authoritative; this value must never be published as lossless CoreJSON.
 pub(crate) fn schema_projection(node: &NativeJsonNode, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     schema_projection_node(node, 0, &mut 0, ctx, false)
 }
-// Navigation-only view: numeric leaves convey their kind, never their value.
-// This must not be returned as native data or used to evaluate numeric keywords.
 pub(crate) fn structural_projection(node: &NativeJsonNode, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     schema_projection_node(node, 0, &mut 0, ctx, true)
 }
@@ -59,10 +52,8 @@ pub enum NativeJsonNode {
     Null,
     Boolean(bool),
     String(Utf16),
-    /// An ASCII JSON number token, retained without binary floating point.
     Number(String),
     Array(Vec<NativeJsonNode>),
-    /// Ordered object members, with ECMAScript integer-index enumeration order.
     Object(Vec<(Utf16, NativeJsonNode)>),
 }
 
@@ -71,16 +62,10 @@ impl NativeJsonTree {
         &self.root
     }
 
-    /// Whether copied tagged representation nodes include unknown fields.
-    /// This is a read-only structural check and does not copy or traverse them.
     pub fn has_representation_extras(&self) -> bool {
         !self.representation_extras.is_empty()
     }
 
-    /// Return JSON Pointers to unknown tagged-representation fields. `prefix`
-    /// identifies the enclosing payload slot (for example `/root`); nested
-    /// native containers are expanded through their tagged `members`/`items`
-    /// fields so diagnostics identify the retained representation content.
     pub fn representation_extra_paths(
         &self,
         prefix: &Utf16,
@@ -145,9 +130,6 @@ impl NativeJsonTree {
         Ok(paths)
     }
 
-    /// Admit the tagged tree shape carried by a UMF `Value`. Unknown fields on
-    /// representation nodes remain attached to their source node for copies;
-    /// any native export/render refuses while such fields are present.
     pub fn from_tagged_value(value: &Value, ctx: &mut Context<'_>) -> Result<Self, EngineError> {
         let mut extras = Vec::new();
         let mut values = 0usize;
@@ -158,22 +140,14 @@ impl NativeJsonTree {
         })
     }
 
-    /// Parse JSON into the lossless native tree. JSON grammar is checked before
-    /// duplicate-key and structural validation so malformed trailing source
-    /// retains syntax precedence over semantic traversal outcomes.
     pub fn parse_json(source: &[u16], ctx: &mut Context<'_>) -> Result<Self, EngineError> {
         serialization::read_native_json_tree(source, ctx)
     }
 
-    /// Parse the JSON-compatible YAML 1.2 core subset used by the opt-in
-    /// TypeScript `parseNativeYaml` predecessor. YAML 1.1 option profiles are
-    /// intentionally not selected by this operation.
     pub fn parse_yaml(source: &[u16], ctx: &mut Context<'_>) -> Result<Self, EngineError> {
         serialization::read_native_yaml_tree(source, ctx)
     }
 
-    /// Parse the opt-in YAML profile options supported by the TypeScript
-    /// predecessor. This remains a bounded compatibility slice.
     pub fn parse_yaml_with_options(
         source: &[u16],
         version: Option<&str>,
@@ -186,7 +160,6 @@ impl NativeJsonTree {
         )
     }
 
-    /// Produce an isolated copy under the caller's ordinary tree/work budget.
     pub fn clone_tree(&self, ctx: &mut Context<'_>) -> Result<Self, EngineError> {
         let mut values = 0usize;
         let root = clone_node(&self.root, &mut Vec::new(), 0, &mut values, ctx)?;
@@ -205,10 +178,6 @@ impl NativeJsonTree {
         })
     }
 
-    /// Return an isolated structural copy withheld of unknown tagged
-    /// representation fields. Validation paths use this copy so pinned object
-    /// rules still reject structurally invalid candidates; every export and
-    /// render path continues to refuse trees retaining those fields.
     pub(crate) fn clone_without_representation_extras(
         &self,
         ctx: &mut Context<'_>,
@@ -221,8 +190,6 @@ impl NativeJsonTree {
         })
     }
 
-    /// Render compact JSON after checking the complete tree and measuring the
-    /// output before allocating its buffer.
     pub fn render_compact(&self, ctx: &mut Context<'_>) -> Result<Utf16, EngineError> {
         self.reject_unknown_representation_fields()?;
         let mut values = 0usize;
@@ -236,9 +203,6 @@ impl NativeJsonTree {
         Ok(Utf16::new(output))
     }
 
-    /// Render the adapter's tagged representation as JSON. This exists for
-    /// cross-language conformance fixtures; native values still render through
-    /// [`Self::render_compact`].
     pub fn render_tagged(&self, ctx: &mut Context<'_>) -> Result<Utf16, EngineError> {
         self.reject_unknown_representation_fields()?;
         let mut values = 0usize;
@@ -253,8 +217,6 @@ impl NativeJsonTree {
         Ok(Utf16::new(output))
     }
 
-    /// Materialize tagged form for copied edits while retaining unknown
-    /// representation fields. Native export still refuses these fields.
     pub fn tagged_value_preserving_extras(
         &self,
         ctx: &mut Context<'_>,
@@ -291,8 +253,6 @@ impl NativeJsonTree {
         ))
     }
 
-    /// Follow a strict RFC 6901 pointer and return a borrowed child. The empty
-    /// pointer selects the root. No implicit array append or coercion occurs.
     pub fn child(
         &self,
         pointer: &Utf16,
@@ -324,9 +284,6 @@ impl NativeJsonTree {
         Ok(node)
     }
 
-    /// Make an isolated copy of the node selected by a strict JSON Pointer.
-    /// Unknown tagged-representation fields attached anywhere below that node
-    /// stay attached to the corresponding relative path in the returned tree.
     pub fn subtree_clone(
         &self,
         pointer: &Utf16,
@@ -382,9 +339,6 @@ impl NativeJsonTree {
         })
     }
 
-    /// Return a copied tree with one existing node replaced. Extras attached
-    /// to the replaced subtree disappear with that subtree; extras elsewhere
-    /// remain at their original paths. The source tree is never mutated.
     pub fn replace_node(
         &self,
         pointer: &Utf16,
@@ -392,7 +346,6 @@ impl NativeJsonTree {
         ctx: &mut Context<'_>,
     ) -> Result<Self, EngineError> {
         let segments = native_pointer(pointer, ctx)?;
-        // Resolve the target before allocating the candidate copy.
         self.child(pointer, ctx)?;
         let replacement = replacement.clone_tree(ctx)?;
         let mut candidate = self.clone_tree(ctx)?;
@@ -433,9 +386,6 @@ impl NativeJsonTree {
         Ok(candidate)
     }
 
-    /// Return a copied tree with one item appended to an existing array.
-    /// Representation extras on the source array and item remain attached to
-    /// their corresponding paths in the new tree.
     pub fn append_array_item(
         &self,
         pointer: &Utf16,
@@ -771,8 +721,6 @@ pub(crate) fn finish_parsed_tree(
 }
 
 fn charge_native_path(ctx: &mut Context<'_>, amount: u64, path: &[Utf16]) -> Result<(), EngineError> {
-    // Successful unobserved work never consumes its diagnostic path. Overflow
-    // and every real control retain the exact original path and notification.
     if ctx.can_batch_work() && ctx.charged_work().checked_add(amount).is_some() {
         ctx.charge_work_u64(amount, Utf16::default())
     } else {
@@ -796,8 +744,6 @@ fn decode_tagged(
         Some(Value::String(kind)) => kind,
         _ => return Err(invalid_tree("Tagged node requires a string kind")),
     };
-    // Admit the full source length before converting it to an allocated ASCII
-    // string or rejecting an unknown/non-ASCII kind.
     charge_native_path(ctx, (kind.len()) as u64, path)?;
     if kind.units().iter().any(|unit| *unit > 0x7f) {
         return Err(invalid_tree("Tagged node kind must be ASCII"));
@@ -855,8 +801,6 @@ fn decode_tagged(
             let Some(Value::String(token)) = field(fields, "value", ctx)? else {
                 return Err(invalid_tree("Number tagged node requires a string token"));
             };
-            // The UTF-16 token allocation and lexical scan below are both
-            // admitted before conversion, including malformed tokens.
             charge_native_path(ctx, (token.len()) as u64, path)?;
             let token =
                 ascii_utf16(token).ok_or_else(|| invalid_tree("Number token must be ASCII"))?;
@@ -1337,7 +1281,6 @@ fn array_index(segment: &Utf16) -> Option<usize> {
     Some(index)
 }
 
-/// ECMAScript's array-index property range excludes 2^32-1.
 pub(crate) fn is_index_key(key: &Utf16) -> Option<u32> {
     let units = key.units();
     if units.is_empty() || (units.len() > 1 && units[0] == b'0' as u16) {
@@ -1505,8 +1448,6 @@ fn reference_decode_tagged(
         Some(Value::String(kind)) => kind,
         _ => return Err(invalid_tree("Tagged node requires a string kind")),
     };
-    // Admit the full source length before converting it to an allocated ASCII
-    // string or rejecting an unknown/non-ASCII kind.
     ctx.charge_work(kind.len(), path_to_utf16(path))?;
     let kind_text =
         ascii_utf16(kind).ok_or_else(|| invalid_tree("Tagged node kind must be ASCII"))?;
@@ -1560,8 +1501,6 @@ fn reference_decode_tagged(
             let Some(Value::String(token)) = field(fields, "value", ctx)? else {
                 return Err(invalid_tree("Number tagged node requires a string token"));
             };
-            // The UTF-16 token allocation and lexical scan below are both
-            // admitted before conversion, including malformed tokens.
             ctx.charge_work(token.len(), path_to_utf16(path))?;
             let token =
                 ascii_utf16(token).ok_or_else(|| invalid_tree("Number token must be ASCII"))?;

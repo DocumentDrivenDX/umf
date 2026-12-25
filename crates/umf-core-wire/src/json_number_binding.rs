@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in tagged transport for TypeScript-compatible exact JSON number checks.
 use umf_core::{Context, EngineError, Value, json_number};
 
 use crate::{decode, encode, fail, field, result_envelope};
@@ -41,7 +40,6 @@ pub fn execute_json_number_wire_with_control(
             })
             .ok_or_else(|| fail("REQUEST", "token must be a tagged string"))?;
         json_number::assert_exact_json_number(token, &mut context)?;
-        // The TypeScript operation returns void; tagged wire represents it as null.
         encode(&Value::Null, &mut context)
     })();
     result_envelope(result)

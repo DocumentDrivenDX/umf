@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bounded opt-in reciprocal-rank scoring for PostgreSQL search.
 use umf_core::{Context, EngineError, Utf16, Value};
 
 pub const PROFILE: &str = "umf-r8-access-rrf/0.1.0";

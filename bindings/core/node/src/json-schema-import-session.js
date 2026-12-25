@@ -1,5 +1,3 @@
-// Private staged Node adapter. Host observations stay in this call stack; Rust
-// receives only the values observed for the current source-ordered stage.
 import {encodeWire, fromWire, resultError} from './wire.js';
 import {jsonSchemaFailureError} from './json-schema.js';
 import {finishJsonSchemaSourceObservation, stageJsonSchemaSource} from './json-schema-import-source.js';
@@ -22,7 +20,6 @@ function ensureUri(uri) {
   }
 }
 
-/** Create an explicitly private staged import profile; it does not change the default route. */
 export function createJsonSchemaStagedImportSession(addon) {
   if (typeof addon?.JsonSchemaImportSessionHandle !== 'function' || typeof addon?.jsonSchemaImportSessionProfileVersion !== 'function') throw new Error('RUST_NODE_BINDING_MISSING');
   if (addon.jsonSchemaImportSessionProfileVersion() !== JSON_SCHEMA_STAGED_IMPORT_PROFILE) throw new Error('RUST_NODE_BINDING_PROFILE_MISMATCH');
@@ -30,7 +27,6 @@ export function createJsonSchemaStagedImportSession(addon) {
     importJsonSchema(source, options) {
       return runImport(source, options, false);
     },
-    /** Private opt-in ToString-compatible source profile; default import stays string-only. */
     importJsonSchemaHostCoercion(source, options) {
       return runImport(source, options, true);
     },
@@ -45,9 +41,6 @@ export function createJsonSchemaStagedImportSession(addon) {
         return fromWire(JSON.parse(response.wire));
       };
 
-      // This order mirrors the direct TypeScript source. In particular,
-      // Object.entries snapshots and invokes all resource getters before any
-      // source is parsed, then each Rust resource stage completes in order.
       const firstBaseUri = options.baseUri;
       ensureUri(firstBaseUri);
       if (typeof firstBaseUri !== 'string') throw new TypeError('Staged JSON Schema import accepts a string baseUri');

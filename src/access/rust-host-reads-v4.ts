@@ -26,7 +26,6 @@ function resourceLimit(path:'records'|'actions') {
  return freeze({kind:'umf.host-resource-limit/4',path});
 }
 
-/** Synchronous, call-scoped V4 host reads. The request stays opaque in this closure. */
 export function createPythonClientHostReadV4(request:PythonClientRequest) {
  let aborted=false,thrownValue:unknown;
  let records:unknown,recordLength=0,actions:unknown,actionLength=0;

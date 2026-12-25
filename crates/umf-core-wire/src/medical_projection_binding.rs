@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed tagged-wire owner for source-preserving medical selected views.
 use crate::{decode, encode, field, result_envelope, text_field};
 use umf_core::{Context, EngineError, Utf16, Value};
 pub const PROFILE: &str = "umf.medical-projection-binding/1.0.0";
@@ -27,8 +26,6 @@ fn closed(value: &Value, allowed: &[&str], ctx: &mut Context<'_>) -> Result<(), 
     }
     Ok(())
 }
-// Fixed schemas are prepared in one admitted cold lifetime. Caller data,
-// counters and limits stay on this Context; no cross-call input cache exists.
 pub fn execute_wire(wire: &str) -> String {
     execute_wire_context(wire, &mut Context::ordinary(), true)
 }

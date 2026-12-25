@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Declaration-level table lifecycle inspection helpers.
-//!
-//! This module is intentionally separate from PostgreSQL deployment. Inspection
-//! preserves unknown source content and reports incomplete interpretation.
 
 use crate::{
     resources::CodegenEngine,
@@ -16,8 +12,6 @@ use umf_core::{
 };
 
 impl CodegenEngine<'_> {
-    /// Inspect one table lifecycle payload with the native module context supplied by Registry.
-    /// This avoids revalidating a whole document or filtering unrelated diagnostics in the host.
     pub fn inspect_table_lifecycle_payload(
         &self,
         payload: &Value,
@@ -51,9 +45,6 @@ impl CodegenEngine<'_> {
         Ok(Value::Array(values))
     }
 
-    /// Admit, structurally validate, and inspect table lifecycle declarations.
-    /// The returned value is the stable wire-shaped inspection result used by
-    /// generators and review tools; it does not qualify native execution.
     pub fn inspect_table_lifecycle(
         &self,
         input: &Value,
@@ -62,10 +53,6 @@ impl CodegenEngine<'_> {
         self.inspect_table_lifecycle_host(input, None, ctx)
     }
 
-    /// [`Self::inspect_table_lifecycle`] for documents that also declare
-    /// extensions registered through
-    /// [`crate::CodegenResources::register_host_extension`]. `host` validates
-    /// those extensions' semantics by token; the table semantics stay UMF's.
     pub fn inspect_table_lifecycle_with_host(
         &self,
         input: &Value,
@@ -143,11 +130,6 @@ impl CodegenEngine<'_> {
             resources: self.resources(),
             host,
         };
-        // Package schemas use recursive $ref/oneOf scaffolding in addition to
-        // data descent. Raw source was already admitted above at the caller's
-        // unchanged JSON depth/value limits. Give only this fixed table-schema
-        // evaluation enough bounded hops for the admitted depth; forward all
-        // work and cooperative controls to the same original invocation.
         let schema_depth = ctx.limits().max_depth.saturating_mul(4).saturating_add(32);
         let base = ctx.with_schema_depth_allowance(schema_depth, |ctx| {
             self.resources().engine().validate_document(
@@ -266,7 +248,6 @@ struct TableCapabilities<'a, 'h> {
     host: Option<&'h mut dyn Capabilities>,
 }
 impl TableCapabilities<'_, '_> {
-    /// A registered host extension without host capabilities stays unchecked.
     fn unchecked(context: &SemanticContext) -> Vec<Diagnostic> {
         vec![core_diag(
             "SEMANTICS_UNCHECKED",
@@ -289,8 +270,6 @@ impl Capabilities for TableCapabilities<'_, '_> {
                 None => Ok(Self::unchecked(context)),
             };
         }
-        // Core invokes the context-aware override below. This fallback retains
-        // the trait's host callback contract without running unmetered semantics.
         let _ = context;
         Ok(Vec::new())
     }
@@ -415,8 +394,6 @@ fn inspect_declaration(
 ) -> Result<Vec<Diagnostic>, EngineError> {
     let mut out = Vec::new();
     let tables = array_items(member(payload, "tables").unwrap_or(&Value::Null)).unwrap_or(&[]);
-    // The predecessor performs three complete inventory passes before any
-    // declaration semantics. Preserve that order and each item pointer.
     for (key, label) in [
         ("id", "table ID"),
         ("name", "native table name"),
@@ -568,9 +545,6 @@ fn inspect_column_literals(
     Ok(())
 }
 
-// Matching defaults use logical item equality, not literal token spelling.
-// Sets disregard order; ordered arrays preserve it. Validation independently
-// rejects duplicate sets, invalid literals and native capacity loss.
 fn stored_defaults_equal(document: &Value, field: &Value, a: &Value, b: &Value,
     policy: &umf_core::literal_policy::PreparedPolicy, ctx: &mut Context<'_>) -> Result<bool, EngineError> {
     ctx.charge_work(1, Utf16::default())?;
@@ -1150,8 +1124,6 @@ fn inspect_operations(
         let p = append_path(&append_path(path, "commands"), &i.to_string());
         let version = string_member(command, "version");
         if version == Some(&Utf16::from("umf.table-operation/0.2")) {
-            // G02 is a closed operation profile with its own schema and semantic
-            // interpreter. Admit its shape before interpreting its expression.
             let shape_errors = row_expression_operation_compiled.validate(command, ctx)?;
             if !shape_errors.is_empty() {
                 out.push_capped(core_diag(
@@ -1226,9 +1198,6 @@ fn inspect_operations(
         admitted_ids.push((i, id.clone()));
         inspect_operation(command, payload, document, &p, rule_nodes, policy, ctx, out)?;
     }
-    // TypeScript accumulates every admitted command first, then applies its
-    // identity uniqueness pass. Keep both the diagnostic order and per-item
-    // pointer while avoiding a quadratic scan for large operation lists.
     let mut ids = BTreeSet::new();
     for (index, id) in admitted_ids {
         let item_path = append_path(&append_path(path, "commands"), &index.to_string());
@@ -1351,8 +1320,6 @@ fn row_literal_shape(value: &Value) -> Option<RowShape> {
                 } else {
                     (unsigned, "0")
                 };
-            // A syntactically valid zero is independent of exponent magnitude.
-            // Literal admission validates the grammar before shape inference.
             let exponent_digits = exponent.strip_prefix(['+', '-']).unwrap_or(exponent);
             let is_zero = (mantissa == "0" || mantissa.strip_prefix("0.").is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b == b'0')))
                 && !exponent_digits.is_empty() && exponent_digits.bytes().all(|b| b.is_ascii_digit());
@@ -3149,8 +3116,6 @@ fn query_sql_exceeds_limit(sql: &Utf16, ctx: &mut Context<'_>) -> Result<bool, E
                     bytes += 4;
                     index += 2;
                 } else {
-                    // WHATWG TextEncoder replaces an unpaired surrogate with
-                    // U+FFFD before measuring/encoding the query source.
                     bytes += 3;
                     index += 1;
                 }
@@ -3339,9 +3304,6 @@ fn inspect_predicate(
     }
     let field = member(node, "field").unwrap_or(&Value::Null);
     let column = operation_field(table, field, &append_path(path, "field"), out, ctx)?;
-    // The TypeScript operation inspector stops at the first failed Field
-    // resolution; continuing would manufacture value/domain diagnostics from
-    // a predicate that has no selected column.
     if column.is_none() {
         return Ok(());
     }
@@ -4448,7 +4410,6 @@ fn inspect_table_refs(
             let valid_nullability = nullability.is_some_and(|n| {
                 n == &Utf16::from("required") || n == &Utf16::from("absent-allowed")
             });
-            // A native array column carries one whole array/set container value.
             let native_array = string_member(
                 member(column, "nativeType").unwrap_or(&Value::Null),
                 "kind",
@@ -4584,7 +4545,6 @@ fn inspect_native_column(
         .unwrap_or_default();
     let (family_ok, scalar_native) = if kind == "array" {
         // CONTRACT-081/084: an array column holds one array or set Field;
-        // its element type maps the singleton itemType Field.
         let element = member(native, "element").unwrap_or(&Value::Null);
         let element_kind = string_member(element, "kind")
             .and_then(|v| v.to_utf8().ok())
@@ -4673,7 +4633,6 @@ fn inspect_native_column(
     Ok(())
 }
 
-/// Logical scalar family admitted by one scalar native kind in postgresql18/0.1.
 fn native_family_ok(kind: &str, scalar: &str) -> bool {
     match kind {
         "boolean" => scalar == "boolean",
@@ -5245,9 +5204,6 @@ fn inspect_unknown(
     ctx: &mut Context<'_>,
 ) -> Result<(), EngineError> {
     ctx.charge_work(1, Utf16::default())?;
-    // Recursive schemas can follow `$ref` without moving into a child value.
-    // Bound that schema-only chain; core value admission bounds actual data
-    // depth and each node below is charged cooperatively.
     if ref_hops > 32 {
         out.push_capped(core_diag(
             "TABLES_COMPLEXITY",
@@ -5263,7 +5219,6 @@ fn inspect_unknown(
                 .iter()
                 .find_map(|root| member(member(root, "$defs").unwrap_or(&Value::Null), name))
             {
-                // Local root schema references resolve against the package root.
                 inspect_unknown(
                     value,
                     root_schemas,
@@ -5319,11 +5274,6 @@ fn inspect_unknown(
                         .saturating_add(2),
                     path.clone(),
                 )?;
-                // Commands are inspected by the operation-specific semantic
-                // pass below.  The package schema deliberately leaves this
-                // member open so command versions can be preserved; treating
-                // it as an extension here creates a spurious warning for every
-                // field before the operation pass has a chance to interpret it.
                 if depth == 0 && key == &Utf16::from("commands") {
                     continue;
                 }
@@ -5336,10 +5286,6 @@ fn inspect_unknown(
                             .map(|(_, value)| value)
                     });
                 if let Some(child) = child {
-                    // The closed core JSON literal carrier explicitly admits
-                    // arbitrary JSON data. Its member names are values, not
-                    // unrecognized table vocabulary; core/native literal
-                    // validation still checks that data independently.
                     if key == &Utf16::from("json")
                         && (*child == Value::Bool(true) || object_members(child).is_some_and(|m| m.is_empty()))
                         && member(schema, "additionalProperties") == Some(&Value::Bool(false))
@@ -5368,7 +5314,6 @@ fn inspect_unknown(
                             ctx,
                         )?;
                     } else if *additional == Value::Bool(true) {
-                        // Explicitly extensible members are retained without warning.
                     } else {
                         push_unknown_diagnostic(
                             out,
@@ -5394,8 +5339,6 @@ fn push_unknown_diagnostic(out: &mut Vec<Diagnostic>, path: &Utf16) {
             Severity::Warning,
         ));
     } else if out.len() == 256 {
-        // The outer operation rewrites this path to the extension root after
-        // merging core and per-pass diagnostics, matching TableContext.add.
         out.push_capped(core_diag(
             "TABLES_DIAGNOSTIC_LIMIT",
             path,
@@ -5469,9 +5412,6 @@ fn append_path(path: &Utf16, component: &str) -> Utf16 {
     append_path_units(path, &Utf16::from(component))
 }
 
-/// TableContext.add retains the first 256 diagnostics and one refusal marker.
-/// Apply the same bound to intermediate passes as well as the shared buffer;
-/// semantic traversal and Context controls continue after publication fills.
 trait DiagnosticBuffer {
     fn push_capped(&mut self, diagnostic: Diagnostic);
     fn extend_capped(&mut self, diagnostics: impl IntoIterator<Item = Diagnostic>);

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal, NotRequired, TypedDict, cast
 
-from ._native import GenerationError, execute
+from ._native import GenerationError, execute, preload
 
 __version__ = "0.10.24"
 
@@ -209,6 +209,7 @@ __all__ = [
     "generate_python_client",
     "generate_pack_tools",
     "normalize_row_scope",
+    "preload",
     "verify_table_deployment",
     "verify_table_migration",
 ]

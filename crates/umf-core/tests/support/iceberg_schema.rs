@@ -133,9 +133,6 @@ fn replay_case(
                 edit["to"].as_str(),
                 edit["fieldId"]["value"].as_str(),
             ) {
-                // Earlier authored cases encode a field rename rather than a
-                // JSON Pointer operation. Resolve the tagged field ID and
-                // verify its prior name before constructing the pointer.
                 let native = payload_tree(&document, &mut Context::ordinary()).unwrap();
                 let root_fields = match native.root() {
                     NativeJsonNode::Object(root) => match member(root, "fields") {

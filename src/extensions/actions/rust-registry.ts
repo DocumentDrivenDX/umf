@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Native-backed Action package registration for the V4 shared runtime. */
 import {UmfError} from '../../model/errors';
 import type {Diagnostic,Document} from '../../model/types';
 import type {Registry,SemanticValidator} from '../../registry/registry';
@@ -10,7 +9,6 @@ interface ActionValidationEngine {inspectActions(source:unknown):unknown}
 interface ActionInspectionResult {validation:{diagnostics:Diagnostic[]}}
 const CONTROL=new Set(['RESOURCE_LIMIT','CANCELLED','METER_FAILURE','CANCELLATION_CHECK_FAILURE','CLOCK_CAPABILITY_REQUIRED','DEADLINE','DEADLINE_EXCEEDED']);
 
-/** Registers the exact package with Rust meaning and refuses a duplicate registration. */
 export function createActionRegistryRustDefault(createEngine:()=>ActionValidationEngine,isNativeError:(error:unknown)=>boolean) {
  let engine:ActionValidationEngine|undefined;
  const get=()=>engine??=createEngine();

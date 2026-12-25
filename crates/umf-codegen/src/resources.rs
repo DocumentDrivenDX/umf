@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Explicit immutable resource ownership for codegen operations.
 
 use crate::value::member;
 #[path = "operation_schemas_utf16.rs"]
@@ -9,13 +8,6 @@ use umf_core::{
     Capabilities, Context, Engine, EngineError, Registry, ResourceSet, Utf16, Value,
 };
 
-/// Trusted inputs needed by table lifecycle and code generation operations.
-///
-/// The schemas and extension package manifests are supplied by the embedding
-/// application; no implicit host or process-global resource lookup occurs.
-/// The operation declaration schema is a fixed compiler asset, included
-/// separately and resolved against the supplied table schema.
-/// First token a host may use with [`CodegenResources::register_host_extension`].
 pub const HOST_EXTENSION_TOKEN_MIN: u64 = 1024;
 
 #[derive(Clone, Debug)]
@@ -60,8 +52,6 @@ impl AdmissionInput {
     }
 }
 impl CodegenResources {
-    /// Compile the explicit core resources and retain the explicitly trusted
-    /// table/action schemas and both binding packages for operation validation.
     pub fn new(
         core: ResourceSet,
         tables_package: Value,
@@ -94,10 +84,6 @@ impl CodegenResources {
         let stable_binding_package=stable_binding_package.admit(operation,ctx)?;
         let engine=match core {CoreInput::Raw(core)=>Engine::new(core,ctx)?,CoreInput::Owned(core)=>Engine::from_owned_resources(core,operation.expect("typed constructor owns operation"),ctx)?};
         let mut schema_resources = engine.schema_resources_with_context(ctx)?;
-        // Operation declarations are governed by the package-owned schema
-        // shipped with this crate. Its only external reference is the table
-        // package's `$defs/ref`; resolve it against the exact explicit schema
-        // supplied to this resource constructor.
         let tables_schema_id = crate::value::string_member(&tables_schema, "$id")
             .cloned()
             .ok_or_else(|| {
@@ -119,14 +105,9 @@ impl CodegenResources {
                 .entries
                 .push((tables_schema_id, tables_schema_copy));
         }
-        // Retain materialized export/table extension above for ordinary APIs
-        // and Registry. A separate opaque immutable compiler handoff pays its
-        // own extension copy; no export or table-copy credit is claimed.
         let catalogue=match engine.codegen_catalogue_with_context(ctx)? {
             Some(catalogue)=>catalogue.with_tables_schema(&tables_schema,ctx)?,None=>None,
         };
-        // Encoding-only DATA; the shared reader still admits and parses the
-        // complete source in this same Context before schema compilation.
         let operation_schema = umf_core::serialization::read_json_value(
             operation_sources::OPERATION_SCHEMA_UTF16,
             umf_core::serialization::Format::Json,
@@ -183,9 +164,6 @@ impl CodegenResources {
         let tables_registry = ctx.with_constructor_root("registration-tables", |ctx| {
             let mut registry =
                 package_registry(&engine, &schema_resources, &tables_package, &tables_schema, 1, ctx)?;
-            // The Access package owns the shape of module metadata. Contextual
-            // Access validation belongs to its compiler, and table lowering
-            // still requires an exact independentExtensions declaration.
             let access_package = umf_core::serialization::read_json_value(
                 &include_str!("../../../spec/extensions/access/package.json")
                     .encode_utf16()
@@ -324,16 +302,6 @@ impl CodegenResources {
         &self.schema_resources
     }
 
-    /// Register a host-owned extension package with the table lifecycle
-    /// registry, so lifecycle inspection, deployment compilation and
-    /// verification admit documents that declare it (for example Fireweed's
-    /// queue vocabulary beside `umf.tables`).
-    ///
-    /// `token` identifies the extension to the host [`umf_core::Capabilities`]
-    /// passed to the `*_with_host` operations; tokens 0 through
-    /// [`HOST_EXTENSION_TOKEN_MIN`]` - 1` are reserved for UMF's own packages.
-    /// Without host capabilities the extension's semantics are reported as
-    /// unchecked, so inspection is incomplete and deployment refuses.
     pub fn register_host_extension(
         &mut self,
         package: &Value,
@@ -366,8 +334,6 @@ impl CodegenResources {
         )
     }
 
-    /// Install the explicitly trusted saga declaration package. Saga support
-    /// is opt-in so existing engines do not silently acquire new semantics.
     pub fn with_sagas(
         mut self,
         package: Value,
@@ -387,9 +353,6 @@ impl CodegenResources {
         {
             return Err(invalid_package());
         }
-        // The saga schema deliberately reuses the action package's parameter
-        // and profile definitions. Make that exact trusted schema available
-        // to the compiler before resolving the saga schema's external refs.
         let actions_schema_id = crate::value::string_member(&self.actions_schema, "$id")
             .cloned()
             .ok_or_else(invalid_package)?;
@@ -430,12 +393,6 @@ impl CodegenResources {
         ]);
         let capabilities_compiled =
             CompiledSchema::compile(&capabilities_schema, &self.schema_resources, ctx)?;
-        // This registry is the private Action-inspection view. Saga payloads
-        // are checked by saga_compiled below, with SAGA_STRUCTURE/SAGA_LIMIT
-        // diagnostics. Validating them here as well poisons otherwise valid
-        // Action selector binding whenever a Saga declaration is malformed.
-        // Retain the exact namespace/version/scopes in this view; the original
-        // package and full schema remain the public profile and validator.
         let mut inspection_package = umf_core::copy_json(&package, ctx)?;
         let Value::Object(members) = &mut inspection_package else {
             return Err(invalid_package());
@@ -556,8 +513,6 @@ fn array_member<'a>(value: &'a Value, name: &str) -> Option<&'a [Value]> {
     }
 }
 
-/// Borrowed operation facade. The resource graph is immutable and each call
-/// receives its own mutable metering context.
 #[derive(Clone, Copy, Debug)]
 pub struct CodegenEngine<'a> {
     resources: &'a CodegenResources,
@@ -571,8 +526,6 @@ impl<'a> CodegenEngine<'a> {
         self.resources
     }
 
-    /// Parse and validate one source document with the explicitly supplied
-    /// core engine, registry, and capability implementation.
     pub fn read_document(
         &self,
         source: &Utf16,
@@ -633,8 +586,6 @@ impl<'a> CodegenEngine<'a> {
         Ok(ReadDocumentOutcome::Invalid(validation.diagnostics))
     }
 
-    /// Explicit registry path for callers whose operation contract requires
-    /// additional registered extension semantics.
     pub fn read_document_with_capabilities(
         &self,
         source: &Utf16,
@@ -655,8 +606,6 @@ impl<'a> CodegenEngine<'a> {
     }
 }
 
-/// The R2 core formatter preserves its own compatibility surface. The R3
-/// compiler presents Ajv pattern messages used by its retained predecessor.
 fn project_predecessor_validation_message(
     diagnostic: &mut umf_core::Diagnostic,
     ctx: &mut Context<'_>,
@@ -1015,7 +964,6 @@ mod resource_controls {
     }
 }
 
-// Closed ordinary fallback and same governing borrowed-root compile selection.
 fn compile_codegen_schema(schema:&Value,resources:&SchemaResources,catalogue:Option<&umf_core::schema::CodegenCatalogue>,ctx:&mut Context<'_>)->Result<CompiledSchema,EngineError>{
     #[cfg(test)] codegen_compilation_event("oc1-codegen-compile-enter",schema,catalogue);
     let result=match catalogue {

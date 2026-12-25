@@ -1,8 +1,5 @@
 #![cfg(feature = "embedded-adapters")]
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Full-outcome Iceberg predecessor corpus. The packet is frozen by
-//! `tests/rust-core/iceberg-parity-freeze.ts` and compares public result trees,
-//! native text, diagnostics, and exact refusal envelopes for all five ops.
 
 use std::path::PathBuf;
 

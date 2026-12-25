@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Current G10 initial-create inventory migration, derived from verified source.
-//! This module intentionally handles the original initial-create branch only.
 
 mod command_refs;
 mod g02;
@@ -531,8 +529,6 @@ impl CodegenEngine<'_> {
         ]))
     }
 
-    /// Discover the current irreversible-purge review without lowering a removal plan.
-    /// The installed predecessor is recompiled before its source is used.
     pub fn discover_table_inventory_removal(
         &self,
         previous: &Value,
@@ -1320,17 +1316,12 @@ fn project_initial(
         }
     }
     projected_operations.extend(seed_operations);
-    // The table catalog is projected by category; source operations and seed
-    // rows then retain their declaration order, including mixed reference kinds.
     let mut ordered_dependencies = Vec::new();
     for dependency in &dependencies {
         if eq_text(get(dependency, "reason"), "typed-field-reference") {
             ordered_dependencies.push(dependency.clone());
         }
     }
-    // The catalog projector emits ownership edges by collection, then by the
-    // declared source order within that collection.  This matters when one
-    // operation joins two tables into a single review closure.
     let mut owned_count = 0usize;
     for collection in [
         "columns",
@@ -2279,8 +2270,6 @@ fn project_one_initial(
         selected.insert(member_text(definition, "path", "/fieldDefinitions")?);
     }
     for path in sources.values() {
-        // Schema grants are retained in the catalog but do not form a table-owned
-        // source closure edge. Their containing extension is not copied wholesale.
         if path != extension_path {
             selected.insert(path.clone());
         }
@@ -3410,7 +3399,6 @@ fn schedule_initial(
 }
 
 impl CodegenEngine<'_> {
-    /// Discover source-derived initial-create review without accepting marker claims.
     pub fn discover_table_inventory_initial(
         &self,
         previous: &Value,
@@ -3506,7 +3494,6 @@ impl CodegenEngine<'_> {
         Ok(a(initial_candidates(&projection, &bundle, &options, ctx)?))
     }
 
-    /// Recompile against the supplied original history, then compare every plan member.
     pub fn verify_table_inventory_initial(
         &self,
         plan: &Value,

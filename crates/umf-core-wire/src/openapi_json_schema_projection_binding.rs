@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed wire for Rust-owned OpenAPI → JSON Schema projection.
 use crate::{decode, encode, field, result_envelope};
 use std::collections::BTreeSet;
 use umf_core::{Context, EngineError, Utf16, Value};
@@ -38,8 +37,6 @@ fn execute(value: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     let policy = field(value, "policy").ok_or_else(|| request("policy is required"))?;
     umf_core::openapi_json_schema_projection::project_openapi_to_json_schema(source, policy, ctx)
 }
-// Fixed schemas are prepared in one admitted cold lifetime. Caller data,
-// counters and limits stay on this Context; no cross-call input cache exists.
 pub fn execute_wire(wire: &str) -> String {
     execute_wire_context(wire, &mut Context::ordinary(), true)
 }

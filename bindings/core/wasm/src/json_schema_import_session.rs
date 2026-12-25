@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use wasm_bindgen::prelude::*;
 
-/// Private per-call owner for staged JSON Schema import.
 #[wasm_bindgen]
 pub struct JsonSchemaImportSessionHandle {
     inner: umf_core_wire::json_schema_import_session_binding::JsonSchemaImportSessionWire,

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Host custody of the private logical catalog program's issued handles. */
 import {copyJson} from '../../model/json';
 import {prepareCandidateLiteralOperation,type CandidateLiteralOperation} from './candidate-literal-runtime';
 import {prepareCoreKeyTuples,type PreparedCoreKeyTuples} from '../../model/key-tuple';
@@ -32,7 +31,6 @@ function freeze<T>(value:T):T {
  return value;
 }
 
-/** Keep the original ontology, recipe and condition handles in host custody. */
 export function compileCandidateCatalogProgram(
  policyInput:unknown,catalogInput:unknown,closureInput:unknown,ontologyInput:unknown,
  bindingsInput:unknown=[],extensionClosure?:unknown,
@@ -84,14 +82,11 @@ export function compileCandidateCatalogProgram(
  return handle;
 }
 
-/** Only the exact original compiled handle resolves. */
 export function readCandidateCatalogProgram(handle:unknown):any {
  if(!handle||typeof handle!=='object'||!programs.has(handle))fail('Original compiled program required');
  return programs.get(handle as object);
 }
 
-// Prepared Rust key encoders belong only to an issued immutable source program.
-// Every supplied key value is still checked and encoded on every invocation.
 const keyPrograms=new WeakMap<object,Map<string,PreparedCoreKeyTuples>>();
 export function readCandidateCatalogKeyTuples(handle:unknown,documentId:string):PreparedCoreKeyTuples {
  const program=readCandidateCatalogProgram(handle);let documents=keyPrograms.get(program);
@@ -110,8 +105,6 @@ export function readCandidateCatalogLiteralOperation(handle:unknown,documentId:s
  return operation;
 }
 
-// Only expressions from an issued immutable program reuse detached transport.
-// Current fact cuts, truth, native admission and operation ledgers stay live.
 const conditionOperations=new WeakMap<object,ReturnType<typeof prepareCandidateCompactCondition>>();
 export function readCandidateCatalogConditionOperation(handle:unknown,expression:object){
  const program=readCandidateCatalogProgram(handle);

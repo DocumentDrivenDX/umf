@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Registered security reads are implemented by the Rust V4 roots.
 import type {SecurityCollectionResult,SecurityEvaluationRequest,SecurityFactCut} from './evaluate';
 import type {SecurityPolicy,SecurityResolution} from './types';
 

@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Regression guard: identical trusted resources must be admitted once per
-//! process instead of rebuilding the engine on every call. This test target
-//! runs in its own process and thread, so the admission counter deltas below
-//! are exact.
 
 use umf_core::{Capabilities, Context, Diagnostic, ResourceProfile, SemanticContext, Utf16, Value};
 use umf_core_wire::{decode, encode, execute_request, transport_context, process_engine_cache};
@@ -58,7 +54,6 @@ fn resources() -> Value {
 }
 
 fn call(version: Value) -> Value {
-    // A fresh encoding each call: only structural equality may hit the cache.
     let request = Value::Object(vec![
         (
             "op".into(),
@@ -87,7 +82,5 @@ fn identical_resources_build_the_process_engine_once() {
 
     let second = call(Value::string_utf8("0.10.0"));
     assert_eq!(second, first);
-    // Fails if the engine is rebuilt per call: a rebuild admits another engine
-    // instead of reusing the shared one.
     assert_eq!(process_engine_cache::admitted(), 1, "second call must not rebuild");
 }

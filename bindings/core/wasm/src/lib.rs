@@ -42,7 +42,6 @@ pub fn domain_pack_schema_json(version: &str) -> Result<String, JsValue> {
         .map_err(|error| JsValue::from_str(&error.code))
 }
 
-/// Default-route schema graph with Rust-owned intra-result alias metadata.
 #[wasm_bindgen(js_name = domainPackSchemaGraphJson)]
 pub fn domain_pack_schema_graph_json() -> Result<String, JsValue> {
     umf_core::domain_pack_schema::domain_pack_schema_graph_json()
@@ -183,7 +182,6 @@ pub fn execute_graphql_wire(wire_json: &str, control_dispatcher: Option<Function
     }
 }
 
-/// Run the native GraphQL editor with a synchronous tagged-wire host callback.
 #[wasm_bindgen(js_name = executeGraphqlEditWire)]
 pub fn execute_graphql_edit_wire(
     wire_json: &str,
@@ -345,8 +343,6 @@ pub fn temporal_same_rfc3339_exact_instant_wire(left: JsValue, right: JsValue) -
     )
 }
 
-/// Trusted static-corpus probe used only by the Chromium qualification build.
-/// It is feature-gated and is not part of ordinary production WASM artifacts.
 #[cfg(feature = "conformance")]
 #[wasm_bindgen(js_name = pythonRegexProbe)]
 pub fn python_regex_probe(minor: u8, operation: &str, pattern: Vec<u32>, text: Vec<u32>) -> String {
@@ -373,7 +369,6 @@ pub fn python_regex_probe(minor: u8, operation: &str, pattern: Vec<u32>, text: V
     }
 }
 
-/// Exercise the production counter and host callback path on actual wasm32.
 #[cfg(feature = "conformance")]
 #[wasm_bindgen(js_name = wideWorkProbe)]
 pub fn wide_work_probe() -> String {
@@ -575,9 +570,6 @@ pub fn execute_codegen_host_read_v3_wire(
     }
 }
 
-/// Narrow V3 bridge probe: call the JS-owned closed dispatcher synchronously
-/// and return its already-serialized wire response without touching the
-/// original host exception value.
 #[wasm_bindgen(js_name = executeCodegenHostReadV3Probe)]
 pub fn execute_codegen_host_read_v3_probe(dispatcher: &Function) -> Result<String, JsValue> {
     let event = JsValue::from_str("InitialPackage");
@@ -695,8 +687,6 @@ pub fn execute_request_wire(
     }
 }
 
-/// Opt-in closed current-core Bit128 Field authoring route. This deliberately
-/// accepts one wire operation and does not widen the default request router.
 #[wasm_bindgen(js_name = executeCoreBit128FieldRequestWire)]
 pub fn execute_core_bit128_field_request_wire(
     wire_json: &str,
@@ -1455,11 +1445,6 @@ fn value_text(value: &Value) -> Option<&Utf16> {
     }
 }
 
-/// Exercise bounded schema recursion on actual wasm32 with the production
-/// evaluator and ordinary resource profile. This exists only in the isolated
-/// conformance build, not the shipped binding surface.
-/// Opt-in owner for compiled codegen resources. The JS wrapper provides setup
-/// and per-call controls independently; callbacks are never retained here.
 #[wasm_bindgen(js_name = RetainedCodegenResourcesRuntime)]
 pub struct RetainedCodegenResourcesRuntime {
     inner: Option<umf_core_wire::CodegenResourcesHandle>,
@@ -1564,8 +1549,6 @@ impl RetainedCodegenResourcesRuntime {
     }
 }
 
-/// Opt-in owner for prepared Arrow schema grammar/resources. The JS wrapper
-/// supplies setup and per-call controls independently.
 #[wasm_bindgen(js_name = ArrowSchemaResourcesRuntime)]
 pub struct ArrowSchemaResourcesRuntime {
     inner: Option<umf_core_wire::ArrowSchemaResourcesHandle>,
@@ -1728,8 +1711,6 @@ pub fn schema_depth_probe() -> String {
         )
         .is_err_and(|error| error.code == "LIMIT");
 
-    // Also enter the dedicated annotation visitor at every recursive node.
-    // This is separate from the ordinary property/reference recursion above.
     let annotated_node = pyobject(vec![
         ("type", pytext("object")),
         ("properties", pyobject(vec![("child", recursive_ref())])),

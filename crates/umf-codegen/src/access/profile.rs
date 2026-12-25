@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bounded port of the stage-one PROFILE predicates in
-//! `src/compilation/admission/index.ts`.
 use std::collections::BTreeSet;
 
 use umf_core::{Context, EngineError, Utf16, Value};
@@ -120,7 +118,6 @@ fn valid_digest(value: &Utf16, path: &str, ctx: &mut Context<'_>) -> Result<bool
     }
     Ok(true)
 }
-// Matches the source regular expression `^\d+(?:\.\d+)*(?:(?:a|b|rc|\.dev|\.post)\d+)?(?:\+[A-Za-z0-9.]+)?$`.
 fn valid_pep_version(
     value: &Utf16,
     path: &str,
@@ -239,7 +236,6 @@ fn unique_dependencies(values: &[Value], ctx: &mut Context<'_>) -> Result<bool, 
     Ok(true)
 }
 
-/// Return the refusal pointer for an invalid profile. `None` means admitted.
 pub(super) fn validate(
     profile: &Value,
     expected_id: &Utf16,
@@ -248,7 +244,6 @@ pub(super) fn validate(
     actions_requested: bool,
     ctx: &mut Context<'_>,
 ) -> Result<Option<&'static str>, EngineError> {
-    // Phase one: exact outer shape, request identity, and required arrays.
     if !exact_keys(profile, PROFILE_KEYS, "/profile", ctx)? {
         return Ok(Some("/profile"));
     }
@@ -303,7 +298,6 @@ pub(super) fn validate(
         }
     }
 
-    // Phase two: source-compatible type and exact nested-shape checks.
     for key in ["id", "version", "compilerVersion", "subset"] {
         if !is_string(profile, key, "/profile", ctx)? {
             return Ok(Some("/profile"));
@@ -365,7 +359,6 @@ pub(super) fn validate(
         }
     }
 
-    // Phase three: missing vocabulary has its own pointer before runtime checks.
     let required_vocabularies = if actions_requested {
         &["umf.access", "umf.actions"][..]
     } else {

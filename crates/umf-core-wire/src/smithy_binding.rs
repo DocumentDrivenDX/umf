@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed tagged-wire state machine for the explicitly installed Smithy runtime.
 use crate::{decode, encode, field, result_envelope};
 use std::collections::BTreeMap;
 use umf_core::{

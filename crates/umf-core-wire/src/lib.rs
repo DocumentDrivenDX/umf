@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Private `umf.core-wire/1` transport shared by native language bindings.
 use std::{collections::{BTreeSet, HashMap}, sync::{Arc, Mutex}};
 mod fixed_resources;
 #[doc(hidden)]
@@ -128,7 +127,6 @@ pub mod typespec_binding;
 #[cfg(feature = "embedded-adapters")]
 pub mod typespec_smithy_jsonschema_projection_binding;
 pub mod arrow_ipc_capture_binding {
-    //! Explicit tagged-wire owner for exact IPC byte capture operations.
     use umf_core::{
         arrow_ipc_capture::{
             capture_arrow_ipc, export_arrow_ipc_capture, inspect_arrow_ipc_capture,
@@ -410,8 +408,6 @@ pub mod sqlserver_field_record_projection_binding;
 #[cfg(feature = "codegen")]
 pub use umf_codegen::generation::PythonClientHostReadV3;
 
-/// Opt-in owner for compiled codegen resources. Construction and each call
-/// receive separate host-control contexts; this handle contains no callbacks.
 #[cfg(feature = "codegen")]
 #[derive(Clone, Copy)]
 enum CodegenResourceOrigin { Ordinary, InstalledCanonical }
@@ -422,7 +418,6 @@ pub struct CodegenResourcesHandle {
     origin: CodegenResourceOrigin,
 }
 
-// Read-only cfg-only stage observations, not admission or authority flags.
 #[cfg(all(test, feature = "codegen"))]
 #[derive(Debug)]
 enum InstalledFactoryStage<'a> {
@@ -470,8 +465,6 @@ impl CodegenResourcesHandle {
         })
     }
 
-    /// Construct from owner-admitted values without a tagged JSON resource
-    /// re-encoding. The caller keeps conversion and compilation in one Context.
     pub fn from_resources_with_context(
         mut raw: Value,
         ctx: &mut Context<'_>,
@@ -497,8 +490,6 @@ impl CodegenResourcesHandle {
             let mut known = false;
             for name in Self::RESOURCE_NAMES {
                 ctx.charge_work(1, Utf16::default())?;
-                // Fixed ASCII names compare in place; no uncharged temporary
-                // UTF-16 name copies are constructed during admission.
                 if key.len() == name.len() {
                     ctx.charge_work(key.len(), Utf16::default())?;
                     if key.units().iter().copied().eq(name.encode_utf16()) {
@@ -523,15 +514,10 @@ impl CodegenResourcesHandle {
         Ok(Self{resources,origin:CodegenResourceOrigin::Ordinary})
     }
 
-    /// Distinct closed installed input. DATA is never admission proof.
-    /// Schedule: all9 materialize -> all9 full admission -> shared compilation.
-    /// The supplied Context owns every phase; no counter reset or CLI defaults.
     pub fn from_installed_with_context(ctx: &mut Context<'_>) -> Result<Self, EngineError> {
         Self::from_installed_impl(ctx, #[cfg(test)] None)
     }
 
-    // The fixed DATA source and sole installed-origin write remain here, outside
-    // the shared admission/compile body and every authored-fixture entry.
     fn from_installed_impl(ctx: &mut Context<'_>, #[cfg(test)] mut observe: Option<&mut dyn FnMut(InstalledFactoryStage<'_>)>) -> Result<Self, EngineError> {
         ctx.with_catalog_value_limit(|ctx| {
             umf_core::value::OwnedCoreOperation::with_context(ctx, |ctx, operation| {
@@ -540,8 +526,6 @@ impl CodegenResourcesHandle {
                 })?;
                 let mut handle = Self::admit_and_compile_installed_bundle(raw, operation, ctx,
                     #[cfg(test)] &mut observe)?;
-                // Only this closed factory may mark completed installed origin.
-                // Initial ordinary construction and this real write are both paid.
                 ctx.charge_work(1, Utf16::default())?;
                 #[cfg(test)]
                 if let Some(observer) = observe.as_deref_mut() { observer(InstalledFactoryStage::OriginPublicationAttempt); }
@@ -551,8 +535,6 @@ impl CodegenResourcesHandle {
         })
     }
 
-    // Unadmitted Value input, complete original ordered admission and compilation.
-    // Successful completion is still Ordinary; this helper cannot set origin.
     fn admit_and_compile_installed_bundle(raw: Value, operation: &umf_core::value::OwnedCoreOperation, ctx: &mut Context<'_>, #[cfg(test)] observe: &mut Option<&mut dyn FnMut(InstalledFactoryStage<'_>)>) -> Result<Self, EngineError> {
         ctx.charge_work(std::mem::size_of::<Value>().div_ceil(std::mem::size_of::<usize>()).saturating_add(1), Utf16::default())?;
         let Value::Object(raw) = raw else {
@@ -561,9 +543,6 @@ impl CodegenResourcesHandle {
         let count = raw.len();
         let pair_words = std::mem::size_of::<(Utf16, umf_core::value::OwnedCoreJson)>().div_ceil(std::mem::size_of::<usize>());
         let raw_pair_words = std::mem::size_of::<(Utf16, Value)>().div_ceil(std::mem::size_of::<usize>());
-        // Reserve storage, iterator state and all raw-pair moves before
-        // the iterator consumes its first item. Real publication writes
-        // below are separately paid; generated values mint nothing.
         ctx.charge_work(count.saturating_mul(pair_words.saturating_add(raw_pair_words)).saturating_add(6), Utf16::default())?;
         let mut admitted = Vec::new();
         admitted.try_reserve_exact(count).map_err(|_| fail("LIMIT", "Installed admitted resource storage unavailable"))?;
@@ -594,8 +573,6 @@ impl CodegenResourcesHandle {
         Self::from_installed_impl(ctx, Some(observer))
     }
 
-    // Authored test fixtures can reach only the same paid ordinary completion.
-    // There is no public resource selector, generated DATA override or origin flag.
     #[cfg(test)]
     fn from_installed_fixture_with_stage_events(raw: Value, ctx: &mut Context<'_>, observer: &mut dyn FnMut(InstalledFactoryStage<'_>)) -> Result<Self, EngineError> {
         let mut observe = Some(observer);
@@ -606,8 +583,6 @@ impl CodegenResourcesHandle {
         })
     }
 
-    /// Provenance must belong to this actual completed handle. A Python mode
-    /// string, supplied manifest or ordinary custom-resource handle cannot mint it.
     pub fn resource_source_manifest_with_context(&self, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
         ctx.charge_work(1, Utf16::default())?;
         if !matches!(self.origin, CodegenResourceOrigin::InstalledCanonical) {
@@ -629,8 +604,6 @@ impl CodegenResourcesHandle {
         result_envelope(result)
     }
 
-    /// Execute an owner-decoded request with its existing cumulative Context.
-    /// Transport adapters own only conversion; the shared dispatcher owns semantics.
     pub fn execute_request_with_context(
         &self,
         mut request: Value,
@@ -680,8 +653,6 @@ use umf_tagged_wire::{
 
 const HOST_CALLBACK_WIRE_LIMIT: usize = 32 * 1024 * 1024;
 
-/// Encode a callback value under ordinary semantic limits, with an independent
-/// bound on the larger tagged-wire representation.
 pub fn encode_host_callback_value(
     value: &Value,
     ctx: &mut Context<'_>,
@@ -702,8 +673,6 @@ pub fn encode_host_callback_value(
     Ok(output)
 }
 
-/// Bound and meter a host callback's tagged value before parsing it in the
-/// same operation Context's independent transport scope.
 pub fn decode_host_callback_value(wire: &str, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     let size = wire.encode_utf16().count();
     if size > HOST_CALLBACK_WIRE_LIMIT {
@@ -735,13 +704,9 @@ pub fn encode_callback_request(
         (Utf16::from("path"), Value::String(path.clone())),
         (Utf16::from("scope"), Value::string_utf8(scope.to_owned())),
     ]);
-    // Payload and document were each admitted before their source snapshots;
-    // this private request wrapper must not reapply semantic depth/count limits.
     encode_owned(&request, ctx)
 }
 
-/// Encode the semantic validator's two borrowed, already-admitted snapshots
-/// without making another deep copy in the host bridge.
 pub fn encode_semantic_validator_request(
     value: &Value,
     definition: &Value,
@@ -766,7 +731,7 @@ pub fn encode_semantic_validator_request(
         + definition_key_size
         + suffix.len()
         + definition_size
-        + 3; // }]
+        + 3;
     ctx.charge_work(size, Utf16::default())?;
     let mut output = String::with_capacity(size);
     output.push_str(prefix);
@@ -784,11 +749,6 @@ pub fn encode_semantic_validator_request(
 }
 
 pub fn copy_wire(wire_json: &str, catalog: bool) -> Result<String, EngineError> {
-    // Tagged UTF-16 unit arrays inflate the token count, but copy_json's
-    // ordinary contract has no aggregate copied-text ceiling. Decode and
-    // transport under the separate envelope limits, then let Rust re-admit
-    // the semantic tree under structural limits; `catalog` raises only the
-    // finite value budget, mirroring the read path.
     let mut transport = transport_context();
     let value = decode(wire_json, &mut transport)?;
     let mut context = if catalog { Context::catalog() } else { Context::ordinary() };
@@ -799,8 +759,6 @@ pub fn copy_wire(wire_json: &str, catalog: bool) -> Result<String, EngineError> 
 pub mod controlled_envelope;
 pub use controlled_envelope::result_envelope_with_context;
 
-/// Serialize a closed host-independent result envelope. Error path/message are
-/// UTF-16 code units so lone surrogates survive every binding boundary.
 pub fn result_envelope(result: Result<String, EngineError>) -> String {
     let envelope = match result {
         Ok(wire) => serde_json::json!({
@@ -816,8 +774,6 @@ pub fn result_envelope(result: Result<String, EngineError>) -> String {
             "messageUnits": error.message.units(),
         }),
     };
-    // Serialize directly into serde_json's byte buffer. Display routes every
-    // escaped fragment through a formatting adapter for large nested wires.
     serde_json::to_string(&envelope).expect("JSON value serialization is infallible")
 }
 
@@ -825,8 +781,6 @@ pub fn copy_wire_envelope(wire_json: &str, catalog: bool) -> String {
     result_envelope(copy_wire(wire_json, catalog))
 }
 
-/// Read an arbitrary JSON/YAML value through the core serializer, preserving
-/// its ordinary per-value structural and source-text limits.
 pub fn read_value_wire(wire_json: &str, format: &str) -> String {
     run_value_wire(wire_json, format, false, None)
 }
@@ -839,11 +793,6 @@ pub fn read_value_wire_with_control(
     run_value_wire(wire_json, format, false, Some(control))
 }
 
-/// Read the TypeScript `readJsonValue` profile through an explicit opt-in
-/// operation. Generic `readValueWire` keeps its Rust YAML/JSON semantics.
-/// `catalog` selects the explicitly larger finite value budget that mirrors
-/// the host `withCatalogResourceProfile` scope; every other limit stays as
-/// ordinary.
 pub fn read_typescript_json_value_wire(wire_json: &str, format: &str, catalog: bool) -> String {
     run_typescript_json_value_wire(wire_json, format, catalog, None)
 }
@@ -925,7 +874,6 @@ fn run_typescript_json_value_writer_wire(
     result_envelope(result)
 }
 
-/// Write an arbitrary admitted core value as JSON/YAML using Rust's writer.
 pub fn write_value_wire(wire_json: &str, format: &str) -> String {
     run_value_wire(wire_json, format, true, None)
 }
@@ -938,8 +886,6 @@ pub fn write_value_wire_with_control(
     run_value_wire(wire_json, format, true, Some(control))
 }
 
-/// Execute one `umf-128/1` codec operation. Tagged admission, the codec, and
-/// tagged result encoding share this invocation context and host controls.
 pub fn execute_bit128_wire(wire_json: &str) -> String {
     run_bit128_wire(wire_json, Context::ordinary())
 }
@@ -1108,7 +1054,6 @@ pub fn error_envelope(error: EngineError) -> String {
     result_envelope(Err(error))
 }
 
-/// Versioned resource-free profile for the generated-reference structural diff.
 pub const DOCUMENT_COMPARISON_PROFILE: &str = "umf.schema-comparison/1";
 
 pub fn execute_document_comparison_wire(wire_json: &str) -> String {
@@ -1116,8 +1061,6 @@ pub fn execute_document_comparison_wire(wire_json: &str) -> String {
     execute_document_comparison_wire_with_control(wire_json, &mut no_control)
 }
 
-/// Decode ordered core values, compare them in one controlled invocation, and
-/// encode the exact change list without constructing an Engine or resources.
 pub fn execute_document_comparison_wire_with_control(
     wire_json: &str,
     control: &mut dyn FnMut(usize) -> Result<(), EngineError>,
@@ -1141,10 +1084,7 @@ pub fn execute_document_comparison_wire_with_control(
     result_envelope(result)
 }
 
-/// Versioned opt-in dispatcher for preservation, inspection, parsing, and
-/// transactional node editing in CONTRACT-002. `resources` is an ordered array of `{uri,
-/// source}` entries; it performs no I/O and is charged by the same invocation
-/// Context as request decoding, the operation, and result encoding.
+/// CONTRACT-002
 pub const JSON_SCHEMA_PROFILE: &str = "umf-r5-json-schema/0.1.0";
 
 #[cfg(feature = "embedded-adapters")]
@@ -1155,8 +1095,6 @@ fn check_validator_schema_id(id: &Value) -> Result<(), EngineError> {
     Ok(())
 }
 
-/// Retained immutable resources for a prepared JSON Schema binding. The inner
-/// runtime is private so callers cannot replace pinned schemas or registries.
 #[cfg(feature = "embedded-adapters")]
 pub struct PreparedJsonSchemaRuntime {
     runtime: umf_core::json_schema_adapter::JsonSchemaRuntime,
@@ -1197,8 +1135,6 @@ pub fn execute_json_schema_wire_with_control(
     execute_json_schema_wire_inner(wire_json, control, None, None)
 }
 
-/// Execute through a factory-prepared immutable runtime. One new Context
-/// spans this call's transport, operation, and result encoding.
 #[cfg(feature = "embedded-adapters")]
 pub fn execute_prepared_json_schema_wire_with_control(
     runtime: &PreparedJsonSchemaRuntime,
@@ -1545,7 +1481,6 @@ fn execute_json_schema_wire_inner(
     result_envelope(result)
 }
 
-/// Exact opt-in capability identity shared by CLI, Node/Bun, WASM and Python.
 pub const ICEBERG_SCHEMA_PROFILE: &str = "umf-r5-iceberg-schema/0.1.0";
 
 #[cfg(feature = "embedded-adapters")]
@@ -1556,8 +1491,6 @@ fn shared_iceberg_schema_resources(
     use umf_core::iceberg_schema::IcebergSchemaResources;
 
     static RESOURCES: OnceLock<Arc<IcebergSchemaResources>> = OnceLock::new();
-    // A warm immutable resource lookup still participates in this operation's
-    // control budget. The cache never retains callbacks or user input.
     ctx.charge_work(1, Utf16::default())?;
     let ordinary = ctx.profile() == umf_core::context::ResourceProfile::Cooperative
         && ctx.limits() == umf_core::context::Limits::ordinary();
@@ -1566,8 +1499,6 @@ fn shared_iceberg_schema_resources(
             return Ok(Arc::clone(resources));
         }
     }
-    // Do not invoke host controls from inside OnceLock initialization: a
-    // callback may reenter the binding while resource construction is active.
     let resources = Arc::new(IcebergSchemaResources::new(ctx)?);
     if ordinary {
         return Ok(umf_core::resource_cache::publish_completed(&RESOURCES, resources));
@@ -1575,18 +1506,12 @@ fn shared_iceberg_schema_resources(
     Ok(resources)
 }
 
-/// Execute the standalone Iceberg 1.11 schema subset through pinned Rust
-/// resources. The tagged wire carries UTF-16 strings and lossless document
-/// values; host bindings never parse the native schema or replacement JSON.
 #[cfg(feature = "embedded-adapters")]
 pub fn execute_iceberg_wire(wire_json: &str) -> String {
     let mut no_control = |_amount: usize| Ok(());
     execute_iceberg_wire_with_control(wire_json, &mut no_control)
 }
 
-/// The caller's work hook covers wire admission, resource lookup or
-/// construction, the selected operation, and result encoding under one fresh
-/// ordinary Context.
 #[cfg(feature = "embedded-adapters")]
 pub fn execute_iceberg_wire_with_control(
     wire_json: &str,
@@ -1668,11 +1593,8 @@ pub fn execute_iceberg_wire_with_control(
     result_envelope(result)
 }
 
-/// Exact opt-in identity for Arrow integration-schema JSON preservation.
 pub const ARROW_SCHEMA_PROFILE: &str = "umf-r8-arrow-schema/0.1.0";
 
-/// Opt-in owner for one prepared Arrow schema grammar/resources set.
-/// Construction and each operation use independent caller-provided controls.
 #[cfg(feature = "embedded-adapters")]
 pub struct ArrowSchemaResourcesHandle {
     resources: umf_core::arrow_schema::ArrowSchemaResources,
@@ -1711,9 +1633,6 @@ impl ArrowSchemaResourcesHandle {
     }
 }
 
-/// Execute Arrow schema JSON operations over the tagged UTF-16 transport.
-/// This profile covers schema JSON preservation only; it does not validate
-/// IPC, record batches, dictionary data, or native Arrow runtime behavior.
 #[cfg(feature = "embedded-adapters")]
 pub fn execute_arrow_schema_wire(wire_json: &str) -> String {
     let mut no_control = |_amount: usize| Ok(());
@@ -1882,22 +1801,14 @@ fn arrow_validation_value(validation: umf_core::Validation) -> Value {
     ])
 }
 
-/// Exact opt-in identity for the bounded Protobuf descriptor inspector.
 pub const PROTOBUF_INSPECT_PROFILE: &str = "umf-r5-protobuf-inspect/0.1.0";
 
-/// Versioned opt-in Avro field metadata projection. This operation does not
-/// parse Avro source text or activate the default Avro adapter.
 pub const AVRO_FIELDS_PROFILE: &str = "umf-r5-avro-fields/0.1.0";
 
-/// Versioned opt-in structural Avro schema inspection. This profile reports
-/// only its explicit structural subset and never certifies Avro validity.
 pub const AVRO_INSPECT_PROFILE: &str = "umf-r5-avro-inspect/0.1.0";
 
-/// Versioned opt-in UMF document admission plus native Avro inspection.
 pub const AVRO_DOCUMENT_INSPECT_PROFILE: &str = "umf-r5-avro-document-inspect/0.1.0";
 
-/// Versioned opt-in Avro candidate-edit operation. This does not activate the
-/// default Avro adapter or claim native Avro validity.
 #[cfg(feature = "embedded-adapters")]
 pub const AVRO_CANDIDATE_PROFILE: &str = "umf-r5-avro-candidate/0.1.0";
 
@@ -1991,9 +1902,6 @@ pub fn execute_avro_fields_wire_with_control(
     result_envelope(result)
 }
 
-/// Test-only tagged transport candidate for R8 Avro Record Type resolution.
-/// This does not implement either TypeScript classification or recovery and
-/// must not be treated as raw host read-order evidence.
 pub fn execute_avro_record_type_candidate_wire(wire_json: &str) -> String {
     let mut no_control = |_amount: usize| Ok(());
     execute_avro_record_type_candidate_wire_with_control(wire_json, &mut no_control)
@@ -2113,8 +2021,6 @@ pub fn execute_avro_record_type_candidate_wire_with_control(
     result_envelope(result)
 }
 
-/// Inspect tagged Avro schema trees through the bounded structural profile.
-/// Dependencies are caller-supplied and ordered; no I/O or parser is invoked.
 pub fn execute_avro_inspect_wire(wire_json: &str) -> String {
     let mut no_control = |_amount: usize| Ok(());
     execute_avro_inspect_wire_with_control(wire_json, &mut no_control)
@@ -2175,8 +2081,6 @@ pub fn execute_avro_inspect_wire_with_control(
     result_envelope(result)
 }
 
-/// Inspect a tagged UMF document, reporting generic admission separately from
-/// native Avro structure inspection. This operation never mutates the source.
 #[cfg(feature = "embedded-adapters")]
 pub fn execute_avro_document_inspect_wire(wire_json: &str) -> String {
     let mut no_control = |_amount: usize| Ok(());
@@ -2223,9 +2127,6 @@ pub fn execute_avro_document_inspect_wire_with_control(
     result_envelope(result)
 }
 
-/// Propose a lossless node edit to an admitted Avro document through the
-/// opt-in candidate profile. `replacementJson` remains source text until the
-/// core parses it, preserving integer tokens beyond binary64 precision.
 #[cfg(feature = "embedded-adapters")]
 pub fn execute_avro_candidate_wire(wire_json: &str) -> String {
     let mut no_control = |_amount: usize| Ok(());
@@ -2268,9 +2169,6 @@ pub fn execute_avro_candidate_wire_with_control(
     result_envelope(result)
 }
 
-/// Inspect a UMF document through the Rust core and return its diagnostics in
-/// the ordinary `umf.core-wire/1` result envelope. Admission, inspection, and
-/// result encoding share one fresh cooperative context and caller control.
 #[cfg(feature = "embedded-adapters")]
 pub fn execute_protobuf_inspect_wire(wire_json: &str) -> String {
     let mut no_control = |_amount: usize| Ok(());
@@ -2299,9 +2197,6 @@ pub fn execute_protobuf_inspect_wire_with_control(
 }
 
 /// Execute one opt-in CONTRACT-049 numeric operation through the Rust core.
-/// This separate profile does not change the R3 codegen protocol or ordinary
-/// JSON number admission. A supplied context requires explicit core resources
-/// and is validated against the current document and selected Field.
 pub fn execute_javascript_numeric_wire(wire_json: &str) -> String {
     let mut no_control = |_amount: usize| Ok(());
     execute_javascript_numeric_wire_with_control(wire_json, &mut no_control)
@@ -2523,10 +2418,6 @@ fn numeric_literal_field(request: &Value) -> Result<(&'static str, String), Engi
     Ok((carrier, token))
 }
 
-/// Execute the shared production engine request protocol. Each request uses a
-/// catalog context for explicit resource/registry admission and a fresh
-/// ordinary context for the document operation. Host callbacks remain supplied
-/// by the trusted binding caller; document data never selects executable code.
 pub fn execute_request(
     wire_json: &str,
     profile: ResourceProfile,
@@ -2535,13 +2426,6 @@ pub fn execute_request(
     execute_request_with_engine(wire_json, profile, capabilities, None)
 }
 
-/// Execute using an explicit binding-owned cooperative work hook. The hook is
-/// polled for each charged work unit during decode, resource admission,
-/// document work, callbacks, and result encoding. It is never read from wire.
-/// For codegen routes, the hook now observes one cumulative operation context
-/// across those phases. This intentionally closes the prior split-context gap
-/// (decode, compiled-resource admission, and result transport used separate
-/// counters); callers should expect bounded outcomes at the cumulative budget.
 pub fn execute_request_with_control(
     wire_json: &str,
     profile: ResourceProfile,
@@ -2551,12 +2435,6 @@ pub fn execute_request_with_control(
     execute_request_with_engine_and_control(wire_json, profile, capabilities, control, None)
 }
 
-/// Execute only the three public Core Cardinality operations through the
-/// shared request engine. This additive entry point lets opt-in bindings expose
-/// Cardinality without accidentally widening their surface to every core-wire
-/// operation. The operation check is performed before semantic execution; the
-/// ordinary request path still owns all resource, registry, ordering, and
-/// result semantics.
 pub fn execute_cardinality_request_with_control(
     wire_json: &str,
     profile: ResourceProfile,
@@ -2590,9 +2468,6 @@ pub fn execute_cardinality_request_with_control(
 
 pub const CORE_CARDINALITY_BINDING_PROFILE: &str = "umf-core-cardinality/0.1.0";
 
-/// Execute only the four public Core Facets operations through the shared
-/// request engine. Internal admission/verification phases remain inaccessible
-/// through this narrow binding surface.
 pub fn execute_core_facets_request_with_control(
     wire_json: &str,
     profile: ResourceProfile,
@@ -2624,8 +2499,6 @@ pub fn execute_core_facets_request_with_control(
 
 pub const CORE_FACETS_BINDING_PROFILE: &str = "umf-core-facets/0.1.0";
 
-/// Execute only the four public Core Schema Properties operations through the
-/// shared request engine, keeping this opt-in binding narrower than core-wire.
 pub fn execute_schema_properties_request_with_control(
     wire_json: &str,
     profile: ResourceProfile,
@@ -2660,8 +2533,6 @@ pub fn execute_schema_properties_request_with_control(
 
 pub const CORE_SCHEMA_PROPERTIES_BINDING_PROFILE: &str = "umf-core-schema-properties/0.1.0";
 
-/// Execute only explicit current-core Bit128 Field authoring. This additive
-/// entry point does not select a package or binding default route.
 pub fn execute_core_bit128_field_request_with_control(
     wire_json: &str,
     profile: ResourceProfile,
@@ -2688,9 +2559,6 @@ pub fn execute_core_bit128_field_request_with_control(
 
 pub const CORE_BIT128_FIELD_BINDING_PROFILE: &str = "umf-core-bit128-field/0.1.0";
 
-/// Execute only the public CSV Boolean validation and receipt-verification
-/// operations. The prepare/finish implementation stages remain internal so an
-/// opt-in binding cannot widen its public operation set accidentally.
 pub fn execute_csv_boolean_lexical_request_with_control(
     wire_json: &str,
     profile: ResourceProfile,
@@ -2720,8 +2588,6 @@ pub fn execute_csv_boolean_lexical_request_with_control(
 
 pub const CSV_BOOLEAN_LEXICAL_BINDING_PROFILE: &str = "umf-csv-boolean-lexical/0.1.0";
 
-/// Default request route with retained resource identity admission and no
-/// synthetic control capability. Explicit hooks keep their original route.
 pub fn execute_request_with_engine(
     wire_json: &str,
     profile: ResourceProfile,
@@ -2735,10 +2601,6 @@ pub fn execute_request_with_engine(
     result_envelope(execute_request_inner(wire_json, capabilities, &mut no_control, retained_engine, None, false))
 }
 
-/// Private opt-in variant that reuses a caller-owned Engine while preserving
-/// the ordinary request decoder, registry admission, callbacks, and contexts.
-/// The request still carries its five resources as an exact identity witness;
-/// they are validated structurally and discarded before registry admission.
 pub fn execute_request_with_engine_and_control(
     wire_json: &str,
     profile: ResourceProfile,
@@ -2757,13 +2619,10 @@ pub fn execute_request_with_engine_and_control(
     result_envelope(result)
 }
 
-/// Binding-owned extension updater supplied directly by the trusted host.
 pub trait ModelExtensionEditor {
     fn update(&mut self, payload: Value, ctx: &mut Context<'_>) -> Result<Value, EngineError>;
 }
 
-/// Execute a model request with a synchronous updater callback under one
-/// cumulative operation Context.
 pub fn execute_request_with_engine_editor_and_control(
     wire_json: &str,
     profile: ResourceProfile,
@@ -2789,8 +2648,6 @@ pub fn execute_request_with_engine_editor_and_control(
     ))
 }
 
-/// Execute the closed synchronous V3 codegen host-read route. The callback is
-/// supplied by the binding and is never selected or populated from the wire.
 #[cfg(feature = "codegen")]
 pub fn execute_codegen_host_read_v3_wire_with_control(
     wire_json: &str,
@@ -2827,8 +2684,6 @@ fn execute_codegen_host_read_v3_inner(
     codegen::execute_host_read_v3(&mut request, host_read, &mut context)
 }
 
-// Validator capabilities come only from trusted caller registration, never
-// package metadata. Unknown identities refuse; no dynamic loading or I/O.
 struct NativeCapabilities<'a> {
     inner: &'a mut dyn Capabilities,
     tokens: &'a BTreeSet<u64>,
@@ -2891,7 +2746,6 @@ impl Capabilities for NativeCapabilities<'_> {
 
 #[cfg(test)]
 std::thread_local! {
-    // Each successful registration below compiles one extension schema.
     static WIRE_SCHEMA_COMPILATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
@@ -2906,7 +2760,6 @@ fn has_dynamic_anchor(value: &Value) -> bool {
 }
 
 fn wire_schema_footprint(value: &Value) -> usize {
-    // Allow for the retained value and the compiler's per-node tables.
     let children = match value {
         Value::Object(fields) => fields.iter().fold(0usize, |total, (key, child)| {
             total
@@ -2936,8 +2789,6 @@ fn wire_registry_footprint(
     let registrations = extensions.iter().fold(0usize, |total, entry| {
         total.saturating_add(wire_schema_footprint(entry))
     });
-    // Each compiled registration has its own index of the local catalogue,
-    // even when the catalogue's schema trees are shared.
     key_bytes.saturating_add(registrations).saturating_add(
         extensions.len().saturating_mul(catalogue.saturating_add(64 * 1024)),
     )
@@ -2963,9 +2814,6 @@ fn execute_request_inner(
     mut editor: Option<&mut dyn ModelExtensionEditor>,
     controlled: bool,
 ) -> Result<String, EngineError> {
-    // The outer request/result envelope adds transport tags and wrapper
-    // members around independently bounded catalog resources and an ordinary
-    // document. Its limits must not narrow either semantic admission profile.
     let mut operation_context = if controlled { Context::ordinary().with_host_control(control) } else { Context::ordinary_construction() };
     let registry_member = (!controlled && retained_engine.is_some()).then_some("registry");
     let (mut request, registry_bytes) = operation_context.with_tagged_transport_limit(|ctx| {
@@ -3096,9 +2944,6 @@ fn execute_request_inner(
     if op == fixtures_binding::COMPARE_OPERATION {
         return fixtures_binding::execute(&request, &mut operation_context);
     }
-    // Codegen deliberately retains operation_context through catalog
-    // admission, invocation, and output encoding so the host's per-call
-    // work/deadline/cancellation controls cover the complete request.
     #[cfg(feature = "codegen")]
     if let Some(operation) = op.strip_prefix("codegen/") {
         return codegen::execute(operation, &mut request, &mut operation_context);
@@ -3133,8 +2978,6 @@ fn execute_request_inner(
     }
     let mut resources = supplied_resources.unwrap_or_else(|| Value::Object(Vec::new()));
     let registry_value = take_field(&mut request, "registry");
-    // Empty registries and keys over 2 MiB use ordinary admission on every
-    // request. Admitted entries must also fit the engine's compiled budget.
     let cache_key = registry_bytes.filter(|bytes| {
         bytes.len() <= 2 * 1024 * 1024
             && matches!(&registry_value, Some(Value::Array(items)) if !items.is_empty())
@@ -3144,8 +2987,6 @@ fn execute_request_inner(
     drop(operation_context);
     let mut operation = if controlled { Context::ordinary().with_host_control(control) } else { Context::ordinary_construction() };
     operation.carry_transport_usage(prior_work, prior_constraint_steps);
-    // Only unobserved ordinary cooperative constructions may share one process
-    // engine; anything controlled, observed, or differently limited rebuilds.
     let process_engine_eligible =
         operation.can_reuse_fixed_resource_profile(umf_core::Limits::ordinary());
     let mut owned_engine: Option<Arc<Engine>> = None;
@@ -3196,9 +3037,6 @@ fn execute_request_inner(
         let mut registry = engine.registry(catalog)?;
         if let Some(Value::Array(extensions)) = registry_value {
             let mut schema_resources = engine.schema_resources_with_context(catalog)?;
-            // Explicitly installed packages form one immutable local schema catalog.
-            // Collect before compilation so forward references do not depend on
-            // registration order. Artifact data never adds a remote resolver.
             for extension in &extensions {
                 catalog.charge_work(1, Utf16::default())?;
                 let owner = field(extension, "manifest").unwrap_or(extension);
@@ -3224,9 +3062,6 @@ fn execute_request_inner(
                     }
                 }
             }
-            // The fallback dynamic-anchor memo is keyed by resource address
-            // and can retain the first path used to enter that resource. Keep
-            // registries with such anchors on the per-call admission path.
             if let Some(key) = cache_key {
                 if !extensions.iter().any(has_dynamic_anchor)
                     && !schema_resources
@@ -3598,9 +3433,6 @@ fn model_operation(
             .ok_or_else(|| fail("REQUEST", "identity.element must be a nonempty string"))?;
         Ok((module, element))
     };
-    // The TypeScript cardinality API copies the whole identity first, then
-    // validates its exact two-member shape. Keep its domain error distinct
-    // from generic tagged-request admission for this operation family.
     let cardinality_identity = || -> Result<(Utf16, Utf16), EngineError> {
         let invalid = || {
             fail(
@@ -4129,10 +3961,6 @@ fn model_operation(
             ctx,
         )?,
         "extensions/getSemanticTypes" => {
-            // The TS extension accessor does no runtime type guard on these
-            // identity arguments: non-strings simply fail strict ID matching
-            // after profile/document validation. Valid documents cannot have
-            // an empty module/element id, so empty units preserve that result.
             let module = field(request, "module")
                 .and_then(as_utf16)
                 .cloned()
@@ -4384,8 +4212,6 @@ fn key_tuple_profile(options: Option<&Value>) -> Option<String> {
     })
 }
 
-// Exact UTF-16 equality with a valid UTF-8 search name, without allocating
-// temporary lookup text. Malformed surrogate keys cannot match a valid name.
 fn field_name_equals(key: &Utf16, name: &str) -> bool {
     if name.is_ascii() {
         key.units().len() == name.len()
@@ -4482,10 +4308,6 @@ fn iceberg_validation_value(validation: umf_core::Validation) -> Value {
 }
 #[cfg(feature = "embedded-adapters")]
 fn iceberg_diagnostic_value(item: Diagnostic) -> Value {
-    // The predecessor writes its initial context warning with severity before
-    // message; other Iceberg diagnostics are created by `add` as message then
-    // severity. Preserve that per-diagnostic source order without affecting
-    // generic diagnostics or unrelated adapters.
     if item.code != Utf16::from("ICEBERG_CONTEXT_UNVERIFIED") {
         return diagnostic_value(item);
     }
@@ -4523,8 +4345,6 @@ fn fail(code: &str, message: impl Into<String>) -> EngineError {
     EngineError::new(code, Utf16::default(), message.into())
 }
 
-/// Bound transport allocation and charge its token work before serde builds the tree.
-/// The scanner deliberately accepts no syntax; serde remains the parser authority.
 #[cfg(test)]
 mod tests {
     #[test]
@@ -4552,8 +4372,6 @@ mod tests {
         for case in fixture["cases"].as_array().unwrap() {
             let id = case["id"].as_str().unwrap();
             if case.get("options").is_some() {
-                // YAML 1.1 and custom profile options are recorded by the
-                // predecessor packet but not admitted by this 1.2 operation.
                 continue;
             }
             let source = case["source"].as_str().unwrap();
@@ -5467,7 +5285,6 @@ mod tests {
         );
         let key = retained_registry_test_key(&request);
         let offset = request.find(key).unwrap() + 1;
-        // Legal tagged JSON whitespace changes only the exact wire key size.
         let padded_request = |size| {
             let mut padded = request.clone();
             padded.insert_str(offset, &" ".repeat(size - key.len()));
@@ -5503,8 +5320,6 @@ mod tests {
         let engine = retained_registry_test_engine();
         let mut ctx = Context::ordinary_construction();
         let before_steps = ctx.constraint_steps();
-        // Exercise the publication guard with actual context usage. Today's
-        // registry registration does not itself execute constraint programs.
         ctx.charge_constraint_step(Utf16::default()).unwrap();
         publish_wire_registry(&engine, Some((key, key.len())), &registry, before_steps, &ctx);
         assert!(engine.cached_wire_registry(key).is_none());

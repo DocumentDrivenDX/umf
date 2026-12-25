@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Preservation and traversal primitives for the CONTRACT-002 Draft 2020-12
-//! native JSON Schema payload. This module deliberately does not compile or
-//! execute schemas; interpretation belongs to a later, independently qualified
-//! adapter phase.
+//! Preservation and traversal primitives for the CONTRACT-002 Draft 2020-12 native JSON Schema payload.
+
 
 use std::collections::BTreeSet;
 
@@ -25,8 +23,6 @@ pub struct JsonSchemaPayload {
     pub base_uri: Utf16,
     pub root: NativeJsonTree,
     pub resources: Vec<(Utf16, NativeJsonTree)>,
-    /// Unknown envelope properties are retained for copied inspection, but
-    /// have no native JSON Schema representation and therefore block export.
     pub representation_extras: Vec<(Utf16, Value)>,
 }
 
@@ -44,12 +40,6 @@ pub struct ExportBundle {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// A per-import staging object for bindings that must interleave host
-/// observations with Rust-owned URI checks, parsing, and document admission.
-/// Each stage accepts the caller's short-lived Context. A binding spanning
-/// host calls should seed/capture one [`crate::context::TransportUsage`] around
-/// each stage. No host values or references are retained; accepted inputs are
-/// copied into owned Rust state.
 pub struct JsonSchemaImportSession {
     validated_base_uri_observation: Utf16,
     payload_base_uri: Option<Utf16>,
@@ -72,8 +62,6 @@ enum JsonSchemaImportStage {
 }
 
 impl JsonSchemaImportSession {
-    /// Begin after the host's first `baseUri` observation has succeeded. Rust
-    /// independently enforces the accepted retrieval-URI rule here.
     pub fn new(
         validated_base_uri_observation: &Utf16,
         ctx: &mut Context<'_>,
@@ -91,9 +79,6 @@ impl JsonSchemaImportSession {
         })
     }
 
-    /// Retain one ordered resource after the host has observed and checked its
-    /// URI. URI admission precedes parsing, and this method returns before the
-    /// caller may observe/check the next resource.
     pub fn add_resource(
         &mut self,
         uri: &Utf16,
@@ -120,9 +105,6 @@ impl JsonSchemaImportSession {
         result
     }
 
-    /// Record the second host `baseUri` observation for the payload. Its
-    /// CONTRACT-002 validation is deliberately deferred to final document
-    /// inspection, after root parsing and the later id/namespace observations.
     pub fn set_payload_base_uri(&mut self, payload_base_uri: Utf16) -> Result<(), EngineError> {
         self.require_stage(JsonSchemaImportStage::Resources)?;
         self.payload_base_uri = Some(payload_base_uri);
@@ -130,8 +112,6 @@ impl JsonSchemaImportSession {
         Ok(())
     }
 
-    /// Parse the root only after the payload URI observation. The caller must
-    /// wait for this result before observing `id` or the namespace URI.
     pub fn parse_root(&mut self, source: &[u16], ctx: &mut Context<'_>) -> Result<(), EngineError> {
         self.require_stage(JsonSchemaImportStage::Root)?;
         match NativeJsonTree::parse_json(source, ctx) {
@@ -147,8 +127,6 @@ impl JsonSchemaImportSession {
         }
     }
 
-    /// Retain the `id` observation after successful root parsing. The next
-    /// host observation is the third `baseUri` value for module namespace.
     pub fn set_id(&mut self, id: Utf16) -> Result<(), EngineError> {
         self.require_stage(JsonSchemaImportStage::Id)?;
         self.id = Some(id);
@@ -156,8 +134,6 @@ impl JsonSchemaImportSession {
         Ok(())
     }
 
-    /// Retain the third `baseUri` observation for module namespace after the
-    /// `id` observation. Payload URI validation remains deferred to admission.
     pub fn set_namespace(&mut self, namespace: Utf16) -> Result<(), EngineError> {
         self.require_stage(JsonSchemaImportStage::Namespace)?;
         self.namespace = Some(namespace);
@@ -165,8 +141,6 @@ impl JsonSchemaImportSession {
         Ok(())
     }
 
-    /// Complete document assembly and semantic admission after all staged host
-    /// observations and root parsing have succeeded.
     pub fn finish(
         mut self,
         runtime: Option<&JsonSchemaRuntime>,
@@ -180,8 +154,6 @@ impl JsonSchemaImportSession {
         let id = self.id.take().ok_or_else(import_order_error)?;
         let namespace = self.namespace.take().ok_or_else(import_order_error)?;
         let root = self.root.take().ok_or_else(import_order_error)?;
-        // Keep the first observation as session-owned state through completion:
-        // it is an independent validation input, not either later URI value.
         let _validated_base_uri_observation = self.validated_base_uri_observation;
         admit_import_parts(
             root,
@@ -214,10 +186,6 @@ fn import_order_error() -> EngineError {
 const CORE_VERSION: &str = "0.10.0";
 const EXTENSION_VERSION: &str = "0.1.0";
 
-/// Immutable pinned core and extension validators for a prepared JSON Schema
-/// binding. Resource parsing, Engine construction, and extension registration
-/// happen once at factory setup; invocation methods use the caller's fresh
-/// Context for only the current request and validation work.
 pub struct JsonSchemaRuntime {
     engine: Engine,
     plain_registry: Registry,
@@ -225,10 +193,6 @@ pub struct JsonSchemaRuntime {
 }
 
 impl JsonSchemaRuntime {
-    /// Admit the fixed repository schemas and JSON Schema extension manifest
-    /// under the factory's setup Context. Bindings may attach a dedicated
-    /// resource-setup control bridge to that Context; operation controls are
-    /// intentionally separate.
     pub fn new(ctx: &mut Context<'_>) -> Result<Self, EngineError> {
         let engine = Engine::new(
             ResourceSet::new(
@@ -274,8 +238,6 @@ impl JsonSchemaRuntime {
         })
     }
 
-    /// Validate a complete document with the same extension capability mode
-    /// selected by the TypeScript predecessor's inspection path.
     pub fn validate_document(
         &self,
         document: &Value,
@@ -306,8 +268,6 @@ impl JsonSchemaRuntime {
         self.validate_document(document, true, ctx)
     }
 
-    /// Edit after pointer and replacement admission has happened in this
-    /// operation Context. The retained registry and Engine are read-only.
     pub fn edit_node(
         &self,
         document: &Value,
@@ -337,10 +297,6 @@ fn embedded_resource(source: &str, ctx: &mut Context<'_>) -> Result<Value, Engin
     serialization::read_json_value(&source, Format::Json, ctx)
 }
 
-/// Import explicit JSON Schema source and resources into one UMF document.
-/// Resource inputs are ordered and caller-owned; this operation performs no I/O.
-/// Admission order follows the TypeScript predecessor: base URI, each resource
-/// URI and source in order, root source, complete document, then interpretation.
 pub fn import_json_schema(
     source: &[u16],
     id: &Utf16,
@@ -351,8 +307,6 @@ pub fn import_json_schema(
     import_json_schema_inner(source, id, base_uri, resource_sources, None, ctx)
 }
 
-/// Prepared-runtime form of [`import_json_schema`]. The runtime owns the
-/// pinned validator resources admitted during factory setup.
 pub fn import_json_schema_with_runtime(
     source: &[u16],
     id: &Utf16,
@@ -461,7 +415,6 @@ fn admit_import_payload(
     Ok(document)
 }
 
-/// Inspect a complete UMF document carrying the pinned JSON Schema extension.
 pub fn inspect_json_schema(
     document: &Value,
     ctx: &mut Context<'_>,
@@ -477,7 +430,6 @@ pub fn inspect_json_schema_with_runtime(
     runtime.inspect_document(document, ctx)
 }
 
-/// Export the native root schema, preserving exact number lexemes.
 pub fn export_json_schema(document: &Value, ctx: &mut Context<'_>) -> Result<Utf16, EngineError> {
     let payload = exportable_payload(document, None, ctx)?;
     export_root(&payload, ctx)
@@ -492,7 +444,6 @@ pub fn export_json_schema_with_runtime(
     export_root(&payload, ctx)
 }
 
-/// Export packaged resources in their authored order.
 pub fn export_json_schema_resources(
     document: &Value,
     ctx: &mut Context<'_>,
@@ -510,7 +461,6 @@ pub fn export_json_schema_resources_with_runtime(
     export_resources(&payload, ctx)
 }
 
-/// Return a copied native node at a strict RFC 6901 pointer.
 pub fn get_json_schema_node(
     document: &Value,
     pointer: &Utf16,
@@ -530,7 +480,6 @@ pub fn get_json_schema_node_with_runtime(
     get_node(&payload, pointer, ctx)
 }
 
-/// Return copied Draft 2020-12 schema positions from the root resource.
 pub fn walk_json_schema(
     document: &Value,
     ctx: &mut Context<'_>,
@@ -548,7 +497,6 @@ pub fn walk_json_schema_with_runtime(
     walk(&payload, ctx)
 }
 
-/// Export the complete native bundle and retain the UMF source document.
 pub fn export_json_schema_bundle(
     document: &Value,
     ctx: &mut Context<'_>,
@@ -595,9 +543,6 @@ fn export_json_schema_bundle_inner(
     })
 }
 
-/// Validate the adapter envelope and admit each native tree under the caller's
-/// cumulative Context before retaining it. URI checks are intentionally shape
-/// checks; there is no resolver or network access in this slice.
 pub fn admit_payload(
     value: &Value,
     ctx: &mut Context<'_>,
@@ -605,8 +550,6 @@ pub fn admit_payload(
     admit_payload_inner(value, ctx, false)
 }
 
-/// Inspect a registered JSON Schema payload using the same native semantics as
-/// whole-document inspection. Registry hosts retain only the callback bridge.
 pub fn inspect_registered_payload(
     value: &Value,
     path: &Utf16,
@@ -714,8 +657,6 @@ fn admit_payload_inner(
     })
 }
 
-/// Locate exactly one installed extension payload. This keeps document-level
-/// representation validation separate from schema-native interpretation.
 pub fn payload_from_document(
     document: &Value,
     ctx: &mut Context<'_>,
@@ -915,8 +856,6 @@ fn inspection_error_diagnostic(error: EngineError, path: &Utf16) -> Diagnostic {
         _ => "EXTENSION_STRUCTURE",
     };
     let message = if code == "JSON_SCHEMA_URI" {
-        // `String(new UmfError(...))` in the TypeScript inspector includes the
-        // error name; preserve that frozen diagnostic rendering here.
         Utf16::from("UmfError: Retrieval URI must be absolute and fragment-free")
     } else {
         error.message
@@ -1009,8 +948,6 @@ pub fn get_node(
     payload.root.subtree_clone(pointer, ctx)
 }
 
-/// Return only Draft 2020-12 schema positions. Annotation/value-bearing
-/// keywords and all unknown keywords are opaque and are never descended into.
 pub fn walk(
     payload: &JsonSchemaPayload,
     ctx: &mut Context<'_>,
@@ -1435,9 +1372,6 @@ fn display_uri(uri: &Utf16, ctx: &mut Context<'_>) -> Result<String, EngineError
         .unwrap_or_else(|_| format!("{:?}", uri.units())))
 }
 
-/// Replace one native JSON Schema node inside the existing `edit_extension`
-/// transaction. The complete document is validated before and after the edit;
-/// the caller's document and registry are never modified.
 pub fn edit_node(
     document: &Value,
     pointer: &Utf16,
@@ -1504,10 +1438,6 @@ fn edit_node_parsed(
     )
 }
 
-/// Edit a node using the repository's pinned core and JSON Schema resources.
-/// This is the opt-in binding entry point; it keeps the Registry and
-/// capability implementation owned by the adapter instead of exposing a
-/// host-created or caller-fabricated prepared edit.
 pub fn edit_node_with_embedded_registry(
     document: &Value,
     pointer: &Utf16,
@@ -1524,14 +1454,9 @@ pub fn edit_node_with_embedded_registry(
         )
     }
 
-    // Preserve the public operation's pointer-then-replacement admission order
-    // before constructing the pinned registry used for source validation.
     let segments = crate::native_json::native_pointer(pointer, ctx)?;
     let replacement = NativeJsonTree::parse_json(replacement_source, ctx)?;
 
-    // These are fixed, trusted repository resources that TypeScript validates
-    // from its module-level registry. Parse/build them in an isolated context
-    // so a caller's data budget and host control cover only request/edit work.
     let mut resource_ctx = Context::ordinary();
 
     let engine = Engine::new(

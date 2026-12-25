@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Independent additive non-ASCII regex escape admission census; no candidate."""
 import hashlib,json,pathlib,subprocess,sys
 root=pathlib.Path(__file__).resolve().parents[1];cases=[];seen=set()
 def add(pattern,family):

@@ -9,7 +9,6 @@ interface Session {
 }
 interface Engine { createSession(): Session }
 
-/** Opaque host handle backed by a Rust-owned immutable registration session. */
 export class SecurityReadRegistration {
   readonly #session: Session;
   readonly #handles = new WeakMap<object, number>();

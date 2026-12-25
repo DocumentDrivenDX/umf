@@ -1,5 +1,3 @@
-// Focused browser baseline for the current JSON-LD native-family WASM facade.
-// Supply a freshly generated package directory as argv[2]; this script never builds WASM.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! OC1 group05: actual Codegen constructor. SOURCE ONLY / NATIVE UNEXECUTED.
-//! Core dependency cfg(test) is NOT assumed; only this crate's actual observer.
 use super::*;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -83,7 +81,6 @@ fn observed<T>(f: impl FnOnce() -> T) -> (T, Vec<Call>) {
             sink.borrow_mut().push(Call {
                 event,
                 root: root.clone(),
-                // Readback of the actual argument only; never input authority.
                 handle: handoff.map(|h| h as *const umf_core::schema::CodegenCatalogue as usize),
             });
         }),
@@ -182,8 +179,6 @@ fn oc05_actual_eight_compilers_and_fresh_registry_consumption() {
         assert_eq!(pair[0].handle, Some(handle));
         assert_eq!(pair[1].handle, Some(handle));
     }
-    // Independent original ordinary constructor, not helper invocations passed
-    // off as eight real callers. All helper roots still must match exactly.
     let (original, raw_rows) = observed(|| construct(false, &mut Context::catalog()));
     let original = original.unwrap();
     assert_eq!(raw_rows.len(), 16);
@@ -260,8 +255,6 @@ fn oc05_actual_eight_compilers_and_fresh_registry_consumption() {
             );
         }
     }
-    // CoreJSON-valid hostile scopes reach fresh registration AFTER eight roots.
-    // Never paste invalid values into an already completed handoff.
     let (bad, rows) =
         observed(|| Context::catalog().with_codegen_construction(|ctx| construct(true, ctx)));
     let old = construct(true, &mut Context::catalog()).err().unwrap();

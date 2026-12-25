@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in `umf.core-wire/1` transport for the pinned dbt artifact operations.
 
 use std::sync::{Arc, OnceLock};
 
@@ -52,8 +51,6 @@ struct RuntimeCache;
 impl RuntimeCache {
     fn shared(ctx: &mut Context<'_>) -> Result<Arc<DbtRuntime>, EngineError> {
         static RUNTIME: OnceLock<Arc<DbtRuntime>> = OnceLock::new();
-        // A warm immutable resource cache still participates in this call's
-        // control budget. Runtime state contains no host callbacks or inputs.
         ctx.charge_work(1, Utf16::default())?;
         let ordinary = ctx.profile() == umf_core::context::ResourceProfile::Cooperative
             && ctx.limits() == umf_core::context::Limits::ordinary();
@@ -62,8 +59,6 @@ impl RuntimeCache {
                 return Ok(Arc::clone(runtime));
             }
         }
-        // Construct outside the OnceLock initialization closure: a host control
-        // callback can reenter without waiting on a held initialization lock.
         let runtime = Arc::new(DbtRuntime::new(ctx)?);
         if ordinary {
             return Ok(umf_core::resource_cache::publish_completed(&RUNTIME, runtime));
@@ -89,8 +84,6 @@ fn import_id(request: &Value, ctx: &mut Context<'_>) -> Result<Option<Value>, En
         return Err(request_error("options must be an object"));
     }
     ensure_unique_members(options, ctx)?;
-    // This is data for the core document schema to validate. In particular,
-    // malformed ids are DBT_*_DOCUMENT failures, not wire REQUEST failures.
     Ok(member(options, "id").cloned())
 }
 
@@ -162,8 +155,6 @@ fn ensure_unique_members(value: &Value, ctx: &mut Context<'_>) -> Result<(), Eng
     };
     let mut seen = std::collections::BTreeSet::new();
     for (index, (key, _)) in fields.iter().enumerate() {
-        // Meter a conservative bound for comparisons before inserting into the
-        // bounded balanced tree. No quadratic prefix scans of host options.
         let levels = (usize::BITS - (index + 1).leading_zeros()) as usize + 1;
         let work = key
             .len()
@@ -363,9 +354,6 @@ fn execute(request: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError>
         let (source, graph) = dbt::prepare_manifest_selection_graph(&runtime, document(request)?, ctx)?;
         return Ok(selection_value(dbt::select_manifest_dependencies_prepared(source, graph, &roots, include_macros, max_depth, max_nodes, ctx)?, preserve_negative_zero_depth));
     }
-    // Validate raw transport types and optional-value presence before the
-    // expensive immutable runtime is fetched or constructed. In particular,
-    // absent selection options mean the TS defaults; explicit null is invalid.
     let selection = match operation.as_str() {
         "dbt.selectManifestDependencies" => {
             let parsed = selection_options(request, ctx)?;

@@ -118,8 +118,6 @@ for (const [host, factory] of [['Node', createNodeOperations], ['WASM', createWa
             expect(error.message).toBe(sourceError.message);
           }
           expect(dispatches).toBe(operation === 'getJsonSchemaNode' ? 1 : 0);
-          // edit validates pointer first; get preflights and sends document-only
-          // validation before the native pointer error to preserve predecessor order.
           expect(preflights).toBe(operation === 'getJsonSchemaNode' ? 1 : 0);
         }
       }

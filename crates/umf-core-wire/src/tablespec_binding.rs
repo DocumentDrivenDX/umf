@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Dedicated tagged-wire API for the current monolithic TableSpec adapter.
 use umf_core::{tablespec_adapter as tablespec, Context, EngineError, Limits, ResourceProfile, Severity, Utf16, Value};
 use std::sync::OnceLock;
 
@@ -370,8 +369,6 @@ fn trusted_runtime() -> Result<&'static tablespec::TableSpecRuntime, EngineError
     static RUNTIME: OnceLock<Result<tablespec::TableSpecRuntime, EngineError>> = OnceLock::new();
     RUNTIME
         .get_or_init(|| {
-            // Only fixed schemas and the built-in TableSpec registration enter
-            // this process-wide cache. Request documents and caller context do not.
             let mut bootstrap = Context::ordinary();
             tablespec::TableSpecRuntime::new(&mut bootstrap)
         })

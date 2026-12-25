@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Default callable Rust routes for the public `umf.binding` helpers.
 use umf_core::{
     binding_index_projection::BindingIndexProjectionResources,
     binding_inspection::{inspect_binding, validate_binding_semantics, BindingInspectionResources},
@@ -605,8 +604,6 @@ fn execute_wire_context(wire: &str, ctx: &mut Context<'_>, owned: bool) -> Strin
             let response = execute(&operation, &request, ctx)?;
             encode(&response, ctx)
         };
-        // Use the ordinary Bit128 resource cache for dataset validation. Other
-        // fixed schemas still prepare in a request-owned construction scope.
         if owned && operation != "validateBit128Dataset" {
             ctx.with_codegen_construction(run)
         } else {

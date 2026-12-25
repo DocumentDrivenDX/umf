@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Opt-in retained Rust Core Record Members inspector. */
 export function createCoreRecordMembersInspectionOperations(native, {ErrorType = Error} = {}) {
   let disposed = false;
   const ensureActive = () => {

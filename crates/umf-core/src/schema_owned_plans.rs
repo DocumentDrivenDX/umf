@@ -1,27 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Private immutable-owner plans. The original resolver is the only builder.
-//! No target or acceptance decision is derived from a caller ID/hash/address.
 use super::*;
 use std::collections::BTreeMap;
 
 type NodeLocator = OwnerCursor;
-// Logical table ordinals include distinct root/catalogue role ranges. A raw
-// physical backing offset or diagnostic spelling is never this key's authority.
 type NodePlanKey = (usize, bool);
 fn plan_words<T>() -> usize {
     std::mem::size_of::<T>().div_ceil(std::mem::size_of::<usize>())
 }
 fn node_key_lookup_work(count: usize) -> u64 {
-    // At most ordinal+mode comparisons per admitted BTree key comparison;
-    // materialize the fixed key, size guard and returned Arc clone/overflow.
     tree_compare_bound(count).saturating_mul(2)
         .saturating_add(plan_words::<NodePlanKey>() as u64)
         .saturating_add(plan_words::<Arc<NodePlan>>() as u64)
         .saturating_add(3)
 }
 fn node_key_publication_work(count: usize) -> u64 {
-    // Existing guarded BTree insertion policy; admit fixed key/value storage,
-    // comparison bound, the publication Arc clone and entry write before effect.
     tree_compare_bound(count).saturating_mul(2)
         .saturating_add(plan_words::<NodePlanKey>() as u64)
         .saturating_add(plan_words::<Arc<NodePlan>>() as u64)
@@ -58,10 +51,6 @@ pub(super) struct OwnerPlans {
     nodes: Mutex<BTreeMap<NodePlanKey, Arc<NodePlan>>>,
     frames: Mutex<BTreeMap<(Utf16, bool), Arc<ReferencePlan>>>,
 }
-// Callback-free critical sections. A control may reenter the same immutable
-// handle and grow a cache AFTER its comparison bound was admitted. In that
-// case skip the optional shortcut/publication; never search a larger map under
-// the old bound, retry a callback, hold a lock across controls, or lose entries.
 fn read_plan<K: Ord, V: Clone>(
     cache: &Mutex<BTreeMap<K, V>>,
     key: &K,
@@ -92,9 +81,6 @@ impl OwnerPlans {
         owner: &CompiledSchema,
         ctx: &mut Context<'_>,
     ) -> Result<bool, EngineError> {
-        // This is an owner-created capability, NOT an arbitrary Value pointer
-        // or acceptance shortcut. Its only sharing site has completed full
-        // ordered content/catalogue/profile/limits proof equality.
         ctx.charge_work(1, Utf16::default())?;
         let Some(lineage) = &owner.owner_lineage else {
             return Ok(false);
@@ -127,7 +113,6 @@ impl OwnerPlans {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .get_or_insert(binding);
-        // A private same-owner reentrant lookup may already have bound it.
         let prior = self.binding.lock().unwrap_or_else(|e| e.into_inner());
         let p = prior.as_ref().expect("bound lineage");
         Ok(Arc::ptr_eq(&p.lineage, lineage)
@@ -256,8 +241,6 @@ impl OwnerPlans {
             if plan.target.same_location(cursor) && std::ptr::eq(plan.target.get(owner, ctx)?, schema) {
                 return Ok(plan.path.clone());
             }
-            // Same diagnostic spelling, different anchor target: retain exact
-            // original normalization. Never let one alias admit another node.
             return owner.effective_frame_unplanned(schema, path, id_applied, ctx);
         }
         let normalized = owner.effective_frame_unplanned(schema, path, id_applied, ctx)?;
@@ -297,8 +280,6 @@ impl OwnerPlans {
         let Value::Object(members) = schema else {
             return Ok(None);
         };
-        // The accessor re-executes owner/table/lineage/current-limit/readback
-        // checks and coordinate translation. This repeated real read is paid.
         let position=match checked {Some(checked)=>checked.logical_position(owner,ctx)?,None=>match cursor{Some(cursor)=>cursor.logical_position(owner,ctx)?,None=>None}};
         let Some((_role, ordinal)) = position else {
             return Ok(None);
@@ -315,15 +296,9 @@ impl OwnerPlans {
                 return Ok(None);
             }
         };
-        // Keep exact effective Limits eligibility; admit its real field reads
-        // and optional branch before examining the returned plan.
         ctx.charge_work(plan_words::<crate::context::Limits>() + 1, Utf16::default())?;
         if let Some(plan) = prior.filter(|p| p.limits == ctx.limits()) {
-            // Fixed coordinates do not replace borrowed-node custody: retain
-            // BOTH same-location and actual owner readback checks on every hit.
             ctx.charge_work(2,Utf16::default())?;
-            // Preserve the original short-circuit: a foreign plan location
-            // never triggers the subsequent owner readback or its callbacks.
             if !match checked {Some(checked)=>checked.same_location(&plan.locator),None=>cursor.is_some_and(|cursor|plan.locator.same_location(cursor))} {return Ok(None);}
             let node=match checked {Some(checked)=>checked.read(owner,ctx)?,None=>Some(plan.locator.get(owner,ctx)?)};
             if node.is_some_and(|node|std::ptr::eq(node,schema)) {
@@ -381,8 +356,6 @@ impl OwnerPlans {
         }
         ctx.charge_work(1, Utf16::default())?;
         let has_ref = keywords.iter().any(|key| key.as_deref() == Some("$ref"));
-        // Complete NodePlan payload, Arc strong/weak header, owner wrapper and
-        // initialization are real storage work, separate from keyword decoding.
         ctx.charge_work(
             plan_words::<NodePlan>() + 2 + plan_words::<Arc<NodePlan>>() + 1,
             Utf16::default(),
@@ -399,8 +372,6 @@ impl OwnerPlans {
         ctx.charge_work_u64(node_key_publication_work(count), Utf16::default())?;
         #[cfg(test)]
         if let Some(observer) = event.as_deref_mut() { observer("node-publication-attempt"); }
-        // The original callback-free size guard may decline publication after
-        // reentry. This event never promises a store occurred under a stale bound.
         publish_plan(&self.nodes, count, key, Arc::clone(&plan), owner, buffers);
         Ok(Some(plan))
     }
@@ -486,8 +457,6 @@ impl OwnerPlans {
             (key_work as u64).saturating_mul(tree_compare_bound(count).saturating_add(1)),
             Utf16::default(),
         )?;
-        // Key materialization is explicit admitted work. No callbacks run under
-        // the map lock; nested/reentrant construction cannot observe a partial plan.
         let key = (path.clone(), text.clone(), scope.map(str::to_owned));
         let prior = match read_plan(&self.references, &key, count) {
             Ok(plan) => plan,
@@ -527,8 +496,6 @@ impl OwnerPlans {
     }
 }
 
-// Invocation-local path arena. It retains no instance or caller object and is
-// dropped/restored at the complete evaluator boundary, including unwind.
 #[derive(Default)]
 pub(crate) struct EvaluationPaths {
     tracked: Option<TrackedPaths>,
@@ -635,13 +602,10 @@ impl EvaluationPaths {
     }
 }
 
-// A handle is minted only by this invocation arena. It is not a text/node ID.
 struct PathHandle {
     arena_identity: Arc<()>,
     entry: usize,
 }
-/// Actual immutable diagnostic spelling, carried alongside optional arena custody.
-/// No unmetered Clone or caller-supplied handle constructor.
 pub(crate) struct EvaluationPathPair {
     text: construction_index::CarriedPath,
     handle: Option<PathHandle>,
@@ -668,8 +632,6 @@ impl EvaluationPathPair {
         self.clone_with_events(ctx, &mut |_| {})
     }
     fn clone_with_events(&self, ctx: &mut Context<'_>, event: &mut dyn FnMut(&'static str)) -> Result<Self, EngineError> {
-        // clone_work is the existing storage-aware copy/refcount policy. The
-        // returned private wrappers and identity clone/drop are separate work.
         ctx.charge_work(self.text.clone_work().saturating_add(plan_words::<Self>() + 4), Utf16::default())?;
         event("path-pair-clone");
         Ok(Self {
@@ -693,7 +655,6 @@ struct TrackedPaths {
     children: BTreeMap<PathTransition, usize>,
     units: usize,
 }
-// Snapshot is numeric only. No RefCell guard survives a Context callback.
 #[derive(Clone, Copy)]
 struct PathSnapshot { entries: usize, children: usize, capacity: usize, units: usize }
 impl TrackedPaths {
@@ -710,16 +671,12 @@ impl TrackedPaths {
     fn parent(&self, pair: &EvaluationPathPair) -> Option<(usize, usize)> {
         let h = pair.handle.as_ref()?;
         if !Arc::ptr_eq(&self.identity, &h.arena_identity) { return None; }
-        // Pair fields are private and immutable. The entry, not a caller ID or
-        // text/pointer comparison, establishes the admitted parent/depth.
         let entry = self.entries.get(h.entry)?;
         Some((h.entry, entry.depth))
     }
 }
 impl EvaluationPaths {
     fn tracked_guard_work() -> usize {
-        // Exact Limits/profile, numeric snapshot, arena/entry option checks and
-        // RefCell guard bookkeeping. Repeated checks retain repeated debits.
         plan_words::<crate::context::Limits>() + plan_words::<crate::context::ResourceProfile>()
             + plan_words::<PathSnapshot>() + 8
     }
@@ -727,8 +684,6 @@ impl EvaluationPaths {
         Self::new_tracked_inner(ctx, &mut |_| {})
     }
     fn new_tracked_inner(ctx: &mut Context<'_>, event: &mut dyn FnMut(&'static str)) -> Result<std::rc::Rc<std::cell::RefCell<Self>>, EngineError> {
-        // Rc strong/weak header, RefCell flag, arena/map/Vec/identity wrappers,
-        // Arc<()> header and eventual owner cleanup are all admitted here.
         ctx.charge_work(2 * (plan_words::<std::cell::RefCell<Self>>() + 2)
             + 2 * (plan_words::<TrackedPaths>() + 2) + plan_words::<crate::context::Limits>() + 8,
             Utf16::default())?;
@@ -743,7 +698,6 @@ impl EvaluationPaths {
     pub(crate) fn root_pair(arena: &std::rc::Rc<std::cell::RefCell<Self>>, text: Utf16, ctx: &mut Context<'_>) -> Result<EvaluationPathPair, EngineError> {
         Self::root_pair_inner(arena, text, ctx, &mut |_| {})
     }
-    // Same production body; observer is post-admission, immediately pre-effect.
     fn root_pair_inner(arena: &std::rc::Rc<std::cell::RefCell<Self>>, text: Utf16, ctx: &mut Context<'_>, event: &mut dyn FnMut(&'static str)) -> Result<EvaluationPathPair, EngineError> {
         ctx.charge_work(Self::tracked_guard_work().saturating_add(8), Utf16::default())?;
         event("path-root-read");
@@ -755,8 +709,6 @@ impl EvaluationPaths {
         if s.entries >= ctx.limits().max_values || s.units.checked_add(text.len()).is_none_or(|u| u > ctx.limits().max_text_units) {
             return EvaluationPathPair::untracked(text, ctx);
         }
-        // One owned spelling becomes Shared once; Static conversion pays its
-        // existing real copy fee. No root text equality/intern search occurs.
         ctx.charge_work(plan_words::<Vec<u16>>() + plan_words::<Utf16>() + plan_words::<EvaluationPathPair>() + Self::tracked_guard_work() + 6, Utf16::default())?;
         let text = text.into_shared_with_context(ctx)?;
         let text = construction_index::CarriedPath::seed(text,ctx)?;
@@ -776,8 +728,6 @@ impl EvaluationPaths {
         t.entries.push(PathEntry { text: text.clone_admitted(), parent: None, kind: 3, depth: 0 });
         Ok(EvaluationPathPair { text, handle: Some(PathHandle { arena_identity: Arc::clone(&t.identity), entry: id }) })
     }
-    // Includes requested allocation, all possibly relocated entries, publication
-    // writes and eventual drops. reserve_exact is performed only after admission.
     fn entry_work(s: PathSnapshot) -> usize {
         let w = plan_words::<PathEntry>();
         let grow = if s.entries == s.capacity { (s.entries.saturating_add(1)).saturating_mul(w).saturating_add(s.entries.saturating_mul(w)) } else { 0 };
@@ -800,8 +750,6 @@ impl EvaluationPaths {
         let mut tracking = None;
         if let Some((s,p,d)) = snapshot {
             if s.entries < ctx.limits().max_values && d < ctx.limits().max_depth {
-                // Fixed parent ordinal/kind plus FULL segment comparison/copy.
-                // Parent diagnostic units are never searched or cloned as a key.
                 let work = (segment.len() as u64 + 3).saturating_mul(tree_compare_bound(s.children))
                     .saturating_add(segment.len() as u64)
                     .saturating_add((segment.len().saturating_mul(2).div_ceil(std::mem::size_of::<usize>())) as u64)
@@ -815,8 +763,6 @@ impl EvaluationPaths {
                         .and_then(|t| t.children.get(&candidate_key).copied())
                 };
                 if let Some(id) = hit {
-                    // Stored text is Shared; admit wrapper/refcount and fields
-                    // BEFORE the callback-free, rechecked read/return.
                     ctx.charge_work(2*plan_words::<construction_index::CarriedPath>() + plan_words::<EvaluationPathPair>() + plan_words::<PathEntry>() + Self::tracked_guard_work() + 20, Utf16::default())?;
                     event("path-transition-hit");
                     let a = arena.borrow();
@@ -830,8 +776,6 @@ impl EvaluationPaths {
                 tracking = Some((s,p,d));
             }
         }
-        // Also the foreign/default/capacity fallback: build the original exact
-        // spelling ONCE. Tracking failure never becomes a semantic refusal.
         let text = Self::build_pair_text(&parent.text, segment, kind, ctx, event)?;
         if let (Some((s,p,d)), Some(key)) = (tracking, key) {
             if !arena.borrow().tracked.as_ref().is_some_and(|t| t.unchanged(s) && t.compatible(ctx)) {
@@ -839,11 +783,6 @@ impl EvaluationPaths {
             }
             let units = s.units.checked_add(text.len()).and_then(|u| u.checked_add(segment.len()));
             if let Some(units) = units.filter(|u| *u <= ctx.limits().max_text_units) {
-                // Rust1.90 BTree node policy: 11 entries, up to12 edges, header.
-                // An insertion splits at most one node per level plus new root;
-                // the binary-tree level bound below is conservative for BTree
-                // branching. Comparison count is NOT an allocation count.
-                // Cover capacity, every moved key/value and cleanup.
                 let entry_words = plan_words::<(PathTransition, usize)>();
                 let node_words = 11usize.saturating_mul(entry_words).saturating_add(12 + 4);
                 let levels = (usize::BITS - s.children.saturating_add(1).leading_zeros()) as u64;
@@ -857,8 +796,6 @@ impl EvaluationPaths {
                 event("path-transition-publication");
                 let mut a = arena.borrow_mut();
                 if let Some(t) = a.tracked.as_mut().filter(|t| t.unchanged(s) && t.compatible(ctx)) {
-                    // All growth, moves, map comparisons/writes, refcounts and
-                    // returned pair admitted. No callbacks in this commit.
                     Self::reserve_entry(t,s);
                     let id = t.entries.len();
                     t.entries.push(PathEntry { text: text.clone_admitted(), parent: Some(p), kind: kind.tag(), depth: d + 1 });
@@ -868,8 +805,6 @@ impl EvaluationPaths {
                 }
             }
         }
-        // Returned untracked wrapper was admitted with output construction.
-        // No late fallback callback or second path construction.
         Ok(EvaluationPathPair { text, handle: None })
     }
     fn build_pair_text(parent:&construction_index::CarriedPath,segment:&Utf16,kind:PathKind,ctx:&mut Context<'_>,event:&mut dyn FnMut(&'static str))->Result<construction_index::CarriedPath,EngineError> {
@@ -898,8 +833,6 @@ mod location_owner_tests;
 #[path = "schema_node_coordinate_independent_tests.rs"]
 mod node_coordinate_independent_tests;
 
-// Test observation only. These owned views cannot mint a pair/handle, mutate an
-// arena, or stand in for admission. No observation callback or Context operation.
 #[cfg(test)]
 pub(crate) struct EvaluationPathEntryView {
     ordinal: usize,
@@ -943,7 +876,6 @@ impl EvaluationPaths {
         Some(EvaluationPathsSnapshot {
             entries: tracked.entries.iter().enumerate().map(|(ordinal, entry)| EvaluationPathEntryView {
                 ordinal, parent: entry.parent, kind: entry.kind,
-                // Actual stored depth, not inferred text slash count.
                 depth: entry.depth, text: entry.text.text().clone(),
             }).collect(),
             transitions: tracked.children.iter().map(|((parent, segment, kind), child)|

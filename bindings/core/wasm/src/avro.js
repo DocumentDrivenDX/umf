@@ -4,7 +4,6 @@ export const AVRO_INSPECT_PROFILE = 'umf-r5-avro-inspect/0.1.0';
 export const AVRO_DOCUMENT_INSPECT_PROFILE = 'umf-r5-avro-document-inspect/0.1.0';
 export const AVRO_CANDIDATE_PROFILE = 'umf-r5-avro-candidate/0.1.0';
 
-/** Build an opt-in Avro inspector over a Rust/WASM wire module. */
 export function createAvroInspector(module, {controls = {}, ErrorType} = {}) {
   if (typeof module?.executeAvroInspectWire !== 'function' || typeof module?.avroInspectProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.avroInspectProfileVersion() !== AVRO_INSPECT_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -30,7 +29,6 @@ export function createAvroInspector(module, {controls = {}, ErrorType} = {}) {
   }});
 }
 
-/** Build the opt-in Rust document inspector over a WASM wire module. */
 export function createAvroDocumentInspector(module, {controls = {}, ErrorType} = {}) {
   if (typeof module?.executeAvroDocumentInspectWire !== 'function' || typeof module?.avroDocumentInspectProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.avroDocumentInspectProfileVersion() !== AVRO_DOCUMENT_INSPECT_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');
@@ -52,7 +50,6 @@ export function createAvroDocumentInspector(module, {controls = {}, ErrorType} =
   }});
 }
 
-/** Build the opt-in proposal-only Avro edit surface over Rust/WASM. */
 export function createAvroCandidateEditor(module, {controls = {}, ErrorType} = {}) {
   if (typeof module?.executeAvroCandidateWire !== 'function' || typeof module?.avroCandidateProfileVersion !== 'function') throw new Error('RUST_WASM_BINDING_MISSING');
   if (module.avroCandidateProfileVersion() !== AVRO_CANDIDATE_PROFILE) throw new Error('RUST_WASM_BINDING_PROFILE_MISMATCH');

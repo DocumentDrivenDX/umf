@@ -101,9 +101,6 @@ fn recursive_schema_evaluation_accepts_depth_128_and_refuses_129_on_2m_stack() {
         )
         .expect("compile recursive schema");
 
-        // Each recursive edge evaluates the property $ref and then its target.
-        // With the root at depth zero, 65 object nodes reach evaluator depth 128;
-        // a 66th node attempts depth 129 and must be refused by the ordinary limit.
         let accepted = compiled.validate(&value_chain(65), &mut Context::ordinary());
         let refused = compiled.validate(&value_chain(66), &mut Context::ordinary());
         (accepted, refused)

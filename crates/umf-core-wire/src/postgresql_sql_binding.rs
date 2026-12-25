@@ -1,4 +1,3 @@
-//! Raw SQL adapter wire, intentionally separate from catalog-capture wire.
 use crate::{decode, encode, field, result_envelope};
 use umf_core::{postgresql_sql_runtime as sql, Context, EngineError, Utf16, Value};
 

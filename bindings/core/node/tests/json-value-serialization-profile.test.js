@@ -133,6 +133,3 @@ test('Node JSON-value writer meters host admission before reflection and never i
   );
 });
 
-// Live TypeScript host-oracle comparison lives in
-// scripts/rust-migration/r8/json-value-host-admission.test.js so the binding
-// boundary scan cannot gain a reference semantic import.

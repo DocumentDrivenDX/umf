@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed wire owner for authored Avro Field/Record projection and recovery.
 use crate::{decode, encode, field, result_envelope, text_field};
 use umf_core::{Context, EngineError, Utf16, Value};
 
@@ -26,8 +25,6 @@ fn closed(value: &Value, allowed: &[&str], ctx: &mut Context<'_>) -> Result<(), 
     }
     Ok(())
 }
-// Fixed schemas are prepared in one admitted cold lifetime. Caller data,
-// counters and limits stay on this Context; no cross-call input cache exists.
 pub fn execute_wire(wire: &str) -> String {
     execute_wire_context(wire, &mut Context::ordinary(), true)
 }

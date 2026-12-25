@@ -158,7 +158,6 @@ fn smithy_wire_runs_explicit_assemble_then_selection() {
 #[test]
 fn smithy_wire_refuses_unsafe_source_path_before_host_call() {
     let mut session = Session::new();
-    // The wire must reject traversal at source admission, without producing a host request.
     let bad = object([
         ("umf", text("0.10.0")),
         ("id", text("unsafe")),

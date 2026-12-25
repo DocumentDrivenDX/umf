@@ -67,10 +67,6 @@ fn descriptor_write_has_an_explicit_capability_profile() {
 
 #[test]
 fn descriptor_write_matches_frozen_predecessor_bytes_and_unknown_payload() {
-    // Compare the native CLI bytes with the independent TypeScript predecessor
-    // vector `authored.pb-roundtrip-bytes` in
-    // tests/rust-core/fixtures/r5-protobuf-descriptor-codec/predecessor.json
-    // (Buf 2.15.0 / Bun 1.4.3; SHA-256 pinned below).
     let authored = include_bytes!("../../../fixtures/protobuf/authored.pb");
     let descriptor =
         protobuf_descriptor::read_descriptor_set(authored, &mut Context::ordinary()).unwrap();
@@ -130,8 +126,6 @@ fn descriptor_write_rejects_malformed_and_other_operation_requests() {
 
 #[test]
 fn descriptor_write_refuses_binary_output_above_four_megabytes() {
-    // Keep each unknown value within the 4 MB per-value hex limit while the
-    // combined five fields produce more than 4 MB of encoded output.
     let raw = format!("c0843d{}", "00".repeat(1_000_000));
     let descriptor = Value::Object(vec![
         (

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in retained Core Record Type verification runtime.
 use std::sync::Arc;
 
 use umf_core::{
@@ -59,15 +58,12 @@ pub struct PreparedCoreRecordTypeVerification {
 }
 
 impl PreparedCoreRecordTypeVerification {
-    /// Carry receipt-admission work into the context that will admit `current`.
-    /// Call only after `begin_finish` has validated and consumed the stage.
     pub fn seed_finish_context(&self, ctx: &mut Context<'_>) {
         ctx.carry_transport_usage(self.charged_work, self.constraint_steps);
     }
 }
 
 impl CoreRecordTypeVerificationRuntime {
-    /// Build an immutable runtime from exactly the five Core Engine resources.
     pub fn new(resources: Value, ctx: &mut Context<'_>) -> Result<Self, EngineError> {
         let Value::Object(mut fields) = resources else {
             return Err(EngineError::new(
@@ -111,7 +107,6 @@ impl CoreRecordTypeVerificationRuntime {
         })
     }
 
-    /// Admit and recompute the receipt before the caller admits `current`.
     pub fn prepare(
         &self,
         receipt: &Value,
@@ -134,7 +129,6 @@ impl CoreRecordTypeVerificationRuntime {
         })
     }
 
-    /// Consume and validate the stage before a host binding admits `current`.
     pub fn begin_finish(
         &self,
         prepared: PreparedCoreRecordTypeVerification,
@@ -149,7 +143,6 @@ impl CoreRecordTypeVerificationRuntime {
         Ok(prepared)
     }
 
-    /// Consume a receipt stage, then admit and compare the current document.
     pub fn finish(
         &self,
         prepared: PreparedCoreRecordTypeVerification,
@@ -172,8 +165,6 @@ impl CoreRecordTypeVerificationRuntime {
                 "Finish context was not seeded with prepared verification usage",
             ));
         }
-        // The caller seeds this context with the consumed stage's counters
-        // before admitting `current`, so decode and comparison share limits.
         let current = copy_json(current, ctx)?;
         core_record_type::finish_core_record_type_verification(prepared.receipt, current, ctx)
     }
@@ -282,8 +273,6 @@ mod tests {
         stage.seed_finish_context(&mut second);
         assert_eq!(second.charged_work(), stage.charged_work);
         assert_eq!(second.constraint_steps(), stage.constraint_steps);
-        // The stage's work has already consumed the complete instruction
-        // budget, so an instruction encountered while admitting current fails.
         let error = second.charge_constraint_step(Utf16::default()).unwrap_err();
         assert_eq!(error.code, "LIMIT");
     }

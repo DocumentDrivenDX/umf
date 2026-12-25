@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Deterministic JCS-style canonical JSON for source-bound bundle digests.
-//!
-//! Callers admit the full operation input before using these crate-private
-//! helpers. Keys sort by UTF-16 code units; nonfinite numbers and ill-formed
-//! UTF-16 refuse at the canonical UTF-8 boundary.
 
 use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
@@ -49,12 +44,10 @@ fn preflight_string(
     cost: &mut Cost,
     ctx: &mut Context<'_>,
 ) -> Result<(), EngineError> {
-    // Worst-case JSON escaping is six ASCII bytes per input code unit.
     let escaped = checked_product(text.len(), 6)?
         .checked_add(2)
         .ok_or_else(|| error("LIMIT", "Canonical size estimate overflow"))?;
     add_usize(&mut cost.output_bytes, escaped)?;
-    // Poll and validate before any input-derived output allocation.
     let units = text.units();
     let mut index = 0;
     let mut next_poll = 0;
@@ -209,8 +202,6 @@ fn compare_key(a: &Utf16, b: &Utf16, ctx: &mut Context<'_>) -> Result<Ordering, 
     Ok(a.len().cmp(&b.len()))
 }
 
-/// Stable bottom-up merge sort makes comparison work cancellable. Both index
-/// buffers are allocated only after the enclosing operation precharges them.
 fn sorted_member_indices(
     members: &[(Utf16, Value)],
     ctx: &mut Context<'_>,
@@ -305,8 +296,6 @@ fn emit(value: &Value, out: &mut Vec<u8>, ctx: &mut Context<'_>) -> Result<(), E
     Ok(())
 }
 
-/// Canonicalize a raw value after core admission and copy. The private
-/// `*_admitted` variant is for operation paths that have already copied input.
 pub fn canonical_json(value: &Value, ctx: &mut Context<'_>) -> Result<Vec<u8>, EngineError> {
     let admitted = umf_core::copy_json(value, ctx)?;
     canonical_json_admitted(&admitted, ctx)
@@ -329,14 +318,11 @@ pub(crate) fn canonical_json_admitted(
     Ok(output)
 }
 
-/// SHA-256 of a raw value's canonical representation after core admission.
 pub fn canonical_sha256(value: &Value, ctx: &mut Context<'_>) -> Result<[u8; 32], EngineError> {
     let admitted = umf_core::copy_json(value, ctx)?;
     canonical_sha256_admitted(&admitted, ctx)
 }
 
-/// SHA-256 of an admitted value's canonical representation. Hash input is
-/// polled in bounded chunks after canonical output has been constructed.
 pub(crate) fn canonical_sha256_admitted(
     value: &Value,
     ctx: &mut Context<'_>,
@@ -350,8 +336,6 @@ pub(crate) fn canonical_sha256_admitted(
     Ok(hasher.finalize().into())
 }
 
-/// Hash source text as UTF-8 without a second whole-source allocation. Input
-/// Unicode is checked before hashing, matching the retained TypeScript digest.
 pub fn sha256_source_text(source: &Utf16, ctx: &mut Context<'_>) -> Result<[u8; 32], EngineError> {
     let units = source.units();
     let mut index = 0;
@@ -536,9 +520,6 @@ mod tests {
         );
         assert!(emit_polls > 1);
 
-        // Eight polls cover the Unicode preflight pass; cancellation after
-        // the ninth proves the second (hash emission) pass also advances over
-        // surrogate pairs rather than waiting for an impossible modulo index.
         let mut hash_polls = 0usize;
         let mut cancel_hash = || {
             hash_polls += 1;

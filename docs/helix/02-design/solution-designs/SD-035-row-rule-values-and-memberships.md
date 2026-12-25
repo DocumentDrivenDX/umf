@@ -307,12 +307,13 @@ Lakebase allows the second.
 | Target | `where` | `memberIn` |
 | --- | --- | --- |
 | Lakebase | As PostgreSQL (proofs P2 to P5 passed on 18.7) | Same, with the installation notes above |
-| Unity Catalog Delta tables | Refuse | Refuse |
+| Unity Catalog Delta tables | Not applicable: no lowering exists | Not applicable |
 | Cloudflare D1 (`worker-owner/1`) | Refuse | Refuse |
 
 Unity Catalog row filters are read-side only and have no `WITH CHECK` (CONTRACT-063,
 Non-Normative Notes; SD-008 section 3), and UMF has no Unity Catalog lowering of row
-rules. Both kinds refuse there with the source path.
+rules, so there is no compile path to refuse and no fixture case for it. A future
+Unity Catalog lowering would have to refuse both kinds.
 
 ## 5. Refusal codes and the failure classifier
 
@@ -426,7 +427,7 @@ edit of `teams.json` for readability; the committed case holds the full input.
 | Case | Edit | Expected |
 | --- | --- | --- |
 | `valid` | none | no diagnostics, complete |
-| `where-literal-domain` | `app_state` compared with `{integerToken:"1"}` | `TABLES_EXPRESSION_TYPE` |
+| `where-literal-domain` | `app_state` compared with `{integerToken:"1"}` | `TABLES_EXPRESSION_TYPE` and `TABLES_LITERAL`, as for a check |
 | `where-foreign-field` | top-level `where` on `app` names `member_role` | `TABLES_EXPRESSION_SCOPE` |
 | `where-not-boolean` | `expr` is a bare field | `TABLES_EXPRESSION_TYPE` |
 | `related-self-cycle` | `team_member` select is `related(TeamMember, member_team→member_team, owner)` | `TABLES_POLICY_CYCLE` (unchanged) |
@@ -441,7 +442,7 @@ edit of `teams.json` for readability; the committed case holds the full input.
 | `no-rule-role` | configuration without `ruleRole` | `TABLES_RULE_ROLE` at compile |
 | `refusal-code-shape` | `code` is `Name Taken` | `TABLES_REFUSAL` |
 | `trim-non-string` | `trim` of an integer Field | `TABLES_EXPRESSION_TYPE` |
-| `d1-refuses`, `unity-refuses` | compile for D1 or Unity Catalog | unsupported, with the rule's path |
+| `d1-refuses` | compile for D1 | unsupported, with the rule's path |
 
 ### Classifier cases
 

@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Source-ordered migration evolution. The retained compiler is the behavioral
-//! reference; this module owns no execution, SQL parser, or host authority.
 use super::*;
 use std::collections::BTreeSet;
 
-// Every input-derived scan observes the live invocation before inspecting an
-// item. Text-bearing items reserve their copied/converted representation first;
-// nested predicates receive the same Context and propagate terminal controls.
 trait ScanItem {
     fn charge_scan(&self, ctx: &mut Context<'_>) -> Result<(), EngineError>;
 }
@@ -108,8 +103,6 @@ where
 }
 impl<I: Iterator> MigrationScan for I where I::Item: ScanItem {}
 
-/// ALTER COLUMN TYPE keeps a default's explicit casts, so reset one whose
-/// rendering differs between the two column shapes.
 fn retained_default(
     changes: &mut TableChanges,
     old: &Value,
@@ -121,8 +114,6 @@ fn retained_default(
 ) -> Result<(), EngineError> {
     let default = v(fresh_mapping, "default");
     let kind = txt(default, "kind");
-    // A literal keeps its rendering unless the storage shape changes, and
-    // earlier plans must recompile to the same bytes.
     if !matches!(kind.as_str(), "literal" | "currentTimestamp")
         || kind == "literal" && rounding_column(old) == rounding_column(fresh)
     {
@@ -150,9 +141,6 @@ fn retained_default(
     Ok(())
 }
 
-/// PostgreSQL refuses ALTER COLUMN TYPE on a column any row policy reads. The
-/// emitted policy SQL names every such column, however the rule reached it, so
-/// match the name alone; a column sharing it elsewhere is refused too.
 fn policy_names(bundle: &Value, column: &str, ctx: &mut Context<'_>) -> Result<bool, EngineError> {
     let quoted = quote_ident(column);
     for step in items(get(bundle, "steps")) {
@@ -170,7 +158,6 @@ struct TableChanges {
     tighten: Vec<Value>,
     relax: Vec<Value>,
     types: Vec<(Value, Value)>,
-    /// Retained defaults whose rendering changes with the column shape.
     retained_defaults: Vec<(Value, String)>,
     append: Vec<Value>,
     drops: Vec<Value>,
@@ -343,8 +330,6 @@ fn has_review(
         })?)
 }
 fn native_widen(a: &Value, b: &Value) -> bool {
-    // An unchanged declaration reaches here only when its catalog column moves
-    // from the earlier rounding shape to the unconstrained one.
     if a == b {
         return true;
     }
@@ -375,9 +360,6 @@ fn native_widen(a: &Value, b: &Value) -> bool {
     }
 }
 fn refs_equal(a: &Value, b: &Value) -> bool {
-    // Verified deployment references contain interoperable string identities.
-    // Compare borrowed units instead of repeatedly allocating UTF-8 keys in
-    // quadratic catalog scans.
     fn pair(v: &Value) -> Option<(&[u16], &[u16])> {
         match (get(v, "module"), get(v, "element")) {
             (Some(Value::String(m)), Some(Value::String(e))) => Some((m.units(), e.units())),
@@ -524,8 +506,6 @@ pub(super) fn evolve(
     next: &Value,
     options: Option<&Value>,
     legacy: bool,
-    // Recompile a 0.10.22 plan: it has neither the row policy refusal nor the
-    // retained default reset.
     earlier: bool,
     ctx: &mut Context<'_>,
 ) -> Result<Evolution, EngineError> {
@@ -743,9 +723,6 @@ pub(super) fn evolve(
                 })?
                 .into_iter()
                 .collect::<Vec<_>>();
-            // Item Fields can be newly declared without being Record members.
-            // Retained member order depends on the retained tuple itself, not
-            // the number of declarations appended to the module.
             let prefix = retained.len().min(nm.len());
             let retained_order_matches = if g11(options) {
                 let retained_new = nm
@@ -927,10 +904,6 @@ pub(super) fn evolve(
                 )
             }
             if null {
-                // Options 0.3/0.4 compare against the renderer's clause order
-                // (name, type, COLLATE, NOT NULL, GENERATED, DEFAULT), so a
-                // retained literal default must keep NOT NULL ahead of DEFAULT
-                // instead of appending it after the whole definition.
                 let options_version = options
                     .and_then(|value| get(value, "version"))
                     .and_then(text);
@@ -939,8 +912,6 @@ pub(super) fn evolve(
                     || options_version.as_deref() == Some("umf.table-migration-options/0.4");
                 if get(fresh, "nullable") == Some(&Value::Bool(true)) {
                     if renderer_order {
-                        // Match outside quoted identifiers only: a retained
-                        // column name may itself contain " NOT NULL".
                         if let Some(at) =
                             super::g06::find_outside_quotes(&expected, " NOT NULL", 0)
                         {
@@ -1066,8 +1037,6 @@ pub(super) fn evolve(
                 )? {
                     return Err(destructive(format!("Safe type widening for {}.{} requires an exact pg-cast-v1 review marker",txt(table,"name"),txt(old,"name")),path));
                 }
-                // An integer widening keeps its shape, so a shared name alone does
-                // not refuse it.
                 if !earlier
                     && rounding_column(old) != rounding_column(fresh)
                     && policy_names(previous, &txt(old, "name"), ctx)?
@@ -1084,8 +1053,6 @@ pub(super) fn evolve(
                 evolved.insert(field_key(old));
                 continue;
             }
-            // Unconstrained numeric/timestamp columns keep typeMod -1 when only
-            // declared precision changes. Capacity then lives in the domain CHECK.
             if !typ
                 && get(mapping, "nativeType") != get(fresh_mapping, "nativeType")
                 && !name
@@ -1242,9 +1209,6 @@ pub(super) fn evolve(
                 }
                 if let Some(x) = fresh_item {
                     if eq(old_item, x, ctx)? {
-                        // G11 compares authored dependency declarations too:
-                        // distinct CHECK expressions can render identical SQL
-                        // when a replacement Field retains the column name.
                         let source_equal = !(g11(options) && kind == "checks")
                             || {
                                 let old_decl = items(get(table, "checks"))
@@ -1300,9 +1264,6 @@ pub(super) fn evolve(
                     "keys" => "replace-primary-key",
                     _ => "replace-foreign-key",
                 };
-                // G11 matches markers on the 0.3 discovery identity: a Key keeps its
-                // predecessor slot under the successor Record, and a generated
-                // domain CHECK is named by its Field domain.
                 let review_path = if g11(options) && kind == "keys" {
                     let rec = v(table, "record");
                     let module = modules_b
@@ -1858,9 +1819,6 @@ fn emit(
             }
             for col in &c.tighten {
                 precharge(col, ctx)?;
-                // G01's selected retained-field backfill emits its paired
-                // tightening after the backfill below. Emitting this ordinary
-                // tightening as well would duplicate the same SQL effect.
                 let selected_g01 = options
                     .and_then(|value| get(value, "version"))
                     .and_then(text)
@@ -2094,16 +2052,10 @@ fn emit(
                     format_args!("{}", String::new()),
                     ctx,
                 )?;
-                // Retired compilers kept an existing column's declared default
-                // in place and paired the fill with the ordinary tightening;
-                // installing the default here (or a second tightening under
-                // 0.4) would duplicate effects the reviewed profile admits
-                // exactly once.
                 let options_version = options
                     .and_then(|value| get(value, "version"))
                     .and_then(text)
                     .unwrap_or_default();
-                // 0.10.22 installed the default and tightened a second time.
                 let existing_target = !earlier
                     && items(get(v(previous, "expectedCatalog"), "columns"))
                     .iter()
@@ -2654,10 +2606,6 @@ mod inner_scan_controls {
 
     #[test]
     fn valid_compiler_catalog_and_reviews_interrupt_inside_late_scans() {
-        // Retained TypeScript produced both complete deployment bundles and all
-        // 256 exact source-bound review markers. The accompanying public frozen
-        // migration control independently checks the complete plan, so these
-        // scans use accepted compiler records rather than synthetic lookalikes.
         let input=umf_core::serialization::read_json_value(
             &include_str!("../../../../tests/rust-core/fixtures/r3/sol-final-migration-meter-review/scan-inputs.json").encode_utf16().collect::<Vec<_>>(),
             Format::Json,&mut Context::catalog()).unwrap();

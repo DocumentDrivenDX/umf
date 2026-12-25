@@ -1,11 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Counts live requested bytes routed through Rust's global allocator.
-//!
-//! Accounting starts when the CLI process starts. The 512 MiB limit is enabled
-//! only after `codegen` dispatch, before request parsing. It excludes Python,
-//! libc allocations made outside Rust's global allocator, mapped files, stack,
-//! allocator metadata and resident set size. All Rust allocations on all threads
-//! share the same live-byte budget while codegen is active.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -16,7 +9,6 @@ const OVERFLOW: u64 = 1 << 62;
 const COUNT_MASK: u64 = OVERFLOW - 1;
 
 struct Accounting {
-    /// ACTIVE, OVERFLOW and the exact live-byte count when OVERFLOW is clear.
     state: AtomicU64,
     peak: AtomicU64,
     cap: AtomicU64,
@@ -37,8 +29,6 @@ impl Accounting {
         }
     }
 
-    /// Reserve requested bytes before asking the backing allocator. A false
-    /// result means the caller must terminate or roll back without allocation.
     fn reserve(&self, bytes: u64) -> bool {
         let mut current = self.state.load(Ordering::Relaxed);
         loop {
@@ -98,7 +88,6 @@ impl Accounting {
         }
     }
 
-    /// Release bytes after the backing allocator has released the block.
     fn release(&self, bytes: u64) -> Result<(), ReleaseFailure> {
         let mut current = self.state.load(Ordering::Relaxed);
         loop {
@@ -139,7 +128,6 @@ impl Accounting {
         }
     }
 
-    /// Atomically activate enforcement with the process-start live tally intact.
     fn activate(&self) -> bool {
         let mut current = self.state.load(Ordering::Relaxed);
         loop {
@@ -235,9 +223,6 @@ unsafe impl GlobalAlloc for CountingAllocator {
         let old_size = layout.size() as u64;
         let new_size_u64 = new_size as u64;
         if new_size > layout.size() {
-            // Reserve only growth before realloc. The live requested-byte tally
-            // therefore reflects the replacement block before the operation's
-            // peak, and rollback leaves the old block charged on failure.
             if !ACCOUNTING.reserve(new_size_u64 - old_size) {
                 terminate_capacity();
             }
@@ -257,7 +242,6 @@ unsafe impl GlobalAlloc for CountingAllocator {
     }
 }
 
-/// Enable the hard limit after `codegen` dispatch and before reading a request.
 pub(crate) fn activate_codegen() {
     if !ACCOUNTING.activate() {
         terminate_capacity();
@@ -309,7 +293,6 @@ fn terminate_accounting() -> ! {
     unsafe extern "C" {
         fn _exit(status: i32) -> !;
     }
-    // Exit 74 is reserved for an internal accounting invariant failure.
     unsafe { _exit(74) }
 }
 
@@ -361,15 +344,12 @@ mod tests {
     fn realloc_growth_and_shrink_update_live_bytes_and_peak() {
         let accounting = Accounting::new(16);
         assert!(accounting.reserve(8));
-        // Growth reserves only the replacement's additional requested bytes.
         assert!(accounting.reserve(8));
         assert_eq!(accounting.live(), Some(16));
         assert_eq!(accounting.peak(), 16);
-        // Shrink releases the difference after the backing realloc succeeds.
         assert!(accounting.release(12).is_ok());
         assert_eq!(accounting.live(), Some(4));
         assert_eq!(accounting.peak(), 16);
-        // A failed growth rolls its reservation back while retaining the old block.
         assert!(accounting.reserve(12));
         assert!(accounting.release(12).is_ok());
         assert_eq!(accounting.live(), Some(4));

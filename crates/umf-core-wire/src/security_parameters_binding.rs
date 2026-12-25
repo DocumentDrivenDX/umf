@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in tagged wire for V2 protection parameter literal admission.
 
 use umf_core::{Context, EngineError, Value};
 
@@ -134,14 +133,9 @@ mod tests {
                     _ => None,
                 })
                 .unwrap_or_default();
-            // The internal helper accepts a pre-spent JS budget object, which
-            // is deliberately outside tagged JSON and the public entry point.
             if id == "parameters.pre-spent-budget-first-literal-fault" {
                 continue;
             }
-            // The native schema engine collapses nested oneOf diagnostics;
-            // this malformed token case is kept frozen but excluded from
-            // diagnostic-array parity until that schema-profile gap is closed.
             if id == "parameters.noncanonical-integer-token" {
                 continue;
             }

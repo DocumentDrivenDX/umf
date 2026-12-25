@@ -2,7 +2,6 @@
 
 export const JSONLD_PROFILE = 'umf.jsonld-wire/1';
 
-/** Public JSON-LD API backed only by the closed Rust family dispatcher. */
 export function createJsonLdOperations(call) {
   if (typeof call !== 'function') throw new TypeError('A native JSON-LD operation dispatcher is required');
   const run = (operation, fields) => call(operation, fields);

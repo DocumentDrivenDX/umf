@@ -11,7 +11,6 @@ export function protectionFieldIndex(closure:Json):ProtectionFieldIndex{return n
 export function validateProtectionParameters(policy:unknown,catalog:unknown,closure:unknown):ProtectionParameterValidation {
  return checkProtectionParametersWithinBudget(policy,catalog,closure,new ProtectionLiteralBudget());
 }
-/** Internal composition only; the public entry always creates a private budget. */
 export function checkProtectionParametersWithinBudget(policy:unknown,catalog:unknown,closure:unknown,budget:ProtectionLiteralBudget):ProtectionParameterValidation {
  const domains=resolveSecurityProtectionDomainsCandidate(policy,catalog,closure),diagnostics:Diagnostic[]=[...domains.diagnostics];
  const validated:{path:string;transformIndex:number}[]=[];
