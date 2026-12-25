@@ -38,8 +38,10 @@ def execute_adapter(
     wire_operation = info["operations"].get(operation)
     if wire_operation is None:
         raise TypeError("Unknown operation for native adapter family")
-    request = {"profile": info["profile"], "op": wire_operation, **fields}
-    wire = json.dumps(_rust._wire(request, work=host_work),
+    envelope = {"profile": info["profile"], "op": wire_operation}
+    catalog = operation == "inspectDdd" and _rust.in_catalog_scope()
+    max_values = 1_000_000 + 1 + len(envelope) if catalog else 100_000
+    wire = json.dumps(_rust._wire({**envelope, **fields}, max_values=max_values, work=host_work),
                       ensure_ascii=True, separators=(",", ":"))
     has_controls = any(value is not None for value in
                        (max_work, meter, is_cancelled, now, deadline_ms))
@@ -62,9 +64,8 @@ def execute_adapter(
         run = _rust._rust_core.execute_postgresql_native_catalog_wire
         response = run(wire, charge) if has_controls else run(wire)
     else:
-        response = (_rust._rust_core.execute_native_family_wire(family, wire, charge)
-                    if has_controls else
-                    _rust._rust_core.execute_native_family_wire(family, wire))
+        response = _rust._rust_core.execute_native_family_wire(
+            family, wire, charge if has_controls else None, catalog)
     host_work(len(response))
     result = _rust._checked_envelope(response)
     host_work(len(result))

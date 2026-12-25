@@ -1289,13 +1289,16 @@ fn native_family_profile_version() -> &'static str {
 }
 
 #[pyfunction]
-#[pyo3(signature = (family, wire_json, control=None))]
+#[pyo3(signature = (family, wire_json, control=None, catalog=false))]
 fn execute_native_family_wire(
     py: Python<'_>,
     family: &str,
     wire_json: &str,
     control: Option<PyObject>,
+    catalog: bool,
 ) -> PyResult<String> {
+    use umf_core_wire::{ddd_json_schema_projection_binding as ddd, native_family_binding};
+    let catalog = catalog && family == "ddd-json-schema-projection";
     if control
         .as_ref()
         .is_some_and(|value| !value.bind(py).is_callable())
@@ -1303,9 +1306,11 @@ fn execute_native_family_wire(
         return Err(PyValueError::new_err("control must be callable"));
     }
     let Some(control) = control else {
-        return Ok(umf_core_wire::native_family_binding::execute_wire(
-            family, wire_json,
-        ));
+        return Ok(if catalog {
+            ddd::execute_catalog_wire(wire_json)
+        } else {
+            native_family_binding::execute_wire(family, wire_json)
+        });
     };
     let mut hook = |amount: usize| {
         let outcome = control
@@ -1324,11 +1329,11 @@ fn execute_native_family_wire(
             Utf16::from(message),
         ))
     };
-    Ok(
-        umf_core_wire::native_family_binding::execute_wire_with_control(
-            family, wire_json, &mut hook,
-        ),
-    )
+    Ok(if catalog {
+        ddd::execute_catalog_wire_with_control(wire_json, &mut hook)
+    } else {
+        native_family_binding::execute_wire_with_control(family, wire_json, &mut hook)
+    })
 }
 
 #[cfg(feature = "native-postgresql")]
@@ -4719,9 +4724,17 @@ fn copy_python_consumer_value(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyRes
     python_value::to_python(py, &value, &mut ctx)
 }
 
+fn value_context<'a>(catalog: bool) -> Context<'a> {
+    if catalog { Context::catalog() } else { Context::ordinary() }
+}
+
 #[pyfunction]
-fn copy_python_json_value(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<PyObject> {
-    let mut ctx = Context::ordinary();
+fn copy_python_json_value(
+    py: Python<'_>,
+    value: &Bound<'_, PyAny>,
+    catalog: bool,
+) -> PyResult<PyObject> {
+    let mut ctx = value_context(catalog);
     let mut count = 0usize;
     let value = python_value::from_python(py, value, &mut ctx, 0, &mut count).map_err(py_error)?;
     let (projected, snapshot) = value.admit_core_snapshot(&mut ctx).map_err(py_error)?;
@@ -5142,8 +5155,9 @@ fn read_python_value(
     py: Python<'_>,
     source: &Bound<'_, PyAny>,
     format: &str,
+    catalog: bool,
 ) -> PyResult<PyObject> {
-    let mut ctx = Context::ordinary();
+    let mut ctx = value_context(catalog);
     let source = python_value::pytext_from_python(source, &mut ctx).map_err(py_error)?;
     let value =
         umf_core::serialization::read_python_value(&source, parse_format(format)?, &mut ctx)
@@ -5156,8 +5170,9 @@ fn write_python_value(
     py: Python<'_>,
     value: &Bound<'_, PyAny>,
     format: &str,
+    catalog: bool,
 ) -> PyResult<PyObject> {
-    let mut ctx = Context::ordinary();
+    let mut ctx = value_context(catalog);
     let mut count = 0usize;
     let value = python_value::from_python(py, value, &mut ctx, 0, &mut count).map_err(py_error)?;
     let text = umf_core::serialization::write_python_value(&value, parse_format(format)?, &mut ctx)
@@ -5248,11 +5263,12 @@ fn validate_schema_wire(
     resources_wire: &str,
     strict: bool,
     python_minor: u8,
+    catalog: bool,
 ) -> PyResult<String> {
     let mut transport = umf_core_wire::transport_context();
     let schema = umf_core_wire::decode(schema_wire, &mut transport).map_err(py_error)?;
     let resources = schema_resources_from_wire(resources_wire)?;
-    let mut operation = Context::ordinary();
+    let mut operation = value_context(catalog);
     let instance = umf_core_wire::decode(instance_wire, &mut operation).map_err(py_error)?;
     let mut ctx = Context::catalog();
     let version = umf_core::PythonReVersion::from_minor(python_minor).map_err(|error| {
@@ -5461,12 +5477,13 @@ impl NativeEngine {
             .map_err(py_error)?;
         umf_core_wire::encode(&result, &mut umf_core_wire::transport_context()).map_err(py_error)
     }
-    #[pyo3(signature = (document, registry, *, max_work=None, meter=None, is_cancelled=None, now=None, deadline_ms=None))]
+    #[pyo3(signature = (document, registry, *, catalog, max_work=None, meter=None, is_cancelled=None, now=None, deadline_ms=None))]
     fn validate_document(
         &self,
         py: Python<'_>,
         document: &Bound<'_, PyAny>,
         registry: PyRef<'_, NativeRegistry>,
+        catalog: bool,
         max_work: Option<usize>,
         meter: Option<PyObject>,
         is_cancelled: Option<PyObject>,
@@ -5509,7 +5526,7 @@ impl NativeEngine {
             let state = state.clone();
             move || state.borrow_mut().clock()
         };
-        let mut ctx = Context::ordinary();
+        let mut ctx = value_context(catalog);
         if hook_meter {
             ctx = ctx.with_meter(&mut meter_hook);
         }
