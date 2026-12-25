@@ -2749,48 +2749,63 @@ std::thread_local! {
     static WIRE_SCHEMA_COMPILATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-fn admits_last_only(extensions: &[Value]) -> bool {
+fn admits_last_only(extensions: &[Value], ctx: &mut Context<'_>) -> Result<bool, EngineError> {
     fn schema(extension: &Value) -> Option<&Value> {
         field(field(extension, "manifest").unwrap_or(extension), "schema")
     }
-    match extensions {
-        [earlier @ .., last] if !earlier.is_empty() => match schema(last) {
-            None => true,
-            Some(last) => {
-                !has_dynamic_anchor(last)
-                    && !has_nested_identity(last, true)
-                    && !field(last, "$id").is_some_and(|id| {
-                        earlier
-                            .iter()
-                            .filter_map(schema)
-                            .any(|schema| nests_identity(schema, id, true))
-                    })
+    let [earlier @ .., last] = extensions else {
+        return Ok(false);
+    };
+    if earlier.is_empty() {
+        return Ok(false);
+    }
+    let Some(last) = schema(last) else {
+        return Ok(true);
+    };
+    let mut identity = false;
+    scan_schema(last, true, ctx, &mut |key, _, root| {
+        identity |= field_name_equals(key, "$dynamicAnchor")
+            || (!root && (field_name_equals(key, "$id") || field_name_equals(key, "$anchor")));
+    })?;
+    if identity {
+        return Ok(false);
+    }
+    if let Some(id) = field(last, "$id") {
+        for schema in earlier.iter().filter_map(schema) {
+            let mut nested = false;
+            scan_schema(schema, true, ctx, &mut |key, value, root| {
+                nested |= !root && field_name_equals(key, "$id") && value == id;
+            })?;
+            if nested {
+                return Ok(false);
             }
-        },
-        _ => false,
+        }
     }
+    Ok(true)
 }
 
-fn nests_identity(value: &Value, id: &Value, root: bool) -> bool {
+fn scan_schema(
+    value: &Value,
+    root: bool,
+    ctx: &mut Context<'_>,
+    visit: &mut dyn FnMut(&Utf16, &Value, bool),
+) -> Result<(), EngineError> {
+    ctx.charge_work(1, Utf16::default())?;
     match value {
-        Value::Object(fields) => fields.iter().any(|(key, value)| {
-            (!root && field_name_equals(key, "$id") && value == id)
-                || nests_identity(value, id, false)
-        }),
-        Value::Array(items) => items.iter().any(|item| nests_identity(item, id, false)),
-        _ => false,
+        Value::Object(fields) => {
+            for (key, child) in fields {
+                visit(key, child, root);
+                scan_schema(child, false, ctx, visit)?;
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                scan_schema(item, false, ctx, visit)?;
+            }
+        }
+        _ => {}
     }
-}
-
-fn has_nested_identity(value: &Value, root: bool) -> bool {
-    match value {
-        Value::Object(fields) => fields.iter().any(|(key, value)| {
-            (!root && (field_name_equals(key, "$id") || field_name_equals(key, "$anchor")))
-                || has_nested_identity(value, false)
-        }),
-        Value::Array(items) => items.iter().any(|item| has_nested_identity(item, false)),
-        _ => false,
-    }
+    Ok(())
 }
 
 fn has_dynamic_anchor(value: &Value) -> bool {
@@ -3022,10 +3037,9 @@ fn execute_request_inner(
     }
     let mut resources = supplied_resources.unwrap_or_else(|| Value::Object(Vec::new()));
     let registry_value = take_field(&mut request, "registry");
-    let admit_last_only = op == "admit-registration"
-        && matches!(&registry_value, Some(Value::Array(items)) if admits_last_only(items));
+    let admission = op == "admit-registration";
     let cache_key = registry_bytes.filter(|bytes| {
-        !admit_last_only
+        !admission
             && bytes.len() <= 2 * 1024 * 1024
             && matches!(&registry_value, Some(Value::Array(items)) if !items.is_empty())
     });
@@ -3122,6 +3136,7 @@ fn execute_request_inner(
                     ));
                 }
             }
+            let admit_last_only = admission && admits_last_only(&extensions, catalog)?;
             let last = extensions.len().saturating_sub(1);
             for (index, mut extension) in extensions.into_iter().enumerate() {
                 let admitted_earlier = admit_last_only && index < last;

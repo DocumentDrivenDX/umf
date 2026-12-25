@@ -12,7 +12,7 @@ function counted(runtime:ExtensionKindRuntime,incremental:boolean){
  const wrapped:ExtensionKindRuntime={
   ...runtime,
   listKinds:(registry)=>{calls.listKinds++;return runtime.listKinds(registry);},
-  ...(incremental?{admitRegistration:(registry:KindRegistration[])=>{calls.admitRegistration++;calls.admittedLengths.push(registry.length);return runtime.admitRegistration!(registry);}}:{}),
+  admitRegistration:incremental?(registry:KindRegistration[])=>{calls.admitRegistration++;calls.admittedLengths.push(registry.length);return runtime.admitRegistration!(registry);}:undefined,
  };
  return {calls,registry:new Registry(wrapped)};
 }
@@ -37,12 +37,18 @@ test('incremental admission refuses exactly as a full rebuild does',()=>{
  (malformed as {id:string}).id='umf.malformed';
  delete (malformed as {scopes?:unknown}).scopes;
  for(const candidate of [conflicting,malformed,packages[0]!]){
-  const outcomes=[true,false].map(incremental=>{
-   const {registry}=counted(new Registry().kindRuntime,incremental);
+  const runs=[true,false].map(incremental=>{
+   const {calls,registry}=counted(new Registry().kindRuntime,incremental);
    for(const manifest of packages)registry.register(manifest);
-   return refusal(()=>registry.register(candidate));
+   return {calls,outcome:refusal(()=>registry.register(candidate))};
   });
+  const [incremental,full]=runs;
+  expect(incremental!.calls.listKinds).toBe(0);
+  expect(full!.calls.admitRegistration).toBe(0);
+  expect(full!.calls.listKinds).toBe(incremental!.calls.admitRegistration);
+  expect(full!.calls.listKinds).toBeGreaterThan(packages.length-1);
+  const outcomes=runs.map(run=>run.outcome);
   expect(outcomes[0]).not.toBeNull();
   expect(outcomes[0]).toEqual(outcomes[1]!);
  }
-});
+},120000);

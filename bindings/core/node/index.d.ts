@@ -262,6 +262,7 @@ export interface UmfCoreEngine {
   lakeviewDiagnostics(document: unknown): {code:string;path:string;message:string;severity:'error'|'warning'}[];
   validateExtensionPayload(id: string, version: string, payload: unknown, registry?: UmfCoreRegistration[]): unknown;
   listKinds(registry?: UmfCoreRegistration[]): unknown;
+  /** Admit only the last registration; the caller guarantees the earlier ones were admitted together before. Returns the kinds of the last registration. */
   admitRegistration(registry?: UmfCoreRegistration[]): unknown;
   getKind(reference: unknown, registry?: UmfCoreRegistration[]): unknown;
   inspectExtensionKinds(document: unknown, registry?: UmfCoreRegistration[]): unknown;

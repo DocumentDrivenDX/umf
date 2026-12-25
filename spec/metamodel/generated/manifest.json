@@ -2,7 +2,7 @@
   "profile": "umf.metamodel.outputs/1",
   "provenance": {
     "modelSha256": "394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf",
-    "compilerSha256": "695d6e9280631980d8096931e01d463378a6b779b6a4c0820d9adf81c0a5d4a3"
+    "compilerSha256": "22d58f3d442939b69f50335e5f041838c7c8f04b42a80bee0d9e14c6421d7d0e"
   },
   "sources": {
     "spec/metamodel/umf.yaml": "394ded5ee6ffd8ae4465fcedaefb1ccd6eae4da5c259ffddf36b1077a73c11bf",
@@ -70,7 +70,7 @@
     "crates/umf-core/src/bit128_binding.rs": "5c3921120270c199a58151ce35634a5e885e95dc1585a5830aeb6c45866ee8a1",
     "crates/umf-core/src/bit128_dataset.rs": "7c6cf2f709315e7fea473145044e43b9e748b05c4e5c69789e4d7d5ba934d15f",
     "crates/umf-core/src/bulk_actions.rs": "0174dfe87b21c8e494f817c91175f167336f420a154c93ebb8fb257e7ed12d82",
-    "crates/umf-core/src/canonical_codegen_literals.rs": "72fb9a6a36d9a9523b0e78830cfa2153ea39859f89a2f4d6d1f7143b08431857",
+    "crates/umf-core/src/canonical_codegen_literals.rs": "251c8948bb50a41ae75fef48f412e256465273f86827e9d4f4fa955c0ea7a708",
     "crates/umf-core/src/canonical_codegen_literals_independent_tests.rs": "775c3ef3dd5f8927b787f6ed1d4c78a193d7f25a8f7c35e259a98258fdc7bf5d",
     "crates/umf-core/src/canonical_codegen_resources.rs": "bfacfdd785bfbc249a0dbc47167f0cc76d316b298653fb1f332506bc58b596e6",
     "crates/umf-core/src/canonical_static_text_independent_tests.rs": "47f1b57f5523526ee9e3f1719a64a2c536ca806e91b9186e40fd08ae823f169e",
@@ -227,7 +227,7 @@
     "crates/umf-core/src/record_members_inspection.rs": "9fb2c030e50f7557c7b5d7427615d09f8dda438467efee5c89f185b5d8410a9e",
     "crates/umf-core/src/record_values.rs": "24d4ef7a5470b84247ba3a3b468895d8a3dad8b073784e47b92e4a59619ecec1",
     "crates/umf-core/src/reference_links_inspection.rs": "498d0c2d102f67a11cd398fcf87d70eb97137e837d23d1592b073f3bcd7e331d",
-    "crates/umf-core/src/registry.rs": "83e21644d99390257c42c65464cd278c711e2746277a6a7607bc453eea9bb16a",
+    "crates/umf-core/src/registry.rs": "bc570b07a916c6bc6480c05b90ff831e290c4ba41c668fea35499dd2b466bd0a",
     "crates/umf-core/src/registry_construction_tests.rs": "f8e98b8b75ca3fc09cb19c0da052a4f83062edf29e1d0e7139197c2045f3683d",
     "crates/umf-core/src/registry_policy.rs": "f82dd4aa9a6d4f94bc11362148d74eb80d0bc4e20416e1b104472429432661d0",
     "crates/umf-core/src/relationship_extra_projection.rs": "ca5de73ba107ddb9fa714ee6f7a49f63bd9ad705ca73648dcfd69f7b0100dd26",
@@ -1077,8 +1077,8 @@
     "bindings/core/node/build.rs": "fcbd1ff3f627a7553fa1704dc6f558998daff8bc256015c37aace62cc49ce584",
     "bindings/core/node/copy-json-host-input.d.ts": "b1bae6b2f9da1be4596ba3a611443296ead79ec297ac578a94ae38ce2776765e",
     "bindings/core/node/copy-json-host-input.js": "0357ce970764b56bb4e34510ea5e755326b32c0724f970a925e6b175d65bee5d",
-    "bindings/core/node/index.d.ts": "386af6aedbc6ece8b548602ff860472719616236ca5416322632a3495620f22b",
-    "bindings/core/node/index.js": "b53e1cc5dfc48c730cd7eacd1e81fc2f7755032fa79599e19468f34c96825865",
+    "bindings/core/node/index.d.ts": "3eab5f9a9cbb32c4444f432f62c719fb360db4bd0bc47623a3490996c5923a1f",
+    "bindings/core/node/index.js": "40462cf6a56130db3fa37dbc3acf85e6222bc854e502aa862d18935b150f38a3",
     "bindings/core/node/package-runtime.d.ts": "c725e4812b7e5799be3b15c28bf8fd02be3f1c5bd26ceb09dd5cf251003746fc",
     "bindings/core/node/package-runtime.js": "c5db24a4eb31162e10391cd7f087bdc2fefb1c75f76d644e4e86b94484fe0502",
     "bindings/core/node/package.json": "1aba9fb3588ce094c853473fe3fa164a8a8482ab62052492fe9984306012a4d6",
@@ -1219,8 +1219,8 @@
     "bindings/core/wasm/Cargo.toml": "06ccf42e5018585a07b02d797431857d73a739c98df9158389f3ef9a724dda7d",
     "bindings/core/wasm/copy-json-host-input.d.ts": "c49f877c6dfc9a6b4baa7395193c3db1ee7d28a6276fff228dc50682928ed5f9",
     "bindings/core/wasm/copy-json-host-input.js": "1b0062faad7ff38cba2bcc32c04f4a832fce98d6386c39f1e6f4215443bc2750",
-    "bindings/core/wasm/index.d.ts": "b60f0132cb8f060ec1d3fb9dff85bf6c2320144313cb840605b48a08b56a8f49",
-    "bindings/core/wasm/index.js": "e4a2d75496484d8b13711cbe82236906564bd0634ab41f3454baf076452f66ec",
+    "bindings/core/wasm/index.d.ts": "355f7dcf0e9fa2f442dcdc958e1332c6cf3cb7bb40a026619fcde0b6dfd990fa",
+    "bindings/core/wasm/index.js": "f9fd6c84d06e9cc5d9e167aa1f3202584b8724feb20347d3b1aaecce1daac5dc",
     "bindings/core/wasm/intel-mac.js": "d6b64f8a9597876f26b68afd4495bf5ecb7c561be443a23d1496250732c4af9a",
     "bindings/core/wasm/loader-node.js": "66b30336a5ea686015171376b0c2fad7358a13a49a7450ba08116f0449828199",
     "bindings/core/wasm/loader.js": "cccf6d7d75343011a458584ad0bca8b91cdf04db9d576062a5b4bb2dc41e6515",
@@ -1491,7 +1491,7 @@
     "crates/umf-core-wire/src/key_avro_projection_binding.rs": "f576d63732ec461811d95b7f7a0b33f793d2647b8db7b757cf908fa81f3906e3",
     "crates/umf-core-wire/src/key_sqlserver_projection_binding.rs": "400fdf7c906b0b1a7824500ec8a4b0bedac252e8a629b0eac1e253bf9b68d173",
     "crates/umf-core-wire/src/lakeview_legacy_projection_binding.rs": "4c3a83fc56de86a7a9224d729e4fa064270fa91ff7cd78d9006faae73f4e97f2",
-    "crates/umf-core-wire/src/lib.rs": "c66b4b055aefa4ebe7dc9c01de42919be1c7242b9dbf2c52a96836758708d328",
+    "crates/umf-core-wire/src/lib.rs": "9324e3a5afef2b82c9ee55439123a389fc19357583049a0f1cad2df249d21fb6",
     "crates/umf-core-wire/src/medical_projection_binding.rs": "0152e348e52b1f69849d79918af7b367bdff6c58072adf2b23b060f9192048e1",
     "crates/umf-core-wire/src/native_contract_binding.rs": "8b5aaf9cd61f32bac4cb8ff9efff7354e0d98fe841e045941883f98bd3ad4a1c",
     "crates/umf-core-wire/src/native_family_binding.rs": "9e4052adafa64529426ce435e4d6091fe0b2dd73e7cee79aac773c76dc17db2c",
@@ -1713,7 +1713,7 @@
     "crates/umf-core/src/bit128_binding.rs": "5c3921120270c199a58151ce35634a5e885e95dc1585a5830aeb6c45866ee8a1",
     "crates/umf-core/src/bit128_dataset.rs": "7c6cf2f709315e7fea473145044e43b9e748b05c4e5c69789e4d7d5ba934d15f",
     "crates/umf-core/src/bulk_actions.rs": "0174dfe87b21c8e494f817c91175f167336f420a154c93ebb8fb257e7ed12d82",
-    "crates/umf-core/src/canonical_codegen_literals.rs": "72fb9a6a36d9a9523b0e78830cfa2153ea39859f89a2f4d6d1f7143b08431857",
+    "crates/umf-core/src/canonical_codegen_literals.rs": "251c8948bb50a41ae75fef48f412e256465273f86827e9d4f4fa955c0ea7a708",
     "crates/umf-core/src/canonical_codegen_literals_independent_tests.rs": "775c3ef3dd5f8927b787f6ed1d4c78a193d7f25a8f7c35e259a98258fdc7bf5d",
     "crates/umf-core/src/canonical_codegen_resources.rs": "bfacfdd785bfbc249a0dbc47167f0cc76d316b298653fb1f332506bc58b596e6",
     "crates/umf-core/src/canonical_static_text_independent_tests.rs": "47f1b57f5523526ee9e3f1719a64a2c536ca806e91b9186e40fd08ae823f169e",
@@ -1870,7 +1870,7 @@
     "crates/umf-core/src/record_members_inspection.rs": "9fb2c030e50f7557c7b5d7427615d09f8dda438467efee5c89f185b5d8410a9e",
     "crates/umf-core/src/record_values.rs": "24d4ef7a5470b84247ba3a3b468895d8a3dad8b073784e47b92e4a59619ecec1",
     "crates/umf-core/src/reference_links_inspection.rs": "498d0c2d102f67a11cd398fcf87d70eb97137e837d23d1592b073f3bcd7e331d",
-    "crates/umf-core/src/registry.rs": "83e21644d99390257c42c65464cd278c711e2746277a6a7607bc453eea9bb16a",
+    "crates/umf-core/src/registry.rs": "bc570b07a916c6bc6480c05b90ff831e290c4ba41c668fea35499dd2b466bd0a",
     "crates/umf-core/src/registry_construction_tests.rs": "f8e98b8b75ca3fc09cb19c0da052a4f83062edf29e1d0e7139197c2045f3683d",
     "crates/umf-core/src/registry_policy.rs": "f82dd4aa9a6d4f94bc11362148d74eb80d0bc4e20416e1b104472429432661d0",
     "crates/umf-core/src/relationship_extra_projection.rs": "ca5de73ba107ddb9fa714ee6f7a49f63bd9ad705ca73648dcfd69f7b0100dd26",
@@ -2722,8 +2722,8 @@
     "bindings/core/node/build.rs": "fcbd1ff3f627a7553fa1704dc6f558998daff8bc256015c37aace62cc49ce584",
     "bindings/core/node/copy-json-host-input.d.ts": "b1bae6b2f9da1be4596ba3a611443296ead79ec297ac578a94ae38ce2776765e",
     "bindings/core/node/copy-json-host-input.js": "0357ce970764b56bb4e34510ea5e755326b32c0724f970a925e6b175d65bee5d",
-    "bindings/core/node/index.d.ts": "386af6aedbc6ece8b548602ff860472719616236ca5416322632a3495620f22b",
-    "bindings/core/node/index.js": "b53e1cc5dfc48c730cd7eacd1e81fc2f7755032fa79599e19468f34c96825865",
+    "bindings/core/node/index.d.ts": "3eab5f9a9cbb32c4444f432f62c719fb360db4bd0bc47623a3490996c5923a1f",
+    "bindings/core/node/index.js": "40462cf6a56130db3fa37dbc3acf85e6222bc854e502aa862d18935b150f38a3",
     "bindings/core/node/package-runtime.d.ts": "c725e4812b7e5799be3b15c28bf8fd02be3f1c5bd26ceb09dd5cf251003746fc",
     "bindings/core/node/package-runtime.js": "c5db24a4eb31162e10391cd7f087bdc2fefb1c75f76d644e4e86b94484fe0502",
     "bindings/core/node/package.json": "1aba9fb3588ce094c853473fe3fa164a8a8482ab62052492fe9984306012a4d6",
@@ -2864,8 +2864,8 @@
     "bindings/core/wasm/Cargo.toml": "06ccf42e5018585a07b02d797431857d73a739c98df9158389f3ef9a724dda7d",
     "bindings/core/wasm/copy-json-host-input.d.ts": "c49f877c6dfc9a6b4baa7395193c3db1ee7d28a6276fff228dc50682928ed5f9",
     "bindings/core/wasm/copy-json-host-input.js": "1b0062faad7ff38cba2bcc32c04f4a832fce98d6386c39f1e6f4215443bc2750",
-    "bindings/core/wasm/index.d.ts": "b60f0132cb8f060ec1d3fb9dff85bf6c2320144313cb840605b48a08b56a8f49",
-    "bindings/core/wasm/index.js": "e4a2d75496484d8b13711cbe82236906564bd0634ab41f3454baf076452f66ec",
+    "bindings/core/wasm/index.d.ts": "355f7dcf0e9fa2f442dcdc958e1332c6cf3cb7bb40a026619fcde0b6dfd990fa",
+    "bindings/core/wasm/index.js": "f9fd6c84d06e9cc5d9e167aa1f3202584b8724feb20347d3b1aaecce1daac5dc",
     "bindings/core/wasm/intel-mac.js": "d6b64f8a9597876f26b68afd4495bf5ecb7c561be443a23d1496250732c4af9a",
     "bindings/core/wasm/loader-node.js": "66b30336a5ea686015171376b0c2fad7358a13a49a7450ba08116f0449828199",
     "bindings/core/wasm/loader.js": "cccf6d7d75343011a458584ad0bca8b91cdf04db9d576062a5b4bb2dc41e6515",
@@ -3136,7 +3136,7 @@
     "crates/umf-core-wire/src/key_avro_projection_binding.rs": "f576d63732ec461811d95b7f7a0b33f793d2647b8db7b757cf908fa81f3906e3",
     "crates/umf-core-wire/src/key_sqlserver_projection_binding.rs": "400fdf7c906b0b1a7824500ec8a4b0bedac252e8a629b0eac1e253bf9b68d173",
     "crates/umf-core-wire/src/lakeview_legacy_projection_binding.rs": "4c3a83fc56de86a7a9224d729e4fa064270fa91ff7cd78d9006faae73f4e97f2",
-    "crates/umf-core-wire/src/lib.rs": "c66b4b055aefa4ebe7dc9c01de42919be1c7242b9dbf2c52a96836758708d328",
+    "crates/umf-core-wire/src/lib.rs": "9324e3a5afef2b82c9ee55439123a389fc19357583049a0f1cad2df249d21fb6",
     "crates/umf-core-wire/src/medical_projection_binding.rs": "0152e348e52b1f69849d79918af7b367bdff6c58072adf2b23b060f9192048e1",
     "crates/umf-core-wire/src/native_contract_binding.rs": "8b5aaf9cd61f32bac4cb8ff9efff7354e0d98fe841e045941883f98bd3ad4a1c",
     "crates/umf-core-wire/src/native_family_binding.rs": "9e4052adafa64529426ce435e4d6091fe0b2dd73e7cee79aac773c76dc17db2c",
@@ -3302,15 +3302,15 @@
   },
   "outputs": {
     "spec/core/schema.json": {
-      "sha256": "df5c764f9fa2a5b47c6a0430df32da3a15cd95ea54aa2c2386375207a1ec25bd",
+      "sha256": "9175e5c09785fa807442c6d5a613ea990973a3b973934cc627e1dacade7873f7",
       "bytes": 45726
     },
     "spec/core/semantic-type-reference.schema.json": {
-      "sha256": "01cf6a359121c2433d9225702c061ce7c47a984131c1e399c66baf77e4f631ae",
+      "sha256": "36a4fc1ff33b6bfde4f61a31455abe19900cd22fc17452ac30d1469d4517f361",
       "bytes": 45847
     },
     "spec/core/extension-package.schema.json": {
-      "sha256": "38834183eca0bef29e42113e832c59d83238580389194df865d51d0c8e37c5d5",
+      "sha256": "0b80848a6dc22dad007742babc0fec5415bf360133e0eaae869dcfe4e4e0f785",
       "bytes": 45385
     },
     "spec/metamodel/package.json": {
@@ -3318,23 +3318,23 @@
       "bytes": 1376
     },
     "spec/metamodel/generated/core-constraints.json": {
-      "sha256": "a495a1daa11433164bd62625458338f2d343ccecbf5d2c457113578752f4f851",
+      "sha256": "33ab8fabd03435f5711be4a7b53746f69eef7660d8f53d0b8347c6e76a67689d",
       "bytes": 196631
     },
     "spec/metamodel/generated/domain-policy.json": {
-      "sha256": "325a2e8b8450855ef5838638754cc5134f87c79ccba600cd6686b7cdc86bb3d2",
+      "sha256": "e98b0d245895a804fcb011bd6f15f03cc8e852d5cc4bf3ea87b6ef895f649686",
       "bytes": 15367
     },
     "spec/metamodel/generated/python-shapes.json": {
-      "sha256": "04e4891368cd19569f5158c1069d7d831162eb246119abc49bef0e098dfdc333",
+      "sha256": "cd44e2477bdaef7e4f952a3cbcc1e7eafa0edc9ed0f6a0d15efec0a0cd6ac32a",
       "bytes": 99558
     },
     "python/umf_access/src/umf_access/generated_core.py": {
-      "sha256": "2ca3f58e84eacf0bf9c57b32608b137d4c788b17755ec307587e0ae88f06ffa9",
+      "sha256": "fe568fbb878287888f0bf25674b332dd626e3dd8b26c79e36c607c655ce722e3",
       "bytes": 360
     },
     "src/generated/core-model.ts": {
-      "sha256": "76096b6e79fb3ba609d5e4c4eeebbee0c3e06aa9c997870a55a9031e03c2967f",
+      "sha256": "9d749e3ab991a324f564728f41639402eedbbcfcbcd7bee0a54db48f341a125e",
       "bytes": 6764
     },
     "spec/core/facet-operation-v3.schema.json": {
