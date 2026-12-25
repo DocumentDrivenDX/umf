@@ -70,6 +70,16 @@ def test_a_rule_role_that_is_a_member_of_a_role_is_refused(admin, world):  # noq
     assert _attempt(admin, world, before=["GRANT teams_other TO teams_rules"]) == "rule-role-invalid"
 
 
+def test_another_member_of_the_rule_role_is_refused(admin, world):  # noqa: F811
+    assert _attempt(admin, world, after=["GRANT teams_rules TO teams_other"]) == "rule-role-invalid"
+    assert _attempt(admin, world, after=["GRANT teams_rules TO teams_other WITH SET TRUE, INHERIT FALSE"]) == "rule-role-invalid"
+
+
+def test_an_admin_only_creator_row_is_accepted(admin, world):  # noqa: F811
+    outcome = _attempt(admin, world, after=["GRANT teams_rules TO teams_other WITH ADMIN TRUE, SET FALSE, INHERIT FALSE"])
+    _ok(outcome, world)
+
+
 def test_an_owner_that_inherits_the_rule_role_is_refused(admin, world):  # noqa: F811
     assert _attempt(admin, world, before=["GRANT teams_rules TO teams_owner WITH INHERIT TRUE, SET TRUE"]) == "rule-role-invalid"
 

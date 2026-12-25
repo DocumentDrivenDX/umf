@@ -28,7 +28,11 @@ WHERE n.nspname=%s AND p.proname::pg_catalog.text LIKE 'umf\\_member\\_%%' ORDER
 _ROLE = """SELECT r.rolcanlogin, r.rolsuper, r.rolbypassrls, r.rolcreaterole, r.rolreplication, r.rolcreatedb,
  EXISTS(SELECT FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid),
  EXISTS(SELECT FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles o ON o.oid=m.member
-  WHERE m.roleid=r.oid AND o.rolname=%s AND m.inherit_option)
+  WHERE m.roleid=r.oid AND o.rolname=%s AND m.inherit_option),
+ EXISTS(SELECT FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles o ON o.oid=m.member
+  WHERE m.roleid=r.oid
+   AND NOT (o.rolname=%s AND m.set_option AND NOT m.inherit_option AND NOT m.admin_option)
+   AND NOT (m.admin_option AND NOT m.set_option AND NOT m.inherit_option))
 FROM pg_catalog.pg_roles r WHERE r.rolname=%s"""
 
 _OWNED = """SELECT d.classid::pg_catalog.regclass::pg_catalog.text, d.objid
@@ -84,8 +88,8 @@ def _verify_membership_objects(connection: Any, source: dict[str, Any]) -> None:
     if rule is None:
         raise CatalogError("source-mismatch")
     schema, owner, person = configuration["schema"], configuration["ownerRole"], configuration["personRole"]
-    role = _one(connection, _ROLE, (owner, rule))
-    if role != (False, False, False, False, False, False, False, False):
+    role = _one(connection, _ROLE, (owner, owner, rule))
+    if role != (False, False, False, False, False, False, False, False, False):
         raise CatalogError("rule-role-invalid")
     suffix = "_v" + uuid4().hex[:12]
     names = []
