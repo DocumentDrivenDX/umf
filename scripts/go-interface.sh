@@ -19,7 +19,7 @@ cp target/release-c/libumf_core_c.a "$dest/libumf_core_c.a"
 # cmd/go/internal/work/security.go). No profile setting removes them; the machine code is
 # complete without them. Windows has no link file, so it never reaches this step.
 objcopy="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin/rust-objcopy"
-if [ ! -x "$objcopy" ]; then
+if ! "$objcopy" --version >/dev/null 2>&1; then
   echo "rust-objcopy is missing: run 'rustup component add llvm-tools'" >&2
   exit 1
 fi
