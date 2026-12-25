@@ -173,9 +173,30 @@ at `460c8dbf`.
 
 This is the one question specific to `umf.app`. Shared questions are in ADR-010.
 
-| Id | Question | Recommendation |
-| --- | --- | --- |
-| Q-1 | Accept, as one decision after the studio's change report on the example app: the change lists C-1 to C-14 (CONTRACT-091) and D-1 to D-11 (CONTRACT-092); that derived values see only the person's rows (D-2); and that action steps, data steps and notify wait for a later version (D-11)? | Yes. Add a declared read under the batch role later, only if an app needs hidden rows summarised. Steps need their own lowering to `sets/1` |
+**Q-1.** Asked once the studio's change report on the example app exists (track A,
+A7). UMF will run the studio's app language and app behaviour itself. To do that
+safely, it changes two sets of behaviour, and the change report shows which screens
+and numbers change. Accept both lists, as one decision?
+
+1. **The expression fixes, C-1 to C-14 (CONTRACT-091).** Edge cases in formulas stop
+   following JavaScript and follow plain rules: mixed text and numbers are an error
+   instead of a guess, halves round as SQL does, decimals are exact, dates never fall
+   back to the host's clock or time zone, and rows sort by key.
+   *Cost:* a formula that relied on a JavaScript quirk gives a different answer or an
+   error, and the report lists each one. `float` fields are refused until a later
+   version.
+2. **The behaviour changes, D-1 to D-11 (CONTRACT-092).** These are what a person
+   sees: a record with no access rules is visible to nobody (D-1); totals and other
+   derived values count only the rows the person may see (D-2); a refusal no longer
+   reveals that a hidden row exists (D-3); composite keys are refused (D-9) and the
+   host mints keys (D-10); action steps, data steps, notify and batches are not in
+   this version (D-11).
+   *Cost:* apps add access rules where they had none. Dashboards that summarised other
+   people's rows show smaller numbers; a declared batch read can be added later, only
+   if an app needs it. Apps that use steps or notify lose them until a later version.
+
+*Recommendation:* yes. The alternative keeps today's behaviour, which leaks hidden
+rows and cannot run inside the database.
 
 Decided elsewhere, not asked again:
 
@@ -217,7 +238,7 @@ pull request; this design references it and does not restate it.
 
 - **Calendar:** about 6 to 8 weeks. The SD-035 lane is A1, A9 and A10, 4 to 5.5 weeks.
   The other lane is A2 beside A3, A4, A6, A7 and A11, then A5 and A8.
-- **Effort:** 9 to 11 weeks of dependencies and 9.5 to 10 weeks of this design.
+- **Effort:** 8 to 10.5 weeks of dependencies and 9.5 to 10 weeks of this design.
 
 **Track B, writes and checks.** It follows track A.
 
@@ -241,9 +262,13 @@ fixture runs.
 Steps, notify and data steps are a later version and are not sized. All sizes are
 estimates from reading.
 
-**Approval and promotion.** The build is approved once Q-1 is answered. CONTRACT-091 to
-CONTRACT-093 become normative, and `umf.app` 0.2.0 becomes selectable, only after the
-gates of B6 pass (ADR-010 decision 4).
+**What starts now, and what Q-1 gates.** Track A's A3 to A8 and A11 may be built now,
+under the draft contracts, to produce the change report; its dependencies A1, A2, A9
+and A10 are their own designs' work. The owner's answer to Q-1 gates two things:
+accepting CONTRACT-091 and CONTRACT-092, and starting track B. Acceptance itself
+follows ADR-011, once that ADR is accepted: a `Fixtures:` line under every normative
+rule, the gates of B6 as evidence (ADR-010 decision 4), and the owner's approval.
+`umf.app` 0.2.0 becomes selectable only after those gates pass.
 
 ## 10. Not verified
 
