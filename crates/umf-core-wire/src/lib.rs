@@ -358,6 +358,7 @@ pub mod artifact_references_binding;
 mod codegen;
 pub mod core_key_tuple_binding;
 mod fixtures_binding;
+mod read_sets_binding;
 pub mod core_key_verification_binding;
 pub mod core_record_type_verification_binding;
 #[cfg(feature = "embedded-adapters")]
@@ -430,6 +431,10 @@ enum InstalledFactoryStage<'a> {
 
 #[cfg(feature = "codegen")]
 impl CodegenResourcesHandle {
+    pub(crate) fn resources(&self) -> &umf_codegen::CodegenResources {
+        &self.resources
+    }
+
     pub const RESOURCE_NAMES: &'static [&'static str] = &[
             "coreSchema",
             "referenceSchema",
@@ -2943,6 +2948,9 @@ fn execute_request_inner(
     }
     if op == fixtures_binding::COMPARE_OPERATION {
         return fixtures_binding::execute(&request, &mut operation_context);
+    }
+    if read_sets_binding::OPERATIONS.contains(&op.as_str()) {
+        return read_sets_binding::execute(&op, &request, &mut operation_context);
     }
     #[cfg(feature = "codegen")]
     if let Some(operation) = op.strip_prefix("codegen/") {

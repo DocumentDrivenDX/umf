@@ -114,3 +114,23 @@ Its bundle is the output of `umf_codegen.compile_table_deployment` for `table-li
 `table-lifecycle/legal/configuration.json`, and the pass case expects the same bundle back. When the tables package or
 the deployment compiler changes, recompile it, replace the `bundle` of each case (the refusal cases change one member
 of it), and rerun the three loops.
+
+## Read-set fixtures
+
+`fixtures/read-sets/` and `fixtures/failures/classify-cases.cases.json` hold the CONTRACT-090 cases.
+
+- **Operation cases** (`readSets/admit`, `readSets/decode`, `readSets/decodeCursor`, `readSets/encodeCursor`,
+  `failures/classify`) run in the three generic loops. Their expectations are reviewed data: a refusal is
+  `expect.diagnostics` as `[{code, path}]`, a success is `expect.result`.
+- **Database cases** carry the raw-result oracle of the one lowered statement, through the host plug points above:
+  each statement is a `lowered` call and the steps of `migration-during-call` and `single-state` are `action`
+  objects (`commit-migration`, `open-call`, `commit-paired-update`) that the host's `--actions` provider
+  performs. A read-set file holds its UMF document as `source` and its seed rows as `seed`, and not as the
+  harness's `model` and `rows`, which are SQL. The host's providers create the tables from `source` and load
+  `seed`. A refusal the host makes before any business statement (a stale schema) is a `failure` whose `message`
+  is the UMF code. These oracles are unverified: they come from a reviewed simulation of the contract, not from
+  PostgreSQL, and stay provisional until the database gate has run and compared the raw results. A difference is
+  resolved by correcting the oracle or the contract.
+- **Collation.** Ordering and cursor comparison are by the database's collation. The lowering pins one collation
+  for string ordering Fields and uses it in the `ORDER BY` and in the cursor predicate; the fixtures use ASCII
+  values that sort the same under any collation.

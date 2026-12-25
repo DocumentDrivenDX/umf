@@ -159,6 +159,8 @@ digest as `schema`; requests also carry `contract: "umf.access/1"`.
   INVALID, DENIED, CONFLICT, PRECONDITION_FAILED, TOO_MANY_ROWS, LIMIT_EXCEEDED, BUSY,
   UNSUPPORTED, SCHEMA_MISMATCH, WRITE_OUTCOME_UNKNOWN, NOT_YET_CURRENT and
   INVALID_CURSOR. Unknown/malformed responses fail closed.
+[CONTRACT-090](CONTRACT-090-declared-read-sets.md) proposes a fourth request kind,
+`readSet`, for declared trees of reads. It is not implemented.
 
 Integers and decimals use `integerToken` / `decimalToken` tagged strings;
 UUID uses `uuid`; bits128 uses exactly 16 bytes encoded as `bits128Hex`;
@@ -366,8 +368,9 @@ Projection order follows the explicit Field list. Singleton/count result bounds
 are exactly one. Count has no projected fields
 or ordering. Row results require nonempty projections. `one` and `optional` must
 verify their cardinality; `many` must refuse truncation. A page names an original
-Key, orders by its complete component list ascending, and projects every Key
-component. The host binds continuation to operation, exact inputs, source,
+Key, orders by Fields whose suffix is that Key's complete component list in
+declared order, with ascending and descending directions as CONTRACT-081's keyset
+ordering allows, and projects every Key component. The host binds continuation to operation, exact inputs, source,
 deployment/ledger generation, verified principal and current role/policy scope.
 Statement consistency describes one native statement, never a cross-page
 snapshot. Transaction consistency uses the caller's admitted transaction context.
