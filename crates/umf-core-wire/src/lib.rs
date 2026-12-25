@@ -3253,6 +3253,8 @@ fn execute_request_inner(
             | "model/readCoreKeyTupleBytes"
             | "model/prepareCoreKeyTuples"
             | "model/encodePreparedCoreKeyTuple"
+            | "model/encodePreparedCoreKeyTupleHex"
+            | "model/evaluatePreparedCoreRecordValues"
             | "model/verifyPreparedCoreKeyTuple"
             | "model/validateCsvBooleanLexical"
             | "model/verifyCsvBooleanLexical"
@@ -3704,6 +3706,27 @@ fn model_operation(
                 capabilities,
                 ctx,
             )?
+        }
+        "model/encodePreparedCoreKeyTupleHex" => {
+            let prepared = umf_core::core_key_tuple::prepare_core_key_tuples(
+                value("source")?,
+                engine,
+                registry,
+                capabilities,
+                ctx,
+            )?;
+            prepared.encode_hex(
+                value("identity")?,
+                value("values")?,
+                engine,
+                registry,
+                capabilities,
+                ctx,
+            )?
+        }
+        "model/evaluatePreparedCoreRecordValues" => {
+            umf_core::PreparedCoreRecordValues::prepare(engine, value("source")?.clone(), ctx)?
+                .evaluate(engine, value("identity")?, value("values")?, ctx)?
         }
         "model/verifyPreparedCoreKeyTuple" => {
             let prepared = umf_core::core_key_tuple::prepare_core_key_tuples(
