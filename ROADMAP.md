@@ -31,5 +31,7 @@ exercises it.
   design, nothing implemented (`docs/helix/02-design/solution-designs/SD-035-row-rule-values-and-memberships.md`).
 - Saga and Actions: native execution conformance stays with the consumers; the vocabularies and assessment are here
   (`docs/helix/05-deploy/sagas.md`).
+- `umf.actions.tx/2` decisions as pure functions of the core, with execution left to the host: proposed, waiting for
+  the owner's review (`docs/helix/02-design/solution-designs/SD-911-tx2-decision-functions.md`).
 - Domain packs and the Pack Tools generator: more pack inputs and targets (`docs/helix/01-frame/domain-pack-roadmap.md`).
 - Praxis lifecycle asks (`docs/helix/01-frame/praxis-lifecycle-roadmap.md`).
