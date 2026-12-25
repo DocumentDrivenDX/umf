@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Small helpers over UMF's lossless core value representation.
 
 use umf_core::{Context, EngineError, Utf16, Value};
 
-/// Admit and copy a raw operation argument using the core carrier's duplicate,
-/// numeric, depth, value-count, and cooperative work checks.
 pub fn admit_json(value: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     ctx.with_work_phase("native-copies-and-projections", |ctx| umf_core::copy_json(value, ctx))
 }
 
-/// Parse source text into an admitted core value. This is syntax parsing only;
-/// semantic document validation is provided by [`crate::CodegenEngine`].
 pub fn read_source_value(
     source: &Utf16,
     format: umf_core::serialization::Format,
@@ -57,18 +52,12 @@ mod tests {
 
     #[test]
     fn raw_value_admission_does_not_apply_the_source_text_ceiling() {
-        // Raw bundle/output values are not source documents. The source parser
-        // has its own byte limit; this boundary charges cooperative work and
-        // validates the JSON tree without rejecting a large individual string.
         let text = Utf16::from("x".repeat(4_000_001));
         let value = Value::String(text.clone());
         assert_eq!(admit_json(&value, &mut Context::ordinary()).unwrap(), value);
     }
 }
 
-/// JavaScript's own enumerable string-key order: canonical array indices first
-/// in numeric order, then other keys in original insertion order. This is a
-/// compiler interpretation helper; the lossless carrier retains original order.
 pub(crate) fn js_object_members<'a>(
     value: &'a Value,
     ctx: &mut Context<'_>,
@@ -107,11 +96,6 @@ pub(crate) fn js_object_members<'a>(
     Ok(result)
 }
 
-/// Recover the retained JavaScript copy walk's first depth/value refusal path.
-/// The core copy kernel may reserve a complete array at its parent. R3 keeps
-/// that kernel and projects only its refusal pointer in source traversal order.
-/// Frames borrow the tree; one mutable pointer and a depth-bounded stack avoid
-/// materializing or recursively dropping a second document.
 pub(crate) fn source_limit_path(
     value: &Value,
     ctx: &mut Context<'_>,

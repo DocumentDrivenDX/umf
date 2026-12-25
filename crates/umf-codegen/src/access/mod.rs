@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Stage-one typed access package generation and compatibility diffing.
 
 mod admission;
 mod emitter;
@@ -23,8 +22,6 @@ thread_local! {
 }
 
 impl CodegenEngine<'_> {
-    /// Inspect authored access views using the package generator's semantic kernel.
-    /// This returns copied partial records and ordered diagnostics, never native admission.
     pub fn inspect_access_views(
         &self,
         document: &Value,
@@ -94,7 +91,6 @@ impl CodegenEngine<'_> {
     })
 }
 
-    /// Build one typed Python access package from explicit request/profile values.
     pub fn generate_access_package(
         &self,
         request: &Value,
@@ -268,7 +264,6 @@ fn pointer_cmp_utf16(a: &Utf16, b: &Utf16) -> std::cmp::Ordering {
     }
 }
 
-// Reserve each conversion before allocating its UTF-8 representation.
 fn metered_string(
     value: &Value,
     key: &str,
@@ -368,7 +363,6 @@ fn interleave_action_dispositions(
     };
     let raw_count = batches.iter().map(|(raw, _)| raw).sum::<usize>();
     let semantic_count = batches.iter().map(|(_, semantic)| semantic).sum::<usize>();
-    // Every admitted action appends one semantic disposition per obligation.
     if items.len() != base + raw_count + semantic_count {
         return Err(EngineError::new(
             "INTERNAL",
@@ -628,7 +622,6 @@ fn collect_dispositions(
     }
     let mut out = Vec::new();
     let mut id = 0usize;
-    // Only admitted relationships/searches contribute semantic dispositions.
     for relation in relations {
         charge_clone_tree(at(relation, "pointer"), ctx)?;
         let n = id;
@@ -2351,9 +2344,6 @@ fn generate(
         match crate::actions::inspect_document(&document, _engine.resources(), None, ctx) {
             Ok(value) => value,
             Err(error) if !error.is_control_failure() => {
-                // The access wrapper intentionally maps any thrown inspectActions
-                // refusal to its historical reference diagnostic. The analyzer's
-                // own public operation preserves its richer error separately.
                 diagnostics.push(obj([
                     ("code", s("REFERENCE")),
                     ("sourceId", s(&logical)),
@@ -3024,10 +3014,6 @@ fn generate(
     if !diagnostics.is_empty() {
         let mut dispositions = arr(disposition_values);
         apply_not_expressible(&mut dispositions, &not_expressible, ctx)?;
-        // The TypeScript refusal result still explains every selected action
-        // leaf that was admitted before a later semantic refusal. Retain those
-        // source dispositions (with final deterministic IDs) instead of
-        // dropping them on this early return.
         if let Value::Array(items) = &mut dispositions {
             for mut raw in action_raw_dispositions {
                 if let Value::Object(fields) = &mut raw {
@@ -3239,9 +3225,6 @@ fn generate(
     normalize_action_unknowns(&mut dispositions, &diagnostics, ctx)?;
     sort_dispositions(&mut dispositions, ctx)?;
     let obligations = arr(obligations);
-    // Keep the TypeScript bundle ceilings at their original operation phase.
-    // The manifest is intentionally measured with the generated files and is
-    // not fed back through the ordinary per-Value four-megabyte admission cap.
     let mut source_bytes = 0usize;
     for source in crate::value::array_items(member(&request, "sources").unwrap_or(&Value::Null))
         .unwrap_or(&[])
@@ -3396,10 +3379,6 @@ fn generate(
 }
 
 impl CodegenEngine<'_> {
-    /// Compare two generated access results by their public symbol inventory.
-    /// The stage-one generator owns semantic signature inspection; this first
-    /// layer preserves exact input symbols and reports additions/removals and
-    /// bundle-digest changes without claiming data compatibility.
     pub fn diff_access_packages(
         &self,
         before: &Value,
@@ -3474,7 +3453,6 @@ impl<'a> DiffPackage<'a> {
             let document = engine
                 .read_document(text, format, ctx)
                 .map_err(diff_input_error)?;
-            // JS Map construction retains the last document for duplicate IDs.
             let mut found = None;
             for (index, (name, _)) in documents.iter().enumerate() {
                 ctx.charge_work(name.len().saturating_add(1), Utf16::from("/files"))?;
@@ -4064,7 +4042,6 @@ fn diff_public_name(
     Ok(python.and_then(|v| v.to_utf8().ok()).unwrap_or_default())
 }
 fn diff_class_name(value: &str) -> String {
-    // Same two acronym/camel boundaries as the TypeScript symbol matcher.
     let chars = value
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
@@ -4143,20 +4120,10 @@ fn diff(
     after: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    // Admit both complete public values before inspecting any nested member.
-    // This catches duplicate object keys/non-finite values and charges copies
-    // before the maps below allocate their own indexes.
     let before = crate::value::admit_json(before, ctx)?;
     let after = crate::value::admit_json(after, ctx)?;
-    // Signature normalization recursively serializes retained raw metadata.
-    // Precharge a conservative escaped-text bound for both full results before
-    // any stable strings, ordered maps, or compatibility comparison vectors
-    // are allocated.
     let mut before_package = DiffPackage::new(engine, &before, ctx)?;
     let mut after_package = DiffPackage::new(engine, &after, ctx)?;
-    // The TS comparator uses a stable structural encoding. `stable_value`
-    // retains UTF-16 code units (including lone surrogates) and sorts keys by
-    // the same code-unit order, so no UTF-8 round-trip can collapse meaning.
     fn file_hash<'a>(
         v: &'a Value,
         path: &Value,

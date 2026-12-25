@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Controls must remain live after public admission and inside migration work.
 use std::{fs, path::Path};
 use umf_codegen::value::member;
 use umf_codegen::{CodegenEngine, CodegenResources};
@@ -691,9 +690,6 @@ fn g02_quoted_column_named_like_a_not_null_clause_stays_gated_by_outside_quotes(
             _ => None,
         })
         .is_some_and(|sql| sql.contains(" ADD COLUMN ")));
-    // The clause gates must see keywords outside quoted identifiers only: the
-    // appended column name embeds " SET NOT NULL", yet it is still annotated
-    // add-column and paired with the real tightening step.
     assert!(member(&steps[0], "sql")
         .and_then(|value| match value {
             Value::String(text) => text.to_utf8().ok(),

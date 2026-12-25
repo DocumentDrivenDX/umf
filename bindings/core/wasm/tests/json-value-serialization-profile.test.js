@@ -83,6 +83,3 @@ test('WASM JSON-value writer charges host admission before proxy reflection and 
   expect(transportCalls.writeCalls).toBeUndefined();
 });
 
-// Live TypeScript host-oracle comparison lives in
-// scripts/rust-migration/r8/json-value-host-admission.test.js so the binding
-// boundary scan cannot gain a reference semantic import.

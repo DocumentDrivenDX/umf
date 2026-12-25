@@ -175,10 +175,6 @@ fn admitted_snapshot_path_uses_same_semantics_without_recopying_host_values() {
     assert_eq!(actual, expected);
 }
 
-// --- Prepared evaluator (for bulk loaders) --------------------------------
-
-/// The prepared type holds owned `Value`/`Validation` data only; pin its
-/// thread-safety at compile time, because bulk loaders share it across threads.
 fn assert_send_sync<T: Send + Sync>() {}
 
 fn serialized(value: &Value) -> String {
@@ -218,9 +214,6 @@ fn values_equal(left: &Value, right: &Value) -> bool {
     }
 }
 
-/// The prepared evaluator must agree with the public API outcome-for-outcome:
-/// successes compare key-for-key minus the embedded `source`, refusals compare
-/// `code`, `path` and `message` exactly.
 fn compare_outcomes(id: &str, public: Result<Value, EngineError>, evaluated: Result<Value, EngineError>) {
     match (public, evaluated) {
         (Ok(public), Ok(evaluated)) => {
@@ -306,12 +299,6 @@ fn prepared_evaluator_matches_public_api_on_frozen_fixtures() {
     }
 }
 
-/// Review P2-1: the structural-limit divergence is intentional, pinned here,
-/// and deliberately not closed. The frozen `depthCase` source carries a
-/// 127-deep `x-deep` member: the public API validates the finished result
-/// together with the embedded source and refuses past `max_depth` at
-/// `/source/x-deep`, while the prepared evaluator validates only the body and
-/// accepts the same record.
 #[test]
 fn prepared_evaluator_pins_the_frozen_depth_case_divergence() {
     let packet = parse(include_str!(
@@ -334,7 +321,6 @@ fn prepared_evaluator_pins_the_frozen_depth_case_divergence() {
     let engine = engine();
     let identity = item_identity();
     let values = good_record();
-    // The public API refuses the finished result at the frozen path.
     let public = umf_core::record_values::validate_core_record_values(
         &engine,
         &deep_source,
@@ -350,8 +336,6 @@ fn prepared_evaluator_pins_the_frozen_depth_case_divergence() {
         public.message.to_utf8().unwrap(),
         string(get(expected, "message")).unwrap().to_utf8().unwrap()
     );
-    // The same source prepares, and the same record evaluates: the body never
-    // embeds the deep source, so no structural limit is reached.
     let prepared =
         PreparedCoreRecordValues::prepare(&engine, deep_source, &mut Context::ordinary()).unwrap();
     let evaluated = prepared
@@ -364,9 +348,6 @@ fn prepared_evaluator_pins_the_frozen_depth_case_divergence() {
     );
 }
 
-/// Review P2-2: identity and values cross the same owned-tree admission as the
-/// public API's input copies. Duplicate keys and typed literal errors follow
-/// the same rules outside the one documented limit case.
 #[test]
 fn prepared_evaluator_admits_identity_and_values_exactly_like_the_public_api() {
     let engine = engine();
@@ -432,10 +413,6 @@ fn prepared_evaluator_admits_identity_and_values_exactly_like_the_public_api() {
     }
 }
 
-/// Deterministic generated record states over the fixture document: the value
-/// carriers a bulk loader uses, nulls, missing, unknown and repeated fields, and
-/// strings of 0, 1 and 70,000 characters. Every record must agree with the public
-/// API outcome-for-outcome.
 fn sweep_entries(i: usize, long: &str) -> Vec<Value> {
     let label = field("fixture", "label");
     let caption = field("fixture", "caption");
@@ -498,9 +475,6 @@ fn count_nodes(value: &Value) -> usize {
     }
 }
 
-/// The `max_values` half of the documented divergence, pinned on both sides:
-/// under a limit the body fits but body plus source does not, the public API
-/// refuses with `LIMIT` while the prepared evaluator accepts the body.
 #[test]
 fn structural_limit_case_is_pinned_for_both_apis() {
     let engine = engine();
@@ -526,7 +500,6 @@ fn structural_limit_case_is_pinned_for_both_apis() {
     .unwrap();
     let total = count_nodes(&full);
     let source_nodes = count_nodes(get(&full, "source").unwrap());
-    // The body fits under this limit; the body plus the embedded source does not.
     let limit = total - source_nodes + source_nodes / 2;
     let limits = umf_core::Limits {
         max_values: limit,

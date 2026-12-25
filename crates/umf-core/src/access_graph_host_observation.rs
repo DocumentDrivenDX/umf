@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Host-observation primitives for Python captured graph validation.
-//!
-//! Rust directs live graph reads in Python expression order. The current
-//! profile remains private observer infrastructure; it is not a graph
-//! validator or a public capture route.
 
 use crate::Utf16;
 use std::collections::HashSet;
@@ -44,9 +40,6 @@ pub trait FieldRefObserver {
     fn read(&mut self, field: &'static str) -> Result<ObservedField, ObservationError>;
 }
 
-/// Opaque live-object operations used by the Rust-directed terminal prefix
-/// walker. Every method is one host observation; implementations must not
-/// cache attribute results and must retain any original host exception.
 pub trait CaptureGraphHostObserver {
     type Handle: Copy;
 
@@ -108,10 +101,6 @@ pub enum StructuralType {
     Tuple,
 }
 
-/// Execute the bounded FieldRef / Join / tuple branch of `_validate_node.visit`.
-/// SearchLeg and Node remain explicitly refused because each has semantic
-/// checks before recursive visitation. Other opaque leaves follow the
-/// predecessor's no-op behavior.
 pub fn observe_field_join_tuple_prefix<H: Copy>(
     context: &mut crate::Context<'_>,
     host: &mut impl CaptureGraphHostObserver<Handle = H>,
@@ -121,10 +110,6 @@ pub fn observe_field_join_tuple_prefix<H: Copy>(
     observe_field_join_tuple_value(context, host, value, allowed, 0)
 }
 
-/// Observe the bounded SearchLeg branch for legs with no bound value and no
-/// nested legs. The full branch's parameter/carrier semantics remain outside
-/// this private prefix; this operation preserves the live owner and field
-/// reads before refusing any nonempty continuation.
 pub fn observe_empty_search_leg_prefix<H: Copy>(
     context: &mut crate::Context<'_>,
     host: &mut impl CaptureGraphHostObserver<Handle = H>,
@@ -150,7 +135,6 @@ pub fn observe_empty_search_leg_prefix<H: Copy>(
     if search_module != root_module || search_element != root_element {
         return Err(ObservationError::SearchForeignRecord);
     }
-    // The predecessor reads kind only on the non-None value path.
     let leg_value = attr(context, host, value, "value")?;
     if !matches!(leg_value, ObservedValue::None) {
         return Err(ObservationError::UnsupportedValue);
@@ -163,9 +147,6 @@ pub fn observe_empty_search_leg_prefix<H: Copy>(
     Ok(())
 }
 
-/// Observe the exact keyword SearchLeg leaf used by the private Python
-/// capture route. `declared_name` and `string_carrier` come from the already
-/// resolved signature; all graph reads remain demand driven here.
 pub fn observe_keyword_search_leg<H: Copy>(
     context: &mut crate::Context<'_>,
     host: &mut impl CaptureGraphHostObserver<Handle = H>,
@@ -198,7 +179,6 @@ pub fn observe_keyword_search_leg<H: Copy>(
     if matches!(first_value, ObservedValue::None) {
         return Err(ObservationError::UnsupportedValue);
     }
-    // The predecessor reads `value` again for `.op`, then again for `.args`.
     let node_for_op = object(attr(context, host, value, "value")?)?;
     let op = text(attr(context, host, node_for_op, "op")?)?;
     if op != Utf16::from("param") {
@@ -226,7 +206,6 @@ pub fn observe_keyword_search_leg<H: Copy>(
     if !budgeted(context, || host.is_exact_instance(node, GraphType::Node))? {
         return Err(ObservationError::SearchBoundParameter);
     }
-    // `_validate_node.visit` deliberately rereads `op` at each ordered branch.
     for _ in 0..3 {
         if text(attr(context, host, node, "op")?)? != Utf16::from("param") {
             return Err(ObservationError::SearchBoundParameter);
@@ -237,8 +216,6 @@ pub fn observe_keyword_search_leg<H: Copy>(
     if budgeted(context, || host.exact_text(recursive_arg0))? != *declared_name {
         return Err(ObservationError::SearchParameterCarrier);
     }
-    // The key_param-specific components/identity checks are each separate
-    // `op` reads even when the operation is `param`.
     for _ in 0..4 {
         if text(attr(context, host, node, "op")?)? != Utf16::from("param") {
             return Err(ObservationError::SearchBoundParameter);
@@ -325,12 +302,6 @@ pub struct TerminalJoinObservation {
     pub steps_exact_tuple: bool,
 }
 
-/// Observe owner references in a node's structural child graph after the
-/// caller has completed that node's semantic checks. This deliberately does
-/// not read `op` or admit SearchLeg: `_validate_node.visit` performs several
-/// ordered, op-specific checks before child traversal, and SearchLeg has its
-/// own declaration and parameter semantics. It is therefore a scheduling
-/// primitive, not a standalone field validator.
 pub fn observe_structural_field_owners<H: Copy>(
     context: &mut crate::Context<'_>,
     host: &mut impl CaptureGraphHostObserver<Handle = H>,
@@ -465,8 +436,6 @@ fn owner_through_relation<H: Copy>(
     relation: H,
     side: &'static str,
 ) -> Result<Owner, ObservationError> {
-    // Python spells each tuple component as `relation.ref.<field>` (or
-    // `.target.<field>`), so the intermediate property is read three times.
     let module_record = object(attr(context, host, relation, side)?)?;
     let module = text(attr(context, host, module_record, "module")?)?;
     let element_record = object(attr(context, host, relation, side)?)?;
@@ -484,9 +453,6 @@ fn owner_through_relation<H: Copy>(
     })
 }
 
-/// Observe the terminal header, preserve the predecessor's structural pass
-/// order, then collect root and sequential Join owners. This intentionally
-/// does not claim the remaining expression-graph validation semantics.
 pub fn observe_terminal_join_owners<H: Copy>(
     context: &mut crate::Context<'_>,
     host: &mut impl CaptureGraphHostObserver<Handle = H>,
@@ -512,7 +478,6 @@ pub fn observe_terminal_join_owners<H: Copy>(
         return Err(ObservationError::TerminalUnsupported);
     }
 
-    // Keep each `node.args` access distinct, as in `_validate_node`.
     let truth_args = object(attr(context, host, node, "args")?)?;
     if !budgeted(context, || host.truthy(truth_args))? {
         return Err(ObservationError::MissingRecordIdentity);
@@ -524,8 +489,6 @@ pub fn observe_terminal_join_owners<H: Copy>(
     })? {
         return Err(ObservationError::MissingRecordIdentity);
     }
-    // Python reads `node.args[0]` again when assigning `record`, after its
-    // isinstance probe. Keep that live access distinct before the steps read.
     let record_args = object(attr(context, host, node, "args")?)?;
     let record = budgeted(context, || host.get_item(record_args, 0))?;
     let record_exact = budgeted(context, || {
@@ -537,8 +500,6 @@ pub fn observe_terminal_join_owners<H: Copy>(
         host.is_exact_structural(steps, StructuralType::Tuple)
     })?;
 
-    // `selections = [...]` consumes every selected argument before the later
-    // `any(isinstance(..., Node))` short-circuit begins.
     let mut selections = Vec::new();
     let mut steps_empty = true;
     let selection_iter = budgeted(context, || host.iter(steps))?;
@@ -618,10 +579,6 @@ pub fn observe_terminal_join_owners<H: Copy>(
     })
 }
 
-/// Continue the recursive visitor read schedule for the exact empty `all`
-/// profile after terminal and owner checks. On this leaf, each op-specific
-/// branch is a non-match; preserve all six live op reads, then iterate the
-/// terminal args and the empty steps tuple as Python `visit(node)` does.
 fn observe_all_empty_visit_tail<H: Copy>(
     context: &mut crate::Context<'_>,
     host: &mut impl CaptureGraphHostObserver<Handle = H>,
@@ -634,16 +591,11 @@ fn observe_all_empty_visit_tail<H: Copy>(
     let args = object(attr(context, host, node, "args")?)?;
     let args_iter = budgeted(context, || host.iter(args))?;
     while let Some(child) = budgeted(context, || host.next(args_iter))? {
-        // Match `visit(node)`'s ordinary recursive dispatch for each root
-        // argument. Node and SearchLeg children remain explicitly refused by
-        // this prefix walker because their semantic checks precede recursion.
         observe_field_join_tuple_value(context, host, child, allowed, 0)?;
     }
     Ok(())
 }
 
-/// Ask the host for all owner components before comparing, matching Python's
-/// tuple construction `(field.module, field.element, field.alias)`.
 pub fn field_owner_matches(
     observer: &mut impl FieldRefObserver,
     expected: &ExpectedOwner,

@@ -51,7 +51,6 @@ impl Capabilities for NoCapabilities {
 
 #[test]
 fn invalid_document_error_matches_reference_diagnostics_byte_for_byte() {
-    // Frozen from `readDocument(source, 'json')` in the TypeScript reference.
     let expected = r#"[{"code":"SEMANTIC_TYPE_STRUCTURE","path":"/umf","message":"must pass \"const\" keyword validation","severity":"error"},{"code":"SEMANTIC_TYPE_STRUCTURE","path":"/id","message":"must be string","severity":"error"},{"code":"SEMANTIC_TYPE_STRUCTURE","path":"/vocabularies","message":"must be object","severity":"error"}]"#;
     let mut capabilities = NoCapabilities;
     let error = read_document(

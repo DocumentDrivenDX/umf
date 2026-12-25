@@ -67,8 +67,6 @@ fn pack_tools_wire_rejects_wrong_profile_and_operation_without_outputs() {
 
 #[test]
 fn pack_tools_wire_rejects_duplicate_envelope_member() {
-    // Corrupt the tagged member sequence rather than asking the safe encoder
-    // to construct a duplicate-key core Value.
     let encoded = wire(&envelope("umf.pack-tools-wire/1", "pack-tools.generatePackTools"));
     let mut tagged: Json = serde_json::from_str(&encoded).unwrap();
     let members = tagged["members"].as_array_mut().unwrap();

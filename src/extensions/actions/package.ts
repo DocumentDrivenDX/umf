@@ -10,7 +10,6 @@ function freeze(value:unknown):void {
  }
 }
 
-/** Original metadata cannot be widened before a later registry consumer loads. */
 const packageValue=copyJson(manifest) as unknown as ExtensionPackage;
 freeze(packageValue);
 export const actionsPackage=packageValue;

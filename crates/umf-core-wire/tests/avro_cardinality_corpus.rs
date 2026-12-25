@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! One-process production-dispatch replay of the complete frozen TS packet.
 use std::{fs, path::PathBuf};
 use umf_core::{
     serialization::{self, Format},
@@ -117,7 +116,6 @@ fn check(id: &str, op: &str, args: &Value, expected: Option<&Value>, error: Opti
     } else {
         assert_eq!(envelope["status"], "ok", "{id}: {envelope}");
         let actual = decode(envelope["wire"].as_str().unwrap(), &mut Context::ordinary()).unwrap();
-        // Value equality also checks object member order and exact UTF-16.
         if let Some(path) = difference(&actual, expected.unwrap(), "") {
             panic!("{id}: {path}");
         }
@@ -149,8 +147,6 @@ fn complete_frozen_cardinality_corpus_uses_production_dispatch_once_per_process(
     let mut checked = 0;
     for row in rows {
         let id = text(member(row, "id"));
-        // This predecessor host input contains undefined, which JSON cannot
-        // retain. Its explicit missing-property wire counterpart is included.
         if id == "missing-column" {
             continue;
         }

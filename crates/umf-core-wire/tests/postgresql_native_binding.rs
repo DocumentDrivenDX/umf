@@ -267,8 +267,6 @@ fn native_postgresql_parses_edits_deparses_and_reparses_select_one() {
 
 #[test]
 fn native_postgresql_refuses_an_unsupported_ast_version() {
-    // The public AST validator is structural and accepts other i32 version
-    // values. Native PostgreSQL export is pinned to the parser's 170004 AST.
     let structurally_valid = Value::Object(vec![
         (Utf16::from("version"), Value::Number(160004.0)),
         (Utf16::from("stmts"), Value::Array(Vec::new())),

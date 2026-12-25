@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Lossless ordered-value helpers used by generator admission and emission.
 
 use umf_core::{Context, EngineError, Utf16, Value};
 
@@ -73,8 +72,6 @@ pub(crate) fn err(code: &str, path: impl Into<Utf16>, message: &str) -> EngineEr
     EngineError::new(code, path.into(), message)
 }
 
-/// Charge before an input-derived copy or loop. Callers also check cancellation
-/// at loop boundaries; the charge is deliberately operation-local.
 pub(crate) fn precharge(
     ctx: &mut Context<'_>,
     units: usize,

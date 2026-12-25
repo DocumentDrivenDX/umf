@@ -8,7 +8,6 @@ import type {
 import type {Document} from '../model/types';
 import {UmfError} from '../model/errors';
 
-/** The Rust-owned host-input engine surface adapted to the TypeScript public signatures. */
 export interface CoreCardinalityRustEngine {
  inspectCoreCardinality(source:Document,identity:CoreCardinalityIdentity):unknown;
  declareCoreCardinality(source:Document,identity:CoreCardinalityIdentity,request:CoreCardinalityRequest):unknown;
@@ -25,7 +24,6 @@ function rustCall<T>(operation:()=>T,isHostJsonResponseError:(error:unknown)=>bo
  }
 }
 
-/** Keep the public identity object and function signatures identical to the reference API. */
 export function bindCoreCardinalityRust(engine:CoreCardinalityRustEngine,isHostJsonResponseError:(error:unknown)=>boolean=()=>false) {
  return Object.freeze({
   inspectCoreCardinality(source:Document,identity:CoreCardinalityIdentity) {

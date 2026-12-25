@@ -37,7 +37,6 @@ ENVELOPE = 'native-result-envelope'
 
 def _pins():
     path = ROOT / 'python/tests/fixtures/inspector-retained-resources.json'
-    # Repository input is mandatory: missing fixture raises FileNotFoundError.
     raw = path.read_bytes()
     if sha256(raw).hexdigest() != PINNED_FIXTURE_SHA:
         raise AssertionError('Pinned canonical-S nine-resource fixture differs')
@@ -70,7 +69,6 @@ def _cases():
 
 
 def _request_wire(request):
-    # PRIVATE diagnostic transport only. Public feasibility always uses facade.
     return json.dumps(_wire({'op': 'codegen/inspectAccessViews', 'request': request}),
                       separators=(',', ':'))
 
@@ -134,7 +132,6 @@ class _EnvelopeControl:
         self.calls.append(event)
         if self.denial is not None:
             self.after_denial.append(event)
-            # Deliberately different subsequent outcome detects error replacement.
             return ('SECOND_DENIAL_MUST_NOT_ESCAPE', 'overwritten later error', '/wrong')
         denied = (self.total > self.allowance) if self.allowance is not None else (
             phase == ENVELOPE and amount > 0)
@@ -144,14 +141,12 @@ class _EnvelopeControl:
         if self.raise_meter:
             raise RuntimeError(self.message)
         if self.preserve_failure_identity:
-            # Existing owner-control failure metadata, not a new native API.
             self.failure = UmfCoreError(self.code, self.message, self.path)
         return (self.code, self.message, self.path)
 
 
 class PublicRetainedFeasibilityTests(unittest.TestCase):
     def _engine(self, resources=None, **callbacks):
-        # Every public retained success in this class has the SAME strict cap.
         return codegen.CodegenEngine(_resources() if resources is None else resources,
                                      resource_mode=MODE, max_work=LIMIT, **callbacks)
 
@@ -175,8 +170,6 @@ class PublicRetainedFeasibilityTests(unittest.TestCase):
                         self.assertIs(type(amount), int)
                         self.assertGreater(amount, 0)
                         charges[operation[0]].append(amount)
-                    # Fresh resources and a fresh real engine for ALL 51 calls.
-                    # No warm/module-scoped engine substitutes for cold feasibility.
                     engine = self._engine(meter=meter)
                     self.assertGreater(sum(charges['constructor']), 0)
                     self.assertLessEqual(sum(charges['constructor']), LIMIT)
@@ -226,8 +219,6 @@ class PublicRetainedFeasibilityTests(unittest.TestCase):
         with self.assertRaises((TypeError, UmfCoreError)) as invalid: self._engine(resources)
         if isinstance(invalid.exception, UmfCoreError):
             self.assertNotEqual(invalid.exception.code, 'RESOURCE_LIMIT')
-        # A genuine foreign private handle must NEVER replace public resources.
-        # This private factory setup is NOT a public-facade feasibility proof.
         handle = _rust_core.create_codegen_resources(_resources(), lambda amount, phase: None)
         with self.assertRaises(TypeError): self._engine(handle)
         resources = _resources(); resources['coreSchema'] = handle
@@ -245,7 +236,6 @@ class PublicRetainedFeasibilityTests(unittest.TestCase):
         request['document']['uninterpretedDeepContent'] = nested
         with self.assertRaises(UmfCoreError) as failure: engine.call('inspectAccessViews', request)
         self.assertIn(failure.exception.code, ('LIMIT', 'RESOURCE_LIMIT'))
-        # A failed invocation must not poison/reuse its failed allowance.
         self.assertEqual(engine.call('inspectAccessViews', _cases()[0]['request']),
                          {'ok': True, 'result': _cases()[0]['expected']})
 
@@ -258,8 +248,6 @@ class PublicRetainedFeasibilityTests(unittest.TestCase):
         self.assertGreater(total, 1); self.assertLessEqual(total, LIMIT)
         self.assertTrue(any(p == COMPILATION and n > 0 for n,p in state['trace']))
         state = {'trace': [], 'native_seen': False, 'in_native': False}
-        # Negative only: one cumulative construction allowance just below the
-        # actual complete construction cost. No raising/splitting a positive cap.
         with _observe_native(state), self.assertRaises(UmfCoreError) as failure:
             codegen.CodegenEngine(_resources(), resource_mode=MODE, max_work=total - 1)
         self.assertEqual(failure.exception.code, 'RESOURCE_LIMIT')
@@ -356,8 +344,6 @@ class RetainedResourceAdmissionNativeTests(unittest.TestCase):
     def test_safe_numeric_utf16_and_unknown_annotation_admission_is_nonmutating(self):
         annotation = {'null': None, 'booleans': [True, False],
                       'safeIntegers': [0, -1, 9_007_199_254_740_991, -9_007_199_254_740_991],
-                      # Preserve the immutable native Value::number admission:
-                      # finite fractions and safe integral floats, excluding -0.0.
                       'finiteFloats': [0.0, 1.25, -1.25, float(9_007_199_254_740_991)],
                       'utf16': ['astral \U0001f600', 'paired \ud83d\ude00', 'lone \ud800', '\udfff'],
                       'future.vendor': {'opaque': ['\ud800', {'kept': True}]}}
@@ -368,8 +354,6 @@ class RetainedResourceAdmissionNativeTests(unittest.TestCase):
         self.assertEqual(resources['coreSchema']['default'], annotation)
         row = _cases()[0]
         self.assertEqual(engine.call('inspectAccessViews', row['request']), {'ok': True, 'result': row['expected']})
-        # Input admission/immutability and semantic parity are observable here;
-        # opaque handle internals are not exposed or claimed as a bitwise getter.
 
     def test_unsafe_integer_and_nonfinite_resource_values_preserve_number_refusal(self):
         for value in [2 ** 53, -(2 ** 53), 2 ** 53 + 1, -(2 ** 53 + 1),
@@ -377,7 +361,6 @@ class RetainedResourceAdmissionNativeTests(unittest.TestCase):
             with self.subTest(value=repr(value)):
                 with self.assertRaises(UmfCoreError) as failure:
                     self._construct(self._annotated(value))
-                # NUMBER, not a favorable rounding, schema acceptance or quota refusal.
                 self.assertEqual(failure.exception.code, 'NUMBER')
 
     def test_negative_zero_and_unsafe_integral_float_resources_refuse_number(self):
@@ -388,7 +371,6 @@ class RetainedResourceAdmissionNativeTests(unittest.TestCase):
                 self.assertEqual(failure.exception.code, 'NUMBER')
 
     def test_utf16_key_collision_and_nonexact_keys_refuse_without_key_coercion(self):
-        # Distinct Python code-point spellings project to the SAME core UTF16 key.
         collision = {'\U0001f600': 'astral', '\ud83d\ude00': 'explicit pair'}
         self.assertEqual(len(collision), 2)
         with self.assertRaises(UmfCoreError) as failure:
@@ -406,8 +388,6 @@ class RetainedResourceAdmissionNativeTests(unittest.TestCase):
 
     def test_retained_constructor_removes_host_wire_roundtrip_not_only_its_charges(self):
         resources = _resources()
-        # Real native factory remains in use. Only the removed host operation is
-        # poisoned: invoking it rather than eliminating its work fails this test.
         with patch.object(codegen, '_wire', side_effect=AssertionError('retained host wire still executed')), \
              patch.object(codegen, '_from_wire', side_effect=AssertionError('retained host snapshot copy still executed')):
             engine = self._construct(resources)
@@ -443,15 +423,12 @@ class PrivateNativeControlTests(unittest.TestCase):
         if path is not None: self.assertEqual(converted.exception.path, path)
 
     def _envelope_setup(self):
-        # Private setup is NOT charged to or counted as public1M feasibility.
         handle = _rust_core.create_codegen_resources(_resources(), lambda amount, phase: None)
         return handle, _request_wire(_cases()[0]['request'])
 
     def _envelope_denial(self, handle, wire, control, code):
         unpublished = object()
         result = unpublished
-        # Direct owner exception required: never an error-envelope string/partial
-        # result, and no decoding/re-encoding helper may hide the native transport.
         with self.assertRaises(UmfCoreError) as caught:
             result = handle.execute_wire(wire, control)
         control.observed_failure = dict(code=caught.exception.code, message=str(caught.exception),
@@ -478,8 +455,6 @@ class PrivateNativeControlTests(unittest.TestCase):
         return observe
 
     def _retain_envelope_traces(self, scope, lanes):
-        # Emit in finally, including on assertion/native failure. The hosted
-        # controller retains stdout; no new output path or controller API needed.
         retained = {}
         for name, control in lanes.items():
             state = control if type(control) is dict else vars(control)
@@ -500,8 +475,6 @@ class PrivateNativeControlTests(unittest.TestCase):
         reference = dict(calls=[], total=0, denial=None)
         lanes = {'reference': reference}
         try:
-            # Three independently compiled handles, identical pinned resources;
-            # EVERY measured invocation is that handle's FIRST execution.
             reference_handle, wire = self._envelope_setup()
             exact_handle, exact_wire = self._envelope_setup()
             below_handle, below_wire = self._envelope_setup()
@@ -530,8 +503,6 @@ class PrivateNativeControlTests(unittest.TestCase):
             below = _EnvelopeControl(allowance=total - 1, code='RESOURCE_LIMIT')
             lanes['one-below'] = below
             self._envelope_denial(below_handle, below_wire, below, 'RESOURCE_LIMIT')
-            # The first exceeding cumulative charge must match the reference
-            # cold trace exactly, including ALL prior phases, without reset.
             for event in events:
                 if event['cumulative'] > total - 1:
                     self.assertEqual(below.denial, event)
@@ -551,8 +522,6 @@ class PrivateNativeControlTests(unittest.TestCase):
             expected = {'ok': True, 'result': _cases()[0]['expected']}
             self.assertEqual(_native_result(handle.execute_wire(wire, self._trace_observer(first))), expected)
             self.assertEqual(_native_result(handle.execute_wire(wire, self._trace_observer(warm))), expected)
-            # Deliberately no equality, ordering or fixed-saving requirement for
-            # cold vs warm costs. This diagnostic qualifies no public1M case.
             for state in (first, warm):
                 self.assertEqual(state['total'], sum(e['amount'] for e in state['calls']))
                 self.assertTrue(any(e['amount'] > 0 and e['phase'] == ENVELOPE
@@ -577,8 +546,6 @@ class PrivateNativeControlTests(unittest.TestCase):
     def test_private_native_envelope_first_denial_object_survives_without_error_serialization(self):
         handle, wire = self._envelope_setup()
         for request in (wire, '{'):
-            # Malformed tagged input independently exercises the native error
-            # result-envelope path. Its first control denial still wins intact.
             with self.subTest(native_error_path=request == '{'):
                 control = _EnvelopeControl(code='DEADLINE', preserve_failure_identity=True)
                 actual = self._envelope_denial(handle, request, control, 'DEADLINE')
@@ -596,8 +563,6 @@ class PrivateNativeControlTests(unittest.TestCase):
         def control(amount, phase):
             phase_work[phase] = phase_work.get(phase, 0) + amount
             return None
-        # A schema ROOT keyword is not data inside default. Preserve the strict
-        # compiler refusal after actual conversion, not a public work precheck.
         self._failure(lambda: _rust_core.create_codegen_resources(resources, control),
                       'SCHEMA_UNKNOWN_KEYWORD')
         self.assertGreater(phase_work.get(CONVERSION, 0), 0)
@@ -609,8 +574,6 @@ class PrivateNativeControlTests(unittest.TestCase):
                 value = None
                 for _ in range(nesting): value = [value]
                 resources = _resources()
-                # Resource root depth0 -> default DATA depth1 -> final null at
-                # depth128/129. Do not accidentally add the outer resource map.
                 self.assertNotIn('default', resources['coreSchema'])
                 resources['coreSchema']['default'] = value
                 phase_work = {}
@@ -629,8 +592,6 @@ class PrivateNativeControlTests(unittest.TestCase):
 
     def test_private_resource_node_limit_is_not_only_public_work_precheck(self):
         resources = _resources()
-        # Compact host fixture, >1M VALUE OCCURRENCES in the projected tree.
-        # Shared list references are not cycles and cannot discount logical nodes.
         chunk = [None] * 1000
         self.assertNotIn('default', resources['coreSchema'])
         resources['coreSchema']['default'] = [chunk] * 1001
@@ -638,8 +599,6 @@ class PrivateNativeControlTests(unittest.TestCase):
         def control(amount, phase):
             phase_work[phase] = phase_work.get(phase, 0) + amount
             return None
-        # Unlimited PRIVATE callback isolates the existing catalog node bound:
-        # a public1M RESOURCE_LIMIT would not prove the structural guard exists.
         self._failure(lambda: _rust_core.create_codegen_resources(resources, control), 'LIMIT')
         self.assertGreater(phase_work.get(CONVERSION, 0), 0)
 
@@ -798,8 +757,6 @@ class PrivateConstructionIsolationNativeTests(unittest.TestCase):
             changed_resources = _resources()
             self.assertNotIn('default', changed_resources['coreSchema'])
             changed_resources['coreSchema']['default'] = {'future.catalog': ['\ud800', {'kept': True}]}
-            # Intentional semantic-policy variation, NOT a payload carrier:
-            # same schema IDs, different actual constraint on the same document.
             changed_resources['coreSchema']['properties']['id'] = {'type': 'integer'}
             before = json.dumps(changed_resources, ensure_ascii=True, sort_keys=True)
             changed = self._fresh(changed_resources, controls[1])
@@ -820,8 +777,6 @@ class PrivateConstructionIsolationNativeTests(unittest.TestCase):
             for control in controls:
                 self.assertGreater(control.phase_work[CONVERSION], 0)
                 self.assertGreater(control.phase_work[COMPILATION], 0)
-            # No constructor-cost equality/savings assertion: semantic identity
-            # and each cold lifetime's admission are the observable requirements.
         finally:
             print('retained-catalogue-cold-controls ' + json.dumps(
                 [c.receipt() for c in controls]), flush=True)
@@ -862,8 +817,6 @@ class PrivateConstructionIsolationNativeTests(unittest.TestCase):
                         self._fresh(resources, control)
                     with self.assertRaises(UmfCoreError) as converted:
                         _raise_native(native.exception)
-                    # A strict schema/metaschema refusal, never public quota or
-                    # silently distinct origin spellings after UTF16 projection.
                     self.assertTrue(converted.exception.code.startswith('SCHEMA'), converted.exception.code)
                     self.assertGreater(control.phase_work[CONVERSION], 0)
                 finally:
@@ -877,11 +830,8 @@ class PrivateConstructionIsolationNativeTests(unittest.TestCase):
         def control(amount, phase):
             if phase == COMPILATION and amount > 0 and not entered[0]:
                 entered[0] = True
-                # The nested construction is a distinct cold lifetime; no
-                # ambient shared proof or initializer lock may authorize it.
                 nested_handle.append(self._fresh(_resources(), nested))
             return outer(amount, phase)
-        # Preserve the original owner failure by reference through callback.
         control.failure = None
         def owner_control(amount, phase):
             result = control(amount, phase)
@@ -905,8 +855,6 @@ class PrivateConstructionIsolationNativeTests(unittest.TestCase):
             self.assertGreater(nested.phase_work[COMPILATION], 0)
             row = _cases()[0]
             self.assertEqual(self._inspect(nested_handle[0], row), {'ok': True, 'result': row['expected']})
-            # Failed candidate must not leave a reusable success that bypasses
-            # a later cold lifetime's own first conversion control.
             later = _ConstructionControl(deny_phase=CONVERSION)
             with self.assertRaises(UmfCoreError) as subsequent:
                 self._fresh(_resources(), later)

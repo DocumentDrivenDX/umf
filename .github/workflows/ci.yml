@@ -258,7 +258,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        partition: [1, 2, 3, 4, 5, 6, 7, 8]
+        partition: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -278,7 +278,7 @@ jobs:
       - run: >-
           cargo nextest run --archive-file rust-tests.tar.zst --extract-to . --extract-overwrite
           --workspace-remap .
-          --no-fail-fast --partition count:${{ matrix.partition }}/8
+          --no-fail-fast --partition count:${{ matrix.partition }}/4
 
   ts:
     needs: native-addon
@@ -495,6 +495,12 @@ jobs:
     needs: python-native
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # One job per test file: the four files ran serially in one 16-25 minute job, the longest
+        # path of the whole run. The same files run with the same arguments.
+        kind: [functions, grantees, extensions, change]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -527,7 +533,7 @@ jobs:
       - name: Tolerated functions, grantees and extensions on PostgreSQL 18
         run: |
           initdb --version | grep -F ' 18.'
-          python -m pytest -q -p no:cacheprovider --noconftest -n 4 python/umf_access/tests/test_tolerated_*_native.py
+          python -m pytest -q -p no:cacheprovider --noconftest -n 4 python/umf_access/tests/test_tolerated_${{ matrix.kind }}_native.py
 
   python-signed-identity-native:
     needs: python-native

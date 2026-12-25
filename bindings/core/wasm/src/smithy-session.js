@@ -3,8 +3,6 @@ import { encodeRequestWire, fromWire, resultError } from './wire.js';
 
 export const SMITHY_SESSION_PROFILE = 'umf.smithy-native-wire/1';
 
-/** Rust retains all documents, assembly results, and continuation state. This
- * helper invokes only the explicit assembler/selector provided by the caller. */
 export function createSmithySessionOperations(executeSessionWire, hostWork, nativeError = e => Object.assign(new Error(e.message), e)) {
   if (typeof executeSessionWire !== 'function') throw new TypeError('A Rust Smithy session is required');
   const run = (op, fields = {}) => {

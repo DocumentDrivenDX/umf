@@ -5,7 +5,6 @@ import type {Action,ActionRule} from './types';
 interface NativeActionRuleEngine {
  evaluateActionRule(document:unknown,action:unknown,rule:unknown,phase:unknown,state:unknown):boolean;
 }
-/** Host presentation only: the Rust evaluator compiles and evaluates the rule. */
 export function createActionRuleRustDefault(createEngine:()=>NativeActionRuleEngine,isNativeError:(error:unknown)=>boolean){
  let engine:NativeActionRuleEngine|undefined;
  return function evaluate(document:unknown,action:Action,rule:ActionRule,phase:ActionRulePhase,state:ActionRuleState):boolean{

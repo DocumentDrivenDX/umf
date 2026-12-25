@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // @covers US-089-AC20 @covers US-089-AC24
-// Independent consumer controls for previously accepted JSON Schema mechanics.
 // Dynamic recursion/evaluation semantics: JSON Schema 2020-12 core Appendix C,
 // https://json-schema.org/draft/2020-12/json-schema-core#appendix-C
 use umf_core::schema::{CompiledSchema, SchemaResources};

@@ -36,8 +36,6 @@ fn run_wire(wire: &str, options: &[&str]) -> std::process::Output {
 
 #[test]
 fn document_export_matches_frozen_typescript_round_trip_bytes_without_path_dependencies() {
-    // Frozen direct TypeScript document.export capture: 83,233 bytes with the
-    // SHA-256 recorded in the R8 predecessor packet.
     let authored = include_bytes!("../../../fixtures/protobuf/authored.pb");
     let document =
         protobuf_document::import_descriptor_set(authored, "schema", &mut Context::ordinary())

@@ -33,7 +33,6 @@ function rustCall<T>(operation:()=>T):T {
  }
 }
 
-/** Preserve the predecessor's per-operand host admission order while Rust owns semantics. */
 export function bindCoreRelationshipsRust(engine:CoreRelationshipsRustEngine) {
  return Object.freeze({
   inspectCoreRelationships(source:Document,identity:RelationshipModuleIdentity):CoreRelationshipInspection {

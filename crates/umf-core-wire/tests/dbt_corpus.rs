@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Replays one compact predecessor packet through the production DBT wire.
 use std::{fs, path::PathBuf};
 
 use serde_json::Value as Json;
@@ -107,8 +106,6 @@ fn production_wire_matches_complete_frozen_predecessor_outcomes() {
         match expected["status"].as_str() {
             Some("ok") => {
                 assert_eq!(response["status"], "ok", "{label}: {response}");
-                // Exact string comparison covers every returned value, UTF-16
-                // unit, tagged field, and object-member order in the envelope.
                 if response["wire"] != expected["wire"] {
                     let actual =
                         decode(response["wire"].as_str().unwrap(), &mut Context::catalog())

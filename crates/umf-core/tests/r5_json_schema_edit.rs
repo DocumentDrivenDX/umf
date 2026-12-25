@@ -475,8 +475,6 @@ fn expanded_edit_profile_matches_frozen_tree_operations_without_losing_source() 
         Utf16::from(format!("{}\n", r#"{"prefixItems":[{"type":"string"},{"type":"integer"}]}"#))
     );
 
-    // The wider Unicode member profile must retain the pinned oracle's
-    // explicit prototype-property exclusion.
     let proto = imported_schema(
         r#"{"properties":{"__proto__":{"type":"string"}}}"#,
         "urn:umf:r5:tree-proto",

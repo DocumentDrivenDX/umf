@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in tagged transport for Avro Cardinality classification, projection and recovery.
 use crate::{decode, encode, field, result_envelope, text_field};
 use umf_core::{Utf16, Value, context::Context, error::EngineError};
 pub const PROFILE: &str = "umf.avro-cardinality-binding/1.0.0";
 fn request_error(message: &str) -> EngineError {
     EngineError::new("REQUEST", Utf16::default(), message)
 }
-// Fixed schemas are prepared in one admitted cold lifetime. Caller data,
-// counters and limits stay on this Context; no cross-call input cache exists.
 pub fn execute_wire(wire_json: &str) -> String {
     execute_wire_context(wire_json, &mut Context::ordinary(), true)
 }

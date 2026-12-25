@@ -17,7 +17,6 @@ type RustInspector={
   inspectRawTableBinding(binding:Document,logical:Document,target:RawTableBindingTarget,module:string):Validation;
 };
 
-/** Host admission and error presentation around the Rust-owned profile semantics. */
 export function createRawTableBindingInspector(engine:RustInspector) {
  return function inspectRawTableBinding(binding:Document,logical:Document,target:RawTableBindingTarget,module:string):Validation {
   let admittedBinding:Document,admittedLogical:Document,admittedTarget:RawTableBindingTarget,admittedModule:string;

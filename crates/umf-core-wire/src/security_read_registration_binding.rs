@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Stateful registration and evaluation transport for native Security reads.
 use umf_core::{
     security_read_registration::SecurityReadRegistration, Context, EngineError, Utf16, Value,
 };

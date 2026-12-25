@@ -13,8 +13,6 @@ pub(super) enum RootLocation {
 #[derive(Debug)]
 struct RootDescriptor {
     location: RootLocation,
-    // Keep retrieval, authored and dialect-resolved identity distinct. None
-    // of these strings is rewritten to manufacture an alias match.
     retrieval: Option<Utf16>,
     uri: Utf16,
     resolved: Option<Utf16>,
@@ -32,13 +30,9 @@ pub(super) struct ColdResourceIndex {
     policy_roots: BTreeMap<Vec<u16>, usize>,
     dynamic_roots: BTreeMap<Vec<u16>, usize>,
     common: BTreeMap<Vec<u16>, usize>,
-    // One bounded replacement slot per root. A changed Context never reuses
-    // another limits tuple's completed policy. No callbacks while locked.
     policies: Mutex<Vec<Option<(crate::context::Limits, KeywordPolicy)>>>,
 }
 
-// PTH1 private path custody. Fields can only be minted by the actual seed and
-// append producers below. Syntax is not schema/selector admission authority.
 #[cfg(test)]
 thread_local! { static PATH_OBSERVER:std::cell::RefCell<Option<Box<dyn FnMut(&'static str)>>> = std::cell::RefCell::new(None); }
 #[cfg(test)]
@@ -56,8 +50,6 @@ fn path_event(event:&'static str) {
     }}
     #[cfg(not(test))]let _=event;
 }
-/// cfg(test) consumers can observe effects made by the real scoped caller.
-/// In production this compiles to the same inert event sink as path_event.
 #[cfg(test)]
 pub(super) fn scoped_effect_event(event:&'static str) { path_event(event); }
 #[cfg(test)]
@@ -126,8 +118,6 @@ struct PathSyntax {
 #[derive(Debug)]
 pub(crate) struct CarriedPath { text:Utf16, syntax:Option<PathSyntax> }
 
-/// Invocation-local mutable path custody for indexed construction preflight.
-/// Evaluator paths continue to use immutable `CarriedPath` as their oracle.
 pub(super) struct ScopedPreflightPath { text:Utf16, first_hash:Option<usize>, surrogate:bool, origin:std::rc::Rc<std::cell::RefCell<OriginState>>, poisoned:bool }
 pub(super) struct ScopedPreflightMark { length:usize, first_hash:Option<usize>, surrogate:bool, origin:std::rc::Rc<std::cell::RefCell<OriginState>> }
 #[cfg(test)]
@@ -174,8 +164,6 @@ impl ScopedPreflightPath {
     pub(super) fn mark_shares_origin(&self,mark:&ScopedPreflightMark)->bool{std::rc::Rc::ptr_eq(&self.origin,&mark.origin)}
     pub(super) fn mark(&mut self,ctx:&mut Context<'_>)->Result<ScopedPreflightMark,EngineError>{
         if self.poisoned{return Err(EngineError::new("LIMIT",Utf16::default(),"Scoped preflight path is poisoned"));}
-        // Includes one reserved local cleanup unit, usable without callbacks
-        // if recursive work or restoration admission refuses.
         let admission=std::panic::catch_unwind(std::panic::AssertUnwindSafe(||ctx.charge_work(path_words::<ScopedPreflightMark>()+path_words::<ScopedPreflightPath>()+path_words::<std::rc::Rc<std::cell::RefCell<OriginState>>>()+9,Utf16::default())));
         match admission{Ok(Ok(()))=>(),Ok(Err(error))=>{self.poisoned=true;return Err(error);},Err(payload)=>{self.poisoned=true;std::panic::resume_unwind(payload);}}
         Ok(ScopedPreflightMark{length:self.text.len(),first_hash:self.first_hash,surrogate:self.surrogate,origin:std::rc::Rc::clone(&self.origin)})
@@ -246,7 +234,6 @@ impl std::ops::Deref for ScopedPreflightPath { type Target=Utf16; fn deref(&self
 impl std::ops::Deref for CarriedPath { type Target=Utf16; fn deref(&self)->&Utf16 { &self.text } }
 impl CarriedPath {
     pub(super) fn text(&self)->&Utf16 { &self.text }
-    // Plain paths carry no optional proof. The enclosing pair pays its wrapper.
     pub(super) fn plain(text:Utf16)->Self { Self{text,syntax:None} }
     fn origin_work()->usize { 2*(path_words::<std::cell::RefCell<OriginState>>()+2)+4 }
     pub(super) fn seed(text:Utf16,ctx:&mut Context<'_>)->Result<Self,EngineError> {
@@ -264,8 +251,6 @@ impl CarriedPath {
         event("pth-seed-publication");path_event("pth-seed-publication");
         Ok(Self{text,syntax:Some(PathSyntax{first_hash,surrogate,origin:std::rc::Rc::new(std::cell::RefCell::new(OriginState::default()))})})
     }
-    // All clones are immediately preceded by admission, including wrapper,
-    // actual text clone, Rc reference/count movement and eventual drops.
     pub(super) fn clone_work(&self)->usize {
         self.text.clone_work().saturating_add(2*path_words::<Self>()+path_words::<PathSyntax>()+6)
     }
@@ -278,14 +263,9 @@ impl CarriedPath {
     pub(super) fn append(&self,segment:&Utf16,kind:PathKind,ctx:&mut Context<'_>)->Result<Self,EngineError> {
         self.append_observed(segment,kind,ctx,2*path_words::<Vec<u16>>()+path_words::<Utf16>()+path_words::<Self>()+12,&mut |_|{})
     }
-    // The producer performs the exact original spelling operation. extra is
-    // only the enclosing producer's existing paid wrapper/guard work, not a
-    // caller-supplied claim about syntax, origin, admission or eligibility.
     pub(super) fn append_observed(&self,segment:&Utf16,kind:PathKind,ctx:&mut Context<'_>,extra:usize,event:&mut dyn FnMut(&'static str))->Result<Self,EngineError> {
         ctx.charge_work(2*path_words::<PathSyntax>()+8,Utf16::default())?;
         let slash=usize::from(kind==PathKind::InstancePointer || self.text.units().last()!=Some(&47));
-        // The old suffix/escape scan and added syntax tests are admitted before
-        // either read; no full parent scan is performed here.
         ctx.charge_work(segment.len().saturating_mul(5).saturating_add(8),Utf16::default())?;
         event("path-suffix-scan");path_event("pth-append-suffix");
         let mut escaped=0usize;
@@ -376,8 +356,6 @@ pub(super) fn get_ascii_metered<'a>(
     Ok(None)
 }
 
-// Construct only the actual root origin, not a bound over unrelated string
-// annotations. The same original dialect URI normalization is retained.
 pub(super) fn origin(
     schema: &Value,
     dialect: SchemaDialect,
@@ -454,8 +432,6 @@ impl ColdResourceIndex {
         if state.epoch==epoch {
             if let Some(next)=state.epoch.checked_add(1) {
                 let binding=state.binding.get_or_insert_with(||OriginBinding{index:Arc::clone(self),lineage:Arc::clone(lineage),limits:ctx.limits(),profile:ctx.profile(),dialect:owner.dialect,strict:owner.strict,policy:owner.root_keyword_policy,resolved:owner.resolve_references_at_compile,selections:[PathSelection::Pending;3],frame:None});
-                // The callbacks above held no state borrow. An unchanged epoch
-                // proves no reentrant publication replaced the checked binding.
                 binding.selections[slot]=PathSelection::Known(value);state.epoch=next;
             }
         }
@@ -536,8 +512,6 @@ impl ColdResourceIndex {
         base: &str,
         ctx: &mut Context<'_>,
     ) -> Result<Option<usize>, EngineError> {
-        // UTF-8 length bounds UTF-16 units. Admit both decode and temporary
-        // lookup-key storage before constructing it; never trust caller IDs.
         ctx.charge_work(
             base.len().saturating_mul(2).saturating_add(1),
             Utf16::default(),
@@ -644,8 +618,6 @@ impl ColdResourceIndex {
                 return Ok(true);
             }
         }
-        // Only materialize the URI/root diagnostic prefix for a new scope
-        // entry. The live address is branch-local; the index stores locators.
         let end=if let Some(first)=first_hash {
             ctx.charge_work(3,Utf16::default())?;
             first.map_or(0,|i|i+1)
@@ -698,7 +670,6 @@ impl ColdResourceIndex {
     ) -> Result<Option<Arc<Self>>, EngineError> {
         Self::build_with_materialization(owner, ctx, || {})
     }
-    // Owner-private seam: callback marks actual allocation entry, not success.
     fn build_with_materialization(
         owner: &CompiledSchema,
         ctx: &mut Context<'_>,
@@ -737,9 +708,6 @@ impl ColdResourceIndex {
                         if text.is_empty() {
                             (Utf16::default(), None)
                         } else {
-                            // Relative/fragment-only resource IDs still select
-                            // the qualified resolver. Absolute IDs, including
-                            // their fragments, keep BOTH exact and resolved form.
                             if url::Url::parse(&text).is_err() {
                                 return Ok(None);
                             }
@@ -778,10 +746,6 @@ impl ColdResourceIndex {
                     if depth > ctx.limits().max_depth {
                         return Ok(false);
                     }
-                    // Stronger-than-required raw-tree absence is conservative:
-                    // even an opaque annotation containing a string ID selects
-                    // the qualified route. No unknown content is interpreted,
-                    // dropped, validated early or used as admission authority.
                     match value {
                         Value::Object(members) => {
                             ctx.charge_work(members.len(), Utf16::default())?;
@@ -871,9 +835,6 @@ impl ColdResourceIndex {
                     nodes,
                 });
             }
-            // These are the original independent selector orders, NOT one
-            // normalized URI map. Nested-ID absence establishes that embedded
-            // discovery can only select the resolved root of each descriptor.
             fn insert(
                 map: &mut BTreeMap<Vec<u16>, usize>,
                 key: Option<&Utf16>,
@@ -1141,8 +1102,6 @@ mod alias_correction_tests {
         assert_eq!(items.len(), 20);
         let mut ctx = Context::catalog();
         ctx.with_codegen_construction(|ctx| {
-            // Use the actual first metaschema factory/materialization and shared
-            // interpreter. No synthetic replacement of its catalogue or IDs.
             validate_schema_against_metaschema(
                 &json(r#"{"type":"integer"}"#),
                 SchemaDialect::Draft2020_12,
@@ -1192,8 +1151,6 @@ mod alias_correction_tests {
                 );
                 assert_eq!(index.lookup(retrieval.units(), ctx)?, Some(i + 1));
             }
-            // Only actual indexed interpreter policy lookup can publish these
-            // slots. Mere index construction leaves every slot empty.
             assert!(
                 index.policies.lock().unwrap().iter().any(Option::is_some),
                 "first evaluation never used the index"
@@ -1361,8 +1318,6 @@ mod alias_correction_tests {
             .unwrap();
         let before = &*owner.schema as *const Value as usize;
         let moved = Box::new(owner);
-        // The compiled root is a shared, heap-published SchemaRoot: moving the
-        // owner must not move it, and locators must still resolve against it.
         assert_eq!(before, &*moved.schema as *const Value as usize);
         let index = moved.cold_resource_index.as_ref().unwrap();
         assert!(std::ptr::eq(index.root(&moved, 0), &*moved.schema));

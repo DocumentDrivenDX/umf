@@ -33,8 +33,6 @@ fn execute(v: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     let policy = field(v, "policy").ok_or_else(|| req("policy is required"))?;
     sqlserver_avro_projection::project_sqlserver_to_avro(source, policy, ctx)
 }
-// Fixed schemas are prepared in one admitted cold lifetime. Caller data,
-// counters and limits stay on this Context; no cross-call input cache exists.
 pub fn execute_wire(wire: &str) -> String {
     execute_wire_context(wire, &mut Context::ordinary(), true)
 }

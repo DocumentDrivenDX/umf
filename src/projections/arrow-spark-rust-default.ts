@@ -22,7 +22,6 @@ const CONTROL_CODES = new Set([
   'DEADLINE_EXCEEDED',
 ]);
 
-/** Synchronous public projection facade over the closed Rust wire family. */
 export function createArrowSparkRustDefault(
   engine: ArrowSparkNativeFamily,
   isNativeError: NativeErrorGuard = () => false,

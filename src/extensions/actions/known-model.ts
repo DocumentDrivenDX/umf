@@ -2,7 +2,6 @@
 import {validateDocument} from '../../validation/document';
 import {UmfError,type Document,type Element} from '../../model/types';
 import type {ActionReference,ActionRelationshipReference} from './types';
-/** Strict consumer admission is scoped to actual model dependencies, including their closure. */
 export function knownActionModel(document:Document,reference:ActionReference,kind?:string):Element {
  const warnings=validateDocument(document).diagnostics.filter(d=>d.severity==='warning'),visited=new Set<string>();
  const visit=(ref:ActionReference,expected?:string):Element=>{

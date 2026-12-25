@@ -3,7 +3,6 @@ import type {PythonClientRequest} from './rust-candidate';
 
 export const PYTHON_CLIENT_HOST_READ_V3_PROFILE='umf.python-client-host-read/3';
 
-/** Closed synchronous callback protocol for the opt-in legacy-read V3 engine. */
 export type PythonClientHostReadV3 = (
  event:PythonClientHostReadEventV3,
  argument?:string,
@@ -15,7 +14,6 @@ export interface PythonClientHostReadSessionV3 {
  rethrowIfAborted():void;
 }
 
-/** Serialized by Rust as its immediate-stop outcome; original error stays host-local. */
 export const PYTHON_CLIENT_HOST_ABORT_V3=Object.freeze({kind:'umf.host-abort/3'} as const);
 
 export type PythonClientHostReadEventV3=
@@ -33,12 +31,6 @@ const keywords=new Set('False None True and as assert async await break class co
 const shadowedPackageModules=new Set('uuid decimal typing dataclasses datetime base64 re json enum collections'.split(' '));
 const packagePattern=/^[a-z][a-z0-9_]*$/;
 
-/**
- * Make one call-scoped callback over the original request. The event switch is
- * deliberately closed: Rust chooses each legacy semantic checkpoint, while
- * JavaScript performs only the property reads and expressions that require
- * JavaScript's own accessor, coercion, Map/Set, and exception semantics.
- */
 export function createPythonClientHostReadV3(request:PythonClientRequest):PythonClientHostReadSessionV3 {
  let aborted=false,thrownValue:unknown;
  const read:PythonClientHostReadV3=(event,argument)=>{
@@ -46,7 +38,6 @@ export function createPythonClientHostReadV3(request:PythonClientRequest):Python
   try{
    switch(event){
     case 'InitialPackage':
-     // Keep this as one short-circuit expression in legacy source order.
      return !request||typeof request.text!=='string'||!request.package||!packagePattern.test(request.package)||keywords.has(request.package)||shadowedPackageModules.has(request.package);
     case 'ParseText':return request.text;
     case 'ParseFormat':{
@@ -70,9 +61,6 @@ export function createPythonClientHostReadV3(request:PythonClientRequest):Python
     default:return assertNever(event);
    }
   }catch(error){
-   // Do not inspect, stringify, wrap, or transport this value. Rust receives
-   // only the closed marker and must stop immediately; the facade rethrows the
-   // exact host value once control returns synchronously.
    aborted=true;
    thrownValue=error;
    return PYTHON_CLIENT_HOST_ABORT_V3;

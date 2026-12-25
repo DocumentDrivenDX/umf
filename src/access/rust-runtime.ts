@@ -4,9 +4,6 @@ import type {PythonClientRequest,PythonClientResult} from './rust-candidate';
 import {createPythonClientHostReadV3,type PythonClientHostReadV3} from './rust-host-reads-v3';
 import {createPythonClientHostReadV4} from './rust-host-reads-v4';
 
-// Bundlers may disambiguate duplicate internal class identifiers (for example
-// UmfError2). The direct API exposes constructor.name, so keep its observable
-// error constructor name stable in the opt-in candidate bundle.
 Object.defineProperty(UmfError,'name',{value:'UmfError',configurable:true});
 
 export interface PythonClientEngine {
@@ -21,12 +18,9 @@ export interface PythonClientHostEngineV4 {
  generatePythonClientWithHost(readHost:PythonClientHostReadV3,profile:'umf.python-client-host-read/4'):unknown;
 }
 
-/** Build an opt-in V3 generator that lets Rust request legacy JavaScript reads. */
 export function createPythonClientRustGeneratorV3(engine:PythonClientHostEngineV3):(request:PythonClientRequest)=>PythonClientResult {
  if(!engine||typeof engine.generatePythonClientWithHost!=='function')throw new UmfError('RUST_CODEGEN_UNAVAILABLE','Rust codegen binding does not expose the V3 host-read operation');
  return request=>{
-  // Both callback and any host-owned selection state are scoped to this call.
-  // In particular, no generator-wide lock is held while Rust calls into JS.
   const host=createPythonClientHostReadV3(request);
   let result:unknown;
   try{result=engine.generatePythonClientWithHost(host.read);}
@@ -52,7 +46,6 @@ export function createPythonClientRustGeneratorV3(engine:PythonClientHostEngineV
  };
 }
 
-/** Build an opt-in V4 generator with bounded captured selection traversal. */
 export function createPythonClientRustGeneratorV4(engine:PythonClientHostEngineV4):(request:PythonClientRequest)=>PythonClientResult {
  if(!engine||typeof engine.generatePythonClientWithHost!=='function')throw new UmfError('RUST_CODEGEN_UNAVAILABLE','Rust codegen binding does not expose the V4 host-read operation');
  return request=>{
@@ -80,7 +73,6 @@ export function createPythonClientRustGeneratorV4(engine:PythonClientHostEngineV
  };
 }
 
-/** Build a synchronous generator around one already initialized host engine. */
 export function createPythonClientRustGenerator(engine:PythonClientEngine):(request:PythonClientRequest)=>PythonClientResult {
  if(!engine||typeof engine.generatePythonClient!=='function')throw new UmfError('RUST_CODEGEN_UNAVAILABLE','Rust codegen binding does not expose generatePythonClient');
  return request=>{
@@ -108,12 +100,6 @@ export function createPythonClientRustGenerator(engine:PythonClientEngine):(requ
  };
 }
 
-/**
- * V2 intentionally snapshots request properties before Rust validation. Reads
- * occur once in order: text, package, format, records, actions. This is an
- * explicit opt-in contract; accessor side effects and crossed failures can
- * therefore be observed in a different order than the legacy direct API.
- */
 function snapshotRequest(request:PythonClientRequest):PythonClientRequest {
  if(!request||typeof request!=='object')throw new UmfError('ACCESS_UNSUPPORTED','Ordinary non-shadowing Python package required','/package');
  const source=request as PythonClientRequest;

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Dedicated tagged transport for native SQL Server catalog observations.
 use crate::{decode, encode, field, result_envelope};
 use umf_core::{
     context::Context,

@@ -5,7 +5,6 @@ export type CoreRecordValuesHostEngineV4={
  validateCoreRecordValues(source:unknown,identity:unknown,values:unknown):unknown;
 };
 
-/** Bind the already initialized Rust host-input route without changing its synchronous API. */
 export function bindCoreRecordValuesRust(engine:CoreRecordValuesHostEngineV4):(
  source:unknown,identity:CoreRecordValueIdentity,values:CoreRecordFieldValue[]
 )=>CoreRecordValueCheck {

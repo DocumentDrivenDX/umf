@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! SP1 staged independent SOURCE controls; UNCOMPILED / NATIVE UNEXECUTED.
-//! Written producer v4 / actual caller effect v6. No Python transport proof.
-//! Routing, pre-effect admission, completed effects and original oracles are separate.
 use super::*;
 use construction_index::{CarriedPath, PathSelector, ScopedPreflightPath};
 use std::cell::{Cell, RefCell};
@@ -54,8 +51,6 @@ fn sp_host_error() -> EngineError {
 
 #[test]
 fn sp01_literal_raw_pointer_and_index_spelling() {
-    // Literal expectations are independent of both producers. These are real
-    // exposed PathKind operations; decimal segments are helper scope, not arrays.
     let vectors: Vec<(Vec<u16>, Vec<u16>, PathKind, Vec<u16>)> = vec![
         (vec![], vec![], PathKind::RawSchemaStep, vec![47]),
         (
@@ -114,7 +109,6 @@ fn sp01_literal_raw_pointer_and_index_spelling() {
             expected.iter().any(|u| (0xd800..=0xdfff).contains(u))
         );
     }
-    // Helper literals only. Actual preflight-array routing belongs to sp10.
     for literal in ["0", "9", "10", "99", "100"] {
         let mut ctx = Context::catalog();
         let mut path = ScopedPreflightPath::new(&Utf16::from("#/allOf"), &mut ctx).unwrap();
@@ -122,7 +116,6 @@ fn sp01_literal_raw_pointer_and_index_spelling() {
             .unwrap();
         assert_eq!(path.text(), &Utf16::from(format!("#/allOf/{literal}")));
     }
-    // Genuine small indexed applicator array, distinct from helper literals.
     let source = Value::Object(vec![(
         Utf16::from("allOf"),
         Value::Array((0..101).map(|_| Value::Object(Vec::new())).collect()),
@@ -281,9 +274,6 @@ fn sp05_capacity_reuse_growth_detach_and_snapshot_isolation() {
         path.restore(mark, &mut ctx).unwrap();
         assert_eq!(path.text(), &seed);
     }
-    // Actual public-to-this-module production append versus instrumented entry.
-    // Trace every callback amount, including zero; final state/effects are read
-    // independently. No assumption that an event corresponds to one callback.
     for seed in [Utf16::from("nonempty#"), Utf16::shared(vec![35])] {
         let mut production = ScopedPreflightPath::new(&seed, &mut Context::catalog()).unwrap();
         let mut instrumented = ScopedPreflightPath::new(&seed, &mut Context::catalog()).unwrap();
@@ -340,8 +330,6 @@ fn sp05_capacity_reuse_growth_detach_and_snapshot_isolation() {
             1
         );
     }
-    // The snapshot API really copies under admission; it does not make the
-    // scoped Owned buffer share storage or force a fictitious later detach.
     let mut ctx = Context::catalog();
     let mut path = ScopedPreflightPath::new(&Utf16::from("nonempty#"), &mut ctx).unwrap();
     let snapshot = path.diagnostic_snapshot(&mut ctx).unwrap();
@@ -353,7 +341,6 @@ fn sp05_capacity_reuse_growth_detach_and_snapshot_isolation() {
 
 #[test]
 fn sp06_append_denial_empty_diagnostic_and_first_host_error() {
-    // Capture actual callback ordinals, not an assumed callback/effect ratio.
     let segment = Utf16::from("new-long-child");
     let calls = Cell::new(0);
     let mut path =
@@ -399,8 +386,6 @@ fn sp06_append_denial_empty_diagnostic_and_first_host_error() {
         assert_eq!(error, original.from_host());
         assert_eq!(calls.get(), denied);
         assert_eq!(events.borrow().len(), at_denial.get());
-        // Genuine early failure BEFORE detach leaves Shared seed intact. Cleanup
-        // must not invoke an Owned-only unreachable panic and mask the host error.
         let cleanup = catch_unwind(AssertUnwindSafe(|| path.restore_after_failure(mark)));
         assert!(
             cleanup.is_ok(),
@@ -457,8 +442,6 @@ fn sp06_append_denial_empty_diagnostic_and_first_host_error() {
         .unwrap_err();
     assert_eq!(error, original);
     assert!(error.path.is_empty());
-    // A prior cancelled operation poisons its scope: use a fresh independent
-    // fixture to test the deadline's original first error, never resume it.
     let mut path =
         ScopedPreflightPath::new(&Utf16::from("nonempty"), &mut Context::catalog()).unwrap();
     let mut clock = || Some(2);
@@ -537,8 +520,6 @@ fn sp08_owner_policy_limits_and_genuine_original_fallback() {
 
 #[test]
 fn sp09_nonempty_parent_reentry_error_unwind_and_poison() {
-    // Actual shared-origin reentry during publication admission. Calibrate the
-    // last callback of first selection; no guessed one-callback-one-event rule.
     let owner = sp_owner();
     let index = owner.cold_resource_index.as_ref().unwrap();
     let calls = Cell::new(0);
@@ -561,11 +542,7 @@ fn sp09_nonempty_parent_reentry_error_unwind_and_poison() {
         .unwrap();
     let publication = calls.get();
     assert!(publication > 1);
-    // Reentrant selection on the same path while publication is in flight is
-    // statically impossible now that `select_scoped` takes `&mut ScopedPreflightPath`;
-    // the borrow checker enforces what the former shared-borrow test exercised.
 
-    // Real mutation has completed before restoration admission refuses.
     let mut ctx = Context::catalog();
     let mut path = ScopedPreflightPath::new(&Utf16::from("nonempty#"), &mut ctx).unwrap();
     let mark = path.mark(&mut ctx).unwrap();
@@ -599,8 +576,6 @@ fn sp09_nonempty_parent_reentry_error_unwind_and_poison() {
 
     assert!(path.observe().poisoned);
 
-    // A restoration host panic is a different terminal path than a returned
-    // error. Both marks are genuine, created before any failure or mutation.
     let mut panicked = ScopedPreflightPath::new(&Utf16::from("nonempty#"), &mut ctx).unwrap();
     let outer_mark = panicked.mark(&mut ctx).unwrap();
     let restore_mark = panicked.mark(&mut ctx).unwrap();
@@ -645,8 +620,6 @@ fn sp09_nonempty_parent_reentry_error_unwind_and_poison() {
     assert_eq!(panicked.text(), &Utf16::from("nonempty#"));
 
     let mut path = ScopedPreflightPath::new(&Utf16::from("nonempty#"), &mut ctx).unwrap();
-    // Child processing's actual host refusal AFTER a successful mutation, with
-    // no second Context operation during the explicit pre-admitted cleanup.
     let mark = path.mark(&mut ctx).unwrap();
     path.append(&Utf16::from("mutated"), PathKind::RawSchemaStep, &mut ctx)
         .unwrap();
@@ -666,8 +639,6 @@ fn sp09_nonempty_parent_reentry_error_unwind_and_poison() {
     assert_eq!(calls.get(), 1);
     assert_eq!(path.text(), &Utf16::from("nonempty#"));
 
-    // Explicit caller cleanup after Err/unwind, not a claim of an unwritten
-    // automatic closure guard or poison API. Neither performs another callback.
     for unwind in [false, true] {
         let mut path = ScopedPreflightPath::new(&Utf16::from("nonempty#"), &mut ctx).unwrap();
         let mark = path.mark(&mut ctx).unwrap();
@@ -688,8 +659,6 @@ fn sp09_nonempty_parent_reentry_error_unwind_and_poison() {
             assert_eq!(result.unwrap().unwrap_err(), sp_host_error());
         }
     }
-    // Actual production child wrapper: operation return/Err/unwind after append.
-    // Its event seam forwards append markers, NOT direct restoration markers.
     for terminal in 0..3 {
         let mut path = ScopedPreflightPath::new(&Utf16::from("nonempty#"), &mut ctx).unwrap();
         let events = RefCell::new(Vec::new());
@@ -803,8 +772,6 @@ fn sp02_pattern_path_reuse_and_regex_error_order() {
         owner.validate(&instance, &mut Context::catalog()).unwrap(),
         plain.validate(&instance, &mut Context::catalog()).unwrap()
     );
-    // Invalid regex precedes the independently-invalid descendant schema in
-    // both real constructors. Observe that descendant preflight is not entered.
     let bad = sp_json(r#"{"patternProperties":{"[":{"type":7}}}"#);
     let rows = Rc::new(RefCell::new(Vec::new()));
     let sink = rows.clone();
@@ -836,8 +803,6 @@ fn sp02_pattern_path_reuse_and_regex_error_order() {
     });
     result.unwrap();
     assert!(!work.borrow().is_empty());
-    // Authored operations: patternProperties keyword, its name, nested type,
-    // root type. A second name append would cause a fifth completed write.
     assert_eq!(
         effects
             .iter()
@@ -870,9 +835,6 @@ fn sp03_demand_only_preparation_and_displaced_ordered_skips() {
     let sink = rows.clone();
     sp_root_preflight(&owner, false, &mut Context::catalog()).unwrap();
     sp_root_preflight(&owner, true, &mut Context::catalog()).unwrap();
-    // Physical ordered extents exist only for bank-compiled (Views) owners, so
-    // the displaced-skip traversal is observed on a genuine bank owner that
-    // carries the same displaced default/description/title/comment members.
     let bank_owner = Context::catalog()
         .with_codegen_construction(|ctx| {
             let set = crate::engine::ResourceSet::new(
@@ -900,8 +862,6 @@ fn sp03_demand_only_preparation_and_displaced_ordered_skips() {
         },
     )
     .unwrap();
-    // Legacy OW1 walks advance physical extents; fused (FT1) walks read the
-    // displaced intervening rows. Either is a genuine physical traversal.
     assert!(
         rows.borrow()
             .iter()
@@ -921,8 +881,6 @@ fn sp03_demand_only_preparation_and_displaced_ordered_skips() {
     let (result, effects) =
         sp_effects(|| sp_root_preflight(&owner, false, &mut Context::catalog()));
     result.unwrap();
-    // Only properties/name/type and allOf/index/type construct text. Merely
-    // known default/title/description/comment/id do not prepare child paths.
     assert_eq!(
         effects
             .iter()
@@ -930,7 +888,6 @@ fn sp03_demand_only_preparation_and_displaced_ordered_skips() {
             .count(),
         6
     );
-    // Two real keyword selections plus one property and one applicator child.
     assert_eq!(
         effects
             .iter()
@@ -938,8 +895,6 @@ fn sp03_demand_only_preparation_and_displaced_ordered_skips() {
             .count(),
         4
     );
-    // Original dialect-specific opaque continue: Draft3 definitions must not
-    // turn its boolean annotation into a schema preflight failure.
     let legacy = sp_json(
         r#"{"$schema":"http://json-schema.org/draft-03/schema#","definitions":{"opaque":false}}"#,
     );
@@ -1053,7 +1008,6 @@ fn sp10_real_root_catalogue_preflight_and_unchanged_evaluator() {
             plain.validate(&data, &mut Context::catalog()).unwrap()
         );
     }
-    // This is Core's genuine Python-profile route, NOT binding transport.
     let schema = sp_json(r#"{"properties":{"a/~":{"type":"string"}}}"#);
     let mut ctx = Context::catalog();
     let python = crate::python_value::python_from_core_value(&schema, &mut ctx).unwrap();

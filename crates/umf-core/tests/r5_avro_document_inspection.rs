@@ -65,9 +65,6 @@ fn admitted_non_avro_document_has_no_native_report_or_payload_path() {
     assert!(report.payload_path.is_none());
 }
 
-/// A default-conformance finding inside an ordered dependency must address the
-/// dependency tree with RFC 6901 segments (`/dependencies/0/root/...`), never a
-/// concatenated `/dependencies0/root` shape.
 #[test]
 fn dependency_default_finding_points_at_the_dependency_root() {
     let dependency_json = r#"{"type":"record","name":"Dep","fields":[{"name":"id","type":"int","default":"bad"}]}"#;

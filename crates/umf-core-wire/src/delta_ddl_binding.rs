@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed tagged-wire operations for managed Delta DDL proposals.
 
 use umf_core::{
     delta_ddl::{self, DeltaDdlResources},

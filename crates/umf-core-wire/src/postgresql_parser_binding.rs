@@ -1,6 +1,3 @@
-//! Draft per-runtime FFI façade for the asynchronous PostgreSQL parser.
-//! The Rust `ParserSession` must be owned by one binding/runtime instance.
-
 use umf_core::context::TransportUsage;
 use umf_core::parser_backend_protocol::{ParserRequest, ParserResponse, ParserSession, ParserWork};
 use umf_core::{Context, EngineError, Utf16, Value};
@@ -97,9 +94,6 @@ pub fn complete_deparse(
     Ok((operation, sql, usage))
 }
 
-/// Start the asynchronous parse/edit/deparse/reparse sequence. The original
-/// request and replacement remain in ParserSession; the host sees only each
-/// bounded parser call and opaque token.
 pub fn prepare_sql_edit(
     session: &mut ParserSession,
     sql: Utf16,
@@ -280,9 +274,6 @@ pub fn complete_sql_export(
     }
 }
 
-/// Consume one opaque parser response and either return the next bounded host
-/// request or the completed result. A caller cannot skip stages, replace the
-/// edit, or reuse a token because each phase comes from retained Rust state.
 pub fn complete_sql_edit(
     session: &mut ParserSession,
     token: &Utf16,
@@ -458,8 +449,6 @@ fn error(message: &str) -> EngineError {
     EngineError::new("POSTGRESQL_BACKEND", Utf16::default(), message)
 }
 
-/// Execute one closed Rust-owned parser-session action. The `ParserSession`
-/// belongs to the binding handle and survives across these synchronous calls.
 pub fn execute_wire_with_session_default(session: &mut ParserSession, wire: &str) -> String {
     execute_wire_context(session, wire, &mut Context::ordinary(), true)
 }
@@ -479,9 +468,6 @@ fn execute_wire_context(session: &mut ParserSession, wire: &str, ctx: &mut Conte
         match crate::encode(&output, ctx) {
             Ok(encoded) => Ok(encoded),
             Err(error) => {
-                // A prepare action or intermediate export response can create
-                // a continuation before its output is serialized. If that
-                // serialization fails, the host never receives its token.
                 let token =
                     field(&output, "token").or_else(|| field(field(&output, "request")?, "token"));
                 if let Some(Value::String(token)) = token {
@@ -497,7 +483,6 @@ fn execute_wire_context(session: &mut ParserSession, wire: &str, ctx: &mut Conte
     crate::result_envelope(result)
 }
 
-/// Return the normal wire envelope when a binding's session is already in use.
 pub fn busy_session_envelope() -> String {
     crate::result_envelope(Err(EngineError::new(
         "POSTGRESQL_SESSION_BUSY",

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in tagged transport for the explicit RFC3339 exact-instant profile.
 use umf_core::{Context, EngineError, Utf16, Value, rfc3339_exact_instant};
 
 use crate::{decode, encode, fail, field, result_envelope};

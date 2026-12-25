@@ -4,10 +4,8 @@ use std::process::{Command, Stdio};
 
 use umf_core::{Context, Utf16, Value};
 
-// The per-request-line cap of `umf core` and the whole-input metamodel cap.
 const CORE_LINE_CAP: usize = 256 * 1024 * 1024;
 const METAMODEL_CAP: usize = 32 * 1024 * 1024;
-// The reviewed single-request wire volume, expressed in decimal megabytes.
 const LARGE_REQUEST_BYTES: usize = 36_700_000;
 
 fn parse(text: &str) -> Value {
@@ -19,8 +17,6 @@ fn parse(text: &str) -> Value {
     .unwrap()
 }
 
-/// Encodes one admitted core request line with the explicit resource set the
-/// shared request engine requires.
 fn request_line(op: &str) -> String {
     let members = vec![
         (Utf16::from("op"), Value::string_utf8(op)),
@@ -76,8 +72,6 @@ fn feed_and_wait(command: &mut Command, payload: Vec<u8>) -> std::process::Outpu
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    // The reader may stop at its cap before draining the stream; a broken pipe
-    // on our side is an acceptable outcome, so ignore write errors here.
     let mut stdin = child.stdin.take().unwrap();
     std::thread::spawn(move || {
         let _ = stdin.write_all(&payload);
@@ -87,18 +81,14 @@ fn feed_and_wait(command: &mut Command, payload: Vec<u8>) -> std::process::Outpu
 
 #[test]
 fn core_and_metamodel_reads_refuse_oversize_transport() {
-    // `umf core` admits batched request lines in one stream; a single line above
-    // the cap refuses with the coded transport-limit error.
     let mut core_command = Command::new(env!("CARGO_BIN_EXE_umf"));
     core_command.args(["core", "--stdin-wire"]);
     let output = feed_and_wait(&mut core_command, vec![b'x'; CORE_LINE_CAP + 1]);
     assert!(output.status.success());
     let stdout = String::from_utf8_lossy(&output.stdout);
-    // The refusal arrives as a coded core-wire error envelope.
     assert!(stdout.contains("\"code\":\"RESOURCE_LIMIT\""), "{stdout}");
     assert!(stdout.contains("\"status\":\"error\""), "{stdout}");
 
-    // The metamodel stdin reads are capped for the whole input.
     let mut parse_command = Command::new(env!("CARGO_BIN_EXE_umf"));
     parse_command.args(["metamodel", "parse", "--stdin-wire"]);
     let output = feed_and_wait(&mut parse_command, oversize_payload());
@@ -106,7 +96,6 @@ fn core_and_metamodel_reads_refuse_oversize_transport() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("transport limit"), "{stderr}");
 
-    // The metamodel --input file reads carry the same cap.
     let path = std::env::temp_dir().join(format!("umf-input-limit-{}.yaml", std::process::id()));
     std::fs::write(&path, oversize_payload()).unwrap();
     let mut input_command = Command::new(env!("CARGO_BIN_EXE_umf"));
@@ -122,10 +111,6 @@ fn core_and_metamodel_reads_refuse_oversize_transport() {
 
 #[test]
 fn core_oversize_line_is_refused_without_discarding_the_batch() {
-    // An oversized request line receives its own coded refusal; the responses
-    // before and after it stay aligned with their request lines. The line runs
-    // well past the bounded read, so its remainder has to be discarded without
-    // consuming the requests that follow.
     let mut payload = Vec::new();
     payload.extend_from_slice(request_line("list-kinds").as_bytes());
     payload.push(b'\n');
@@ -159,8 +144,6 @@ fn core_oversize_line_is_refused_without_discarding_the_batch() {
 
 #[test]
 fn core_request_line_cap_excludes_the_newline() {
-    // A line of exactly the cap is admitted even when its newline follows; one
-    // byte more than the cap is refused.
     let mut payload = Vec::new();
     payload.extend(std::iter::repeat(b'x').take(CORE_LINE_CAP));
     payload.push(b'\n');

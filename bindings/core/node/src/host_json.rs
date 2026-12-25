@@ -40,8 +40,6 @@ fn kind_nullability_operation(
     }
 }
 
-/// Retained immutable resources/engine for one Core kind/nullability factory.
-/// Construction admits resources once; each method gets a fresh operation Context.
 #[napi]
 pub struct CoreKindNullabilityRuntime {
     engine: Arc<Engine>,
@@ -132,7 +130,6 @@ impl CoreKindNullabilityRuntime {
             .map_err(|error| napi::Error::from_reason(umf_core_wire::error_envelope(error)))
     }
 
-    /// Stage receipt-first Core Key verification on this runtime's retained Engine.
     #[napi]
     pub fn prepare_verification(
         &self,
@@ -172,7 +169,6 @@ impl CoreKindNullabilityRuntime {
             .map_err(|error| napi::Error::from_reason(umf_core_wire::error_envelope(error)))
     }
 
-    /// Finish the one-use stage; consuming it before decoding current preserves refusal semantics.
     #[napi]
     pub fn finish_verification(
         &self,
@@ -344,8 +340,6 @@ impl CoreKindNullabilityRuntime {
             )
         }
     }
-    /// Execute the Rust-owned extension edit with its updater invoked between
-    /// initial and candidate validation in one operation Context.
     #[napi(js_name = "executeModelEditWire")]
     pub fn execute_model_edit_wire(
         &self,
@@ -590,7 +584,6 @@ struct NodeHostJson {
     string_lengths: BTreeMap<u64, usize>,
 }
 
-/// Reuse the invocation-local opaque reflection adapter for source import.
 pub(super) fn protobuf_source_host(env: Env, dispatcher: JsFunction) -> impl HostJsonReflection {
     NodeHostJson {
         env,
@@ -615,9 +608,6 @@ impl HostJsonReflection for NodeHostJson {
             return Err(bridge_error());
         }
         let output: JsString = unsafe { output.cast() };
-        // Query N-API byte length before `into_utf8` allocates its Vec. The
-        // read-chunk event has a tighter bound for either the legacy numeric
-        // array or the new string frame.
         if output.utf8_len().map_err(|_| bridge_error())? > 600 * 1024 {
             return Err(protocol_error());
         }
@@ -635,8 +625,6 @@ impl HostJsonReflection for NodeHostJson {
             return Err(protocol_error());
         }
         let reply = if is_text_chunk {
-            // The core parser retains isolated UTF-16 surrogate halves from
-            // well-formed JSON escapes in the direct string frame.
             umf_core::serialization::read_json_value(
                 &output.encode_utf16().collect::<Vec<_>>(),
                 umf_core::serialization::Format::Json,
@@ -651,14 +639,10 @@ impl HostJsonReflection for NodeHostJson {
     }
 
     fn release_descriptor_snapshot(&mut self, token: u64) {
-        // JS owns the token table and clears the whole invocation in `finally`.
-        // No callback or per-snapshot Rust allocation occurs during cleanup.
         let _ = token;
     }
 }
 
-/// Opt-in general JSON admission over opaque host handles. Reflection order,
-/// cycles, limits and the copied value are owned by the shared Rust core.
 #[napi(js_name = "executeCopyJsonHostJson")]
 pub fn execute_copy_json_host_json(
     env: Env,
@@ -824,8 +808,6 @@ pub fn execute_core_schema_properties_host_json(
     umf_core_wire::result_envelope(result)
 }
 
-/// Private opt-in Core Cardinality route. Caller roots stay opaque until Rust
-/// requests them; one operation Context owns reflection and semantic work.
 #[napi(js_name = "executeCoreCardinalityHostJson")]
 pub fn execute_core_cardinality_host_json(
     env: Env,
@@ -883,7 +865,6 @@ pub fn execute_core_cardinality_host_json(
     umf_core_wire::result_envelope(result)
 }
 
-/// Private opt-in host route for R8 Selection. Kept outside the package roots.
 #[napi(js_name = "executeCoreElementSelectionHostJson")]
 pub fn execute_core_element_selection_host_json(
     env: Env,
@@ -938,7 +919,6 @@ pub fn execute_core_element_selection_host_json(
     umf_core_wire::result_envelope(result)
 }
 
-/// Private R8 carrier probe: return a host-owned invocation result by identity.
 #[napi(js_name = "executeCoreOpaqueReturnHostJson")]
 pub fn execute_core_opaque_return_host_json(
     env: Env,
@@ -966,7 +946,6 @@ pub fn execute_core_opaque_return_host_json(
     umf_core_wire::result_envelope(result)
 }
 
-/// Private staged caller-owned Registry.kindRuntime validation delegation.
 #[napi(js_name = "executeCoreKindRuntimeValidationHostJson")]
 pub fn execute_core_kind_runtime_validation_host_json(
     env: Env,
@@ -1643,7 +1622,6 @@ fn bridge_error() -> EngineError {
     )
 }
 
-/// Retained immutable engine and Dataset schemas for the host-admission facade.
 #[napi]
 pub struct CoreDatasetValuesRuntime {
     engine: Engine,

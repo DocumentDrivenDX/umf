@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Recovered October wire controls, adapted to the current UTF-16 error envelope.
 use umf_core::{Context, EngineError, Utf16, Value};
 use umf_core_wire::{
     decode, encode, execute_document_comparison_wire,

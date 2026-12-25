@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Portable saga declaration inspection and assessment.
-//!
-//! This module deliberately owns no host capabilities. It consumes only an
-//! explicitly installed saga schema package and the shared action inspector.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -229,8 +225,6 @@ fn same_parameter_type(source: &Value, destination: &Value) -> bool {
         _ => false,
     }
 }
-// Reference identity depends on named coordinates, never JSON member order.
-// Schema admission limits these objects to scalar reference coordinates.
 fn same_reference(left: Option<&Value>, right: Option<&Value>) -> bool {
     match (left, right) {
         (Some(Value::Object(left)), Some(Value::Object(right))) => {
@@ -707,7 +701,6 @@ fn analyze_definition(
                 ("status", s("unchecked")),
             ]));
             if target.is_some() {
-                // Forward and compensation finality claims are separate obligations.
                 obligations.push(obj(vec![
                     ("id", s(format!("saga.invocation.finality/{index}/f"))),
                     ("path", s(format!("{p}/action"))),
@@ -827,8 +820,6 @@ fn action_decl_id(action: &Value) -> String {
 }
 
 impl CodegenEngine<'_> {
-    /// Inspect saga declarations using the explicitly installed schema package
-    /// and the shared, immutable Rust action analysis.
     pub fn inspect_sagas(
         &self,
         source: &Value,

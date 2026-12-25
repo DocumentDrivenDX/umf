@@ -22,7 +22,6 @@ function invoke<T>(operation:()=>T,isNativeUmfCoreError:NativeCoreErrorGuard):T 
  }
 }
 
-/** Restore the reference public error class around the shared Rust operations. */
 export function bindCoreSemanticTypesRust(engine:CoreSemanticTypesRustEngine,isNativeUmfCoreError:NativeCoreErrorGuard=()=>false){
  return Object.freeze({
   inspectCoreSemanticTypes(source:Document,identity:CoreSemanticTypeIdentity):CoreSemanticTypeInspection {

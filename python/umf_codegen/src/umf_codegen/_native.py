@@ -8,13 +8,14 @@ import math
 import os
 import selectors
 import subprocess
+import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from importlib import resources
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from ._release import (
     CODEGEN_CLI_PROTOCOL_VERSION,
@@ -53,6 +54,7 @@ _CORE_RESOURCE_FILES = {
 _RESOURCE_NAMES = set(_RESOURCE_FILES.values()) | {"saga.package.json"} | {
     filename for filename, _ in _CORE_RESOURCE_FILES.values()
 }
+_IN_PROCESS_OPERATIONS = {"verify_deployment": "verifyTableDeployment"}
 _CLI_OPERATIONS = {
     "generate": "generate",
     "pack_tools": "pack-tools",
@@ -98,6 +100,8 @@ def _verify_native() -> tuple[Any, type[ValueError]]:
             raise ImportError("Native core ABI identity differs")
         if _rust_core.codegen_protocol_version() != CODEGEN_PROTOCOL_VERSION:
             raise ImportError("Native codegen protocol identity differs")
+        if not callable(getattr(_rust_core, "create_installed_codegen_resources", None)):
+            raise ImportError("Native installed codegen resources are missing")  # noqa: TRY004 -- absent installed capability is an import/availability failure, not caller type error
         if not callable(encode_codegen_cli_request_json):
             raise ImportError("Native codegen CLI request helper is missing")  # noqa: TRY004 -- absent installed capability is an import/availability failure, not caller type error
         return encode_codegen_cli_request_json, UmfCoreError
@@ -363,6 +367,121 @@ def _decode_cli_json_response(raw: bytes, deadline: float) -> dict[str, Any]:
     return envelope
 
 
+def _integral_numbers(value: Any) -> Any:
+    """Return core-wire numbers as the integers the JSON result contract carries."""
+    if type(value) is float and value.is_integer() and abs(value) <= _MAX_SAFE_INTEGER:
+        return int(value)
+    if type(value) is list:
+        return [_integral_numbers(item) for item in value]
+    if type(value) is dict:
+        return {key: _integral_numbers(item) for key, item in value.items()}
+    return value
+
+
+_ENGINE_RESOURCE_FILES = {
+    "coreSchema": "core.schema.json",
+    "referenceSchema": "core.reference-schema.json",
+    "packageSchema": "core.package-schema.json",
+    "constraints": "core.constraints.json",
+    "domainPolicy": "core.domain-policy.json",
+    "tablesPackage": "tables.package.json",
+    "actionsPackage": "actions.package.json",
+    "bindingPackage": "binding.package.json",
+    "stableBindingPackage": "stable-binding.package.json",
+    "sagaPackage": "saga.package.json",
+}
+_CLOCK_STRIDE = 4096
+_engine: Any = None
+_engine_lock = threading.Lock()
+
+
+def _now_ms() -> int:
+    return int(time.monotonic() * 1000)
+
+
+def preload(timeout_seconds: float = 60) -> None:
+    """Load the in-process engine so later checks start warm."""
+    if type(timeout_seconds) not in (int, float) or not 0 < timeout_seconds <= 60:
+        raise ValueError("timeout_seconds must be greater than zero and at most 60")
+    deadline = time.monotonic() + timeout_seconds
+    _, core_error = _verify_native()
+    try:
+        _installed_engine(_now_ms, int(deadline * 1000))
+    except core_error as error:
+        if getattr(error, "code", None) == "DEADLINE":
+            raise GenerationError("GENERATION_TIMEOUT", "Generation deadline expired") from error
+        raise GenerationError("GENERATION_FAILED", str(error)) from error
+
+
+def _check_engine_resources(engine: Any) -> None:
+    manifest = _load_resource_manifest()
+    try:
+        installed = {entry["name"]: entry["sha256"] for entry in engine.resource_source_manifest()["resources"]}
+        mismatch = [name for name, sha in installed.items()
+                    if manifest["files"].get(_ENGINE_RESOURCE_FILES.get(name)) != sha]
+    except (KeyError, TypeError, ValueError) as error:
+        raise GenerationError("ENGINE_UNAVAILABLE", "Native codegen resources are unavailable") from error
+    if mismatch or not installed:
+        raise GenerationError("ENGINE_UNAVAILABLE", "Native codegen protocol or resources differ")
+
+
+def _installed_engine(now: Callable[[], int], deadline_ms: int) -> Any:
+    """Return the process engine bound to this call's deadline; the first call loads it under that deadline."""
+    global _engine
+    base = _engine
+    if base is None:
+        with _engine_lock:
+            if _engine is None:
+                from umf.rust_codegen import CodegenEngine
+
+                loaded = CodegenEngine.from_installed(now=now, deadline_ms=deadline_ms, clock_stride=_CLOCK_STRIDE)
+                _check_engine_resources(loaded)
+                _engine = loaded
+            base = _engine
+    return base.with_deadline(now, deadline_ms, _CLOCK_STRIDE)
+
+
+def _execute_in_process(operation: str, request: dict[str, object], deadline: float) -> dict[str, object]:
+    """Run one pure operation through the native extension already loaded in this process."""
+    encode_request, core_error = _verify_native()
+    try:
+        encode_request(request, deadline=deadline, max_bytes=_MAX_REQUEST)
+    except core_error as error:
+        if getattr(error, "code", None) == "DEADLINE":
+            raise GenerationError("GENERATION_TIMEOUT", "Generation deadline expired") from error
+        raise
+    if time.monotonic() >= deadline:
+        raise GenerationError("GENERATION_TIMEOUT", "Generation deadline expired")
+    try:
+        engine = _installed_engine(_now_ms, int(deadline * 1000))
+        response = engine.call(_IN_PROCESS_OPERATIONS[operation], request)
+    except core_error as error:
+        code = getattr(error, "code", None)
+        if code == "DEADLINE":
+            raise GenerationError("GENERATION_TIMEOUT", "Generation deadline expired") from error
+        if code in ("RESOURCE_LIMIT", "CAPACITY"):
+            raise GenerationError("GENERATION_CAPACITY", "Native codegen limit exceeded") from error
+        raise GenerationError(
+            code if type(code) is str and code else "GENERATION_FAILED", str(error), path=getattr(error, "path", None)
+        ) from error
+    if type(response) is not dict or type(response.get("ok")) is not bool:
+        raise GenerationError("GENERATION_FAILED", "Native codegen returned an invalid response")
+    if response["ok"] is not True:
+        failure = response.get("error")
+        if type(failure) is not dict or type(failure.get("code")) is not str or type(failure.get("message")) is not str:
+            raise GenerationError("GENERATION_FAILED", "Native codegen returned an invalid response")
+        if failure["code"] == "DEADLINE":
+            raise GenerationError("GENERATION_TIMEOUT", "Generation deadline expired")
+        path = failure.get("path")
+        raise GenerationError(failure["code"], failure["message"], path=path if type(path) is str else None)
+    result = response.get("result")
+    if type(result) is not dict:
+        raise GenerationError("GENERATION_FAILED", "Native codegen returned an invalid response")
+    if time.monotonic() >= deadline:
+        raise GenerationError("GENERATION_TIMEOUT", "Generation deadline expired")
+    return cast(dict[str, object], _integral_numbers(result))
+
+
 def execute(request: dict[str, object], timeout_seconds: float, *, operation: str = "generate") -> dict[str, object]:
     if type(timeout_seconds) not in (int, float) or not 0 < timeout_seconds <= 60:
         raise ValueError("timeout_seconds must be greater than zero and at most 60")
@@ -381,6 +500,9 @@ def execute(request: dict[str, object], timeout_seconds: float, *, operation: st
             source_bytes += len(source[offset:offset + 64 * 1024].encode("utf-8"))
             if source_bytes > _MAX_SOURCE:
                 raise ValueError("source text must be at most 16 MiB of UTF-8")
+
+    if operation in _IN_PROCESS_OPERATIONS:
+        return _execute_in_process(operation, request, deadline)
 
     encode_request, core_error = _verify_native()
     try:

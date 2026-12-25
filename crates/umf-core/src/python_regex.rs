@@ -2554,8 +2554,6 @@ mod tests {
         assert!(PythonRegex::compile(&Utf16::from("(?i-m:a)"), PythonReVersion::V3_11).is_ok());
         assert!(PythonRegex::compile(&Utf16::from("(?P<é>a)"), PythonReVersion::V3_11).is_ok());
         assert!(PythonRegex::compile(&Utf16::from("(?P<1a>a)"), PythonReVersion::V3_11).is_err());
-        // In Python `re`, dot and `$` use LF rather than the wider Unicode
-        // line-break property.
         assert_eq!(find("a.$", "a\r"), Some((0, 2)));
         assert_eq!(find("a.$", "a\n"), None);
     }

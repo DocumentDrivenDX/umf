@@ -50,7 +50,6 @@ function setAtPointer(root: unknown, pointer: string, value: unknown): void {
   }
 }
 
-/** Parse a Rust-owned schema graph and restore its JSON Pointer identity classes. */
 export function createGeneratedSchemaGraphOperation(schemaGraphJson: () => string) {
   if (typeof schemaGraphJson !== 'function') throw new TypeError('A Rust schema graph provider is required');
   return function generateSchema() {

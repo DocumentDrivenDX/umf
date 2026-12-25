@@ -48,8 +48,6 @@ for (const [host, factory, ErrorType] of [['Node', createNodeOperations, UmfErro
       const calls = [];
       const engine = factory((operation, fields) => { calls.push([operation, fields]); return fields; });
       const errorOutcome = fn => { try { fn(); return null; } catch (error) { return error; } };
-      // Cross-realm admission is exercised in the V4 route test, outside the
-      // Rust binding source boundary's no-JavaScript-engine test tree.
       for (const value of [[], new DataView(new ArrayBuffer(1))]) {
         const error = errorOutcome(() => engine.captureArrowIpc(value, {get id() { throw new Error('must not read id'); }}));
         expect(error).toBeInstanceOf(ErrorType);

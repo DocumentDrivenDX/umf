@@ -4,7 +4,6 @@ import type {CoreNullabilityDeclaration, CoreNullabilityIdentity, CoreNullabilit
 import type {Document, ElementKind, Nullability} from '../model/types';
 import {UmfError} from '../model/errors';
 
-/** Rust-owned staged host-input operations adapted to the public V4 signatures. */
 export interface CoreKindNullabilityRustEngine {
  inspectCoreElementKind(source:unknown,identity:unknown):unknown;
  declareCoreElementKind(source:unknown,identity:unknown,kind:unknown):unknown;
@@ -24,7 +23,6 @@ function rustCall<T>(operation:()=>T,isHostJsonResponseError:(error:unknown)=>bo
  }
 }
 
-/** Preserve public operation types and the staged host engine's admission order. */
 export function bindCoreKindNullabilityRust(
  engine:CoreKindNullabilityRustEngine,
  isHostJsonResponseError:(error:unknown)=>boolean=()=>false,

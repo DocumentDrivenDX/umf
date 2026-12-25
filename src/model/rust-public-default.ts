@@ -31,7 +31,6 @@ export interface CoreModelPublicEngine extends EngineMethods<Direct> {
  selectCoreRelationships(source:unknown,query:unknown,registry?:Registrations):unknown;
 }
 const CONTROL=new Set(['RESOURCE_LIMIT','CANCELLED','METER_FAILURE','CANCELLATION_CHECK_FAILURE','CLOCK_CAPABILITY_REQUIRED','DEADLINE','DEADLINE_EXCEEDED']);
-/** Public signatures over the existing Rust model, dataset, evolution and tuple engines. */
 export function createCoreModelPublicRustDefault(model:CoreModelPublicEngine,tuples:EngineMethods<KeyMethods>,isNativeError:(error:unknown)=>boolean,createRegistry:()=>Registry):Direct & KeyMethods & {
  selectCoreElements(source:Document,query:CoreElementQuery,registry?:Registry):CoreElementSelection;
  selectCoreRelationships(source:Document,query:CoreRelationshipQuery,registry?:Registry):CoreRelationshipSelection;

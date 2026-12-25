@@ -1,11 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Conformance of the workflow decision wire layer over the shared vectors in
-//! crates/umf-core/tests/fixtures/workflow/decisions.json. The Python and TypeScript
-//! suites run the same file against their bindings and must see identical results.
-//!
-//! Cases may carry a hand-derived `expect`. Set UMF_BLESS_WORKFLOW_VECTORS=1 to fill the
-//! success cases that have none from the current Rust behavior (review the diff before
-//! committing); a case that already has an expectation is still asserted, never rewritten.
 
 use std::{fs, path::PathBuf};
 
@@ -135,7 +128,6 @@ fn oversized_and_empty_requests_are_findings_not_crashes() {
     let huge = format!("{{\"event\": \"{}\"}}", "x".repeat(wire_limit() + 1));
     let result = call("prepareWorkflowSuppression", &source, profile, &huge);
     assert_eq!(findings(&result), vec![("LIMIT".into(), String::new())]);
-    // An empty request is `{}`: the run-state function reads none, others name the member.
     let empty = call("initialWorkflowRunState", &source, profile, "");
     assert_eq!(empty["value"]["runState"], json!({}));
     let missing = call("prepareWorkflowSuppression", &source, profile, "");

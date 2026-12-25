@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Opt-in tagged-wire dispatcher for the current RDF dataset kernels.
-//! Registry objects are intentionally not projected: they carry typed Rust
-//! capability state that does not yet have a shared registry wire DTO.
 
 use std::sync::{Arc, OnceLock};
 
@@ -63,7 +60,6 @@ struct RuntimeCache;
 impl RuntimeCache {
     fn shared(ctx: &mut Context<'_>) -> Result<Arc<RdfRuntime>, EngineError> {
         static RUNTIME: OnceLock<Arc<RdfRuntime>> = OnceLock::new();
-        // Check control before touching a successful ordinary-runtime cache.
         ctx.charge_work(1, Utf16::default())?;
         let ordinary = ctx.profile() == umf_core::context::ResourceProfile::Cooperative
             && ctx.limits() == umf_core::context::Limits::ordinary();
@@ -72,8 +68,6 @@ impl RuntimeCache {
                 return Ok(Arc::clone(runtime));
             }
         }
-        // Build outside OnceLock so reentrant host callbacks cannot wait on
-        // initialization while a cache lock is held.
         let runtime = Arc::new(RdfRuntime::new(ctx)?);
         if ordinary {
             return Ok(umf_core::resource_cache::publish_completed(&RUNTIME, runtime));

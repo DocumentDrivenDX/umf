@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Closed, staged Action Plan host protocol.
 use crate::{decode, encode, field, result_envelope};
 use std::collections::BTreeMap;
 use umf_core::{
@@ -100,9 +99,6 @@ pub fn execute_wire_with_session(
             let manifest_carrier_op = field(&request, "op")
                 .and_then(|value| text(Some(value)).ok())
                 .map(|op| {
-                    // An admitted plan at its own node bound is returned
-                    // inside an inspection envelope, which needs the same
-                    // margin.
                     matches!(
                         op.as_str(),
                         "actions.inspectManifest"
@@ -124,13 +120,7 @@ pub fn execute_wire_with_session(
                     }
                 }
             }
-            // CONTRACT-903: a frozen manifest carrier frames at most 1,000,000
-            // JSON nodes; transport encoding of its inspection/seal response
-            // carries the same independent structural budget. The response
-            // envelope wraps the admitted carrier in one more JSON layer, so
-            // the transport walk gets a small depth margin above the manifest's
-            // own 64-level budget instead of rejecting content the admission
-            // window legitimately retained.
+            // CONTRACT-903
             let encoded = if manifest_carrier_op {
                 ctx.with_manifest_framing_limit(16_777_216, |ctx| {
                     ctx.with_schema_depth_allowance(FRAMING_MAX_DEPTH + 8, |ctx| {
@@ -396,9 +386,6 @@ fn prepare_inspection(
     let models = req(request, "models")?;
     let actions = req(request, "actions")?;
     let selections = req(request, "selections")?;
-    // Public inspectActionPlan throws only while admitting its input artifact.
-    // Once admitted, ordinary plan/original/profile failures become blocked
-    // report data and must never authorize a host callback.
     let admitted_source = if assess {
         None
     } else {
@@ -408,8 +395,6 @@ fn prepare_inspection(
                 .read_inspection_source(req(request, "artifact")?, ctx)?,
         )
     };
-    // A digest mismatch, or a host context container the adapter refused to
-    // read, is a blocked report and never reaches preparation or callbacks.
     if let Some((source, integrity)) = &admitted_source {
         let refusal = match (integrity, field(request, "contextFailure")) {
             (Some(failure), _) => Some(failure.clone()),
@@ -601,8 +586,6 @@ fn complete_selection(
         req(request, "response")?,
         &["eligible", "dependencies", "diagnostics"],
     )?;
-    // The plan was admitted under its own bounds during preparation; the
-    // completion copies and compares it inside report envelopes.
     let receipt = if let Some((inspection, capabilities)) = &state.assessment {
         Some(ctx.with_manifest_framing_limit(16_777_216, |ctx| {
             Ok::<_, EngineError>((

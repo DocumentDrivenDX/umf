@@ -1,4 +1,3 @@
-/** Internal optional accounting hooks; never accepted by public requests. */
 export interface AccountingContext {
  charge(event:string,count?:number,path?:string):void;
  visit(category:string,path:string,count?:number):void;

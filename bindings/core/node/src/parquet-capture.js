@@ -18,7 +18,6 @@ function fromHex(value, work) {
   return bytes;
 }
 
-/** Expose the opt-in bounded Rust Parquet operations without changing TS defaults. */
 function materialize(value, prototype, work, copiedTree = false) {
   if (value === null || typeof value !== 'object' || value instanceof Uint8Array) return value;
   work?.(1);

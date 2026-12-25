@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Rust-owned Action declaration, inspection, editing, and capability assessment.
 use std::collections::BTreeMap;
 
 use umf_core::{Context, EngineError, Utf16, Value};

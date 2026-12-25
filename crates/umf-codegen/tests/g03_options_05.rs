@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Focused native G03 migration compiler baseline.
 use std::{fs, path::Path};
 use umf_codegen::value::member;
 use umf_codegen::{CodegenEngine, CodegenResources};
@@ -634,9 +633,6 @@ fn g11_policy_subject_bundle_with_rule(
     select_owner: bool,
     group_alias: Option<&str>,
 ) -> Value {
-    // G11 migrations require a stored Field removal and addition, so the
-    // "previous" side retires a field while the "next" side adds the guarded
-    // field that the person SELECT policy then binds to.
     let mut source = load("tests/binding/fixtures/table-lifecycle-note.json");
     let module = &mut arr(&mut source, "modules")[0];
     let (guard_id, guard_column) = if select_owner {
@@ -693,8 +689,6 @@ fn g11_policy_subject_bundle_with_rule(
     let person = child_mut(child_mut(table, "policy"), "person");
     set(person, "select", select_rule);
     if let Some(alias) = group_alias {
-        // UPDATE policies compile to both USING and WITH CHECK, so the role
-        // literal inside them exercises the clause splitter on both sides.
         set(
             person,
             "update",
@@ -850,12 +844,6 @@ fn g11_policy_meaning_digest_keeps_clause_keywords_outside_quoted_names_intact()
         vec!["dependency-drop", "dependency-add"],
         "ordinary plan policy steps: {ordinary_steps:?}"
     );
-    // Digests pinned under quote-aware clause splitting. The ORDINARY_* values
-    // are byte-identical to pre-fix output: ordinary compiled policies never
-    // place USING / WITH CHECK inside quoted identifiers, so their meanings
-    // must not move. The TRICKY_ADD value replaces the corrupted pre-fix
-    // digest 0edabdf5d753efbb0e425801566f6de0393901a61e58982d4886fc9e4470412f,
-    // which split inside the quoted column name.
     assert_eq!(
         tricky_steps[0].1,
         "101dfa455df0c26c142072d21eb6879aad81caa6be2088d49eca5b428b704c36"
@@ -881,10 +869,6 @@ fn g11_policy_meaning_digest_keeps_clause_keywords_outside_quoted_names_intact()
 fn g11_policy_meaning_digest_ignores_double_quotes_inside_role_string_literals() {
     let resources = resources();
     let engine = CodegenEngine::new(&resources);
-    // quote_text escapes only backslash and single quote, so a group role name
-    // keeps its raw double quotes inside the pg_has_role(...) E-string literal.
-    // The clause scanner must treat that E-string as a string, not open an
-    // identifier quote that hides WITH CHECK.
     let config = obj(vec![
         ("module", Value::string_utf8("demo")),
         ("schema", Value::string_utf8("plugin_demo")),
@@ -915,12 +899,6 @@ fn g11_policy_meaning_digest_ignores_double_quotes_inside_role_string_literals()
         ],
         "quoted role plan policy steps: {steps:?}"
     );
-    // Digests pinned under literal-aware clause splitting. The first pair are
-    // the unchanged ordinary SELECT-policy digests; its UPDATE ADD replaces
-    // the corrupted pre-fix digest
-    // 0e39b689be59ae4e9d747698cdf50d79f4407e2acea9e09da90081faec659d85, which
-    // split on WITH CHECK after the lone double quote inside E'plugin"readers'
-    // hid the real clause boundary.
     assert_eq!(
         steps[0].1,
         "101dfa455df0c26c142072d21eb6879aad81caa6be2088d49eca5b428b704c36"

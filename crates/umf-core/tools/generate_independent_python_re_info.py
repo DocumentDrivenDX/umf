@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Reviewer-owned additive CPython INFO-prefix census; never executes candidate."""
 import hashlib,json,pathlib,subprocess,sys
 root=pathlib.Path(__file__).resolve().parents[1]
 output=root/'tests/fixtures/cpython-re/independent-info-boundaries.json'
@@ -13,7 +12,6 @@ cases=[];seen=set()
 for mode,form in forms:
  for atom in atoms:
   for wrapper,wrap in wrappers:
-   # Put global flag declarations outside wrappers; scoped mode remains lexical.
    term=form(atom)
    if term.startswith('(?a)') or term.startswith('(?u)'):
     prefix,term=term[:4],term[4:]

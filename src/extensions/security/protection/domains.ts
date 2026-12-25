@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Qualified core-definition closure; no function compatibility or native admission. */
 import {UmfError,type Json,type Diagnostic,type Document} from '../../../model/types';
 import type {SecurityRef} from '../types';
 import {resolveCandidateProtectionDomains} from '#security-candidate-condition';
@@ -19,7 +18,6 @@ export interface SecurityProtectionDomainResolution {
 }
 function freeze<T>(v:T):T{if(v!==null&&typeof v==='object'){for(const child of Object.values(v))freeze(child);Object.freeze(v);}return v;}
 
-/** Exact pins qualify only the supplied immutable core definitions, not their provenance. */
 export function resolveSecurityProtectionDomainsCandidate(policyInput:unknown,catalogInput:unknown,closureInput:unknown):SecurityProtectionDomainResolution {
  try{return freeze(resolveCandidateProtectionDomains(policyInput,catalogInput,closureInput) as SecurityProtectionDomainResolution);}
  catch(error){

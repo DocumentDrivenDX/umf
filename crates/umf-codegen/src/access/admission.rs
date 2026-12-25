@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Target-side admission from compilation/admission/index.ts. Source values and
-//! reference identity stay in UTF-16; only accepted Python names are ASCII.
 use crate::{
     resources::CodegenEngine,
     value::{array_items, js_object_members, member, object_members, string_member},
@@ -545,8 +543,6 @@ pub(super) fn inspect_target_admission(
             selected.insert(k);
         }
     }
-    // Dependency keys preserve Map insertion order, with the last referenced
-    // key retained when conflicting uses produce a reference diagnostic.
     let mut dependencies: Vec<(Value, Utf16)> = Vec::new();
     let mut dependency_index = BTreeMap::new();
     let mut requested = Vec::new();
@@ -737,8 +733,6 @@ pub(super) fn inspect_target_admission(
             continue;
         }
         let mut needed = false;
-        // The predecessor tests the contextual inspector's selected records,
-        // before dependency key records are appended to the target IR.
         for r in &records {
             ctx.charge_work(1, Utf16::default())?;
             if !yes(r, "selected") {

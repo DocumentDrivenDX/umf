@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Reviewed-change candidates bind exact source meanings, never installation authority.
 use super::*;
 fn v<'a>(x: &'a Value, k: &str) -> &'a Value {
     get(x, k).unwrap_or(&Value::Null)
@@ -208,7 +207,6 @@ pub(super) fn discover(
                 })
                 .unwrap_or(0)
         };
-        // Markers keep the successor Record index; each side's pointer resolves its own.
         let record_index = element_index(&new_doc);
         let old_record_index = element_index(&old_doc);
         for kind in ["checks", "foreignKeys", "indexes", "keys"] {
@@ -291,7 +289,6 @@ pub(super) fn discover(
                 } else {
                     None
                 };
-                // A generated domain CHECK has no authored slot; bind it to the Field domain.
                 let domain_path = |column: Option<&Value>| {
                     column
                         .and_then(|column| text(get(column, "sourcePath").unwrap_or(&Value::Null)))
@@ -370,9 +367,6 @@ pub(super) fn discover(
     Ok(out)
 }
 
-/// G03 default changes are opt-in under discovery selector 0.2 and later.
-/// Logical-only defaults are deliberately omitted because native storage is
-/// authoritative for omission behavior.
 pub(super) fn discover_default_changes(
     previous: &Value,
     next: &Value,
@@ -485,10 +479,6 @@ pub(super) fn discover_default_changes(
     Ok(result)
 }
 
-/// G03 operation-context candidates are emitted only for retained operations
-/// whose bytes/configuration source context changed while their operation
-/// value itself stayed the same. The source digest remains tied to each exact
-/// retained source archive, matching the public selector 0.3 contract.
 pub(super) fn discover_operation_context_changes(
     previous: &Value,
     next: &Value,
@@ -674,9 +664,6 @@ pub(super) fn discover_operation_context_changes(
     Ok(out)
 }
 
-/// Selector 0.3 admits newly added check/key/index/foreign-key declarations.
-/// Their values are source-bound and carry both candidate paths so reviewers
-/// can attach an exact marker before a later compiler accepts the change.
 pub(super) fn discover_added_constraints(
     previous: &Value,
     next: &Value,
@@ -818,8 +805,6 @@ pub(super) fn discover_added_constraints(
     Ok(out)
 }
 
-/// Build source-bound G04 conversion-effect candidates for the public recipe
-/// set. This is discovery only; it never prepares or executes a converter.
 pub(super) fn discover_g04_conversions(
     previous: &Value,
     next: &Value,
@@ -1333,7 +1318,7 @@ fn domain_meaning(
         .find(|mapping| field_key(mapping) == field_key(column))
         .unwrap_or(&Value::Null);
     let field = logical_field(document, field_ref).unwrap_or(&Value::Null);
-    let _ = bundle; // The exact catalog table was already source-recompiled by the caller.
+    let _ = bundle;
     Ok(object(vec![
         ("physical", cp(physical, ctx)?),
         (

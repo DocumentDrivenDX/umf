@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Rust-owned per-instance prepared Key tuple binding state.
 
 use std::sync::Arc;
 use umf_core::copy_json;
@@ -8,10 +7,6 @@ use umf_core::{
     core_key_tuple::{self, PreparedCoreKeyTuples, VerifiedCoreKeyTupleReceipt},
 };
 
-// A 4,000,000-byte tuple receipt carries 8,000,000 UTF-16 hex units; source,
-// current document, and tuple values can coexist in the verification input.
-// Bound this exceptional receipt profile by Context's 32 Mi-unit ceiling;
-// core still enforces the predecessor's 4,000,000-byte tuple limit.
 const KEY_TUPLE_TEXT_SCOPE: usize = 32 * 1024 * 1024;
 
 fn take_required(
@@ -19,8 +14,6 @@ fn take_required(
     name: &str,
     context: &mut Context<'_>,
 ) -> Result<Value, EngineError> {
-    // Charge the lookup before scanning/moving the field. Ownership transfer
-    // avoids cloning decoded schema trees before Engine admission.
     context.charge_work(fields.len().saturating_add(name.len()), Utf16::from(name))?;
     let key = Utf16::from(name);
     let position = fields
@@ -50,15 +43,12 @@ impl Capabilities for NoExtensionCapabilities {
     }
 }
 
-/// Owns the immutable model resources needed by direct tuple operations.
 #[derive(Clone)]
 pub struct CoreKeyTupleRuntime {
     engine: Arc<Engine>,
     registry: Arc<Registry>,
 }
 
-/// One-shot source/identity/value admission stage. The binding carries its
-/// TransportUsage into the options stage so work remains cumulative.
 pub struct CoreKeyTupleEncodeStage {
     runtime: CoreKeyTupleRuntime,
     source: Value,
@@ -130,9 +120,6 @@ impl CoreKeyTupleRuntime {
         })
     }
 
-    /// Encode directly against this admitted Engine/Registry. Input copies,
-    /// semantic work, receipt construction, and output limits share one call
-    /// Context supplied by the binding.
     pub fn encode(
         &self,
         source: &Value,
@@ -155,9 +142,6 @@ impl CoreKeyTupleRuntime {
         })
     }
 
-    /// Direct-request variant that preserves the wire API's full options
-    /// shape check while keeping option admission after source/identity/value
-    /// transport admission.
     pub fn encode_options(
         &self,
         source: &Value,
@@ -195,7 +179,6 @@ impl CoreKeyTupleRuntime {
         })
     }
 
-    /// Validate and exactly recompute a receipt before the host reads current.
     pub fn prepare_verification(
         &self,
         receipt: &Value,
@@ -231,7 +214,6 @@ impl CoreKeyTupleRuntime {
         })
     }
 
-    /// Admit and exactly recompute a receipt before the host reads `current`.
     pub fn prepare_byte_read(
         &self,
         receipt: &Value,
@@ -242,9 +224,6 @@ impl CoreKeyTupleRuntime {
     }
 }
 
-/// Receipt-first stage shared by direct verify and raw byte read. Bindings
-/// retain this value between two host calls so current is decoded only after
-/// receipt admission succeeds.
 #[derive(Debug)]
 pub struct PreparedCoreKeyTupleVerification {
     verified: VerifiedCoreKeyTupleReceipt,
@@ -282,8 +261,6 @@ impl PreparedCoreKeyTupleVerification {
     }
 }
 
-/// Rust-owned result of receipt-first admission. The host cannot construct or
-/// modify this value between receipt validation and current-document reading.
 #[derive(Debug)]
 pub struct PreparedCoreKeyTupleByteRead {
     verified: VerifiedCoreKeyTupleReceipt,
@@ -306,8 +283,6 @@ impl PreparedCoreKeyTupleByteRead {
     }
 }
 
-/// Owns a validated source snapshot and runtime; each operation supplies a
-/// fresh Context while reusing Rust's admitted validation diagnostics.
 pub struct PreparedCoreKeyTupleBinding {
     prepared: PreparedCoreKeyTuples,
     runtime: CoreKeyTupleRuntime,
@@ -318,8 +293,6 @@ impl PreparedCoreKeyTupleBinding {
         self.prepared.source()
     }
 
-    /// Return the retained source through the tagged transport profile while
-    /// keeping the caller's work/control accounting on the same Context.
     pub fn source_wire(&self, context: &mut Context<'_>) -> Result<String, EngineError> {
         context.with_tagged_transport_limit(|transport| crate::encode(self.source(), transport))
     }
@@ -546,9 +519,6 @@ mod direct_runtime_tests {
         let charged_after_receipt = charged.get();
         drop(receipt_context);
 
-        // The binding seeds this usage before decoding current. The seeded
-        // counters constrain the same logical operation without a second host
-        // notification for work already admitted during receipt validation.
         let mut next = Context::ordinary().with_host_control(&mut hook);
         usage.seed(&mut next);
         assert_eq!(next.charged_work(), receipt_work);

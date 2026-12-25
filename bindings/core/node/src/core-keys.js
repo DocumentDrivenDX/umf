@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Opt-in core Key inspection, lookup, and authoring methods. */
 export function createCoreKeysOperations(invoke, nativeVerification = undefined) {
   const call = (operation, fields) => invoke(`model/${operation}`, fields);
   const prepared = new WeakMap();

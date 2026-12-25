@@ -3,8 +3,6 @@ import {encodeRequestWire,fromWire,resultError} from './wire.js';
 
 export const POSTGRESQL_PARSER_PROFILE='umf.postgresql-parser-wire/1';
 
-/** Client for one Rust-owned ParserSession. Parser results are only responses
- * to retained Rust tokens; no continuation state is accepted from callers. */
 export function createPostgresqlParserSessionOperations(executeSessionWire,controlDispatcher,hostWork,nativeError=(failure)=>Object.assign(new Error(failure.message),failure)){
  if(typeof executeSessionWire!=='function')throw new TypeError('A Rust PostgreSQL ParserSession executor is required');
  const run=(op,fields={})=>{

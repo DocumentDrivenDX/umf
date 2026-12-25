@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Intrinsic subject/resource/context typing, independent of association incidence.
- * Private candidate source checks; no identity authentication or enforcement authority.
- */
 import {copyJson} from '../../model/json';
 import {ProtectionLiteralBudget} from './protection/literals';
 import {resolveCandidateCatalogEntityTerm} from '#security-candidate-condition';
@@ -16,7 +13,6 @@ function freeze(v:any):any{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Objec
 export function createCandidateEntityTermScope(ontologyInput:unknown,documentsInput:unknown,targetInput:unknown,literalBudget=new ProtectionLiteralBudget()):unknown{
  return createCandidateEntityTermScopeFromChecks(resolveCandidateSecurityOntology(ontologyInput,documentsInput),targetInput,literalBudget);
 }
-/** Private shared-program path: the root must be the original issued immutable check. */
 export function createCandidateEntityTermScopeFromChecks(checkedInput:unknown,targetInput:unknown,literalBudget=new ProtectionLiteralBudget()):unknown{
  requireIssuedCandidateSecurityOntology(checkedInput);const checked:any=checkedInput,ontology=checked.ontology,target:any=copyJson(targetInput);ref(target);
  let index=sourceIndexes.get(checked);if(!index){
@@ -30,16 +26,13 @@ export function createCandidateEntityTermScopeFromChecks(checkedInput:unknown,ta
  const result=freeze({kind:'candidate-entity-term-scope/0.1',ontology,documents:checked.documents,target});
  scopes.set(result,{...index,target,checked,literalBudget});return result;
 }
-/** One compiler-owned literal budget across every target scope; callers cannot inject a checker. */
 export function createCandidateEntityTermScopeSet(checkedInput:unknown):(target:unknown)=>unknown{
  requireIssuedCandidateSecurityOntology(checkedInput);const budget=new ProtectionLiteralBudget();
  return target=>createCandidateEntityTermScopeFromChecks(checkedInput,target,budget);
 }
-/** Private original source root; never reconstructed from scope metadata or JSON copies. */
 export function readCandidateEntityTermScopeRoot(scope:unknown):unknown{
  if(!scope||typeof scope!=='object'||!scopes.has(scope))fail();return scopes.get(scope as object).checked;
 }
-/** Original captured source packet; copying it does not issue another scope. */
 export function readCandidateEntityTermScope(scope:unknown):unknown{
  if(!scope||typeof scope!=='object'||!scopes.has(scope))return fail();return copyJson(scope);
 }
@@ -60,7 +53,6 @@ export function resolveCandidateEntityTerm(scopeInput:unknown,termInput:unknown)
  terms.set(result,{scope:scopeInput,domain:result.domain});
  return result;
 }
-/** Equal domains alone cannot compose independently captured ontology/source cuts. */
 export function candidateEntityTermsCompatible(left:unknown,right:unknown):boolean{
  if(!left||typeof left!=='object'||!right||typeof right!=='object')return fail();const l=terms.get(left),r=terms.get(right);if(!l||!r||l.scope!==r.scope)return fail();return l.domain===r.domain;
 }

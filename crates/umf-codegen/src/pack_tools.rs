@@ -1,10 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Source-bound, inert SQLAlchemy/PostgreSQL pack artifact generation.
-//!
-//! This compiler consumes the complete, locally supplied domain-pack closure.
-//! It emits schema declarations and caller-owned-session CRUD helpers only;
-//! it never installs anything or invents lifecycle, roles, access policy,
-//! primary keys, data, or action meaning.
 
 use crate::{
     canonical::canonical_sha256,
@@ -463,8 +457,6 @@ fn parse_source(
     Ok((id, source_path, format, schema_format, source_text, parsed))
 }
 
-// The six-value tuple is kept private to avoid carrying any parsed source into
-// output except through explicit compilation paths.
 fn source_tuple(value: &Value, path: &str, ctx: &mut Context<'_>) -> Result<Source, EngineError> {
     let (id, path, format, schema_format, text, value) = parse_source(value, path, ctx)?;
     Ok(Source {
@@ -1303,8 +1295,6 @@ fn source_companion(
     write_json_text(&value, ctx)
 }
 
-/// Compile the frozen `umf.pack-tools/1` request into inert, source-bound
-/// artifacts. Unsupported targets are reported in coverage/diagnostics.
 pub fn generate_pack_tools(request: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     exact_members(
         request,

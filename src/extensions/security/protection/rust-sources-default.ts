@@ -25,7 +25,6 @@ function freezeReport(value: unknown): unknown {
   return value;
 }
 
-/** Route the public source and parameter reports through their Rust kernels. */
 export function createProtectionSourcesRustDefault(
   engine: SecurityProtectionSourceEngine & SecurityProtectionParametersEngine & SecurityProtectionDomainsEngine,
   isNativeError: (error: unknown) => boolean,

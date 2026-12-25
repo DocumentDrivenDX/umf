@@ -3,7 +3,6 @@ export const ACCESS_RRF_MAX_CONSTANT_DIGITS = 4096;
 export const ACCESS_RRF_MAX_IDENTITIES = 10_000;
 export const ACCESS_RRF_MAX_OBSERVATIONS = 10_000;
 
-/** Build the opt-in public facade for pure reciprocal-rank scoring. keyOrder lists identity indexes in complete-key sort order. */
 export function createAccessRrfOperations(call, createContext = () => ({charge() {}, control: undefined})) {
   return Object.freeze({
     profile: ACCESS_RRF_PROFILE,
