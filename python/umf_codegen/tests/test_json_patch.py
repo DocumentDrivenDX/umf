@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""RFC 6902 through the installed Python-to-Rust boundary."""
 import copy
 
 import pytest

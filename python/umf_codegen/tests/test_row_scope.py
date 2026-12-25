@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Keep the Python authoring wrapper on the shared native operation path."""
 import unittest
 from unittest.mock import patch
 

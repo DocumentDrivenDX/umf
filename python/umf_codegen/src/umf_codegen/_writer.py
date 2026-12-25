@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Inventory-checked filesystem publication; independent of schema semantics."""
 from __future__ import annotations
 
 import hashlib
@@ -109,7 +108,6 @@ def _tree(root: Path) -> dict[str, bytes]:
 
 
 def check_package(destination: str | Path, result: PythonClientResult) -> list[str]:
-    """Read-only comparison; no output, parent, staging or lock creation."""
     candidate, _, reserved = _candidate(result)
     current = _tree(_path(destination))
     return sorted(path for path in current.keys() | candidate.keys()
@@ -118,7 +116,6 @@ def check_package(destination: str | Path, result: PythonClientResult) -> list[s
 
 def write_package(destination: str | Path, result: PythonClientResult,
                   *, fault: Callable[[str], None] | None = None) -> None:
-    """Publish one complete package, refusing original-output changes."""
     candidate, package, reserved = _candidate(result)
     path = _path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -180,7 +177,7 @@ def _write_locked(path: Path, candidate: Mapping[str, bytes], package: str,
                     step("before-restore-rename")
                     os.replace(backup, path)
                     moved = False
-                except BaseException:  # noqa: BLE001 -- retain recovery state even after interruption
+                except BaseException:
                     raise OutputError("WRITE_UNRESOLVED", "Installation and restoration failed; original backup retained",
                                       recovery=str(staging)) from None
             raise
