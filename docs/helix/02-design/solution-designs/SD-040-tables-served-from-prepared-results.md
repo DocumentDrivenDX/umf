@@ -156,14 +156,15 @@ into Rust is the last row of ADR-010's retirement table.
 ### 2.3 Operation entries, and what Weft writes into SQL text
 
 These facts come from Weft v0.4.59 (`5915ba4f`), the version batten ADR-025 locks.
-Slice W0 (PR 416) ran `bind_json` and `bind_connection_json` over the corpus and
-compared the SQL texts. Its findings are folded in below.
+Slice W0 (PR 416, in review) runs `bind_json` and `bind_connection_json` over the
+corpus. It compares the three SQL members `dbapiSql`, `sql` and
+`nativeDescriptionSql`. Its findings so far are folded in below.
 
 - **Request values are parameter slots.** Inputs and cursor positions lower to
   parameter sources (`weft-postgresql/src/table_operation.rs:421` for
   `{"kind":"after"}`). The presence of `after` changes the predicate, so it is
-  part of the call shape. W0 confirmed that no input value, `after` value or
-  previous probe reaches the SQL text.
+  part of the call shape. In the SQL members PR 416 compares, W0 found no input
+  value, `after` value or previous probe.
 - **The requested read size is written into the SQL text.**
   - For `read` operations with result `many` or `page`, `PreparedOperation::bind`
     sets `max_rows` to the requested size (`weft-core/src/table_operation.rs:177`).
@@ -172,7 +173,7 @@ compared the SQL texts. Its findings are folded in below.
   - `bind_connection_json` binds size 0 as size 1 to pass admission, then lowers
     with a connection size of 0. The text is therefore `LIMIT 1`, the lookahead
     row alone, not `LIMIT 0` (`table_operation.rs:769`). On the connection path
-    the text depends on size only through `LIMIT`, as W0 confirmed.
+    the SQL members W0 compares depend on size only through `LIMIT`.
   - `result.maxRows` in the program carries the same number.
 - **The write bound guard writes `count(*) <= {max_rows}` into the text**
   (`table_operation.rs:691`). For writes, `max_rows` is always the declared maximum,
@@ -184,9 +185,12 @@ compared the SQL texts. Its findings are folded in below.
     present in 0.4.63), so the text changes with the number of items.
   - The per-item program, used when the insert scope does not qualify
     (`insert_batch.rs:94`), has no count in its text.
-  - The matrix program also falls back to the per-item program above 8 MiB
-    (`insert_batch.rs:127`). That fallback cannot be reached through `bind_json`,
-    which refuses an invocation over 4 MiB, and W0 did not exercise it.
+  - The matrix program also falls back to the per-item program when
+    `matrix_size` exceeds 8 MiB (`insert_batch.rs:127`). `matrix_size`
+    (`insert_batch.rs:45-78`) counts the converted native values plus the
+    literals, not the invocation bytes. So `bind_json`'s 4 MiB invocation cap
+    does not by itself make the fallback unreachable, and W0 did not exercise
+    it.
 
 So the call shapes plus parameters cannot express a read whose size is requested,
 or a matrix batch insert.
@@ -199,7 +203,12 @@ It makes two changes:
   connection path.
 - Weft emits the matrix guard's item count as a bind parameter
   (`{"kind":"itemCount"}`), or reworks the guard so that its text does not
-  depend on the count.
+  depend on the count. Comparing against `pg_catalog.jsonb_array_length` of the
+  matrix parameter the program already has needs no new parameter source.
+- Weft refuses a matrix whose `matrix_size` exceeds 8 MiB instead of switching
+  to the per-item program. The export states the bound so the core refuses the
+  same calls (section 4). This follows the rule below: a call that one prepared
+  text cannot serve is refused, not lowered differently.
 
 The settled rule is this: an operation Weft cannot express as a finite set of
 call shapes with every request value in a parameter is refused at prepare time.
@@ -220,8 +229,9 @@ The call shapes are:
 - for ordinary reads and writes, at most `single`, `single+after`, `batch` and
   `batch+after`;
 - for batch inserts, the matrix program when the insert scope qualifies, and the
-  per-item program otherwise. The choice is fixed for each operation. The 8 MiB
-  fallback cannot be reached through `bind_json`, so the entry does not carry it.
+  per-item program otherwise. Because W1 makes the 8 MiB overflow a refusal, the
+  choice is fixed for each operation by construction, and the entry carries one
+  batch program.
 
 Each program holds:
 
@@ -355,7 +365,7 @@ family prefix, as in ADR-010 and SD-037. `umf-access` raises them unchanged.
 | `PREPARED_TABLES_STALE` | `admit` | a module's digests differ from its installation reference, or a deployed module is absent from the artifact |
 | `PREPARED_OPERATION_UNDECLARED` | host | the operation or read-set id has no entry |
 | `PREPARED_OPERATION_SHAPE` | `bind` | the call shape is not among the entry's shapes |
-| `PREPARED_OPERATION_BIND` | `bind` | the inputs do not fit the declared fields, or the size is outside the declared bounds |
+| `PREPARED_OPERATION_BIND` | `bind` | the inputs do not fit the declared fields, the size is outside the declared bounds, or a matrix batch insert's converted native values exceed 8 MiB |
 
 How each is handled:
 
@@ -376,8 +386,8 @@ Fixture artifacts stay small enough for the size guard.
 
 | # | Repo | Slice | Proof | Size | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| W0 | UMF | Using Weft 0.4.59 in the authoring CI job, run `bind_json` and `bind_connection_json` over the corpus and compare the SQL texts. Done in PR 416. It found the read limit (`LIMIT 1` for size 0 on the connection path) and the matrix item count in the text, and nothing that depends on input values, `after` values or the previous probe. | The findings, listing the operations covered | S, 0.5 | none |
-| W1 | Weft | The read limit as a bind parameter; the matrix guard's item count as a bind parameter, or a guard whose text does not depend on it; casts in SQL for every parameter; an export of the program for each call shape (`export_prepared_operation_json`), with the batch-insert program chosen by insert scope; a refusal at prepare time for anything not expressible this way. Release a Weft version. | Weft tests showing that the SQL text of a read and of a matrix batch insert is identical across sizes and item counts, plus a published vector file of (entry, call, `bind_json` result) for the corpus | M, 3 to 4 | W0 |
+| W0 | UMF | Using Weft 0.4.59 in the authoring CI job, run `bind_json` and `bind_connection_json` over the corpus and compare `dbapiSql`, `sql` and `nativeDescriptionSql`. PR 416, in review. In those members it found the read limit (`LIMIT 1` for size 0 on the connection path) and the matrix item count, and nothing that depends on input values, `after` values or the previous probe. | The findings, listing the operations covered | S, 0.5 | none |
+| W1 | Weft | The read limit as a bind parameter; the matrix guard's item count as a bind parameter, or a guard whose text does not depend on it (for example `jsonb_array_length` of the matrix parameter); a refusal, in place of the per-item fallback, for a matrix over 8 MiB of converted native values, with the bound in the export; casts in SQL for every parameter; an export of the program for each call shape (`export_prepared_operation_json`), with the batch-insert program chosen by insert scope; a refusal at prepare time for anything not expressible this way. Release a Weft version. | Weft tests showing that the SQL text of a read and of a matrix batch insert is identical across sizes and item counts, plus a test that an over-8 MiB matrix is refused, plus a published vector file of (entry, call, `bind_json` result) for the corpus | M, 3 to 4 | W0 |
 | U1 | UMF | A contract and JSON Schema for `umf.prepared-tables/1`, plus `preparedTables/admit`. | Operation cases for one valid artifact and every admit refusal | M, 2 | none |
 | U2 | UMF | `preparedTables/bind`. | Operation cases from the W1 vectors: the parameters and program equal Weft's after canonicalization, and the database cases return the same rows. The database cases cover every carrier, not only the corpus defaults, because W1 replaces Weft's per-carrier native conversion with SQL casts | M, 2 to 3 | U1, W1 |
 | U3 | UMF | The issuer, `umf_access.build.prepared_tables.issue_prepared_tables` (per database, all or nothing), and the `umf-access prepare-tables` command. | A round trip, issue then `admit`, for every corpus module, plus refusal tests | S, 1 to 2 | U1, W1 |
@@ -415,7 +425,12 @@ in parallel with U5. The release follows U5, and batten follows the release.
 
 ## 7. Not verified
 
-- W0 did not exercise the 8 MiB matrix fallback, which `bind_json` cannot reach.
+- Whether any call can produce a matrix over 8 MiB through `bind_json` is unproven:
+  `matrix_size` counts converted native values, so it depends on how much each
+  carrier's native text grows. W1's refusal makes the design hold either way,
+  and its test exercises the refusal.
+- W0 compares only the three SQL members, not whole programs, and is still in
+  review.
 - W0 did not exercise the boolean, float, uuid, timestamp and bits128 carriers.
   W0's finding that no input value reaches the SQL text therefore covers only the
   corpus carriers. U2's database cases over every carrier cover the rest.
