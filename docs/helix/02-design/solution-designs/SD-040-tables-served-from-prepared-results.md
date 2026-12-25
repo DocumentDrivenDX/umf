@@ -25,12 +25,8 @@ ddx:
 
 # SD-040: Hosts serve tables from results an operator prepared
 
-**Status:** draft, for the owner. Design only; nothing here is built.
-
-**The owner's question.** Should the App run SQL text prepared by the operator
-profile, which the App cannot prove derives from the source and which carries no
-signature, with the pin inside `application.umf.json` and the database's row rules
-as the bound? Recommendation: accept.
+**Status:** draft. Design only; nothing here is built. It has no open owner
+question: the one question it raised was decided on 2026-12-25 (section 8).
 
 A host that serves declared tables today does authoring work at run time. It
 recompiles the deployment bundle through `umf-codegen`, lowers each operation
@@ -456,7 +452,16 @@ Settled by this design:
 - **The change is breaking, in `umf-access` 0.11.0, with no deprecated
   signature.** The generated executor retires in U6.
 
-For the owner: the single question at the top. Running SQL text that the operator
-profile prepared without a signature is a security risk acceptance. The pin inside
-`application.umf.json` and the row rules in the database bound it, and prepared
-migrations already accept the same digest model. Recommendation: accept.
+Decided by the owner on 2026-12-25:
+
+- **The App runs SQL text that the operator profile prepared, checked by the pinned
+  digest and with no signature.** The question asked was: "May the App run SQL
+  the operator prepared, checked by a pinned fingerprint but with no signature?"
+  The answer was: "Yes, accept without a signature."
+  - This accepts a security risk: `admit` cannot prove the SQL text derives from the
+    source. The pin inside `application.umf.json` and the row rules in the database
+    bound that risk, and prepared migrations already rest on the same digest model.
+  - A signature can be added later without changing the shape of
+    `umf.prepared-tables/1`. It would be a detached signature over
+    `artifactDigest`, held beside the pin, and `admit` would check it next to the
+    digest.
