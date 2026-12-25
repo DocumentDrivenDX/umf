@@ -107,3 +107,10 @@ A malformed case refuses with `FIXTURE_CASE` and a malformed observation with `F
 
 `fixtures/fixtures-selftest/` tests the comparison with itself: its operation cases call `fixtures/compare`.
 Its `database.cases.json` is for the harness.
+
+## Regenerating `table-lifecycle/verify-deployment.cases.json`
+
+Its bundle is the output of `umf_codegen.compile_table_deployment` for `table-lifecycle/legal/initial.json` with
+`table-lifecycle/legal/configuration.json`, and the pass case expects the same bundle back. When the tables package or
+the deployment compiler changes, recompile it, replace the `bundle` of each case (the refusal cases change one member
+of it), and rerun the three loops.
