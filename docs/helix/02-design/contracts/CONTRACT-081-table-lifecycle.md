@@ -313,6 +313,19 @@ to the old row (USING) for SELECT and DELETE, to the new row (WITH CHECK) for IN
 a WITH CHECK miss is SQLSTATE 42501. It reads no table and adds no policy-graph edge. Under the signed-identity
 profile it starts with the audience's verification, as `allow` does. Cloudflare D1 refuses it.
 
+A module declares at most 32 memberships,
+`{id,record,person,keys:[Ref],where?:Expr}` (`id` matches `^[a-z][a-z0-9_]{0,51}$`), and a membership rule is
+`{kind:"memberIn",membership:string,matches:[{source:Ref,target:Ref}]}`. `person` is a required text Field of a
+native table of the module; one to four required `keys` of that table are what a person's membership grants;
+`where` is a Boolean expression over the same Record. `matches` covers every key exactly once, and each source
+Field of the policy's own table has the key's scalar carrier. The rule holds when the row's source Fields are a
+key tuple of a membership row whose person is the acting person. The membership table's person SELECT rule must
+include `owner(person)` (`TABLES_MEMBERSHIP_DISCLOSURE`), and a declared index leads with `person` then the keys
+(`TABLES_MEMBERSHIP_INDEX`). A membership `where` is an `Expr` over its own Record's Fields, so a `related`, `via`, `memberIn` or group rule there
+is a structure error. An optional key, a partial match and a carrier mismatch are `TABLES_MEMBERSHIP_SHAPE`. `memberIn` adds no policy-graph edge. The person audience only: a batch rule refuses it.
+It lowers to one generated `SECURITY DEFINER` lookup function per membership owned by the deployment
+configuration's `ruleRole`, required when memberships exist (`TABLES_RULE_ROLE`). Cloudflare D1 refuses it.
+
 An explicit association uses
 `{kind:"related",record:Ref,matches:[{source:Ref,target:Ref}],rule:RowRule}`.
 The target Record and every matched source/target Field must have an exact

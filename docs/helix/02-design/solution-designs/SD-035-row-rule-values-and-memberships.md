@@ -203,8 +203,9 @@ The lookup returns only the keys of the person's own member rows. The build MUST
 refuse a membership whose table's person SELECT rule does not include
 `owner(person)` as the rule itself or as a direct member of its top-level `any`
 (`TABLES_MEMBERSHIP_DISCLOSURE`), so the lookup returns nothing the person cannot
-already select. A membership's `where` cannot use `related`, `via`, `memberIn` or a
-group rule (`TABLES_MEMBERSHIP_SHAPE`).
+already select. A membership's `where` is an `Expr` over its own Record's Fields, so a `related`, `via`, `memberIn` or
+group rule there fails schema validation (`EXTENSION_STRUCTURE`). An optional key, a partial match and a carrier
+mismatch are `TABLES_MEMBERSHIP_SHAPE`.
 
 ### Lowering on PostgreSQL 18 and Lakebase
 
@@ -434,7 +435,7 @@ edit of `teams.json` for readability; the committed case holds the full input.
 | `insert-edge-cycle` | `team` insert reads `team_member` through `related`; `team_member` select reads `team` | `TABLES_POLICY_CYCLE` (unchanged; stricter than PostgreSQL, section 1) |
 | `membership-breaks-cycle` | the previous case with `team_member` select as `memberIn(team_members)` | no diagnostics |
 | `membership-disclosure` | `team_member` select without `owner(member_principal)` | `TABLES_MEMBERSHIP_DISCLOSURE` |
-| `membership-where-related` | a membership `where` replaced by a `related` | `TABLES_MEMBERSHIP_SHAPE` |
+| `membership-where-related` | a membership `where` replaced by a `related` | `EXTENSION_STRUCTURE` |
 | `membership-no-index` | drop the `(member_principal, member_team)` index | `TABLES_MEMBERSHIP_INDEX` |
 | `membership-optional-key` | `member_team` absent-allowed | `TABLES_MEMBERSHIP_SHAPE` |
 | `member-in-partial-match` | the two-key `memberIn` matches one key | `TABLES_MEMBERSHIP_SHAPE` |
@@ -459,35 +460,39 @@ edit of `teams.json` for readability; the committed case holds the full input.
 
 ### Native cases
 
+Cases marked later slice need the batch admin row or the refusal table and are not yet in the fixture.
+The fixture also holds `member-sees-team-apps`, `two-key-non-lead-sees-nothing`, `lookup-direct-own-person` and three
+`signed-*` cases.
+
 People: `admin`, `builder`, `viewer` (members of team T1), `outsider`, `editor` and
 `reader` (shares on app A1 with levels `editor` and `viewer`).
 
 | Case | Statement | Expected |
 | --- | --- | --- |
 | `builder-registers-app` | `builder` inserts an app in T1 | committed |
-| `viewer-registers-app` | `viewer` inserts an app in T1 | 42501, `DENIED` |
-| `outsider-registers-app` | `outsider` inserts an app in T1 | 42501, `DENIED` |
-| `editor-edits-app` | `editor` updates A1 | one row changed |
-| `reader-edits-app` | `reader` updates A1 | no row changed |
+| `viewer-cannot-register-app` | `viewer` inserts an app in T1 | 42501, `DENIED` |
+| `outsider-cannot-register-app` | `outsider` inserts an app in T1 | 42501, `DENIED` |
+| `editor-updates-app` | `editor` updates A1 | one row changed |
+| `viewer-update-skips-app` | `reader` updates A1 | no row changed |
 | `published-readable` | `outsider` selects a published app under a `where` select rule | one row |
 | `member-sees-team` | `viewer` selects teams | T1 only |
 | `member-sees-peers` | `viewer` selects members of T1 | three rows |
 | `outsider-sees-nothing` | `outsider` selects teams and members | none |
 | `admin-adds-member` | `admin` inserts a member of T1 | committed |
-| `builder-adds-member` | `builder` inserts a member of T1 | 42501, `DENIED` |
+| `builder-cannot-add-member` | `builder` inserts a member of T1 | 42501, `DENIED` |
 | `builder-promotes-self` | `builder` sets own role to `admin` | no row changed |
-| `insert-sees-old-snapshot` | `outsider` inserts an admin row for themselves in T1 | 42501, `DENIED` |
-| `creator-inserts-team` | a person inserts team T2, once without and once with `RETURNING` | committed without; 42501 with |
-| `creator-first-admin` | batch audience inserts the creator's admin row of a new team T2 | committed |
-| `batch-non-admin-row` | batch audience inserts a `viewer` row | 42501, `DENIED` |
-| `removed-creator-readds-self` | T2's creator, removed by another admin, inserts an admin row for themselves | 42501, `DENIED` |
+| `insert-sees-old-snapshot` | `outsider` inserts, in one statement, an admin row for themselves and a viewer row in a team they have no row in | 42501, `DENIED` |
+| `creator-inserts-team` (later slice) | a person inserts team T2, once without and once with `RETURNING` | committed without; 42501 with |
+| `creator-first-admin` (later slice) | batch audience inserts the creator's admin row of a new team T2 | committed |
+| `batch-non-admin-row` (later slice) | batch audience inserts a `viewer` row | 42501, `DENIED` |
+| `removed-creator-readds-self` | T2's creator, whose admin row was removed, inserts an admin row for themselves | 42501, `DENIED` |
 | `two-key-membership` | a project lead selects their project's rows | only those rows |
 | `lookup-direct-other-person` | `viewer` calls the lookup naming `admin` | no rows |
 | `no-recursion-error` | every statement in this file | no 42P17 |
 | `postgres-refuses-select-cycle` | hand-written policies outside UMF: `team` select reads `team_member`, `team_member` select reads `team`; a person selects `team_member` or inserts a team | 42P17 |
 | `postgres-accepts-insert-edge-cycle` | hand-written policies outside UMF: `team` insert reads `team_member`, `team_member` select reads `team`, `team` select `USING (TRUE)`; a person inserts a team with no member row | 42501, `DENIED`; no 42P17 |
 | `bad-identity` | signed-identity profile, tampered value | no rows; inserts 42501 |
-| `team-name-blank` | insert team `"  "` | 23514, `PRECONDITION_FAILED`, `team_name_required` |
+| `team-name-blank` (later slice) | insert team `"  "` | 23514, `PRECONDITION_FAILED`, `team_name_required` |
 
 ## 10. The smallest slice and sizes
 
