@@ -167,3 +167,27 @@ def test_catalog_scope_still_reports_a_duplicate_element(catalog):
             [item["code"] for item in inspect(duplicated)["diagnostics"]],
         ):
             assert "DUPLICATE_ELEMENT" in diagnostics
+
+
+def test_catalog_scope_raises_validation_instruction_ceiling():
+    fixture = json.loads((ROOT / "fixtures/metamodel/catalog-scope-conformance.json").read_text())
+    case = next(item for item in fixture["cases"] if item["id"] == "over-5000000-instructions/inside-scope")
+    elements = []
+    for record in range(case["records"]):
+        elements.append({"id": f"r{record}", "kind": "record", "extensions": {}})
+        for field in range(case["fieldsPerRecord"]):
+            elements.append({**case["fieldProperties"], "id": f"r{record}f{field}", "kind": "field", "extensions": {}})
+    document = {
+        "umf": "0.10.0", "id": "catalog", "vocabularies": {},
+        "modules": [{"id": "m", "namespace": "m", "elements": elements}],
+    }
+    assert count_values(document) < 100_000
+    for scoped in (False, True, False):
+        if scoped:
+            with catalog_resource_profile():
+                validation = validate_document(document)
+                assert validation.valid and validation.complete
+        else:
+            with pytest.raises(UmfCoreError, match="Constraint instruction limit exceeded") as raised:
+                validate_document(document)
+            assert raised.value.code == "LIMIT"

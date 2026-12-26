@@ -63,7 +63,7 @@ def in_catalog_scope() -> bool:
 
 @contextmanager
 def catalog_resource_profile() -> Iterator[None]:
-    """Admit up to 1,000,000 JSON values per document inside the ``with`` block (CONTRACT-001).
+    """Admit up to 1,000,000 JSON values and 50,000,000 constraint instructions per validation (CONTRACT-001).
 
     Only the thread and task (its ``contextvars`` context) that entered the block have the larger
     limit; tasks and threads started inside it keep the ordinary one.

@@ -34,7 +34,7 @@ assert read_document(text, format="yaml").to_dict() == document.to_dict()
 
 Unknown vocabulary versions, labels and qualifiers remain serializable and make interpretation incomplete. Consumers must refuse execution when their binding cannot interpret required semantics. Exact numeric token carriers, UUID/128-bit carriers, explicit null and omission retain their distinct meanings.
 
-One document may hold 100,000 JSON values. `catalog_resource_profile()` raises that to 1,000,000 for reading, writing and validating a large catalog, and for the `inspectDdd` operation of the `ddd-json-schema-projection` adapter. Other limits are unchanged, including the 5,000,000 constraint instructions one validation may use, and the ordinary limit returns when the block ends:
+One document may hold 100,000 JSON values. `catalog_resource_profile()` raises that to 1,000,000 for reading, writing and validating a large catalog, and for the `inspectDdd` operation of the `ddd-json-schema-projection` adapter. The scope also raises the per-validation constraint instruction ceiling from 5,000,000 to 50,000,000. Other limits are unchanged, and the ordinary limits return when the block ends:
 
 ```python
 from umf import catalog_resource_profile, read_document, validate_document

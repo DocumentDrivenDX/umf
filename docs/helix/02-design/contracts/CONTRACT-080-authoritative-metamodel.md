@@ -621,7 +621,7 @@ pub struct Limits { pub max_text_units: usize, pub max_depth: usize,
     pub max_values: usize, pub max_constraint_steps: usize,
     pub max_coefficient_digits: usize }
 // Context owns counters and optional meter/cancel/clock capabilities; no ambient
-// state. Context::ordinary() uses 4M/128/100K/5M/4M, catalog() changes values to 1M.
+// state. Context::ordinary() uses 4M/128/100K/5M/4M, catalog() uses 1M values and 50M constraint steps.
 pub struct Context<'a> { /* private counters and borrowed host capabilities */ }
 pub struct StructuralError { pub instance_path: Utf16, pub schema_path: Utf16,
     pub keyword: String, pub params: Value, pub message: Utf16 }
