@@ -15081,6 +15081,1345 @@
      "sqlstate": "42501"
     }
    }
+  },
+  {
+   "kind": "database",
+   "id": "rule-role-member-reads-every-membership-row",
+   "statements": [
+    {
+     "sql": "CREATE ROLE teams_owner NOLOGIN"
+    },
+    {
+     "sql": "CREATE ROLE teams_person NOLOGIN"
+    },
+    {
+     "sql": "CREATE ROLE teams_batch NOLOGIN"
+    },
+    {
+     "sql": "CREATE ROLE teams_rules NOLOGIN"
+    },
+    {
+     "sql": "CREATE ROLE teams_other NOLOGIN"
+    },
+    {
+     "sql": "GRANT teams_rules TO teams_owner WITH INHERIT FALSE, SET TRUE"
+    },
+    {
+     "sql": "CREATE ROLE alice NOLOGIN IN ROLE teams_person"
+    },
+    {
+     "sql": "CREATE ROLE bob NOLOGIN IN ROLE teams_person"
+    },
+    {
+     "sql": "CREATE ROLE carol NOLOGIN IN ROLE teams_person"
+    },
+    {
+     "sql": "CREATE ROLE dave NOLOGIN IN ROLE teams_person"
+    },
+    {
+     "sql": "CREATE ROLE erin NOLOGIN IN ROLE teams_person"
+    },
+    {
+     "sql": "CREATE SCHEMA teams_app AUTHORIZATION teams_owner"
+    },
+    {
+     "sql": "CREATE TABLE \"teams_app\".\"team\" (\n  \"team_id\" pg_catalog.\"uuid\" NOT NULL,\n  \"team_name\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"team_by\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  CONSTRAINT \"umf_k_ba04cc1ebd327c698f18085cc48007c2\" PRIMARY KEY (\"team_id\")\n)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"team\" ENABLE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"team\" FORCE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE TABLE \"teams_app\".\"team_member\" (\n  \"member_id\" pg_catalog.\"uuid\" NOT NULL,\n  \"member_team\" pg_catalog.\"uuid\" NOT NULL,\n  \"member_principal\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"member_role\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  CONSTRAINT \"umf_k_27f96b135778a4846487799cc46d5b69\" PRIMARY KEY (\"member_id\")\n)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"team_member\" ENABLE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"team_member\" FORCE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE TABLE \"teams_app\".\"app\" (\n  \"app_id\" pg_catalog.\"uuid\" NOT NULL,\n  \"app_team\" pg_catalog.\"uuid\" NOT NULL,\n  \"app_owner\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"app_state\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  CONSTRAINT \"umf_k_fd3d917335a159856866cc15df38b809\" PRIMARY KEY (\"app_id\")\n)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"app\" ENABLE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"app\" FORCE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE TABLE \"teams_app\".\"share\" (\n  \"share_id\" pg_catalog.\"uuid\" NOT NULL,\n  \"share_app\" pg_catalog.\"uuid\" NOT NULL,\n  \"share_principal\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"share_level\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  CONSTRAINT \"umf_k_db412344fb62e2dc90164ff80b71e96a\" PRIMARY KEY (\"share_id\")\n)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"share\" ENABLE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"share\" FORCE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE TABLE \"teams_app\".\"project_lead\" (\n  \"lead_id\" pg_catalog.\"uuid\" NOT NULL,\n  \"lead_org\" pg_catalog.\"uuid\" NOT NULL,\n  \"lead_project\" pg_catalog.\"uuid\" NOT NULL,\n  \"lead_principal\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  CONSTRAINT \"umf_k_d19986a23e5adbb05f3bd526eedf056c\" PRIMARY KEY (\"lead_id\")\n)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"project_lead\" ENABLE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"project_lead\" FORCE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE TABLE \"teams_app\".\"task\" (\n  \"task_id\" pg_catalog.\"uuid\" NOT NULL,\n  \"task_org\" pg_catalog.\"uuid\" NOT NULL,\n  \"task_project\" pg_catalog.\"uuid\" NOT NULL,\n  \"task_name\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  CONSTRAINT \"umf_k_5b4cb194ee066c6de173dc9544ab4e1e\" PRIMARY KEY (\"task_id\")\n)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"task\" ENABLE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"task\" FORCE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_rule_read\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR SELECT TO \"teams_rules\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT (\"member_principal\", \"member_team\", \"member_role\") ON \"teams_app\".\"team_member\" TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_rule_read\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR SELECT TO \"teams_rules\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT (\"share_principal\", \"share_app\", \"share_level\") ON \"teams_app\".\"share\" TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_rule_read\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR SELECT TO \"teams_rules\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT (\"lead_principal\", \"lead_org\", \"lead_project\") ON \"teams_app\".\"project_lead\" TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT USAGE, CREATE ON SCHEMA \"teams_app\" TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE FUNCTION \"teams_app\".\"umf_member_team_members\"(person pg_catalog.text) RETURNS TABLE (k1 pg_catalog.\"uuid\") LANGUAGE sql STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $umf$\nSELECT m.\"member_team\" FROM \"teams_app\".\"team_member\" AS m WHERE m.\"member_principal\" COLLATE \"C\" = $1 COLLATE \"C\" AND $1 COLLATE \"C\" = pg_catalog.current_setting('role') COLLATE \"C\"\n$umf$",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL ON FUNCTION \"teams_app\".\"umf_member_team_members\"(pg_catalog.text) FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT EXECUTE ON FUNCTION \"teams_app\".\"umf_member_team_members\"(pg_catalog.text) TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER FUNCTION \"teams_app\".\"umf_member_team_members\"(pg_catalog.text) OWNER TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE FUNCTION \"teams_app\".\"umf_member_team_admins\"(person pg_catalog.text) RETURNS TABLE (k1 pg_catalog.\"uuid\") LANGUAGE sql STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $umf$\nSELECT m.\"member_team\" FROM \"teams_app\".\"team_member\" AS m WHERE m.\"member_principal\" COLLATE \"C\" = $1 COLLATE \"C\" AND $1 COLLATE \"C\" = pg_catalog.current_setting('role') COLLATE \"C\" AND ((\"member_role\" = (E'admin'::pg_catalog.text COLLATE pg_catalog.\"C\")))\n$umf$",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL ON FUNCTION \"teams_app\".\"umf_member_team_admins\"(pg_catalog.text) FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT EXECUTE ON FUNCTION \"teams_app\".\"umf_member_team_admins\"(pg_catalog.text) TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER FUNCTION \"teams_app\".\"umf_member_team_admins\"(pg_catalog.text) OWNER TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE FUNCTION \"teams_app\".\"umf_member_team_builders\"(person pg_catalog.text) RETURNS TABLE (k1 pg_catalog.\"uuid\") LANGUAGE sql STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $umf$\nSELECT m.\"member_team\" FROM \"teams_app\".\"team_member\" AS m WHERE m.\"member_principal\" COLLATE \"C\" = $1 COLLATE \"C\" AND $1 COLLATE \"C\" = pg_catalog.current_setting('role') COLLATE \"C\" AND ((\"member_role\" IN ((E'admin'::pg_catalog.text COLLATE pg_catalog.\"C\"), (E'builder'::pg_catalog.text COLLATE pg_catalog.\"C\"))))\n$umf$",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL ON FUNCTION \"teams_app\".\"umf_member_team_builders\"(pg_catalog.text) FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT EXECUTE ON FUNCTION \"teams_app\".\"umf_member_team_builders\"(pg_catalog.text) TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER FUNCTION \"teams_app\".\"umf_member_team_builders\"(pg_catalog.text) OWNER TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE FUNCTION \"teams_app\".\"umf_member_app_editors\"(person pg_catalog.text) RETURNS TABLE (k1 pg_catalog.\"uuid\") LANGUAGE sql STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $umf$\nSELECT m.\"share_app\" FROM \"teams_app\".\"share\" AS m WHERE m.\"share_principal\" COLLATE \"C\" = $1 COLLATE \"C\" AND $1 COLLATE \"C\" = pg_catalog.current_setting('role') COLLATE \"C\" AND ((\"share_level\" = (E'editor'::pg_catalog.text COLLATE pg_catalog.\"C\")))\n$umf$",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL ON FUNCTION \"teams_app\".\"umf_member_app_editors\"(pg_catalog.text) FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT EXECUTE ON FUNCTION \"teams_app\".\"umf_member_app_editors\"(pg_catalog.text) TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER FUNCTION \"teams_app\".\"umf_member_app_editors\"(pg_catalog.text) OWNER TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE FUNCTION \"teams_app\".\"umf_member_project_leads\"(person pg_catalog.text) RETURNS TABLE (k1 pg_catalog.\"uuid\", k2 pg_catalog.\"uuid\") LANGUAGE sql STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $umf$\nSELECT m.\"lead_org\", m.\"lead_project\" FROM \"teams_app\".\"project_lead\" AS m WHERE m.\"lead_principal\" COLLATE \"C\" = $1 COLLATE \"C\" AND $1 COLLATE \"C\" = pg_catalog.current_setting('role') COLLATE \"C\"\n$umf$",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL ON FUNCTION \"teams_app\".\"umf_member_project_leads\"(pg_catalog.text) FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT EXECUTE ON FUNCTION \"teams_app\".\"umf_member_project_leads\"(pg_catalog.text) TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER FUNCTION \"teams_app\".\"umf_member_project_leads\"(pg_catalog.text) OWNER TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL PRIVILEGES ON TABLE \"teams_app\".\"team\" FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_select\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR SELECT TO \"teams_person\" USING ((\"team_id\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_members\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"team\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_insert\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR INSERT TO \"teams_person\" WITH CHECK ((\"team_by\" COLLATE pg_catalog.\"C\" = CURRENT_USER::pg_catalog.text COLLATE pg_catalog.\"C\"))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT INSERT ON TABLE \"teams_app\".\"team\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_update\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR UPDATE TO \"teams_person\" USING ((\"team_id\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_admins\"(CURRENT_USER::pg_catalog.text)))) WITH CHECK ((\"team_id\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_admins\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT UPDATE (\"team_name\", \"team_by\") ON TABLE \"teams_app\".\"team\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_delete\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR DELETE TO \"teams_person\" USING ((\"team_id\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_admins\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT DELETE ON TABLE \"teams_app\".\"team\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_select\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR SELECT TO \"teams_batch\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"team\" TO \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_insert\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR INSERT TO \"teams_batch\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_update\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR UPDATE TO \"teams_batch\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_delete\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR DELETE TO \"teams_batch\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE INDEX \"team_member_person\" ON \"teams_app\".\"team_member\" USING btree (\"member_principal\", \"member_team\")",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL PRIVILEGES ON TABLE \"teams_app\".\"team_member\" FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_select\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR SELECT TO \"teams_person\" USING (((\"member_principal\" COLLATE pg_catalog.\"C\" = CURRENT_USER::pg_catalog.text COLLATE pg_catalog.\"C\") OR (\"member_team\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_members\"(CURRENT_USER::pg_catalog.text)))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"team_member\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_insert\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR INSERT TO \"teams_person\" WITH CHECK ((\"member_team\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_admins\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT INSERT ON TABLE \"teams_app\".\"team_member\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_update\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR UPDATE TO \"teams_person\" USING ((\"member_team\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_admins\"(CURRENT_USER::pg_catalog.text)))) WITH CHECK ((\"member_team\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_admins\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT UPDATE (\"member_team\", \"member_principal\", \"member_role\") ON TABLE \"teams_app\".\"team_member\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_delete\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR DELETE TO \"teams_person\" USING ((\"member_team\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_admins\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT DELETE ON TABLE \"teams_app\".\"team_member\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_select\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR SELECT TO \"teams_batch\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"team_member\" TO \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_insert\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR INSERT TO \"teams_batch\" WITH CHECK (((\"member_role\" = (E'admin'::pg_catalog.text COLLATE pg_catalog.\"C\"))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT INSERT ON TABLE \"teams_app\".\"team_member\" TO \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_update\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR UPDATE TO \"teams_batch\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_delete\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR DELETE TO \"teams_batch\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL PRIVILEGES ON TABLE \"teams_app\".\"app\" FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_select\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR SELECT TO \"teams_person\" USING (((\"app_owner\" COLLATE pg_catalog.\"C\" = CURRENT_USER::pg_catalog.text COLLATE pg_catalog.\"C\") OR (\"app_team\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_members\"(CURRENT_USER::pg_catalog.text)))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"app\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_insert\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR INSERT TO \"teams_person\" WITH CHECK (((\"app_owner\" COLLATE pg_catalog.\"C\" = CURRENT_USER::pg_catalog.text COLLATE pg_catalog.\"C\") AND (\"app_team\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_builders\"(CURRENT_USER::pg_catalog.text)))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT INSERT ON TABLE \"teams_app\".\"app\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_update\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR UPDATE TO \"teams_person\" USING ((\"app_id\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_app_editors\"(CURRENT_USER::pg_catalog.text)))) WITH CHECK ((\"app_id\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_app_editors\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT UPDATE (\"app_team\", \"app_owner\", \"app_state\") ON TABLE \"teams_app\".\"app\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_delete\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR DELETE TO \"teams_person\" USING ((\"app_owner\" COLLATE pg_catalog.\"C\" = CURRENT_USER::pg_catalog.text COLLATE pg_catalog.\"C\"))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT DELETE ON TABLE \"teams_app\".\"app\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_select\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR SELECT TO \"teams_batch\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"app\" TO \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_insert\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR INSERT TO \"teams_batch\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_update\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR UPDATE TO \"teams_batch\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_delete\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR DELETE TO \"teams_batch\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE INDEX \"share_person\" ON \"teams_app\".\"share\" USING btree (\"share_principal\", \"share_app\")",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL PRIVILEGES ON TABLE \"teams_app\".\"share\" FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_select\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR SELECT TO \"teams_person\" USING ((\"share_principal\" COLLATE pg_catalog.\"C\" = CURRENT_USER::pg_catalog.text COLLATE pg_catalog.\"C\"))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"share\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_insert\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR INSERT TO \"teams_person\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_update\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR UPDATE TO \"teams_person\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_delete\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR DELETE TO \"teams_person\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_select\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR SELECT TO \"teams_batch\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"share\" TO \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_insert\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR INSERT TO \"teams_batch\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_update\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR UPDATE TO \"teams_batch\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_delete\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR DELETE TO \"teams_batch\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE INDEX \"lead_person\" ON \"teams_app\".\"project_lead\" USING btree (\"lead_principal\", \"lead_org\", \"lead_project\")",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL PRIVILEGES ON TABLE \"teams_app\".\"project_lead\" FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_select\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR SELECT TO \"teams_person\" USING ((\"lead_principal\" COLLATE pg_catalog.\"C\" = CURRENT_USER::pg_catalog.text COLLATE pg_catalog.\"C\"))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"project_lead\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_insert\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR INSERT TO \"teams_person\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_update\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR UPDATE TO \"teams_person\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_delete\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR DELETE TO \"teams_person\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_select\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR SELECT TO \"teams_batch\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"project_lead\" TO \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_insert\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR INSERT TO \"teams_batch\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_update\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR UPDATE TO \"teams_batch\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_delete\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR DELETE TO \"teams_batch\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL PRIVILEGES ON TABLE \"teams_app\".\"task\" FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_select\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR SELECT TO \"teams_person\" USING (((\"task_org\", \"task_project\") IN (SELECT k1, k2 FROM \"teams_app\".\"umf_member_project_leads\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"task\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_insert\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR INSERT TO \"teams_person\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_update\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR UPDATE TO \"teams_person\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_delete\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR DELETE TO \"teams_person\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_select\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR SELECT TO \"teams_batch\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"task\" TO \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_insert\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR INSERT TO \"teams_batch\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_update\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR UPDATE TO \"teams_batch\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_delete\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR DELETE TO \"teams_batch\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT USAGE ON SCHEMA \"teams_app\" TO \"teams_person\", \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "INSERT INTO teams_app.team (team_id, team_name, team_by) VALUES (%s, %s, %s), (%s, %s, %s)",
+     "params": [
+      "00000000-0000-0000-0000-0000000000b1",
+      "one",
+      "alice",
+      "00000000-0000-0000-0000-0000000000b2",
+      "two",
+      "dave"
+     ]
+    },
+    {
+     "sql": "INSERT INTO teams_app.team_member (member_id, member_team, member_principal, member_role) VALUES (%s,%s,%s,%s),(%s,%s,%s,%s),(%s,%s,%s,%s),(%s,%s,%s,%s)",
+     "params": [
+      "00000000-0000-0000-0000-0000000000c1",
+      "00000000-0000-0000-0000-0000000000b1",
+      "alice",
+      "admin",
+      "00000000-0000-0000-0000-0000000000c2",
+      "00000000-0000-0000-0000-0000000000b1",
+      "bob",
+      "builder",
+      "00000000-0000-0000-0000-0000000000c3",
+      "00000000-0000-0000-0000-0000000000b1",
+      "erin",
+      "viewer",
+      "00000000-0000-0000-0000-0000000000c4",
+      "00000000-0000-0000-0000-0000000000b2",
+      "dave",
+      "admin"
+     ]
+    },
+    {
+     "sql": "INSERT INTO teams_app.app (app_id, app_team, app_owner, app_state) VALUES (%s,%s,%s,%s),(%s,%s,%s,%s)",
+     "params": [
+      "00000000-0000-0000-0000-0000000000a1",
+      "00000000-0000-0000-0000-0000000000b1",
+      "alice",
+      "draft",
+      "00000000-0000-0000-0000-0000000000a2",
+      "00000000-0000-0000-0000-0000000000b2",
+      "dave",
+      "draft"
+     ]
+    },
+    {
+     "sql": "INSERT INTO teams_app.share (share_id, share_app, share_principal, share_level) VALUES (%s,%s,%s,%s),(%s,%s,%s,%s)",
+     "params": [
+      "00000000-0000-0000-0000-0000000000f1",
+      "00000000-0000-0000-0000-0000000000a1",
+      "bob",
+      "editor",
+      "00000000-0000-0000-0000-0000000000f2",
+      "00000000-0000-0000-0000-0000000000a1",
+      "erin",
+      "viewer"
+     ]
+    },
+    {
+     "sql": "INSERT INTO teams_app.project_lead (lead_id, lead_org, lead_project, lead_principal) VALUES (%s,%s,%s,%s)",
+     "params": [
+      "00000000-0000-0000-0000-0000000000f3",
+      "00000000-0000-0000-0000-0000000000d1",
+      "00000000-0000-0000-0000-0000000000e1",
+      "alice"
+     ]
+    },
+    {
+     "sql": "INSERT INTO teams_app.task (task_id, task_org, task_project, task_name) VALUES (%s,%s,%s,%s),(%s,%s,%s,%s),(%s,%s,%s,%s)",
+     "params": [
+      "00000000-0000-0000-0000-00000000001a",
+      "00000000-0000-0000-0000-0000000000d1",
+      "00000000-0000-0000-0000-0000000000e1",
+      "t1",
+      "00000000-0000-0000-0000-00000000001b",
+      "00000000-0000-0000-0000-0000000000d1",
+      "00000000-0000-0000-0000-0000000000e2",
+      "t2",
+      "00000000-0000-0000-0000-00000000001c",
+      "00000000-0000-0000-0000-0000000000d2",
+      "00000000-0000-0000-0000-0000000000e1",
+      "t3"
+     ]
+    },
+    {
+     "sql": "GRANT teams_rules TO teams_other"
+    },
+    {
+     "sql": "SELECT member_principal FROM teams_app.team_member ORDER BY member_principal",
+     "role": "teams_other"
+    }
+   ],
+   "expect": {
+    "rows": [
+     {
+      "member_principal": "alice"
+     },
+     {
+      "member_principal": "bob"
+     },
+     {
+      "member_principal": "dave"
+     },
+     {
+      "member_principal": "erin"
+     }
+    ],
+    "unordered": false
+   }
+  },
+  {
+   "kind": "database",
+   "id": "admin-only-intermediate-member-takes-the-rule-role",
+   "statements": [
+    {
+     "sql": "CREATE ROLE teams_owner NOLOGIN"
+    },
+    {
+     "sql": "CREATE ROLE teams_person NOLOGIN"
+    },
+    {
+     "sql": "CREATE ROLE teams_batch NOLOGIN"
+    },
+    {
+     "sql": "CREATE ROLE teams_rules NOLOGIN"
+    },
+    {
+     "sql": "CREATE ROLE teams_other NOLOGIN"
+    },
+    {
+     "sql": "GRANT teams_rules TO teams_owner WITH INHERIT FALSE, SET TRUE"
+    },
+    {
+     "sql": "CREATE ROLE alice NOLOGIN IN ROLE teams_person"
+    },
+    {
+     "sql": "CREATE ROLE bob NOLOGIN IN ROLE teams_person"
+    },
+    {
+     "sql": "CREATE ROLE carol NOLOGIN IN ROLE teams_person"
+    },
+    {
+     "sql": "CREATE ROLE dave NOLOGIN IN ROLE teams_person"
+    },
+    {
+     "sql": "CREATE ROLE erin NOLOGIN IN ROLE teams_person"
+    },
+    {
+     "sql": "CREATE SCHEMA teams_app AUTHORIZATION teams_owner"
+    },
+    {
+     "sql": "CREATE TABLE \"teams_app\".\"team\" (\n  \"team_id\" pg_catalog.\"uuid\" NOT NULL,\n  \"team_name\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"team_by\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  CONSTRAINT \"umf_k_ba04cc1ebd327c698f18085cc48007c2\" PRIMARY KEY (\"team_id\")\n)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"team\" ENABLE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"team\" FORCE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE TABLE \"teams_app\".\"team_member\" (\n  \"member_id\" pg_catalog.\"uuid\" NOT NULL,\n  \"member_team\" pg_catalog.\"uuid\" NOT NULL,\n  \"member_principal\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"member_role\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  CONSTRAINT \"umf_k_27f96b135778a4846487799cc46d5b69\" PRIMARY KEY (\"member_id\")\n)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"team_member\" ENABLE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"team_member\" FORCE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE TABLE \"teams_app\".\"app\" (\n  \"app_id\" pg_catalog.\"uuid\" NOT NULL,\n  \"app_team\" pg_catalog.\"uuid\" NOT NULL,\n  \"app_owner\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"app_state\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  CONSTRAINT \"umf_k_fd3d917335a159856866cc15df38b809\" PRIMARY KEY (\"app_id\")\n)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"app\" ENABLE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"app\" FORCE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE TABLE \"teams_app\".\"share\" (\n  \"share_id\" pg_catalog.\"uuid\" NOT NULL,\n  \"share_app\" pg_catalog.\"uuid\" NOT NULL,\n  \"share_principal\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  \"share_level\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  CONSTRAINT \"umf_k_db412344fb62e2dc90164ff80b71e96a\" PRIMARY KEY (\"share_id\")\n)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"share\" ENABLE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"share\" FORCE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE TABLE \"teams_app\".\"project_lead\" (\n  \"lead_id\" pg_catalog.\"uuid\" NOT NULL,\n  \"lead_org\" pg_catalog.\"uuid\" NOT NULL,\n  \"lead_project\" pg_catalog.\"uuid\" NOT NULL,\n  \"lead_principal\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  CONSTRAINT \"umf_k_d19986a23e5adbb05f3bd526eedf056c\" PRIMARY KEY (\"lead_id\")\n)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"project_lead\" ENABLE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"project_lead\" FORCE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE TABLE \"teams_app\".\"task\" (\n  \"task_id\" pg_catalog.\"uuid\" NOT NULL,\n  \"task_org\" pg_catalog.\"uuid\" NOT NULL,\n  \"task_project\" pg_catalog.\"uuid\" NOT NULL,\n  \"task_name\" pg_catalog.\"text\" COLLATE pg_catalog.\"C\" NOT NULL,\n  CONSTRAINT \"umf_k_5b4cb194ee066c6de173dc9544ab4e1e\" PRIMARY KEY (\"task_id\")\n)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"task\" ENABLE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER TABLE \"teams_app\".\"task\" FORCE ROW LEVEL SECURITY",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_rule_read\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR SELECT TO \"teams_rules\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT (\"member_principal\", \"member_team\", \"member_role\") ON \"teams_app\".\"team_member\" TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_rule_read\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR SELECT TO \"teams_rules\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT (\"share_principal\", \"share_app\", \"share_level\") ON \"teams_app\".\"share\" TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_rule_read\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR SELECT TO \"teams_rules\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT (\"lead_principal\", \"lead_org\", \"lead_project\") ON \"teams_app\".\"project_lead\" TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT USAGE, CREATE ON SCHEMA \"teams_app\" TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE FUNCTION \"teams_app\".\"umf_member_team_members\"(person pg_catalog.text) RETURNS TABLE (k1 pg_catalog.\"uuid\") LANGUAGE sql STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $umf$\nSELECT m.\"member_team\" FROM \"teams_app\".\"team_member\" AS m WHERE m.\"member_principal\" COLLATE \"C\" = $1 COLLATE \"C\" AND $1 COLLATE \"C\" = pg_catalog.current_setting('role') COLLATE \"C\"\n$umf$",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL ON FUNCTION \"teams_app\".\"umf_member_team_members\"(pg_catalog.text) FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT EXECUTE ON FUNCTION \"teams_app\".\"umf_member_team_members\"(pg_catalog.text) TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER FUNCTION \"teams_app\".\"umf_member_team_members\"(pg_catalog.text) OWNER TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE FUNCTION \"teams_app\".\"umf_member_team_admins\"(person pg_catalog.text) RETURNS TABLE (k1 pg_catalog.\"uuid\") LANGUAGE sql STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $umf$\nSELECT m.\"member_team\" FROM \"teams_app\".\"team_member\" AS m WHERE m.\"member_principal\" COLLATE \"C\" = $1 COLLATE \"C\" AND $1 COLLATE \"C\" = pg_catalog.current_setting('role') COLLATE \"C\" AND ((\"member_role\" = (E'admin'::pg_catalog.text COLLATE pg_catalog.\"C\")))\n$umf$",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL ON FUNCTION \"teams_app\".\"umf_member_team_admins\"(pg_catalog.text) FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT EXECUTE ON FUNCTION \"teams_app\".\"umf_member_team_admins\"(pg_catalog.text) TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER FUNCTION \"teams_app\".\"umf_member_team_admins\"(pg_catalog.text) OWNER TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE FUNCTION \"teams_app\".\"umf_member_team_builders\"(person pg_catalog.text) RETURNS TABLE (k1 pg_catalog.\"uuid\") LANGUAGE sql STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $umf$\nSELECT m.\"member_team\" FROM \"teams_app\".\"team_member\" AS m WHERE m.\"member_principal\" COLLATE \"C\" = $1 COLLATE \"C\" AND $1 COLLATE \"C\" = pg_catalog.current_setting('role') COLLATE \"C\" AND ((\"member_role\" IN ((E'admin'::pg_catalog.text COLLATE pg_catalog.\"C\"), (E'builder'::pg_catalog.text COLLATE pg_catalog.\"C\"))))\n$umf$",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL ON FUNCTION \"teams_app\".\"umf_member_team_builders\"(pg_catalog.text) FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT EXECUTE ON FUNCTION \"teams_app\".\"umf_member_team_builders\"(pg_catalog.text) TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER FUNCTION \"teams_app\".\"umf_member_team_builders\"(pg_catalog.text) OWNER TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE FUNCTION \"teams_app\".\"umf_member_app_editors\"(person pg_catalog.text) RETURNS TABLE (k1 pg_catalog.\"uuid\") LANGUAGE sql STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $umf$\nSELECT m.\"share_app\" FROM \"teams_app\".\"share\" AS m WHERE m.\"share_principal\" COLLATE \"C\" = $1 COLLATE \"C\" AND $1 COLLATE \"C\" = pg_catalog.current_setting('role') COLLATE \"C\" AND ((\"share_level\" = (E'editor'::pg_catalog.text COLLATE pg_catalog.\"C\")))\n$umf$",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL ON FUNCTION \"teams_app\".\"umf_member_app_editors\"(pg_catalog.text) FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT EXECUTE ON FUNCTION \"teams_app\".\"umf_member_app_editors\"(pg_catalog.text) TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER FUNCTION \"teams_app\".\"umf_member_app_editors\"(pg_catalog.text) OWNER TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE FUNCTION \"teams_app\".\"umf_member_project_leads\"(person pg_catalog.text) RETURNS TABLE (k1 pg_catalog.\"uuid\", k2 pg_catalog.\"uuid\") LANGUAGE sql STABLE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $umf$\nSELECT m.\"lead_org\", m.\"lead_project\" FROM \"teams_app\".\"project_lead\" AS m WHERE m.\"lead_principal\" COLLATE \"C\" = $1 COLLATE \"C\" AND $1 COLLATE \"C\" = pg_catalog.current_setting('role') COLLATE \"C\"\n$umf$",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL ON FUNCTION \"teams_app\".\"umf_member_project_leads\"(pg_catalog.text) FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT EXECUTE ON FUNCTION \"teams_app\".\"umf_member_project_leads\"(pg_catalog.text) TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "ALTER FUNCTION \"teams_app\".\"umf_member_project_leads\"(pg_catalog.text) OWNER TO \"teams_rules\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL PRIVILEGES ON TABLE \"teams_app\".\"team\" FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_select\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR SELECT TO \"teams_person\" USING ((\"team_id\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_members\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"team\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_insert\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR INSERT TO \"teams_person\" WITH CHECK ((\"team_by\" COLLATE pg_catalog.\"C\" = CURRENT_USER::pg_catalog.text COLLATE pg_catalog.\"C\"))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT INSERT ON TABLE \"teams_app\".\"team\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_update\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR UPDATE TO \"teams_person\" USING ((\"team_id\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_admins\"(CURRENT_USER::pg_catalog.text)))) WITH CHECK ((\"team_id\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_admins\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT UPDATE (\"team_name\", \"team_by\") ON TABLE \"teams_app\".\"team\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_delete\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR DELETE TO \"teams_person\" USING ((\"team_id\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_admins\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT DELETE ON TABLE \"teams_app\".\"team\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_select\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR SELECT TO \"teams_batch\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"team\" TO \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_insert\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR INSERT TO \"teams_batch\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_update\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR UPDATE TO \"teams_batch\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_delete\" ON \"teams_app\".\"team\" AS PERMISSIVE FOR DELETE TO \"teams_batch\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE INDEX \"team_member_person\" ON \"teams_app\".\"team_member\" USING btree (\"member_principal\", \"member_team\")",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL PRIVILEGES ON TABLE \"teams_app\".\"team_member\" FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_select\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR SELECT TO \"teams_person\" USING (((\"member_principal\" COLLATE pg_catalog.\"C\" = CURRENT_USER::pg_catalog.text COLLATE pg_catalog.\"C\") OR (\"member_team\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_members\"(CURRENT_USER::pg_catalog.text)))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"team_member\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_insert\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR INSERT TO \"teams_person\" WITH CHECK ((\"member_team\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_admins\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT INSERT ON TABLE \"teams_app\".\"team_member\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_update\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR UPDATE TO \"teams_person\" USING ((\"member_team\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_admins\"(CURRENT_USER::pg_catalog.text)))) WITH CHECK ((\"member_team\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_admins\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT UPDATE (\"member_team\", \"member_principal\", \"member_role\") ON TABLE \"teams_app\".\"team_member\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_delete\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR DELETE TO \"teams_person\" USING ((\"member_team\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_admins\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT DELETE ON TABLE \"teams_app\".\"team_member\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_select\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR SELECT TO \"teams_batch\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"team_member\" TO \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_insert\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR INSERT TO \"teams_batch\" WITH CHECK (((\"member_role\" = (E'admin'::pg_catalog.text COLLATE pg_catalog.\"C\"))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT INSERT ON TABLE \"teams_app\".\"team_member\" TO \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_update\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR UPDATE TO \"teams_batch\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_delete\" ON \"teams_app\".\"team_member\" AS PERMISSIVE FOR DELETE TO \"teams_batch\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL PRIVILEGES ON TABLE \"teams_app\".\"app\" FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_select\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR SELECT TO \"teams_person\" USING (((\"app_owner\" COLLATE pg_catalog.\"C\" = CURRENT_USER::pg_catalog.text COLLATE pg_catalog.\"C\") OR (\"app_team\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_members\"(CURRENT_USER::pg_catalog.text)))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"app\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_insert\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR INSERT TO \"teams_person\" WITH CHECK (((\"app_owner\" COLLATE pg_catalog.\"C\" = CURRENT_USER::pg_catalog.text COLLATE pg_catalog.\"C\") AND (\"app_team\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_team_builders\"(CURRENT_USER::pg_catalog.text)))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT INSERT ON TABLE \"teams_app\".\"app\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_update\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR UPDATE TO \"teams_person\" USING ((\"app_id\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_app_editors\"(CURRENT_USER::pg_catalog.text)))) WITH CHECK ((\"app_id\" IN (SELECT k1 FROM \"teams_app\".\"umf_member_app_editors\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT UPDATE (\"app_team\", \"app_owner\", \"app_state\") ON TABLE \"teams_app\".\"app\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_delete\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR DELETE TO \"teams_person\" USING ((\"app_owner\" COLLATE pg_catalog.\"C\" = CURRENT_USER::pg_catalog.text COLLATE pg_catalog.\"C\"))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT DELETE ON TABLE \"teams_app\".\"app\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_select\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR SELECT TO \"teams_batch\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"app\" TO \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_insert\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR INSERT TO \"teams_batch\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_update\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR UPDATE TO \"teams_batch\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_delete\" ON \"teams_app\".\"app\" AS PERMISSIVE FOR DELETE TO \"teams_batch\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE INDEX \"share_person\" ON \"teams_app\".\"share\" USING btree (\"share_principal\", \"share_app\")",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL PRIVILEGES ON TABLE \"teams_app\".\"share\" FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_select\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR SELECT TO \"teams_person\" USING ((\"share_principal\" COLLATE pg_catalog.\"C\" = CURRENT_USER::pg_catalog.text COLLATE pg_catalog.\"C\"))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"share\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_insert\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR INSERT TO \"teams_person\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_update\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR UPDATE TO \"teams_person\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_delete\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR DELETE TO \"teams_person\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_select\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR SELECT TO \"teams_batch\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"share\" TO \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_insert\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR INSERT TO \"teams_batch\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_update\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR UPDATE TO \"teams_batch\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_delete\" ON \"teams_app\".\"share\" AS PERMISSIVE FOR DELETE TO \"teams_batch\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE INDEX \"lead_person\" ON \"teams_app\".\"project_lead\" USING btree (\"lead_principal\", \"lead_org\", \"lead_project\")",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL PRIVILEGES ON TABLE \"teams_app\".\"project_lead\" FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_select\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR SELECT TO \"teams_person\" USING ((\"lead_principal\" COLLATE pg_catalog.\"C\" = CURRENT_USER::pg_catalog.text COLLATE pg_catalog.\"C\"))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"project_lead\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_insert\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR INSERT TO \"teams_person\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_update\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR UPDATE TO \"teams_person\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_delete\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR DELETE TO \"teams_person\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_select\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR SELECT TO \"teams_batch\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"project_lead\" TO \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_insert\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR INSERT TO \"teams_batch\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_update\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR UPDATE TO \"teams_batch\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_delete\" ON \"teams_app\".\"project_lead\" AS PERMISSIVE FOR DELETE TO \"teams_batch\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "REVOKE ALL PRIVILEGES ON TABLE \"teams_app\".\"task\" FROM PUBLIC",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_select\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR SELECT TO \"teams_person\" USING (((\"task_org\", \"task_project\") IN (SELECT k1, k2 FROM \"teams_app\".\"umf_member_project_leads\"(CURRENT_USER::pg_catalog.text))))",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"task\" TO \"teams_person\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_insert\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR INSERT TO \"teams_person\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_update\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR UPDATE TO \"teams_person\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_person_delete\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR DELETE TO \"teams_person\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_select\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR SELECT TO \"teams_batch\" USING (TRUE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT SELECT ON TABLE \"teams_app\".\"task\" TO \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_insert\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR INSERT TO \"teams_batch\" WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_update\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR UPDATE TO \"teams_batch\" USING (FALSE) WITH CHECK (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "CREATE POLICY \"umf_batch_delete\" ON \"teams_app\".\"task\" AS PERMISSIVE FOR DELETE TO \"teams_batch\" USING (FALSE)",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "GRANT USAGE ON SCHEMA \"teams_app\" TO \"teams_person\", \"teams_batch\"",
+     "role": "teams_owner"
+    },
+    {
+     "sql": "INSERT INTO teams_app.team (team_id, team_name, team_by) VALUES (%s, %s, %s), (%s, %s, %s)",
+     "params": [
+      "00000000-0000-0000-0000-0000000000b1",
+      "one",
+      "alice",
+      "00000000-0000-0000-0000-0000000000b2",
+      "two",
+      "dave"
+     ]
+    },
+    {
+     "sql": "INSERT INTO teams_app.team_member (member_id, member_team, member_principal, member_role) VALUES (%s,%s,%s,%s),(%s,%s,%s,%s),(%s,%s,%s,%s),(%s,%s,%s,%s)",
+     "params": [
+      "00000000-0000-0000-0000-0000000000c1",
+      "00000000-0000-0000-0000-0000000000b1",
+      "alice",
+      "admin",
+      "00000000-0000-0000-0000-0000000000c2",
+      "00000000-0000-0000-0000-0000000000b1",
+      "bob",
+      "builder",
+      "00000000-0000-0000-0000-0000000000c3",
+      "00000000-0000-0000-0000-0000000000b1",
+      "erin",
+      "viewer",
+      "00000000-0000-0000-0000-0000000000c4",
+      "00000000-0000-0000-0000-0000000000b2",
+      "dave",
+      "admin"
+     ]
+    },
+    {
+     "sql": "INSERT INTO teams_app.app (app_id, app_team, app_owner, app_state) VALUES (%s,%s,%s,%s),(%s,%s,%s,%s)",
+     "params": [
+      "00000000-0000-0000-0000-0000000000a1",
+      "00000000-0000-0000-0000-0000000000b1",
+      "alice",
+      "draft",
+      "00000000-0000-0000-0000-0000000000a2",
+      "00000000-0000-0000-0000-0000000000b2",
+      "dave",
+      "draft"
+     ]
+    },
+    {
+     "sql": "INSERT INTO teams_app.share (share_id, share_app, share_principal, share_level) VALUES (%s,%s,%s,%s),(%s,%s,%s,%s)",
+     "params": [
+      "00000000-0000-0000-0000-0000000000f1",
+      "00000000-0000-0000-0000-0000000000a1",
+      "bob",
+      "editor",
+      "00000000-0000-0000-0000-0000000000f2",
+      "00000000-0000-0000-0000-0000000000a1",
+      "erin",
+      "viewer"
+     ]
+    },
+    {
+     "sql": "INSERT INTO teams_app.project_lead (lead_id, lead_org, lead_project, lead_principal) VALUES (%s,%s,%s,%s)",
+     "params": [
+      "00000000-0000-0000-0000-0000000000f3",
+      "00000000-0000-0000-0000-0000000000d1",
+      "00000000-0000-0000-0000-0000000000e1",
+      "alice"
+     ]
+    },
+    {
+     "sql": "INSERT INTO teams_app.task (task_id, task_org, task_project, task_name) VALUES (%s,%s,%s,%s),(%s,%s,%s,%s),(%s,%s,%s,%s)",
+     "params": [
+      "00000000-0000-0000-0000-00000000001a",
+      "00000000-0000-0000-0000-0000000000d1",
+      "00000000-0000-0000-0000-0000000000e1",
+      "t1",
+      "00000000-0000-0000-0000-00000000001b",
+      "00000000-0000-0000-0000-0000000000d1",
+      "00000000-0000-0000-0000-0000000000e2",
+      "t2",
+      "00000000-0000-0000-0000-00000000001c",
+      "00000000-0000-0000-0000-0000000000d2",
+      "00000000-0000-0000-0000-0000000000e1",
+      "t3"
+     ]
+    },
+    {
+     "sql": "CREATE ROLE teams_mid NOLOGIN"
+    },
+    {
+     "sql": "GRANT teams_rules TO teams_mid WITH ADMIN TRUE, SET FALSE, INHERIT FALSE"
+    },
+    {
+     "sql": "GRANT teams_mid TO teams_other"
+    },
+    {
+     "sql": "GRANT teams_rules TO teams_other",
+     "role": "teams_other"
+    },
+    {
+     "sql": "SELECT member_principal FROM teams_app.team_member ORDER BY member_principal",
+     "role": "teams_other"
+    }
+   ],
+   "expect": {
+    "rows": [
+     {
+      "member_principal": "alice"
+     },
+     {
+      "member_principal": "bob"
+     },
+     {
+      "member_principal": "dave"
+     },
+     {
+      "member_principal": "erin"
+     }
+    ],
+    "unordered": false
+   }
+  },
+  {
+   "kind": "database",
+   "id": "lakebase-rule-role-creator-holds-admin",
+   "targets": [
+    "lakebase"
+   ],
+   "statements": [
+    {
+     "sql": "CREATE ROLE lb_installer CREATEROLE NOLOGIN"
+    },
+    {
+     "sql": "CREATE ROLE teams_rules NOLOGIN",
+     "role": "lb_installer"
+    },
+    {
+     "sql": "SELECT m.admin_option, m.inherit_option, m.set_option FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles r ON r.oid = m.roleid JOIN pg_catalog.pg_roles g ON g.oid = m.member WHERE r.rolname = 'teams_rules' AND g.rolname = 'lb_installer'"
+    }
+   ],
+   "expect": {
+    "rows": [
+     {
+      "admin_option": true,
+      "inherit_option": false,
+      "set_option": false
+     }
+    ],
+    "unordered": false
+   }
   }
  ]
 }

@@ -10,10 +10,16 @@ from .head import _head_steps, _normalized, _operation_head_steps, prepare_table
 from .head_view import HEAD
 from .ledger_schema import HISTORY
 from .outcome_schema import OUTCOMES, _outcome_steps
-from .privileges import _EXTERNAL, _extension_query, _external_parameters, _grantee_query, _tolerated_query
+from .privileges import (
+    _EXTERNAL,
+    _extension_query,
+    _external_parameters,
+    _grantee_query,
+    _tolerated_query,
+)
 from .probe import _Query
 from .roles import _role_scope_steps
-from .table_boundary import TABLE_BOUNDARY
+from .table_boundary import TABLE_BOUNDARY, policy_count
 from .witness import _json_bytes, _witness_steps
 
 
@@ -101,7 +107,7 @@ def _table_boundaries(source, expected):
     heap = (yield _Query('one',"SELECT oid FROM pg_catalog.pg_am WHERE amname='heap'"))[0]
     for table in source['expectedCatalog']['tables']:
         actual = yield _Query('one',TABLE_BOUNDARY,(relation_ids,relation_ids,schema,table['name']))
-        if actual != ('r','p',True,True,False,False,False,'d',owner_id,heap,False,8,False,False):
+        if actual != ('r','p',True,True,False,False,False,'d',owner_id,heap,False,policy_count(source,table['name']),False,False):
             raise CatalogError('table-boundary-mismatch')
 
 
