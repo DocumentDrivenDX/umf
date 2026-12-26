@@ -55,6 +55,9 @@ struct JsonParser<'a> {
     nodes: usize,
     max_nodes: usize,
     max_depth: usize,
+    /// Plain JSON (the JSON face) rather than the tagged transport: strings keep their
+    /// lone-surrogate refusal and numbers are read as binary64 straight from their text.
+    plain: bool,
 }
 
 impl JsonParser<'_> {
@@ -87,8 +90,14 @@ impl JsonParser<'_> {
             match byte {
                 b'"' => {
                     self.offset += 1;
-                    return serde_json::from_slice(&self.source[start..self.offset])
-                        .map_err(|error| fail("WIRE_FORMAT", error.to_string()));
+                    let raw = &self.source[start..self.offset];
+                    return serde_json::from_slice(raw).map_err(|error| {
+                        if self.plain && has_lone_surrogate(raw) {
+                            fail("JSON_LONE_SURROGATE", "A string holds a lone surrogate, which JSON cannot carry")
+                        } else {
+                            fail("WIRE_FORMAT", error.to_string())
+                        }
+                    });
                 }
                 b'\\' => self.offset = (self.offset + 2).min(self.source.len()),
                 0..=0x1f => {
@@ -145,7 +154,7 @@ impl JsonParser<'_> {
                 Ok(true)
             }
             b'"' => {
-                let value = Json::String(self.string()?);
+                let value = Json::String(self.string().map_err(|error| at_path(error, stack, false))?);
                 attach(value, stack, root)?;
                 Ok(false)
             }
@@ -171,9 +180,16 @@ impl JsonParser<'_> {
                 }) {
                     self.offset += 1;
                 }
-                let number =
-                    serde_json::from_slice::<serde_json::Number>(&self.source[start..self.offset])
-                        .map_err(|error| fail("WIRE_FORMAT", error.to_string()))?;
+                let token = &self.source[start..self.offset];
+                let mut number = serde_json::from_slice::<serde_json::Number>(token)
+                    .map_err(|error| fail("WIRE_FORMAT", error.to_string()))?;
+                if self.plain {
+                    number = std::str::from_utf8(token)
+                        .ok()
+                        .and_then(|text| text.parse::<f64>().ok())
+                        .and_then(serde_json::Number::from_f64)
+                        .ok_or_else(|| fail("WIRE_FORMAT", "Number is out of range"))?;
+                }
                 attach(Json::Number(number), stack, root)?;
                 Ok(false)
             }
@@ -206,7 +222,7 @@ fn attach(
 /// Parse JSON with explicit heap frames after preflight has bounded the full
 /// input byte, nesting, and token counts. This keeps tagged wire's structural
 /// expansion from relying on serde_json's smaller recursive parser limit.
-fn parse_json_bounded(source: &[u8], ctx: &Context<'_>) -> Result<Json, EngineError> {
+fn parse_json_bounded(source: &[u8], ctx: &Context<'_>, plain: bool) -> Result<Json, EngineError> {
     let limits = ctx.limits();
     let mut parser = JsonParser {
         source,
@@ -216,7 +232,8 @@ fn parse_json_bounded(source: &[u8], ctx: &Context<'_>) -> Result<Json, EngineEr
         // input. This bounds parser/tree expansion by that input without
         // inventing a second aggregate copied-text limit.
         max_nodes: source.len(),
-        max_depth: limits.max_depth.saturating_mul(3).saturating_add(8),
+        max_depth: depth_bound(limits.max_depth, plain),
+        plain,
     };
     let mut stack = Vec::new();
     let mut root = None;
@@ -261,7 +278,7 @@ fn parse_json_bounded(source: &[u8], ctx: &Context<'_>) -> Result<Json, EngineEr
                     )?;
                     continue;
                 }
-                let key = parser.string()?;
+                let key = parser.string().map_err(|error| at_path(error, &stack, true))?;
                 let Some(ParseFrame::Object {
                     seen,
                     pending,
@@ -358,8 +375,8 @@ pub fn decode_with_member_bytes<'a>(
     member: Option<&str>,
     ctx: &mut Context<'_>,
 ) -> Result<(Value, Option<&'a str>), EngineError> {
-    preflight(wire_json.as_bytes(), ctx)?;
-    let json = parse_json_bounded(wire_json.as_bytes(), ctx)?;
+    preflight(wire_json.as_bytes(), ctx, false)?;
+    let json = parse_json_bounded(wire_json.as_bytes(), ctx, false)?;
     let mut span = None;
     let value = decode_node(json, member.map(|key| (key, &mut span)))?;
     Ok((copy_json(&value, ctx)?, span.map(|span| &wire_json[span])))
@@ -373,6 +390,92 @@ pub fn decode_host_value(wire_json: &str, ctx: &mut Context<'_>) -> Result<Value
 #[doc(hidden)]
 pub fn encode_host_value(value: &Value, ctx: &mut Context<'_>) -> Result<String, EngineError> {
     encode(value, ctx)
+}
+
+/// Reads plain JSON text into a `Value` under the context's transport limits: bytes
+/// and tokens, depth, duplicate keys (refused) and the value count. A lone surrogate
+/// is refused as `JSON_LONE_SURROGATE` with its path; a number is binary64, and `-0`
+/// keeps its sign.
+pub fn decode_json(source: &str, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
+    preflight(source.as_bytes(), ctx, true)?;
+    let json = parse_json_bounded(source.as_bytes(), ctx, true)?;
+    copy_json(&json_value(json), ctx)
+}
+
+fn json_value(json: Json) -> Value {
+    match json {
+        Json::Null => Value::Null,
+        Json::Bool(flag) => Value::Bool(flag),
+        Json::Number(number) => Value::Number(number.as_f64().unwrap_or_default()),
+        Json::String(text) => Value::string_utf8(&text),
+        Json::Array(items) => Value::Array(items.into_iter().map(json_value).collect()),
+        Json::Object(members, _) => Value::Object(
+            members
+                .into_iter()
+                .map(|(key, value)| (Utf16::from_utf8(&key), json_value(value)))
+                .collect(),
+        ),
+    }
+}
+
+/// Writes a `Value` as compact JSON: no indentation, no trailing newline, numbers in
+/// the shortest round-trip form (`-0` as `-0.0`). A lone surrogate is refused as
+/// `JSON_LONE_SURROGATE` with its path, never replaced.
+pub fn encode_json(value: &Value, ctx: &mut Context<'_>) -> Result<String, EngineError> {
+    let value = copy_json(value, ctx)?;
+    let mut out = String::new();
+    write_json(&value, &mut out, &mut Vec::new())?;
+    ctx.charge_work(out.len(), Utf16::default())?;
+    Ok(out)
+}
+
+fn write_json(value: &Value, out: &mut String, path: &mut Vec<String>) -> Result<(), EngineError> {
+    let lone = |path: &[String]| {
+        EngineError::new(
+            "JSON_LONE_SURROGATE",
+            Utf16::from_utf8(&path.iter().map(|segment| format!("/{segment}")).collect::<String>()),
+            "A string holds a lone surrogate, which JSON cannot carry",
+        )
+    };
+    let quoted = |text: &str| serde_json::to_string(text).expect("string serialization is infallible");
+    match value {
+        Value::Null => out.push_str("null"),
+        Value::Bool(flag) => out.push_str(if *flag { "true" } else { "false" }),
+        Value::Number(number) => out.push_str(
+            &serde_json::Number::from_f64(*number)
+                .ok_or_else(|| fail("JSON_NUMBER", "A non-finite number cannot be written"))?
+                .to_string(),
+        ),
+        Value::String(text) => out.push_str(&quoted(&text.to_utf8().map_err(|_| lone(path))?)),
+        Value::Array(items) => {
+            out.push('[');
+            for (index, item) in items.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                path.push(index.to_string());
+                write_json(item, out, path)?;
+                path.pop();
+            }
+            out.push(']');
+        }
+        Value::Object(members) => {
+            out.push('{');
+            for (index, (key, item)) in members.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                let name = key.to_utf8().map_err(|_| lone(path))?;
+                out.push_str(&quoted(&name));
+                out.push(':');
+                path.push(name.replace('~', "~0").replace('/', "~1"));
+                write_json(item, out, path)?;
+                path.pop();
+            }
+            out.push('}');
+        }
+    }
+    Ok(())
 }
 
 pub fn encode(value: &Value, ctx: &mut Context<'_>) -> Result<String, EngineError> {
@@ -781,15 +884,66 @@ fn read_units(value: Json) -> Result<Vec<u16>, EngineError> {
         _ => Err(fail("WIRE_FORMAT", "Expected UTF-16 code-unit array")),
     }
 }
+/// The tagged form spends about three JSON levels per value level; plain JSON spends one.
+fn depth_bound(max_depth: usize, plain: bool) -> usize {
+    if plain { max_depth } else { max_depth.saturating_mul(3).saturating_add(8) }
+}
+
+/// Whether a quoted JSON string spells a surrogate escape with no partner.
+fn has_lone_surrogate(raw: &[u8]) -> bool {
+    let unit = |at: usize| -> Option<u16> {
+        let digits = std::str::from_utf8(raw.get(at + 2..at + 6)?).ok()?;
+        (raw.get(at) == Some(&b'\\') && raw.get(at + 1) == Some(&b'u'))
+            .then(|| u16::from_str_radix(digits, 16).ok())
+            .flatten()
+    };
+    let mut at = 0;
+    while at < raw.len() {
+        if raw[at] != b'\\' {
+            at += 1;
+        } else if let Some(first) = unit(at) {
+            match first {
+                0xD800..=0xDBFF if unit(at + 6).is_some_and(|second| (0xDC00..0xE000).contains(&second)) => at += 12,
+                0xD800..=0xDFFF => return true,
+                _ => at += 6,
+            }
+        } else {
+            at += 2;
+        }
+    }
+    false
+}
+
+/// Names the JSON Pointer of the value (or, for a key, of its object) being read.
+fn at_path(mut error: EngineError, stack: &[ParseFrame], key: bool) -> EngineError {
+    if error.code != "JSON_LONE_SURROGATE" {
+        return error;
+    }
+    let mut path = String::new();
+    for (index, frame) in stack.iter().enumerate() {
+        match frame {
+            ParseFrame::Array { items, .. } => path.push_str(&format!("/{}", items.len())),
+            ParseFrame::Object { pending, .. } if !(key && index + 1 == stack.len()) => {
+                let name = pending.as_deref().unwrap_or_default();
+                path.push('/');
+                path.push_str(&name.replace('~', "~0").replace('/', "~1"));
+            }
+            ParseFrame::Object { .. } => {}
+        }
+    }
+    error.path = Utf16::from_utf8(&path);
+    error
+}
+
 fn fail(code: &str, message: impl Into<String>) -> EngineError {
     EngineError::new(code, Utf16::default(), message.into())
 }
 
 /// Bound transport allocation and charge its token work before serde builds the tree.
 /// The scanner deliberately accepts no syntax; serde remains the parser authority.
-fn preflight(source: &[u8], ctx: &mut Context<'_>) -> Result<(), EngineError> {
+fn preflight(source: &[u8], ctx: &mut Context<'_>, plain: bool) -> Result<(), EngineError> {
     let limits = ctx.limits();
-    let max_depth = limits.max_depth.saturating_mul(3).saturating_add(8);
+    let max_depth = depth_bound(limits.max_depth, plain);
     // Token expansion is bounded by the already-owned encoded request itself;
     // max_values/depth are enforced again when the tagged value is decoded.
     let max_tokens = source.len();
