@@ -20,6 +20,7 @@ def _reason(error):
     for _ in range(8):
         if current is None or id(current) in seen:break
         seen.add(id(current))
+        if isinstance(current,ImportError):return 'UNSUPPORTED'
         code=getattr(current,'sqlstate',None) or getattr(current,'pgcode',None)
         if code=='42501':return 'DENIED'
         if code in ('23505','23503'):return 'CONFLICT'
