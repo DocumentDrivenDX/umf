@@ -2,7 +2,6 @@
 """The table head check runs inside the host process, starts no child and matches the CLI."""
 import json
 import subprocess
-import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -55,12 +54,36 @@ class InProcessVerify(unittest.TestCase):
 
     def test_deadline_expires_inside_the_native_call(self):
         bundle = _bundle()
-        verify_table_deployment(bundle)
-        started = time.monotonic()
-        with self.assertRaises(GenerationError) as expired:
-            verify_table_deployment(bundle, timeout_seconds=0.1)
+        _native.preload()
+        engine = _native._engine
+        inside = []
+        failures = []
+
+        class Probe:
+            def __init__(self, retained):
+                self._retained = retained
+
+            def execute_wire(self, wire, control):
+                inside.append(True)
+                try:
+                    return self._retained.execute_wire(wire, control)
+                except BaseException as error:
+                    failures.append(error)
+                    raise
+                finally:
+                    inside.pop()
+
+            def __getattr__(self, name):
+                return getattr(self._retained, name)
+
+        real_now = _native._now_ms
+        with (patch.object(engine, "_retained_resources", Probe(engine._retained_resources)),
+              patch.object(_native, "_now_ms", lambda: 2**62 if inside else real_now()),
+              self.assertRaises(GenerationError) as expired):
+            verify_table_deployment(bundle)
         self.assertEqual(expired.exception.code, "GENERATION_TIMEOUT")
-        self.assertLess(time.monotonic() - started, 0.25)
+        self.assertEqual(getattr(expired.exception.__cause__, "code", None), "DEADLINE")
+        self.assertEqual(len(failures), 1)
 
     def test_deadline_is_enforced_before_the_native_call(self):
         with self.assertRaises(GenerationError) as expired:

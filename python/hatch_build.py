@@ -303,6 +303,7 @@ SDIST_SOURCE_TREES = (
     "crates",
     "bindings/core/python",
     "bindings/core/node",
+    "bindings/core/c",
     "bindings/core/wasm",
     "bindings/core/wasm-abi",
     "bindings/pack-tools/wasm",
