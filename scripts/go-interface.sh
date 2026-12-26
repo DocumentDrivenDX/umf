@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the C ABI library for this platform into the ignored lib/ directory of the Go
-# package, prints its sizes and the native-static-libs list, then runs go vet and go test.
+# package, checks its exported symbols, prints its sizes and the native-static-libs list, then
+# runs go vet and go test under the race detector.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -28,6 +29,7 @@ if [ "$os" = darwin ]; then
 else
   "$objcopy" --remove-section .llvmbc --remove-section .llvmcmd "$dest/libumf_core_c.a"
 fi
+"$root/scripts/check-abi-symbols.sh" "$dest/libumf_core_c.a"
 
 echo "library ${os}_${arch} unstripped bytes: $(wc -c < "$dest/libumf_core_c.a")"
 stripped="$(mktemp)"
@@ -43,4 +45,4 @@ cargo rustc --profile release-c --locked -p umf-core-c --features "$features" --
 cd "$root/bindings/core/go"
 export GOWORK=off
 go vet ./...
-go test -count=1 ./...
+go test -race -count=1 ./...

@@ -92,7 +92,6 @@ _PROGRAMMING_ERRORS = (TypeError, AttributeError, NameError, AssertionError, Not
 
 
 def _read_failure(error):
-    """CONTRACT-079: BUSY is a native read failure. A missing package is UNSUPPORTED and a bug surfaces."""
     if isinstance(error, ImportError):
         return UnifiedAccessError("UNSUPPORTED", f"required package {error.name or 'unknown'} is not installed")
     if isinstance(error, _PROGRAMMING_ERRORS):

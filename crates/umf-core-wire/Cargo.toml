@@ -21,8 +21,15 @@ default = ["codegen", "embedded-adapters"]
 codegen = ["dep:umf-codegen"]
 embedded-adapters = ["umf-core/embedded-adapters", "dep:umf-graphql"]
 native-postgresql = ["embedded-adapters", "umf-core/native-postgresql"]
+# Adds a function that panics while the process engine is held, for the INTERNAL status tests.
+test-panic = []
 
 [[test]]
 name = "postgresql_native_binding"
 path = "tests/postgresql_native_binding.rs"
 required-features = ["native-postgresql"]
+
+[[test]]
+name = "process_engine_cache_panic"
+path = "tests/process_engine_cache_panic.rs"
+required-features = ["test-panic"]

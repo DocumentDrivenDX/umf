@@ -17,7 +17,6 @@ AsyncActionExecutor = Callable[[Any, str, Mapping[str, object], str | None], Awa
 
 
 def _failure(schema, request, error):
-    """CONTRACT-079: BUSY is a native read failure. A missing package is UNSUPPORTED and a bug surfaces."""
     if request.get("kind") == "apply":
         return {"schema": schema, "error": {"code": "WRITE_OUTCOME_UNKNOWN", "message": "native session failed"}}
     if isinstance(error, ImportError):
