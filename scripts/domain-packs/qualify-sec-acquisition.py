@@ -67,7 +67,6 @@ def main():
             else:
                 result['checks']['unchanged_refresh'] = first == revisions
                 result['checks']['changed_source_ids'] = [i for i in first if first[i] != revisions[i]]
-        # Explicitly block outbound TCP during replay, BagIt and publication.
         original_connect, original_connect_ex = socket.socket.connect, socket.socket.connect_ex
         def refuse_network(*_args, **_kwargs):
             raise RuntimeError('Offline stage attempted network access')

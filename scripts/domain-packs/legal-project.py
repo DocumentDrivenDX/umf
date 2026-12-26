@@ -27,7 +27,6 @@ def emit(path, data):
 pack['version'] = '1.2.0'
 pack['description'] = 'Mixed legal pack: fabricated firm operations plus observed public court filings, deposition designations and corporate trial exhibits. No invented association between the two.'
 pack['sources'] = {'fabricated': pack['sources']['fabricated']}
-# Preserve other governed targets, including the existing ontology schema.
 pack['source_bindings'] = [b for b in pack['source_bindings'] if b['source_id'] == 'fabricated']
 pack['csv_conventions'] = {'encoding': 'UTF-8', 'null_value': '\\N', 'header': True, 'quote': '"'}
 case_rows = [corpus['case']]
@@ -74,7 +73,6 @@ for id, rows in [('cases', case_rows), ('evidence_documents', doc_rows), ('evide
     writer.writerows({k: '\\N' if row.get(k) is None else row[k] for k in fields} for row in rows)
     emit(root / 'data' / f'{id}.csv', stream.getvalue().encode('utf-8'))
     upstream_ids = [d['evidence_key'] for d in corpus['documents']]
-    # Metadata has no copied document body; page text inherits uncleared third-party rights.
     pack['sources'][f'csv_{id}'] = source(f'data/{id}.csv', 'csv', 'unknown' if id == 'evidence_pages' else 'allowed', 'UMF project', source_ids=upstream_ids)
     if not any(s['id'] == id for s in pack['schemas']):
         pack['schemas'].append({'id': id, 'format': 'tablespec', 'reference': f'umf/{id}.json'})
