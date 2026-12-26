@@ -1,0 +1,956 @@
+{
+  "profile": "umf.fixtures/1",
+  "corpus": "tablespec-access",
+  "version": "1",
+  "cases": [
+    {
+      "kind": "operation",
+      "id": "r6-get-column",
+      "operation": "tablespec/getTableSpecColumn",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "providers",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "providers"
+                  },
+                  "future": {
+                    "kind": "number",
+                    "value": "9007199254740993"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "id"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "VARCHAR"
+                          },
+                          "length": {
+                            "kind": "number",
+                            "value": "20"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "MD": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "NP": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "active"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "BOOLEAN"
+                          },
+                          "nullable": {
+                            "kind": "boolean",
+                            "value": true
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "since"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DATE"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "version: \"1.0\"\ntable_name: providers\nfuture: 9007199254740993\ncolumns:\n  - name: id\n    data_type: VARCHAR\n    length: 20\n    nullable: {MD: false, NP: true}\n  - {name: active, data_type: BOOLEAN, nullable: true}\n  - {name: since, data_type: DATE}\n",
+              "originalFormat": "yaml"
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "providers",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "id",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:1",
+                  "name": "active",
+                  "extensions": {},
+                  "scalarType": "boolean"
+                },
+                {
+                  "id": "column:2",
+                  "name": "since",
+                  "extensions": {},
+                  "scalarType": "date"
+                }
+              ]
+            }
+          ]
+        },
+        "index": 0
+      },
+      "expect": {
+        "result": {
+          "kind": "object",
+          "members": {
+            "name": {
+              "kind": "string",
+              "value": "id"
+            },
+            "data_type": {
+              "kind": "string",
+              "value": "VARCHAR"
+            },
+            "length": {
+              "kind": "number",
+              "value": "20"
+            },
+            "nullable": {
+              "kind": "object",
+              "members": {
+                "MD": {
+                  "kind": "boolean",
+                  "value": false
+                },
+                "NP": {
+                  "kind": "boolean",
+                  "value": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r6-get-column-negative",
+      "operation": "tablespec/getTableSpecColumn",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "providers",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "providers"
+                  },
+                  "future": {
+                    "kind": "number",
+                    "value": "9007199254740993"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "id"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "VARCHAR"
+                          },
+                          "length": {
+                            "kind": "number",
+                            "value": "20"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "MD": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "NP": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "active"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "BOOLEAN"
+                          },
+                          "nullable": {
+                            "kind": "boolean",
+                            "value": true
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "since"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DATE"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "version: \"1.0\"\ntable_name: providers\nfuture: 9007199254740993\ncolumns:\n  - name: id\n    data_type: VARCHAR\n    length: 20\n    nullable: {MD: false, NP: true}\n  - {name: active, data_type: BOOLEAN, nullable: true}\n  - {name: since, data_type: DATE}\n",
+              "originalFormat": "yaml"
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "providers",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "id",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:1",
+                  "name": "active",
+                  "extensions": {},
+                  "scalarType": "boolean"
+                },
+                {
+                  "id": "column:2",
+                  "name": "since",
+                  "extensions": {},
+                  "scalarType": "date"
+                }
+              ]
+            }
+          ]
+        },
+        "index": -1
+      },
+      "expect": {
+        "codes": [
+          "REQUEST"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r6-get-column-past-end",
+      "operation": "tablespec/getTableSpecColumn",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "providers",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "providers"
+                  },
+                  "future": {
+                    "kind": "number",
+                    "value": "9007199254740993"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "id"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "VARCHAR"
+                          },
+                          "length": {
+                            "kind": "number",
+                            "value": "20"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "MD": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "NP": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "active"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "BOOLEAN"
+                          },
+                          "nullable": {
+                            "kind": "boolean",
+                            "value": true
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "since"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DATE"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "version: \"1.0\"\ntable_name: providers\nfuture: 9007199254740993\ncolumns:\n  - name: id\n    data_type: VARCHAR\n    length: 20\n    nullable: {MD: false, NP: true}\n  - {name: active, data_type: BOOLEAN, nullable: true}\n  - {name: since, data_type: DATE}\n",
+              "originalFormat": "yaml"
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "providers",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "id",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:1",
+                  "name": "active",
+                  "extensions": {},
+                  "scalarType": "boolean"
+                },
+                {
+                  "id": "column:2",
+                  "name": "since",
+                  "extensions": {},
+                  "scalarType": "date"
+                }
+              ]
+            }
+          ]
+        },
+        "index": 9
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_COLUMN"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r7-get-table",
+      "operation": "tablespec/getTableSpecTable",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "providers",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "providers"
+                  },
+                  "future": {
+                    "kind": "number",
+                    "value": "9007199254740993"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "id"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "VARCHAR"
+                          },
+                          "length": {
+                            "kind": "number",
+                            "value": "20"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "MD": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "NP": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "active"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "BOOLEAN"
+                          },
+                          "nullable": {
+                            "kind": "boolean",
+                            "value": true
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "since"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DATE"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "version: \"1.0\"\ntable_name: providers\nfuture: 9007199254740993\ncolumns:\n  - name: id\n    data_type: VARCHAR\n    length: 20\n    nullable: {MD: false, NP: true}\n  - {name: active, data_type: BOOLEAN, nullable: true}\n  - {name: since, data_type: DATE}\n",
+              "originalFormat": "yaml"
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "providers",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "id",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:1",
+                  "name": "active",
+                  "extensions": {},
+                  "scalarType": "boolean"
+                },
+                {
+                  "id": "column:2",
+                  "name": "since",
+                  "extensions": {},
+                  "scalarType": "date"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": {
+          "kind": "object",
+          "members": {
+            "version": {
+              "kind": "string",
+              "value": "1.0"
+            },
+            "table_name": {
+              "kind": "string",
+              "value": "providers"
+            },
+            "future": {
+              "kind": "number",
+              "value": "9007199254740993"
+            },
+            "columns": {
+              "kind": "array",
+              "items": [
+                {
+                  "kind": "object",
+                  "members": {
+                    "name": {
+                      "kind": "string",
+                      "value": "id"
+                    },
+                    "data_type": {
+                      "kind": "string",
+                      "value": "VARCHAR"
+                    },
+                    "length": {
+                      "kind": "number",
+                      "value": "20"
+                    },
+                    "nullable": {
+                      "kind": "object",
+                      "members": {
+                        "MD": {
+                          "kind": "boolean",
+                          "value": false
+                        },
+                        "NP": {
+                          "kind": "boolean",
+                          "value": true
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "kind": "object",
+                  "members": {
+                    "name": {
+                      "kind": "string",
+                      "value": "active"
+                    },
+                    "data_type": {
+                      "kind": "string",
+                      "value": "BOOLEAN"
+                    },
+                    "nullable": {
+                      "kind": "boolean",
+                      "value": true
+                    }
+                  }
+                },
+                {
+                  "kind": "object",
+                  "members": {
+                    "name": {
+                      "kind": "string",
+                      "value": "since"
+                    },
+                    "data_type": {
+                      "kind": "string",
+                      "value": "DATE"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r7-get-table-split",
+      "operation": "tablespec/getTableSpecTable",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "split",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "t"
+                  },
+                  "future": {
+                    "kind": "number",
+                    "value": "9007199254740993"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "a"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "VARCHAR"
+                          },
+                          "length": {
+                            "kind": "number",
+                            "value": "80"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "z"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          },
+                          "derivation": {
+                            "kind": "object",
+                            "members": {
+                              "strategy": {
+                                "kind": "string",
+                                "value": "base_column"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"t\",\"future\":9007199254740993,\"columns\":[{\"name\":\"a\",\"data_type\":\"VARCHAR\",\"length\":80},{\"name\":\"z\",\"data_type\":\"INTEGER\",\"future\":\"keep\",\"derivation\":{\"strategy\":\"base_column\"}}]}",
+              "originalFormat": "json",
+              "splitFiles": {
+                "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+                "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+                "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+                "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+                "notes.txt": "opaque future file\n"
+              }
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "t",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "a",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:1",
+                  "name": "z",
+                  "extensions": {},
+                  "scalarType": "integer"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": {
+          "kind": "object",
+          "members": {
+            "version": {
+              "kind": "string",
+              "value": "1.0"
+            },
+            "table_name": {
+              "kind": "string",
+              "value": "t"
+            },
+            "future": {
+              "kind": "number",
+              "value": "9007199254740993"
+            },
+            "columns": {
+              "kind": "array",
+              "items": [
+                {
+                  "kind": "object",
+                  "members": {
+                    "name": {
+                      "kind": "string",
+                      "value": "a"
+                    },
+                    "data_type": {
+                      "kind": "string",
+                      "value": "VARCHAR"
+                    },
+                    "length": {
+                      "kind": "number",
+                      "value": "80"
+                    }
+                  }
+                },
+                {
+                  "kind": "object",
+                  "members": {
+                    "name": {
+                      "kind": "string",
+                      "value": "z"
+                    },
+                    "data_type": {
+                      "kind": "string",
+                      "value": "INTEGER"
+                    },
+                    "future": {
+                      "kind": "string",
+                      "value": "keep"
+                    },
+                    "derivation": {
+                      "kind": "object",
+                      "members": {
+                        "strategy": {
+                          "kind": "string",
+                          "value": "base_column"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r8-inspect-incomplete",
+      "operation": "tablespec/inspectTableSpec",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "orders",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "orders"
+                  },
+                  "description": {
+                    "kind": "string",
+                    "value": "Orders"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "id"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          },
+                          "nullable": {
+                            "kind": "boolean",
+                            "value": false
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "note"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TEXT"
+                          },
+                          "description": {
+                            "kind": "string",
+                            "value": "Free text"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"orders\",\"description\":\"Orders\",\"columns\":[{\"name\":\"id\",\"data_type\":\"INTEGER\",\"nullable\":false},{\"name\":\"note\",\"data_type\":\"TEXT\",\"description\":\"Free text\"}]}",
+              "originalFormat": "json"
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "orders",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "id",
+                  "extensions": {},
+                  "scalarType": "integer"
+                },
+                {
+                  "id": "column:1",
+                  "name": "note",
+                  "extensions": {},
+                  "description": "Free text",
+                  "scalarType": "string"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": {
+          "valid": true,
+          "complete": false,
+          "diagnostics": [
+            {
+              "code": "SEMANTICS_UNCHECKED",
+              "path": "/extensions/umf.tablespec",
+              "message": "Structure checked; semantics not validated",
+              "severity": "warning"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

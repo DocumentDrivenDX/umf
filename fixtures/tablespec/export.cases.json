@@ -1,0 +1,2703 @@
+{
+  "profile": "umf.fixtures/1",
+  "corpus": "tablespec-export",
+  "version": "1",
+  "cases": [
+    {
+      "kind": "operation",
+      "id": "r5-r10-export-json-unchanged",
+      "operation": "tablespec/exportTableSpec",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "types",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "types"
+                  },
+                  "future": {
+                    "kind": "object",
+                    "members": {
+                      "large": {
+                        "kind": "number",
+                        "value": "9007199254740993"
+                      }
+                    }
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c0"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "BOOLEAN"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c1"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c2"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DECIMAL"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c3"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "FLOAT"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c4"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "VARCHAR"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c5"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TEXT"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c6"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "CHAR"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c7"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DATE"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c8"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DATETIME"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c9"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TIMESTAMP"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c10"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "EMBEDDING"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c11"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "FUTURE"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"types\",\"future\":{\"large\":9007199254740993},\"columns\":[{\"name\":\"c0\",\"data_type\":\"BOOLEAN\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c1\",\"data_type\":\"INTEGER\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c2\",\"data_type\":\"DECIMAL\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c3\",\"data_type\":\"FLOAT\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c4\",\"data_type\":\"VARCHAR\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c5\",\"data_type\":\"TEXT\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c6\",\"data_type\":\"CHAR\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c7\",\"data_type\":\"DATE\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c8\",\"data_type\":\"DATETIME\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c9\",\"data_type\":\"TIMESTAMP\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c10\",\"data_type\":\"EMBEDDING\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c11\",\"data_type\":\"FUTURE\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"}]}",
+              "originalFormat": "json"
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "types",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "c0",
+                  "extensions": {},
+                  "scalarType": "boolean"
+                },
+                {
+                  "id": "column:1",
+                  "name": "c1",
+                  "extensions": {},
+                  "scalarType": "integer"
+                },
+                {
+                  "id": "column:2",
+                  "name": "c2",
+                  "extensions": {},
+                  "scalarType": "decimal"
+                },
+                {
+                  "id": "column:3",
+                  "name": "c3",
+                  "extensions": {},
+                  "scalarType": "float"
+                },
+                {
+                  "id": "column:4",
+                  "name": "c4",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:5",
+                  "name": "c5",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:6",
+                  "name": "c6",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:7",
+                  "name": "c7",
+                  "extensions": {},
+                  "scalarType": "date"
+                },
+                {
+                  "id": "column:8",
+                  "name": "c8",
+                  "extensions": {},
+                  "scalarType": "timestamp"
+                },
+                {
+                  "id": "column:9",
+                  "name": "c9",
+                  "extensions": {},
+                  "scalarType": "timestamp"
+                },
+                {
+                  "id": "column:10",
+                  "name": "c10",
+                  "extensions": {}
+                },
+                {
+                  "id": "column:11",
+                  "name": "c11",
+                  "extensions": {}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": "{\"version\":\"1.0\",\"table_name\":\"types\",\"future\":{\"large\":9007199254740993},\"columns\":[{\"name\":\"c0\",\"data_type\":\"BOOLEAN\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c1\",\"data_type\":\"INTEGER\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c2\",\"data_type\":\"DECIMAL\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c3\",\"data_type\":\"FLOAT\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c4\",\"data_type\":\"VARCHAR\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c5\",\"data_type\":\"TEXT\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c6\",\"data_type\":\"CHAR\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c7\",\"data_type\":\"DATE\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c8\",\"data_type\":\"DATETIME\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c9\",\"data_type\":\"TIMESTAMP\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c10\",\"data_type\":\"EMBEDDING\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c11\",\"data_type\":\"FUTURE\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"}]}"
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r5-r10-export-yaml-unchanged",
+      "operation": "tablespec/exportTableSpec",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "providers",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "providers"
+                  },
+                  "future": {
+                    "kind": "number",
+                    "value": "9007199254740993"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "id"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "VARCHAR"
+                          },
+                          "length": {
+                            "kind": "number",
+                            "value": "20"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "MD": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "NP": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "active"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "BOOLEAN"
+                          },
+                          "nullable": {
+                            "kind": "boolean",
+                            "value": true
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "since"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DATE"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "version: \"1.0\"\ntable_name: providers\nfuture: 9007199254740993\ncolumns:\n  - name: id\n    data_type: VARCHAR\n    length: 20\n    nullable: {MD: false, NP: true}\n  - {name: active, data_type: BOOLEAN, nullable: true}\n  - {name: since, data_type: DATE}\n",
+              "originalFormat": "yaml"
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "providers",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "id",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:1",
+                  "name": "active",
+                  "extensions": {},
+                  "scalarType": "boolean"
+                },
+                {
+                  "id": "column:2",
+                  "name": "since",
+                  "extensions": {},
+                  "scalarType": "date"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": "version: \"1.0\"\ntable_name: providers\nfuture: 9007199254740993\ncolumns:\n  - name: id\n    data_type: VARCHAR\n    length: 20\n    nullable: {MD: false, NP: true}\n  - {name: active, data_type: BOOLEAN, nullable: true}\n  - {name: since, data_type: DATE}\n"
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r9-export-edited-json",
+      "operation": "tablespec/exportTableSpec",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "edit",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "t"
+                  },
+                  "future": {
+                    "kind": "number",
+                    "value": "9007199254740993"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "renamed"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DECIMAL"
+                          },
+                          "future": {
+                            "kind": "boolean",
+                            "value": true
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "18"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "4"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "b"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TEXT"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"t\",\"future\":9007199254740993,\"columns\":[{\"name\":\"a\",\"data_type\":\"INTEGER\",\"future\":true},{\"name\":\"b\",\"data_type\":\"TEXT\"}]}",
+              "originalFormat": "json"
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "t",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "renamed",
+                  "extensions": {},
+                  "scalarType": "decimal"
+                },
+                {
+                  "id": "column:1",
+                  "name": "b",
+                  "extensions": {},
+                  "scalarType": "string"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": "{\"version\":\"1.0\",\"table_name\":\"t\",\"future\":9007199254740993,\"columns\":[{\"name\":\"renamed\",\"data_type\":\"DECIMAL\",\"future\":true,\"precision\":18,\"scale\":4},{\"name\":\"b\",\"data_type\":\"TEXT\"}]}\n"
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r10-unknown-node-member",
+      "operation": "tablespec/exportTableSpec",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "orders",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "orders"
+                  },
+                  "description": {
+                    "kind": "string",
+                    "value": "Orders"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "id"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          },
+                          "nullable": {
+                            "kind": "boolean",
+                            "value": false
+                          }
+                        },
+                        "extra": 1
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "note"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TEXT"
+                          },
+                          "description": {
+                            "kind": "string",
+                            "value": "Free text"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"orders\",\"description\":\"Orders\",\"columns\":[{\"name\":\"id\",\"data_type\":\"INTEGER\",\"nullable\":false},{\"name\":\"note\",\"data_type\":\"TEXT\",\"description\":\"Free text\"}]}",
+              "originalFormat": "json"
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "orders",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "id",
+                  "extensions": {},
+                  "scalarType": "integer"
+                },
+                {
+                  "id": "column:1",
+                  "name": "note",
+                  "extensions": {},
+                  "description": "Free text",
+                  "scalarType": "string"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "codes": [
+          "NATIVE_JSON_REPRESENTATION"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r10-unknown-payload-field",
+      "operation": "tablespec/exportTableSpec",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "types",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "types"
+                  },
+                  "future": {
+                    "kind": "object",
+                    "members": {
+                      "large": {
+                        "kind": "number",
+                        "value": "9007199254740993"
+                      }
+                    }
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c0"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "BOOLEAN"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c1"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c2"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DECIMAL"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c3"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "FLOAT"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c4"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "VARCHAR"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c5"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TEXT"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c6"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "CHAR"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c7"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DATE"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c8"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DATETIME"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c9"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TIMESTAMP"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c10"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "EMBEDDING"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c11"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "FUTURE"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"types\",\"future\":{\"large\":9007199254740993},\"columns\":[{\"name\":\"c0\",\"data_type\":\"BOOLEAN\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c1\",\"data_type\":\"INTEGER\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c2\",\"data_type\":\"DECIMAL\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c3\",\"data_type\":\"FLOAT\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c4\",\"data_type\":\"VARCHAR\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c5\",\"data_type\":\"TEXT\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c6\",\"data_type\":\"CHAR\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c7\",\"data_type\":\"DATE\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c8\",\"data_type\":\"DATETIME\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c9\",\"data_type\":\"TIMESTAMP\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c10\",\"data_type\":\"EMBEDDING\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c11\",\"data_type\":\"FUTURE\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"}]}",
+              "originalFormat": "json",
+              "futureEncoding": true
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "types",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "c0",
+                  "extensions": {},
+                  "scalarType": "boolean"
+                },
+                {
+                  "id": "column:1",
+                  "name": "c1",
+                  "extensions": {},
+                  "scalarType": "integer"
+                },
+                {
+                  "id": "column:2",
+                  "name": "c2",
+                  "extensions": {},
+                  "scalarType": "decimal"
+                },
+                {
+                  "id": "column:3",
+                  "name": "c3",
+                  "extensions": {},
+                  "scalarType": "float"
+                },
+                {
+                  "id": "column:4",
+                  "name": "c4",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:5",
+                  "name": "c5",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:6",
+                  "name": "c6",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:7",
+                  "name": "c7",
+                  "extensions": {},
+                  "scalarType": "date"
+                },
+                {
+                  "id": "column:8",
+                  "name": "c8",
+                  "extensions": {},
+                  "scalarType": "timestamp"
+                },
+                {
+                  "id": "column:9",
+                  "name": "c9",
+                  "extensions": {},
+                  "scalarType": "timestamp"
+                },
+                {
+                  "id": "column:10",
+                  "name": "c10",
+                  "extensions": {}
+                },
+                {
+                  "id": "column:11",
+                  "name": "c11",
+                  "extensions": {}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_ENCODING"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r10-unknown-tree-member",
+      "operation": "tablespec/exportTableSpec",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "orders",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "orders"
+                  },
+                  "description": {
+                    "kind": "string",
+                    "value": "Orders"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "id"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          },
+                          "nullable": {
+                            "kind": "boolean",
+                            "value": false
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "note"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TEXT"
+                          },
+                          "description": {
+                            "kind": "string",
+                            "value": "Free text"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "future": {
+                  "keep": true
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"orders\",\"description\":\"Orders\",\"columns\":[{\"name\":\"id\",\"data_type\":\"INTEGER\",\"nullable\":false},{\"name\":\"note\",\"data_type\":\"TEXT\",\"description\":\"Free text\"}]}",
+              "originalFormat": "json"
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "orders",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "id",
+                  "extensions": {},
+                  "scalarType": "integer"
+                },
+                {
+                  "id": "column:1",
+                  "name": "note",
+                  "extensions": {},
+                  "description": "Free text",
+                  "scalarType": "string"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "codes": [
+          "NATIVE_JSON_REPRESENTATION"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r11-stale-name",
+      "operation": "tablespec/exportTableSpec",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "orders",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "orders"
+                  },
+                  "description": {
+                    "kind": "string",
+                    "value": "Orders"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "id"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          },
+                          "nullable": {
+                            "kind": "boolean",
+                            "value": false
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "note"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TEXT"
+                          },
+                          "description": {
+                            "kind": "string",
+                            "value": "Free text"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"orders\",\"description\":\"Orders\",\"columns\":[{\"name\":\"id\",\"data_type\":\"INTEGER\",\"nullable\":false},{\"name\":\"note\",\"data_type\":\"TEXT\",\"description\":\"Free text\"}]}",
+              "originalFormat": "json"
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "orders",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "id",
+                  "extensions": {},
+                  "scalarType": "integer"
+                },
+                {
+                  "id": "column:1",
+                  "name": "other",
+                  "extensions": {},
+                  "description": "Free text",
+                  "scalarType": "string"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_METADATA"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r11-stale-namespace",
+      "operation": "tablespec/exportTableSpec",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "orders",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "orders"
+                  },
+                  "description": {
+                    "kind": "string",
+                    "value": "Orders"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "id"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          },
+                          "nullable": {
+                            "kind": "boolean",
+                            "value": false
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "note"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TEXT"
+                          },
+                          "description": {
+                            "kind": "string",
+                            "value": "Free text"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"orders\",\"description\":\"Orders\",\"columns\":[{\"name\":\"id\",\"data_type\":\"INTEGER\",\"nullable\":false},{\"name\":\"note\",\"data_type\":\"TEXT\",\"description\":\"Free text\"}]}",
+              "originalFormat": "json"
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "wrong",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "id",
+                  "extensions": {},
+                  "scalarType": "integer"
+                },
+                {
+                  "id": "column:1",
+                  "name": "note",
+                  "extensions": {},
+                  "description": "Free text",
+                  "scalarType": "string"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_METADATA"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r11-stale-scalar",
+      "operation": "tablespec/exportTableSpec",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "types",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "types"
+                  },
+                  "future": {
+                    "kind": "object",
+                    "members": {
+                      "large": {
+                        "kind": "number",
+                        "value": "9007199254740993"
+                      }
+                    }
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c0"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "BOOLEAN"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c1"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c2"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DECIMAL"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c3"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "FLOAT"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c4"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "VARCHAR"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c5"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TEXT"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c6"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "CHAR"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c7"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DATE"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c8"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DATETIME"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c9"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TIMESTAMP"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c10"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "EMBEDDING"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c11"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "FUTURE"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "sales": {
+                                "kind": "boolean",
+                                "value": false
+                              },
+                              "support": {
+                                "kind": "boolean",
+                                "value": true
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "38"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "9"
+                          },
+                          "dimension": {
+                            "kind": "number",
+                            "value": "3"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"types\",\"future\":{\"large\":9007199254740993},\"columns\":[{\"name\":\"c0\",\"data_type\":\"BOOLEAN\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c1\",\"data_type\":\"INTEGER\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c2\",\"data_type\":\"DECIMAL\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c3\",\"data_type\":\"FLOAT\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c4\",\"data_type\":\"VARCHAR\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c5\",\"data_type\":\"TEXT\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c6\",\"data_type\":\"CHAR\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c7\",\"data_type\":\"DATE\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c8\",\"data_type\":\"DATETIME\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c9\",\"data_type\":\"TIMESTAMP\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c10\",\"data_type\":\"EMBEDDING\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"},{\"name\":\"c11\",\"data_type\":\"FUTURE\",\"nullable\":{\"sales\":false,\"support\":true},\"precision\":38,\"scale\":9,\"dimension\":3,\"future\":\"keep\"}]}",
+              "originalFormat": "json"
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "types",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "c0",
+                  "extensions": {},
+                  "scalarType": "integer"
+                },
+                {
+                  "id": "column:1",
+                  "name": "c1",
+                  "extensions": {},
+                  "scalarType": "integer"
+                },
+                {
+                  "id": "column:2",
+                  "name": "c2",
+                  "extensions": {},
+                  "scalarType": "decimal"
+                },
+                {
+                  "id": "column:3",
+                  "name": "c3",
+                  "extensions": {},
+                  "scalarType": "float"
+                },
+                {
+                  "id": "column:4",
+                  "name": "c4",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:5",
+                  "name": "c5",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:6",
+                  "name": "c6",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:7",
+                  "name": "c7",
+                  "extensions": {},
+                  "scalarType": "date"
+                },
+                {
+                  "id": "column:8",
+                  "name": "c8",
+                  "extensions": {},
+                  "scalarType": "timestamp"
+                },
+                {
+                  "id": "column:9",
+                  "name": "c9",
+                  "extensions": {},
+                  "scalarType": "timestamp"
+                },
+                {
+                  "id": "column:10",
+                  "name": "c10",
+                  "extensions": {}
+                },
+                {
+                  "id": "column:11",
+                  "name": "c11",
+                  "extensions": {}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_METADATA"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r28-nullability-export",
+      "operation": "tablespec/exportTableSpec",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "nullability",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "n"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "b"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TEXT"
+                          },
+                          "nullable": {
+                            "kind": "boolean",
+                            "value": true
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "m"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TEXT"
+                          },
+                          "nullable": {
+                            "kind": "object",
+                            "members": {
+                              "MD": {
+                                "kind": "boolean",
+                                "value": false
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "a"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TEXT"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"n\",\"columns\":[{\"name\":\"b\",\"data_type\":\"TEXT\",\"nullable\":true},{\"name\":\"m\",\"data_type\":\"TEXT\",\"nullable\":{\"MD\":false}},{\"name\":\"a\",\"data_type\":\"TEXT\"}]}",
+              "originalFormat": "json"
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "n",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "b",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:1",
+                  "name": "m",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:2",
+                  "name": "a",
+                  "extensions": {},
+                  "scalarType": "string"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": "{\"version\":\"1.0\",\"table_name\":\"n\",\"columns\":[{\"name\":\"b\",\"data_type\":\"TEXT\",\"nullable\":true},{\"name\":\"m\",\"data_type\":\"TEXT\",\"nullable\":{\"MD\":false}},{\"name\":\"a\",\"data_type\":\"TEXT\"}]}"
+      }
+    }
+  ]
+}
