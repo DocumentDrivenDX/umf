@@ -34,6 +34,18 @@ assert read_document(text, format="yaml").to_dict() == document.to_dict()
 
 Unknown vocabulary versions, labels and qualifiers remain serializable and make interpretation incomplete. Consumers must refuse execution when their binding cannot interpret required semantics. Exact numeric token carriers, UUID/128-bit carriers, explicit null and omission retain their distinct meanings.
 
+One document may hold 100,000 JSON values. `catalog_resource_profile()` raises that to 1,000,000 for reading, writing and validating a large catalog, and for the `inspectDdd` operation of the `ddd-json-schema-projection` adapter. The scope also raises the per-validation constraint instruction ceiling from 5,000,000 to 50,000,000. Other limits are unchanged, and the ordinary limits return when the block ends:
+
+```python
+from umf import catalog_resource_profile, read_document, validate_document
+
+with catalog_resource_profile():
+    document = read_document(text, format="yaml")
+    result = validate_document(document)
+```
+
+The scope belongs to the code that entered it: its thread, its `contextvars` context and, under asyncio, its task. Tasks and threads started inside the block, and tasks that run while the block waits, keep the ordinary limit, during the block and after it; they can enter `catalog_resource_profile()` themselves. One exception: under a scheduler other than asyncio, a task that the caller explicitly runs in the caller's own context object shares the scope while the block is open.
+
 Extensions register explicitly through `Registry` and `Extension` with exact versions, permitted scopes, a JSON Schema and an optional semantic callback. Callbacks receive copies; schema references must be local. Documents do not authorize loading code or fetching schemas. `schema_validator()` is available for consumer-owned schemas and honors their declared dialect.
 
 `register_actions(registry)` registers the installed `umf.actions` package with the Rust validator as its semantics, so `validate_document(document, registry)` reports Actions diagnostics such as `ACTION_REFERENCE`. It refuses a repeat with `DUPLICATE_VERSION`, and `validate_document` raises `UmfCoreError` when the Actions check does not finish (`RESOURCE_LIMIT`, `DEADLINE`, `CANCELLED` and the other control failures). Unlike JavaScript, an integer beyond the safe binary64 range anywhere in the document is reported as `VALIDATOR_FAILURE` in place of the Actions diagnostics. Build `CodegenEngine.from_installed()` once and pass it as the second argument to reuse it:

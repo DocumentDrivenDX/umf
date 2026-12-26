@@ -772,18 +772,31 @@ fn diagnostics_value(
     ))
 }
 pub fn execute_wire(wire: &str) -> String {
-    execute_wire_context(wire, &mut Context::ordinary(), true)
+    execute_wire_context(wire, &mut Context::ordinary(), true, false)
 }
 pub fn execute_wire_with_control(
     wire: &str,
     control: &mut dyn FnMut(usize) -> Result<(), EngineError>,
 ) -> String {
-    execute_wire_context(wire, &mut Context::ordinary().with_host_control(control), false)
+    execute_wire_context(wire, &mut Context::ordinary().with_host_control(control), false, false)
+}
+pub fn execute_catalog_wire(wire: &str) -> String {
+    execute_wire_context(wire, &mut Context::catalog(), true, true)
+}
+pub fn execute_catalog_wire_with_control(
+    wire: &str,
+    control: &mut dyn FnMut(usize) -> Result<(), EngineError>,
+) -> String {
+    execute_wire_context(wire, &mut Context::catalog().with_host_control(control), false, true)
 }
 
-fn execute_wire_context(wire: &str, ctx: &mut Context<'_>, owned: bool) -> String {
+fn execute_wire_context(wire: &str, ctx: &mut Context<'_>, owned: bool, catalog: bool) -> String {
     let run = |ctx: &mut Context<'_>| -> Result<_, EngineError> {
-        let input = decode(wire, ctx)?;
+        let input = if catalog {
+            ctx.with_tagged_transport_limit(|ctx| decode(wire, ctx))?
+        } else {
+            decode(wire, ctx)?
+        };
         execute(&input, ctx).and_then(|out| encode(&out, ctx))
         };
     let result = if owned { ctx.with_codegen_construction(run) } else { run(ctx) };
