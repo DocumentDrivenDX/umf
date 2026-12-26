@@ -24,3 +24,8 @@ wired in.
 | linux/arm64 | first scheduled run | first scheduled run | first scheduled run | first scheduled run |
 
 `-lpg_query` is bundled inside the archive, so the link files do not name it.
+
+The archive bundles libpg_query, whose C symbols (`palloc`, `pg_query_*` and others) are global.
+A Go program that also links another copy of libpg_query, such as a Go PostgreSQL parser
+binding, fails at link time with duplicate symbols. `scripts/check-abi-symbols.sh` checks only the
+library's own object and the `umf_` and `weft_` prefixes.

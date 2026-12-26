@@ -60,6 +60,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: bindings/core/go/go.mod
+      - run: cargo test --locked -p umf-core-c --features test-panic
       - run: scripts/go-interface.sh
         env:
           CGO_ENABLED: '1'
