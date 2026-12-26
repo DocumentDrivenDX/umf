@@ -37,6 +37,33 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/check-repo-size.py
 
+  # The Go interface: cgo over the C ABI. Every pull request runs linux/amd64; the arm64 and macOS
+  # legs run on the daily schedule and on a manual dispatch of main only.
+  go-interface:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.workflow == 'ci' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) && '["ubuntu-24.04","ubuntu-24.04-arm","macos-15"]' || '["ubuntu-24.04"]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.90.0
+          components: llvm-tools
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: go-interface-${{ matrix.os }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: bindings/core/go/go.mod
+      - run: scripts/go-interface.sh
+        env:
+          CGO_ENABLED: '1'
+
   # The Node addon is handed to the ts shards through the Actions cache, not as an artifact: 16 shards
   # downloading one artifact were flaky, and an unchanged addon is not rebuilt. The key hashes every
   # tracked file in scripts/ci/native-addon-inputs.txt, and each fresh build checks that cargo read

@@ -32,6 +32,7 @@ async function workspaceClosure():Promise<string[]>{
   for(const entry of await readdir(resolve(root,path),{withFileTypes:true})){
    if(['target','node_modules','.git','__pycache__','.venv'].includes(entry.name))continue;
    const child=path+'/'+entry.name;
+   if(child==='bindings/core/go')continue;
    if(child.startsWith('bindings/') && (/(?:^|\/)wasm\/pkg(?:\/|$)/.test(child)||/\.(?:node|so|dylib|dll|pyd|wasm|pyc)$/i.test(child)))continue;
    if(entry.isDirectory())await visit(child);else if(entry.isFile())files.push(child);
   }
