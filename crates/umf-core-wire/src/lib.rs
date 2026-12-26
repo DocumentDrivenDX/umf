@@ -2944,6 +2944,21 @@ fn execute_request_inner(
     if op == fixtures_binding::COMPARE_OPERATION {
         return fixtures_binding::execute(&request, &mut operation_context);
     }
+    #[cfg(feature = "embedded-adapters")]
+    if let Some(operation) = op.strip_prefix("tablespec/") {
+        let Value::Object(members) = request else {
+            return Err(fail("REQUEST", "request must be an object"));
+        };
+        let mut routed = vec![
+            (Utf16::from("profile"), Value::string_utf8(tablespec_binding::PROFILE)),
+            (Utf16::from("op"), Value::string_utf8(operation)),
+        ];
+        routed.extend(members.into_iter().filter(|(key, _)| key != &Utf16::from("op")));
+        drop(operation_context);
+        let mut ctx = Context::ordinary().with_host_control(control);
+        let value = tablespec_binding::execute(&Value::Object(routed), &mut ctx)?;
+        return encode(&value, &mut ctx);
+    }
     #[cfg(feature = "codegen")]
     if let Some(operation) = op.strip_prefix("codegen/") {
         return codegen::execute(operation, &mut request, &mut operation_context);
