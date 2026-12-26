@@ -2963,6 +2963,9 @@ fn execute_request_inner(
         let value = tablespec_binding::execute(&Value::Object(routed), &mut ctx)?;
         return encode(&value, &mut ctx);
     }
+    if op == fixtures_binding::BINARY64_OPERATION {
+        return fixtures_binding::execute_binary64(&request, &mut operation_context);
+    }
     #[cfg(feature = "codegen")]
     if let Some(operation) = op.strip_prefix("codegen/") {
         return codegen::execute(operation, &mut request, &mut operation_context);
