@@ -663,16 +663,13 @@ pub(crate) fn execute(request: &Value, ctx: &mut Context<'_>) -> Result<String, 
     encode(&result, ctx)
 }
 
-/// `fixtures/binary64`: builds a number from its IEEE 754 bits, which a JSON
-/// fixture cannot spell for NaN and the infinities, and sends it through one
-/// core surface (`copy`, `json` or `yaml`), at the root or nested in a document.
 pub(crate) fn execute_binary64(
     request: &Value,
     ctx: &mut Context<'_>,
 ) -> Result<String, EngineError> {
     let member = |name: &str| field(request, name).and_then(text);
     let bits = member("bits")
-        .filter(|bits| bits.len() == 16)
+        .filter(|bits| bits.len() == 16 && bits.bytes().all(|b| b.is_ascii_hexdigit()))
         .and_then(|bits| u64::from_str_radix(&bits, 16).ok())
         .ok_or_else(|| fail("REQUEST", "bits must be 16 hexadecimal digits"))?;
     let number = Value::Number(f64::from_bits(bits));
@@ -692,7 +689,7 @@ pub(crate) fn execute_binary64(
             let mut found = &copied;
             if let Value::Object(members) = &copied {
                 if let Some((_, Value::Array(items))) = members.first() {
-                    found = &items[0];
+                    found = items.first().ok_or_else(|| fail("REQUEST", "copy returned an empty array"))?;
                 }
             }
             let Value::Number(number) = found else {
