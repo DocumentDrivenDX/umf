@@ -20,6 +20,10 @@ Earlier detail is in git history and on the GitHub Releases page.
   and task (its `contextvars` context) that entered the block; tasks and threads started inside it keep the ordinary
   limit. The default and every other limit are unchanged, and more than 1,000,000 values is still refused with
   `LIMIT`.
+- Inside the catalog resource scope of CONTRACT-001 one validation may execute 50,000,000 constraint instructions,
+  so a catalog the scope admits is no longer refused by that ceiling. Outside the scope the ceiling stays
+  5,000,000 (CONTRACT-080). The JavaScript `validateDocument`, `readDocument`, `writeDocument` and
+  `inspectExtensionKinds` now follow `withCatalogResourceProfile`.
 
 ## [0.10.24] - 2026-12-22
 

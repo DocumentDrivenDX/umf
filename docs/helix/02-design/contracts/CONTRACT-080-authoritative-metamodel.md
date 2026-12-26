@@ -533,8 +533,9 @@ callbacks, fetch resources or select installed code by text. Registry instances
 and invocation budgets MUST NOT depend on mutable global defaults.
 
 Ordinary source and serialized output limits remain 4,000,000 UTF-16 text units,
-with depth 128 and 100,000 traversed semantic values; the explicit synchronous catalog scope retains 1,000,000 values. Preserve
-the existing 5,000,000 constraint-instruction ceiling and charge copies,
+with depth 128 and 100,000 traversed semantic values; the explicit synchronous catalog scope retains 1,000,000 values. One
+invocation may execute 5,000,000 constraint instructions, or 50,000,000 inside
+the catalog scope; more is refused with `LIMIT`. Charge copies,
 enumeration, sorting, exact arithmetic and nested interpretation. Copied values and private canonical/interpreter intermediates do not acquire a
 new fixed aggregate text ceiling. Their owned work must still be charged before
 allocation. Transport wrapper overhead must not consume an independently admitted

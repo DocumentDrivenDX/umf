@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {canonicalJson} from '../../src/validation/json-equality';
-import {copyJson,copyJsonCharged,LIMITS} from '../../src/model/json';
+import {copyJson,copyJsonCharged,inCatalogResourceScope,LIMITS} from '../../src/model/json';
 import {type Document,type Diagnostic,type Json,pointer,UmfError} from '../../src/model/types';
 import {Registry} from '../../src/registry/registry';
 import {literalErrors,literalIdentity,numericInterval} from './literal-oracle';
@@ -19,7 +19,7 @@ export function executeConstraints(document:Document,program:any,policy:any,regi
 /** The interpreter only receives invocation-owned or privately frozen admitted data. */
 function interpretConstraints(document:Document,program:any,policy:any,registry:Registry,meter?:ConstraintMeter):Diagnostic[] {
  const diagnostics:Diagnostic[]=[];let visits=0;
- const charge=()=>{meter?.('constraint-instruction',1);if(++visits>5_000_000)throw new UmfError('LIMIT','Constraint operation limit exceeded');};
+ const charge=()=>{meter?.('constraint-instruction',1);if(++visits>(inCatalogResourceScope()?50_000_000:5_000_000))throw new UmfError('LIMIT','Constraint operation limit exceeded');};
  const walk=(value:any):void=>{meter?.('constraint-value-visit',1);if(value!==null&&typeof value==='object')for(const child of Object.values(value))walk(child);};
  const canonical=(value:any)=>{if(meter)walk(value);return canonicalJson(value);};
  const external=(doc:Document,payloads:any,scope:any,path:string,p:any):Diagnostic[]=>{const out:Diagnostic[]=[];const add=(key:string,at:string,detail?:string)=>{const rule=p[key];out.push({code:rule.code,path:at,message:detail??rule.message,severity:rule.severity});};for(const [id,payload]of Object.entries(payloads??{})){const at=path+'/extensions/'+pointer(id),declaration=doc.vocabularies[id];if(!declaration){add('undeclared',at);continue;}const entry=registry.get(id,declaration.version);if(!entry)continue;if(!entry.manifest.scopes.includes(scope)){add('scope',at);continue;}if(!entry.structure(payload)){for(const error of entry.structure.errors??[])add('structure',at+error.instancePath,error.message);continue;}if(entry.manifest.capabilities.validation!=='semantic'||!entry.semantics)add('unchecked',at);else try{out.push(...entry.semantics(copyJson(payload),{document:copyJson(doc) as unknown as Document,path:at,scope}));}catch(error){add('failure',at,String(error));}}return out;};
