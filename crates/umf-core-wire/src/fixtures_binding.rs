@@ -6,6 +6,7 @@ use umf_core::{Context, EngineError, Utf16, Value};
 use crate::{decode, encode, fail, field};
 
 pub const COMPARE_OPERATION: &str = "fixtures/compare";
+pub const BINARY64_OPERATION: &str = "fixtures/binary64";
 
 fn text(value: &Value) -> Option<String> {
     match value {
@@ -681,4 +682,55 @@ fn compare(request: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError>
 
 pub(crate) fn execute(request: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     compare(request, ctx)
+}
+
+pub(crate) fn execute_binary64(
+    request: &Value,
+    ctx: &mut Context<'_>,
+) -> Result<String, EngineError> {
+    let member = |name: &str| field(request, name).and_then(text);
+    let bits = member("bits")
+        .filter(|bits| bits.len() == 16 && bits.bytes().all(|b| b.is_ascii_hexdigit()))
+        .and_then(|bits| u64::from_str_radix(&bits, 16).ok())
+        .ok_or_else(|| fail("REQUEST", "bits must be 16 hexadecimal digits"))?;
+    let number = Value::Number(f64::from_bits(bits));
+    let nested = match member("place").as_deref() {
+        Some("root") => false,
+        Some("nested") => true,
+        _ => return Err(fail("REQUEST", "place must be root or nested")),
+    };
+    let value = if nested {
+        object(vec![("a", Value::Array(vec![number]))])
+    } else {
+        number
+    };
+    let result = match member("surface").as_deref() {
+        Some("copy") => {
+            let copied = umf_core::copy_json(&value, ctx)?;
+            let mut found = &copied;
+            if let Value::Object(members) = &copied {
+                if let Some((_, Value::Array(items))) = members.first() {
+                    found = items.first().ok_or_else(|| fail("REQUEST", "copy returned an empty array"))?;
+                }
+            }
+            let Value::Number(number) = found else {
+                return Err(fail("REQUEST", "copy did not return a number"));
+            };
+            object(vec![(
+                "bits",
+                Value::string_utf8(format!("{:016x}", number.to_bits())),
+            )])
+        }
+        Some(surface @ ("json" | "yaml")) => {
+            let format = if surface == "json" {
+                umf_core::serialization::Format::Json
+            } else {
+                umf_core::serialization::Format::Yaml
+            };
+            let written = umf_core::serialization::write_json_value(&value, format, ctx)?;
+            object(vec![("text", Value::String(written))])
+        }
+        _ => return Err(fail("REQUEST", "surface must be copy, json or yaml")),
+    };
+    encode(&result, ctx)
 }

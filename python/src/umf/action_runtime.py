@@ -15,7 +15,7 @@ from ._rust import UmfCoreError
 from .registry import Diagnostic, Registry
 from .rust_codegen import CodegenEngine, UmfCodegenError
 
-_MANIFEST_SHA256 = "4a1ef7ac0390290c9f997d01b8b5d900b24b6294f040cc9a7a4e35a685dc8bbf"
+_MANIFEST_SHA256 = "f9193606d074e6be49b1909080c2b25ab14996a9a76c6f9c7bf2c763195b4214"
 _RESOURCE_FILES = {
     "coreSchema": ("coreSchema.json", "spec/core/schema.json"),
     "referenceSchema": (

@@ -71,8 +71,8 @@ class WeftTableBinding(_TableBinding):
             response = await self._execute(artifact, host_request)
         except UnifiedAccessError:
             raise
-        except Exception:  # noqa: BLE001 -- sanitize executor errors
-            raise UnifiedAccessError("BUSY", "host read execution failed") from None
+        except Exception as error:  # noqa: BLE001 -- sanitize executor errors
+            raise _read_failure(error) from None
         return self._finish_read(response, query, size, cursor_scope)
 
     async def _apply(self, request: Mapping[str, object]) -> Mapping[str, object]:
@@ -86,6 +86,17 @@ class WeftTableBinding(_TableBinding):
         except Exception:  # noqa: BLE001 -- no retry after dispatch
             raise UnifiedAccessError("WRITE_OUTCOME_UNKNOWN", "action response was lost after dispatch") from None
         return self._finish_action(response)
+
+
+_PROGRAMMING_ERRORS = (TypeError, AttributeError, NameError, AssertionError, NotImplementedError)
+
+
+def _read_failure(error):
+    if isinstance(error, ImportError):
+        return UnifiedAccessError("UNSUPPORTED", f"required package {error.name or 'unknown'} is not installed")
+    if isinstance(error, _PROGRAMMING_ERRORS):
+        raise error
+    return UnifiedAccessError("BUSY", "host read execution failed")
 
 
 def _sync_result(value):
@@ -143,8 +154,8 @@ class SyncWeftTableBinding(_TableBinding):
             response = _sync_result(self._execute(artifact, host_request))
         except UnifiedAccessError:
             raise
-        except Exception:  # noqa: BLE001 -- sanitize executor errors
-            raise UnifiedAccessError("BUSY", "host read execution failed") from None
+        except Exception as error:  # noqa: BLE001 -- sanitize executor errors
+            raise _read_failure(error) from None
         return self._finish_read(response, query, size, cursor_scope)
 
     def _apply(self, request: Mapping[str, object]) -> Mapping[str, object]:

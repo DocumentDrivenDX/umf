@@ -35,6 +35,14 @@ The diagnostics of an operation are its error (`code` and `path` from the error 
 its result at `expect.at`, a JSON pointer that defaults to `/diagnostics`. A codegen result wrapped as
 `{ok, result}` uses `"at": "/result/diagnostics"`. If `at` is given and no array is found there, that is a difference; only the default may be absent.
 
+### Binary64 cases
+
+JSON cannot spell NaN or the infinities, so a case that needs one calls the core operation `fixtures/binary64`:
+`{"bits": "<16 hex digits of the IEEE 754 value>", "place": "root" | "nested", "surface": "copy" | "json" | "yaml"}`.
+The core builds the number (nested as `{"a": [number]}`) and sends it through the value copy or the plain JSON or
+YAML writer. `copy` returns `{"bits"}`; the writers return `{"text"}`. `fixtures/core/binary64-boundary.cases.json`
+states what CONTRACT-001 requires of each.
+
 ## Database case
 
 ```json

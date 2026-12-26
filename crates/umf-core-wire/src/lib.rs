@@ -2970,6 +2970,9 @@ pub(crate) fn dispatch(
         fixtures_binding::COMPARE_OPERATION => return fixtures_binding::execute(&request, &mut operation_context),
         _ => {}
     }
+    if op == fixtures_binding::BINARY64_OPERATION {
+        return fixtures_binding::execute_binary64(&request, &mut operation_context);
+    }
     #[cfg(feature = "codegen")]
     if let Some(operation) = op.strip_prefix("codegen/") {
         return codegen::execute(operation, &mut request, &mut operation_context);
