@@ -1,0 +1,109 @@
+---
+ddx:
+  id: CONTRACT-093
+  type: contract
+  activity: design
+  status: draft
+  authoring:
+    home: repo
+  links:
+    - id: SD-038
+      kind: informed_by
+    - id: CONTRACT-091
+      kind: references
+    - id: CONTRACT-092
+      kind: references
+---
+
+# CONTRACT-093: App vocabulary conformance corpus
+
+**Status:** proposed. No fixture or schema exists yet.
+
+The corpus is data: inputs to the functions of
+[CONTRACT-092](CONTRACT-092-app-lowering-and-interpretation.md) and
+[CONTRACT-091](CONTRACT-091-app-expression-language.md), with their expected results.
+It uses the shared fixture format and is run by the one shared fixture runner that
+[ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md) defines, through every language interface. This contract adds
+only what is specific to `umf.app`. Expected results come from the contracts, never
+from an implementation's output.
+
+## Layout
+
+| Path | Holds | Function under test |
+| --- | --- | --- |
+| `fixtures/app/expr/<topic>.json` | A rule, a scope, optional rows and clock; a value or an error code | `app.evaluate` |
+| `fixtures/app/validate/<topic>.json` | A document; the exact diagnostics `{code, path, severity}`, in any order | `app.validate` |
+| `fixtures/app/lower/<topic>.json` | A document; the expected row rules, constraints, `tx/2` actions, read sets and `APP_NOT_LOWERED` entries | `app.lower` |
+| `fixtures/app/bind/<topic>.json` | A document, an action, an identity, parameters, fresh keys, a clock; the expected invocation inputs or refusal | `app.bind` |
+| `fixtures/app/interpret/<topic>.json` | A `tx/2` outcome or a classified native failure; the expected app outcome | `app.interpret` |
+| `fixtures/app/derive/<topic>.json` | A document, an identity, a read-set response, a clock; the expected rows with derived values | `app.derive` |
+| `fixtures/app/apps/<app>.umf.json` | Whole app documents, whose checks become database cases through `app.checks` | `app.checks`, `app.samples` |
+
+Every case names the contract section it tests. A case that depends on a change in
+CONTRACT-091 (C-1 to C-14) or CONTRACT-092 (D-1 to D-11) names it and carries
+`reference`, the studio's JavaScript answer today. The case is scored by its expected
+value once the owner accepts the change list, and before that it is reported, not
+scored.
+
+## The first cases
+
+The first cases come from what the studio already tests and ships:
+
+| Source in the studio | Becomes |
+| --- | --- |
+| The written-values test: 14 assertions on `number`, `duration-hours`, `parse-date`, `split` and `trim` | `expr/written-values.json` |
+| The try-expression tests: unknown operator, arity, `related` with derived values | `expr/validation.json`, `derive/related.json` |
+| The engine test: read with access and derived values; actions with preconditions | `lower/access.json`, `lower/actions.json`, `interpret/outcomes.json` |
+| The example timesheets app: 85 derived values, 25 access rules, 27 recipe actions, 7 checks with 54 steps | `apps/timesheets.umf.json`, with the sample people's names replaced by role labels and rewritten for `umf.app.expr/2` by the studio's migration; its 7 checks are database cases |
+
+Some of the named cases they hold:
+
+| File | Cases |
+| --- | --- |
+| `expr/compare.json` | `eq-decimal-scale` (`1.0 == 1`), `eq-text-number-type` (`EXPR_TYPE`, C-3), `lt-null` (null, C-3), `gt-text-code-point` |
+| `expr/logic.json` | `and-false-null` (false), `and-true-null` (null), `if-null-condition-else` |
+| `expr/arithmetic.json` | `plus-exact` (`0.1 + 0.2` is `0.3`, C-1), `round-negative-half` (`-3`, C-7), `div-zero-null` |
+| `expr/dates.json` | `add-days-invalid` (`EXPR_TYPE`, C-13), `short-date-other-year`, `parse-date-impossible`, `parse-date-words` (null, C-12), `now-without-clock` (`EXPR_SCOPE`, C-11) |
+| `expr/scope.json` | `var-unknown-root` (`EXPR_INVALID`, C-2), `var-default-null`, `outer-one-level` |
+| `lower/access.json` | `no-rules-allow-person`, `role-only`, `owner-from-user-key`, `existential-to-via`, `derived-inlined`, `when-with-coalesce-not-lowered` |
+| `lower/actions.json` | `create-to-insert`, `set-entity-expect-one`, `link-to-set-fk`, `precondition-to-assert`, `unique-precondition-to-constraint`, `optional-omitted` (D-8), `first-admin-bootstrap`, `steps-not-lowered` (D-11) |
+| `bind/params.json` | `forbidden-role`, `required-empty`, `integer-not-whole`, `timestamp-rfc3339` (D-7), `create-key-from-host` |
+| `interpret/outcomes.json` | `assert-code`, `entity-not-visible-not-found`, `unique-refusal-code`, `unique-conflict` (D-6), `fk-conflict`, `check-refusal-code`, `row-rule-denied-forbidden`, `retry-not-an-outcome`, `native-failure` |
+| `derive/order.json` | `dependency-order`, `chain-depth-4` (D-4), `cycle-refused`, `hidden-rows-not-summed` (D-2), `error-null`, `rows-key-order` (C-14) |
+
+## Runs
+
+| Run | Gate |
+| --- | --- |
+| The shared runner over every file except the database cases, through the Python interface and the TypeScript interface (WebAssembly in Bun and in Chromium) | CI, on every pull request |
+| The same through the Go interface, once it exists | CI, once the interface exists |
+| The studio's JavaScript over the expression, derive and app files, reporting `reference` values and the change report | The studio's CI, informative, until the JavaScript is deleted |
+
+A difference between the studio's JavaScript and an expected value is either one of
+the listed changes or a gap in the contracts. A gap becomes a new case and a contract
+amendment. It is never settled by taking the JavaScript's answer.
+
+## The database harness and the native gate
+
+The lowering is exact only if the database agrees. The cases run in the one test-only
+database harness of [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md) decision 4. For each case it creates an empty database, applies the lowered schema
+and row rules, loads the samples under the batch audience, and runs each case of
+`app.checks` through the lowered `tx/2` actions as the signed people the case names.
+Each step is compared with its declared outcome, by the shared comparison. There is no
+second implementation to compare with.
+
+| Run | Who runs it | Where |
+| --- | --- | --- |
+| The example app's seven checks, as two different signed people | CI | PostgreSQL 18, on every pull request that touches `umf-app` or `fixtures/app` |
+| The gates: the same cases, with a stated corpus version | The host's workers, with the harness, as ADR-010 decision 4 decides | PostgreSQL 18 and the managed PostgreSQL service; the log is attached to the acceptance pull request |
+| `app.preview` over the same cases | CI | Informative only, never a gate |
+
+The gate runs are the evidence for accepting CONTRACT-091 to CONTRACT-093 under
+ADR-011, once that ADR is accepted. `umf.app` 0.2.0 becomes selectable by a host only
+after both gate runs pass.
+Neither run has been done.
+
+## Versioning
+
+Changing an expected value is a contract change, with a `CHANGELOG.md` entry. Adding a
+case is not. A withdrawn case is marked `withdrawn` with its reason, not deleted.
