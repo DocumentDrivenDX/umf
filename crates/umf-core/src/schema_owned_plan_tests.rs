@@ -565,3 +565,22 @@ fn owned_count_denial_after_admitted_node_moves_path_and_preserves_first_error_o
         assert_eq!(error.path, Utf16::from("#/default/owned-count-path"));
     }
 }
+
+#[test]
+fn path_arena_charge_grows_linearly_with_entries() {
+    fn charge_for(count: usize) -> u64 {
+        let mut ctx = Context::ordinary();
+        let arena = EvaluationPaths::new_tracked(&mut ctx).unwrap();
+        let root = EvaluationPaths::root_pair(&arena, Utf16::from("#"), &mut ctx).unwrap();
+        let before = ctx.charged_work();
+        for index in 0..count {
+            let segment = Utf16::from(format!("{index:06}").as_str());
+            let child = EvaluationPaths::append_pair(&arena, &root, &segment, PathKind::SchemaPointer, &mut ctx).unwrap();
+            assert!(child.handle.is_some());
+        }
+        ctx.charged_work() - before
+    }
+    let single = charge_for(2_000);
+    let double = charge_for(4_000);
+    assert!(double <= single * 5 / 2, "doubling entries from {single} charged {double}");
+}
