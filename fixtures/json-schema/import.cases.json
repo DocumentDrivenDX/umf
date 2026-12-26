@@ -1,0 +1,530 @@
+{
+ "profile": "umf.fixtures/1",
+ "corpus": "json-schema-import",
+ "version": "1",
+ "cases": [
+  {
+   "kind": "operation",
+   "id": "r4-r9-import-creates-one-schema-element",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order",
+    "resources": [],
+    "source": "{\"type\":\"object\",\"properties\":{\"x\":{\"type\":\"string\"}}}"
+   },
+   "expect": {
+    "result": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "type": {
+              "kind": "string",
+              "value": "object"
+             },
+             "properties": {
+              "kind": "object",
+              "members": {
+               "x": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "string"
+                 }
+                }
+               }
+              }
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r4-relative-base-uri",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "relative",
+    "resources": [],
+    "source": "{}"
+   },
+   "expect": {
+    "codes": [
+     "JSON_SCHEMA_URI"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r4-base-uri-with-fragment",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order#x",
+    "resources": [],
+    "source": "{}"
+   },
+   "expect": {
+    "codes": [
+     "JSON_SCHEMA_URI"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r4-relative-resource-uri",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order",
+    "resources": [
+     {
+      "uri": "r",
+      "source": "{}"
+     }
+    ],
+    "source": "{}"
+   },
+   "expect": {
+    "codes": [
+     "JSON_SCHEMA_URI"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r4-resource-cannot-override-base",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order",
+    "resources": [
+     {
+      "uri": "https://example.test/order",
+      "source": "{}"
+     }
+    ],
+    "source": "{}"
+   },
+   "expect": {
+    "codes": [
+     "JSON_SCHEMA_INVALID"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r5-boolean-root",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order",
+    "resources": [],
+    "source": "true"
+   },
+   "expect": {
+    "result": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "boolean",
+            "value": true
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r5-array-root",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order",
+    "resources": [],
+    "source": "[]"
+   },
+   "expect": {
+    "codes": [
+     "JSON_SCHEMA_INVALID"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r5-resource-must-be-schema",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order",
+    "resources": [
+     {
+      "uri": "https://example.test/r",
+      "source": "3"
+     }
+    ],
+    "source": "{}"
+   },
+   "expect": {
+    "codes": [
+     "JSON_SCHEMA_INVALID"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r6-r30-exact-number-tokens",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order",
+    "resources": [],
+    "source": "{\"minimum\":9007199254740993,\"maximum\":1e400,\"multipleOf\":0.10000000000000000001,\"default\":-0,\"x-unknown\":{\"kind\":\"number\",\"value\":\"not encoding\"}}"
+   },
+   "expect": {
+    "result": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "minimum": {
+              "kind": "number",
+              "value": "9007199254740993"
+             },
+             "maximum": {
+              "kind": "number",
+              "value": "1e400"
+             },
+             "multipleOf": {
+              "kind": "number",
+              "value": "0.10000000000000000001"
+             },
+             "default": {
+              "kind": "number",
+              "value": "-0"
+             },
+             "x-unknown": {
+              "kind": "object",
+              "members": {
+               "kind": {
+                "kind": "string",
+                "value": "number"
+               },
+               "value": {
+                "kind": "string",
+                "value": "not encoding"
+               }
+              }
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r6-native-number-lexeme",
+   "operation": "json-schema/parseNativeJson",
+   "input": {
+    "source": "1e-5000"
+   },
+   "expect": {
+    "result": {
+     "kind": "number",
+     "value": "1e-5000"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r10-r26-invalid-json",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order",
+    "resources": [],
+    "source": "{\"type\":"
+   },
+   "expect": {
+    "codes": [
+     "JSON_SCHEMA_SYNTAX"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r10-r26-duplicate-key",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order",
+    "resources": [],
+    "source": "{\"type\":\"string\",\"type\":\"number\"}"
+   },
+   "expect": {
+    "codes": [
+     "JSON_SCHEMA_SYNTAX"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r10-r26-invalid-known-structure",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order",
+    "resources": [],
+    "source": "{\"type\":\"alien\"}"
+   },
+   "expect": {
+    "codes": [
+     "JSON_SCHEMA_INVALID"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r29-r34-metaschema-error-with-unknown-keyword",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order",
+    "resources": [],
+    "source": "{\"type\":\"alien\",\"x-unknown\":true}"
+   },
+   "expect": {
+    "codes": [
+     "JSON_SCHEMA_INVALID"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r1-r34-unknown-dialect-imports",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order",
+    "resources": [],
+    "source": "{\"$schema\":\"https://example.test/custom\",\"type\":\"alien\"}"
+   },
+   "expect": {
+    "result": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "$schema": {
+              "kind": "string",
+              "value": "https://example.test/custom"
+             },
+             "type": {
+              "kind": "string",
+              "value": "alien"
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r20-ref-stays-in-native-tree",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order",
+    "resources": [
+     {
+      "uri": "https://example.test/types/amount.json",
+      "source": "{\"type\":\"number\",\"minimum\":1}"
+     }
+    ],
+    "source": "{\"$ref\":\"types/amount.json\"}"
+   },
+   "expect": {
+    "result": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "$ref": {
+              "kind": "string",
+              "value": "types/amount.json"
+             }
+            }
+           },
+           "resources": {
+            "https://example.test/types/amount.json": {
+             "kind": "object",
+             "members": {
+              "type": {
+               "kind": "string",
+               "value": "number"
+              },
+              "minimum": {
+               "kind": "number",
+               "value": "1"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r31-nesting-depth-limit",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order",
+    "resources": [],
+    "source": "{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{\"not\":{}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}"
+   },
+   "expect": {
+    "codes": [
+     "LIMIT"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r31-number-token-does-not-bypass-depth-limit",
+   "operation": "json-schema/importJsonSchema",
+   "input": {
+    "id": "native-test",
+    "baseUri": "https://example.test/order",
+    "resources": [],
+    "source": "{\"enum\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}"
+   },
+   "expect": {
+    "codes": [
+     "LIMIT"
+    ]
+   }
+  }
+ ]
+}

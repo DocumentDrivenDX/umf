@@ -43,7 +43,8 @@ CONTRACT-002 owns field and error definitions.
 
 ## Evidence and Boundaries
 
-AC1–AC4: `tests/json-schema/native.test.ts`. AC5: `tests/json-schema/upstream.test.ts`,
+AC1–AC4: the CONTRACT-002 cases in `fixtures/json-schema/*.cases.json`, with the
+third-party validator cross-checks in `tests/json-schema/native.test.ts`. AC5: `tests/json-schema/upstream.test.ts`,
 `scripts/jsonschema-oracle.py` and versioned fixture reports. AC6: `scripts/browser.ts`.
 The authored Order sample tests nested definitions, references and a bound edit.
 Upstream optional/proposal cases are outside the executed scope. Expected-vector
