@@ -28,6 +28,11 @@ for(const path of paths.sort()){
 }
 if(!rows.length)throw Error('No extension packages found');
 const result={scope:'Manifest validation, joint registry registration, standalone schema equality and local evidence existence only; no native conformance or inventory completeness claim',packages:rows.length,passed:rows.filter(r=>r.passed).length,results:rows};
-await Bun.write('fixtures/extension-package-audit.json',JSON.stringify(result,null,2)+'\n');
-console.log(JSON.stringify({packages:result.packages,passed:result.passed,failures:rows.filter(r=>!r.passed)},null,2));
-if(result.passed!==result.packages)process.exitCode=1;
+const output='fixtures/extension-package-audit.json',text=JSON.stringify(result,null,2)+'\n';
+if(process.argv.includes('--check')){
+ if(await Bun.file(output).text()!==text){console.error(output+' is stale. Run: bun scripts/audit-extension-packages.ts');process.exitCode=1;}
+}else{
+ await Bun.write(output,text);
+ console.log(JSON.stringify({packages:result.packages,passed:result.passed,failures:rows.filter(r=>!r.passed)},null,2));
+ if(result.passed!==result.packages)process.exitCode=1;
+}

@@ -1,0 +1,64 @@
+{
+ "profile": "umf.fixtures/1",
+ "corpus": "json-schema-bundle",
+ "version": "1",
+ "cases": [
+  {
+   "kind": "operation",
+   "id": "r32-bundle-retains-source-and-reports-limits",
+   "operation": "json-schema/exportJsonSchemaBundle",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      },
+      "future.policy": {
+       "version": "1.0.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {}
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "extensions": {
+      "future.policy": {
+       "owner": "sales"
+      }
+     }
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "UNKNOWN_EXTENSION",
+      "severity": "warning"
+     },
+     {
+      "code": "SOURCE_ARTIFACT_REQUIRED"
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,6 +1,9 @@
 ---
 ddx:
   id: CONTRACT-061
+  type: contract
+  activity: design
+  status: draft
   authoring:
     home: repo
   links:

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use std::{collections::{BTreeSet, HashMap}, sync::{Arc, Mutex}};
 mod fixed_resources;
+pub mod json_face;
 #[doc(hidden)]
 pub mod process_engine_cache;
 pub mod access_rrf_binding;
@@ -1160,7 +1161,6 @@ fn execute_json_schema_wire_inner(
     runtime: Option<&umf_core::json_schema_adapter::JsonSchemaRuntime>,
     validator_cache: Option<&Mutex<HashMap<String, Arc<umf_core::schema::CompiledSchema>>>>,
 ) -> String {
-    use umf_core::json_schema_adapter as schema;
     let result = (|| {
         let mut ctx = Context::ordinary().with_host_control(control);
         let request = decode(wire_json, &mut ctx)?;
@@ -1172,11 +1172,27 @@ fn execute_json_schema_wire_inner(
         }
         let op = text_field(&request, "op")
             .ok_or_else(|| fail("REQUEST", "JSON Schema operation is required"))?;
+        let value = json_schema_operation(&op, &request, runtime, validator_cache, &mut ctx)?;
+        encode(&value, &mut ctx)
+    })();
+    result_envelope(result)
+}
+
+#[cfg(feature = "embedded-adapters")]
+fn json_schema_operation(
+    op: &str,
+    request: &Value,
+    runtime: Option<&umf_core::json_schema_adapter::JsonSchemaRuntime>,
+    validator_cache: Option<&Mutex<HashMap<String, Arc<umf_core::schema::CompiledSchema>>>>,
+    mut ctx: &mut Context<'_>,
+) -> Result<Value, EngineError> {
+    use umf_core::json_schema_adapter as schema;
+    {
         let document = || {
             field(&request, "document")
                 .ok_or_else(|| fail("REQUEST", "JSON Schema document is required"))
         };
-        let value = match op.as_str() {
+        let value = match op {
             "validatorRegisterSchema" => {
                 if let Some(Value::Array(identities)) = field(&request, "identities") {
                     for id in identities {
@@ -1476,9 +1492,8 @@ fn execute_json_schema_wire_inner(
             }
             _ => return Err(fail("REQUEST", "Unknown JSON Schema operation")),
         };
-        encode(&value, &mut ctx)
-    })();
-    result_envelope(result)
+        Ok(value)
+    }
 }
 
 pub const ICEBERG_SCHEMA_PROFILE: &str = "umf-r5-iceberg-schema/0.1.0";
@@ -2811,14 +2826,37 @@ fn execute_request_inner(
     capabilities: &mut dyn Capabilities,
     control: &mut dyn FnMut(usize) -> Result<(), EngineError>,
     retained_engine: Option<&Engine>,
-    mut editor: Option<&mut dyn ModelExtensionEditor>,
+    editor: Option<&mut dyn ModelExtensionEditor>,
     controlled: bool,
 ) -> Result<String, EngineError> {
-    let mut operation_context = if controlled { Context::ordinary().with_host_control(control) } else { Context::ordinary_construction() };
     let registry_member = (!controlled && retained_engine.is_some()).then_some("registry");
-    let (mut request, registry_bytes) = operation_context.with_tagged_transport_limit(|ctx| {
-        decode_with_member_bytes(wire_json, registry_member, ctx)
-    })?;
+    let (request, registry_bytes, carried) = {
+        let mut context = if controlled { Context::ordinary().with_host_control(&mut *control) } else { Context::ordinary_construction() };
+        let (request, registry_bytes) = context.with_tagged_transport_limit(|ctx| {
+            decode_with_member_bytes(wire_json, registry_member, ctx)
+        })?;
+        (request, registry_bytes, (context.charged_work(), context.constraint_steps()))
+    };
+    let value = dispatch(request, registry_bytes, carried, capabilities, control, retained_engine, editor, controlled)?;
+    let mut transport = if controlled { transport_context().with_host_control(control) } else { transport_context() };
+    encode(&value, &mut transport)
+}
+
+/// The one dispatch behind both faces: every operation branch lives here and returns a
+/// `Value`. The tagged face and the JSON face decode before and encode after it. SD-039 section 3.2.
+#[allow(clippy::too_many_arguments, reason = "the dispatch is the one place the two faces' settings meet")]
+pub(crate) fn dispatch(
+    mut request: Value,
+    registry_bytes: Option<&str>,
+    carried: (u64, usize),
+    capabilities: &mut dyn Capabilities,
+    control: &mut dyn FnMut(usize) -> Result<(), EngineError>,
+    retained_engine: Option<&Engine>,
+    mut editor: Option<&mut dyn ModelExtensionEditor>,
+    controlled: bool,
+) -> Result<Value, EngineError> {
+    let mut operation_context = if controlled { Context::ordinary().with_host_control(&mut *control) } else { Context::ordinary_construction() };
+    operation_context.carry_transport_usage(carried.0, carried.1);
     let op = field(&request, "op")
         .and_then(as_utf16)
         .and_then(|v| v.to_utf8().ok())
@@ -2941,8 +2979,35 @@ fn execute_request_inner(
             "Closed Record Type request and exact five-resource set required",
         ));
     }
-    if op == fixtures_binding::COMPARE_OPERATION {
-        return fixtures_binding::execute(&request, &mut operation_context);
+    match op.as_str() {
+        json_face::HELLO_OPERATION => return Ok(json_face::hello_value()),
+        fixtures_binding::COMPARE_OPERATION => return fixtures_binding::execute(&request, &mut operation_context),
+        _ => {}
+    }
+    #[cfg(feature = "embedded-adapters")]
+    if let Some(operation) = op.strip_prefix("tablespec/") {
+        let Value::Object(members) = request else {
+            return Err(fail("REQUEST", "request must be an object"));
+        };
+        let mut routed = vec![
+            (Utf16::from("profile"), Value::string_utf8(tablespec_binding::PROFILE)),
+            (Utf16::from("op"), Value::string_utf8(operation)),
+        ];
+        routed.extend(members.into_iter().filter(|(key, _)| key != &Utf16::from("op")));
+        drop(operation_context);
+        let mut ctx = Context::ordinary().with_host_control(control);
+        let value = tablespec_binding::execute(&Value::Object(routed), &mut ctx)?;
+        return Ok(value);
+    }
+    #[cfg(feature = "embedded-adapters")]
+    if let Some(operation) = op.strip_prefix("json-schema/") {
+        drop(operation_context);
+        let mut ctx = Context::ordinary().with_host_control(control);
+        let value = json_schema_operation(operation, &request, None, None, &mut ctx)?;
+        return Ok(value);
+    }
+    if op == fixtures_binding::BINARY64_OPERATION {
+        return fixtures_binding::execute_binary64(&request, &mut operation_context);
     }
     #[cfg(feature = "codegen")]
     if let Some(operation) = op.strip_prefix("codegen/") {
@@ -3403,8 +3468,7 @@ fn execute_request_inner(
             _ => return Err(fail("REQUEST", "Unknown core operation")),
         }
     };
-    let mut transport = if controlled { transport_context().with_host_control(control) } else { transport_context() };
-    encode(&value, &mut transport)
+    Ok(value)
 }
 
 fn model_operation(

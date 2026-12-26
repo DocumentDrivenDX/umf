@@ -3,7 +3,7 @@ const releaseCheck = Bun.spawn(['python3', 'scripts/check-release-versions.py'],
 if (await releaseCheck.exited) process.exit(1);
 const sagaPackage = Bun.spawn(['python3', 'scripts/build-saga-package.py', '--check'], {stdout: 'inherit', stderr: 'inherit'});
 if (await sagaPackage.exited) process.exit(1);
-const pythonResources = Bun.spawn(['python3', 'scripts/action-runtime-resources.py'], {stdout: 'inherit', stderr: 'inherit'});
+const pythonResources = Bun.spawn(['python3', 'scripts/action-runtime-resources.py', '--check'], {stdout: 'inherit', stderr: 'inherit'});
 if (await pythonResources.exited) process.exit(1);
 // The Rust-default builder stages dist and publishes it only after source
 // rehash, native artifact checks and complete asset-manifest validation.

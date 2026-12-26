@@ -1,20 +1,23 @@
 name: ci
 
 # Tests the software, nothing else. Fast jobs run on every push to main and every
-# pull request; the slow suites run in the nightly job (schedule or manual dispatch).
+# ready pull request, and a draft runs only size-guard; the slow suites run in the nightly job
+# (schedule or manual dispatch).
 # Run output is uploaded as workflow artifacts, never committed.
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   schedule:
     - cron: '17 5 * * *'
   workflow_dispatch:
   workflow_call:
 
 concurrency:
-  # One group per trigger, so a nightly/manual run is not cancelled by a push to the same branch.
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  # One group per pull request. Any other run is alone in its group: GitHub cancels a waiting run when a
+  # newer one joins its group, even with cancel-in-progress false.
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -34,11 +37,46 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/check-repo-size.py
 
+  # The Go interface: cgo over the C ABI. Every pull request runs linux/amd64; the arm64 and macOS
+  # legs run on the daily schedule and on a manual dispatch of main only.
+  go-interface:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.workflow == 'ci' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) && '["ubuntu-24.04","ubuntu-24.04-arm","macos-15"]' || '["ubuntu-24.04"]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.90.0
+          components: llvm-tools
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: go-interface-${{ matrix.os }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: bindings/core/go/go.mod
+      - run: cargo test --locked -p umf-core-c --features test-panic
+      - run: scripts/go-interface.sh
+        env:
+          CGO_ENABLED: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: go-digests-${{ matrix.os }}
+          path: target/go-digests-*.txt
+          if-no-files-found: warn
+
   # The Node addon is handed to the ts shards through the Actions cache, not as an artifact: 16 shards
   # downloading one artifact were flaky, and an unchanged addon is not rebuilt. The key hashes every
   # tracked file in scripts/ci/native-addon-inputs.txt, and each fresh build checks that cargo read
   # nothing outside that list, so a stale addon cannot be restored after an embedded file changes.
   native-addon:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -77,6 +115,7 @@ jobs:
 
   # Build every Rust test binary once; the partitions below only run them.
   rust-build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -96,6 +135,7 @@ jobs:
           cargo nextest archive --locked --archive-file rust-tests.tar.zst
           -p umf-core -p umf-core-wire -p umf-tagged-wire -p umf-codegen
           -p umf-metamodel -p umf-metamodel-cli -p umf-cli -p umf-graphql
+          -p umf-core-node -p umf-core-python -p umf-core-wasm -p umf-prepared-wasm
         env:
           CARGO_PROFILE_DEV_DEBUG: '0'
           CARGO_PROFILE_TEST_DEBUG: '0'
@@ -113,6 +153,7 @@ jobs:
   # does, refuses a fork version already published with different source, and
   # builds the packaged crates against crates.io.
   registry-crates:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -135,6 +176,7 @@ jobs:
   # The SDK build takes about 20 minutes, so a pull request or a push to main runs both jobs only when it
   # touches the files below. Nightly, manual and release runs always do, which covers every other change.
   windows-package-build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
@@ -346,12 +388,7 @@ jobs:
         run: cargo fetch --locked
       - name: Generated files are current
         if: matrix.shard == 1
-        run: |
-          fail=0
-          bun run check:metamodel || { echo "::error::Metamodel check failed. If its outputs are stale, run: bun run build:metamodel"; fail=1; }
-          bun scripts/actions-plan-identity.ts --check || { echo "::error::Action-plan identity is stale. Run: bun scripts/actions-plan-identity.ts"; fail=1; }
-          python3 scripts/build-saga-package.py --check || { echo "::error::Saga package is stale. Run: python3 scripts/build-saga-package.py"; fail=1; }
-          exit $fail
+        run: python3 scripts/regenerate.py --check
       # scripts/slow-tests.txt lists the files that only the nightly job runs; scripts/known-failures.txt
       # the ones that currently fail and are quarantined (see the PR description).
       - name: Tests (shard ${{ matrix.shard }} of 12)
@@ -364,6 +401,7 @@ jobs:
   # every Python version. An artifact rather than a cache: the Rust code embeds files from spec/,
   # fixtures/ and elsewhere, so a cache keyed on a source list could hand out a stale build.
   python-native:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -474,6 +512,11 @@ jobs:
           path: ${{ runner.temp }}/fixtures-selftest.json
           if-no-files-found: ignore
       # xdist, one worker per file: the serial run took 13-15 minutes.
+      - name: Weft SQL text depends on call values only where SD-040 says (umf-weft 0.4.59 is batten's lock; move this pin with it)
+        run: |
+          python -m venv "$RUNNER_TEMP/weft-sql-text"
+          "$RUNNER_TEMP/weft-sql-text/bin/python" -m pip install pytest 'umf-weft==0.4.59'
+          "$RUNNER_TEMP/weft-sql-text/bin/python" -m pytest -q -p no:cacheprovider python/umf_access/tests/weft_sql_text_e2e.py
       - run: python -m pytest -q -p no:cacheprovider -n 4 --dist loadfile python/tests python/umf_codegen/tests python/umf_access/tests tools/tests
       # The run above covers the D1 target on SQLite. This repeats it on the D1 that Wrangler runs locally,
       # which adds internal tables of its own. It needs no Cloudflare account.
@@ -701,6 +744,7 @@ jobs:
           key: smithy-maven-${{ hashFiles('scripts/prepare-smithy-js.py', 'native/smithy/browser/pom.xml') }}-${{ github.run_id }}
       - run: bun run typecheck
       - name: Reference site (the reference tests read the built site)
+        if: ${{ !cancelled() }}
         run: |
           bun scripts/site/build.ts --only static,visuals,demo,explorer,schema-browser,stamp
           bun run build:reference && bun run build:docs
@@ -727,6 +771,10 @@ jobs:
           df -h /
           cargo test --locked --workspace
         if: ${{ !cancelled() }}
+      - name: Extension package audit is current
+        if: ${{ !cancelled() }}
+        run: |
+          bun scripts/audit-extension-packages.ts --check || { echo "::error::Extension package audit is stale. Run: bun scripts/audit-extension-packages.ts"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -3,6 +3,7 @@ import {test,expect} from 'bun:test';
 import {createHash} from 'node:crypto';
 import {importAvroSchema,exportAvroSchema,inspectAvro,readDocument,writeDocument} from '../../src/index-node-v4';
 import manifest from '../../fixtures/avro/upstream/manifest.json';
+import {checkEvidence} from '../helpers/evidence';
 
 test('US-007-AC6: pinned Apache schema corpus survives with per-file interpretation status',async()=>{
  const results=[];
@@ -19,5 +20,5 @@ test('US-007-AC6: pinned Apache schema corpus survives with per-file interpretat
   results.push({path:file.path,sha256:file.sha256,valid:status.valid,complete:status.complete,diagnostics:status.diagnostics,exported:output});
  }
  expect(results.length).toBe(20);
- await Bun.write('fixtures/avro/corpus-results.json',JSON.stringify({commit:manifest.commit,scope:manifest.scope,files:results},null,2)+'\n');
+ await checkEvidence('fixtures/avro/corpus-results.json',JSON.stringify({commit:manifest.commit,scope:manifest.scope,files:results},null,2)+'\n');
 });

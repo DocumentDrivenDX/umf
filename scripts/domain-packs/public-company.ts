@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Offline build from reviewed, pinned SEC inputs. Network collection is caller-owned. */
 import {join,resolve} from 'node:path';
 import {projectSecSubmissions,projectSecCompanyFacts,type PublicCompanyRow} from '../../src/index-node-v4';
 import {ontology} from './ontology';

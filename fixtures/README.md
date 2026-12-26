@@ -4,7 +4,11 @@ A fixture file is JSON named `*.cases.json`. Every interface runs the same files
 `crates/umf-core-wire/tests/fixtures_corpus.rs` (Rust), `python/tests/test_fixtures_corpus.py` with
 `scripts/db-harness/umf_fixture_loop.py` (the Python wheel) and `tests/fixtures-corpus.test.ts` (Bun over
 WebAssembly). A loop reads the files, calls each operation case's operation through its interface and sends the
-response to the core operation `fixtures/compare`. The comparison lives only in the core.
+response to the core operation `fixtures/compare`. The comparison lives only in the core. The Go interface (`bindings/core/go/fixtures_test.go`, run by
+`scripts/go-interface.sh` with `UMF_FIXTURES_DIR`) is a fourth loop, over the JSON face, and writes the SHA-256 of every
+result envelope. `fixtures/json-face/edge-cases.json` is not a `*.cases.json` file: it pins the JSON face's envelopes
+for `-0`, the extreme doubles, depth 256 and 257, duplicate keys and lone surrogates, and is run by
+`crates/umf-core-wire/tests/json_face_edge_cases.rs` and by Go.
 
 ```json
 {"profile": "umf.fixtures/1", "corpus": "name", "version": "1", "cases": []}
@@ -30,6 +34,14 @@ its cases inherit unless they declare their own. `expect` holds exactly one of:
 The diagnostics of an operation are its error (`code` and `path` from the error envelope), or the array found in
 its result at `expect.at`, a JSON pointer that defaults to `/diagnostics`. A codegen result wrapped as
 `{ok, result}` uses `"at": "/result/diagnostics"`. If `at` is given and no array is found there, that is a difference; only the default may be absent.
+
+### Binary64 cases
+
+JSON cannot spell NaN or the infinities, so a case that needs one calls the core operation `fixtures/binary64`:
+`{"bits": "<16 hex digits of the IEEE 754 value>", "place": "root" | "nested", "surface": "copy" | "json" | "yaml"}`.
+The core builds the number (nested as `{"a": [number]}`) and sends it through the value copy or the plain JSON or
+YAML writer. `copy` returns `{"bits"}`; the writers return `{"text"}`. `fixtures/core/binary64-boundary.cases.json`
+states what CONTRACT-001 requires of each.
 
 ## Database case
 
@@ -101,7 +113,7 @@ this option on its connection.
 ## Verdict
 
 `fixtures/compare` takes `{"case": case, "observed": observed}`. For an operation case `observed` is the response
-envelope text; for a database case it is the final outcome plus `steps` and `log` when present. It returns
+envelope text, of profile `umf.core-wire/1` or `umf.core-json/1`; for a database case it is the final outcome plus `steps` and `log` when present. It returns
 `{"pass": bool, "differences": [{"path": "/json/pointer", "expected": v, "observed": v}]}`.
 A malformed case refuses with `FIXTURE_CASE` and a malformed observation with `FIXTURE_OBSERVED`.
 

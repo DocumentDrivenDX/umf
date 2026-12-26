@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {readJsonValue} from '../../src/model/serialization';
 import {ontology} from './ontology';
-/** Host-only profile and ontology admission for the portable graph projector. */
 import {realpath} from 'node:fs/promises';
 import {dirname,resolve,relative,isAbsolute} from 'node:path';
 import {inspectDomainPack} from '../../src/index-node-v4';

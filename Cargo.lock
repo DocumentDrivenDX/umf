@@ -2667,6 +2667,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "umf-core-c"
+version = "0.10.24"
+dependencies = [
+ "serde_json",
+ "umf-core-wire",
+]
+
+[[package]]
 name = "umf-core-node"
 version = "0.10.24"
 dependencies = [

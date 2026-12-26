@@ -47,6 +47,8 @@ from .action_plan import (
     prepare_action_plan_model,
 )
 from .saga import SagaRuntime
+from .action_runtime import register_actions
+from .rust_codegen import CodegenEngine
 from .postgresql_sql import PostgresqlSqlEngine, create_postgresql_sql_engine
 from .rust_sec_projection import (
     SecProjectionError,
@@ -64,6 +66,8 @@ __all__ = [
     "execute_adapter",
     "generate_pack_tools",
     "SagaRuntime",
+    "CodegenEngine",
+    "register_actions",
     "CoreItemTypeReference",
     "CoreSemanticTypeReference",
     "Diagnostic",

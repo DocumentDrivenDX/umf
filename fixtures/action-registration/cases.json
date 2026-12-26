@@ -1,0 +1,1016 @@
+[
+ {
+  "name": "declared-write",
+  "document": {
+   "umf": "0.10.0",
+   "id": "actions-reference",
+   "vocabularies": {
+    "umf.actions": {
+     "version": "0.1.0"
+    }
+   },
+   "modules": [
+    {
+     "id": "sales",
+     "namespace": "sales",
+     "elements": [
+      {
+       "id": "id",
+       "kind": "field",
+       "scalarType": "string",
+       "cardinality": "one",
+       "nullability": "required",
+       "extensions": {}
+      },
+      {
+       "id": "status",
+       "kind": "field",
+       "scalarType": "string",
+       "cardinality": "one",
+       "nullability": "required",
+       "extensions": {}
+      },
+      {
+       "id": "order",
+       "kind": "record",
+       "members": [
+        {
+         "module": "sales",
+         "element": "id"
+        },
+        {
+         "module": "sales",
+         "element": "status"
+        }
+       ],
+       "keys": [
+        {
+         "id": "pk",
+         "name": "primary",
+         "primary": true,
+         "fields": [
+          {
+           "module": "sales",
+           "element": "id"
+          }
+         ]
+        }
+       ],
+       "extensions": {}
+      }
+     ],
+     "extensions": {
+      "umf.actions": {
+       "actions": [
+        {
+         "id": "approve",
+         "name": "Approve",
+         "description": "Set an order status to approved.",
+         "parameters": [
+          {
+           "id": "order",
+           "kind": "entity",
+           "target": {
+            "module": "sales",
+            "element": "order",
+            "key": "pk"
+           },
+           "required": true
+          }
+         ],
+         "outputs": [],
+         "preconditions": [],
+         "postconditions": [],
+         "failures": [],
+         "reads": [],
+         "writes": [
+          {
+           "id": "order-write",
+           "record": {
+            "module": "sales",
+            "element": "order"
+           },
+           "selector": {
+            "language": "umf.actions.keys",
+            "version": "1",
+            "expression": "{\"entity\":\"order\"}",
+            "references": [
+             {
+              "parameter": "order"
+             }
+            ]
+           },
+           "maxEntities": 1,
+           "fields": [
+            {
+             "module": "sales",
+             "element": "status"
+            }
+           ],
+           "relationships": [],
+           "create": false,
+           "delete": false
+          }
+         ],
+         "binding": {
+          "kind": "recipe",
+          "profile": {
+           "id": "graph-write",
+           "version": "1"
+          },
+          "effects": [
+           {
+            "id": "approve-status",
+            "kind": "set",
+            "entity": {
+             "parameter": "order"
+            },
+            "values": [
+             {
+              "field": {
+               "module": "sales",
+               "element": "status"
+              },
+              "value": {
+               "literal": {
+                "string": "approved"
+               }
+              }
+             }
+            ]
+           }
+          ]
+         },
+         "authorization": {
+          "kind": "roles",
+          "profile": {
+           "id": "reference-roles",
+           "version": "1"
+          },
+          "roles": [
+           "approver"
+          ]
+         },
+         "attribution": {
+          "subject": "person-required"
+         },
+         "atomicity": "single-store",
+         "idempotency": "caller-key-optional",
+         "result": {
+          "identities": "created-and-changed",
+          "version": "store-opaque",
+          "receipt": "read-at-least"
+         }
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "diagnostics": [
+   {
+    "code": "ACTION_UNCHECKED",
+    "path": "/modules/0/extensions/umf.actions/actions/0/authorization",
+    "message": "Authorization profile is an inert declaration requiring exact interpretation",
+    "severity": "warning"
+   }
+  ]
+ },
+ {
+  "name": "write-names-a-missing-record",
+  "document": {
+   "umf": "0.10.0",
+   "id": "actions-reference",
+   "vocabularies": {
+    "umf.actions": {
+     "version": "0.1.0"
+    }
+   },
+   "modules": [
+    {
+     "id": "sales",
+     "namespace": "sales",
+     "elements": [
+      {
+       "id": "id",
+       "kind": "field",
+       "scalarType": "string",
+       "cardinality": "one",
+       "nullability": "required",
+       "extensions": {}
+      },
+      {
+       "id": "status",
+       "kind": "field",
+       "scalarType": "string",
+       "cardinality": "one",
+       "nullability": "required",
+       "extensions": {}
+      },
+      {
+       "id": "order",
+       "kind": "record",
+       "members": [
+        {
+         "module": "sales",
+         "element": "id"
+        },
+        {
+         "module": "sales",
+         "element": "status"
+        }
+       ],
+       "keys": [
+        {
+         "id": "pk",
+         "name": "primary",
+         "primary": true,
+         "fields": [
+          {
+           "module": "sales",
+           "element": "id"
+          }
+         ]
+        }
+       ],
+       "extensions": {}
+      }
+     ],
+     "extensions": {
+      "umf.actions": {
+       "actions": [
+        {
+         "id": "approve",
+         "name": "Approve",
+         "description": "Set an order status to approved.",
+         "parameters": [
+          {
+           "id": "order",
+           "kind": "entity",
+           "target": {
+            "module": "sales",
+            "element": "order",
+            "key": "pk"
+           },
+           "required": true
+          }
+         ],
+         "outputs": [],
+         "preconditions": [],
+         "postconditions": [],
+         "failures": [],
+         "reads": [],
+         "writes": [
+          {
+           "id": "order-write",
+           "record": {
+            "module": "sales",
+            "element": "invoice"
+           },
+           "selector": {
+            "language": "umf.actions.keys",
+            "version": "1",
+            "expression": "{\"entity\":\"order\"}",
+            "references": [
+             {
+              "parameter": "order"
+             }
+            ]
+           },
+           "maxEntities": 1,
+           "fields": [
+            {
+             "module": "sales",
+             "element": "status"
+            }
+           ],
+           "relationships": [],
+           "create": false,
+           "delete": false
+          }
+         ],
+         "binding": {
+          "kind": "recipe",
+          "profile": {
+           "id": "graph-write",
+           "version": "1"
+          },
+          "effects": [
+           {
+            "id": "approve-status",
+            "kind": "set",
+            "entity": {
+             "parameter": "order"
+            },
+            "values": [
+             {
+              "field": {
+               "module": "sales",
+               "element": "status"
+              },
+              "value": {
+               "literal": {
+                "string": "approved"
+               }
+              }
+             }
+            ]
+           }
+          ]
+         },
+         "authorization": {
+          "kind": "roles",
+          "profile": {
+           "id": "reference-roles",
+           "version": "1"
+          },
+          "roles": [
+           "approver"
+          ]
+         },
+         "attribution": {
+          "subject": "person-required"
+         },
+         "atomicity": "single-store",
+         "idempotency": "caller-key-optional",
+         "result": {
+          "identities": "created-and-changed",
+          "version": "store-opaque",
+          "receipt": "read-at-least"
+         }
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "diagnostics": [
+   {
+    "code": "ACTION_REFERENCE",
+    "path": "/modules/0/extensions/umf.actions/actions/0/writes/0/record",
+    "message": "Reference must resolve an exact record",
+    "severity": "error"
+   },
+   {
+    "code": "ACTION_STRUCTURE",
+    "path": "/modules/0/extensions/umf.actions/actions/0/writes/0/selector",
+    "message": "UmfError: Entity selector must reference the frame Record",
+    "severity": "error"
+   },
+   {
+    "code": "ACTION_UNCHECKED",
+    "path": "/modules/0/extensions/umf.actions/actions/0/authorization",
+    "message": "Authorization profile is an inert declaration requiring exact interpretation",
+    "severity": "warning"
+   },
+   {
+    "code": "ACTION_EFFECT",
+    "path": "/modules/0/extensions/umf.actions/actions/0/binding/effects/0/values/0/field",
+    "message": "Assignment has no declared Record/Field write permission",
+    "severity": "error"
+   }
+  ]
+ },
+ {
+  "name": "diagnostics-stay-with-their-module",
+  "document": {
+   "umf": "0.10.0",
+   "id": "actions-reference",
+   "vocabularies": {
+    "umf.actions": {
+     "version": "0.1.0"
+    }
+   },
+   "modules": [
+    {
+     "id": "sales",
+     "namespace": "sales",
+     "elements": [
+      {
+       "id": "id",
+       "kind": "field",
+       "scalarType": "string",
+       "cardinality": "one",
+       "nullability": "required",
+       "extensions": {}
+      },
+      {
+       "id": "status",
+       "kind": "field",
+       "scalarType": "string",
+       "cardinality": "one",
+       "nullability": "required",
+       "extensions": {}
+      },
+      {
+       "id": "order",
+       "kind": "record",
+       "members": [
+        {
+         "module": "sales",
+         "element": "id"
+        },
+        {
+         "module": "sales",
+         "element": "status"
+        }
+       ],
+       "keys": [
+        {
+         "id": "pk",
+         "name": "primary",
+         "primary": true,
+         "fields": [
+          {
+           "module": "sales",
+           "element": "id"
+          }
+         ]
+        }
+       ],
+       "extensions": {}
+      }
+     ],
+     "extensions": {
+      "umf.actions": {
+       "actions": [
+        {
+         "id": "approve",
+         "name": "Approve",
+         "description": "Set an order status to approved.",
+         "parameters": [
+          {
+           "id": "order",
+           "kind": "entity",
+           "target": {
+            "module": "sales",
+            "element": "order",
+            "key": "pk"
+           },
+           "required": true
+          }
+         ],
+         "outputs": [],
+         "preconditions": [],
+         "postconditions": [],
+         "failures": [],
+         "reads": [],
+         "writes": [
+          {
+           "id": "order-write",
+           "record": {
+            "module": "sales",
+            "element": "order"
+           },
+           "selector": {
+            "language": "umf.actions.keys",
+            "version": "1",
+            "expression": "{\"entity\":\"order\"}",
+            "references": [
+             {
+              "parameter": "order"
+             }
+            ]
+           },
+           "maxEntities": 1,
+           "fields": [
+            {
+             "module": "sales",
+             "element": "status"
+            }
+           ],
+           "relationships": [],
+           "create": false,
+           "delete": false
+          }
+         ],
+         "binding": {
+          "kind": "recipe",
+          "profile": {
+           "id": "graph-write",
+           "version": "1"
+          },
+          "effects": [
+           {
+            "id": "approve-status",
+            "kind": "set",
+            "entity": {
+             "parameter": "order"
+            },
+            "values": [
+             {
+              "field": {
+               "module": "sales",
+               "element": "status"
+              },
+              "value": {
+               "literal": {
+                "string": "approved"
+               }
+              }
+             }
+            ]
+           }
+          ]
+         },
+         "authorization": {
+          "kind": "roles",
+          "profile": {
+           "id": "reference-roles",
+           "version": "1"
+          },
+          "roles": [
+           "approver"
+          ]
+         },
+         "attribution": {
+          "subject": "person-required"
+         },
+         "atomicity": "single-store",
+         "idempotency": "caller-key-optional",
+         "result": {
+          "identities": "created-and-changed",
+          "version": "store-opaque",
+          "receipt": "read-at-least"
+         }
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "billing",
+     "namespace": "billing",
+     "elements": [
+      {
+       "id": "id",
+       "kind": "field",
+       "scalarType": "string",
+       "cardinality": "one",
+       "nullability": "required",
+       "extensions": {}
+      },
+      {
+       "id": "status",
+       "kind": "field",
+       "scalarType": "string",
+       "cardinality": "one",
+       "nullability": "required",
+       "extensions": {}
+      },
+      {
+       "id": "order",
+       "kind": "record",
+       "members": [
+        {
+         "module": "billing",
+         "element": "id"
+        },
+        {
+         "module": "billing",
+         "element": "status"
+        }
+       ],
+       "keys": [
+        {
+         "id": "pk",
+         "name": "primary",
+         "primary": true,
+         "fields": [
+          {
+           "module": "billing",
+           "element": "id"
+          }
+         ]
+        }
+       ],
+       "extensions": {}
+      }
+     ],
+     "extensions": {
+      "umf.actions": {
+       "actions": [
+        {
+         "id": "approve",
+         "name": "Approve",
+         "description": "Set an order status to approved.",
+         "parameters": [
+          {
+           "id": "order",
+           "kind": "entity",
+           "target": {
+            "module": "billing",
+            "element": "order",
+            "key": "pk"
+           },
+           "required": true
+          }
+         ],
+         "outputs": [],
+         "preconditions": [],
+         "postconditions": [],
+         "failures": [],
+         "reads": [],
+         "writes": [
+          {
+           "id": "order-write",
+           "record": {
+            "module": "billing",
+            "element": "invoice"
+           },
+           "selector": {
+            "language": "umf.actions.keys",
+            "version": "1",
+            "expression": "{\"entity\":\"order\"}",
+            "references": [
+             {
+              "parameter": "order"
+             }
+            ]
+           },
+           "maxEntities": 1,
+           "fields": [
+            {
+             "module": "billing",
+             "element": "status"
+            }
+           ],
+           "relationships": [],
+           "create": false,
+           "delete": false
+          }
+         ],
+         "binding": {
+          "kind": "recipe",
+          "profile": {
+           "id": "graph-write",
+           "version": "1"
+          },
+          "effects": [
+           {
+            "id": "approve-status",
+            "kind": "set",
+            "entity": {
+             "parameter": "order"
+            },
+            "values": [
+             {
+              "field": {
+               "module": "billing",
+               "element": "status"
+              },
+              "value": {
+               "literal": {
+                "string": "approved"
+               }
+              }
+             }
+            ]
+           }
+          ]
+         },
+         "authorization": {
+          "kind": "roles",
+          "profile": {
+           "id": "reference-roles",
+           "version": "1"
+          },
+          "roles": [
+           "approver"
+          ]
+         },
+         "attribution": {
+          "subject": "person-required"
+         },
+         "atomicity": "single-store",
+         "idempotency": "caller-key-optional",
+         "result": {
+          "identities": "created-and-changed",
+          "version": "store-opaque",
+          "receipt": "read-at-least"
+         }
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "diagnostics": [
+   {
+    "code": "ACTION_UNCHECKED",
+    "path": "/modules/0/extensions/umf.actions/actions/0/authorization",
+    "message": "Authorization profile is an inert declaration requiring exact interpretation",
+    "severity": "warning"
+   },
+   {
+    "code": "ACTION_REFERENCE",
+    "path": "/modules/1/extensions/umf.actions/actions/0/writes/0/record",
+    "message": "Reference must resolve an exact record",
+    "severity": "error"
+   },
+   {
+    "code": "ACTION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0/writes/0/selector",
+    "message": "UmfError: Entity selector must reference the frame Record",
+    "severity": "error"
+   },
+   {
+    "code": "ACTION_UNCHECKED",
+    "path": "/modules/1/extensions/umf.actions/actions/0/authorization",
+    "message": "Authorization profile is an inert declaration requiring exact interpretation",
+    "severity": "warning"
+   },
+   {
+    "code": "ACTION_EFFECT",
+    "path": "/modules/1/extensions/umf.actions/actions/0/binding/effects/0/values/0/field",
+    "message": "Assignment has no declared Record/Field write permission",
+    "severity": "error"
+   }
+  ]
+ },
+ {
+  "name": "refused-declaration-in-another-module",
+  "document": {
+   "umf": "0.10.0",
+   "id": "actions-reference",
+   "vocabularies": {
+    "umf.actions": {
+     "version": "0.1.0"
+    }
+   },
+   "modules": [
+    {
+     "id": "sales",
+     "namespace": "sales",
+     "elements": [
+      {
+       "id": "id",
+       "kind": "field",
+       "scalarType": "string",
+       "cardinality": "one",
+       "nullability": "required",
+       "extensions": {}
+      },
+      {
+       "id": "status",
+       "kind": "field",
+       "scalarType": "string",
+       "cardinality": "one",
+       "nullability": "required",
+       "extensions": {}
+      },
+      {
+       "id": "order",
+       "kind": "record",
+       "members": [
+        {
+         "module": "sales",
+         "element": "id"
+        },
+        {
+         "module": "sales",
+         "element": "status"
+        }
+       ],
+       "keys": [
+        {
+         "id": "pk",
+         "name": "primary",
+         "primary": true,
+         "fields": [
+          {
+           "module": "sales",
+           "element": "id"
+          }
+         ]
+        }
+       ],
+       "extensions": {}
+      }
+     ],
+     "extensions": {
+      "umf.actions": {
+       "actions": [
+        {
+         "id": "approve",
+         "name": "Approve",
+         "description": "Set an order status to approved.",
+         "parameters": [
+          {
+           "id": "order",
+           "kind": "entity",
+           "target": {
+            "module": "sales",
+            "element": "order",
+            "key": "pk"
+           },
+           "required": true
+          }
+         ],
+         "outputs": [],
+         "preconditions": [],
+         "postconditions": [],
+         "failures": [],
+         "reads": [],
+         "writes": [
+          {
+           "id": "order-write",
+           "record": {
+            "module": "sales",
+            "element": "order"
+           },
+           "selector": {
+            "language": "umf.actions.keys",
+            "version": "1",
+            "expression": "{\"entity\":\"order\"}",
+            "references": [
+             {
+              "parameter": "order"
+             }
+            ]
+           },
+           "maxEntities": 1,
+           "fields": [
+            {
+             "module": "sales",
+             "element": "status"
+            }
+           ],
+           "relationships": [],
+           "create": false,
+           "delete": false
+          }
+         ],
+         "binding": {
+          "kind": "recipe",
+          "profile": {
+           "id": "graph-write",
+           "version": "1"
+          },
+          "effects": [
+           {
+            "id": "approve-status",
+            "kind": "set",
+            "entity": {
+             "parameter": "order"
+            },
+            "values": [
+             {
+              "field": {
+               "module": "sales",
+               "element": "status"
+              },
+              "value": {
+               "literal": {
+                "string": "approved"
+               }
+              }
+             }
+            ]
+           }
+          ]
+         },
+         "authorization": {
+          "kind": "roles",
+          "profile": {
+           "id": "reference-roles",
+           "version": "1"
+          },
+          "roles": [
+           "approver"
+          ]
+         },
+         "attribution": {
+          "subject": "person-required"
+         },
+         "atomicity": "single-store",
+         "idempotency": "caller-key-optional",
+         "result": {
+          "identities": "created-and-changed",
+          "version": "store-opaque",
+          "receipt": "read-at-least"
+         }
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "other",
+     "namespace": "other",
+     "elements": [],
+     "extensions": {
+      "umf.actions": {
+       "actions": [
+        {
+         "id": "x"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "diagnostics": [
+   {
+    "code": "VALIDATOR_FAILURE",
+    "path": "/modules/0/extensions/umf.actions",
+    "message": "UmfError: Action declaration does not match the registered actions schema",
+    "severity": "error"
+   },
+   {
+    "code": "EXTENSION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0",
+    "message": "must have required property 'name'",
+    "severity": "error"
+   },
+   {
+    "code": "EXTENSION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0",
+    "message": "must have required property 'description'",
+    "severity": "error"
+   },
+   {
+    "code": "EXTENSION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0",
+    "message": "must have required property 'parameters'",
+    "severity": "error"
+   },
+   {
+    "code": "EXTENSION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0",
+    "message": "must have required property 'outputs'",
+    "severity": "error"
+   },
+   {
+    "code": "EXTENSION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0",
+    "message": "must have required property 'preconditions'",
+    "severity": "error"
+   },
+   {
+    "code": "EXTENSION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0",
+    "message": "must have required property 'postconditions'",
+    "severity": "error"
+   },
+   {
+    "code": "EXTENSION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0",
+    "message": "must have required property 'failures'",
+    "severity": "error"
+   },
+   {
+    "code": "EXTENSION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0",
+    "message": "must have required property 'reads'",
+    "severity": "error"
+   },
+   {
+    "code": "EXTENSION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0",
+    "message": "must have required property 'writes'",
+    "severity": "error"
+   },
+   {
+    "code": "EXTENSION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0",
+    "message": "must have required property 'binding'",
+    "severity": "error"
+   },
+   {
+    "code": "EXTENSION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0",
+    "message": "must have required property 'authorization'",
+    "severity": "error"
+   },
+   {
+    "code": "EXTENSION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0",
+    "message": "must have required property 'attribution'",
+    "severity": "error"
+   },
+   {
+    "code": "EXTENSION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0",
+    "message": "must have required property 'atomicity'",
+    "severity": "error"
+   },
+   {
+    "code": "EXTENSION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0",
+    "message": "must have required property 'idempotency'",
+    "severity": "error"
+   },
+   {
+    "code": "EXTENSION_STRUCTURE",
+    "path": "/modules/1/extensions/umf.actions/actions/0",
+    "message": "must have required property 'result'",
+    "severity": "error"
+   }
+  ]
+ }
+]

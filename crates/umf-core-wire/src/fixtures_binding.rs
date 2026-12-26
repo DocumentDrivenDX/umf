@@ -3,9 +3,10 @@
 //! `fixtures/compare`. Every generic loop and the database harness call it.
 use umf_core::{Context, EngineError, Utf16, Value};
 
-use crate::{decode, encode, fail, field};
+use crate::{decode, fail, field};
 
 pub const COMPARE_OPERATION: &str = "fixtures/compare";
+pub const BINARY64_OPERATION: &str = "fixtures/binary64";
 
 fn text(value: &Value) -> Option<String> {
     match value {
@@ -87,8 +88,30 @@ enum Outcome {
 }
 
 fn read_outcome(observed: &Value, ctx: &mut Context<'_>) -> Result<Outcome, EngineError> {
-    let envelope = text(observed)
-        .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
+    let source = text(observed).ok_or_else(|| {
+        fail(
+            "FIXTURE_OBSERVED",
+            "An operation case observes the response envelope text",
+        )
+    })?;
+    if let Ok(whole) = crate::json_face::read_value(&source) {
+        let named = |name: &str| field(&whole, name).and_then(text);
+        if named("profile").as_deref() == Some(crate::json_face::JSON_PROFILE) {
+            return match named("status").as_deref() {
+                Some("ok") => field(&whole, "result")
+                    .cloned()
+                    .map(Outcome::Result)
+                    .ok_or_else(|| fail("FIXTURE_OBSERVED", "The response envelope carries no result")),
+                Some("error") => Ok(Outcome::Error {
+                    code: named("code").unwrap_or_default(),
+                    path: named("path").unwrap_or_default(),
+                }),
+                _ => Err(fail("FIXTURE_OBSERVED", "The response envelope has no status")),
+            };
+        }
+    }
+    let envelope = serde_json::from_str::<serde_json::Value>(&source)
+        .ok()
         .filter(|value| value["profile"] == "umf.core-wire/1")
         .ok_or_else(|| {
             fail(
@@ -657,7 +680,57 @@ fn compare(request: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError>
     ]))
 }
 
-pub(crate) fn execute(request: &Value, ctx: &mut Context<'_>) -> Result<String, EngineError> {
-    let result = compare(request, ctx)?;
-    encode(&result, ctx)
+pub(crate) fn execute(request: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
+    compare(request, ctx)
+}
+
+pub(crate) fn execute_binary64(
+    request: &Value,
+    ctx: &mut Context<'_>,
+) -> Result<Value, EngineError> {
+    let member = |name: &str| field(request, name).and_then(text);
+    let bits = member("bits")
+        .filter(|bits| bits.len() == 16 && bits.bytes().all(|b| b.is_ascii_hexdigit()))
+        .and_then(|bits| u64::from_str_radix(&bits, 16).ok())
+        .ok_or_else(|| fail("REQUEST", "bits must be 16 hexadecimal digits"))?;
+    let number = Value::Number(f64::from_bits(bits));
+    let nested = match member("place").as_deref() {
+        Some("root") => false,
+        Some("nested") => true,
+        _ => return Err(fail("REQUEST", "place must be root or nested")),
+    };
+    let value = if nested {
+        object(vec![("a", Value::Array(vec![number]))])
+    } else {
+        number
+    };
+    let result = match member("surface").as_deref() {
+        Some("copy") => {
+            let copied = umf_core::copy_json(&value, ctx)?;
+            let mut found = &copied;
+            if let Value::Object(members) = &copied {
+                if let Some((_, Value::Array(items))) = members.first() {
+                    found = items.first().ok_or_else(|| fail("REQUEST", "copy returned an empty array"))?;
+                }
+            }
+            let Value::Number(number) = found else {
+                return Err(fail("REQUEST", "copy did not return a number"));
+            };
+            object(vec![(
+                "bits",
+                Value::string_utf8(format!("{:016x}", number.to_bits())),
+            )])
+        }
+        Some(surface @ ("json" | "yaml")) => {
+            let format = if surface == "json" {
+                umf_core::serialization::Format::Json
+            } else {
+                umf_core::serialization::Format::Yaml
+            };
+            let written = umf_core::serialization::write_json_value(&value, format, ctx)?;
+            object(vec![("text", Value::String(written))])
+        }
+        _ => return Err(fail("REQUEST", "surface must be copy, json or yaml")),
+    };
+    Ok(result)
 }

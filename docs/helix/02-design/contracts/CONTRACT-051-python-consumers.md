@@ -69,11 +69,12 @@ follows from a built wheel.
 ## Error Semantics
 
 Malformed portable values or schema failures raise ValueError (Pydantic validation
-errors included). Validation reports convert admission failures to STRUCTURE
-errors. Missing extension registrations retain content with UNKNOWN_EXTENSION
-warnings. Callback failures become VALIDATOR_FAILURE errors, never success.
-Unknown semantic properties make complete false. Revalidation failure leaves
-caller-owned source data unchanged.
+errors included). `validate_document` raises a coded `UmfCoreError` (a
+`ValueError`) when a value cannot be admitted, as CONTRACT-001 specifies; it
+returns a report only for an admitted value. Missing extension registrations
+retain content with UNKNOWN_EXTENSION warnings. Callback failures become
+VALIDATOR_FAILURE errors, never success. Unknown semantic properties make
+complete false. Revalidation failure leaves caller-owned source data unchanged.
 
 ## Examples
 
