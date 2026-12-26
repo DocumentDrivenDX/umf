@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import struct
 import sys
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import cache
 from typing import Any
 
@@ -19,6 +24,59 @@ class UmfCoreError(ValueError):
         super().__init__(message)
         self.code = code
         self.path = path
+
+
+_scope_context: ContextVar[None] = ContextVar("umf_catalog_scope")
+_catalog_scopes: list[_CatalogScope] = []
+
+
+def _execution() -> tuple[Any, ...]:
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return threading.current_thread(), None, None
+    return threading.current_thread(), loop, asyncio.current_task(loop)
+
+
+class _CatalogScope:
+    def __init__(self) -> None:
+        self._owner = _execution()
+        self._token = _scope_context.set(None)
+
+    def owns(self, execution: tuple[Any, ...]) -> bool:
+        if execution != self._owner:
+            return False
+        try:
+            _scope_context.reset(self._token)
+        except ValueError:
+            return False
+        self._token = _scope_context.set(None)
+        return True
+
+
+def in_catalog_scope() -> bool:
+    if not _catalog_scopes:
+        return False
+    execution = _execution()
+    return any(scope.owns(execution) for scope in tuple(_catalog_scopes))
+
+
+@contextmanager
+def catalog_resource_profile() -> Iterator[None]:
+    """Admit up to 1,000,000 JSON values per document inside the ``with`` block (CONTRACT-001).
+
+    Only the thread and task (its ``contextvars`` context) that entered the block have the larger
+    limit; tasks and threads started inside it keep the ordinary one.
+    """
+    if in_catalog_scope():
+        yield
+        return
+    scope = _CatalogScope()
+    _catalog_scopes.append(scope)
+    try:
+        yield
+    finally:
+        _catalog_scopes.remove(scope)
 
 
 def _units(text: str) -> list[int]:
@@ -136,7 +194,7 @@ def _checked_envelope(text: str) -> str:
 
 def copy_json(value: Any) -> Any:
     try:
-        return _rust_core.copy_python_json_value(value)
+        return _rust_core.copy_python_json_value(value, in_catalog_scope())
     except ValueError as error:
         _raise_native(error)
 
@@ -174,25 +232,26 @@ def read_value(text: str, format: str = "json") -> Any:
     if type(text) is not str:
         raise TypeError("source text must be a string")
     try:
-        return _rust_core.read_python_value(text, format)
+        return _rust_core.read_python_value(text, format, in_catalog_scope())
     except ValueError as error:
         _raise_native(error)
 
 
 def write_value(value: Any, format: str = "json") -> str:
     try:
-        return _rust_core.write_python_value(value, format)
+        return _rust_core.write_python_value(value, format, in_catalog_scope())
     except ValueError as error:
         _raise_native(error)
 
 
 def validate_schema(schema: Any, instance: Any, *, resources: Any = (), strict: bool = False, python_minor: int | None = None) -> list[dict[str, Any]]:
     schema_wire = encode_wire(schema, catalog=True)
-    instance_wire = encode_wire(instance)
+    catalog = in_catalog_scope()
+    instance_wire = encode_wire(instance, catalog=catalog)
     resources_wire = _encode_catalog_bundle(list(resources))
     python_minor = sys.version_info.minor if python_minor is None else python_minor
     try:
-        result = _checked_envelope(_rust_core.validate_schema_wire(schema_wire, instance_wire, resources_wire, strict, python_minor))
+        result = _checked_envelope(_rust_core.validate_schema_wire(schema_wire, instance_wire, resources_wire, strict, python_minor, catalog))
     except ValueError as error:
         _raise_native(error)
     decoded = _from_wire(json.loads(result))
@@ -337,6 +396,7 @@ def validate_document(
         return _current_engine().validate_document(
             document,
             rust_registry,
+            catalog=in_catalog_scope(),
             max_work=max_work,
             meter=meter,
             is_cancelled=is_cancelled,
