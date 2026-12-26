@@ -57,6 +57,11 @@
           "minLength": 1,
           "maxLength": 63
         },
+        "ruleRole": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63
+        },
         "batchRole": {
           "type": "string",
           "minLength": 1,

@@ -350,6 +350,15 @@ fn inspect_module_semantics(
         &mut nodes,
         ctx,
     )?;
+    inspect_memberships(
+        payload,
+        &context.document,
+        path,
+        resources.engine().policy(),
+        &mut out,
+        &mut nodes,
+        ctx,
+    )?;
     inspect_seed_sets(
         payload,
         &context.document,
@@ -3677,6 +3686,243 @@ fn inspect_policies(
     Ok(())
 }
 
+fn find_membership<'a>(payload: &'a Value, id: Option<&Utf16>) -> Option<&'a Value> {
+    let id = id?;
+    array_items(member(payload, "memberships")?)?
+        .iter()
+        .find(|membership| string_member(membership, "id") == Some(id))
+}
+
+fn inspect_member_in(
+    rule: &Value,
+    current_table: &Value,
+    payload: &Value,
+    document: &Value,
+    path: &Utf16,
+    out: &mut Vec<Diagnostic>,
+    ctx: &mut Context<'_>,
+    terminal: &mut Option<EngineError>,
+) {
+    let Some(membership) = find_membership(payload, string_member(rule, "membership")) else {
+        out.push_capped(core_diag(
+            "TABLES_MEMBERSHIP_SHAPE",
+            &append_path(path, "membership"),
+            "A memberIn rule names a membership declared in this module",
+            Severity::Error,
+        ));
+        return;
+    };
+    let keys = array_items(member(membership, "keys").unwrap_or(&Value::Null)).unwrap_or(&[]);
+    let matches = array_items(member(rule, "matches").unwrap_or(&Value::Null)).unwrap_or(&[]);
+    if let Err(error) = ctx.charge_work(keys.len().saturating_mul(matches.len()), path.clone()) {
+        *terminal = Some(error);
+        return;
+    }
+    let mut covered = vec![0usize; keys.len()];
+    for (i, pair) in matches.iter().enumerate() {
+        let location = append_path(&append_path(path, "matches"), &i.to_string());
+        let source = member(pair, "source").unwrap_or(&Value::Null);
+        let target = member(pair, "target").unwrap_or(&Value::Null);
+        let Some(position) = keys.iter().position(|key| refs_equal(key, target)) else {
+            out.push_capped(core_diag(
+                "TABLES_MEMBERSHIP_SHAPE",
+                &append_path(&location, "target"),
+                "A memberIn match targets a key of the membership",
+                Severity::Error,
+            ));
+            continue;
+        };
+        covered[position] += 1;
+        let source_field =
+            match inspect_field_reference(document, source, &append_path(&location, "source"), out, ctx) {
+                Ok(value) => value,
+                Err(error) => {
+                    *terminal = Some(error);
+                    return;
+                }
+            };
+        let mapped = match table_has_field(current_table, source, ctx, &location) {
+            Ok(value) => value,
+            Err(error) => {
+                *terminal = Some(error);
+                return;
+            }
+        };
+        if !mapped {
+            out.push_capped(core_diag(
+                "TABLES_POLICY_FIELD",
+                &append_path(&location, "source"),
+                "A memberIn source Field must be mapped by the current table",
+                Severity::Error,
+            ));
+        }
+        let target_field = resolve_ref(document, target);
+        if source_field.zip(target_field).is_some_and(|(a, b)| {
+            string_member(a, "scalarType") != string_member(b, "scalarType")
+        }) {
+            out.push_capped(core_diag(
+                "TABLES_MEMBERSHIP_SHAPE",
+                &location,
+                "A memberIn match requires the same scalar carrier as its key without coercion",
+                Severity::Error,
+            ));
+        }
+    }
+    if covered.iter().any(|count| *count != 1) {
+        out.push_capped(core_diag(
+            "TABLES_MEMBERSHIP_SHAPE",
+            &append_path(path, "matches"),
+            "A memberIn rule matches every key of its membership exactly once",
+            Severity::Error,
+        ));
+    }
+}
+
+fn inspect_memberships(
+    payload: &Value,
+    document: &Value,
+    path: &Utf16,
+    literal_policy: &umf_core::literal_policy::PreparedPolicy,
+    out: &mut Vec<Diagnostic>,
+    nodes: &mut usize,
+    ctx: &mut Context<'_>,
+) -> Result<(), EngineError> {
+    let memberships =
+        array_items(member(payload, "memberships").unwrap_or(&Value::Null)).unwrap_or(&[]);
+    let mut seen = BTreeSet::<Vec<u16>>::new();
+    for (i, membership) in memberships.iter().enumerate() {
+        let location = append_path(&append_path(path, "memberships"), &i.to_string());
+        ctx.charge_work(128, location.clone())?;
+        if let Some(id) = string_member(membership, "id") {
+            if !seen.insert(id.units().to_vec()) {
+                out.push_capped(core_diag(
+                    "TABLES_DUPLICATE",
+                    &append_path(&location, "id"),
+                    "Duplicate membership ID",
+                    Severity::Error,
+                ));
+            }
+        }
+        let record = member(membership, "record").unwrap_or(&Value::Null);
+        let Some(table) = table_for_record(payload, record) else {
+            out.push_capped(core_diag(
+                "TABLES_MEMBERSHIP_SHAPE",
+                &append_path(&location, "record"),
+                "A membership reads the native table of a Record in this module",
+                Severity::Error,
+            ));
+            continue;
+        };
+        let person = member(membership, "person").unwrap_or(&Value::Null);
+        let keys = array_items(member(membership, "keys").unwrap_or(&Value::Null)).unwrap_or(&[]);
+        let person_field =
+            inspect_field_reference(document, person, &append_path(&location, "person"), out, ctx)?;
+        let mut shaped = person_field.is_some_and(|field| {
+            string_member(field, "scalarType") == Some(&Utf16::from("string"))
+                && string_member(field, "nullability") == Some(&Utf16::from("required"))
+        });
+        let mut fields = vec![person];
+        for (k, key) in keys.iter().enumerate() {
+            let key_field = inspect_field_reference(
+                document,
+                key,
+                &append_path(&append_path(&location, "keys"), &k.to_string()),
+                out,
+                ctx,
+            )?;
+            shaped &= key_field.is_some_and(|field| {
+                string_member(field, "nullability") == Some(&Utf16::from("required"))
+            });
+            fields.push(key);
+        }
+        ctx.charge_work(fields.len().saturating_mul(fields.len()), location.clone())?;
+        for (n, field) in fields.iter().enumerate() {
+            shaped &= table_has_field(table, field, ctx, &location)?
+                && !fields[..n].iter().any(|earlier| refs_equal(earlier, field));
+        }
+        if !shaped {
+            out.push_capped(core_diag(
+                "TABLES_MEMBERSHIP_SHAPE",
+                &location,
+                "A membership needs a required text person Field and distinct required key Fields mapped by one table",
+                Severity::Error,
+            ));
+        }
+        if let Some(condition) = member(membership, "where") {
+            let condition_path = append_path(&location, "where");
+            let columns =
+                array_items(member(table, "columns").unwrap_or(&Value::Null)).unwrap_or(&[]);
+            ctx.charge_work(columns.len(), condition_path.clone())?;
+            let own = columns
+                .iter()
+                .filter_map(|column| member(column, "field"))
+                .collect::<Vec<_>>();
+            let result = inspect_expression(
+                condition,
+                &own,
+                document,
+                literal_policy,
+                &condition_path,
+                1,
+                nodes,
+                ctx,
+                out,
+            )?;
+            if result.kind != "boolean" {
+                out.push_capped(core_diag(
+                    "TABLES_EXPRESSION_TYPE",
+                    &condition_path,
+                    "A membership where requires a Boolean expression",
+                    Severity::Error,
+                ));
+            }
+        }
+        let select = member(
+            member(member(table, "policy").unwrap_or(&Value::Null), "person").unwrap_or(&Value::Null),
+            "select",
+        )
+        .unwrap_or(&Value::Null);
+        let discloses = |rule: &Value| {
+            string_member(rule, "kind") == Some(&Utf16::from("owner"))
+                && member(rule, "field").is_some_and(|field| refs_equal(field, person))
+        };
+        let direct = if string_member(select, "kind") == Some(&Utf16::from("any")) {
+            array_items(member(select, "rules").unwrap_or(&Value::Null))
+                .unwrap_or(&[])
+                .iter()
+                .any(discloses)
+        } else {
+            discloses(select)
+        };
+        if !direct {
+            out.push_capped(core_diag(
+                "TABLES_MEMBERSHIP_DISCLOSURE",
+                &location,
+                "The membership table's person SELECT rule must include owner(person) so the lookup discloses nothing the person cannot already select",
+                Severity::Error,
+            ));
+        }
+        let indexed = array_items(member(table, "indexes").unwrap_or(&Value::Null))
+            .unwrap_or(&[])
+            .iter()
+            .any(|index| {
+                let leading = array_items(member(index, "fields").unwrap_or(&Value::Null))
+                    .unwrap_or(&[]);
+                leading.len() > keys.len()
+                    && leading.iter().zip(fields.iter()).all(|(a, b)| refs_equal(a, b))
+            });
+        if !indexed {
+            out.push_capped(core_diag(
+                "TABLES_MEMBERSHIP_INDEX",
+                &location,
+                "Declare an index whose leading Fields are the person and then the keys",
+                Severity::Error,
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn inspect_policy_rule(
     rule: &Value,
     current_record: &Value,
@@ -3785,6 +4031,8 @@ fn inspect_policy_rule(
             Ok(_) => {}
             Err(error) => *terminal = Some(error),
         }
+    } else if kind == "memberIn" {
+        inspect_member_in(rule, current_table, payload, document, path, out, ctx, terminal);
     } else if kind == "any" || kind == "all" {
         for (i, child) in array_items(member(rule, "rules").unwrap_or(&Value::Null))
             .unwrap_or(&[])
