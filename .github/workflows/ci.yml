@@ -742,6 +742,10 @@ jobs:
           df -h /
           cargo test --locked --workspace
         if: ${{ !cancelled() }}
+      - name: Extension package audit is current
+        if: ${{ !cancelled() }}
+        run: |
+          bun scripts/audit-extension-packages.ts --check || { echo "::error::Extension package audit is stale. Run: bun scripts/audit-extension-packages.ts"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
