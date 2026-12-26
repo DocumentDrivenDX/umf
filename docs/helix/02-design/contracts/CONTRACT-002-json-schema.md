@@ -102,7 +102,9 @@ the operations through the shared request dispatch as `json-schema/<operation>`.
 
     Fixtures: fixtures/json-schema/export.cases.json
 
-13. `jsonSchemaRegistry()` installs the package and trusted semantic inspector.
+13. `jsonSchemaRegistry()` installs the package and trusted semantic inspector. This is a
+    host API with no operation in the shared request dispatch, so the corpus has nothing
+    to run for it.
 
     Fixtures: untested
 
@@ -141,7 +143,7 @@ the operations through the shared request dispatch as `json-schema/<operation>`.
 20. Native references and identifiers remain inside the native tree. Core references
     MUST NOT substitute for `$ref`/`$dynamicRef` scope semantics.
 
-    Fixtures: untested
+    Fixtures: fixtures/json-schema/import.cases.json
 
 ## Precedence and Compatibility
 
@@ -163,19 +165,22 @@ the operations through the shared request dispatch as `json-schema/<operation>`.
     Fixtures: fixtures/json-schema/export.cases.json
 
 24. The generic numeric tree is extension-owned until an independent extension
-    demonstrates shared semantics and a migration plan.
+    demonstrates shared semantics and a migration plan. This is a governance rule; it
+    describes a condition for a future change and has no behaviour to run.
 
     Fixtures: untested
 
-25. For understood runtime-compatible inputs, Ajv 8.20.0 performs Draft 2020-12
-    metaschema checking and compilation, configured with format assertions disabled.
-    `format` therefore remains annotation-only. Content annotations are not decoded
-    or enforced. Unknown native keywords and required vocabularies are not ignored
-    as evidence of semantic support. The compiler is an installed validator, not a
-    proof of universal schema equivalence; upstream expected vectors and preservation
-    checks independently constrain the native round-trip claim.
+25. The core validator performs Draft 2020-12 metaschema checking and compilation for
+    understood runtime-compatible inputs, with format assertions disabled. `format`
+    therefore remains annotation-only. Content annotations are not decoded or enforced.
+    Unknown native keywords and required vocabularies are not taken as evidence of
+    semantic support. The validator is not a proof of universal schema equivalence;
+    upstream expected vectors and preservation checks independently constrain the native
+    round-trip claim. The shared request dispatch carries no prepared validator runtime,
+    so `validatorCompile` and `validatorValidate` are not exercised by the corpus; the
+    cases cover metaschema registration and inspection.
 
-    Fixtures: untested
+    Fixtures: fixtures/json-schema/inspect.cases.json
 
 ## Error Semantics
 
@@ -203,9 +208,10 @@ the operations through the shared request dispatch as `json-schema/<operation>`.
     Fixtures: fixtures/json-schema/import.cases.json
 
 31. Input/tree bounds otherwise inherit CONTRACT-001, and number tokens do not bypass
-    its structural/text limits.
+    its structural/text limits. An import that exceeds the nesting depth fails with
+    `LIMIT`.
 
-    Fixtures: untested
+    Fixtures: fixtures/json-schema/import.cases.json
 
 ## Examples
 

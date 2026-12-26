@@ -684,6 +684,232 @@
      }
     ]
    }
+  },
+  {
+   "kind": "operation",
+   "id": "r25-format-annotation-is-not-asserted",
+   "operation": "json-schema/inspectJsonSchema",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "type": {
+              "kind": "string",
+              "value": "string"
+             },
+             "format": {
+              "kind": "string",
+              "value": "email"
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "JSON_SCHEMA_VALIDATOR_LIMIT",
+      "severity": "warning"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r25-content-annotation-is-not-decoded",
+   "operation": "json-schema/inspectJsonSchema",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "type": {
+              "kind": "string",
+              "value": "string"
+             },
+             "contentEncoding": {
+              "kind": "string",
+              "value": "base64"
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "JSON_SCHEMA_VALIDATOR_LIMIT",
+      "severity": "warning"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r25-unknown-required-vocabulary-reported",
+   "operation": "json-schema/inspectJsonSchema",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "$schema": {
+              "kind": "string",
+              "value": "https://example.test/meta"
+             },
+             "type": {
+              "kind": "string",
+              "value": "string"
+             }
+            }
+           },
+           "resources": {
+            "https://example.test/meta": {
+             "kind": "object",
+             "members": {
+              "$id": {
+               "kind": "string",
+               "value": "https://example.test/meta"
+              },
+              "$schema": {
+               "kind": "string",
+               "value": "https://json-schema.org/draft/2020-12/schema"
+              },
+              "$vocabulary": {
+               "kind": "object",
+               "members": {
+                "https://json-schema.org/draft/2020-12/vocab/core": {
+                 "kind": "boolean",
+                 "value": true
+                },
+                "https://example.test/vocab/x": {
+                 "kind": "boolean",
+                 "value": true
+                }
+               }
+              },
+              "allOf": {
+               "kind": "array",
+               "items": [
+                {
+                 "kind": "object",
+                 "members": {
+                  "$ref": {
+                   "kind": "string",
+                   "value": "https://json-schema.org/draft/2020-12/schema"
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "JSON_SCHEMA_DIALECT",
+      "severity": "warning"
+     },
+     {
+      "code": "JSON_SCHEMA_VOCABULARY",
+      "severity": "warning"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r25-metaschema-accepts-format-and-content-keywords",
+   "operation": "json-schema/validatorRegisterSchema",
+   "input": {
+    "schema": {
+     "type": "string",
+     "format": "email",
+     "contentEncoding": "base64",
+     "contentMediaType": "application/json"
+    }
+   },
+   "expect": {
+    "result": true
+   }
   }
  ]
 }
