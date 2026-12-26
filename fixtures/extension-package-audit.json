@@ -1,7 +1,7 @@
 {
   "scope": "Manifest validation, joint registry registration, standalone schema equality and local evidence existence only; no native conformance or inventory completeness claim",
-  "packages": 71,
-  "passed": 71,
+  "packages": 76,
+  "passed": 72,
   "results": [
     {
       "path": "spec/extensions/access/package.json",
@@ -9,8 +9,10 @@
       "version": "0.1.0",
       "native": null,
       "evidenceCount": 2,
-      "passed": true,
-      "failures": []
+      "passed": false,
+      "failures": [
+        "Missing evidence: tests/compilation/access-extension.test.ts"
+      ]
     },
     {
       "path": "spec/extensions/actions/package.json",
@@ -18,8 +20,11 @@
       "version": "0.1.0",
       "native": null,
       "evidenceCount": 8,
-      "passed": true,
-      "failures": []
+      "passed": false,
+      "failures": [
+        "Missing evidence: tests/actions/structure.test.ts",
+        "Missing evidence: tests/actions/preservation.test.ts"
+      ]
     },
     {
       "path": "spec/extensions/arrow-flatbuffer/package.json",
@@ -379,6 +384,19 @@
       "failures": []
     },
     {
+      "path": "spec/extensions/lakeview/package.json",
+      "id": "umf.lakeview",
+      "version": "0.2.0",
+      "native": {
+        "system": "Databricks AI/BI (Lakeview)",
+        "version": "unversioned observed lvdash.json exports",
+        "subset": "Committed marketing campaign fixture and synthetic UTF-8 fixtures; untouched source-byte recovery only. No live Databricks acceptance, SQL execution or edited-source rewrite qualification."
+      },
+      "evidenceCount": 3,
+      "passed": true,
+      "failures": []
+    },
+    {
       "path": "spec/extensions/linkml/package.json",
       "id": "umf.linkml",
       "version": "0.1.0",
@@ -613,6 +631,15 @@
       "failures": []
     },
     {
+      "path": "spec/extensions/quality/package.json",
+      "id": "umf.quality",
+      "version": "0.1.0",
+      "native": null,
+      "evidenceCount": 1,
+      "passed": true,
+      "failures": []
+    },
+    {
       "path": "spec/extensions/rdf/package.json",
       "id": "umf.rdf",
       "version": "0.1.0",
@@ -624,6 +651,17 @@
       "evidenceCount": 15,
       "passed": true,
       "failures": []
+    },
+    {
+      "path": "spec/extensions/saga/package.json",
+      "id": "umf.actions.saga",
+      "version": "0.1.0",
+      "native": null,
+      "evidenceCount": 0,
+      "passed": false,
+      "failures": [
+        "No declared evidence"
+      ]
     },
     {
       "path": "spec/extensions/security-protection/package.json",
@@ -708,7 +746,7 @@
         "version": "4.0.1 grammar baseline; Python and JVM evidence separately qualified",
         "subset": "Known array/map/struct shape validation, exact source preservation and candidate edits. Atomic names/parameters and UDT declarations retain interpretation limits; no JVM/browser execution, DDL or data coercion claim."
       },
-      "evidenceCount": 22,
+      "evidenceCount": 15,
       "passed": true,
       "failures": []
     },
@@ -878,6 +916,15 @@
       "failures": []
     },
     {
+      "path": "spec/extensions/transform/package.json",
+      "id": "umf.transform",
+      "version": "0.2.0",
+      "native": null,
+      "evidenceCount": 1,
+      "passed": true,
+      "failures": []
+    },
+    {
       "path": "spec/extensions/typespec/package.json",
       "id": "umf.typespec",
       "version": "0.1.0",
@@ -887,6 +934,18 @@
         "subset": "Supplied .tsp sources with pinned compiler/standard library and eleven explicitly selected official library versions; library-owned configuration retained; separate pinned JSON Schema emission API; no arbitrary project JavaScript or lossless projection claim"
       },
       "evidenceCount": 23,
+      "passed": false,
+      "failures": [
+        "Missing evidence: tests/typespec/projection.test.ts",
+        "Missing evidence: fixtures/typespec/emission/projection-oracle-results.json"
+      ]
+    },
+    {
+      "path": "spec/extensions/workflow/package.json",
+      "id": "umf.workflow",
+      "version": "0.1.0",
+      "native": null,
+      "evidenceCount": 2,
       "passed": true,
       "failures": []
     }

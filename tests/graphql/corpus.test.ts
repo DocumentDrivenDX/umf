@@ -5,6 +5,7 @@ import {parse,buildASTSchema,validateSchema,print} from 'graphql';
 import {importGraphqlSchema,exportGraphqlSchema,inspectGraphql,getGraphqlAst,readDocument,writeDocument} from '../../src/index-node-v4';
 import manifest from '../../fixtures/graphql/upstream/manifest.json';
 import corpus from '../../fixtures/graphql/parser-cases.json';
+import {checkEvidence} from '../helpers/evidence';
 
 // The pinned schema's exact JSON/YAML round trip costs roughly a minute under a debug addon;
 // the allowance matches the runner's documented per-test default so direct runs behave too.
@@ -18,9 +19,9 @@ test('US-009-AC7: pinned upstream full schema survives JSON/YAML and all declara
   expect(exportGraphqlSchema(back)).toBe(source);
   expect(print(getGraphqlAst(back))).toBe(print(parse(source)));
  }
- await Bun.write('fixtures/graphql/github-round-trip.graphql',exportGraphqlSchema(doc));
+ await checkEvidence('fixtures/graphql/github-round-trip.graphql',exportGraphqlSchema(doc));
  const report={commit:manifest.commit,definitions:getGraphqlAst(doc).definitions.length,diagnostics:inspectGraphql(doc).diagnostics,sourceBytes:Buffer.byteLength(source),exactSource:true};
- await Bun.write('fixtures/graphql/schema-corpus-results.json',JSON.stringify(report,null,2)+'\n');
+ await checkEvidence('fixtures/graphql/schema-corpus-results.json',JSON.stringify(report,null,2)+'\n');
 },120000);
 // The 48-case corpus performs full and fragment round trips; use the full-schema corpus budget.
 test('US-009-AC8: upstream grammar positives, negatives and incomplete schemas stay distinguished',async()=>{
@@ -38,5 +39,5 @@ test('US-009-AC8: upstream grammar positives, negatives and incomplete schemas s
  }
  for(const path of ['fixtures/graphql/upstream/benchmark/kitchen-sink.graphql','fixtures/graphql/kitchen-sink-sdl.graphql']){const text=await Bun.file(path).text();expect(()=>importGraphqlSchema(text,{id:'non-standalone'})).toThrow();}
  expect(rows.length).toBe(48);
- await Bun.write('fixtures/graphql/parser-corpus-results.json',JSON.stringify({commit:manifest.commit,cases:rows,skippedLines:corpus.skippedLines},null,2)+'\n');
+ await checkEvidence('fixtures/graphql/parser-corpus-results.json',JSON.stringify({commit:manifest.commit,cases:rows,skippedLines:corpus.skippedLines},null,2)+'\n');
 },20000);
