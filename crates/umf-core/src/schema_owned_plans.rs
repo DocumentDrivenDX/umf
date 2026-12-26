@@ -728,13 +728,16 @@ impl EvaluationPaths {
         t.entries.push(PathEntry { text: text.clone_admitted(), parent: None, kind: 3, depth: 0 });
         Ok(EvaluationPathPair { text, handle: Some(PathHandle { arena_identity: Arc::clone(&t.identity), entry: id }) })
     }
+    fn grown_capacity(entries: usize) -> usize {
+        entries.saturating_mul(2).max(4)
+    }
     fn entry_work(s: PathSnapshot) -> usize {
         let w = plan_words::<PathEntry>();
-        let grow = if s.entries == s.capacity { (s.entries.saturating_add(1)).saturating_mul(w).saturating_add(s.entries.saturating_mul(w)) } else { 0 };
+        let grow = if s.entries == s.capacity { Self::grown_capacity(s.entries).saturating_mul(w).saturating_add(s.entries.saturating_mul(w)) } else { 0 };
         grow.saturating_add(2 * w + 8)
     }
     fn reserve_entry(t: &mut TrackedPaths, s: PathSnapshot) {
-        if s.entries == s.capacity { t.entries.reserve_exact(1); }
+        if s.entries == s.capacity { t.entries.reserve_exact(Self::grown_capacity(s.entries) - s.entries); }
     }
     pub(crate) fn append_pair(arena: &std::rc::Rc<std::cell::RefCell<Self>>, parent: &EvaluationPathPair, segment: &Utf16, kind: PathKind, ctx: &mut Context<'_>) -> Result<EvaluationPathPair, EngineError> {
         Self::append_pair_inner(arena, parent, segment, kind, ctx, &mut |_| {})
