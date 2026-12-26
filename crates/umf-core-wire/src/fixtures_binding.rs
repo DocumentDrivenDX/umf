@@ -3,7 +3,7 @@
 //! `fixtures/compare`. Every generic loop and the database harness call it.
 use umf_core::{Context, EngineError, Utf16, Value};
 
-use crate::{decode, encode, fail, field};
+use crate::{decode, fail, field};
 
 pub const COMPARE_OPERATION: &str = "fixtures/compare";
 pub const BINARY64_OPERATION: &str = "fixtures/binary64";
@@ -687,7 +687,7 @@ pub(crate) fn execute(request: &Value, ctx: &mut Context<'_>) -> Result<Value, E
 pub(crate) fn execute_binary64(
     request: &Value,
     ctx: &mut Context<'_>,
-) -> Result<String, EngineError> {
+) -> Result<Value, EngineError> {
     let member = |name: &str| field(request, name).and_then(text);
     let bits = member("bits")
         .filter(|bits| bits.len() == 16 && bits.bytes().all(|b| b.is_ascii_hexdigit()))
@@ -732,5 +732,5 @@ pub(crate) fn execute_binary64(
         }
         _ => return Err(fail("REQUEST", "surface must be copy, json or yaml")),
     };
-    encode(&result, ctx)
+    Ok(result)
 }
