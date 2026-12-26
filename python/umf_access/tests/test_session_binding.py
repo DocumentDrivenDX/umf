@@ -108,5 +108,36 @@ class SessionBindingTests(unittest.TestCase):
         self.assertEqual(response["error"]["code"], "DENIED")
         self.assertEqual(connection.events, ["rollback"])
 
+    def failing_sync(self, error):
+        def read(*_): raise error
+        return SyncSessionTransport(self.session, ALICE, self.original, Compiler(), read, cursor_secret=b"x" * 32)
+
+    def failing_async(self, error):
+        @asynccontextmanager
+        async def factory(_): yield AsyncConnection()
+        async def read(*_): raise error
+        return AsyncSessionTransport(AsyncSession(factory, POLICY), ALICE, self.original, Compiler(),
+                                     read, cursor_secret=b"x" * 32)
+
+    def test_sync_missing_package_is_unsupported_and_native_failure_is_busy(self):
+        missing = self.failing_sync(ModuleNotFoundError("No module named 'weft'", name="weft")).execute(self.request)
+        self.assertEqual(missing["error"]["code"], "UNSUPPORTED")
+        self.assertIn("weft", missing["error"]["message"])
+        self.assertEqual(self.failing_sync(OSError("connection reset")).execute(self.request)["error"]["code"], "BUSY")
+
+    def test_sync_programming_error_is_not_reported_as_busy(self):
+        with self.assertRaises(AttributeError):
+            self.failing_sync(AttributeError("x")).execute(self.request)
+
+    def test_async_missing_package_is_unsupported_and_native_failure_is_busy(self):
+        missing = asyncio.run(self.failing_async(ModuleNotFoundError("No module named 'weft'", name="weft")).execute(self.request))
+        self.assertEqual(missing["error"]["code"], "UNSUPPORTED")
+        busy = asyncio.run(self.failing_async(OSError("connection reset")).execute(self.request))
+        self.assertEqual(busy["error"]["code"], "BUSY")
+
+    def test_async_programming_error_is_not_reported_as_busy(self):
+        with self.assertRaises(TypeError):
+            asyncio.run(self.failing_async(TypeError("x")).execute(self.request))
+
 
 if __name__ == "__main__": unittest.main()

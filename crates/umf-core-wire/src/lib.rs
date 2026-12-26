@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use std::{collections::{BTreeSet, HashMap}, sync::{Arc, Mutex}};
 mod fixed_resources;
+pub mod json_face;
 #[doc(hidden)]
 pub mod process_engine_cache;
 pub mod access_rrf_binding;
@@ -2940,6 +2941,9 @@ fn execute_request_inner(
             "REQUEST",
             "Closed Record Type request and exact five-resource set required",
         ));
+    }
+    if op == json_face::HELLO_OPERATION {
+        return encode(&json_face::hello_value(), &mut operation_context);
     }
     if op == fixtures_binding::COMPARE_OPERATION {
         return fixtures_binding::execute(&request, &mut operation_context);
