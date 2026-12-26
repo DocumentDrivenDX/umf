@@ -72,7 +72,10 @@ CONTRACT-033, CONTRACT-038 and CONTRACT-039.
 7. `getTableSpecTable(document)` returns a copy of the complete native table view using the
    NativeJson encoding for exact numeric tokens and unknown metadata. For split input the
    view holds the merged ordered columns and sibling derivations; it is not a flattened
-   export. Neither accessor normalizes native values or certifies native semantic validity.
+   export. Shadowed inline columns and opaque sidecars remain in the source archive and are
+   recovered with `exportTableSpecBundle`. Neither accessor normalizes native values or
+   certifies native semantic validity. The Avro projection uses this accessor
+   (`getTableSpecTable`) for its table-level loss reports.
 
    Fixtures: fixtures/tablespec/access.cases.json
 
@@ -122,8 +125,8 @@ CONTRACT-033, CONTRACT-038 and CONTRACT-039.
 
 16. In the TypeScript host, both edit functions also reject custom prototypes, symbol or
     hidden fields and accessors before merging; getters are never invoked. The shared
-    request dispatch receives JSON only, so the corpus cannot express these inputs; the
-    host check is `tests/tablespec/boundaries.test.ts`.
+    request dispatch receives JSON only, so the corpus cannot express these inputs. This is
+    a host-only rule, checked by `tests/tablespec/boundaries.test.ts` and not by the corpus.
 
     Fixtures: untested
 
@@ -205,7 +208,8 @@ CONTRACT-033, CONTRACT-038 and CONTRACT-039.
     The checked-in native JSON Schema at commit 647e8e566ad78b864282ec65c0b0b2237aa63084
     omits booleans; the model-generated schema and native probes record the difference.
     Source input is not replaced with Pydantic's normalized output, and extra content that
-    Pydantic may ignore is kept.
+    Pydantic may ignore is kept. The native oracles are not run by CI; the pinned commit is
+    the evidence for the native schema.
 
     Fixtures: fixtures/tablespec/import.cases.json, fixtures/tablespec/export.cases.json
 
