@@ -166,7 +166,12 @@ binary uses `binaryHex`. Dates use `date`, exact timestamps use `timestamp`.
 Python carriers are int, Decimal, UUID, bytes, date and ExactTimestamp respectively.
 Missing is an explicit sentinel distinct from None. No numeric carrier uses float.
 
-Read transport failures are sanitized. A lost action response raises
+Read transport failures are sanitized. A missing required package
+(`ImportError`) is not a read failure: it is refused as UNSUPPORTED, which is not
+retryable. A programming error (`TypeError`, `AttributeError`, `NameError`,
+`AssertionError`, `NotImplementedError`) raised by a host executor propagates
+unsanitized from the `SyncWeftTableBinding`, `WeftTableBinding` and session
+transport boundaries, and is never reported as BUSY. A lost action response raises
 WriteOutcomeUnknown. Cancellation propagates as the original cancellation, with
 per-invocation write uncertainty available through `write_outcomes_unknown` as
 specified below. Read cancellation adds no write uncertainty. The client never
@@ -239,7 +244,7 @@ transaction ownership or session identity, and MUST NOT retry writes. Missing
 action executors refuse. This composition does not qualify an arbitrary callback
 as a Weft action implementation. Every error response rolls back the lease
 before returning. Session refusal maps to DENIED; native read failure maps to
-BUSY; uncertain action completion maps to WRITE_OUTCOME_UNKNOWN. Async task
+BUSY (a missing package maps to UNSUPPORTED, above); uncertain action completion maps to WRITE_OUTCOME_UNKNOWN. Async task
 cancellation propagates after shielded transaction and pool cleanup. Failed
 transaction cleanup closes the connection before pool release. A factory MUST
 discard closed/broken connections. Cancellation does not prove a dispatched
