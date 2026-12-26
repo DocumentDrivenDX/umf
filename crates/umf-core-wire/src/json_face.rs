@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The JSON face of the dispatch: plain JSON in, a `umf.core-json/1` envelope out.
 //! It serves the C ABI. ADR-010 decision 3; SD-039 section 3.2.
-use std::{collections::HashSet, fmt};
+use umf_core::{Capabilities, Context, Diagnostic, EngineError, SemanticContext, Utf16, Value};
+use umf_tagged_wire::{decode_json, encode_json, transport_context};
 
-use serde::de::{self, DeserializeSeed, MapAccess, SeqAccess, Visitor};
-use umf_core::{EngineError, Utf16, Value};
-
-use crate::{field, fail, as_utf16};
+use crate::dispatch;
 
 pub const JSON_PROFILE: &str = "umf.core-json/1";
 pub const HELLO_OPERATION: &str = "core/hello";
@@ -36,132 +34,28 @@ pub fn hello_value() -> Value {
     ])
 }
 
-struct Strict;
+/// What the JSON face offers an operation that needs a host callback: nothing.
+struct NoCapabilities;
 
-impl<'de> DeserializeSeed<'de> for Strict {
-    type Value = Value;
-    fn deserialize<D: de::Deserializer<'de>>(self, deserializer: D) -> Result<Value, D::Error> {
-        deserializer.deserialize_any(self)
+impl Capabilities for NoCapabilities {
+    fn validate_extension(
+        &mut self,
+        _: u64,
+        _: &Value,
+        _: &SemanticContext,
+    ) -> Result<Vec<Diagnostic>, Utf16> {
+        Err("No compiler extension callback is registered".into())
     }
 }
 
-impl<'de> Visitor<'de> for Strict {
-    type Value = Value;
-    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("a JSON value")
-    }
-    fn visit_unit<E>(self) -> Result<Value, E> {
-        Ok(Value::Null)
-    }
-    fn visit_bool<E>(self, value: bool) -> Result<Value, E> {
-        Ok(Value::Bool(value))
-    }
-    fn visit_i64<E>(self, value: i64) -> Result<Value, E> {
-        Ok(Value::Number(value as f64))
-    }
-    fn visit_u64<E>(self, value: u64) -> Result<Value, E> {
-        Ok(Value::Number(value as f64))
-    }
-    fn visit_f64<E>(self, value: f64) -> Result<Value, E> {
-        Ok(Value::Number(value))
-    }
-    fn visit_str<E>(self, value: &str) -> Result<Value, E> {
-        Ok(Value::string_utf8(value))
-    }
-    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
-        let mut items = Vec::new();
-        while let Some(item) = seq.next_element_seed(Strict)? {
-            items.push(item);
-        }
-        Ok(Value::Array(items))
-    }
-    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
-        let mut members: Vec<(Utf16, Value)> = Vec::new();
-        let mut seen: HashSet<Vec<u16>> = HashSet::new();
-        while let Some(key) = map.next_key::<String>()? {
-            let key = Utf16::from_utf8(&key);
-            if !seen.insert(key.units().to_vec()) {
-                return Err(de::Error::custom("duplicate object key"));
-            }
-            members.push((key, map.next_value_seed(Strict)?));
-        }
-        Ok(Value::Object(members))
-    }
+/// Reads one request: refuses lone surrogates, rejects duplicate keys, and admits the
+/// tree under the tagged transport limit.
+pub fn read_value(source: &str) -> Result<Value, EngineError> {
+    admit(source, &mut Context::ordinary_construction())
 }
 
-fn read(request: &str) -> Result<Value, serde_json::Error> {
-    let mut deserializer = serde_json::Deserializer::from_str(request);
-    let value = Strict.deserialize(&mut deserializer)?;
-    deserializer.end()?;
-    Ok(value)
-}
-
-fn write(value: &Value, out: &mut String, path: &mut Vec<String>) -> Result<(), EngineError> {
-    let lone = |path: &[String]| {
-        EngineError::new(
-            "JSON_LONE_SURROGATE",
-            Utf16::from_utf8(&path.iter().map(|s| format!("/{s}")).collect::<String>()),
-            "A string holds a lone surrogate, which JSON cannot carry",
-        )
-    };
-    match value {
-        Value::Null => out.push_str("null"),
-        Value::Bool(flag) => out.push_str(if *flag { "true" } else { "false" }),
-        Value::Number(number) => out.push_str(
-            &serde_json::Number::from_f64(*number)
-                .ok_or_else(|| fail("JSON_NUMBER", "A non-finite number cannot be written"))?
-                .to_string(),
-        ),
-        Value::String(text) => {
-            let text = text.to_utf8().map_err(|_| lone(path))?;
-            out.push_str(&serde_json::to_string(&text).expect("string serialization is infallible"));
-        }
-        Value::Array(items) => {
-            out.push('[');
-            for (index, item) in items.iter().enumerate() {
-                if index > 0 {
-                    out.push(',');
-                }
-                path.push(index.to_string());
-                write(item, out, path)?;
-                path.pop();
-            }
-            out.push(']');
-        }
-        Value::Object(members) => {
-            out.push('{');
-            for (index, (key, item)) in members.iter().enumerate() {
-                if index > 0 {
-                    out.push(',');
-                }
-                let name = key.to_utf8().map_err(|_| lone(path))?;
-                out.push_str(&serde_json::to_string(&name).expect("string serialization is infallible"));
-                out.push(':');
-                path.push(name.replace('~', "~0").replace('/', "~1"));
-                write(item, out, path)?;
-                path.pop();
-            }
-            out.push('}');
-        }
-    }
-    Ok(())
-}
-
-/// Placeholder: serves `core/hello` only and refuses every other operation. The split
-/// into one dispatch shared with the tagged face is slice 3's first item (SD-039 3.2).
-fn dispatch(request: &Value) -> Result<Value, EngineError> {
-    let op = field(request, "op")
-        .and_then(as_utf16)
-        .and_then(|name| name.to_utf8().ok())
-        .ok_or_else(|| fail("REQUEST", "Request op is required"))?;
-    match op.as_str() {
-        HELLO_OPERATION => Ok(hello_value()),
-        _ => Err(EngineError::new(
-            "OPERATION_NOT_ON_JSON_FACE",
-            Utf16::from("/op"),
-            format!("Operation {op} is not served on the JSON face yet"),
-        )),
-    }
+fn admit(source: &str, context: &mut Context<'_>) -> Result<Value, EngineError> {
+    context.with_tagged_transport_limit(|ctx| decode_json(source, ctx))
 }
 
 fn error_envelope(code: &str, path: &Utf16, message: &str) -> String {
@@ -184,24 +78,28 @@ pub fn execute_json(request: &str) -> (Status, String) {
     if request.len() > MAX_REQUEST_BYTES {
         return bad_call("Request is over the transport limit");
     }
-    let request = match read(request) {
-        Ok(value) => value,
-        Err(error) => return bad_call(&format!("Request is not admissible JSON: {error}")),
-    };
     let refused = |error: EngineError| {
         let message = error.message.to_utf8().unwrap_or_default();
         (Status::Refused, error_envelope(&error.code, &error.path, &message))
     };
-    let result = match dispatch(&request) {
+    let mut admission = Context::ordinary_construction();
+    let request = match admit(request, &mut admission) {
+        Ok(value) => value,
+        Err(error) if error.code == "WIRE_FORMAT" => {
+            return bad_call(&format!("Request is not admissible JSON: {}", error.message.to_utf8().unwrap_or_default()));
+        }
+        Err(error) => return refused(error),
+    };
+    let carried = (admission.charged_work(), admission.constraint_steps());
+    let mut no_control = |_amount: usize| Ok(());
+    let result = match dispatch(request, None, carried, &mut NoCapabilities, &mut no_control, None, None, false) {
         Ok(value) => value,
         Err(error) => return refused(error),
     };
-    let mut text = format!("{{\"profile\":\"{JSON_PROFILE}\",\"status\":\"ok\",\"result\":");
-    if let Err(error) = write(&result, &mut text, &mut Vec::new()) {
-        return refused(error);
+    match encode_json(&result, &mut transport_context()) {
+        Ok(text) => (Status::Ok, format!("{{\"profile\":\"{JSON_PROFILE}\",\"status\":\"ok\",\"result\":{text}}}")),
+        Err(error) => refused(error),
     }
-    text.push('}');
-    (Status::Ok, text)
 }
 
 #[cfg(test)]
@@ -219,9 +117,28 @@ mod tests {
 
     #[test]
     fn unknown_operation_is_refused() {
-        let (status, text) = execute_json(r#"{"op":"nope"}"#);
+        let (status, text) = execute_json(r#"{"op":"nope","resources":{}}"#);
         assert_eq!(status, Status::Refused);
         assert!(text.contains("\"status\":\"error\""));
+    }
+
+    #[test]
+    fn lone_surrogates_are_refused_with_their_path() {
+        let (status, text) = execute_json(r#"{"op":"core/hello","a":["x",{"k":"\ud800"}]}"#);
+        assert_eq!(status, Status::Refused);
+        assert!(text.contains("JSON_LONE_SURROGATE") && text.contains("/a/1/k"), "{text}");
+        let (status, text) = execute_json(r#"{"op":"core/hello","a":"\\ud800 \ud83d\ude00"}"#);
+        assert_eq!((status, text.contains("ok")), (Status::Ok, true), "{text}");
+        assert_eq!(execute_json(r#"{"op":"core/hello","a":"\udc00"}"#).0, Status::Refused);
+    }
+
+    #[test]
+    fn a_lone_surrogate_in_a_result_is_refused_with_its_path() {
+        let lone = Value::String(Utf16::new(vec![0xD800]));
+        let value = Value::Object(vec![(Utf16::from("a"), Value::Array(vec![lone]))]);
+        let error = encode_json(&value, &mut transport_context()).unwrap_err();
+        assert_eq!(error.code, "JSON_LONE_SURROGATE");
+        assert_eq!(error.path.to_utf8().unwrap(), "/a/0");
     }
 
     #[test]
