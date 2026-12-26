@@ -1,0 +1,93 @@
+{
+ "profile": "umf.json-face-edge-cases/1",
+ "cases": [
+  {
+   "id": "negative-zero",
+   "request": "{\"op\":\"fixtures/compare\",\"case\":{\"kind\":\"operation\",\"id\":\"echo\",\"operation\":\"x\",\"expect\":{\"result\":-0.0}},\"observed\":\"{\\\"profile\\\":\\\"umf.core-json/1\\\",\\\"status\\\":\\\"ok\\\",\\\"result\\\":null}\"}",
+   "envelope": "{\"profile\":\"umf.core-json/1\",\"status\":\"ok\",\"result\":{\"pass\":false,\"differences\":[{\"path\":\"/result\",\"expected\":-0.0,\"observed\":null}]}}"
+  },
+  {
+   "id": "negative-zero-integer-spelling",
+   "request": "{\"op\":\"fixtures/compare\",\"case\":{\"kind\":\"operation\",\"id\":\"echo\",\"operation\":\"x\",\"expect\":{\"result\":-0}},\"observed\":\"{\\\"profile\\\":\\\"umf.core-json/1\\\",\\\"status\\\":\\\"ok\\\",\\\"result\\\":null}\"}",
+   "envelope": "{\"profile\":\"umf.core-json/1\",\"status\":\"ok\",\"result\":{\"pass\":false,\"differences\":[{\"path\":\"/result\",\"expected\":-0.0,\"observed\":null}]}}"
+  },
+  {
+   "id": "largest-double",
+   "request": "{\"op\":\"fixtures/compare\",\"case\":{\"kind\":\"operation\",\"id\":\"echo\",\"operation\":\"x\",\"expect\":{\"result\":1.7976931348623157e308}},\"observed\":\"{\\\"profile\\\":\\\"umf.core-json/1\\\",\\\"status\\\":\\\"ok\\\",\\\"result\\\":null}\"}",
+   "envelope": "{\"profile\":\"umf.core-json/1\",\"status\":\"ok\",\"result\":{\"pass\":false,\"differences\":[{\"path\":\"/result\",\"expected\":1.7976931348623157e308,\"observed\":null}]}}"
+  },
+  {
+   "id": "smallest-double",
+   "request": "{\"op\":\"fixtures/compare\",\"case\":{\"kind\":\"operation\",\"id\":\"echo\",\"operation\":\"x\",\"expect\":{\"result\":5e-324}},\"observed\":\"{\\\"profile\\\":\\\"umf.core-json/1\\\",\\\"status\\\":\\\"ok\\\",\\\"result\\\":null}\"}",
+   "envelope": "{\"profile\":\"umf.core-json/1\",\"status\":\"ok\",\"result\":{\"pass\":false,\"differences\":[{\"path\":\"/result\",\"expected\":5e-324,\"observed\":null}]}}"
+  },
+  {
+   "id": "integral-double",
+   "request": "{\"op\":\"fixtures/compare\",\"case\":{\"kind\":\"operation\",\"id\":\"echo\",\"operation\":\"x\",\"expect\":{\"result\":100}},\"observed\":\"{\\\"profile\\\":\\\"umf.core-json/1\\\",\\\"status\\\":\\\"ok\\\",\\\"result\\\":null}\"}",
+   "envelope": "{\"profile\":\"umf.core-json/1\",\"status\":\"ok\",\"result\":{\"pass\":false,\"differences\":[{\"path\":\"/result\",\"expected\":100.0,\"observed\":null}]}}"
+  },
+  {
+   "id": "astral-character-is-kept",
+   "request": "{\"op\":\"fixtures/compare\",\"case\":{\"kind\":\"operation\",\"id\":\"echo\",\"operation\":\"x\",\"expect\":{\"result\":\"\\ud83d\\ude00\"}},\"observed\":\"{\\\"profile\\\":\\\"umf.core-json/1\\\",\\\"status\\\":\\\"ok\\\",\\\"result\\\":null}\"}",
+   "envelope": "{\"profile\":\"umf.core-json/1\",\"status\":\"ok\",\"result\":{\"pass\":false,\"differences\":[{\"path\":\"/result\",\"expected\":\"😀\",\"observed\":null}]}}"
+  },
+  {
+   "id": "duplicate-key-is-refused",
+   "request": "{\"op\":\"core/hello\",\"op\":\"core/hello\"}",
+   "code": "ABI_REQUEST"
+  },
+  {
+   "id": "lone-high-surrogate-in-a-value",
+   "request": "{\"op\":\"fixtures/compare\",\"case\":{\"kind\":\"operation\",\"id\":\"echo\",\"operation\":\"x\",\"expect\":{\"result\":{\"a\":[\"x\",\"\\ud800\"]}}},\"observed\":\"{\\\"profile\\\":\\\"umf.core-json/1\\\",\\\"status\\\":\\\"ok\\\",\\\"result\\\":null}\"}",
+   "code": "JSON_LONE_SURROGATE",
+   "path": "/case/expect/result/a/1"
+  },
+  {
+   "id": "lone-low-surrogate-in-a-value",
+   "request": "{\"op\":\"fixtures/compare\",\"case\":{\"kind\":\"operation\",\"id\":\"echo\",\"operation\":\"x\",\"expect\":{\"result\":\"\\udc00\"}},\"observed\":\"{\\\"profile\\\":\\\"umf.core-json/1\\\",\\\"status\\\":\\\"ok\\\",\\\"result\\\":null}\"}",
+   "code": "JSON_LONE_SURROGATE",
+   "path": "/case/expect/result"
+  },
+  {
+   "id": "lone-surrogate-in-a-key",
+   "request": "{\"op\":\"fixtures/compare\",\"case\":{\"kind\":\"operation\",\"id\":\"echo\",\"operation\":\"x\",\"expect\":{\"result\":{\"\\ud800\":1}}},\"observed\":\"{\\\"profile\\\":\\\"umf.core-json/1\\\",\\\"status\\\":\\\"ok\\\",\\\"result\\\":null}\"}",
+   "code": "JSON_LONE_SURROGATE",
+   "path": "/case/expect/result"
+  },
+  {
+   "id": "escaped-backslash-is-not-a-surrogate",
+   "request": "{\"op\":\"fixtures/compare\",\"case\":{\"kind\":\"operation\",\"id\":\"echo\",\"operation\":\"x\",\"expect\":{\"result\":\"\\\\ud800\"}},\"observed\":\"{\\\"profile\\\":\\\"umf.core-json/1\\\",\\\"status\\\":\\\"ok\\\",\\\"result\\\":null}\"}",
+   "envelope": "{\"profile\":\"umf.core-json/1\",\"status\":\"ok\",\"result\":{\"pass\":false,\"differences\":[{\"path\":\"/result\",\"expected\":\"\\\\ud800\",\"observed\":null}]}}"
+  },
+  {
+   "id": "not-json",
+   "request": "{\"op\":",
+   "code": "ABI_REQUEST"
+  },
+  {
+   "id": "trailing-text",
+   "request": "{\"op\":\"core/hello\"} x",
+   "code": "ABI_REQUEST"
+  },
+  {
+   "id": "depth-256-is-admitted",
+   "request": "{\"op\":\"core/hello\",\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+   "status": "ok"
+  },
+  {
+   "id": "depth-257-is-refused",
+   "request": "{\"op\":\"core/hello\",\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+   "code": "LIMIT"
+  },
+  {
+   "id": "depth-256-is-walked-by-an-operation",
+   "request": "{\"op\":\"fixtures/compare\",\"case\":{\"kind\":\"operation\",\"id\":\"walk\",\"operation\":\"x\",\"expect\":{\"result\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}},\"observed\":\"{\\\"profile\\\":\\\"umf.core-json/1\\\",\\\"status\\\":\\\"ok\\\",\\\"result\\\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}\"}",
+   "envelope": "{\"profile\":\"umf.core-json/1\",\"status\":\"ok\",\"result\":{\"pass\":true,\"differences\":[]}}"
+  },
+  {
+   "id": "depth-257-is-refused-before-an-operation-walks-it",
+   "request": "{\"op\":\"fixtures/compare\",\"case\":{\"kind\":\"operation\",\"id\":\"walk\",\"operation\":\"x\",\"expect\":{\"result\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}},\"observed\":\"{\\\"profile\\\":\\\"umf.core-json/1\\\",\\\"status\\\":\\\"ok\\\",\\\"result\\\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}\"}",
+   "code": "LIMIT"
+  }
+ ]
+}

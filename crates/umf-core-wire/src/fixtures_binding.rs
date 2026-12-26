@@ -88,8 +88,30 @@ enum Outcome {
 }
 
 fn read_outcome(observed: &Value, ctx: &mut Context<'_>) -> Result<Outcome, EngineError> {
-    let envelope = text(observed)
-        .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
+    let source = text(observed).ok_or_else(|| {
+        fail(
+            "FIXTURE_OBSERVED",
+            "An operation case observes the response envelope text",
+        )
+    })?;
+    if let Ok(whole) = crate::json_face::read_value(&source) {
+        let named = |name: &str| field(&whole, name).and_then(text);
+        if named("profile").as_deref() == Some(crate::json_face::JSON_PROFILE) {
+            return match named("status").as_deref() {
+                Some("ok") => field(&whole, "result")
+                    .cloned()
+                    .map(Outcome::Result)
+                    .ok_or_else(|| fail("FIXTURE_OBSERVED", "The response envelope carries no result")),
+                Some("error") => Ok(Outcome::Error {
+                    code: named("code").unwrap_or_default(),
+                    path: named("path").unwrap_or_default(),
+                }),
+                _ => Err(fail("FIXTURE_OBSERVED", "The response envelope has no status")),
+            };
+        }
+    }
+    let envelope = serde_json::from_str::<serde_json::Value>(&source)
+        .ok()
         .filter(|value| value["profile"] == "umf.core-wire/1")
         .ok_or_else(|| {
             fail(
@@ -658,9 +680,8 @@ fn compare(request: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError>
     ]))
 }
 
-pub(crate) fn execute(request: &Value, ctx: &mut Context<'_>) -> Result<String, EngineError> {
-    let result = compare(request, ctx)?;
-    encode(&result, ctx)
+pub(crate) fn execute(request: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
+    compare(request, ctx)
 }
 
 pub(crate) fn execute_binary64(

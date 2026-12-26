@@ -496,7 +496,7 @@ pub(super) fn execute(
     operation: &str,
     request: &mut Value,
     ctx: &mut Context<'_>,
-) -> Result<String, EngineError> {
+) -> Result<Value, EngineError> {
     let mut raw = take_field(request, "resources").ok_or_else(|| {
         EngineError::new(
             "REQUEST",
@@ -505,7 +505,7 @@ pub(super) fn execute(
         )
     })?;
     let resources = build_resources(&mut raw, ctx)?;
-    execute_with_resources(operation, request, &resources, ctx)
+    execute_value(operation, request, &resources, ctx)
 }
 
 pub(super) fn build_resources(
@@ -609,6 +609,16 @@ pub(super) fn execute_with_resources(
     resources: &CodegenResources,
     ctx: &mut Context<'_>,
 ) -> Result<String, EngineError> {
+    let result = execute_value(operation, request, resources, ctx)?;
+    ctx.with_work_phase("native-inner-result-encoding", |ctx| ctx.with_tagged_transport_limit(|ctx| encode(&result, ctx)))
+}
+
+fn execute_value(
+    operation: &str,
+    request: &mut Value,
+    resources: &CodegenResources,
+    ctx: &mut Context<'_>,
+) -> Result<Value, EngineError> {
     let payload = field(request, "request").ok_or_else(|| {
         EngineError::new("REQUEST", Utf16::default(), "Codegen request is required")
     })?;
@@ -616,7 +626,7 @@ pub(super) fn execute_with_resources(
         Ok(result) => object(vec![("ok", Value::Bool(true)), ("result", result)]),
         Err(error) => semantic_error(error, operation, ctx)?,
     };
-    ctx.with_work_phase("native-inner-result-encoding", |ctx| ctx.with_tagged_transport_limit(|ctx| encode(&result, ctx)))
+    Ok(result)
 }
 
 pub(super) fn execute_host_read_v3(

@@ -59,9 +59,8 @@ func checkABI() error {
 	return checkErr
 }
 
-// Call runs one request, a JSON object with an "op" member, and returns the
-// "result" member of the ok envelope, or an *Error for a refusal.
-func Call(request []byte) (json.RawMessage, error) {
+// callRaw runs one request and returns the envelope bytes exactly as the library wrote them.
+func callRaw(request []byte) ([]byte, error) {
 	if err := checkABI(); err != nil {
 		return nil, err
 	}
@@ -77,7 +76,16 @@ func Call(request []byte) (json.RawMessage, error) {
 	}
 	raw := C.GoBytes(unsafe.Pointer(out), C.int(outLen))
 	C.umf_free(out, outLen)
+	return raw, nil
+}
 
+// Call runs one request, a JSON object with an "op" member, and returns the
+// "result" member of the ok envelope, or an *Error for a refusal.
+func Call(request []byte) (json.RawMessage, error) {
+	raw, err := callRaw(request)
+	if err != nil {
+		return nil, err
+	}
 	var env envelope
 	if err := json.Unmarshal(raw, &env); err != nil {
 		return nil, fmt.Errorf("umf: unreadable envelope: %w", err)
