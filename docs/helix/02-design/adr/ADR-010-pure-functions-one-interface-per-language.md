@@ -195,3 +195,28 @@ The owner decided these on 2026-12-23.
 | # | Question | Recommendation |
 | --- | --- | --- |
 | 3 | Is a load-time target a gate for retiring the addon? | No. Record the measured time, then retire |
+
+## Proposed amendment: prepared engine and stride hook (awaiting owner acceptance)
+
+This amendment is proposed with the prepared-engine sections of CONTRACT-067 and
+CONTRACT-906. Nothing above changes until the owner accepts it.
+
+- **Decision 1** gains two sentences.
+  - An immutable value that one function returns and the caller passes back to
+    later calls is an input, not state kept between calls. The Python
+    `_CodegenResources` over `CodegenResourcesHandle` is such a value.
+  - A language interface may supply one stride hook that the core calls at
+    fixed work intervals. The hook can only refuse with `CANCELLED`, `DEADLINE`
+    or `METER_FAILURE`, never change a result. The Python and Bun interfaces use
+    it for metering, cancellation and a per-call timeout. The core still has no
+    clock.
+- **Decision 3's C ABI table** gains one row.
+
+  | Rule | Shape |
+  | --- | --- |
+  | Prepared values | An opaque, immutable, caller-owned pointer, made by one prepare entry point and freed by one release function, with no global table. The C ABI supplies no stride hook. |
+
+It does not reopen pure functions, the one Rust core, execution in the host, the
+absence of a clock in the core, or retirement row 3 (`umf.prepared-abi/1` and
+its global handle table). SD-039 §3.1 and §3.8 change only when a Go slice needs
+action engines. Until then Go stays on the per-call transport.

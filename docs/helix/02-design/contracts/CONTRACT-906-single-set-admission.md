@@ -224,71 +224,74 @@ governs unchanged.
 
 ### Factory
 
-`create_action_engine` MUST return a prepared engine:
+`create_action_engine` returns a prepared engine (a `CodegenEngine` over one
+`CodegenResourcesHandle`):
 
-- It builds the engine once, through the explicit retained route, from the same
-  official packaged resources the factory loads today. The inventory, hash pins
-  and refusal rules are unchanged, and nothing falls back to a checkout.
-- The installed canonical route MUST NOT replace those resources unless its
-  resources are qualified as equal to the action resource set. That set includes
-  the optional Saga package.
-- The `singleSetCapabilities` handshake is part of preparation. It is charged to
+- It prepares the engine once, through the explicit retained route, from the
+  same official packaged resources it loads today. The inventory, hash pins and
+  refusal rules are unchanged, and nothing falls back to a checkout.
+- The installed canonical route replaces those resources only after its
+  resources are qualified as equal to the action resource set. That set
+  includes the optional Saga package.
+- The `singleSetCapabilities` handshake is part of preparation and is charged to
   the build allowance, once.
-
-Proposed signature:
 
 ```text
 create_action_engine(*, profile='cooperative', build_max_work=None,
                      max_work=None, meter=None, is_cancelled=None,
-                     now=None, deadline_ms=None) -> CodegenEngine
+                     now=None, deadline_ms=None,
+                     report_work=False) -> CodegenEngine
 ```
 
-- `build_max_work` bounds preparation, including the handshake. When it is
-  omitted, `max_work` bounds preparation, as today.
-- `max_work`, `meter` and `is_cancelled` are the engine's default controls for
-  each call.
-- `deadline_ms` keeps its existing absolute meaning, for compatibility.
+- **Preparation.** `build_max_work` is the build allowance. When it is omitted,
+  `max_work` is used, as today. `deadline_ms` and `now` bound preparation only,
+  and they end when the factory returns.
+- **Calls.** `max_work`, `meter` and `is_cancelled` are the engine's default
+  controls for each call. No deadline is carried over to calls.
 
 ### Operations
 
 Each operation (`prepare_single_set_action`, `admit_generated_action_invocation`,
-`admit_generated_record_values`) gains optional per-call keywords:
+`admit_generated_record_values`) takes optional per-call keywords:
 
 ```text
 (engine, request, *, max_work=None, meter=None, is_cancelled=None,
- now=None, timeout_ms=None)
+ now=None, timeout_ms=None, report_work=False)
 ```
 
-- When given, they replace the engine's defaults for that call only.
-- `timeout_ms` is measured from the start of that call, with the given `now`
-  clock.
-- A call is charged only for its own request, as the CONTRACT-067 proposal
-  states. It MUST NOT re-process the packaged resources.
-- A refused call leaves the engine usable for later calls.
-- The units charged by preparation and by each call are returned to the host as
-  data.
+- **Overrides.** A keyword given replaces the engine's default for that call only.
+- **The deadline.** `timeout_ms` is the only per-call deadline. It is measured
+  from the start of that call with the `now` given to that call, and it requires
+  `now`.
+- **What a call is charged.** A call is charged only for its own request. It
+  never re-processes the packaged resources. A refused call leaves the engine
+  usable.
+- **Units.** The operation returns its result unchanged. With
+  `report_work=True` it returns `(result, work_charged)` instead. A refusal
+  error carries `work_charged`. The factory with
+  `report_work=True` returns `(engine, work_charged)` for its build charge. The engine object stores no units.
 
 ### Metering semantics
 
 This replaces "Preserve existing cooperative/hard-isolated refusal and metering
 semantics" in the factory text above. Refusal semantics and profiles are
-unchanged. Metering follows the CONTRACT-067 proposal: two separate allowances,
-charges that follow the work done, and a deadline for each call. One prepared
-engine per process is the intended host pattern. Building an engine for each
-call remains valid, and it pays preparation each time.
+unchanged. Metering follows the CONTRACT-067 proposal.
+
+One prepared engine per process is the intended host pattern. Building an engine
+for each call remains valid, and it pays preparation each time.
 
 ### Qualification
 
-Counting work, never timing it:
+These tests count work and never time it:
 
-- **Two equal calls.** Two equal operation calls on one engine charge equal
-  units.
-- **Small call charge.** Neither call charges units that grow with the packaged
-  resource set.
-- **Linear preparation.** The preparation charge is linear in the packaged
-  resources, under the CONTRACT-067 bound.
-- **Unchanged results.** The existing factory refusal, handshake and semantic
-  vectors give the same results through the prepared engine.
+- **Equal calls.** Two equal operation calls on one engine report equal units,
+  and neither grows with the packaged resource set.
+- **Linear preparation.** The CONTRACT-067 linear-growth bound holds for
+  preparation.
+- **Unchanged results.** The existing refusal, handshake and semantic vectors
+  give the same results through the prepared engine.
+- **Deadlines.** A `deadline_ms` already past when a call starts does not refuse
+  that call. A `timeout_ms` that expires refuses only its call.
 
 ## Precedence and Compatibility
 
