@@ -64,6 +64,12 @@ jobs:
       - run: scripts/go-interface.sh
         env:
           CGO_ENABLED: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: go-digests-${{ matrix.os }}
+          path: target/go-digests-*.txt
+          if-no-files-found: warn
 
   # The Node addon is handed to the ts shards through the Actions cache, not as an artifact: 16 shards
   # downloading one artifact were flaky, and an unchanged addon is not rebuilt. The key hashes every

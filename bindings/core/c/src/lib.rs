@@ -84,7 +84,7 @@ pub unsafe extern "C" fn umf_free(result: *mut u8, result_len: usize) {
 mod tests {
     use super::*;
 
-    const REQUEST_DEPTH: usize = 127;
+    const REQUEST_DEPTH: usize = 256;
 
     fn call(request: &[u8]) -> (i32, String) {
         let (mut out, mut len) = (std::ptr::null_mut(), 0usize);
@@ -173,9 +173,11 @@ mod tests {
     fn depth_limit_is_exact() {
         // The request object is level 1; `x` nests arrays below it.
         let nest = |arrays: usize| format!("{{\"op\":\"core/hello\",\"x\":{}1{}}}", "[".repeat(arrays), "]".repeat(arrays));
-        let limit = REQUEST_DEPTH;
-        assert_eq!(call(nest(limit - 1).as_bytes()).0, 0);
-        assert_eq!(call(nest(limit).as_bytes()).0, 2);
+        let accepted = call(nest(REQUEST_DEPTH - 1).as_bytes());
+        assert_eq!(accepted.0, 0);
+        let refused = call(nest(REQUEST_DEPTH).as_bytes());
+        assert_eq!(refused.0, 1);
+        assert_eq!(code(&refused.1), "LIMIT");
     }
 
     #[test]

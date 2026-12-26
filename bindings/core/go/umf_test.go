@@ -31,7 +31,7 @@ func TestHello(t *testing.T) {
 }
 
 func TestRefusal(t *testing.T) {
-	_, err := Call([]byte(`{"op":"nope"}`))
+	_, err := Call([]byte(`{"op":"nope","resources":{}}`))
 	var refusal *Error
 	if !errors.As(err, &refusal) || refusal.Code == "ABI_REQUEST" {
 		t.Fatalf("expected a refusal, not a bad call, got %v", err)
@@ -83,7 +83,7 @@ func TestConcurrentCalls(t *testing.T) {
 	group.Wait()
 }
 
-const maxDepth = 127
+const maxDepth = 256
 
 func nested(depth int) []byte {
 	return []byte(`{"op":"core/hello","x":` + strings.Repeat("[", depth) + "1" + strings.Repeat("]", depth) + "}")
@@ -101,8 +101,8 @@ func TestDeepRequestOnGoroutineThread(t *testing.T) {
 		}
 		_, err := Call(nested(maxDepth))
 		var refusal *Error
-		if !errors.As(err, &refusal) || refusal.Code != "ABI_REQUEST" {
-			done <- fmt.Errorf("expected ABI_REQUEST for an over-deep request, got %v", err)
+		if !errors.As(err, &refusal) || refusal.Code != "LIMIT" {
+			done <- fmt.Errorf("expected LIMIT for an over-deep request, got %v", err)
 			return
 		}
 		done <- nil
