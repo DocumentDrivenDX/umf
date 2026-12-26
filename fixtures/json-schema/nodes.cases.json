@@ -1,0 +1,1566 @@
+{
+ "profile": "umf.fixtures/1",
+ "corpus": "json-schema-nodes",
+ "version": "1",
+ "cases": [
+  {
+   "kind": "operation",
+   "id": "r15-get-escaped-pointer",
+   "operation": "json-schema/getJsonSchemaNode",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "properties": {
+              "kind": "object",
+              "members": {
+               "a/b~c": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "string"
+                 }
+                }
+               }
+              }
+             },
+             "default": {
+              "kind": "object",
+              "members": {
+               "properties": {
+                "kind": "object",
+                "members": {
+                 "notASchema": {
+                  "kind": "number",
+                  "value": "3"
+                 }
+                }
+               }
+              }
+             },
+             "enum": {
+              "kind": "array",
+              "items": [
+               {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "fiction"
+                 }
+                }
+               }
+              ]
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "pointer": "/properties/a~1b~0c/type"
+   },
+   "expect": {
+    "result": {
+     "kind": "string",
+     "value": "string"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r15-empty-pointer-selects-root",
+   "operation": "json-schema/getJsonSchemaNode",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {}
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "pointer": ""
+   },
+   "expect": {
+    "result": {
+     "kind": "object",
+     "members": {}
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r15-pointer-without-slash",
+   "operation": "json-schema/getJsonSchemaNode",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "properties": {
+              "kind": "object",
+              "members": {
+               "a/b~c": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "string"
+                 }
+                }
+               }
+              }
+             },
+             "default": {
+              "kind": "object",
+              "members": {
+               "properties": {
+                "kind": "object",
+                "members": {
+                 "notASchema": {
+                  "kind": "number",
+                  "value": "3"
+                 }
+                }
+               }
+              }
+             },
+             "enum": {
+              "kind": "array",
+              "items": [
+               {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "fiction"
+                 }
+                }
+               }
+              ]
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "pointer": "properties"
+   },
+   "expect": {
+    "codes": [
+     "JSON_SCHEMA_POINTER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r15-invalid-escape",
+   "operation": "json-schema/getJsonSchemaNode",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "properties": {
+              "kind": "object",
+              "members": {
+               "a/b~c": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "string"
+                 }
+                }
+               }
+              }
+             },
+             "default": {
+              "kind": "object",
+              "members": {
+               "properties": {
+                "kind": "object",
+                "members": {
+                 "notASchema": {
+                  "kind": "number",
+                  "value": "3"
+                 }
+                }
+               }
+              }
+             },
+             "enum": {
+              "kind": "array",
+              "items": [
+               {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "fiction"
+                 }
+                }
+               }
+              ]
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "pointer": "/~2"
+   },
+   "expect": {
+    "codes": [
+     "JSON_SCHEMA_POINTER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r15-absent-node",
+   "operation": "json-schema/getJsonSchemaNode",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "properties": {
+              "kind": "object",
+              "members": {
+               "a/b~c": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "string"
+                 }
+                }
+               }
+              }
+             },
+             "default": {
+              "kind": "object",
+              "members": {
+               "properties": {
+                "kind": "object",
+                "members": {
+                 "notASchema": {
+                  "kind": "number",
+                  "value": "3"
+                 }
+                }
+               }
+              }
+             },
+             "enum": {
+              "kind": "array",
+              "items": [
+               {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "fiction"
+                 }
+                }
+               }
+              ]
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "pointer": "/absent"
+   },
+   "expect": {
+    "codes": [
+     "JSON_SCHEMA_POINTER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r16-replace-existing-node",
+   "operation": "json-schema/editJsonSchemaNode",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "$schema": {
+              "kind": "string",
+              "value": "https://json-schema.org/draft/2020-12/schema"
+             },
+             "$id": {
+              "kind": "string",
+              "value": "https://example.test/order"
+             },
+             "type": {
+              "kind": "string",
+              "value": "object"
+             },
+             "title": {
+              "kind": "string",
+              "value": "Order"
+             },
+             "properties": {
+              "kind": "object",
+              "members": {
+               "id": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "string"
+                 }
+                }
+               },
+               "amount": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "number"
+                 },
+                 "minimum": {
+                  "kind": "number",
+                  "value": "0"
+                 }
+                }
+               },
+               "lines": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "array"
+                 },
+                 "items": {
+                  "kind": "object",
+                  "members": {
+                   "$ref": {
+                    "kind": "string",
+                    "value": "#/$defs/Line"
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             },
+             "required": {
+              "kind": "array",
+              "items": [
+               {
+                "kind": "string",
+                "value": "id"
+               },
+               {
+                "kind": "string",
+                "value": "lines"
+               }
+              ]
+             },
+             "$defs": {
+              "kind": "object",
+              "members": {
+               "Line": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "object"
+                 },
+                 "properties": {
+                  "kind": "object",
+                  "members": {
+                   "sku": {
+                    "kind": "object",
+                    "members": {
+                     "type": {
+                      "kind": "string",
+                      "value": "string"
+                     }
+                    }
+                   },
+                   "quantity": {
+                    "kind": "object",
+                    "members": {
+                     "type": {
+                      "kind": "string",
+                      "value": "integer"
+                     },
+                     "minimum": {
+                      "kind": "number",
+                      "value": "1"
+                     }
+                    }
+                   }
+                  }
+                 },
+                 "required": {
+                  "kind": "array",
+                  "items": [
+                   {
+                    "kind": "string",
+                    "value": "sku"
+                   },
+                   {
+                    "kind": "string",
+                    "value": "quantity"
+                   }
+                  ]
+                 },
+                 "additionalProperties": {
+                  "kind": "boolean",
+                  "value": false
+                 }
+                }
+               }
+              }
+             },
+             "additionalProperties": {
+              "kind": "boolean",
+              "value": false
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "pointer": "/properties/amount/minimum",
+    "replacement": "10"
+   },
+   "expect": {
+    "result": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "$schema": {
+              "kind": "string",
+              "value": "https://json-schema.org/draft/2020-12/schema"
+             },
+             "$id": {
+              "kind": "string",
+              "value": "https://example.test/order"
+             },
+             "type": {
+              "kind": "string",
+              "value": "object"
+             },
+             "title": {
+              "kind": "string",
+              "value": "Order"
+             },
+             "properties": {
+              "kind": "object",
+              "members": {
+               "id": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "string"
+                 }
+                }
+               },
+               "amount": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "number"
+                 },
+                 "minimum": {
+                  "kind": "number",
+                  "value": "10"
+                 }
+                }
+               },
+               "lines": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "array"
+                 },
+                 "items": {
+                  "kind": "object",
+                  "members": {
+                   "$ref": {
+                    "kind": "string",
+                    "value": "#/$defs/Line"
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             },
+             "required": {
+              "kind": "array",
+              "items": [
+               {
+                "kind": "string",
+                "value": "id"
+               },
+               {
+                "kind": "string",
+                "value": "lines"
+               }
+              ]
+             },
+             "$defs": {
+              "kind": "object",
+              "members": {
+               "Line": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "object"
+                 },
+                 "properties": {
+                  "kind": "object",
+                  "members": {
+                   "sku": {
+                    "kind": "object",
+                    "members": {
+                     "type": {
+                      "kind": "string",
+                      "value": "string"
+                     }
+                    }
+                   },
+                   "quantity": {
+                    "kind": "object",
+                    "members": {
+                     "type": {
+                      "kind": "string",
+                      "value": "integer"
+                     },
+                     "minimum": {
+                      "kind": "number",
+                      "value": "1"
+                     }
+                    }
+                   }
+                  }
+                 },
+                 "required": {
+                  "kind": "array",
+                  "items": [
+                   {
+                    "kind": "string",
+                    "value": "sku"
+                   },
+                   {
+                    "kind": "string",
+                    "value": "quantity"
+                   }
+                  ]
+                 },
+                 "additionalProperties": {
+                  "kind": "boolean",
+                  "value": false
+                 }
+                }
+               }
+              }
+             },
+             "additionalProperties": {
+              "kind": "boolean",
+              "value": false
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r16-r26-replacement-checked",
+   "operation": "json-schema/editJsonSchemaNode",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "$schema": {
+              "kind": "string",
+              "value": "https://json-schema.org/draft/2020-12/schema"
+             },
+             "$id": {
+              "kind": "string",
+              "value": "https://example.test/order"
+             },
+             "type": {
+              "kind": "string",
+              "value": "object"
+             },
+             "title": {
+              "kind": "string",
+              "value": "Order"
+             },
+             "properties": {
+              "kind": "object",
+              "members": {
+               "id": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "string"
+                 }
+                }
+               },
+               "amount": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "number"
+                 },
+                 "minimum": {
+                  "kind": "number",
+                  "value": "0"
+                 }
+                }
+               },
+               "lines": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "array"
+                 },
+                 "items": {
+                  "kind": "object",
+                  "members": {
+                   "$ref": {
+                    "kind": "string",
+                    "value": "#/$defs/Line"
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             },
+             "required": {
+              "kind": "array",
+              "items": [
+               {
+                "kind": "string",
+                "value": "id"
+               },
+               {
+                "kind": "string",
+                "value": "lines"
+               }
+              ]
+             },
+             "$defs": {
+              "kind": "object",
+              "members": {
+               "Line": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "object"
+                 },
+                 "properties": {
+                  "kind": "object",
+                  "members": {
+                   "sku": {
+                    "kind": "object",
+                    "members": {
+                     "type": {
+                      "kind": "string",
+                      "value": "string"
+                     }
+                    }
+                   },
+                   "quantity": {
+                    "kind": "object",
+                    "members": {
+                     "type": {
+                      "kind": "string",
+                      "value": "integer"
+                     },
+                     "minimum": {
+                      "kind": "number",
+                      "value": "1"
+                     }
+                    }
+                   }
+                  }
+                 },
+                 "required": {
+                  "kind": "array",
+                  "items": [
+                   {
+                    "kind": "string",
+                    "value": "sku"
+                   },
+                   {
+                    "kind": "string",
+                    "value": "quantity"
+                   }
+                  ]
+                 },
+                 "additionalProperties": {
+                  "kind": "boolean",
+                  "value": false
+                 }
+                }
+               }
+              }
+             },
+             "additionalProperties": {
+              "kind": "boolean",
+              "value": false
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "pointer": "/properties/amount/minimum",
+    "replacement": "\"not number\""
+   },
+   "expect": {
+    "codes": [
+     "INVALID_EDIT"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r1-r17-incomplete-numerics-block-edit",
+   "operation": "json-schema/editJsonSchemaNode",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "minimum": {
+              "kind": "number",
+              "value": "9007199254740993"
+             },
+             "maximum": {
+              "kind": "number",
+              "value": "1e400"
+             },
+             "multipleOf": {
+              "kind": "number",
+              "value": "0.10000000000000000001"
+             },
+             "default": {
+              "kind": "number",
+              "value": "-0"
+             },
+             "x-unknown": {
+              "kind": "object",
+              "members": {
+               "kind": {
+                "kind": "string",
+                "value": "number"
+               },
+               "value": {
+                "kind": "string",
+                "value": "not encoding"
+               }
+              }
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "pointer": "/minimum",
+    "replacement": "1"
+   },
+   "expect": {
+    "codes": [
+     "UNSAFE_EDIT"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r17-unresolved-reference-blocks-edit",
+   "operation": "json-schema/editJsonSchemaNode",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "$ref": {
+              "kind": "string",
+              "value": "types/amount.json"
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "pointer": "/$ref",
+    "replacement": "\"other\""
+   },
+   "expect": {
+    "codes": [
+     "UNSAFE_EDIT"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r18-r26-no-implicit-creation",
+   "operation": "json-schema/editJsonSchemaNode",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "$schema": {
+              "kind": "string",
+              "value": "https://json-schema.org/draft/2020-12/schema"
+             },
+             "$id": {
+              "kind": "string",
+              "value": "https://example.test/order"
+             },
+             "type": {
+              "kind": "string",
+              "value": "object"
+             },
+             "title": {
+              "kind": "string",
+              "value": "Order"
+             },
+             "properties": {
+              "kind": "object",
+              "members": {
+               "id": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "string"
+                 }
+                }
+               },
+               "amount": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "number"
+                 },
+                 "minimum": {
+                  "kind": "number",
+                  "value": "0"
+                 }
+                }
+               },
+               "lines": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "array"
+                 },
+                 "items": {
+                  "kind": "object",
+                  "members": {
+                   "$ref": {
+                    "kind": "string",
+                    "value": "#/$defs/Line"
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             },
+             "required": {
+              "kind": "array",
+              "items": [
+               {
+                "kind": "string",
+                "value": "id"
+               },
+               {
+                "kind": "string",
+                "value": "lines"
+               }
+              ]
+             },
+             "$defs": {
+              "kind": "object",
+              "members": {
+               "Line": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "object"
+                 },
+                 "properties": {
+                  "kind": "object",
+                  "members": {
+                   "sku": {
+                    "kind": "object",
+                    "members": {
+                     "type": {
+                      "kind": "string",
+                      "value": "string"
+                     }
+                    }
+                   },
+                   "quantity": {
+                    "kind": "object",
+                    "members": {
+                     "type": {
+                      "kind": "string",
+                      "value": "integer"
+                     },
+                     "minimum": {
+                      "kind": "number",
+                      "value": "1"
+                     }
+                    }
+                   }
+                  }
+                 },
+                 "required": {
+                  "kind": "array",
+                  "items": [
+                   {
+                    "kind": "string",
+                    "value": "sku"
+                   },
+                   {
+                    "kind": "string",
+                    "value": "quantity"
+                   }
+                  ]
+                 },
+                 "additionalProperties": {
+                  "kind": "boolean",
+                  "value": false
+                 }
+                }
+               }
+              }
+             },
+             "additionalProperties": {
+              "kind": "boolean",
+              "value": false
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "pointer": "/properties/absent",
+    "replacement": "1"
+   },
+   "expect": {
+    "codes": [
+     "JSON_SCHEMA_POINTER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r18-no-append",
+   "operation": "json-schema/editJsonSchemaNode",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "$schema": {
+              "kind": "string",
+              "value": "https://json-schema.org/draft/2020-12/schema"
+             },
+             "$id": {
+              "kind": "string",
+              "value": "https://example.test/order"
+             },
+             "type": {
+              "kind": "string",
+              "value": "object"
+             },
+             "title": {
+              "kind": "string",
+              "value": "Order"
+             },
+             "properties": {
+              "kind": "object",
+              "members": {
+               "id": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "string"
+                 }
+                }
+               },
+               "amount": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "number"
+                 },
+                 "minimum": {
+                  "kind": "number",
+                  "value": "0"
+                 }
+                }
+               },
+               "lines": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "array"
+                 },
+                 "items": {
+                  "kind": "object",
+                  "members": {
+                   "$ref": {
+                    "kind": "string",
+                    "value": "#/$defs/Line"
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             },
+             "required": {
+              "kind": "array",
+              "items": [
+               {
+                "kind": "string",
+                "value": "id"
+               },
+               {
+                "kind": "string",
+                "value": "lines"
+               }
+              ]
+             },
+             "$defs": {
+              "kind": "object",
+              "members": {
+               "Line": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "object"
+                 },
+                 "properties": {
+                  "kind": "object",
+                  "members": {
+                   "sku": {
+                    "kind": "object",
+                    "members": {
+                     "type": {
+                      "kind": "string",
+                      "value": "string"
+                     }
+                    }
+                   },
+                   "quantity": {
+                    "kind": "object",
+                    "members": {
+                     "type": {
+                      "kind": "string",
+                      "value": "integer"
+                     },
+                     "minimum": {
+                      "kind": "number",
+                      "value": "1"
+                     }
+                    }
+                   }
+                  }
+                 },
+                 "required": {
+                  "kind": "array",
+                  "items": [
+                   {
+                    "kind": "string",
+                    "value": "sku"
+                   },
+                   {
+                    "kind": "string",
+                    "value": "quantity"
+                   }
+                  ]
+                 },
+                 "additionalProperties": {
+                  "kind": "boolean",
+                  "value": false
+                 }
+                }
+               }
+              }
+             },
+             "additionalProperties": {
+              "kind": "boolean",
+              "value": false
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "pointer": "/required/-",
+    "replacement": "\"x\""
+   },
+   "expect": {
+    "codes": [
+     "JSON_SCHEMA_POINTER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "r19-applicator-positions-only",
+   "operation": "json-schema/walkJsonSchema",
+   "input": {
+    "document": {
+     "umf": "0.10.0",
+     "id": "native-test",
+     "vocabularies": {
+      "umf.json-schema": {
+       "version": "0.1.0"
+      }
+     },
+     "modules": [
+      {
+       "id": "schema",
+       "namespace": "https://example.test/order",
+       "elements": [
+        {
+         "id": "schema",
+         "extensions": {
+          "umf.json-schema": {
+           "dialect": "https://json-schema.org/draft/2020-12/schema",
+           "baseUri": "https://example.test/order",
+           "root": {
+            "kind": "object",
+            "members": {
+             "properties": {
+              "kind": "object",
+              "members": {
+               "a/b~c": {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "string"
+                 }
+                }
+               }
+              }
+             },
+             "default": {
+              "kind": "object",
+              "members": {
+               "properties": {
+                "kind": "object",
+                "members": {
+                 "notASchema": {
+                  "kind": "number",
+                  "value": "3"
+                 }
+                }
+               }
+              }
+             },
+             "enum": {
+              "kind": "array",
+              "items": [
+               {
+                "kind": "object",
+                "members": {
+                 "type": {
+                  "kind": "string",
+                  "value": "fiction"
+                 }
+                }
+               }
+              ]
+             }
+            }
+           },
+           "resources": {}
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "expect": {
+    "result": [
+     {
+      "pointer": "",
+      "node": {
+       "kind": "object",
+       "members": {
+        "properties": {
+         "kind": "object",
+         "members": {
+          "a/b~c": {
+           "kind": "object",
+           "members": {
+            "type": {
+             "kind": "string",
+             "value": "string"
+            }
+           }
+          }
+         }
+        },
+        "default": {
+         "kind": "object",
+         "members": {
+          "properties": {
+           "kind": "object",
+           "members": {
+            "notASchema": {
+             "kind": "number",
+             "value": "3"
+            }
+           }
+          }
+         }
+        },
+        "enum": {
+         "kind": "array",
+         "items": [
+          {
+           "kind": "object",
+           "members": {
+            "type": {
+             "kind": "string",
+             "value": "fiction"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     {
+      "pointer": "/properties/a~1b~0c",
+      "node": {
+       "kind": "object",
+       "members": {
+        "type": {
+         "kind": "string",
+         "value": "string"
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}
