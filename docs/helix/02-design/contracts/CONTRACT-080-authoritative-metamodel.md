@@ -46,8 +46,12 @@ operators, malformed declarations, dangling targets and duplicate identities.
 The compiler MUST parse independently of generated document validation, using
 bounded safe JSON-compatible YAML admission. It MUST generate from a clean tree,
 self-validate the model afterwards, and reach a byte-identical second-generation
-fixed point. `--check` MUST write nothing and fail on stale/missing/extra outputs.
-Every generated resource MUST identify its model/compiler provenance.
+fixed point. `--check` MUST change no tracked file and fail on
+stale/missing/extra outputs; given `--record`, it also writes the build record
+to a path that is not tracked.
+Every generated resource MUST identify its model fingerprint and compiler
+version; the full compiler source closure is recorded in the build record, as
+set out in "Compiler provenance and the build record" below.
 Here self-validation means current core structural admission plus the compiler's
 closed metamodel vocabulary checks. An ordinary empty semantic registry does not
 provide complete semantic validation of the metamodel extension; its report
@@ -59,6 +63,171 @@ standalone structural validation, `spec/metamodel/generated/python-shapes.json`,
 generated `spec/metamodel/package.json` vocabulary manifest, and shared
 `spec/metamodel/generated/{core-constraints,domain-policy}.json`. Exact export
 names and program grammar MUST be frozen here before delegated integration.
+
+### Compiler provenance and the build record (2026-12-25 amendment)
+
+Status: proposed. It takes effect when the owner accepts it, and no generator
+or check changes before then.
+
+The problem it solves: the compiler digest covered every file of `umf-core`,
+`umf-metamodel`, `umf-tagged-wire`, `umf-metamodel-cli`, `Cargo.toml` and
+`Cargo.lock`. It was written into every generated resource. The output
+manifest also hashed every file under `crates/` and `bindings/`. As a result,
+any Rust change rewrote the generated files even when their content did not
+change, and two such changes always conflicted. A second whole-tree digest,
+`actionPlanProducerBuild` in `src/extensions/actions/plan-identity.ts`, hashes
+every `{src,spec}/**/*.{ts,json}` file, the generated outputs included, so any
+TypeScript or spec JSON edit rewrote that line too. Provenance stays exact, but
+it moves out of the committed files.
+
+**Dependency: the whole-tree action-plan digest is dropped first.** Nothing
+reads `actionPlanProducerBuild`. The producer build that CONTRACT-902 pins is
+computed inside the Rust action-plan adapter from its own source and the plan
+model schema. Pull request 440 removes the constant and its generator line
+(`scripts/actions-plan-identity.ts`), and keeps `actionPlanModelSchemaDigest`.
+This amendment depends on that change. If 440 has not merged when step 2 below
+starts, step 2 includes the removal. Without it, generated files still churn and
+conflict on that line.
+
+**What a generated file carries.** Each generated resource that identifies its
+provenance carries exactly two values: the model fingerprint (sha256 of the
+bytes of `spec/metamodel/umf.yaml`) and the compiler version. The compiler
+version is the package version of `crates/umf-metamodel-cli`, which the compiler
+emits itself; the caller does not supply it. The header/`$comment` reads
+`Generated from spec/metamodel/umf.yaml; model <sha256>; compiler <version>`.
+`spec/metamodel/generated/manifest.json` changes profile to
+`umf.metamodel.outputs/2` and holds only `profile`,
+`provenance: {modelSha256, compilerVersion}` and `outputs` (per-path sha256
+and byte length). It no longer holds `sources`, `compilerInputs`,
+`workspaceInputs` or `backend`. Resources that carry no provenance keyword today
+(the operation resources, `spec/metamodel/package.json`) still carry none. So a
+committed generated file changes only when the model, the compiler version or
+the generated content changes. The compiler version is the workspace release
+version, which `scripts/set-version.py` bumps. Every release therefore rewrites
+every generated header and the downstream copies and pins that include them,
+once, in the version commit. Releases already did this through `Cargo.lock`.
+
+**Where the full fingerprint goes.** A generation run given `--record <path>` also
+writes a build record with profile `umf.metamodel.build-record/1` to that
+path. The path MUST NOT be a tracked file; the runner's temporary directory or
+the ignored `target/` are the expected places. The record is never committed,
+and the repository's artifact rules apply to it. It holds:
+- the model fingerprint and the compiler version;
+- `compilerSha256`, with the same closure as before: the four compiler crates,
+  workspace manifest, lock, toolchain and cargo config files, and the declared
+  compile resources;
+- the per-file `sources`, `compilerInputs`, `workspaceInputs` and `backend.inputs`
+  maps, as they were defined in `umf.metamodel.outputs/1`;
+- the build environment that the compiler cache key already includes
+  (`RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`, `CARGO_BUILD_TARGET`,
+  `RUSTUP_TOOLCHAIN`), the `rustc` version and the host target triple;
+- the compiled executable's `binarySha256` from its source attestation, which
+  depends on that platform;
+- the output hashes, identical to the committed manifest's `outputs`;
+- the source commit when the tree is a git checkout.
+
+The `canonical_codegen_literals.rs` exclusion from the compiler digest is
+removed: the literals no longer embed a compiler digest, so there is no cycle.
+The source-cohort checks before and after generation stay as they are. They now
+compare against the record's maps.
+
+**How a release keeps exact provenance.** `release.yml`'s tagged run gains a
+`bun run check:metamodel -- --record "$RUNNER_TEMP/metamodel-build-record.json"`
+step. It runs on the linux-x86_64 build leg, which already has cargo and bun.
+That step uploads the record as the workflow artifact `metamodel-build-record`.
+The finalize dispatch (`qualified_run_id`) downloads that artifact from the
+qualified run, together with the `dist-*` assets, into the release assets. So
+`SHA256SUMS` and the build-provenance attestation cover it. A consumer holding a
+released resource verifies its sha256 against the record's `outputs`. The record
+then names the exact compiler source closure, lock, build environment and
+executable digest. Pull request and main CI upload the record as a workflow
+artifact from the job that runs `check:metamodel`. Between releases, the commit
+identifies the source.
+
+**How a stale generated file is still caught.** `--check` keeps its current
+meaning. It compiles the current tree, regenerates every output in memory,
+compares bytes and fails on stale, missing or extra files. It changes no tracked
+file; its build cache under the ignored `target/` and the record at the
+`--record` path are its only writes. A change that alters output content
+therefore still fails until the outputs are regenerated. A change that does not
+alter output content no longer needs a commit.
+
+One race remains. Two changes can each pass against their own base and merge
+cleanly while their combination produces different output, for example one
+compiler change and an unrelated model change. Until now, the shared digest
+lines forced a textual conflict between such changes. After this amendment, the
+committed manifest's per-output hash line still conflicts whenever both sides
+change the same output. It closes the rest with the repository's own workflows
+and merge order:
+- `ci.yml`'s generated-files step, on pull requests, fetches main as it is when
+  the job runs and merges it into the tree under test. It then runs
+  `check:metamodel` and every generator `--check` on that merge, not only on the
+  merge GitHub prepared at push time.
+- `check:metamodel` and the generator checks run on every push to main.
+- Pull requests that change code merge one at a time. The next one merges only
+  after main's checks have passed on the commit the previous merge produced.
+
+**What the owner should know.** A stale generated file can still reach main in
+two ways. In the first, two pull requests each pass their checks and merge
+without a conflict, but together they change a generated file that neither of
+them regenerated. Nothing checks the exact merged result before it lands; the
+check runs on main right after the merge. If the next code pull request merges
+only after main is green again, at most one code merge sits on the stale state,
+and one regeneration pull request fixes it. That bound rests on the
+one-at-a-time merge order being followed. Nothing in the repository enforces
+it: main has no protection and no required checks. Pull requests that change
+documents only are outside that order. They can merge on top of a stale main
+before anyone reads main's check, so more than one commit can sit on the stale
+state, although they add no staleness of their own. In the second, a single pull
+request merged with red or unrun checks lands stale generated content directly,
+with no race at all. That is possible today too. Until now, though, the
+digest-line conflicts made most such merges fail as text conflicts, and this
+change removes those conflicts. A stale commit cannot qualify as a release,
+because the tagged run's record step is a `--check`, although the tag itself can
+still be pushed. In exchange, pull requests that do not change generated content
+need no regeneration and no longer conflict.
+
+**Generators and checks that change.**
+- `crates/umf-metamodel` renders the two-value header. `umf-metamodel-cli` and
+  `umf-cli` stop taking or emitting a caller-supplied compiler digest and
+  report `compilerVersion`.
+- `scripts/metamodel/build.ts` writes the `outputs/2` manifest and, given
+  `--record`, the build record. `scripts/metamodel/source-closure.ts` drops
+  `compilerDigestExcluded`.
+- `scripts/actions-plan-identity.ts` writes only `actionPlanModelSchemaDigest`
+  (pull request 440, above).
+- `scripts/set-version.py` drops the second `build.ts` run from its
+  regeneration chain. That run existed only because the manifest listed the
+  literals file.
+- Downstream copies and pins are regenerated once by their own commands:
+  `tools/generate_codegen_resource_literals.py`,
+  `scripts/action-runtime-resources.py`,
+  `scripts/sync-codegen-resources.py --write`. After that they change only
+  when content changes.
+- Tests: `crates/umf-metamodel/tests/compiler.rs`,
+  `crates/umf-metamodel-cli/tests/input_limit.rs`,
+  `tests/rust-core/compiler-parity.test.ts` (its `workspaceInputs` assertions
+  move to the build record) and `tests/metamodel/*`. Frozen historical fixtures
+  under `tests/rust-core/fixtures/` and `python/tests/fixtures/` stay byte-for-byte.
+- `docs/helix/05-deploy/reference/model/metamodel.ts` types the new provenance.
+- `.github/workflows/ci.yml`: the generated-files step runs every generator
+  `--check` (today it runs three of them), merges current main on pull requests
+  and uploads the record. `.github/workflows/release.yml`: the
+  tagged run's record step, and finalize carrying the record into the release
+  assets.
+
+**Migration order.** Each step is one pull request, and each leaves main green.
+1. Accept this amendment, and merge pull request 440.
+2. Compiler, build script, tests, and the `ci.yml` and `release.yml` changes
+   together, with one regeneration of every output and downstream copy by the
+   repository's own commands. CI must pass `check:metamodel` and every
+   generator `--check` on that commit. Because the record steps land in the same
+   commit that removes the digest from the committed files, no release can
+   carry exact compiler provenance nowhere. Earlier releases keep the provenance
+   embedded in their own resources.
+3. Open pull requests that carry regenerated files merge main and regenerate
+   once more. After that, a change that leaves output content the same carries
+   no generated files.
 
 ### Versioned Core operation-resource outputs (2026-10-26 amendments)
 
@@ -128,8 +297,9 @@ existing Cardinality conditional fragments without widening the normal
 `object` shape.
 
 The six operation-resource paths are additional outputs in the metamodel's
-generated manifest. Each path/hash entry is bound to that manifest's model and
-compiler source hashes. The compiler does not inject `$comment` or other
+generated manifest. Each path/hash entry is bound to that manifest's model
+fingerprint and compiler version, and through the build record to the full
+compiler source closure. The compiler does not inject `$comment` or other
 provenance keywords into these resources; the manifest is their provenance
 record. The operation-resource declarations establish authority for the current
 resource bytes from their respective amendments forward. They do not reconstruct
@@ -182,7 +352,7 @@ callbacks beyond the explicit registry boundary.
 
 `scripts/metamodel/build.ts` owns write and no-write `--check` modes. The generated
 artifact inventory is `spec/metamodel/generated/manifest.json`; all output hashes
-and source model/compiler hashes are checked. `spec/metamodel/package.json` is
+and the model fingerprint and compiler version are checked. `spec/metamodel/package.json` is
 compiler-owned. Runtime `src/validation/constraint-kernel.ts` exports
 `runCoreConstraints(document, registry)`; Python executes the identical inert
 program and domain policy. `tests/metamodel/` owns compiler, opcode, model mutation
@@ -403,14 +573,14 @@ the compiler accepts independently admitted source, then checks the complete clo
 vocabulary/program/policy before emitting. Its filesystem CLI is `crates/umf-cli`.
 The eleven canonical output paths listed above remain compiler-owned, including
 the output manifest and `python/umf_access/src/umf_access/generated_core.py`.
-Current schemas/program/domain-policy/shapes must match predecessor meanings;
-compiler provenance changes identify the new Rust source closure and Cargo.lock.
-The manifest retains `umf.metamodel.outputs/1` with truthful successor provenance.
-Its `sources` names the actual Rust compiler/runtime helper closure, Cargo.lock
+Current schemas/program/domain-policy/shapes must match predecessor meanings.
+The build record, not a committed file, identifies the Rust source closure and
+Cargo.lock behind each generation ("Compiler provenance and the build record").
+The record's `sources` names the actual Rust compiler/runtime helper closure, Cargo.lock
 and explicit build-backend inputs; the compiler digest MUST NOT retain the retired
 TypeScript compiler identity. Hashes use UTF-8 output bytes, never host object
 serialization. Successor generation is byte-identical on its second pass and
-`--check` remains entirely non-writing, detecting missing/stale/extra files.
+`--check` changes no tracked file, detecting missing/stale/extra files.
 
 `src/generated/core-validators.ts` may remain a pinned Ajv standalone build output
 until the default JS cutover in R7. This is an explicit third-party build backend,
