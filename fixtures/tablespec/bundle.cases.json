@@ -1,0 +1,1589 @@
+{
+  "profile": "umf.fixtures/1",
+  "corpus": "tablespec-bundle",
+  "version": "1",
+  "cases": [
+    {
+      "kind": "operation",
+      "id": "r20-bundle-absolute",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+          "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+          "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+          "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+          "notes.txt": "opaque future file\n",
+          "/absolute": "x"
+        },
+        "id": "bad"
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_PATH"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r20-bundle-backslash",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+          "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+          "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+          "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+          "notes.txt": "opaque future file\n",
+          "columns\\x": "x"
+        },
+        "id": "bad"
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_PATH"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r20-bundle-dot",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+          "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+          "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+          "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+          "notes.txt": "opaque future file\n",
+          "./x": "x"
+        },
+        "id": "bad"
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_PATH"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r20-bundle-inner-parent",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+          "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+          "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+          "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+          "notes.txt": "opaque future file\n",
+          "columns/../x": "x"
+        },
+        "id": "bad"
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_PATH"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r20-bundle-no-columns",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+          "notes.txt": "opaque future file\n"
+        },
+        "id": "bad"
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_SPLIT"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r20-bundle-no-table",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+          "notes.txt": "opaque future file\n"
+        },
+        "id": "bad"
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_SPLIT"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r20-bundle-one-path",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n"
+        },
+        "id": "bad"
+      },
+      "expect": {
+        "codes": [
+          "REQUEST"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r20-bundle-parent",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+          "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+          "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+          "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+          "notes.txt": "opaque future file\n",
+          "../x": "x"
+        },
+        "id": "bad"
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_PATH"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r21-bundle-import",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+          "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+          "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+          "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+          "notes.txt": "opaque future file\n"
+        },
+        "id": "split"
+      },
+      "expect": {
+        "result": {
+          "umf": "0.10.0",
+          "id": "split",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "t"
+                  },
+                  "future": {
+                    "kind": "number",
+                    "value": "9007199254740993"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "a"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "VARCHAR"
+                          },
+                          "length": {
+                            "kind": "number",
+                            "value": "80"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "z"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          },
+                          "derivation": {
+                            "kind": "object",
+                            "members": {
+                              "strategy": {
+                                "kind": "string",
+                                "value": "base_column"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"t\",\"future\":9007199254740993,\"columns\":[{\"name\":\"a\",\"data_type\":\"VARCHAR\",\"length\":80},{\"name\":\"z\",\"data_type\":\"INTEGER\",\"future\":\"keep\",\"derivation\":{\"strategy\":\"base_column\"}}]}",
+              "originalFormat": "json",
+              "splitFiles": {
+                "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+                "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+                "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+                "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+                "notes.txt": "opaque future file\n"
+              }
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "t",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "a",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:1",
+                  "name": "z",
+                  "extensions": {},
+                  "scalarType": "integer"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r21-unicode-order",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+          "columns/𐀀.yaml": "column: {name: astral, data_type: INTEGER}",
+          "columns/.yaml": "column: {name: bmp, data_type: INTEGER}"
+        },
+        "id": "unicode"
+      },
+      "expect": {
+        "result": {
+          "umf": "0.10.0",
+          "id": "unicode",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "t"
+                  },
+                  "future": {
+                    "kind": "number",
+                    "value": "9007199254740993"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "bmp"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "astral"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"t\",\"future\":9007199254740993,\"columns\":[{\"name\":\"bmp\",\"data_type\":\"INTEGER\"},{\"name\":\"astral\",\"data_type\":\"INTEGER\"}]}",
+              "originalFormat": "json",
+              "splitFiles": {
+                "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+                "columns/𐀀.yaml": "column: {name: astral, data_type: INTEGER}",
+                "columns/.yaml": "column: {name: bmp, data_type: INTEGER}"
+              }
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "t",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "bmp",
+                  "extensions": {},
+                  "scalarType": "integer"
+                },
+                {
+                  "id": "column:1",
+                  "name": "astral",
+                  "extensions": {},
+                  "scalarType": "integer"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r22-bundle-duplicate",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+          "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+          "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+          "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+          "notes.txt": "opaque future file\n",
+          "columns/b.yaml": "column: {name: a, data_type: TEXT}"
+        },
+        "id": "bad"
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_COLUMN"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r22-bundle-wrapper-array",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+          "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+          "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+          "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+          "notes.txt": "opaque future file\n",
+          "columns/b.yaml": "column: [b]\n"
+        },
+        "id": "bad"
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_COLUMN"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r22-bundle-wrapper-missing",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+          "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+          "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+          "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+          "notes.txt": "opaque future file\n",
+          "columns/b.yaml": "name: b\ndata_type: TEXT\n"
+        },
+        "id": "bad"
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_COLUMN"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r23-bundle-export-column-edit",
+      "operation": "tablespec/exportTableSpecBundle",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "split",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "t"
+                  },
+                  "future": {
+                    "kind": "number",
+                    "value": "9007199254740993"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "a"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "VARCHAR"
+                          },
+                          "length": {
+                            "kind": "number",
+                            "value": "80"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "z"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "DECIMAL"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          },
+                          "derivation": {
+                            "kind": "object",
+                            "members": {
+                              "strategy": {
+                                "kind": "string",
+                                "value": "primary_key"
+                              }
+                            }
+                          },
+                          "precision": {
+                            "kind": "number",
+                            "value": "18"
+                          },
+                          "scale": {
+                            "kind": "number",
+                            "value": "4"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"t\",\"future\":9007199254740993,\"columns\":[{\"name\":\"a\",\"data_type\":\"VARCHAR\",\"length\":80},{\"name\":\"z\",\"data_type\":\"INTEGER\",\"future\":\"keep\",\"derivation\":{\"strategy\":\"base_column\"}}]}",
+              "originalFormat": "json",
+              "splitFiles": {
+                "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+                "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+                "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+                "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+                "notes.txt": "opaque future file\n"
+              }
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "t",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "a",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:1",
+                  "name": "z",
+                  "extensions": {},
+                  "scalarType": "decimal"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+          "columns/z.yaml": "{\"column\":{\"name\":\"z\",\"data_type\":\"DECIMAL\",\"future\":\"keep\",\"derivation\":{\"strategy\":\"inline\"},\"precision\":18,\"scale\":4},\"derivation\":{\"strategy\":\"primary_key\"},\"validations\":[],\"futureSibling\":true}\n",
+          "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+          "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+          "notes.txt": "opaque future file\n"
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r23-bundle-export-rename",
+      "operation": "tablespec/exportTableSpecBundle",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "shadow",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "orders"
+                  },
+                  "description": {
+                    "kind": "string",
+                    "value": "Original"
+                  },
+                  "primary_key": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "string",
+                        "value": "id"
+                      }
+                    ]
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "order_id"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "note"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TEXT"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"orders\",\"description\":\"Original\",\"primary_key\":[\"id\"],\"columns\":[{\"name\":\"id\",\"data_type\":\"INTEGER\"},{\"name\":\"note\",\"data_type\":\"TEXT\"}]}",
+              "originalFormat": "json",
+              "splitFiles": {
+                "table.yaml": "version: \"1.0\"\ntable_name: orders\ndescription: Original\nprimary_key: [id]\ncolumns: [{name: shadowed, data_type: TEXT}]\n",
+                "columns/01-id.yaml": "column: {name: id, data_type: INTEGER}\nfutureSibling: retained\n",
+                "columns/02-note.yaml": "column: {name: note, data_type: TEXT}\n",
+                "notes.txt": "Keep exactly\n"
+              }
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "orders",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "order_id",
+                  "extensions": {},
+                  "scalarType": "integer"
+                },
+                {
+                  "id": "column:1",
+                  "name": "note",
+                  "extensions": {},
+                  "scalarType": "string"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": {
+          "table.yaml": "version: \"1.0\"\ntable_name: orders\ndescription: Original\nprimary_key: [id]\ncolumns: [{name: shadowed, data_type: TEXT}]\n",
+          "columns/01-id.yaml": "{\"column\":{\"name\":\"order_id\",\"data_type\":\"INTEGER\"},\"futureSibling\":\"retained\"}\n",
+          "columns/02-note.yaml": "column: {name: note, data_type: TEXT}\n",
+          "notes.txt": "Keep exactly\n"
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r23-bundle-export-table-edit",
+      "operation": "tablespec/exportTableSpecBundle",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "shadow",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "orders"
+                  },
+                  "description": {
+                    "kind": "string",
+                    "value": "Table-only edit"
+                  },
+                  "primary_key": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "string",
+                        "value": "id"
+                      }
+                    ]
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "id"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "note"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TEXT"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"orders\",\"description\":\"Original\",\"primary_key\":[\"id\"],\"columns\":[{\"name\":\"id\",\"data_type\":\"INTEGER\"},{\"name\":\"note\",\"data_type\":\"TEXT\"}]}",
+              "originalFormat": "json",
+              "splitFiles": {
+                "table.yaml": "version: \"1.0\"\ntable_name: orders\ndescription: Original\nprimary_key: [id]\ncolumns: [{name: shadowed, data_type: TEXT}]\n",
+                "columns/01-id.yaml": "column: {name: id, data_type: INTEGER}\nfutureSibling: retained\n",
+                "columns/02-note.yaml": "column: {name: note, data_type: TEXT}\n",
+                "notes.txt": "Keep exactly\n"
+              }
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "orders",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "id",
+                  "extensions": {},
+                  "scalarType": "integer"
+                },
+                {
+                  "id": "column:1",
+                  "name": "note",
+                  "extensions": {},
+                  "scalarType": "string"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": {
+          "table.yaml": "{\"version\":\"1.0\",\"table_name\":\"orders\",\"description\":\"Table-only edit\",\"primary_key\":[\"id\"],\"columns\":[{\"name\":\"shadowed\",\"data_type\":\"TEXT\"}]}\n",
+          "columns/01-id.yaml": "column: {name: id, data_type: INTEGER}\nfutureSibling: retained\n",
+          "columns/02-note.yaml": "column: {name: note, data_type: TEXT}\n",
+          "notes.txt": "Keep exactly\n"
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r23-bundle-export-unchanged",
+      "operation": "tablespec/exportTableSpecBundle",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "split",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "t"
+                  },
+                  "future": {
+                    "kind": "number",
+                    "value": "9007199254740993"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "a"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "VARCHAR"
+                          },
+                          "length": {
+                            "kind": "number",
+                            "value": "80"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "z"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          },
+                          "derivation": {
+                            "kind": "object",
+                            "members": {
+                              "strategy": {
+                                "kind": "string",
+                                "value": "base_column"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"t\",\"future\":9007199254740993,\"columns\":[{\"name\":\"a\",\"data_type\":\"VARCHAR\",\"length\":80},{\"name\":\"z\",\"data_type\":\"INTEGER\",\"future\":\"keep\",\"derivation\":{\"strategy\":\"base_column\"}}]}",
+              "originalFormat": "json",
+              "splitFiles": {
+                "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+                "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+                "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+                "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+                "notes.txt": "opaque future file\n"
+              }
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "t",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "a",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:1",
+                  "name": "z",
+                  "extensions": {},
+                  "scalarType": "integer"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+          "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+          "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+          "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+          "notes.txt": "opaque future file\n"
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r24-split-delete-column",
+      "operation": "tablespec/exportTableSpecBundle",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "split",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "t"
+                  },
+                  "future": {
+                    "kind": "number",
+                    "value": "9007199254740993"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "a"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "VARCHAR"
+                          },
+                          "length": {
+                            "kind": "number",
+                            "value": "80"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"t\",\"future\":9007199254740993,\"columns\":[{\"name\":\"a\",\"data_type\":\"VARCHAR\",\"length\":80},{\"name\":\"z\",\"data_type\":\"INTEGER\",\"future\":\"keep\",\"derivation\":{\"strategy\":\"base_column\"}}]}",
+              "originalFormat": "json",
+              "splitFiles": {
+                "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+                "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+                "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+                "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+                "notes.txt": "opaque future file\n"
+              }
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "t",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "a",
+                  "extensions": {},
+                  "scalarType": "string"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_SPLIT"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r24-split-insert-column",
+      "operation": "tablespec/exportTableSpecBundle",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "split",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "t"
+                  },
+                  "future": {
+                    "kind": "number",
+                    "value": "9007199254740993"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "a"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "VARCHAR"
+                          },
+                          "length": {
+                            "kind": "number",
+                            "value": "80"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "z"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          },
+                          "derivation": {
+                            "kind": "object",
+                            "members": {
+                              "strategy": {
+                                "kind": "string",
+                                "value": "base_column"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "extra"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "TEXT"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"t\",\"future\":9007199254740993,\"columns\":[{\"name\":\"a\",\"data_type\":\"VARCHAR\",\"length\":80},{\"name\":\"z\",\"data_type\":\"INTEGER\",\"future\":\"keep\",\"derivation\":{\"strategy\":\"base_column\"}}]}",
+              "originalFormat": "json",
+              "splitFiles": {
+                "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+                "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+                "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+                "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+                "notes.txt": "opaque future file\n"
+              }
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "t",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "a",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:1",
+                  "name": "z",
+                  "extensions": {},
+                  "scalarType": "integer"
+                },
+                {
+                  "id": "column:2",
+                  "name": "extra",
+                  "extensions": {},
+                  "scalarType": "string"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_SPLIT"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r25-export-split",
+      "operation": "tablespec/exportTableSpec",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "split",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "t"
+                  },
+                  "future": {
+                    "kind": "number",
+                    "value": "9007199254740993"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "a"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "VARCHAR"
+                          },
+                          "length": {
+                            "kind": "number",
+                            "value": "80"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "z"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          },
+                          "future": {
+                            "kind": "string",
+                            "value": "keep"
+                          },
+                          "derivation": {
+                            "kind": "object",
+                            "members": {
+                              "strategy": {
+                                "kind": "string",
+                                "value": "base_column"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"t\",\"future\":9007199254740993,\"columns\":[{\"name\":\"a\",\"data_type\":\"VARCHAR\",\"length\":80},{\"name\":\"z\",\"data_type\":\"INTEGER\",\"future\":\"keep\",\"derivation\":{\"strategy\":\"base_column\"}}]}",
+              "originalFormat": "json",
+              "splitFiles": {
+                "table.yaml": "version: \"1.0\"\ntable_name: t\nfuture: 9007199254740993\n",
+                "columns/z.yaml": "column:\n  name: z\n  data_type: INTEGER\n  future: keep\n  derivation: {strategy: inline}\nderivation: {strategy: base_column}\nvalidations: []\nfutureSibling: true\n",
+                "columns/a.yaml": "column: {name: a, data_type: VARCHAR, length: 80}\n",
+                "expectations.yaml": "expectations: []\nfutureSuite: retained\n",
+                "notes.txt": "opaque future file\n"
+              }
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "t",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "a",
+                  "extensions": {},
+                  "scalarType": "string"
+                },
+                {
+                  "id": "column:1",
+                  "name": "z",
+                  "extensions": {},
+                  "scalarType": "integer"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_SPLIT"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r26-sidecar-only-0x20",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\n",
+          "columns/f.yaml ": "column: {name: c5, data_type: INTEGER}\n"
+        },
+        "id": "no-columns"
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_SPLIT"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r26-sidecar-only-0x2028",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\n",
+          "columns/d.yaml ": "column: {name: c3, data_type: INTEGER}\n"
+        },
+        "id": "no-columns"
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_SPLIT"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r26-sidecar-only-0x2029",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\n",
+          "columns/e.yaml ": "column: {name: c4, data_type: INTEGER}\n"
+        },
+        "id": "no-columns"
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_SPLIT"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r26-sidecar-only-0xa",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\n",
+          "columns/b.yaml\n": "column: {name: c1, data_type: INTEGER}\n"
+        },
+        "id": "no-columns"
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_SPLIT"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r26-sidecar-only-0xd",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\n",
+          "columns/c.yaml\r": "column: {name: c2, data_type: INTEGER}\n"
+        },
+        "id": "no-columns"
+      },
+      "expect": {
+        "codes": [
+          "TABLESPEC_SPLIT"
+        ]
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r26-suffix-export",
+      "operation": "tablespec/exportTableSpecBundle",
+      "input": {
+        "document": {
+          "umf": "0.10.0",
+          "id": "suffixes",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "t"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c0"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c6"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"t\",\"columns\":[{\"name\":\"c0\",\"data_type\":\"INTEGER\"},{\"name\":\"c6\",\"data_type\":\"INTEGER\"}]}",
+              "originalFormat": "json",
+              "splitFiles": {
+                "table.yaml": "version: \"1.0\"\ntable_name: t\n",
+                "columns/a.yaml": "column: {name: c0, data_type: INTEGER}\n",
+                "columns/b.yaml\n": "column: {name: c1, data_type: INTEGER}\n",
+                "columns/c.yaml\r": "column: {name: c2, data_type: INTEGER}\n",
+                "columns/d.yaml ": "column: {name: c3, data_type: INTEGER}\n",
+                "columns/e.yaml ": "column: {name: c4, data_type: INTEGER}\n",
+                "columns/f.yaml ": "column: {name: c5, data_type: INTEGER}\n",
+                "columns/g\n.yaml": "column: {name: c6, data_type: INTEGER}\n"
+              }
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "t",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "c0",
+                  "extensions": {},
+                  "scalarType": "integer"
+                },
+                {
+                  "id": "column:1",
+                  "name": "c6",
+                  "extensions": {},
+                  "scalarType": "integer"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "result": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\n",
+          "columns/a.yaml": "column: {name: c0, data_type: INTEGER}\n",
+          "columns/b.yaml\n": "column: {name: c1, data_type: INTEGER}\n",
+          "columns/c.yaml\r": "column: {name: c2, data_type: INTEGER}\n",
+          "columns/d.yaml ": "column: {name: c3, data_type: INTEGER}\n",
+          "columns/e.yaml ": "column: {name: c4, data_type: INTEGER}\n",
+          "columns/f.yaml ": "column: {name: c5, data_type: INTEGER}\n",
+          "columns/g\n.yaml": "column: {name: c6, data_type: INTEGER}\n"
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "r26-suffix-glob",
+      "operation": "tablespec/importTableSpecBundle",
+      "input": {
+        "files": {
+          "table.yaml": "version: \"1.0\"\ntable_name: t\n",
+          "columns/a.yaml": "column: {name: c0, data_type: INTEGER}\n",
+          "columns/b.yaml\n": "column: {name: c1, data_type: INTEGER}\n",
+          "columns/c.yaml\r": "column: {name: c2, data_type: INTEGER}\n",
+          "columns/d.yaml ": "column: {name: c3, data_type: INTEGER}\n",
+          "columns/e.yaml ": "column: {name: c4, data_type: INTEGER}\n",
+          "columns/f.yaml ": "column: {name: c5, data_type: INTEGER}\n",
+          "columns/g\n.yaml": "column: {name: c6, data_type: INTEGER}\n"
+        },
+        "id": "suffixes"
+      },
+      "expect": {
+        "result": {
+          "umf": "0.10.0",
+          "id": "suffixes",
+          "vocabularies": {
+            "umf.tablespec": {
+              "version": "0.1.0"
+            }
+          },
+          "extensions": {
+            "umf.tablespec": {
+              "profile": "tablespec-table-1",
+              "root": {
+                "kind": "object",
+                "members": {
+                  "version": {
+                    "kind": "string",
+                    "value": "1.0"
+                  },
+                  "table_name": {
+                    "kind": "string",
+                    "value": "t"
+                  },
+                  "columns": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c0"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "object",
+                        "members": {
+                          "name": {
+                            "kind": "string",
+                            "value": "c6"
+                          },
+                          "data_type": {
+                            "kind": "string",
+                            "value": "INTEGER"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "originalSource": "{\"version\":\"1.0\",\"table_name\":\"t\",\"columns\":[{\"name\":\"c0\",\"data_type\":\"INTEGER\"},{\"name\":\"c6\",\"data_type\":\"INTEGER\"}]}",
+              "originalFormat": "json",
+              "splitFiles": {
+                "table.yaml": "version: \"1.0\"\ntable_name: t\n",
+                "columns/a.yaml": "column: {name: c0, data_type: INTEGER}\n",
+                "columns/b.yaml\n": "column: {name: c1, data_type: INTEGER}\n",
+                "columns/c.yaml\r": "column: {name: c2, data_type: INTEGER}\n",
+                "columns/d.yaml ": "column: {name: c3, data_type: INTEGER}\n",
+                "columns/e.yaml ": "column: {name: c4, data_type: INTEGER}\n",
+                "columns/f.yaml ": "column: {name: c5, data_type: INTEGER}\n",
+                "columns/g\n.yaml": "column: {name: c6, data_type: INTEGER}\n"
+              }
+            }
+          },
+          "modules": [
+            {
+              "id": "table",
+              "namespace": "t",
+              "elements": [
+                {
+                  "id": "column:0",
+                  "name": "c0",
+                  "extensions": {},
+                  "scalarType": "integer"
+                },
+                {
+                  "id": "column:1",
+                  "name": "c6",
+                  "extensions": {},
+                  "scalarType": "integer"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

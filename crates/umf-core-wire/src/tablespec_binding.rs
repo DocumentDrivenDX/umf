@@ -376,7 +376,7 @@ fn trusted_runtime() -> Result<&'static tablespec::TableSpecRuntime, EngineError
         .map_err(Clone::clone)
 }
 
-fn execute(request: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
+pub(crate) fn execute(request: &Value, ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     let op = validate_request(request, ctx)?;
     if ctx.can_reuse_fixed_resources() {
         let runtime = tablespec::TableSpecRuntime::prepared(ctx)?;
