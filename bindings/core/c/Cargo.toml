@@ -14,4 +14,9 @@ umf-core-wire = { path = "../../../crates/umf-core-wire" }
 
 [features]
 default = []
+# Adds an operation that panics, for the INTERNAL status test. Release builds refuse it.
+test-panic = ["umf-core-wire/test-panic"]
 native-postgresql = ["umf-core-wire/native-postgresql"]
+
+[dev-dependencies]
+serde_json = "=1.0.145"
