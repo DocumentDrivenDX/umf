@@ -30,6 +30,7 @@ export function createRegistryRustDefault(engine:RegistryRustEngine,isNativeUmfC
  const runtime:ExtensionKindRuntime={
   validatePackagePayload:(manifest,payload)=>invoke(()=>engine.validateExtensionPayload(manifest.id,manifest.version,payload,[{manifest}])) as ReturnType<NonNullable<ExtensionKindRuntime['validatePackagePayload']>>,
   listKinds:(registry)=>invoke(()=>engine.listKinds(registry)),
+  admitRegistration:(registry)=>invoke(()=>engine.admitRegistration?engine.admitRegistration(registry):engine.listKinds(registry)),
   getKind:(reference,registry)=>invoke(()=>engine.getKind(reference,registry)),
   inspectExtensionKinds:(document,registry)=>invoke(()=>engine.inspectExtensionKinds(document,registry)),
   validateDocument:(document,registry)=>invoke(()=>engine.validateDocument(document,registry)),

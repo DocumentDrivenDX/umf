@@ -48,6 +48,7 @@ impl Registration {
 pub struct Registry {
     entries: Vec<Registration>,
     kind_policy: Option<Value>,
+    admitted_keys: Vec<(Utf16, Utf16)>,
 }
 
 /// A registration discovered by an invocation-local provider. Host handles
@@ -220,6 +221,7 @@ impl Registry {
         Ok(Self {
             entries: Vec::new(),
             kind_policy: Some(copy_json(policy, ctx)?),
+            admitted_keys: Vec::new(),
         })
     }
     pub(crate) fn kind_policy(&self) -> &Value {
@@ -241,6 +243,14 @@ impl Registry {
     }
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Record the identity of a registration that an earlier call already
+    /// admitted, so a later registration of the same id and version is refused
+    /// exactly as if that registration had been compiled into this registry.
+    #[doc(hidden)]
+    pub fn record_admitted(&mut self, id: Utf16, version: Utf16) {
+        self.admitted_keys.push((id, version));
     }
 
     /// Admit the public Extension compatibility shape through Rust's package
@@ -633,7 +643,12 @@ impl Registry {
                 .ok_or_else(|| err("PACKAGE_STRUCTURE", "Package version is required"))?,
         )
         .ok_or_else(|| err("PACKAGE_STRUCTURE", "Package version must be a string"))?;
-        if self.get(&id, &version).is_some() {
+        if self.get(&id, &version).is_some()
+            || self
+                .admitted_keys
+                .iter()
+                .any(|(known_id, known_version)| known_id == &id && known_version == &version)
+        {
             return Err(err(
                 "DUPLICATE_VERSION",
                 "Extension version is already registered",

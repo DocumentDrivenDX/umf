@@ -1899,6 +1899,7 @@ function createEngineInternal(module, resources, options, withModel, includeKeyT
     lakeviewDiagnostics(document) { return call('lakeview-diagnostics', {document}); },
     validateExtensionPayload(id, version, payload, registry = []) { return call('validate-extension-payload', {id, version, payload}, registry); },
     listKinds(registry = []) { return call('list-kinds', {}, registry); },
+    admitRegistration(registry = []) { return call('admit-registration', {}, registry); },
     getKind(reference, registry = []) { return call('get-kind', {reference}, registry) ?? undefined; },
     inspectExtensionKinds(document, registry = []) { return call('inspect-kinds', {document}, registry); },
     validateDocument(document, registry = []) { return call('validate', {document}, registry); },
