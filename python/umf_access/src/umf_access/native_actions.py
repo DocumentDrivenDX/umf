@@ -695,7 +695,7 @@ class PostgresActionExecutor:
                             )
                     except ActionFailed:
                         raise
-                    except BaseException:  # noqa: BLE001, S110
+                    except BaseException:  # noqa: BLE001, S110 -- best-effort recovery-probe guard: probe failure falls through to _quarantine, reporting Indeterminate rather than guessing settlement (CONTRACT-073)
                         pass
                     finally:
                         if recovered is not None:
@@ -704,7 +704,7 @@ class PostgresActionExecutor:
             if began:
                 try:
                     self.connection.rollback()
-                except BaseException:  # noqa: BLE001
+                except BaseException:  # noqa: BLE001 -- rollback failure leaves the action unsettled: quarantine reports Indeterminate and the original error is not attached (CONTRACT-073)
                     return self._quarantine(state)
             details = state.details("rolled-back")
             code = getattr(error, "sqlstate", None)
@@ -802,7 +802,7 @@ class AsyncPostgresActionExecutor:
         try:
             async with asyncio.timeout(1):
                 await self.admission.quarantine(self.connection, state.scope)
-        except BaseException:  # noqa: BLE001, S110
+        except BaseException:  # noqa: BLE001, S110 -- best-effort quarantine-mark guard: mark failure still reports Indeterminate, never a settled outcome (CONTRACT-073)
             pass
         return Indeterminate(state.details("indeterminate"))
 
@@ -879,7 +879,7 @@ class AsyncPostgresActionExecutor:
                         await self.connection.commit()
                         began = False
                         result = None
-        except BaseException as error:  # noqa: BLE001
+        except BaseException as error:  # noqa: BLE001 -- CONTRACT-073 outcome table: established noncommits map to Conflict/Denied/TimedOut or ActionFailed carrying the original error as cause, ActionRefused re-raises, and an unsettled commit or rollback quarantines to Indeterminate
             async def settle(
                 original_error: BaseException = error,
             ) -> ActionOutcome | ValidationResult:
@@ -913,7 +913,7 @@ class AsyncPostgresActionExecutor:
                                 )
                         except ActionFailed:
                             raise
-                        except BaseException:  # noqa: BLE001, S110
+                        except BaseException:  # noqa: BLE001, S110 -- best-effort recovery-probe guard: probe failure falls through to _quarantine, reporting Indeterminate rather than guessing settlement (CONTRACT-073)
                             pass
                         finally:
                             if recovered is not None:
@@ -922,7 +922,7 @@ class AsyncPostgresActionExecutor:
                 if began:
                     try:
                         await self.connection.rollback()
-                    except BaseException:  # noqa: BLE001
+                    except BaseException:  # noqa: BLE001 -- rollback failure leaves the action unsettled: quarantine reports Indeterminate and the original error is not attached (CONTRACT-073)
                         return await self._quarantine(state)
                 details = state.details("rolled-back")
                 code = getattr(original_error, "sqlstate", None)

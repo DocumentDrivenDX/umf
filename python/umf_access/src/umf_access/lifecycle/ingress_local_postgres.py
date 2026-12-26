@@ -2384,7 +2384,7 @@ class LocalPostgresSupervisor:
         try:
             verified = custodian._resolve_target_custody(target_custody)
             reference = custodian._public_reference(target_custody)
-        except Exception:  # noqa: BLE001 - custody details remain private.
+        except Exception:  # noqa: BLE001 -- target-custody lease resolution failure becomes LocalPostgresError('local-postgresql-target-lease-unverified') from None; drops the custodian's private resolution diagnostic
             raise LocalPostgresError('local-postgresql-target-lease-unverified') from None
         if (verified is not value._verified_target
                 or _canonical(reference) != value._reference
@@ -2581,7 +2581,7 @@ class LocalPostgresSupervisor:
                 self._authority_context, request.effect_key)
         except LocalPostgresError:
             raise
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- original-request observation failure becomes LocalPostgresError('local-postgresql-original-request-observation-failed') from None; drops owner-core/driver internals (typed LocalPostgresError re-raises above)
             raise LocalPostgresError('local-postgresql-original-request-observation-failed') from None
         if (outcome.approval_id != approval_id or outcome.scope != scope
                 or outcome.intent_digest != expected_digest):
@@ -2595,7 +2595,7 @@ class LocalPostgresSupervisor:
             raise LocalPostgresError('local-postgresql-reattach-state-invalid')
         try:
             self._bootstrap_issuer._owner_authority_context_material()
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- owner authority-context materialization failure becomes LocalPostgresError('local-postgresql-owner-context-unverified') from None; drops issuer-internal diagnostics
             raise LocalPostgresError('local-postgresql-owner-context-unverified') from None
         suffix = self._supervisor_id.replace('-', '')
         control = _private_directory(self._profile.control_home / suffix)
@@ -2913,7 +2913,7 @@ class LocalPostgresSupervisor:
             self._owner_core._resolve_verified_approval(
                 approval, original_request=request, scope=scope,
                 intent_digest=effect['requestDigest'])
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- original approval recovery failure becomes LocalPostgresError('local-postgresql-original-approval-recovery-failed') from None; drops owner-core internals
             raise LocalPostgresError('local-postgresql-original-approval-recovery-failed') from None
         if (approval.approval_id != effect['approvalId']
                 or approval.approval_digest != effect['approvalDigest']
@@ -2933,7 +2933,7 @@ class LocalPostgresSupervisor:
         self._native_effect_reservations[id(reservation)] = reservation
         try:
             self._resolve_native_effect_reservation(reservation, approval)
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- native effect-reservation binding failure becomes LocalPostgresError('local-postgresql-original-effect-binding-recovery-failed') from None; drops reservation-resolution internals
             raise LocalPostgresError('local-postgresql-original-effect-binding-recovery-failed') from None
 
         terminal = next((event for event in events
@@ -3514,7 +3514,7 @@ class LocalPostgresSupervisor:
                     handle = custodian.register_target(
                         owner_request, control_lease=self._require_original_control_lease())
                 reference = custodian._public_reference(handle)
-            except Exception:  # noqa: BLE001 - redact private authority or driver details.
+            except Exception:  # noqa: BLE001 -- registration attempt failure becomes LocalPostgresError('local-postgresql-registration-outcome-unresolved') from None, rewriting the in-try registration-outcome-mismatch refusal too; drops register diagnostics
                 raise LocalPostgresError(
                     'local-postgresql-registration-outcome-unresolved') from None
         except Exception:
@@ -3642,7 +3642,7 @@ class LocalPostgresSupervisor:
             request = self._owner_core.prepare_request(
                 'local-target-creation', request_bytes, context=self._authority_context)
             self._require_original_control_lease(operation_kind='target-prepare')
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- target-creation request preparation failure becomes LocalPostgresError('local-postgresql-owner-request-unavailable') from None after clearing the cached maintenance password; drops owner-core and control-lease diagnostics
             self._maintenance_password = None
             raise LocalPostgresError('local-postgresql-owner-request-unavailable') from None
         pending = _PendingTargetCreation(_BOOTSTRAP_ISSUER_SEAL, self, request,
@@ -3667,7 +3667,7 @@ class LocalPostgresSupervisor:
             raise LocalPostgresError('local-postgresql-owner-request-not-original')
         try:
             return self._owner_core.export_signing_request(request)
-        except Exception:  # noqa: BLE001 - redact signer details at the public boundary.
+        except Exception:  # noqa: BLE001 -- owner signing-request export failure becomes LocalPostgresError('local-postgresql-owner-request-unavailable') from None; drops owner-core diagnostics
             raise LocalPostgresError('local-postgresql-owner-request-unavailable') from None
 
     def reserve_target_creation(
@@ -3682,7 +3682,7 @@ class LocalPostgresSupervisor:
             self._owner_core._resolve_verified_approval(
                 approval, original_request=request, scope='local-target-creation',
                 intent_digest=request._intent_digest)
-        except Exception:  # noqa: BLE001 - redact private authority failure details.
+        except Exception:  # noqa: BLE001 -- creation approval resolution failure becomes LocalPostgresError('local-postgresql-original-creation-approval-invalid') from None; drops owner-core diagnostics
             raise LocalPostgresError('local-postgresql-original-creation-approval-invalid') from None
         pending_values = self._pending_creation_values.get(id(pending))
         if pending_values is None or pending_values[0] is not pending:
@@ -3881,7 +3881,7 @@ class LocalPostgresSupervisor:
                 db = connection.execute(
                     'SELECT oid FROM pg_catalog.pg_database WHERE datname=%s',
                     (self._profile.database_name,)).fetchone()
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- principal preflight query failure becomes LocalPostgresError('local-postgresql-principal-preflight-failed') from None; drops psycopg/database diagnostics
             raise LocalPostgresError('local-postgresql-principal-preflight-failed') from None
         if (set(by_name) != {maintenance} or db is not None):
             raise LocalPostgresError('local-postgresql-original-principal-state-not-absent')
@@ -3949,7 +3949,7 @@ class LocalPostgresSupervisor:
                 'native-principal-preparation', intent_bytes,
                 context=self._authority_context)
             self._require_original_control_lease(operation_kind='principals-prepare')
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- principal request preparation failure becomes LocalPostgresError('local-postgresql-principal-request-unavailable') from None; drops owner-core and control-lease diagnostics
             raise LocalPostgresError('local-postgresql-principal-request-unavailable') from None
         self._append_supervisor_journal('principal-request-prepared', {
             'preparationId': preparation_id, 'approvalId': request._approval_id,
@@ -3974,7 +3974,7 @@ class LocalPostgresSupervisor:
             raise LocalPostgresError('local-postgresql-principal-request-not-original')
         try:
             return self._owner_core.export_signing_request(prepared._request)
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- principal signing-request export failure becomes LocalPostgresError('local-postgresql-principal-request-unavailable') from None; drops owner-core diagnostics
             raise LocalPostgresError('local-postgresql-principal-request-unavailable') from None
 
     def reserve_original_principals(self, prepared: object,
@@ -3992,7 +3992,7 @@ class LocalPostgresSupervisor:
             self._owner_core._resolve_verified_approval(
                 approval, original_request=request, scope='native-principal-preparation',
                 intent_digest=request._intent_digest)
-        except Exception:  # noqa: BLE001 - redact private authority failure details.
+        except Exception:  # noqa: BLE001 -- principal approval resolution failure becomes LocalPostgresError('local-postgresql-principal-approval-invalid') from None; drops owner-core diagnostics
             raise LocalPostgresError('local-postgresql-principal-approval-invalid') from None
         intent_value = prepared._values['intent']
         assert self._journal is not None
@@ -4259,7 +4259,7 @@ class LocalPostgresSupervisor:
                     "JOIN pg_catalog.pg_roles member ON member.oid=m.member "
                     "JOIN pg_catalog.pg_roles granted ON granted.oid=m.roleid "
                     "WHERE member.rolname=%s", (maintenance,)).fetchall()
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- role/membership observation query failure becomes LocalPostgresError('local-postgresql-principal-observation-failed') from None; drops psycopg/database diagnostics
             raise LocalPostgresError('local-postgresql-principal-observation-failed') from None
         role_map = {row[0]: row for row in roles}
         expected_flags = {
@@ -4301,7 +4301,7 @@ class LocalPostgresSupervisor:
                 system_identifier = connection.execute(
                     'SELECT system_identifier::pg_catalog.text FROM '
                     'pg_catalog.pg_control_system()').fetchone()[0]
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- database catalog observation query failure becomes LocalPostgresError('local-postgresql-database-observation-failed') from None; drops psycopg/database diagnostics
             raise LocalPostgresError('local-postgresql-database-observation-failed') from None
         if (row[1] != intent['name'] or row[2] != 'C' or row[3] != 'C'
                 or row[4] != intent['ownerName']):
@@ -4425,7 +4425,7 @@ class LocalPostgresSupervisor:
                 'local-target-registration', intent_bytes,
                 context=self._authority_context)
             self._require_original_control_lease(operation_kind='registration-prepare')
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- registration request preparation failure becomes LocalPostgresError('local-postgresql-registration-request-unavailable') from None; drops owner-core and control-lease diagnostics
             raise LocalPostgresError('local-postgresql-registration-request-unavailable') from None
         self._append_supervisor_journal('registration-request-prepared', {
             'registrationId': registration['registrationId'],
@@ -4445,7 +4445,7 @@ class LocalPostgresSupervisor:
             raise LocalPostgresError('local-postgresql-registration-request-not-original')
         try:
             return self._owner_core.export_signing_request(prepared._request)
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- registration signing-request export failure becomes LocalPostgresError('local-postgresql-registration-request-unavailable') from None; drops owner-core diagnostics
             raise LocalPostgresError('local-postgresql-registration-request-unavailable') from None
 
     def reserve_target_registration(self, prepared: object,
@@ -4464,7 +4464,7 @@ class LocalPostgresSupervisor:
             self._owner_core._resolve_verified_approval(
                 approval, original_request=request, scope='local-target-registration',
                 intent_digest=request._intent_digest)
-        except Exception:  # noqa: BLE001 - redact private authority failure details.
+        except Exception:  # noqa: BLE001 -- registration approval resolution failure becomes LocalPostgresError('local-postgresql-registration-approval-invalid') from None; drops owner-core diagnostics
             raise LocalPostgresError('local-postgresql-registration-approval-invalid') from None
         creation = prepared._registration
         self._append_supervisor_journal('registration-signature-verified', {
@@ -4541,7 +4541,7 @@ class LocalPostgresSupervisor:
             handle = self._custodian.register_target(
                 owner_request, control_lease=self._require_original_control_lease())
             reference = self._custodian._public_reference(handle)
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- target registration failure becomes LocalPostgresError('local-postgresql-registration-outcome-unresolved') from None; drops custodian register and control-lease diagnostics
             raise LocalPostgresError('local-postgresql-registration-outcome-unresolved') from None
         self._append_supervisor_journal('owner-registration-approved', {
             'registrationId': creation['registrationId'],
@@ -4636,7 +4636,7 @@ class LocalPostgresSupervisor:
             return observation
         except LocalPostgresError:
             raise
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- role transaction failure becomes LocalPostgresError('local-postgresql-role-transaction-outcome-unknown') from None; drops psycopg transaction diagnostics (typed LocalPostgresError re-raises above)
             raise LocalPostgresError('local-postgresql-role-transaction-outcome-unknown') from None
 
     def _create_application_database(self, prepared: _PreparedOriginalPrincipals,
@@ -4699,7 +4699,7 @@ class LocalPostgresSupervisor:
                     'systemIdentifier': str(system_identifier)}
         except LocalPostgresError:
             raise
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- database creation failure becomes LocalPostgresError('local-postgresql-database-creation-outcome-unknown') from None; drops psycopg driver diagnostics (typed LocalPostgresError re-raises above)
             raise LocalPostgresError('local-postgresql-database-creation-outcome-unknown') from None
 
     def _write_creation_config(self, values: dict[str, Any],
@@ -5152,7 +5152,7 @@ class LocalPostgresSupervisor:
                 except Exception:  # noqa: BLE001, S110 -- preserve original refusal without leaking close details
                     pass
             raise
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- maintenance connect failure closes any partial connection then raises LocalPostgresError('local-postgresql-maintenance-authentication-failed') from None; drops driver authentication diagnostics (typed refusals close and re-raise above)
             if connection is not None:
                 try:
                     connection.close()
@@ -5255,7 +5255,7 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
                 native['settingsCount'] = len(setting_rows)
         except LocalPostgresError:
             raise
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- native store observation failure becomes LocalPostgresError('local-postgresql-native-observation-failed') from None; drops psycopg settings-query diagnostics (typed LocalPostgresError re-raises above)
             raise LocalPostgresError('local-postgresql-native-observation-failed') from None
         expected_role = current_role or self._maintenance_name()
         expected = {
@@ -5729,7 +5729,7 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
             raise LocalPostgresError('local-postgresql-store-preparation-unverified')
         try:
             return self._owner_core.export_signing_request(evidence.owner_request)
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- owner signing-request export failure becomes LocalPostgresError('local-postgresql-owner-request-unavailable') from None; drops owner-core diagnostics
             raise LocalPostgresError('local-postgresql-owner-request-unavailable') from None
 
     def prepare_original_store_authority(
@@ -5809,7 +5809,7 @@ pending_restart FROM pg_catalog.pg_settings ORDER BY name"""
                         "ON m.member=r.roleid WHERE NOT m.roleid=ANY(r.path)) "
                         "SELECT member,roleid,admin_option,inherit_option,set_option FROM reach "
                         "ORDER BY member,roleid", (list(expected_role_names),)).fetchall()
-        except Exception:  # noqa: BLE001 - redact private authority or driver details; fail closed.
+        except Exception:  # noqa: BLE001 -- authority role-inventory observation query failure becomes LocalPostgresError('local-postgresql-authority-observation-failed') from None; drops psycopg database diagnostics
             raise LocalPostgresError('local-postgresql-authority-observation-failed') from None
         if (len(rows) != 3 or tuple(row[0] for row in rows) != tuple(sorted(expected_role_names))
                 or any(type(row[1]) is not int or row[1] <= 0 for row in rows)):
