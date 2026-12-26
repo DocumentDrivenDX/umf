@@ -41,3 +41,10 @@ pub(crate) fn get_or_build(
 pub fn admitted() -> u64 {
     ADMITTED.with(|count| count.get())
 }
+
+/// Panics while holding the cached process engine, when one has been admitted.
+#[cfg(feature = "test-panic")]
+pub fn raise_test_panic() -> ! {
+    let _held = ENGINE.get().map(|(_, engine, _)| Arc::clone(engine));
+    panic!("injected panic");
+}
