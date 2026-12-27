@@ -222,9 +222,22 @@ def _where_in_insert(module, tables):
     tables[0]["policy"]["person"]["insert"] = _where("owner")
 
 
+def _member_in(module, tables):
+    tables[0]["policy"]["person"]["select"] = {
+        "kind": "memberIn",
+        "membership": "members",
+        "matches": [
+            {
+                "source": {"module": "demo", "element": "owner"},
+                "target": {"module": "demo", "element": "owner"},
+            }
+        ],
+    }
+
+
 @pytest.mark.parametrize(
-    "edit", [_where_in_select, _where_beside_owner, _where_in_insert]
+    "edit", [_where_in_select, _where_beside_owner, _where_in_insert, _member_in]
 )
-def test_a_where_row_rule_is_refused_with_its_table(edit):
+def test_a_where_or_membership_row_rule_is_refused_with_its_table(edit):
     with pytest.raises(ValueError, match="D1 ownership .* at table notes"):
         prepare_d1_read(edited(edit), policy=POLICY)
