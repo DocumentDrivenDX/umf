@@ -6,7 +6,16 @@ import json
 import re
 
 from .approval import APPROVAL_PROFILE, _verify_approval_relation
-from .catalog import _UNTOLERATED, CatalogError, _all, _execute, _installation, _one, _q, _tolerated_grantees
+from .catalog import (
+    _UNTOLERATED,
+    CatalogError,
+    _all,
+    _execute,
+    _installation,
+    _one,
+    _q,
+    _tolerated_grantees,
+)
 from .concurrent import _index_state
 from .head_view import HEAD
 from .ledger import (
@@ -38,7 +47,7 @@ from .progress import (
     _write_progress,
 )
 from .roles import verify_native_role_scope
-from .table_boundary import TABLE_BOUNDARY
+from .table_boundary import TABLE_BOUNDARY, policy_count
 from .witness import _capture_witness
 
 
@@ -217,7 +226,7 @@ JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=%s AND c.
         boundary = _one(connection, TABLE_BOUNDARY, (relation_ids, relation_ids, schema, table['name']))
         if boundary != ('r','p',True,True,False,False,False,'d',owner_id,
                         _one(connection,"SELECT oid FROM pg_catalog.pg_am WHERE amname='heap'")[0],
-                        False,8,False,False):
+                        False,policy_count(bundle,table['name']),False,False):
             raise CatalogError('phase-table-boundary-mismatch')
     schema_id = _one(connection, 'SELECT oid FROM pg_catalog.pg_namespace WHERE nspname=%s', (schema,))[0]
     actual_acl = _all(connection, """SELECT x.grantor,x.grantee,x.privilege_type,x.is_grantable

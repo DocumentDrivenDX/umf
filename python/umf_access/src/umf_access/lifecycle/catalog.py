@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any, cast
 from uuid import uuid4
 
-from .table_boundary import TABLE_BOUNDARY
+from .table_boundary import TABLE_BOUNDARY, policy_count
 from .tolerated_names import valid_tolerated_grantees
 
 
@@ -178,14 +179,21 @@ JOIN pg_catalog.pg_class ix ON ix.oid=co.conindid WHERE n.nspname=%s AND c.relna
     _execute(connection, "DROP TABLE " + relation)
 
 
+_RULE_READ = re.compile(r'CREATE POLICY "umf_rule_read" ON "((?:[^"]|"")*)"\."((?:[^"]|"")*)" ')
+
+
 def _verify_policies(connection: Any, bundle: dict[str, Any]) -> None:
     schema = bundle["configuration"]["schema"]
     for step in bundle["steps"]:
         if step["kind"] != "policy":
             continue
         parts = step["sourcePath"].split("/")
-        table = bundle["expectedCatalog"]["tables"][int(parts[6])]["name"]
-        name = "umf_" + parts[-2] + "_" + parts[-1]
+        read = _RULE_READ.match(step["sql"])
+        if read is not None and read.group(1) == schema:
+            table, name = read.group(2), "umf_rule_read"
+        else:
+            table = bundle["expectedCatalog"]["tables"][int(parts[6])]["name"]
+            name = "umf_" + parts[-2] + "_" + parts[-1]
         prefix = "CREATE POLICY " + _q(name) + " "
         if not step["sql"].startswith(prefix):
             raise CatalogError("source-mismatch")
@@ -198,7 +206,7 @@ def _verify_policies(connection: Any, bundle: dict[str, Any]) -> None:
         _execute(connection, "DROP POLICY " + _q(temporary) + " ON " + _q(schema) + "." + _q(table))
     for table in bundle["expectedCatalog"]["tables"]:
         count = _one(connection, "SELECT count(*) FROM pg_catalog.pg_policies WHERE schemaname=%s AND tablename=%s", (schema, table["name"]))
-        if count != (8,):
+        if count != (policy_count(bundle, table["name"]),):
             raise CatalogError("catalog-mismatch")
 
 
@@ -286,7 +294,7 @@ WHERE n.nspname=%s AND c.relname=%s""", (schema, table["name"]))
             if native != ("r", True, True, owner, "p", False, False, False, False, False, "d",heap):
                 raise CatalogError("catalog-mismatch")
             boundary = _one(connection,TABLE_BOUNDARY,(relation_ids,relation_ids,schema,table['name']))
-            if boundary != ('r','p',True,True,False,False,False,'d',owner_id,heap,False,8,False,False):
+            if boundary != ('r','p',True,True,False,False,False,'d',owner_id,heap,False,policy_count(source,table['name']),False,False):
                 raise CatalogError('catalog-mismatch')
             _verify_table_shape(connection, source, table)
         for comment in source['expectedCatalog'].get('comments', []):
@@ -298,4 +306,7 @@ WHERE n.nspname=%s AND c.relname=%s""", (schema, table["name"]))
             if actual != (comment['text'],):
                 raise CatalogError('catalog-comment-mismatch')
         _verify_policies(connection, source)
+        from .membership_install import _verify_membership_objects
+
+        _verify_membership_objects(connection, source)
     return {"bundleDigest": source["bundleDigest"], "catalogShapeVerified": True, "lifecycleAdmission": False}

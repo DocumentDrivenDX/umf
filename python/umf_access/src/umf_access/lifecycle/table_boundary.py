@@ -14,3 +14,10 @@ EXISTS(SELECT FROM pg_catalog.pg_constraint k WHERE k.contype='f' AND k.confreli
  AND NOT k.conrelid=ANY(%s::pg_catalog.oid[]))
 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
 WHERE n.nspname=%s AND c.relname=%s"""
+
+
+def policy_count(bundle, table_name):
+    """Eight person and batch policies per table, plus the rule role's read policy on a membership table."""
+    schema = bundle['configuration']['schema'].replace('"', '""')
+    prefix = 'CREATE POLICY "umf_rule_read" ON "' + schema + '"."' + table_name.replace('"', '""') + '" '
+    return 8 + sum(step['kind'] == 'policy' and step['sql'].startswith(prefix) for step in bundle['steps'])
