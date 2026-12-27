@@ -10,7 +10,7 @@ interface NativeUtilities {
  copyJson(value:unknown,limits?:{maxDepth?:number;maxValues?:number},catalog?:boolean):unknown;
  readJsonValue(text:string,format:'json'|'yaml',catalog?:boolean):unknown;
  writeJsonValue(value:unknown,format:'json'|'yaml',catalog?:boolean):string;
- inspectExtensionKinds(source:unknown,registrations?:KindRegistration[]):unknown;
+ inspectExtensionKinds(source:unknown,registrations?:KindRegistration[],catalog?:boolean):unknown;
  assertExactJsonNumber(token:string):void;
  composeSecurityRules(rules:readonly EvaluatedSecurityRule[],protectedFields?:readonly string[]):SecurityComposition;
  securityRefIdentity(ref:SecurityRef):string;
@@ -24,7 +24,7 @@ export function createNativeUtilityDefaults(engine:NativeUtilities,isNative:(err
   writeJsonValue:(value:unknown,format:'json'|'yaml'='yaml'):string=>call(()=>engine.writeJsonValue(value,format,inCatalogResourceScope())),
   readProtectionSource:(text:string,format:'json'|'yaml'='json'):Json=>call(()=>engine.readJsonValue(text,format,inCatalogResourceScope())),
   writeProtectionSource:(value:unknown,format:'json'|'yaml'='json'):string=>call(()=>engine.writeJsonValue(value,format,inCatalogResourceScope())),
-  inspectExtensionKinds:(source:Document,registry:Registry=createRegistry()):ExtensionKindInspection=>call(()=>engine.inspectExtensionKinds(source,registry.registrations())),
+  inspectExtensionKinds:(source:Document,registry:Registry=createRegistry()):ExtensionKindInspection=>call(()=>engine.inspectExtensionKinds(source,registry.registrations(),inCatalogResourceScope())),
   assertExactJsonNumber:(token:string):void=>call(()=>engine.assertExactJsonNumber(token)),
   composeSecurityRules:(rules:readonly EvaluatedSecurityRule[],protectedFields:readonly string[]=[]):SecurityComposition=>call(()=>engine.composeSecurityRules(rules,protectedFields)),
   securityRefIdentity:(ref:SecurityRef):string=>call(()=>engine.securityRefIdentity(ref)),

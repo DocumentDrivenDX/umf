@@ -2,15 +2,15 @@ export interface UmfCoreEngine {
   readonly engineVersion: string;
   listKinds?(registry?: UmfCoreRegistration[]): unknown;
   getKind?(reference: unknown, registry?: UmfCoreRegistration[]): unknown;
-  inspectExtensionKinds?(document: unknown, registry?: UmfCoreRegistration[]): unknown;
+  inspectExtensionKinds?(document: unknown, registry?: UmfCoreRegistration[], catalog?: boolean): unknown;
   copyJson(value: unknown, limits?: {maxDepth?: number; maxValues?: number}, catalog?: boolean): unknown;
   readValue(source: string, format?: 'json' | 'yaml'): unknown;
   writeValue(value: unknown, format?: 'json' | 'yaml'): string;
   readJsonValue(source: string, format?: 'json' | 'yaml', catalog?: boolean): unknown;
   writeJsonValue(value: unknown, format?: 'json' | 'yaml', catalog?: boolean): string;
-  validateDocument?(document: unknown, registry?: UmfCoreRegistration[]): UmfCoreValidation;
-  readDocument?(source: string, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[]): unknown;
-  writeDocument?(document: unknown, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[]): string;
+  validateDocument?(document: unknown, registry?: UmfCoreRegistration[], catalog?: boolean): UmfCoreValidation;
+  readDocument?(source: string, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[], catalog?: boolean): unknown;
+  writeDocument?(document: unknown, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[], catalog?: boolean): string;
 }
 export interface UmfCoreExtension {
   id: string; version: string; scopes: string[]; schema?: unknown;
@@ -37,10 +37,10 @@ export interface UmfCoreDocumentEngine extends UmfCoreEngine {
   validateExtensionPayload(id: string, version: string, payload: unknown, registry?: UmfCoreRegistration[]): unknown;
   listKinds(registry?: UmfCoreRegistration[]): unknown;
   getKind(reference: unknown, registry?: UmfCoreRegistration[]): unknown;
-  inspectExtensionKinds(document: unknown, registry?: UmfCoreRegistration[]): unknown;
-  validateDocument(document: unknown, registry?: UmfCoreRegistration[]): UmfCoreValidation;
-  readDocument(source: string, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[]): unknown;
-  writeDocument(document: unknown, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[]): string;
+  inspectExtensionKinds(document: unknown, registry?: UmfCoreRegistration[], catalog?: boolean): unknown;
+  validateDocument(document: unknown, registry?: UmfCoreRegistration[], catalog?: boolean): UmfCoreValidation;
+  readDocument(source: string, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[], catalog?: boolean): unknown;
+  writeDocument(document: unknown, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[], catalog?: boolean): string;
 }
 export declare class UmfCoreError extends Error {readonly code: string; readonly path: string}
 export declare function isWireAdmissionError(error: unknown): boolean;

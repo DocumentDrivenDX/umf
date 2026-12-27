@@ -533,8 +533,9 @@ callbacks, fetch resources or select installed code by text. Registry instances
 and invocation budgets MUST NOT depend on mutable global defaults.
 
 Ordinary source and serialized output limits remain 4,000,000 UTF-16 text units,
-with depth 128 and 100,000 traversed semantic values; the explicit synchronous catalog scope retains 1,000,000 values. Preserve
-the existing 5,000,000 constraint-instruction ceiling and charge copies,
+with depth 128 and 100,000 traversed semantic values; the explicit synchronous catalog scope retains 1,000,000 values. One
+invocation may execute 5,000,000 constraint instructions, or 50,000,000 inside
+the catalog scope; more is refused with `LIMIT`. Charge copies,
 enumeration, sorting, exact arithmetic and nested interpretation. Copied values and private canonical/interpreter intermediates do not acquire a
 new fixed aggregate text ceiling. Their owned work must still be charged before
 allocation. Transport wrapper overhead must not consume an independently admitted
@@ -620,7 +621,7 @@ pub struct Limits { pub max_text_units: usize, pub max_depth: usize,
     pub max_values: usize, pub max_constraint_steps: usize,
     pub max_coefficient_digits: usize }
 // Context owns counters and optional meter/cancel/clock capabilities; no ambient
-// state. Context::ordinary() uses 4M/128/100K/5M/4M, catalog() changes values to 1M.
+// state. Context::ordinary() uses 4M/128/100K/5M/4M, catalog() uses 1M values and 50M constraint steps.
 pub struct Context<'a> { /* private counters and borrowed host capabilities */ }
 pub struct StructuralError { pub instance_path: Utf16, pub schema_path: Utf16,
     pub keyword: String, pub params: Value, pub message: Utf16 }
