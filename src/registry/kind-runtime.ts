@@ -11,6 +11,8 @@ export interface KindRegistration {
 export interface ExtensionKindRuntime {
   validatePackagePayload?(manifest:ExtensionPackage,payload:unknown):ErrorObject[];
   listKinds(registry?:KindRegistration[]):unknown;
+  /** Admit the last registration against the earlier ones, which were admitted together before. */
+  admitRegistration?(registry:KindRegistration[]):unknown;
   getKind(reference:unknown,registry?:KindRegistration[]):unknown;
   inspectExtensionKinds(document:unknown,registry?:KindRegistration[]):unknown;
   validateDocument(document:unknown,registry?:KindRegistration[]):Validation;
