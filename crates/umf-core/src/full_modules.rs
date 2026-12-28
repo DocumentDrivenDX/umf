@@ -10,6 +10,8 @@ pub mod access_search_rrf;
 pub mod access_stream;
 pub mod access_temporal;
 pub mod access_values;
+pub mod read_sets;
+pub mod native_failure;
 // Action plans need no embedded adapter: umf-codegen uses them without
 // JSON-LD, RDF or regex dependencies.
 pub mod action_plan_adapter;
