@@ -186,7 +186,7 @@ list so its end is recorded in one place.
 
 ### 2.4 What the host does
 
-The host (for the consumer, batten) does the following:
+The host does the following:
 
 - authenticates the person;
 - decides which read sets a page may call;
@@ -373,16 +373,16 @@ waits.
 
 | # | Work | Owner | Size |
 | --- | --- | --- | --- |
-| 0 | **Spike, before anything else.** Hand-write the one statement for `studio_page`. Run it on PostgreSQL 18 and on Lakebase as two people. Check that each table's row policy applies inside each `LATERAL` subquery and that the canonical carriers survive | UMF, with a batten worker for Lakebase | 2 to 3 days |
+| 0 | **Spike, before anything else.** Hand-write the one statement for `studio_page`. Run it on PostgreSQL 18 and on Lakebase as two people. Check that each table's row policy applies inside each `LATERAL` subquery and that the canonical carriers survive | UMF, with a consumer worker for Lakebase | 2 to 3 days |
 | 1 | Contract text, schema, and the fifteen fixtures with oracle results | UMF | 4 to 5 days |
 | 2 | `admitReadSet` in the core, through the wheel and WebAssembly interfaces | UMF | 1 week |
 | 3 | `lowerReadSet`: one statement with `LATERAL`, `jsonb_agg`, `LIMIT page + 1` per node, canonical carriers, and cursor continuation | Weft | 1.5 to 2 weeks, the low end, since no such lowering exists today |
 | 4 | `decodeReadSetResult` and the cursor codec in the core | UMF | 1 week |
-| 5 | The gate runs (section 8) | batten workers, with the one gate harness | 2 to 3 days |
-| 6 | Serve `readSet`, run the statement, call the decoder; migrate `studio_page` | batten | 3 to 5 days |
+| 5 | The gate runs (section 8) | consumer workers, with the one gate harness | 2 to 3 days |
+| 6 | Serve `readSet`, run the statement, call the decoder; migrate `studio_page` | the consumer | 3 to 5 days |
 
 That is about 4.5 to 5.5 weeks in UMF and Weft after the spike, if the spike
-passes, and about 1 week in batten.
+passes, and about 1 week in the consumer.
 
 ## 8. Gates
 
@@ -396,7 +396,7 @@ passes, and about 1 week in batten.
      consistent state under the person's role and RLS.
   3. `migration-during-call.json` decides the statement order the host must use
      for its lifecycle check. That order is then written into CONTRACT-090.
-- **Who runs them:** batten workers run the gates, on PostgreSQL 18 and on
+- **Who runs them:** consumer workers run the gates, on PostgreSQL 18 and on
   Lakebase, with the one test-only database gate harness shared by all the
   designs and the same corpus version. Where that harness lives is an open
   question (question 7). CI cannot reach Lakebase, so the Lakebase result is a
@@ -441,4 +441,4 @@ Open, for the owner:
 | # | Question | Recommendation |
 | --- | --- | --- |
 | 6 | Slice order: a read-only declared app screen first, on two tracks (the `where` rule then memberships; the spike then read sets), then `tx/2` writes, then the `umf.app` interpreter? | Yes, as in section 7 |
-| 7 | Where does the one database gate harness live, given that batten workers run it on PostgreSQL 18 and Lakebase? | One test-only harness in UMF's repository, run by batten workers against the same corpus version |
+| 7 | Where does the one database gate harness live, given that consumer workers run it on PostgreSQL 18 and Lakebase? | One test-only harness in UMF's repository, run by consumer workers against the same corpus version |

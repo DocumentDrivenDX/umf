@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {describe,expect,test} from 'bun:test';
 import {checkConstraintProgram,executeConstraints} from './constraint-oracle';
+import {withCatalogResourceProfile} from '../../src/model/json';
 import {CURRENT_CORE_VERSION} from '../../src/generated/core-model';
 import type {Diagnostic,Document} from '../../src/model/types';
 const document:Document={umf:CURRENT_CORE_VERSION,id:'kernel-review',vocabularies:{},modules:[]};
@@ -32,4 +33,16 @@ describe('independent constraint boundary review',()=>{
   expect(()=>executeConstraints(document,program([{op:'if',test:{var:'toString'},then:[emit]}]),{})).toThrow('Unbound');
   expect(executeConstraints(document,program([{op:'if',test:true,then:[{op:'let',name:'__proto__',value:true},{op:'if',test:{var:'__proto__'},then:[emit]}]}]),{})).toEqual([diagnostic]);
  });
+ test('the instruction ceiling is 5,000,000, and 50,000,000 inside the catalog scope',()=>{
+  const spend=(instructions:number)=>{
+   const zeros=(length:number)=>Array(length).fill(0),repeats=Math.floor(instructions/25_000)-1;
+   executeConstraints(document,program([
+    {op:'let',name:'rest',value:zeros(instructions-repeats*25_000-4)},
+    {op:'for',as:'item',each:zeros(repeats),body:[{op:'let',name:'block',value:zeros(24_997)}]},
+   ]),{});
+  };
+  const refusal=expect.objectContaining({code:'LIMIT',message:'Constraint operation limit exceeded'});
+  spend(5_000_000);expect(()=>spend(5_000_001)).toThrow(refusal);
+  withCatalogResourceProfile(()=>{spend(50_000_000);expect(()=>spend(50_000_001)).toThrow(refusal);});
+ },60_000);
 });

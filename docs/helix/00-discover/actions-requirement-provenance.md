@@ -40,7 +40,7 @@ UMF core/native equivalence claim. No external platform access is required.
 
 ## Iteration 2 decisions (owner-directed design improvement)
 
-ACT-09–13 and CONTRACT-053 are design inferences from the system-comparison gaps,
+ACT-09–13 and CONTRACT-901 are design inferences from the system-comparison gaps,
 not retroactive quotations of the consumer proposal. Select bounded JSON AST
 rules and input-key selectors; discriminate roles from policy bindings; define
 snapshot revisions, lookup/expiry, serialized invariant boundaries, enforced

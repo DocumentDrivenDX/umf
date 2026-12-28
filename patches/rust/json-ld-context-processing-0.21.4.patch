@@ -1,0 +1,164 @@
+diff -ruN a/src/algorithm/define.rs b/src/algorithm/define.rs
+--- a/src/algorithm/define.rs
++++ b/src/algorithm/define.rs
+@@ -15,17 +15,31 @@
+ use rdf_types::{BlankId, VocabularyMut};
+ use std::{collections::HashMap, hash::Hash};
+ 
++// JSON-LD retains colon-qualified identifiers lexically, including general
++// delimiters rejected by the RDF IRI type. They remain Id::Invalid and can
++// never enter the RDF vocabulary as a supposedly valid IRI.
++fn colon_qualified(value: &str) -> bool {
++    value.split_once(':').is_some_and(|(scheme, _)| {
++        let mut chars = scheme.bytes();
++        chars.next().is_some_and(|c| c.is_ascii_alphabetic())
++            && chars.all(|c| c.is_ascii_alphanumeric() || b"+-.".contains(&c))
++            && !value.chars().any(|c| c.is_whitespace() || c.is_control())
++    })
++}
+ fn is_gen_delim(c: char) -> bool {
+ 	matches!(c, ':' | '/' | '?' | '#' | '[' | ']' | '@')
+ }
+ 
+-// Checks if the input term is an IRI ending with a gen-delim character, or a blank node identifier.
+-fn is_gen_delim_or_blank<T, B>(
++// JSON-LD 1.1 keeps stricter prefix rules than the legacy 1.0 processing:
++// a colon-free term may act as a compact IRI prefix only when its mapping
++// ends with a general delimiter. Blank-node-identifier prefixes are a
++// JSON-LD 1.0 retention and stay literal under 1.1 (US-026-AC6).
++fn is_gen_delim_mapping<T, B>(
+ 	vocabulary: &impl VocabularyMut<Iri = T, BlankId = B>,
+ 	t: &Term<T, B>,
+ ) -> bool {
+ 	match t {
+-		Term::Id(Id::Valid(ValidId::Blank(_))) => true,
++		Term::Id(Id::Invalid(value)) if colon_qualified(value) => value.chars().last().is_some_and(is_gen_delim),
+ 		Term::Id(Id::Valid(ValidId::Iri(id))) => {
+ 			if let Some(c) = vocabulary.iri(id).unwrap().as_str().chars().last() {
+ 				is_gen_delim(c)
+@@ -262,14 +276,14 @@
+ 						// identifier, an invalid IRI mapping error has been detected and
+ 						// processing is aborted.
+ 						match expand_iri_with(
+-							env,
++                            Environment { vocabulary: &mut *env.vocabulary, loader: env.loader, warnings: &mut *env.warnings },
+ 							active_context,
+ 							Nullable::Some(reverse_value.as_str().into()),
+ 							false,
+ 							Some(options.vocab),
+ 							local_context,
+ 							defined,
+-							remote_contexts,
++							remote_contexts.clone(),
+ 							options,
+ 						)
+ 						.await?
+@@ -305,7 +319,22 @@
+ 
+ 						// Set the `reverse_property` flag of `definition` to `true`.
+ 						definition.reverse_property = true;
++                        if let Some(index_value) = value.index {
++                            if options.processing_mode == ProcessingMode::JsonLd1_0 || !definition.container.contains(ContainerKind::Index) {
++                                return Err(Error::InvalidTermDefinition);
++                            }
++                            match expand_iri_with(
++                                Environment { vocabulary: &mut *env.vocabulary, loader: env.loader, warnings: &mut *env.warnings },
++                                active_context, Nullable::Some(index_value.as_str().into()), false, Some(options.vocab),
++                                local_context, defined, remote_contexts, options,
++                            ).await? {
++                                Some(Term::Id(Id::Valid(ValidId::Iri(_)))) => (),
++                                _ => return Err(Error::InvalidTermDefinition),
++                            }
++                            definition.index = Some(index_value.to_owned());
++                        }
+ 
++
+ 						// Set the term definition of `term` in `active_context` to
+ 						// `definition` and the value associated with `defined`'s entry `term`
+ 						// to `true` and return.
+@@ -363,7 +392,7 @@
+ 											// been detected and processing is aborted.
+ 											return Err(Error::InvalidKeywordAlias);
+ 										}
+-										Some(Term::Id(prop)) if !prop.is_valid() => {
++										Some(Term::Id(prop)) if !prop.is_valid() && !matches!(&prop, Id::Invalid(value) if colon_qualified(value)) => {
+ 											// If the resulting IRI mapping is neither a keyword,
+ 											// nor an IRI, nor a blank node identifier, an
+ 											// invalid IRI mapping error has been detected and processing
+@@ -376,8 +405,8 @@
+ 									// If `term` contains a colon (:) anywhere but as the first or
+ 									// last character of `term`, or if it contains a slash (/)
+ 									// anywhere:
+-									if contains_between_boundaries(key.as_str(), ':')
+-										|| key.as_str().contains('/')
++									if options.processing_mode != ProcessingMode::JsonLd1_0
++										&& (contains_between_boundaries(key.as_str(), ':') || key.as_str().contains('/'))
+ 									{
+ 										// Set the value associated with `defined`'s `term` entry
+ 										// to `true`.
+@@ -414,11 +443,11 @@
+ 									// or a blank node identifier, set the `prefix` flag in
+ 									// `definition` to true.
+ 									if !key.as_str().contains(':')
+-										&& !key.as_str().contains('/') && simple_term
+-										&& is_gen_delim_or_blank(
++										&& !key.as_str().contains('/') && (simple_term || options.processing_mode == ProcessingMode::JsonLd1_0)
++										&& (options.processing_mode == ProcessingMode::JsonLd1_0 || is_gen_delim_mapping(
+ 											env.vocabulary,
+ 											definition.value.as_ref().unwrap(),
+-										) {
++										)) {
+ 										definition.prefix = true;
+ 									}
+ 								}
+@@ -699,6 +728,7 @@
+ 						// If `value` contains the entry `@direction` and does not contain the
+ 						// entry `@type`:
+ 						if let Some(direction_value) = value.direction {
++                            if options.processing_mode == ProcessingMode::JsonLd1_0 { return Err(Error::InvalidTermDefinition); }
+ 							// Initialize `direction` to the value associated with the `@direction`
+ 							// entry, which MUST be either null, "ltr", or "rtl".
+ 							definition.direction = Some(direction_value);
+diff -ruN a/src/algorithm/mod.rs b/src/algorithm/mod.rs
+--- a/src/algorithm/mod.rs
++++ b/src/algorithm/mod.rs
+@@ -165,6 +165,9 @@
+ 				// If the document has no top-level map with an @context entry, an invalid remote
+ 				// context has been detected and processing is aborted.
+ 				// Set loaded context to the value of that entry.
++                if options.processing_mode == ProcessingMode::JsonLd1_0 && remote_contexts.cycle(&context_iri) {
++                    return Err(Error::RecursiveContextInclusion);
++                }
+ 				if remote_contexts.push(context_iri.clone()) {
+ 					let loaded_context = env
+ 						.loader
+@@ -302,6 +305,9 @@
+ 							result.set_vocabulary(None);
+ 						}
+ 						syntax::Nullable::Some(value) => {
++                            if options.processing_mode == ProcessingMode::JsonLd1_0 && iref::Iri::new(value.as_str()).is_err() && !value.as_str().starts_with("_:") {
++                                return Err(Error::InvalidVocabMapping);
++                            }
+ 							// Otherwise, if value is an IRI or blank node identifier, the
+ 							// vocabulary mapping of result is set to the result of IRI
+ 							// expanding value using true for document relative. If it is not
+diff -ruN a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -43,6 +43,8 @@
+ /// Errors that can happen during context processing.
+ #[derive(Debug, thiserror::Error)]
+ pub enum Error {
++    #[error("Recursive context inclusion")]
++    RecursiveContextInclusion,
+ 	#[error("Invalid context nullification")]
+ 	InvalidContextNullification,
+ 
+@@ -119,6 +121,7 @@
+ impl Error {
+ 	pub fn code(&self) -> ErrorCode {
+ 		match self {
++            Self::RecursiveContextInclusion => ErrorCode::RecursiveContextInclusion,
+ 			Self::InvalidContextNullification => ErrorCode::InvalidContextNullification,
+ 			Self::LoadingDocumentFailed => ErrorCode::LoadingDocumentFailed,
+ 			Self::ProcessingModeConflict => ErrorCode::ProcessingModeConflict,

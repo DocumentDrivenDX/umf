@@ -38,7 +38,6 @@ def safe_url(url):
 class Redirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         safe_url(newurl)
-        # Refuse redirects so pacing/robots are checked before every request.
         raise ValueError('REDIRECT_REQUIRES_REVIEW')
 
 class Node:
@@ -120,7 +119,6 @@ def parse_docket(data, case, url):
             names = card.find(lambda n: class_has(n, 'ContactName'))
             heading = card.find(lambda n: class_has(n, 'card-heading'))
             if names:
-                # Preserve whole card evidence; do not guess person-to-party alignment.
                 counsel.append({'side_text': heading[0].text() if heading else '', 'names_text': [n.text() for n in names], 'source_text': card.text()})
     return {'case_number': case, 'source_url': url, 'source_sha256': digest(data), 'metadata': metadata,
             'proceedings': proceedings, 'counsel': counsel, 'counsel_status': 'observed_source_text' if counsel else 'not_available_in_parsed_contacts',
@@ -147,7 +145,6 @@ def case_numbers(data):
     from pypdf import PdfReader
     reader = PdfReader(io.BytesIO(data))
     text = '\n'.join(page.extract_text() or '' for page in reader.pages)
-    # Include consolidated cases; recognize regular, application and original numbers.
     cases = case_ids_from_text(text)
     if not cases:
         raise ValueError('LIST_CASES_MISSING')
@@ -252,7 +249,6 @@ def inventory(archive):
         except Exception as error:
             failures.append({'case_number': number, 'url': url, 'error': str(error)})
             print(number, 'FAILED', str(error), flush=True)
-        # Persist per case so interruption leaves reviewable progress.
         write_json(archive.root / 'dockets.json', {'version': '1.0.0', 'dockets': dockets, 'failures': failures})
         write_json(archive.root / 'pdf-inventory.json', {'version': '1.0.0', 'entries': list(entries.values()), 'excluded_links': excluded})
         write_json(archive.root / 'coverage.json', {'scope': cases['scope'], 'all_cases_complete': False,

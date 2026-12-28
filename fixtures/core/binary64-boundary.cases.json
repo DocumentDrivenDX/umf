@@ -1,0 +1,547 @@
+{
+ "profile": "umf.fixtures/1",
+ "corpus": "binary64-boundary",
+ "version": "1",
+ "cases": [
+  {
+   "kind": "operation",
+   "id": "copy-root-nan",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "7ff8000000000000",
+    "place": "root",
+    "surface": "copy"
+   },
+   "expect": {
+    "result": {
+     "bits": "7ff8000000000000"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "json-root-nan",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "7ff8000000000000",
+    "place": "root",
+    "surface": "json"
+   },
+   "expect": {
+    "codes": [
+     "NUMBER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "yaml-root-nan",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "7ff8000000000000",
+    "place": "root",
+    "surface": "yaml"
+   },
+   "expect": {
+    "codes": [
+     "NUMBER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "copy-root-infinity",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "7ff0000000000000",
+    "place": "root",
+    "surface": "copy"
+   },
+   "expect": {
+    "result": {
+     "bits": "7ff0000000000000"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "json-root-infinity",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "7ff0000000000000",
+    "place": "root",
+    "surface": "json"
+   },
+   "expect": {
+    "codes": [
+     "NUMBER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "yaml-root-infinity",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "7ff0000000000000",
+    "place": "root",
+    "surface": "yaml"
+   },
+   "expect": {
+    "codes": [
+     "NUMBER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "copy-root-negative-infinity",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "fff0000000000000",
+    "place": "root",
+    "surface": "copy"
+   },
+   "expect": {
+    "result": {
+     "bits": "fff0000000000000"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "json-root-negative-infinity",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "fff0000000000000",
+    "place": "root",
+    "surface": "json"
+   },
+   "expect": {
+    "codes": [
+     "NUMBER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "yaml-root-negative-infinity",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "fff0000000000000",
+    "place": "root",
+    "surface": "yaml"
+   },
+   "expect": {
+    "codes": [
+     "NUMBER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "copy-root-negative-zero",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "8000000000000000",
+    "place": "root",
+    "surface": "copy"
+   },
+   "expect": {
+    "result": {
+     "bits": "8000000000000000"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "json-root-negative-zero",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "8000000000000000",
+    "place": "root",
+    "surface": "json"
+   },
+   "expect": {
+    "result": {
+     "text": "-0\n"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "yaml-root-negative-zero",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "8000000000000000",
+    "place": "root",
+    "surface": "yaml"
+   },
+   "expect": {
+    "result": {
+     "text": "-0\n"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "copy-root-unsafe-integer",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "4340000000000000",
+    "place": "root",
+    "surface": "copy"
+   },
+   "expect": {
+    "result": {
+     "bits": "4340000000000000"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "json-root-unsafe-integer",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "4340000000000000",
+    "place": "root",
+    "surface": "json"
+   },
+   "expect": {
+    "result": {
+     "text": "9007199254740992\n"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "yaml-root-unsafe-integer",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "4340000000000000",
+    "place": "root",
+    "surface": "yaml"
+   },
+   "expect": {
+    "result": {
+     "text": "9007199254740992\n"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "copy-root-unsafe-integer-plus-two",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "4340000000000001",
+    "place": "root",
+    "surface": "copy"
+   },
+   "expect": {
+    "result": {
+     "bits": "4340000000000001"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "json-root-unsafe-integer-plus-two",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "4340000000000001",
+    "place": "root",
+    "surface": "json"
+   },
+   "expect": {
+    "result": {
+     "text": "9007199254740994\n"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "yaml-root-unsafe-integer-plus-two",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "4340000000000001",
+    "place": "root",
+    "surface": "yaml"
+   },
+   "expect": {
+    "result": {
+     "text": "9007199254740994\n"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "copy-nested-nan",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "7ff8000000000000",
+    "place": "nested",
+    "surface": "copy"
+   },
+   "expect": {
+    "result": {
+     "bits": "7ff8000000000000"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "json-nested-nan",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "7ff8000000000000",
+    "place": "nested",
+    "surface": "json"
+   },
+   "expect": {
+    "codes": [
+     "NUMBER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "yaml-nested-nan",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "7ff8000000000000",
+    "place": "nested",
+    "surface": "yaml"
+   },
+   "expect": {
+    "codes": [
+     "NUMBER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "copy-nested-infinity",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "7ff0000000000000",
+    "place": "nested",
+    "surface": "copy"
+   },
+   "expect": {
+    "result": {
+     "bits": "7ff0000000000000"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "json-nested-infinity",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "7ff0000000000000",
+    "place": "nested",
+    "surface": "json"
+   },
+   "expect": {
+    "codes": [
+     "NUMBER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "yaml-nested-infinity",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "7ff0000000000000",
+    "place": "nested",
+    "surface": "yaml"
+   },
+   "expect": {
+    "codes": [
+     "NUMBER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "copy-nested-negative-infinity",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "fff0000000000000",
+    "place": "nested",
+    "surface": "copy"
+   },
+   "expect": {
+    "result": {
+     "bits": "fff0000000000000"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "json-nested-negative-infinity",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "fff0000000000000",
+    "place": "nested",
+    "surface": "json"
+   },
+   "expect": {
+    "codes": [
+     "NUMBER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "yaml-nested-negative-infinity",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "fff0000000000000",
+    "place": "nested",
+    "surface": "yaml"
+   },
+   "expect": {
+    "codes": [
+     "NUMBER"
+    ]
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "copy-nested-negative-zero",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "8000000000000000",
+    "place": "nested",
+    "surface": "copy"
+   },
+   "expect": {
+    "result": {
+     "bits": "8000000000000000"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "json-nested-negative-zero",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "8000000000000000",
+    "place": "nested",
+    "surface": "json"
+   },
+   "expect": {
+    "result": {
+     "text": "{\n  \"a\": [\n    -0\n  ]\n}\n"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "yaml-nested-negative-zero",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "8000000000000000",
+    "place": "nested",
+    "surface": "yaml"
+   },
+   "expect": {
+    "result": {
+     "text": "\"a\":\n  - -0\n"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "copy-nested-unsafe-integer",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "4340000000000000",
+    "place": "nested",
+    "surface": "copy"
+   },
+   "expect": {
+    "result": {
+     "bits": "4340000000000000"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "json-nested-unsafe-integer",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "4340000000000000",
+    "place": "nested",
+    "surface": "json"
+   },
+   "expect": {
+    "result": {
+     "text": "{\n  \"a\": [\n    9007199254740992\n  ]\n}\n"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "yaml-nested-unsafe-integer",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "4340000000000000",
+    "place": "nested",
+    "surface": "yaml"
+   },
+   "expect": {
+    "result": {
+     "text": "\"a\":\n  - 9007199254740992\n"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "copy-nested-unsafe-integer-plus-two",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "4340000000000001",
+    "place": "nested",
+    "surface": "copy"
+   },
+   "expect": {
+    "result": {
+     "bits": "4340000000000001"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "json-nested-unsafe-integer-plus-two",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "4340000000000001",
+    "place": "nested",
+    "surface": "json"
+   },
+   "expect": {
+    "result": {
+     "text": "{\n  \"a\": [\n    9007199254740994\n  ]\n}\n"
+    }
+   }
+  },
+  {
+   "kind": "operation",
+   "id": "yaml-nested-unsafe-integer-plus-two",
+   "operation": "fixtures/binary64",
+   "input": {
+    "bits": "4340000000000001",
+    "place": "nested",
+    "surface": "yaml"
+   },
+   "expect": {
+    "result": {
+     "text": "\"a\":\n  - 9007199254740994\n"
+    }
+   }
+  }
+ ]
+}

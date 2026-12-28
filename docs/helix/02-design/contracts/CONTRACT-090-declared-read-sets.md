@@ -179,7 +179,7 @@ Request-level codes are the existing `umf.access/1` codes.
 `fixtures/read-sets` (SD-037 section 6) uses ADR-010's one fixture format and
 runner. The pure checks run through every interface.
 Database-case oracles are provisional until the database gate has compared them. The database checks run on
-PostgreSQL 18 and on Lakebase, run by batten workers with the one database gate
+PostgreSQL 18 and on Lakebase, run by consumer workers with the one database gate
 harness, and gate selectability and promotion of this contract (SD-037 section 8).
 The Lakebase result is a recorded run attached to the PR.
 

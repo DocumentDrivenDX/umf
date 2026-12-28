@@ -68,7 +68,9 @@ export class RegistryBase {
     }
     const mayReplaceOwned=rustDecision.decision==='replace';
     const candidate=mayReplaceOwned?this.registrations().filter(entry=>entry.manifest.id!==manifest.id||entry.manifest.version!==manifest.version):this.registrations();
-    this.kindRuntime.listKinds([...candidate,this.#registration(manifest,admittedSemantics,request.kinds,request.nativeValidator)]);
+    const admission=[...candidate,this.#registration(manifest,admittedSemantics,request.kinds,request.nativeValidator)];
+    if(this.kindRuntime.admitRegistration&&!mayReplaceOwned)this.kindRuntime.admitRegistration(admission);
+    else this.kindRuntime.listKinds(admission);
     let structure:StructureValidator;
     try {
       const runtime=this.kindRuntime;

@@ -1,6 +1,6 @@
 ---
 ddx:
-  id: CONTRACT-083
+  id: CONTRACT-088
   type: contract
   activity: design
   status: draft
@@ -19,7 +19,7 @@ ddx:
       kind: informed_by
 ---
 
-# CONTRACT-083: Lakeview dashboard interchange
+# CONTRACT-088: Lakeview dashboard interchange
 
 **Version:** `umf.lakeview` 0.2.0, core 0.10.0, kind catalog profile 1.0.0.
 **Type:** native adapter/library and portable extension package.

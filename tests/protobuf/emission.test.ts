@@ -6,6 +6,7 @@ import {mkdtemp,rm,mkdir} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {importProtobufDescriptorSet,exportProtobufDescriptorSet,exportProtobufSources,proposeProtobufDescriptorEdit,type DescriptorNode,type ProtobufSourceEmitter} from '../../src/index-node-v4';
+import {checkEvidence} from '../helpers/evidence';
 const emitter:ProtobufSourceEmitter={async emit(descriptorSet){
  const proc=Bun.spawn(['go','run','.'],{cwd:'native/protobuf',stdin:new Blob([JSON.stringify({operation:'emit',descriptorHex:Buffer.from(descriptorSet).toString('hex')})]),stdout:'pipe',stderr:'pipe'});
  const [out,err]=await Promise.all([new Response(proc.stdout).text(),new Response(proc.stderr).text()]);
@@ -32,14 +33,15 @@ test('US-003-AC8: native source emission recompiles without semantic loss and re
    const output=join(target,'compiled.pb');
    const compiler=Bun.spawn(['protoc','-I',target,'--include_imports','--retain_options','--descriptor_set_out='+output,'legacy.proto','modern.proto','edition.proto'],{stderr:'pipe'});
    const stderr=await new Response(compiler.stderr).text();expect(await compiler.exited,stderr).toBe(0);
-   const expected=join(target,'expected.pb');await Bun.write(expected,exportProtobufDescriptorSet(current));
+   const expected=join(target,'expected.pb'),report=join(target,'behavior.json');await Bun.write(expected,exportProtobufDescriptorSet(current));
    for(const script of edited?['scripts/protobuf-source-oracle.py']:['scripts/protobuf-source-oracle.py','scripts/protobuf-behavior-oracle.py']){
-    const oracle=Bun.spawn([process.env.UMF_PYTHON_PATH??'.venv/bin/python',script,expected,output],{stdout:'pipe',stderr:'pipe',env:{...process.env,UMF_BEHAVIOR_REPORT:'fixtures/protobuf/emission-behavior-results.json'}});
+    const oracle=Bun.spawn([process.env.UMF_PYTHON_PATH??'.venv/bin/python',script,expected,output],{stdout:'pipe',stderr:'pipe',env:{...process.env,UMF_BEHAVIOR_REPORT:report}});
     const [out,err]=await Promise.all([new Response(oracle.stdout).text(),new Response(oracle.stderr).text()]);expect(await oracle.exited,out+'\n'+err).toBe(0);
    }
+   if(!edited)await checkEvidence('fixtures/protobuf/emission-behavior-results.json',await Bun.file(report).bytes());
    if(edited)expect(result.files['legacy.proto']).toContain('default = 17');
   }
-  await Bun.write('fixtures/protobuf/emission-results.json',JSON.stringify({printer:'protoprint 1.18.1',compiler:'protocompile 0.14.1',oracle:'protoc 36.2; Python protobuf 7.36.2',roots:['legacy.proto','modern.proto','edition.proto'],unchangedNativeDescriptorEquality:true,editedNativeDescriptorEquality:true,behaviorChecks:42,normalization:'SourceCodeInfo excluded; omitted syntax normalized to proto2; every other descriptor field compared'},null,2)+'\n');
+  await checkEvidence('fixtures/protobuf/emission-results.json',JSON.stringify({printer:'protoprint 1.18.1',compiler:'protocompile 0.14.1',oracle:'protoc 36.2; Python protobuf 7.36.2',roots:['legacy.proto','modern.proto','edition.proto'],unchangedNativeDescriptorEquality:true,editedNativeDescriptorEquality:true,behaviorChecks:42,normalization:'SourceCodeInfo excluded; omitted syntax normalized to proto2; every other descriptor field compared'},null,2)+'\n');
  }finally{await rm(directory,{recursive:true,force:true});}
 },60000);
 
@@ -81,6 +83,6 @@ test('US-003-AC8: standard corpus emission reports each native root and unsuppor
    const [out,err]=await Promise.all([new Response(oracle.stdout).text(),new Response(oracle.stderr).text()]);expect(await oracle.exited,out+'\n'+err).toBe(0);
    records.push({root,outcome:'passed'});
   }
-  await Bun.write('fixtures/protobuf/emission-corpus-results.json',JSON.stringify({printer:'protoprint 1.18.1',compiler:'protocompile 0.14.1',nativeOracle:'protoc 36.2',records},null,2)+'\n');
+  await checkEvidence('fixtures/protobuf/emission-corpus-results.json',JSON.stringify({printer:'protoprint 1.18.1',compiler:'protocompile 0.14.1',nativeOracle:'protoc 36.2',records},null,2)+'\n');
  }finally{await rm(directory,{recursive:true,force:true});}
 },60000);

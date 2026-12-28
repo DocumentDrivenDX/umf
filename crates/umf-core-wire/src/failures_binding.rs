@@ -6,7 +6,7 @@ use serde_json::Value as Json;
 use umf_core::{read_sets::Diag, Context, EngineError, Value};
 
 use crate::read_sets_binding::{diagnostics, from_json, result, to_json};
-use crate::{encode, fail};
+use crate::fail;
 
 pub const OPERATIONS: &[&str] = &["failures/classify"];
 
@@ -57,11 +57,10 @@ pub(crate) fn execute(
     operation: &str,
     request: &Value,
     ctx: &mut Context<'_>,
-) -> Result<String, EngineError> {
+) -> Result<Value, EngineError> {
     if operation != "failures/classify" {
         return Err(fail("REQUEST", "Unknown failure operation"));
     }
     let output = classify(&to_json(request)?);
-    let value = from_json(&output, ctx)?;
-    encode(&value, ctx)
+    from_json(&output, ctx)
 }

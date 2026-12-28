@@ -36,52 +36,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -134,52 +134,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -189,14 +189,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 1,
-          "arrowFieldPath": [
-            0
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -233,51 +225,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -286,6 +278,14 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 1,
+          "arrowFieldPath": [
+            0
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "none",
@@ -319,51 +319,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "renamed.注文",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -426,52 +426,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -525,52 +525,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -580,15 +580,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 2,
-          "arrowFieldPath": [
-            0,
-            0
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -625,51 +616,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -678,6 +669,15 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 2,
+          "arrowFieldPath": [
+            0,
+            0
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "none",
@@ -711,51 +711,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "renamed.注文",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -820,52 +820,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -919,52 +919,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -974,15 +974,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 3,
-          "arrowFieldPath": [
-            0,
-            1
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -1019,51 +1010,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -1072,6 +1063,15 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 3,
+          "arrowFieldPath": [
+            0,
+            1
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "none",
@@ -1105,51 +1105,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "renamed.注文",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -1214,52 +1214,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -1312,52 +1312,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -1367,14 +1367,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 4,
-          "arrowFieldPath": [
-            1
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -1411,51 +1403,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -1464,6 +1456,14 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 4,
+          "arrowFieldPath": [
+            1
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "none",
@@ -1497,51 +1497,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "renamed.注文",
-                  "extensions": {}
+                  "name": "renamed.注文"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -1604,52 +1604,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -1702,52 +1702,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -1757,14 +1757,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 7,
-          "arrowFieldPath": [
-            2
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -1801,51 +1793,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -1854,6 +1846,14 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 7,
+          "arrowFieldPath": [
+            2
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "none",
@@ -1887,51 +1887,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "renamed.注文",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -1994,52 +1994,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -2092,52 +2092,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -2147,14 +2147,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 8,
-          "arrowFieldPath": [
-            3
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -2191,51 +2183,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -2244,6 +2236,14 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 8,
+          "arrowFieldPath": [
+            3
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "none",
@@ -2277,51 +2277,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "renamed.注文",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -2384,52 +2384,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -2482,52 +2482,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -2537,14 +2537,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 1,
-          "arrowFieldPath": [
-            0
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -2581,51 +2573,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -2634,6 +2626,14 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 1,
+          "arrowFieldPath": [
+            0
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "snappy",
@@ -2667,51 +2667,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "renamed.注文",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -2774,52 +2774,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -2873,52 +2873,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -2928,15 +2928,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 2,
-          "arrowFieldPath": [
-            0,
-            0
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -2973,51 +2964,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -3026,6 +3017,15 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 2,
+          "arrowFieldPath": [
+            0,
+            0
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "snappy",
@@ -3059,51 +3059,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "renamed.注文",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -3168,52 +3168,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -3267,52 +3267,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -3322,15 +3322,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 3,
-          "arrowFieldPath": [
-            0,
-            1
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -3367,51 +3358,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -3420,6 +3411,15 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 3,
+          "arrowFieldPath": [
+            0,
+            1
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "snappy",
@@ -3453,51 +3453,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "renamed.注文",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -3562,52 +3562,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -3660,52 +3660,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -3715,14 +3715,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 4,
-          "arrowFieldPath": [
-            1
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -3759,51 +3751,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -3812,6 +3804,14 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 4,
+          "arrowFieldPath": [
+            1
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "snappy",
@@ -3845,51 +3845,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "renamed.注文",
-                  "extensions": {}
+                  "name": "renamed.注文"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -3952,52 +3952,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -4050,52 +4050,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -4105,14 +4105,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 7,
-          "arrowFieldPath": [
-            2
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -4149,51 +4141,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -4202,6 +4194,14 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 7,
+          "arrowFieldPath": [
+            2
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "snappy",
@@ -4235,51 +4235,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "renamed.注文",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -4342,52 +4342,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -4440,52 +4440,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -4495,14 +4495,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 8,
-          "arrowFieldPath": [
-            3
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -4539,51 +4531,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -4592,6 +4584,14 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 8,
+          "arrowFieldPath": [
+            3
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "snappy",
@@ -4625,51 +4625,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "renamed.注文",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -4732,52 +4732,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -4830,52 +4830,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -4885,14 +4885,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 1,
-          "arrowFieldPath": [
-            0
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -4929,51 +4921,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -4982,6 +4974,14 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 1,
+          "arrowFieldPath": [
+            0
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "gzip",
@@ -5015,51 +5015,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "renamed.注文",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -5122,52 +5122,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -5221,52 +5221,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -5276,15 +5276,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 2,
-          "arrowFieldPath": [
-            0,
-            0
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -5321,51 +5312,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -5374,6 +5365,15 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 2,
+          "arrowFieldPath": [
+            0,
+            0
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "gzip",
@@ -5407,51 +5407,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "renamed.注文",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -5516,52 +5516,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -5615,52 +5615,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -5670,15 +5670,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 3,
-          "arrowFieldPath": [
-            0,
-            1
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -5715,51 +5706,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -5768,6 +5759,15 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 3,
+          "arrowFieldPath": [
+            0,
+            1
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "gzip",
@@ -5801,51 +5801,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "renamed.注文",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -5910,52 +5910,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -6008,52 +6008,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -6063,14 +6063,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 4,
-          "arrowFieldPath": [
-            1
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -6107,51 +6099,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -6160,6 +6152,14 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 4,
+          "arrowFieldPath": [
+            1
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "gzip",
@@ -6193,51 +6193,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "renamed.注文",
-                  "extensions": {}
+                  "name": "renamed.注文"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -6300,52 +6300,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -6398,52 +6398,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -6453,14 +6453,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 7,
-          "arrowFieldPath": [
-            2
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -6497,51 +6489,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -6550,6 +6542,14 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 7,
+          "arrowFieldPath": [
+            2
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "gzip",
@@ -6583,51 +6583,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "renamed.注文",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]
@@ -6690,52 +6690,52 @@
             "namespace": "",
             "elements": [
               {
+                "extensions": {},
                 "id": "schema:1",
                 "name": "detail",
-                "extensions": {},
                 "consumer.metadata": {
                   "keep": true
                 }
               },
               {
+                "extensions": {},
                 "id": "schema:2",
                 "name": "code",
-                "scalarType": "string",
-                "extensions": {}
+                "scalarType": "string"
               },
               {
+                "extensions": {},
                 "id": "schema:3",
                 "name": "qty",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:4",
-                "name": "events",
-                "extensions": {}
+                "name": "events"
               },
               {
+                "extensions": {},
                 "id": "schema:5",
-                "name": "list",
-                "extensions": {}
+                "name": "list"
               },
               {
+                "extensions": {},
                 "id": "schema:6",
                 "name": "element",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:7",
                 "name": "elapsed",
-                "scalarType": "integer",
-                "extensions": {}
+                "scalarType": "integer"
               },
               {
+                "extensions": {},
                 "id": "schema:8",
                 "name": "created",
-                "scalarType": "timestamp",
-                "extensions": {}
+                "scalarType": "timestamp"
               }
             ]
           }
@@ -6788,52 +6788,52 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "scalarType": "string",
-                  "extensions": {}
+                  "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "scalarType": "integer",
-                  "extensions": {}
+                  "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "created",
-                  "scalarType": "timestamp",
-                  "extensions": {}
+                  "scalarType": "timestamp"
                 }
               ]
             }
@@ -6843,14 +6843,6 @@
               "keep": true
             }
           }
-        },
-        "policy": {
-          "parquetIndex": 8,
-          "arrowFieldPath": [
-            3
-          ],
-          "name": "renamed.注文",
-          "uninterpretedMetadata": "preserve-and-report"
         },
         "status": "transformed",
         "complete": false,
@@ -6887,51 +6879,51 @@
           },
           {
             "code": "PARQUET_UNINTERPRETED",
+            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values",
             "path": "",
-            "severity": "warning",
-            "message": "Footer location alone does not validate Thrift metadata, schemas, pages, encryption, signatures or native values"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_FOOTER_SEMANTICS_UNVERIFIED",
+            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated",
             "path": "",
-            "severity": "warning",
-            "message": "Unknown IDs, duplicates, ordering and exact values are retained; the Parquet IDL and logical schema are not validated"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_METADATA_SEMANTICS_UNVERIFIED",
+            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Known IDL shapes mapped; schema-tree consistency, logical constraints, native reading and safe edits remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ROOT_REPETITION",
+            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level",
             "path": "/schema/0/repetition_type",
-            "severity": "warning",
-            "message": "REQUIRED root repetition retained; root contributes no definition/repetition level"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_SEMANTICS_UNVERIFIED",
+            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified",
             "path": "",
-            "severity": "warning",
-            "message": "Physical topology and available column links checked; logical annotations, page values, offsets and safe transforms remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_UNVERIFIED",
+            "message": "Nested layout and value rules remain unverified",
             "path": "/schema/4",
-            "severity": "warning",
-            "message": "Nested layout and value rules remain unverified"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_LOGICAL_VALUES_UNVERIFIED",
+            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering",
             "path": "",
-            "severity": "warning",
-            "message": "Annotation checks do not verify values, statistics, sort order or safe cross-system lowering"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_CONTAINER_VALUES_UNVERIFIED",
+            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources",
             "path": "",
-            "severity": "warning",
-            "message": "LIST/MAP schema interpretation does not decode values or verify key duplicates; partial views may accompany blocked sources"
+            "severity": "warning"
           },
           {
             "code": "PARQUET_ARROW_NAME_REFERENCES_UNVERIFIED",
@@ -6940,6 +6932,14 @@
             "message": "Physical field and embedded Arrow field renamed together. All other metadata is preserved without rewriting name references; external consumers and schema/data correspondence remain unverified. Data-page prefix is unchanged."
           }
         ],
+        "policy": {
+          "parquetIndex": 8,
+          "arrowFieldPath": [
+            3
+          ],
+          "name": "renamed.注文",
+          "uninterpretedMetadata": "preserve-and-report"
+        },
         "output": {
           "umf": "0.10.0",
           "id": "gzip",
@@ -6973,51 +6973,51 @@
               "namespace": "",
               "elements": [
                 {
+                  "extensions": {},
                   "id": "schema:1",
                   "name": "detail",
-                  "extensions": {},
                   "consumer.metadata": {
                     "keep": true
                   }
                 },
                 {
+                  "extensions": {},
                   "id": "schema:2",
                   "name": "code",
-                  "extensions": {},
                   "scalarType": "string"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:3",
                   "name": "qty",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:4",
-                  "name": "events",
-                  "extensions": {}
+                  "name": "events"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:5",
-                  "name": "list",
-                  "extensions": {}
+                  "name": "list"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:6",
                   "name": "element",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:7",
                   "name": "elapsed",
-                  "extensions": {},
                   "scalarType": "integer"
                 },
                 {
+                  "extensions": {},
                   "id": "schema:8",
                   "name": "renamed.注文",
-                  "extensions": {},
                   "scalarType": "timestamp"
                 }
               ]

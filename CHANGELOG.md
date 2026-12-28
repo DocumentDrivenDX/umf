@@ -6,6 +6,25 @@ Earlier detail is in git history and on the GitHub Releases page.
 
 ## Unreleased
 
+- Added: `umf-access` binds a `{"kind": "limit"}` operation parameter source from the program's `nativeLimit`,
+  the form Weft emits once the read limit is a bind parameter instead of SQL text. Programs without that source
+  bind as before. A `limit` source whose `nativeLimit` is absent or not a positive integer is refused with
+  `invalid operation JSON`. A Weft release that emits the source needs this UMF release.
+- Python: `umf.register_actions(registry, engine=None)` registers the installed Actions package with the Rust
+  validator as its semantics, like JavaScript's `registerActions`, and `umf.CodegenEngine` is exported so one engine
+  can be reused. A Python semantic callback that raises a `UmfCoreError` control failure (`RESOURCE_LIMIT`,
+  `DEADLINE`, `CANCELLED` and the rest of that set) now makes validation raise it instead of reporting a diagnostic.
+- Python `umf-core` gains `catalog_resource_profile()`, the explicit catalog resource scope of CONTRACT-001. Inside
+  `with catalog_resource_profile():` a document may hold 1,000,000 JSON values instead of 100,000 when it is read,
+  written, validated or checked with the `inspectDdd` adapter operation. The larger limit holds only for the thread
+  and task (its `contextvars` context) that entered the block; tasks and threads started inside it keep the ordinary
+  limit. The default is unchanged, and more than 1,000,000 values is still refused with
+  `LIMIT`.
+- Inside the catalog resource scope of CONTRACT-001 one validation may execute 50,000,000 constraint instructions,
+  so a catalog the scope admits is no longer refused by that ceiling. Outside the scope the ceiling stays
+  5,000,000 (CONTRACT-080). The JavaScript `validateDocument`, `readDocument`, `writeDocument` and
+  `inspectExtensionKinds` now follow `withCatalogResourceProfile`.
+
 ## [0.10.24] - 2026-12-22
 
 - Fixed: the `umf-migration-runtime` wheel attached to the 0.10.23 GitHub release could not apply any prepared

@@ -11,9 +11,11 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
+from ._rust import UmfCoreError
+from .registry import Diagnostic, Registry
 from .rust_codegen import CodegenEngine, UmfCodegenError
 
-_MANIFEST_SHA256 = "df75bc41e4241fe3f23b8e4be6e2d9bf78db3828fea17a761631408463a8e6c4"
+_MANIFEST_SHA256 = "dd8b032136de568c720d1f3da54f733356839cc74b572dd397f3cb3db75ae562"
 _RESOURCE_FILES = {
     "coreSchema": ("coreSchema.json", "spec/core/schema.json"),
     "referenceSchema": (
@@ -190,6 +192,33 @@ def _load_resources() -> dict[str, Any]:
                 "An installed action runtime resource is invalid JSON"
             ) from error
     return resources
+
+
+def register_actions(registry: Registry, engine: CodegenEngine | None = None) -> Registry:
+    """Register the installed Actions package with the Rust validator as its semantics.
+
+    Pass ``engine`` to reuse one installed engine across registries. A registry that already
+    holds the package version refuses with ``DUPLICATE_VERSION``. A check that does not finish
+    raises ``UmfCoreError`` from validation instead of reporting a diagnostic. An integer outside
+    the safe binary64 range anywhere in the document is reported as ``VALIDATOR_FAILURE``.
+    """
+    if engine is None:
+        engine = CodegenEngine.from_installed()
+
+    def semantics(_payload: Any, context: dict) -> list[Diagnostic]:
+        try:
+            report = engine._result("inspectActions", {"source": context["document"]})
+        except UmfCodegenError as error:
+            raise UmfCoreError(error.code, f"UmfError: {error}", getattr(error, "path", "")) from error
+        path = context["path"]
+        return [
+            Diagnostic(**item)
+            for item in report["validation"]["diagnostics"]
+            if item["path"] == path or item["path"].startswith(path + "/")
+        ]
+
+    registry.register_package(_load_resources()["actionsPackage"], semantics)
+    return registry
 
 
 def _exact_capabilities(value: Any) -> bool:

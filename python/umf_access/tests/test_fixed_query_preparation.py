@@ -2,11 +2,18 @@
 import json
 import sys
 import unittest
+from contextlib import contextmanager
 from types import ModuleType
 from unittest.mock import patch
 
 from test_operation_input_snapshot import _fixture
-from umf_access.unified import SessionError, SessionIdentity
+from umf_access.unified import (
+    SessionError,
+    SessionIdentity,
+    SessionPolicy,
+    SyncNativeTableBinding,
+    SyncSession,
+)
 from umf_access.unified.table_reads import AsyncTableReader, SyncTableReader
 from umf_access.unified.table_writes import SyncTableWriter
 
@@ -125,6 +132,31 @@ class FixedQueryPreparation(unittest.TestCase):
               self.assertRaisesRegex(SessionError,'declared read compilation refused')):
             reader._prepared_for(probe.binding_context,'read')
         self.assertEqual(requests,['weft.table-operation-module/0.2'])
+
+    def test_missing_weft_package_at_the_real_import_site_is_unsupported_not_busy(self):
+        _session,binding,probe,identity=_fixture('read')
+        leases=[]
+        @contextmanager
+        def factory(_):
+            leases.append(True)
+            raise AssertionError('invalid request leased')
+            yield
+        host=SyncNativeTableBinding(
+            SyncSession(factory,SessionPolicy({'alice':'alice_role'},{'job':'batch_role'},'public',catalog_only=True)),
+            {'sourceDigest':binding['modelSha256'],'configuration':{'module':'module'},
+             'source':{'format':'json','utf8':binding['modelJson']}},
+            {},binding,cursor_secret=b'x'*32,outcome_secret=b'y'*32)
+        request={'contract':'umf.access/1','schema':host.schema,'kind':'table','module':'module','operation':'operation',
+                 'call':{'kind':'single','inputs':{}},'phase':'invoke','mutation':False,'idempotency_key':None}
+        with patch.dict(sys.modules,{'weft':None}),patch('umf_access.unified.table_reads._prepare',return_value=probe):
+            self.assertEqual(host.execute(request,identity=identity)['error']['code'],'UNSUPPORTED')
+        compiler=ModuleType('weft')
+        def refuse(_raw):
+            raise OSError('connection reset')
+        compiler.prepare_table_operation_module_json=refuse
+        with patch.dict(sys.modules,{'weft':compiler}),patch('umf_access.unified.table_reads._prepare',return_value=probe):
+            self.assertEqual(host.execute(request,identity=identity)['error']['code'],'BUSY')
+        self.assertEqual(leases,[])
 
     def test_cross_profile_source_owner_or_mutated_handle_refuses(self):
         session,binding,probe,_identity=_fixture('read')

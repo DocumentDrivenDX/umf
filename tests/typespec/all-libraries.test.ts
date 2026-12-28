@@ -4,6 +4,7 @@ import {dirname,basename} from 'node:path';
 import corpus from '../../fixtures/typespec/corpus-results.json';
 import libraryManifest from '../../spec/extensions/typespec/libraries-manifest.json';
 import {importTypeSpecSources,compileTypeSpecDocument,exportTypeSpecSources,readDocument,writeDocument} from '../../src';
+import {checkEvidence} from '../helpers/evidence';
 const libraries=Object.fromEntries(libraryManifest.map(p=>[p.package,p.version]));
 test('US-013-AC11: all registered official libraries compile the upstream corpus with explicit remaining failures',async()=>{
  const rows=[];
@@ -14,6 +15,6 @@ test('US-013-AC11: all registered official libraries compile the upstream corpus
   const round=readDocument(writeDocument(doc,'yaml'),'yaml');expect(exportTypeSpecSources(round)).toEqual(input);expect(await compileTypeSpecDocument(round)).toEqual(before);
   rows.push({entry:row.entry,status:before.valid?'compiled':'compiler-errors',diagnostics:before.diagnostics,sourceFiles:row.sourceFiles});
  }
- await Bun.write('fixtures/typespec/all-library-corpus-results.json',JSON.stringify({compiler:'@typespec/compiler@1.16.0',libraries,programs:rows},null,2)+'\n');
+ await checkEvidence('fixtures/typespec/all-library-corpus-results.json',JSON.stringify({compiler:'@typespec/compiler@1.16.0',libraries,programs:rows},null,2)+'\n');
  expect(rows.filter(r=>r.status==='compiled').length).toBe(29);
 },30000);

@@ -184,6 +184,9 @@ def native_arguments(program, item=0):
         if source['kind']=='input':value=program['nativeInputs'][item][source['parameter']]
         elif source['kind']=='after':value=program['nativeAfter'][source['index']]
         elif source['kind']=='literal':value=source['nativeValue']
+        elif source['kind']=='limit':
+            value=program.get('nativeLimit')
+            if type(value) is not int or value<1:raise SessionError('invalid operation JSON')
         else:raise SessionError('unknown operation parameter source')
         result.append(value)
     return tuple(result)

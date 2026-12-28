@@ -70,8 +70,10 @@ def _role_scope_steps(source, person_roles, batch_roles=()):
                 raise CatalogError('role-scope-mismatch')
         reached = {row[1] for row in effective}
         forbidden = {owner, person} if name == batch or name in batch_roles else {owner, batch}
+        if cfg.get('ruleRole') is not None:
+            forbidden.add(cfg['ruleRole'])
         if name == owner:
-            if reached != {owner}:
+            if reached != {owner, *([cfg['ruleRole']] if cfg.get('ruleRole') is not None else [])}:
                 raise CatalogError('role-scope-mismatch')
         elif reached.intersection(forbidden):
             raise CatalogError('role-scope-mismatch')

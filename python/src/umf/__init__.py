@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
+from ._rust import catalog_resource_profile
 from .adapters import adapter_info, execute_adapter
 from .typespec import TypeSpecSession
 from .smithy import SmithySession
@@ -47,6 +48,8 @@ from .action_plan import (
     prepare_action_plan_model,
 )
 from .saga import SagaRuntime
+from .action_runtime import register_actions
+from .rust_codegen import CodegenEngine
 from .postgresql_sql import PostgresqlSqlEngine, create_postgresql_sql_engine
 from .rust_sec_projection import (
     SecProjectionError,
@@ -64,6 +67,8 @@ __all__ = [
     "execute_adapter",
     "generate_pack_tools",
     "SagaRuntime",
+    "CodegenEngine",
+    "register_actions",
     "CoreItemTypeReference",
     "CoreSemanticTypeReference",
     "Diagnostic",
@@ -79,6 +84,7 @@ __all__ = [
     "SemanticValidatorContextV1",
     "Validation",
     "Vocabulary",
+    "catalog_resource_profile",
     "core_schema",
     "current_core_version",
     "create_postgresql_sql_engine",

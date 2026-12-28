@@ -144,8 +144,6 @@ def project(pack_path, output, archive_path=None):
             if archive and len(rows) != manifest['tables'][name]['rows']:
                 raise ValueError('Archive row count mismatch')
             if archive and profile['mode'] == 'scenario-replay':
-                # Verify the declared derivation against pinned templates; arbitrary
-                # archive rows cannot inherit template provenance.
                 source = pack['sources'][bindings[name]]
                 template_bytes = local(source['reference']).read_bytes()
                 if hashlib.sha256(template_bytes).hexdigest() != source['checksum']['value']:
