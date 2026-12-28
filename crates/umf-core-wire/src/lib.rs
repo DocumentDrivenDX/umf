@@ -3080,9 +3080,6 @@ pub(crate) fn dispatch(
     if failures_binding::OPERATIONS.contains(&op.as_str()) {
         return failures_binding::execute(&op, &request, &mut operation_context);
     }
-    if read_sets_binding::OPERATIONS.contains(&op.as_str()) {
-        return read_sets_binding::execute(&op, &request, &mut operation_context);
-    }
     #[cfg(feature = "codegen")]
     if let Some(operation) = op.strip_prefix("codegen/") {
         return codegen::execute(operation, &mut request, &mut operation_context);
