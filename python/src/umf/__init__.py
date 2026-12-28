@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
+from ._rust import catalog_resource_profile
 from .adapters import adapter_info, execute_adapter
 from .typespec import TypeSpecSession
 from .smithy import SmithySession
@@ -83,6 +84,7 @@ __all__ = [
     "SemanticValidatorContextV1",
     "Validation",
     "Vocabulary",
+    "catalog_resource_profile",
     "core_schema",
     "current_core_version",
     "create_postgresql_sql_engine",

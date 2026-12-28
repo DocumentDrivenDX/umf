@@ -8,3 +8,7 @@ statements must equal the compiled bundle in `vectors-0.1.cases.json`, which
 
 The two `postgres-*-cycle` cases use hand-written policies, not a compiled bundle. The three `signed-*` cases
 declare `"targets": ["postgresql"]` for the reason given in `fixtures/table-lifecycle/row-rules/README.md`.
+
+`lakebase-rule-role-creator-holds-admin` declares `"targets": ["lakebase"]`. It records the ADMIN-only membership the
+creating role holds on `ruleRole` (design proof P5) and has run only on a local PostgreSQL 18, not on a Lakebase
+instance. Whether the role-scope check accepts that membership on the managed service is unproven.

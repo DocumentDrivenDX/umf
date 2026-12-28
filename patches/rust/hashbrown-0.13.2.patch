@@ -1,0 +1,106 @@
+diff -ruN a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml	1969-12-31 19:00:01
++++ b/Cargo.toml	2026-12-24 03:37:25
+@@ -94,6 +94,7 @@
+ version = "1.0"
+ 
+ [features]
++umf-deterministic-hash = []
+ default = [
+     "ahash",
+     "inline-more",
+diff -ruN a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs	2006-07-23 21:21:28
++++ b/src/lib.rs	2026-12-24 03:37:25
+@@ -38,6 +38,9 @@
+ #![warn(missing_docs)]
+ #![warn(rust_2018_idioms)]
+ 
++#[cfg(feature = "umf-deterministic-hash")]
++extern crate std;
++
+ #[cfg(test)]
+ #[macro_use]
+ extern crate std;
+diff -ruN a/src/map.rs b/src/map.rs
+--- a/src/map.rs	2006-07-23 21:21:28
++++ b/src/map.rs	2026-12-24 03:37:25
+@@ -8,12 +8,17 @@
+ use core::mem;
+ use core::ops::Index;
+ 
+-/// Default hasher for `HashMap`.
+-#[cfg(feature = "ahash")]
++/// Deterministic standard-library hasher selected by UMF's portable JSON-LD graph.
++#[cfg(feature = "umf-deterministic-hash")]
++pub type DefaultHashBuilder =
++    core::hash::BuildHasherDefault<std::collections::hash_map::DefaultHasher>;
++
++/// Default hasher for `HashMap` when the deterministic UMF profile is not selected.
++#[cfg(all(not(feature = "umf-deterministic-hash"), feature = "ahash"))]
+ pub type DefaultHashBuilder = core::hash::BuildHasherDefault<ahash::AHasher>;
+ 
+-/// Dummy default hasher for `HashMap`.
+-#[cfg(not(feature = "ahash"))]
++/// Dummy default hasher for `HashMap` without the ahash or UMF deterministic profiles.
++#[cfg(all(not(feature = "umf-deterministic-hash"), not(feature = "ahash")))]
+ pub enum DefaultHashBuilder {}
+ 
+ /// A hash map implemented with quadratic probing and SIMD lookup.
+@@ -283,7 +288,7 @@
+     hash_builder.hash_one(val)
+ }
+ 
+-#[cfg(feature = "ahash")]
++#[cfg(any(feature = "ahash", feature = "umf-deterministic-hash"))]
+ impl<K, V> HashMap<K, V, DefaultHashBuilder> {
+     /// Creates an empty `HashMap`.
+     ///
+@@ -346,7 +351,7 @@
+     }
+ }
+ 
+-#[cfg(feature = "ahash")]
++#[cfg(any(feature = "ahash", feature = "umf-deterministic-hash"))]
+ impl<K, V, A: Allocator + Clone> HashMap<K, V, DefaultHashBuilder, A> {
+     /// Creates an empty `HashMap` using the given allocator.
+     ///
+@@ -2280,7 +2285,7 @@
+ }
+ 
+ // The default hasher is used to match the std implementation signature
+-#[cfg(feature = "ahash")]
++#[cfg(any(feature = "ahash", feature = "umf-deterministic-hash"))]
+ impl<K, V, A, const N: usize> From<[(K, V); N]> for HashMap<K, V, DefaultHashBuilder, A>
+ where
+     K: Eq + Hash,
+diff -ruN a/src/set.rs b/src/set.rs
+--- a/src/set.rs	2006-07-23 21:21:28
++++ b/src/set.rs	2026-12-24 03:37:25
+@@ -129,7 +129,7 @@
+     }
+ }
+ 
+-#[cfg(feature = "ahash")]
++#[cfg(any(feature = "ahash", feature = "umf-deterministic-hash"))]
+ impl<T> HashSet<T, DefaultHashBuilder> {
+     /// Creates an empty `HashSet`.
+     ///
+@@ -193,7 +193,7 @@
+     }
+ }
+ 
+-#[cfg(feature = "ahash")]
++#[cfg(any(feature = "ahash", feature = "umf-deterministic-hash"))]
+ impl<T: Hash + Eq, A: Allocator + Clone> HashSet<T, DefaultHashBuilder, A> {
+     /// Creates an empty `HashSet`.
+     ///
+@@ -1300,7 +1300,7 @@
+ }
+ 
+ // The default hasher is used to match the std implementation signature
+-#[cfg(feature = "ahash")]
++#[cfg(any(feature = "ahash", feature = "umf-deterministic-hash"))]
+ impl<T, A, const N: usize> From<[T; N]> for HashSet<T, DefaultHashBuilder, A>
+ where
+     T: Eq + Hash,
