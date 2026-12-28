@@ -1262,12 +1262,12 @@ pg_catalog.current_database(),
         object.__setattr__(binding, '_invalidated', True)
         try:
             connection.rollback()
-        except BaseException:  # noqa: BLE001 - cleanup must not mask the primary hook error
+        except BaseException:  # noqa: BLE001 -- cleanup must not mask the primary hook failure; unsettled connections are quarantined, never reused (CONTRACT-072)
             _LOG.debug('rollback failed while aborting failed phase hook')
         finally:
             try:
                 connection.close()
-            except BaseException:  # noqa: BLE001 - cleanup must not mask the primary hook error
+            except BaseException:  # noqa: BLE001 -- cleanup must not mask the primary hook failure; unsettled connections are quarantined, never reused (CONTRACT-072)
                 _LOG.debug('close failed while aborting failed phase hook')
 
     def _verify_business_owner_context(self, connection: Any,
