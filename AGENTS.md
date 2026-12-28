@@ -17,6 +17,8 @@ registry semantics and adapters; `bindings/` expose it to Python (PyO3), Node/Bu
   workflow artifacts. A size guard fails the build for large tracked files.
 - Versions: `python scripts/set-version.py X.Y.Z` edits every manifest and regenerates derived files; then
   `python scripts/check-release-versions.py --access`.
+- Generated files: `python3 scripts/regenerate.py` (Python 3.11+) regenerates all of them in dependency order, so one
+  command and one commit fix a stale file; `--check` lists every stale generator, as CI does.
 - Releases: push tag `umf-vX.Y.Z` from main to qualify the artifacts. Dispatch the PyPI publishers on main, then finalize with `.github/workflows/release.yml` using the tagged run ID. Never publish from a laptop.
 - Docs: edit sources under `docs/helix/` and `site/`; `pages.yml` builds the site. Keep claims to what CI tests.
 

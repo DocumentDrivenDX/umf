@@ -313,6 +313,28 @@ to the old row (USING) for SELECT and DELETE, to the new row (WITH CHECK) for IN
 a WITH CHECK miss is SQLSTATE 42501. It reads no table and adds no policy-graph edge. Under the signed-identity
 profile it starts with the audience's verification, as `allow` does. Cloudflare D1 refuses it.
 
+A module declares at most 32 memberships,
+`{id,record,person,keys:[Ref],where?:Expr}` (`id` matches `^[a-z][a-z0-9_]{0,51}$`), and a membership rule is
+`{kind:"memberIn",membership:string,matches:[{source:Ref,target:Ref}]}`. `person` is a required text Field of a
+native table of the module; one to four required `keys` of that table are what a person's membership grants;
+`where` is a Boolean expression over the same Record. `matches` covers every key exactly once, and each source
+Field of the policy's own table has the key's scalar carrier. The rule holds when the row's source Fields are a
+key tuple of a membership row whose person is the acting person. The membership table's person SELECT rule must
+include `owner(person)` (`TABLES_MEMBERSHIP_DISCLOSURE`), and a declared index leads with `person` then the keys
+(`TABLES_MEMBERSHIP_INDEX`). A membership `where` is an `Expr` over its own Record's Fields, so a `related`, `via`, `memberIn` or group rule there
+is a structure error. An optional key, a partial match and a carrier mismatch are `TABLES_MEMBERSHIP_SHAPE`. `memberIn` adds no policy-graph edge. The person audience only: a batch rule refuses it.
+It lowers to one generated `SECURITY DEFINER` lookup function per membership owned by the deployment
+configuration's `ruleRole`, required when memberships exist (`TABLES_RULE_ROLE`). Cloudflare D1 refuses it.
+
+Host prerequisites for `ruleRole`. The host creates it as a non-login role without superuser, BYPASSRLS, CREATEROLE,
+CREATEDB or replication, that is a member of no role and owns nothing but the lookup functions. Its only membership
+row is the owner role's, `GRANT <ruleRole> TO <ownerRole> WITH SET TRUE, INHERIT FALSE`. The creator's `ADMIN` row is
+not accepted: the host creates `ruleRole` as a superuser, or runs `REVOKE <ruleRole> FROM <creator>` as the bootstrap
+superuser (`REVOKE ADMIN OPTION FOR` leaves a row the guard refuses). The person, batch and group roles must not reach
+it. The host runs the catalog guard when it starts and after anything that changes roles. The guard refuses every
+violation with the code `rule-role-invalid`, which does not yet say which condition failed; a distinct code or message
+per condition is a follow-up.
+
 An explicit association uses
 `{kind:"related",record:Ref,matches:[{source:Ref,target:Ref}],rule:RowRule}`.
 The target Record and every matched source/target Field must have an exact

@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use umf_core::{Capabilities, Context, EngineError, Utf16, Value};
 
 mod identity;
+mod memberships;
 
 #[derive(Debug)]
 enum Refusal {
@@ -531,7 +532,8 @@ fn parse_configuration(value: &Value, ctx: &mut Context<'_>) -> Result<Value, Re
         + usize::from(member(&value, "identityProfile").is_some())
         + usize::from(member(&value, "identityKeyReaders").is_some())
         + usize::from(member(&value, "identityHostLogin").is_some())
-        + usize::from(member(&value, "identityBatchLogin").is_some());
+        + usize::from(member(&value, "identityBatchLogin").is_some())
+        + usize::from(member(&value, "ruleRole").is_some());
     if members.len() != keys.len() + optional || keys.iter().any(|key| member(&value, key).is_none())
     {
         return Err(Refusal::unsupported(
@@ -547,7 +549,11 @@ fn parse_configuration(value: &Value, ctx: &mut Context<'_>) -> Result<Value, Re
             Refusal::unsupported("/configuration/module", "Expected exact module identity")
         })?;
     let _ = module;
-    for key in ["schema", "ownerRole", "personRole", "batchRole"] {
+    let rule_role = member(&value, "ruleRole").map(|_| "ruleRole");
+    for key in ["schema", "ownerRole", "personRole", "batchRole"]
+        .into_iter()
+        .chain(rule_role)
+    {
         let text = string_member(&value, key).ok_or_else(|| {
             Refusal::unsupported(
                 format!("/configuration/{key}"),
@@ -620,8 +626,11 @@ fn parse_configuration(value: &Value, ctx: &mut Context<'_>) -> Result<Value, Re
     }
     ctx.charge_work(role_members.len().saturating_add(3), Utf16::default())
         .map_err(Refusal::from_error)?;
-    let mut roles = Vec::with_capacity(role_members.len() + 3);
-    for key in ["ownerRole", "personRole", "batchRole"] {
+    let mut roles = Vec::with_capacity(role_members.len() + 4);
+    for key in ["ownerRole", "personRole", "batchRole"]
+        .into_iter()
+        .chain(rule_role)
+    {
         roles.push(string_member(&value, key).expect("checked above"));
     }
     for (_, role) in &role_members {
@@ -793,9 +802,9 @@ fn identity_rule_support(
             path,
             "Group rules are not supported with the signed-identity profile yet",
         )),
-        "owner" if audience == "batch" => Err(Refusal::unsupported(
+        "owner" | "memberIn" if audience == "batch" => Err(Refusal::unsupported(
             path,
-            "An owner rule needs a person; the batch audience has none under the signed-identity profile",
+            "An owner or membership rule needs a person; the batch audience has none under the signed-identity profile",
         )),
         "any" | "all" => {
             for (i, child) in array_items(member(rule, "rules").unwrap_or(&Value::Null))
@@ -1136,6 +1145,13 @@ fn build_deployment_bundle(
             format!("/modules/{module_index}"),
             "Selected module/Record extensions require a qualified combined profile",
         ));
+    }
+    if !memberships::declared(payload).is_empty() && member(configuration, "ruleRole").is_none() {
+        return Err(Refusal::Semantic {
+            code: "TABLES_RULE_ROLE".into(),
+            path: Utf16::from("/configuration/ruleRole"),
+            message: "Memberships require a ruleRole in the deployment configuration".into(),
+        });
     }
     let tables = array_items(member(payload, "tables").unwrap_or(&Value::Null)).unwrap_or(&[]);
     let path = Utf16::from(format!("/modules/{module_index}/extensions/umf.tables"));
@@ -1483,6 +1499,24 @@ fn build_deployment_bundle(
             ctx,
         )?;
         let _ = record;
+    }
+    if let Some(rule_role) = string_member(configuration, "ruleRole") {
+        let rule_role = rule_role.to_utf8().map_err(|_| {
+            Refusal::unsupported("/configuration/ruleRole", "Invalid identifier Unicode")
+        })?;
+        memberships::emit(
+            &memberships::Install {
+                payload,
+                schema: &schema,
+                person: &person,
+                rule_role: &rule_role,
+                signed: shared_identity(configuration),
+                rounding_columns,
+            },
+            &mut steps,
+            &path,
+            ctx,
+        )?;
     }
     for (ti, table) in tables.iter().enumerate() {
         let table_id = u8ext(table, "id").unwrap_or_default();
@@ -3042,6 +3076,24 @@ fn policy_sql(
                 .map(|a| format!("{}.", quote_ident(a)))
                 .unwrap_or_default();
             Ok(format!("({prefix}{} COLLATE pg_catalog.\"C\" = {principal} COLLATE pg_catalog.\"C\")",quote_ident(&column)))
+        }
+        "memberIn" => {
+            if audience == "batch" {
+                return Err(Refusal::unsupported(
+                    path,
+                    "A membership rule matches a person; the batch audience has none",
+                ));
+            }
+            memberships::policy_sql(
+                rule,
+                table,
+                payload,
+                schema,
+                principal,
+                principal != OWNER_PRINCIPAL,
+                path,
+                alias,
+            )
         }
         "where" => {
             let sql = expression_sql(member(rule, "expr").unwrap_or(&Value::Null), table, ctx)

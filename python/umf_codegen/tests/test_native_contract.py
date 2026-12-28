@@ -86,7 +86,7 @@ class NativeCodegenContract(unittest.TestCase):
         self.assertEqual(timed_out.exception.code, "GENERATION_TIMEOUT")
         with self.assertRaises(GenerationError) as oversized:
             _native._run_cli(Path(sys.executable), ["-c", "import sys; sys.stdout.write('x'*100)"],
-                             b"", time.monotonic() + 2, 10)
+                             b"", time.monotonic() + 30, 10)
         self.assertEqual(oversized.exception.code, "GENERATION_CAPACITY")
 
     def test_json_admission_matches_r3_wire_and_preserves_float_tokens(self):

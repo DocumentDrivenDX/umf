@@ -203,8 +203,9 @@ The lookup returns only the keys of the person's own member rows. The build MUST
 refuse a membership whose table's person SELECT rule does not include
 `owner(person)` as the rule itself or as a direct member of its top-level `any`
 (`TABLES_MEMBERSHIP_DISCLOSURE`), so the lookup returns nothing the person cannot
-already select. A membership's `where` cannot use `related`, `via`, `memberIn` or a
-group rule (`TABLES_MEMBERSHIP_SHAPE`).
+already select. A membership's `where` is an `Expr` over its own Record's Fields, so a `related`, `via`, `memberIn` or
+group rule there fails schema validation (`EXTENSION_STRUCTURE`). An optional key, a partial match and a carrier
+mismatch are `TABLES_MEMBERSHIP_SHAPE`.
 
 ### Lowering on PostgreSQL 18 and Lakebase
 
@@ -234,10 +235,40 @@ On Lakebase (proof P5, 18.7):
   person-facing check, in the harness and in the host, runs after `SET ROLE
   <person>`, which drops the attribute. A host that serves people on the installer
   login without `SET ROLE` reads every row.
-- The role that created `ruleRole` holds `ADMIN` on it (no `SET`, no `INHERIT`).
-  The guard accepts that one membership row and no other.
+- The role that created `ruleRole` holds `ADMIN` on it (no `SET`, no `INHERIT`). The
+  row is the creator's own, and the guard refuses it; see "The creator's row".
 - `GRANT CREATE ON SCHEMA` issued by anyone but the schema owner grants nothing, and
   the ownership transfer then fails with `permission denied for schema`.
+
+**The creator's row.** The role that creates `ruleRole` keeps `ADMIN` on it, and with
+that it can grant itself `ruleRole` between two runs of the guard and read every
+membership row. On PostgreSQL 18.6 the row `CREATE ROLE` leaves is `ADMIN` only, granted
+by the bootstrap superuser. The creator cannot remove it: `REVOKE ADMIN OPTION FOR
+ruleRole FROM creator` run by the creator only warns that the creator granted nothing,
+because the grantor of the row is the bootstrap superuser. Only
+`REVOKE <ruleRole> FROM <creator>`, run by the bootstrap superuser, removes the row.
+`REVOKE ADMIN OPTION FOR <ruleRole> FROM <creator>`, even as the superuser, does not: it
+leaves a row in `pg_auth_members` with `admin_option`, `set_option` and `inherit_option`
+all false, which is not the owner's row and which the guard still refuses. A `ruleRole`
+created by a superuser has no creator row at all (`pg_auth_members` holds no row for it),
+which is the simplest host step. After `REVOKE <ruleRole> FROM <creator>` the creator's
+`GRANT ruleRole` fails with 42501 (cases
+`creator-admin-grants-itself-the-rule-role`, `creator-cannot-revoke-its-own-admin-row`
+and `revoked-creator-cannot-grant-the-rule-role`). A bundle runs as the owner role and
+cannot revoke the row, so removing it is a host step at the time it creates `ruleRole`,
+next to the owner's membership, and not a bundle step. The host does one of two things,
+then `GRANT <ruleRole> TO <ownerRole> WITH SET TRUE, INHERIT FALSE`: create `ruleRole` as a
+superuser, or run `REVOKE <ruleRole> FROM <creator>` as the bootstrap superuser. Verified
+on 18.6: the full `REVOKE` leaves zero rows, the `ADMIN OPTION FOR` form leaves one
+all-false row, and a superuser-created role has zero rows.
+
+The guard therefore accepts one membership in `ruleRole`, the owner's, and refuses every
+`ADMIN` row, from any grantor (`rule-role-invalid`). This leaves no standing privilege
+and one code path, at the price that a host which cannot revoke the creator's row, such
+as Lakebase where the grantor is not the bootstrap superuser, fails closed until it can.
+The guard reads the catalog at the moment it runs, so a host runs it when it starts,
+and again after anything that can change roles; running it is the host's job, not
+UMF's. Lakebase remains unproven.
 
 Keys keep the key Field's native type. One key compares with `IN`; two to four keys
 compare as a row:
@@ -434,7 +465,7 @@ edit of `teams.json` for readability; the committed case holds the full input.
 | `insert-edge-cycle` | `team` insert reads `team_member` through `related`; `team_member` select reads `team` | `TABLES_POLICY_CYCLE` (unchanged; stricter than PostgreSQL, section 1) |
 | `membership-breaks-cycle` | the previous case with `team_member` select as `memberIn(team_members)` | no diagnostics |
 | `membership-disclosure` | `team_member` select without `owner(member_principal)` | `TABLES_MEMBERSHIP_DISCLOSURE` |
-| `membership-where-related` | a membership `where` replaced by a `related` | `TABLES_MEMBERSHIP_SHAPE` |
+| `membership-where-related` | a membership `where` replaced by a `related` | `EXTENSION_STRUCTURE` |
 | `membership-no-index` | drop the `(member_principal, member_team)` index | `TABLES_MEMBERSHIP_INDEX` |
 | `membership-optional-key` | `member_team` absent-allowed | `TABLES_MEMBERSHIP_SHAPE` |
 | `member-in-partial-match` | the two-key `memberIn` matches one key | `TABLES_MEMBERSHIP_SHAPE` |
@@ -459,35 +490,39 @@ edit of `teams.json` for readability; the committed case holds the full input.
 
 ### Native cases
 
+Cases marked later slice need the batch admin row or the refusal table and are not yet in the fixture.
+The fixture also holds `member-sees-team-apps`, `two-key-non-lead-sees-nothing`, `lookup-direct-own-person` and three
+`signed-*` cases.
+
 People: `admin`, `builder`, `viewer` (members of team T1), `outsider`, `editor` and
 `reader` (shares on app A1 with levels `editor` and `viewer`).
 
 | Case | Statement | Expected |
 | --- | --- | --- |
 | `builder-registers-app` | `builder` inserts an app in T1 | committed |
-| `viewer-registers-app` | `viewer` inserts an app in T1 | 42501, `DENIED` |
-| `outsider-registers-app` | `outsider` inserts an app in T1 | 42501, `DENIED` |
-| `editor-edits-app` | `editor` updates A1 | one row changed |
-| `reader-edits-app` | `reader` updates A1 | no row changed |
+| `viewer-cannot-register-app` | `viewer` inserts an app in T1 | 42501, `DENIED` |
+| `outsider-cannot-register-app` | `outsider` inserts an app in T1 | 42501, `DENIED` |
+| `editor-updates-app` | `editor` updates A1 | one row changed |
+| `viewer-update-skips-app` | `reader` updates A1 | no row changed |
 | `published-readable` | `outsider` selects a published app under a `where` select rule | one row |
 | `member-sees-team` | `viewer` selects teams | T1 only |
 | `member-sees-peers` | `viewer` selects members of T1 | three rows |
 | `outsider-sees-nothing` | `outsider` selects teams and members | none |
 | `admin-adds-member` | `admin` inserts a member of T1 | committed |
-| `builder-adds-member` | `builder` inserts a member of T1 | 42501, `DENIED` |
+| `builder-cannot-add-member` | `builder` inserts a member of T1 | 42501, `DENIED` |
 | `builder-promotes-self` | `builder` sets own role to `admin` | no row changed |
-| `insert-sees-old-snapshot` | `outsider` inserts an admin row for themselves in T1 | 42501, `DENIED` |
-| `creator-inserts-team` | a person inserts team T2, once without and once with `RETURNING` | committed without; 42501 with |
-| `creator-first-admin` | batch audience inserts the creator's admin row of a new team T2 | committed |
-| `batch-non-admin-row` | batch audience inserts a `viewer` row | 42501, `DENIED` |
-| `removed-creator-readds-self` | T2's creator, removed by another admin, inserts an admin row for themselves | 42501, `DENIED` |
+| `insert-sees-old-snapshot` | `outsider` inserts, in one statement, an admin row for themselves and a viewer row in a team they have no row in | 42501, `DENIED` |
+| `creator-inserts-team` (later slice) | a person inserts team T2, once without and once with `RETURNING` | committed without; 42501 with |
+| `creator-first-admin` (later slice) | batch audience inserts the creator's admin row of a new team T2 | committed |
+| `batch-non-admin-row` (later slice) | batch audience inserts a `viewer` row | 42501, `DENIED` |
+| `removed-creator-readds-self` | T2's creator, whose admin row was removed, inserts an admin row for themselves | 42501, `DENIED` |
 | `two-key-membership` | a project lead selects their project's rows | only those rows |
 | `lookup-direct-other-person` | `viewer` calls the lookup naming `admin` | no rows |
 | `no-recursion-error` | every statement in this file | no 42P17 |
 | `postgres-refuses-select-cycle` | hand-written policies outside UMF: `team` select reads `team_member`, `team_member` select reads `team`; a person selects `team_member` or inserts a team | 42P17 |
 | `postgres-accepts-insert-edge-cycle` | hand-written policies outside UMF: `team` insert reads `team_member`, `team_member` select reads `team`, `team` select `USING (TRUE)`; a person inserts a team with no member row | 42501, `DENIED`; no 42P17 |
 | `bad-identity` | signed-identity profile, tampered value | no rows; inserts 42501 |
-| `team-name-blank` | insert team `"  "` | 23514, `PRECONDITION_FAILED`, `team_name_required` |
+| `team-name-blank` (later slice) | insert team `"  "` | 23514, `PRECONDITION_FAILED`, `team_name_required` |
 
 ## 10. The smallest slice and sizes
 

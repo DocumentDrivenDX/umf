@@ -1,0 +1,160 @@
+diff -ruN a/src/element.rs b/src/element.rs
+--- a/src/element.rs
++++ b/src/element.rs
+@@ -131,19 +131,23 @@
+ 			// Preliminary key expansions.
+ 			let mut preliminary_value_entry = None;
+ 			let mut preliminary_id_entry = None;
+-			for Entry { key, value } in element.entries() {
+-				match expand_iri(
+-					&mut env,
+-					active_context,
+-					Nullable::Some(key.as_str().into()),
+-					false,
+-					Some(options.policy.vocab),
+-				)? {
+-					Some(Term::Keyword(Keyword::Value)) => {
+-						preliminary_value_entry = Some(value.clone())
++			// Preliminary expansion is needed only for the previous-context test.
++			// Ordinary keys must be expanded after this object's local context.
++			if active_context.previous_context().is_some() {
++				for Entry { key, value } in element.entries() {
++					match expand_iri(
++						&mut env,
++						active_context,
++						Nullable::Some(key.as_str().into()),
++						false,
++						Some(options.policy.vocab),
++					)? {
++						Some(Term::Keyword(Keyword::Value)) => {
++							preliminary_value_entry = Some(value.clone())
++						}
++						Some(Term::Keyword(Keyword::Id)) => preliminary_id_entry = Some(value.clone()),
++						_ => (),
+ 					}
+-					Some(Term::Keyword(Keyword::Id)) => preliminary_id_entry = Some(value.clone()),
+-					_ => (),
+ 				}
+ 			}
+ 
+@@ -385,6 +389,9 @@
+ 						false,
+ 					))
+ 					.await?;
++                    if options.processing_mode == json_ld_core::ProcessingMode::JsonLd1_0 && e.iter().any(|item| item.is_list()) {
++                        return Err(Error::ListOfLists);
++                    }
+ 					result.extend(e)
+ 				}
+ 
+diff -ruN a/src/error.rs b/src/error.rs
+--- a/src/error.rs
++++ b/src/error.rs
+@@ -3,6 +3,8 @@
+ 
+ #[derive(Debug, thiserror::Error)]
+ pub enum Error {
++    #[error("List of lists")]
++    ListOfLists,
+ 	#[error("Invalid context: {0}")]
+ 	ContextSyntax(#[from] json_ld_syntax::context::InvalidContext),
+ 
+@@ -71,6 +73,7 @@
+ 			Self::ContextProcessing(e) => e.code(),
+ 			Self::InvalidIndexValue => ErrorCode::InvalidIndexValue,
+ 			Self::InvalidSetOrListObject => ErrorCode::InvalidSetOrListObject,
++            Self::ListOfLists => ErrorCode::ListOfLists,
+ 			Self::InvalidReversePropertyMap => ErrorCode::InvalidReversePropertyMap,
+ 			Self::InvalidTypeValue => ErrorCode::InvalidTypeValue,
+ 			Self::KeyExpansionFailed(_) => ErrorCode::KeyExpansionFailed,
+diff -ruN a/src/node.rs b/src/node.rs
+--- a/src/node.rs
++++ b/src/node.rs
+@@ -48,7 +48,11 @@
+ 	// let mut has_value_object_entries = false;
+ 
+ 	let (result, has_value_object_entries) = expand_node_entries(
+-		env,
++		Environment {
++			vocabulary: env.vocabulary,
++			loader: env.loader,
++			warnings: env.warnings,
++		},
+ 		Indexed::new(Node::new(), None),
+ 		false,
+ 		active_context,
+@@ -84,7 +88,11 @@
+ 		// set `result` to null.
+ 		// Otherwise, if result is a map whose only entry is @id, set result to null.
+ 		if result.is_empty() && result.index().is_none() {
+-			// both cases are covered by checking `is_empty`.
++			// Both cases are covered by checking `is_empty`.
++			if let Some(id) = &result.id {
++				let id = id.with(&*env.vocabulary).to_string();
++				env.warnings.handle(env.vocabulary, Warning::DroppedIdOnlyNode(id));
++			}
+ 			return Ok(None);
+ 		}
+ 	}
+@@ -164,14 +172,15 @@
+ 							// Otherwise, set `expanded_value` to the result of IRI
+ 							// expanding value using true for document relative and
+ 							// false for vocab.
+-							result.id = expand_iri(
++							let expanded_id = expand_iri(
+ 								&mut env,
+ 								active_context,
+ 								Nullable::Some(str_value.into()),
+ 								true,
+ 								None,
+-							)?
+-							.and_then(node_id_of_term);
++							)?;
++                            result.null_id = matches!(expanded_id, Some(Term::Null));
++                            result.id = expanded_id.and_then(node_id_of_term);
+ 						} else {
+ 							return Err(Error::InvalidIdValue);
+ 						}
+@@ -931,6 +940,15 @@
+ 				// expanded value if it is not already an array, and then by
+ 				// setting it to a map containing the key-value pair
+ 				// @list-expanded value.
++                if options.processing_mode == json_ld_core::ProcessingMode::JsonLd1_0
++                    && container_mapping.contains(ContainerKind::List)
++                    && expanded_value.iter().any(|item| match item.inner() {
++                        // The array algorithm already wrapped this container's items.
++                        Object::List(list) => list.iter().any(|entry| entry.is_list()),
++                        _ => false,
++                    }) {
++                    return Err(Error::ListOfLists);
++                }
+ 				if container_mapping.contains(ContainerKind::List) && !expanded_value.is_list() {
+ 					expanded_value = Expanded::Object(
+ 						Object::List(object::List::new(expanded_value.into_iter().collect()))
+diff -ruN a/src/warning.rs b/src/warning.rs
+--- a/src/warning.rs
++++ b/src/warning.rs
+@@ -8,6 +8,7 @@
+ pub enum Warning<B> {
+ 	MalformedIri(String),
+ 	EmptyTerm,
++	DroppedIdOnlyNode(String),
+ 	BlankNodeIdProperty(B),
+ 	MalformedLanguageTag(String, InvalidLangTag<String>),
+ }
+@@ -23,6 +24,7 @@
+ 		match self {
+ 			Self::MalformedIri(s) => write!(f, "malformed IRI `{s}`"),
+ 			Self::EmptyTerm => write!(f, "empty term"),
++			Self::DroppedIdOnlyNode(id) => write!(f, "Dropped free-floating ID-only node `{id}` during expansion"),
+ 			Self::BlankNodeIdProperty(b) => {
+ 				write!(f, "blank node identifier `{b}` used as property")
+ 			}
+@@ -36,6 +38,7 @@
+ 		match self {
+ 			Self::MalformedIri(s) => write!(f, "malformed IRI `{s}`"),
+ 			Self::EmptyTerm => write!(f, "empty term"),
++			Self::DroppedIdOnlyNode(id) => write!(f, "Dropped free-floating ID-only node `{id}` during expansion"),
+ 			Self::BlankNodeIdProperty(b) => {
+ 				write!(
+ 					f,

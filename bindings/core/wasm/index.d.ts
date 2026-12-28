@@ -1,16 +1,18 @@
 export interface UmfCoreEngine {
   readonly engineVersion: string;
   listKinds?(registry?: UmfCoreRegistration[]): unknown;
+  /** Admit only the last registration; the caller guarantees the earlier ones were admitted together before. Returns the kinds of the last registration. */
+  admitRegistration?(registry?: UmfCoreRegistration[]): unknown;
   getKind?(reference: unknown, registry?: UmfCoreRegistration[]): unknown;
-  inspectExtensionKinds?(document: unknown, registry?: UmfCoreRegistration[]): unknown;
+  inspectExtensionKinds?(document: unknown, registry?: UmfCoreRegistration[], catalog?: boolean): unknown;
   copyJson(value: unknown, limits?: {maxDepth?: number; maxValues?: number}, catalog?: boolean): unknown;
   readValue(source: string, format?: 'json' | 'yaml'): unknown;
   writeValue(value: unknown, format?: 'json' | 'yaml'): string;
   readJsonValue(source: string, format?: 'json' | 'yaml', catalog?: boolean): unknown;
   writeJsonValue(value: unknown, format?: 'json' | 'yaml', catalog?: boolean): string;
-  validateDocument?(document: unknown, registry?: UmfCoreRegistration[]): UmfCoreValidation;
-  readDocument?(source: string, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[]): unknown;
-  writeDocument?(document: unknown, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[]): string;
+  validateDocument?(document: unknown, registry?: UmfCoreRegistration[], catalog?: boolean): UmfCoreValidation;
+  readDocument?(source: string, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[], catalog?: boolean): unknown;
+  writeDocument?(document: unknown, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[], catalog?: boolean): string;
 }
 export interface UmfCoreExtension {
   id: string; version: string; scopes: string[]; schema?: unknown;
@@ -36,11 +38,13 @@ export interface UmfCoreDocumentEngine extends UmfCoreEngine {
   lakeviewDiagnostics(document: unknown): {code:string;path:string;message:string;severity:'error'|'warning'}[];
   validateExtensionPayload(id: string, version: string, payload: unknown, registry?: UmfCoreRegistration[]): unknown;
   listKinds(registry?: UmfCoreRegistration[]): unknown;
+  /** Admit only the last registration; the caller guarantees the earlier ones were admitted together before. Returns the kinds of the last registration. */
+  admitRegistration(registry?: UmfCoreRegistration[]): unknown;
   getKind(reference: unknown, registry?: UmfCoreRegistration[]): unknown;
-  inspectExtensionKinds(document: unknown, registry?: UmfCoreRegistration[]): unknown;
-  validateDocument(document: unknown, registry?: UmfCoreRegistration[]): UmfCoreValidation;
-  readDocument(source: string, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[]): unknown;
-  writeDocument(document: unknown, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[]): string;
+  inspectExtensionKinds(document: unknown, registry?: UmfCoreRegistration[], catalog?: boolean): unknown;
+  validateDocument(document: unknown, registry?: UmfCoreRegistration[], catalog?: boolean): UmfCoreValidation;
+  readDocument(source: string, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[], catalog?: boolean): unknown;
+  writeDocument(document: unknown, format?: 'json' | 'yaml', registry?: UmfCoreRegistration[], catalog?: boolean): string;
 }
 export declare class UmfCoreError extends Error {readonly code: string; readonly path: string}
 export declare function isWireAdmissionError(error: unknown): boolean;

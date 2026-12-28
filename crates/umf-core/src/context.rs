@@ -30,6 +30,7 @@ impl Limits {
     pub const fn catalog() -> Self {
         Self {
             max_values: 1_000_000,
+            max_constraint_steps: 50_000_000,
             ..Self::ordinary()
         }
     }
@@ -143,7 +144,7 @@ impl Drop for ManifestFramingScope<'_, '_> {
 
 struct CatalogValueScope<'ctx, 'cap> {
     context: &'ctx mut Context<'cap>,
-    original: usize,
+    original: Limits,
 }
 struct TaggedTransportScope<'ctx, 'cap> {
     context: &'ctx mut Context<'cap>,
@@ -156,7 +157,7 @@ impl Drop for TaggedTransportScope<'_, '_> {
 }
 impl Drop for CatalogValueScope<'_, '_> {
     fn drop(&mut self) {
-        self.context.limits.max_values = self.original;
+        self.context.limits = self.original;
     }
 }
 impl Drop for AggregateTextScope<'_, '_> {
@@ -394,8 +395,10 @@ impl<'a> Context<'a> {
         &mut self,
         operation: impl FnOnce(&mut Context<'a>) -> T,
     ) -> T {
-        let original = self.limits.max_values;
-        self.limits.max_values = Limits::catalog().max_values;
+        let original = self.limits;
+        let catalog = Limits::catalog();
+        self.limits.max_values = catalog.max_values;
+        self.limits.max_constraint_steps = catalog.max_constraint_steps;
         let scope = CatalogValueScope {
             context: self,
             original,

@@ -48,7 +48,7 @@
     ],
     "additionalProperties": true
   },
-  "semantics": "CONTRACT-050. Exact Delta schema remains in umf.delta; definition stores authored name, clustering/partitioning and properties independently of observed native table UUID/protocol. Unknown meaning is preserved and blocks DDL.",
+  "semantics": "CONTRACT-064. Exact Delta schema remains in umf.delta; definition stores authored name, clustering/partitioning and properties independently of observed native table UUID/protocol. Unknown meaning is preserved and blocks DDL.",
   "scopes": [
     "document"
   ],

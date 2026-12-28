@@ -172,3 +172,34 @@ class RustOperationValues(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NativeArgumentsLimitSource(unittest.TestCase):
+    def program(self, **extra):
+        return {
+            'parameterSources': [
+                {'id': 'p1', 'source': {'kind': 'input', 'parameter': 'id'}},
+                {'id': 'p2', 'source': {'kind': 'limit'}},
+            ],
+            'dbapiParameterOrder': ['p1', 'p2'],
+            'nativeInputs': [{'id': 'a'}],
+            **extra,
+        }
+
+    def test_limit_source_binds_native_limit(self):
+        from umf_access.unified.operation_values import native_arguments
+        self.assertEqual(native_arguments(self.program(nativeLimit=26)), ('a', 26))
+
+    def test_artifact_without_a_limit_source_is_unchanged(self):
+        from umf_access.unified.operation_values import native_arguments
+        program = self.program()
+        program['parameterSources'] = program['parameterSources'][:1]
+        program['dbapiParameterOrder'] = ['p1']
+        self.assertEqual(native_arguments(program), ('a',))
+
+    def test_limit_source_refuses_a_missing_or_malformed_native_limit(self):
+        from umf_access.unified.operation_values import native_arguments
+        for extra in ({}, {'nativeLimit': 0}, {'nativeLimit': -1}, {'nativeLimit': '5'}, {'nativeLimit': True}, {'nativeLimit': 1.5}):
+            with self.subTest(extra=extra), self.assertRaises(SessionError) as raised:
+                native_arguments(self.program(**extra))
+            self.assertEqual(str(raised.exception), 'invalid operation JSON')

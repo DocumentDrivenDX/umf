@@ -50,7 +50,9 @@ EXISTS(SELECT FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=
  AND ({tolerable}) IS NOT TRUE AND ({member}) IS NOT TRUE
  AND (n.nspname=%s AND p.prokind='f'
   AND (p.proname::pg_catalog.text OPERATOR(pg_catalog.||) '(' OPERATOR(pg_catalog.||)
-   pg_catalog.oidvectortypes(p.proargtypes) OPERATOR(pg_catalog.||) ')') = ANY(%s::pg_catalog.text[])) IS NOT TRUE) OR
+   pg_catalog.oidvectortypes(p.proargtypes) OPERATOR(pg_catalog.||) ')') = ANY(%s::pg_catalog.text[])) IS NOT TRUE
+ AND (n.nspname=%s AND p.proname::pg_catalog.text LIKE 'umf\\_member\\_%%'
+  AND p.proowner=(SELECT r.oid FROM pg_catalog.pg_roles r WHERE r.rolname=%s)) IS NOT TRUE) OR
 EXISTS(SELECT FROM pg_catalog.pg_foreign_server s WHERE pg_catalog.has_server_privilege(%s::pg_catalog.oid,s.oid,'USAGE')) OR
 EXISTS(SELECT FROM pg_catalog.pg_foreign_data_wrapper f WHERE pg_catalog.has_foreign_data_wrapper_privilege(%s::pg_catalog.oid,f.oid,'USAGE')) OR
 EXISTS(SELECT FROM pg_catalog.pg_largeobject_metadata l WHERE pg_catalog.has_largeobject_privilege(%s::pg_catalog.oid,l.oid,'SELECT,UPDATE'))"""
@@ -143,6 +145,7 @@ def _external_parameters(role_id: Any, configuration: dict[str, Any], principals
             *_tolerable_parameters(configuration, _tolerated_functions(configuration), principals),
             configuration['schema'],_tolerated_extensions(configuration),owners,owners,roles,
             configuration['schema'],identity_functions(configuration),
+            configuration['schema'],configuration.get('ruleRole'),
             role_id,role_id,role_id)
 
 
@@ -191,6 +194,12 @@ def _table_acl(connection: Any, source: dict[str, Any], table: dict[str, Any]) -
             raise CatalogError('source-mismatch')
         before, after = step['sql'].split(marker)
         _execute(connection, before+' ON TABLE '+reference+' '+after)
+    from .membership_install import _COLUMN_GRANT
+
+    for step in source['steps']:
+        match = _COLUMN_GRANT.match(step['sql']) if step['kind'] == 'grant' else None
+        if match is not None and match.group(3) == table['name']:
+            _execute(connection, step['sql'].replace(' ON '+original+' ', ' ON '+reference+' ', 1))
     for statement in (_TABLE_ACL, _COLUMN_ACL):
         if _all(connection,statement,(schema,table['name'],grantees)) != _all(connection,statement,(schema,temporary,grantees)):
             raise CatalogError('privilege-mismatch')
@@ -243,6 +252,9 @@ FROM pg_catalog.aclexplode(pg_catalog.acldefault('n',%s::pg_catalog.oid))""",(ow
         for name in (cfg['personRole'],cfg['batchRole']):
             oid=_one(connection,'SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s',(name,))[0]
             expected.append((owner_id,oid,'USAGE',False))
+        if any(step['kind']=='lookup' for step in source['steps']):
+            rule_id=_one(connection,'SELECT oid FROM pg_catalog.pg_roles WHERE rolname=%s',(cfg['ruleRole'],))[0]
+            expected.extend([(owner_id,rule_id,'USAGE',False),(owner_id,rule_id,'CREATE',False)])
         if actual != sorted(expected):
             raise CatalogError('privilege-mismatch')
         inventory=_all(connection,"""SELECT c.relname FROM pg_catalog.pg_class c WHERE c.relnamespace=%s
@@ -270,6 +282,9 @@ AND c.relkind NOT IN ('i','I') ORDER BY c.relname""",(schema_id,))
         from .identity_install import _verify_identity_objects
 
         _verify_identity_objects(connection,source)
+        from .membership_install import _verify_membership_objects
+
+        _verify_membership_objects(connection,source)
         for table in source['expectedCatalog']['tables']:
             _execute(connection,'LOCK TABLE '+_q(schema)+'.'+_q(table['name'])+' IN ACCESS EXCLUSIVE MODE')
         for table in source['expectedCatalog']['tables']:
