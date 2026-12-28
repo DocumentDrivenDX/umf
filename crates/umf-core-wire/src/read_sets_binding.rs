@@ -9,7 +9,7 @@ use umf_core::{
     Context, EngineError, Value,
 };
 
-use crate::{encode, fail};
+use crate::fail;
 
 pub const OPERATIONS: &[&str] = &[
     "readSets/admit",
@@ -242,9 +242,8 @@ pub(crate) fn execute(
     operation: &str,
     request: &Value,
     ctx: &mut Context<'_>,
-) -> Result<String, EngineError> {
+) -> Result<Value, EngineError> {
     let json = to_json(request)?;
     let output = run(operation, request, &json, ctx)?;
-    let value = from_json(&output, ctx)?;
-    encode(&value, ctx)
+    from_json(&output, ctx)
 }
