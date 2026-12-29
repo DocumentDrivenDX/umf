@@ -1,0 +1,288 @@
+---
+ddx:
+  id: CONTRACT-092
+  type: contract
+  activity: design
+  status: draft
+  authoring:
+    home: repo
+  links:
+    - id: SD-038
+      kind: informed_by
+    - id: ADR-009
+      kind: informed_by
+    - id: CONTRACT-065
+      kind: references
+    - id: CONTRACT-081
+      kind: references
+    - id: CONTRACT-087
+      kind: references
+    - id: CONTRACT-091
+      kind: references
+    - id: CONTRACT-093
+      kind: references
+    - id: CONTRACT-900
+      kind: references
+    - id: CONTRACT-911
+      kind: references
+    - id: CONTRACT-914
+      kind: references
+---
+
+# CONTRACT-092: App lowering and interpretation functions for `umf.app`
+
+**Package:** `umf.app` 0.2.0. **Status:** proposed. Nothing in UMF implements it,
+and it is not accepted before the owner answers Q-1 (SD-038 section 8). Acceptance
+itself follows ADR-011 (contract acceptance), once that ADR is accepted: a `Fixtures:`
+line under every normative rule, its evidence, and the owner's approval.
+
+This contract defines what an app document means, as pure functions from data to data.
+The functions are in the `umf-app` crate, outside `umf-core`, and reach each language
+through the interfaces that [ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md) defines. Nothing here reads a
+database, holds a transaction, keeps state between calls, reads a clock or calls back
+into the host. The host reads and writes, in its own transaction, by running the
+statements that Weft lowers from what these functions return.
+
+The meaning was taken from the studio's JavaScript (`model.mjs`, `engine.mjs`,
+`checks.mjs`, `semantics.mjs`) and its package text. Where this contract answers
+differently, the item is in "Changes from the studio's runtime". Expressions are
+[CONTRACT-091](CONTRACT-091-app-expression-language.md).
+
+## Scope
+
+In scope: `roles`, `identity`, `derived`, `access`, `foreignKeys`, `samples`, `checks`,
+and the `umf.actions` actions of an app document bound to `graph-write` 1 or 2 recipes,
+with their preconditions.
+
+Kept and validated, with no meaning here: `name`, `description`, `useCase`, `version`,
+`template`, `variantOf`, `owner`, `visibility`, `tags`, `fieldTypes`, `product`,
+`backlog`, and `umf.ux`.
+
+Not available in this version. `app.lower` reports each of these with
+`APP_NOT_LOWERED`, and a host refuses a document that uses them:
+
+- `actionSteps` and the `umf.app` handler profile;
+- `dataSteps`;
+- notify steps and `channels`;
+- running one action over many parameter sets at once;
+- `sources`, `schedules` and `umf.connect` handlers.
+
+## The functions
+
+| Function | In | Out |
+| --- | --- | --- |
+| `app.validate` | A document | Diagnostics `{code, path, severity}` |
+| `app.evaluate` | A rule, a scope, optional rows, optional clock | A value or an expression error (CONTRACT-091) |
+| `app.lower` | A document | Row rules and refusal-coded constraints for `umf.tables`; one `tx/2` action per app action; read sets for the records the app shows; and every construct not lowered, as `APP_NOT_LOWERED` with its path and reason |
+| `app.bind` | A document, an action id, the identity, the parameters, fresh keys, the clock | The `tx/2` invocation inputs, or a refusal decided without data (`FORBIDDEN`, `REQUIRED`, `INVALID`) |
+| `app.interpret` | A document, an action id, and the `tx/2` outcome or the core's classified native failure | The app outcome `{ok:true, created?, changed}` or `{ok:false, code, field?}` |
+| `app.derive` | A document, the identity, a read-set response, the clock | The response's rows with their derived values |
+| `app.samples` | A document | Seed rows, as data, for the database cases of `app.checks` |
+| `app.checks` | A document | The document's checks as database cases in ADR-010's fixture format, each with its declared outcomes |
+| `app.preview` | The output of `app.lower`, the preview rows, the identity, the clock, and a read set or a bound `tx/2` invocation | The read set's rows as that person, or the `tx/2` outcome with the preview rows after it |
+
+The host owns everything between these calls: reading, the transaction, running Weft's
+statements in order, minting keys and passing them in, the clock, signing the identity,
+and retries. Weft owns the SQL.
+
+## The model
+
+- **Rows** map each field's `name` to a CONTRACT-091 value of the field's type.
+- **Key.** A record's key is its primary key, or its first key. A key of more than one
+  field is refused (`APP_KEY_COMPOSITE`) **[change D-9]**. `$key` is the key's text.
+- **Relationships** need a `foreignKeys` entry naming the source field that holds the
+  target key, else `APP_FK_MISSING`.
+- **Row order** is ascending key, typed, text by code point.
+
+## Identity
+
+`user` is built from the signed identity ([CONTRACT-087](CONTRACT-087-signed-identity.md)):
+`user.key` is the signed subject, `user.roles` the in-app roles, `user.groups` the
+groups. `user.row` is the row of the `identity` record whose key equals the subject,
+when it is in the data; `user.name` and `user.email` are that row's `name` and `email`
+fields, if it has them. Nothing else is merged into `user` **[change D-5]**.
+
+## Scopes
+
+| Context | Roots | Rows `rows` and `related` see | An expression error means |
+| --- | --- | --- | --- |
+| Derived value | `user`, `app`, `row` | The rows of the read-set response | The value is null |
+| Access `when` | `user`, `row` | Lowered only; never evaluated by the interpreter | The rule is not lowered |
+| Precondition | `user`, `params` | Lowered only, as the person | The rule is not lowered |
+| Check `assert` and `bind` | `user`, `app` | The rows that person reads from the case's database | The check step fails |
+| `app.evaluate` | As the caller gives | As the caller gives | Returned |
+
+## Access
+
+Visibility is decided only by row rules, which the database enforces. The interpreter
+never filters rows for visibility on a host. The preview store applies the same
+lowered rules to sample rows ("The preview store").
+
+For each record, `app.lower` emits the select rule:
+
+- No access rules: `allow` for the person audience. Without an identity, nothing is
+  visible **[change D-1]**.
+- Otherwise `any` over the record's rules. Each rule becomes `all` of `any` over
+  `memberOfRole` for each of its roles, and its `when` lowered.
+
+A `when` lowers when it is in CONTRACT-091's lowering subset after every derived value
+it reads has been replaced by that value's expression:
+
+| Form | Becomes |
+| --- | --- |
+| `row.f == user.key` | `owner` on `f` |
+| Comparisons and booleans of row fields with literals | SD-035's `where` |
+| `some(related(r), row.g == user.key)` and other existentials over relationships | `via` or `related` over the path, or SD-035's `memberIn` when the related record is declared a membership |
+
+Anything else is `APP_NOT_LOWERED`. There is no mode in which interpreted visibility
+narrows native rules.
+
+## Actions
+
+**Authorization.** `app.bind` refuses with `FORBIDDEN` when the action's
+`authorization` is not `roles` or names no role of `user.roles`. `app.lower` also emits
+row rules for each command the action uses, so that the database refuses the same
+calls.
+
+**Parameters.** `app.bind` checks, in declaration order:
+
+- `REQUIRED` for a missing or empty required value parameter. A create's key is
+  exempt, because the host passes a fresh key.
+- `INVALID` for a value that does not fit its field. Types are checked as CONTRACT-081
+  checks them natively, with RFC 3339 instants by CONTRACT-065 **[change D-7]**, and
+  `allowedValues` and every facet CONTRACT-081 enforces.
+
+Entity parameters become key inputs. A row the person cannot see is detected by the
+database, below.
+
+**Effects.** A `graph-write` recipe lowers in order to `tx/2` effects
+([CONTRACT-911](CONTRACT-911-transactional-action-profile-v2.md)):
+
+- `create` becomes `insert/1` ([CONTRACT-914](CONTRACT-914-action-insert-effect.md)),
+  with the key from the host's fresh keys **[change D-10]**.
+- `set` and `delete` become exact-key effects on the entity parameter's key, or on the
+  key of a row created earlier in the same action. Each expects one row, so a row the
+  person cannot see gives `expect_unmet`.
+- `link` and `unlink` become an exact-key `set` of the foreign key field.
+- Under `graph-write/2`, an assignment from an optional parameter that the call did
+  not include is left out **[change D-8]**.
+
+**Preconditions** lower in order, before every effect, to `assert`. Each `assert`
+carries the precondition's failure code, and its `where` is the rule lowered under the
+subset. A precondition is evaluated as the person, so it sees only visible rows
+**[change D-3]**. A precondition that must see hidden rows, such as a unique name, is
+written as a unique index or a check with that `refusal.code` (SD-035). The database then
+enforces it, and the precondition is removed from the action. Anything else is
+`APP_NOT_LOWERED`.
+
+**Outcome.** `app.interpret` maps:
+
+| From | To |
+| --- | --- |
+| Committed | `{ok:true, created, changed}`: `created` is the first inserted key, and `changed` lists `{record, key}` per effect, in order |
+| `expect_unmet` on a precondition's `assert` | That precondition's failure code |
+| `expect_unmet` on an entity's exact-key effect | `NOT_FOUND`, with `field` set to the parameter |
+| The classifier's `PRECONDITION_FAILED` | The result's code, from the refusal table (SD-035) |
+| The classifier's `CONFLICT` | The result's code: a refusal-coded unique constraint's code, else `CONFLICT` **[change D-6]** |
+| The classifier's `DENIED` | `FORBIDDEN` |
+| The classifier's `RETRY` | Not an app outcome. Retrying is the host's choice; if it does not retry, `app.interpret` refuses the input |
+| The classifier's `NATIVE_FAILURE` | `NATIVE_FAILURE` |
+
+The classifier's names are the shared ones. Their SQLSTATEs, codes,
+messages and `retryable` flag are defined once, in ADR-010 decision 4
+([ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md)). No app
+outcome carries the native text.
+
+**Team creation.** An action that creates a scope record, such as a team, also makes
+its creator the first admin. No person rule can admit that admin row, because no admin
+exists yet. The rule is SD-035's and ADR-010 decision 1's: team creation is a host
+operation in one transaction the host owns, with two audiences. The team row is
+inserted as the person and the creator's admin row under the batch audience. It is
+not a `tx/2` action, because a `tx/2` action runs as one principal. `app.lower`
+therefore lowers such an action to the person's `tx/2` action for the team row and
+marks the membership `create` as `bootstrap`, for the host to write under the batch
+audience in the same transaction. A `tx/2` effect never carries an audience of its
+own.
+
+## Derived values
+
+`app.derive` computes each row's derived values in dependency order. A derived value
+that reads another, through `row` or through rows it reaches, is computed after it. A
+cycle is refused at validation (`APP_DERIVED_CYCLE`) **[change D-4]**. The rows seen are
+only those of the read-set response, so a derived value summarises only rows the person
+may see **[change D-2]**. An expression error gives null. Derived values are never
+stored.
+
+## Samples and checks
+
+`app.samples` gives each record's sample rows, converted by field type, with
+relationship targets before their sources.
+
+`app.checks` turns each check into one database case of the shared fixture format.
+The case starts from the samples, loaded under the batch audience into an empty
+database with the lowered schema and row rules, at the check's clock, else
+`samples.clock`. It has one step per check step:
+
+- `as` names the sample identity, signed as in "Identity".
+- An `action` step is `app.bind`, then the lowered `tx/2` action run as that person,
+  then `app.interpret`. Its declared outcome is the check's `outcome`: `ok`,
+  `refused`, or a code.
+- An `assert` step is `app.evaluate` over the rows that person reads; its declared
+  outcome is that the rule holds.
+
+The database harness of CONTRACT-093 runs the cases and compares each step with its
+declared outcome. A check never touches live data.
+
+## The preview store
+
+The studio previews an app in WebAssembly, with no server (ADR-010 decision 4).
+`app.preview` is that store, data in and data out: the caller passes the preview rows
+in and gets them back changed. It keeps nothing between calls.
+
+- **Rows.** It starts from `app.samples`. At most 10,000 rows in all; more is refused
+  with `APP_PREVIEW_LIMIT`.
+- **Reads.** A read set returns the rows that the record's lowered select rule admits
+  for the identity, in the model's row order, with the same shape as a host's
+  read-set response, so that `app.derive` takes either.
+- **Writes.** A bound `tx/2` invocation applies its `assert`, exact-key and `insert/1`
+  effects in order, each checked against the lowered row rule for its command, and
+  returns the `tx/2` outcome. A failed step leaves the rows unchanged. The only native
+  failures it reports are `CONFLICT` on a duplicate key and `DENIED` on a rule that
+  refuses; anything it cannot decide is `APP_NOT_LOWERED`.
+- **Not a host's store.** No host serves from it, and no conformance result depends
+  on it. The corpus may run its database cases through it as a report, never as a
+  gate. Where it differs from PostgreSQL, PostgreSQL is right.
+
+## Validation
+
+The semantic validator runs after the package's JSON Schema. It keeps the studio's
+diagnostic codes for the members in scope, and adds:
+
+- `APP_DERIVED_CYCLE`;
+- `APP_KEY_COMPOSITE`;
+- `APP_NOT_LOWERED`, a warning from `app.validate` and an error from `app.lower`;
+- `APP_PREVIEW_LIMIT`, from `app.preview`;
+- `EXPR_TYPE`, wherever field types make it known.
+
+## Errors and limits
+
+App refusal codes are `FORBIDDEN`, `NOT_FOUND`, `REQUIRED`, `INVALID`, the action's
+declared failure codes, the codes of refusal-coded constraints, `CONFLICT` and
+`NATIVE_FAILURE`. `RETRY` is a host retry, not an app refusal. The limits are CONTRACT-091's. The size of a read-set response is the
+read-set contract's limit.
+
+## Changes from the studio's runtime
+
+| Id | The studio's JavaScript | This contract |
+| --- | --- | --- |
+| D-1 | A record with no access rules is visible to anyone, without an identity too; access `when` is evaluated in memory over all rows | Row rules only, enforced natively; no identity, no rows |
+| D-2 | Derived values are computed over every row, so they can summarise rows the person cannot see | Over the person's read-set response only |
+| D-3 | Preconditions see every row, so a refusal can reveal that a hidden row exists | As the person; hidden-row conditions become refusal-coded constraints |
+| D-4 | Derived values take three passes in declaration and record order, and silently stop at depth three | Dependency order; cycles refused |
+| D-5 | Identity attributes are merged into `user` and may replace `key` or `roles` | `user` is the signed identity and its identity row |
+| D-6 | A duplicate key is `DUPLICATE_KEY` | The constraint's refusal code, else the classifier's `CONFLICT`; `RETRY` is retried by the host and never shown |
+| D-7 | `timestamp` parameters are checked by the host's date parser; only a range minimum is checked | CONTRACT-065 and every facet that CONTRACT-081 enforces |
+| D-8 | An omitted optional input is "not included" in recipes and "undefined" in steps | Not included |
+| D-9 | Only the first field of a composite key is used | Refused |
+| D-10 | Keys are minted from the time and a random number | Passed in by the host |
+| D-11 | Action steps, data steps, notify and batches run in the engine | Not available in this version |
