@@ -2,11 +2,11 @@
 //! The `truss/` operations of the shared request dispatch, backed by `umf-truss-storage`.
 use umf_core::{Context, EngineError, Utf16, Value};
 
-use crate::{encode, fail, has_exact_members};
+use crate::{fail, has_exact_members};
 
 const CONTRACT_VERSIONS: &str = "contractVersions";
 
-pub(crate) fn execute(operation: &str, request: &Value, ctx: &mut Context<'_>) -> Result<String, EngineError> {
+pub(crate) fn execute(operation: &str, request: &Value, _ctx: &mut Context<'_>) -> Result<Value, EngineError> {
     match operation {
         CONTRACT_VERSIONS => {
             if !has_exact_members(request, &["op"]) {
@@ -17,7 +17,7 @@ pub(crate) fn execute(operation: &str, request: &Value, ctx: &mut Context<'_>) -
                 (Utf16::from("wire"), Value::string_utf8(umf_truss_storage::WIRE_CONTRACT_VERSION)),
             ];
             let members = members.into_iter().collect();
-            encode(&Value::Object(members), ctx)
+            Ok(Value::Object(members))
         }
         _ => Err(fail("REQUEST", format!("Unknown truss operation {operation}"))),
     }
