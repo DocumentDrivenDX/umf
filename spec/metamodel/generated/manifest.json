@@ -1077,7 +1077,7 @@
     "spec/core/nullability-operation-v7.schema.json": "6f0d20390165d2da79f22a69b3fec0126512c9f870a49445a5c33e55d68ff2d9",
     "spec/extensions/tables/operation.schema.json": "af217abc87d2f4a5205d82c2146040ef986d29252c78a4ec76d59787828578cc",
     "bindings/core/README.md": "5bd1e9437c600d3876c60ab6283e5d2686beeb5f4f566172235d60e64a7a77e4",
-    "bindings/core/c/Cargo.toml": "cf2cc6ad06bb367a4b7a630b87a259b2523ebeb00a1de891ccc2743e6ca270e7",
+    "bindings/core/c/Cargo.toml": "8373533ee3b201de55d0bfb6a4690dfcd5241fe77fbab5680f889789dd19a1fb",
     "bindings/core/c/build.rs": "e735c343b610ff27840468168f1ba5b9abcfd9168ef8e4b331f7c6dc750ad17f",
     "bindings/core/c/src/lib.rs": "1bf376fcd6b6d373bb475122dba8c9dcc37cacbb6fdff3fb167b2076afa5913c",
     "bindings/core/node/Cargo.toml": "10d9ebe0dc03f94461898d00ea0e6d025e6254cc8f1ba48068bbd760db03517b",
@@ -2738,7 +2738,7 @@
   },
   "workspaceInputs": {
     "bindings/core/README.md": "5bd1e9437c600d3876c60ab6283e5d2686beeb5f4f566172235d60e64a7a77e4",
-    "bindings/core/c/Cargo.toml": "cf2cc6ad06bb367a4b7a630b87a259b2523ebeb00a1de891ccc2743e6ca270e7",
+    "bindings/core/c/Cargo.toml": "8373533ee3b201de55d0bfb6a4690dfcd5241fe77fbab5680f889789dd19a1fb",
     "bindings/core/c/build.rs": "e735c343b610ff27840468168f1ba5b9abcfd9168ef8e4b331f7c6dc750ad17f",
     "bindings/core/c/src/lib.rs": "1bf376fcd6b6d373bb475122dba8c9dcc37cacbb6fdff3fb167b2076afa5913c",
     "bindings/core/node/Cargo.toml": "10d9ebe0dc03f94461898d00ea0e6d025e6254cc8f1ba48068bbd760db03517b",
