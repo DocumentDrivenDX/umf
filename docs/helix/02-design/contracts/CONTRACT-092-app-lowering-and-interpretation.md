@@ -411,8 +411,10 @@ so by name **[G2]**.
   `APP_NOT_LOWERED` until CONTRACT-912 carries it (D-13, C4), and a host still refuses
   that document before then. In a recipe action the precondition stays in the document
   (CONTRACT-091 expression, declared failure code). The preview evaluates it with
-  `app.evaluate` over the rows the person reads through the action's declared read sets,
-  as the handler path sees them, not over the whole store. The result lists each as
+  `app.evaluate` over rows the person reads, never over the whole store. The source
+  differs by action: a recipe action declares no reads, so the preview reads the records
+  its expression names, as the person, through the lowered select rules; a handler
+  action uses its declared read sets, as its handler sees them. The result lists each as
   `{id, held, value, preview_only:true}`, and a failing one refuses with the action's
   declared failure code. It is a preview-only result, labelled so: it shows what the host
   would decide once the aggregate lowers or the action is a handler, and it never makes
