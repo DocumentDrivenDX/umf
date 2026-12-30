@@ -55,7 +55,8 @@ with their preconditions.
 
 Kept and validated, with no meaning here: `name`, `description`, `useCase`, `version`,
 `template`, `variantOf`, `owner`, `visibility`, `tags`, `fieldTypes`, `product`,
-`backlog`, and `umf.ux`.
+`backlog`, and `umf.ux`. `app.validate` keeps `umf.ux` as opaque content, checked for
+shape only; its meaning is the studio's to validate (SD-038 sections 4 and 12).
 
 Not interpreted by UMF in this version. `app.lower` reports each with
 `APP_NOT_LOWERED`, and a host refuses a document that uses one, unless the construct's
@@ -389,19 +390,33 @@ so by name **[G2]**.
   `CONFLICT` on a duplicate key and `DENIED` on a rule that refuses; anything it cannot
   decide is `APP_NOT_LOWERED`.
 - **Handler actions.** The caller runs its own sample handler, outside UMF, and passes
-  the answer `{outcome, effects, messages}` with the declared read responses it gave it.
-  `app.preview` runs `app.admit_reads` and `app.admit_answer` on them, exactly as a
-  host does ("Handler actions"), and previews the admitted effects as above. A refusal
+  only the answer `{outcome, effects, messages}`. `app.preview` produces the declared
+  reads itself: it runs each declared read set over the preview rows as the person, so
+  the responses are complete or marked partial as a host's would be, and a caller cannot
+  supply a read that is partial or false. The caller gets those responses from the
+  preview's read step, to give its handler. If the answer was computed from other
+  reads, the preview cannot know; it checks only what it can, the answer's frame. Then it
+  runs `app.admit_reads` and `app.admit_answer`, exactly as a host does ("Handler
+  actions"), and previews the admitted effects as above. A refusal
   is the host's refusal, with the same `HANDLER_*` code. No handler code runs inside
   `app.preview`, and a handler action without an answer is `APP_NOT_LOWERED`.
 - **Publications.** The result carries the `emit` publications of the invocation, in
   order, as `{channel, message_id, payload}`, with ids from `derive_emit_ids` (SD-911
-  section 2.2). Nothing is delivered.
-- **Aggregate preconditions.** A precondition over an aggregate (D-13) is evaluated by
-  `app.evaluate` over the rows the person reads, whether or not CONTRACT-912 yet carries
-  it as an `assert`. The result lists each as `{id, held, value}` and a failing one
-  refuses with the action's declared failure code, so that the preview shows what the
-  host will decide, as a handler or as an aggregate `assert`.
+  section 2.2). The preview's scope for it is fixed: tenant, store, principal, module and
+  action are the constants `preview`, `preview`, the identity's key, the document's module
+  id and the action id; the key is the bound invocation's key; `issued_at` is the clock
+  the caller passes; and the recipe index is the effect's position. The ids are therefore
+  deterministic and corpus-testable, and equal no host's. Nothing is delivered.
+- **Aggregate preconditions.** `app.lower` reports a precondition over an aggregate as
+  `APP_NOT_LOWERED` until CONTRACT-912 carries it (D-13, C4), and a host still refuses
+  that document before then. In a recipe action the precondition stays in the document
+  (CONTRACT-091 expression, declared failure code). The preview evaluates it with
+  `app.evaluate` over the rows the person reads through the action's declared read sets,
+  as the handler path sees them, not over the whole store. The result lists each as
+  `{id, held, value, preview_only:true}`, and a failing one refuses with the action's
+  declared failure code. It is a preview-only result, labelled so: it shows what the host
+  would decide once the aggregate lowers or the action is a handler, and it never makes
+  a host accept the document.
 - **Team creation.** A `bootstrap` membership (see "Actions") is applied under the batch
   audience in the same step, as the host does.
 - **Not a host's store.** No host serves from it, and no conformance result depends

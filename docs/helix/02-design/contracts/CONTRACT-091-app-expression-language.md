@@ -172,11 +172,11 @@ parser **[G5]**. Three pure functions expose them, from the same tables as this 
   where the document gives it (`EXPR_TYPE`); it does not evaluate.
 - `app.operators` returns the catalogue: for each operator its name, its group (the
   headings above), its arity `[min, max]`, its argument and result types, whether it is in
-  the lowering subset, the contexts that give its roots, and a one-line meaning in English.
-  A tool builds its refusal text, its menus and its plain-words rendering from the tree
-  and this list; the words themselves are the tool's.
+  the lowering subset, the contexts that give its roots, and a one-line meaning in English, for refusal text only.
+  A tool builds its menus and its plain-words rendering from the tree and this list; the
+  words themselves are the tool's.
 - `app.serialize` takes a typed tree and returns the rule, in the canonical form: one
-  compact JSON text, arguments always as an array (`null` for none), no member besides
+  compact JSON text, the argument array, or `null` when there are none, and no member besides
   the operator name. `app.parse(app.serialize(t))` is `t` without paths, and
   `app.serialize(app.parse(r))` is the canonical form of `r`.
 

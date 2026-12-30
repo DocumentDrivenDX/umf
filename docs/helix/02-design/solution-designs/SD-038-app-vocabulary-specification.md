@@ -295,9 +295,10 @@ that use it.
 
 | # | Work | Where | Size |
 | --- | --- | --- | --- |
-| C1 | `app.lower` for handler declarations, `app.admit_reads` and `app.admit_answer` | This design, after B1, and SD-911's pre-decided rejection input for `interpret_tx2` (a dependency) | 1.5 to 2 weeks |
+| C1 | `app.lower` for handler declarations, `app.admit_reads` and `app.admit_answer` | This design, after B1, SD-911's pre-decided rejection input for `interpret_tx2`, and C5 for selector effects in a handler's frame (dependencies) | 1.5 to 2 weeks |
 | C2 | The corpus for C1 (`admit/`, `lower/handlers.json`) | This design | 0.5 week |
 | C3 | The host: handler registry, the deadline, the host acceptance cases of CONTRACT-093 | The host's workers | 1.5 to 2 weeks |
+| C5 | Selector effects as functions: `set` and `delete` with `where`, `limit` and stepping (CONTRACT-912), which B1 cuts from the first subset, and Weft's statements for them | SD-911 section 2.1 ("the rest follow") and Weft, after B1; sized in SD-911 | Not sized here |
 | C4 | An aggregate `assert` in CONTRACT-912 and its lowering (Q-3, after C1 to C3) | SD-911 and Weft | 2 to 3 weeks |
 
 - **Effort:** 2 to 2.5 weeks of this design (C1, C2), 1.5 to 2 weeks of the host's (C3) and
@@ -306,13 +307,13 @@ that use it.
 
 **Track D, the studio's browser surface.** It serves the app builder, which runs most
 authoring logic in the browser with no all-rows engine anywhere. D1 may start with track A;
-D3 follows C1.
+D2 follows C1 and C5, and D3 follows D2.
 
 | # | Work | Where | Size |
 | --- | --- | --- | --- |
 | D1 | `app.parse`, `app.operators` and `app.serialize`, with their corpus (G5) | This design, after A3 | 1 to 1.5 weeks |
-| D2 | `app.run_case` and its corpus (G1) | This design, after B4 and B5 | 0.5 to 1 week |
-| D3 | `app.preview` for handler answers, publications, selector effects, aggregate results and `bootstrap` (G2) | This design, after C1 and B5 | 1 to 1.5 weeks |
+| D2 | `app.preview` for handler answers, publications, selector effects, aggregate results and `bootstrap` (G2) | This design, after C1, C5 and B5 | 1 to 1.5 weeks |
+| D3 | `app.run_case` and its corpus (G1), handler-step cases included | This design, after D2 and B4 | 0.5 to 1 week |
 | D4 | The package budget of section 12 and its benchmark (G4) | This design, with A8 | 0.5 to 1 week |
 
 - **Effort:** 3 to 5 weeks of this design. Tracks A to D together are about 19 to 23

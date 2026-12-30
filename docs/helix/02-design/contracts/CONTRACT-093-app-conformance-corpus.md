@@ -80,7 +80,7 @@ Some of the named cases they hold:
 | `parse/serialize.json` | `round-trip-tree`, `canonical-single-argument-array`, `canonical-no-argument-null`, `canonical-key-order` |
 | `parse/operators.json` | `catalogue-matches-contract-table`, `lowering-subset-flags`, `every-operator-has-arity-and-meaning` |
 | `run/checks.json` | `action-step-ok`, `action-step-refused-code`, `assert-step-holds`, `assert-step-fails`, `handler-step-with-answer`, `handler-step-without-answer-not-lowered`, `report-labelled-preview` (G1) |
-| `preview/handlers.json` | `handler-answer-admitted`, `handler-undeclared-write-refused`, `handler-read-incomplete-refused`, `emit-publications-returned`, `emit-ids-from-derive`, `selector-set-with-limit`, `selector-over-limit`, `aggregate-precondition-held`, `aggregate-precondition-failed-code`, `bootstrap-membership-applied` (G2) |
+| `preview/handlers.json` | `handler-answer-admitted`, `handler-undeclared-write-refused`, `handler-read-incomplete-refused`, `emit-publications-returned`, `emit-ids-from-derive`, `emit-scope-fixed-preview`, `reads-produced-by-preview`, `aggregate-result-preview-only`, `selector-set-with-limit`, `selector-over-limit`, `aggregate-precondition-held`, `aggregate-precondition-failed-code`, `bootstrap-membership-applied` (G2) |
 | `derive/order.json` | `dependency-order`, `chain-depth-4` (D-4), `cycle-refused`, `hidden-rows-not-summed` (D-2), `error-null`, `rows-key-order` (C-14) |
 
 ## Runs
