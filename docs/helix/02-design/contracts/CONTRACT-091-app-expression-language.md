@@ -168,7 +168,9 @@ lowering in CONTRACT-092 may emit them: literals; `var` of a row field, `user.ke
 `user.roles`, or an input; `==`, `!=`, `<`, `<=`, `>`, `>=`; `and`, `or`, `not`; `in` with
 a list of literals; `present` on a field; and, through relationships,
 `some(related(r), …)` and `count(related(r), …)` compared with a literal. Every other
-form is evaluated only by the interpreter (CONTRACT-092).
+form is evaluated only by the interpreter (CONTRACT-092). `sum` and `count` over `rows`
+filtered by equality, compared with a bound, are proposed for this subset with an
+aggregate `assert` (CONTRACT-092 D-13), and are not in it until CONTRACT-912 carries one.
 
 ## Errors and limits
 
