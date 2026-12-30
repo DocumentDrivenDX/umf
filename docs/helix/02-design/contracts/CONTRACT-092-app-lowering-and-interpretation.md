@@ -66,7 +66,7 @@ place, whatever the host does meanwhile:
 | Construct | Where it goes | What a host does meanwhile |
 | --- | --- | --- |
 | `actionSteps` and the `umf.app` handler profile | A handler action **[D-12]**: the behaviour is a registered handler, its reads and writes declared | Refuses the document |
-| `dataSteps` | Steps that only read are read sets plus `app.derive`. Steps that compute and write are a handler action | Refuses the document |
+| `dataSteps` | Steps that only read are read sets plus `app.derive`. Release data steps, one-off row changes when an app is republished, lower to set-based statements in the migration **[D-17]**; any other data step that writes is a handler action | Refuses the document, except that the host runs the lowered release data steps in its migration transaction |
 | `notify` steps and `channels` | A fixed channel with a payload built from the parameters and the action's own effects lowers to an `emit` effect **[D-14]**. Computed recipients or conditions are handler `messages` on a declared channel | Refuses the document |
 | Running one action over many parameter sets | Not a function of this contract **[D-15]**: the host calls the action once per set, each with its own key; atomic or resumable batches are CONTRACT-904's | The host loops, one call per set |
 | `sources`, `schedules`, `umf.connect` handlers | Out of scope **[D-16]**: `umf.connect` stays with the studio (ADR-009 decision 1), and a later version may specify them with its own corpus | Refuses the document; the studio keeps its JavaScript for them |
@@ -86,6 +86,7 @@ place, whatever the host does meanwhile:
 | `app.derive` | A document, the identity, a read-set response, the clock | The response's rows with their derived values |
 | `app.samples` | A document | Seed rows, as data, for the database cases of `app.checks` |
 | `app.checks` | A document | The document's checks as database cases in ADR-010's fixture format, each with its declared outcomes |
+| `app.plan` | The old document (or none), the new document, and the ids of the release data steps the host's ledger already records as applied | The migration plan ("Release data steps and the migration plan") |
 | `app.parse` | A rule | The typed tree with a path on each node, or the `EXPR_*` diagnostics (CONTRACT-091 "Parse, catalogue and serialiser") |
 | `app.operators` | Nothing | The operator catalogue |
 | `app.serialize` | A typed tree | The canonical rule JSON |
@@ -341,6 +342,52 @@ most eight" therefore does not lower today. Two ways close it **[D-13]**:
   through a declared read set and returns either the writes or one of the action's
   declared failure codes. Consistency is the `SERIALIZABLE` transaction above.
 
+## Release data steps and the migration plan
+
+A release data step is a one-off row change that runs when an app is republished, for
+example filling a new field from existing ones. The studio runs these in memory today,
+over at most 10,000 rows. The owner decided on 2026-12-30 (item 506, "Allow them as
+set-based SQL in the migration") that they are allowed in version 0.2.0 as set-based
+SQL inside the migration **[D-17]**. This narrows D-11 for data steps only: D-11's text
+stands for action steps, notify and batches, and D-12 to D-16 for the rest.
+
+**What lowers.** A data step lowers when it changes the rows of one record, chosen by
+a condition, by assigning fields values of expressions over that same row, and the
+condition and every value are in CONTRACT-091's lowering subset extended by the closed
+row expressions of SD-007's MIG-G02 (`field`, `literal`, `coalesce`, `concat`, exact
+arithmetic and the rest of that algebra). There is no loop over rows and no pass in
+memory: each step is one statement over the whole selection, in the host's migration
+transaction.
+
+**What is refused, by name.** `APP_DATASTEP_NOT_SET_BASED` for a step that reads other
+rows (`rows`, `related`, `sum`, `count` over rows), that needs an order between rows, or
+that reads another record; `APP_DATASTEP_NOT_LOWERED` for an operator outside the
+subset, and for `now`, `today` or any value that is not a function of the row, the
+document and the release clock; `APP_DATASTEP_KEYS` for a step that inserts or deletes
+rows, because keys are the host's (D-10). A document with a refused data step is refused
+whole, as with any `APP_NOT_LOWERED` construct. Where rows must be created or removed,
+the behaviour is a handler action or the host's own migration.
+
+**The plan.** `app.plan` is a pure document diff. From the old document (or none, for a
+first release), the new document and the ids the host records as already applied, it
+returns:
+
+- the added, changed and removed records, fields, relationships and constraints, as the
+  intents of SD-007 (add, require, drop, change type) for the host's migration planner;
+- the row-rule, read-set and `tx/2` action changes, as `app.lower` returns them for each
+  document, with what each one adds, removes or changes;
+- the release data steps in the new document whose ids are not applied, in order, each as
+  a set-based statement description (the closed UPDATE of SD-007 MIG-G02) with an optional
+  `expect` bound on the rows it changes, for Weft to compile;
+- every refusal named above, and every change that loses meaning, explicitly (never a
+  silent drop).
+
+The plan reads no database and keeps nothing. Applying it is the host's: its migration
+transaction, writer exclusion, the ledger of applied step ids, resumability and
+recovery (SD-007; Batten's re-admission records). The host runs the statements Weft
+compiles from the plan, checks each status row against `expect`, and records the ids it
+applied. A step runs once per id.
+
 ## Derived values
 
 `app.derive` computes each row's derived values in dependency order. A derived value
@@ -451,7 +498,7 @@ diagnostic codes for the members in scope, and adds:
 
 ## Errors and limits
 
-Handler actions add `HANDLER_FAILED`, `HANDLER_UNAVAILABLE`, `HANDLER_READ_INCOMPLETE` and the refusals of `app.admit_answer`. App refusal codes are `FORBIDDEN`, `NOT_FOUND`, `REQUIRED`, `INVALID`, the action's
+Release data steps add `APP_DATASTEP_NOT_SET_BASED`, `APP_DATASTEP_NOT_LOWERED` and `APP_DATASTEP_KEYS`. Handler actions add `HANDLER_FAILED`, `HANDLER_UNAVAILABLE`, `HANDLER_READ_INCOMPLETE` and the refusals of `app.admit_answer`. App refusal codes are `FORBIDDEN`, `NOT_FOUND`, `REQUIRED`, `INVALID`, the action's
 declared failure codes, the codes of refusal-coded constraints, `CONFLICT` and
 `NATIVE_FAILURE`. `RETRY` is a host retry, not an app refusal. The limits are CONTRACT-091's. The size of a read-set response is the
 read-set contract's limit.
@@ -476,3 +523,4 @@ read-set contract's limit.
 | D-14 | Notify steps run in the engine | A fixed-channel notify lowers to `emit` (CONTRACT-913); computed ones are handler messages |
 | D-15 | A recipe or step may write any number of rows in the engine; batches run in it | Lock by rule, or a handler's bounded selector effects; batches are host loops over single calls |
 | D-16 | `sources`, `schedules` and `umf.connect` handlers run in the studio's engine | Out of scope: refused by name, the studio keeps them |
+| D-17 | Release data steps run in memory, over at most 10,000 rows | Allowed in v1 as set-based SQL in the migration (owner, 2026-12-30). `app.plan` lowers them to statements the host runs in its migration transaction. Narrows D-11 for data steps only; D-11's text stands for the rest |

@@ -129,7 +129,7 @@ at `460c8dbf`.
 | Interpreted actions returning keyed writes for the host to apply | `app.lower` returns `tx/2` actions. The host runs Weft's statements for them, the one write path |
 | The key source inside UMF | The host mints keys and passes them to `app.bind` |
 | The `umf.app` memory store, with its own visibility and write logic | `app.preview`: the lowered row rules and `tx/2` actions over sample rows, for preview only |
-| Action steps, data steps, notify, batches of runs, `umf.connect` handlers | Not interpreted by UMF. Each has a defined place: a declared handler action, an `emit` effect, a host loop, or out of scope (CONTRACT-092, "Not interpreted by UMF"). The studio keeps its JavaScript for `umf.connect` until a later version |
+| Action steps, data steps, notify, batches of runs, `umf.connect` handlers | Not interpreted by UMF, except that release data steps lower to set-based migration statements (D-17). Each has a defined place: a declared handler action, an `emit` effect, a host loop, or out of scope (CONTRACT-092, "Not interpreted by UMF"). The studio keeps its JavaScript for `umf.connect` until a later version |
 | Undo, history regions, audit and a draft's lasting rows | The studio's, in the browser: it diffs the rows it passed to `app.preview` against the rows it got back (G3). No `umf-app` change; the preview keeps nothing |
 | `umf.ux` and `umf.connect` validation, the typed edit operations on a document, plain-words rendering, and the studio's own JavaScript lowering | `umf.ux` and `umf.connect` stay in the studio's JavaScript (G6, ADR-009 decision 1). The studio's lowering of actions retires when `app.lower` lands; the edit operations and plain-words rendering stay, and stop parsing once `app.parse` exists |
 | Per-language adapters that compare for themselves, and differential runs between interfaces | The shared runner. Only the run against the studio's JavaScript remains, until that code is deleted |
@@ -233,6 +233,16 @@ handler messages), D-15 (the week lock is a row rule, with handler selector effe
 entries must change, and batches are host loops) and D-16 (`sources`, `schedules` and
 `umf.connect` handlers are out of version 0.2.0).
 
+**Q-6 to Q-8 (app-builder scope).** The owner answered these on item 506 on 2026-12-30:
+
+- *Publishing from the app builder.* Answer: "Yes: bundle plus request, admitted outside
+  the app". Accepted: see section 12. Batten never deploys an app from inside an app.
+- *Release data steps in v1.* Answer: "Allow them as set-based SQL in the migration".
+  Accepted as D-17: CONTRACT-092 "Release data steps and the migration plan". It narrows
+  D-11 for data steps; D-11's text is unchanged.
+- *Shared preview for invited testers.* Answer: "In-browser only; an operator may add a
+  preview environment later". Accepted: see section 12.
+
 Decided elsewhere, not asked here:
 
 - The slice order, read-only screen first: ADR-010, "Order of work", and its decided
@@ -318,6 +328,20 @@ D2 follows C1 and C5, and D3 follows D2.
 
 - **Effort:** 3 to 5 weeks of this design. Tracks A to D together are about 19 to 23
   weeks of this design.
+
+**Track E, release data steps and the migration plan (D-17).** It follows the lowering
+of track A and needs SD-007's closed same-row UPDATE (MIG-G02) and Weft's statement
+program for it, which are those designs' work and are not sized here.
+
+| # | Work | Where | Size |
+| --- | --- | --- | --- |
+| E1 | `app.plan`: the pure diff of two documents into intents, lowering changes and refusals | This design, after A4, A5 and the studio's migration | 1.5 to 2 weeks |
+| E2 | Data steps lowered to set-based statement descriptions, and the three refusals | This design, after A3 and A5, SD-007 MIG-G02 and Weft's statements for it | 1 to 1.5 weeks |
+| E3 | The corpus (`plan/`) | This design | 0.5 week |
+| E4 | The host: run the plan in its migration transaction, the ledger of applied step ids, `expect` checks | The host's workers, on Batten's re-admission records and SD-007 | Not sized here |
+
+- **Effort:** 3 to 4 weeks of this design. Tracks A to E together are about 22 to 27 weeks
+  of this design.
 
 **Sized in ADR-010, not here.** The one dispatch to the wheel and the WebAssembly
 package, the comparison function and each generic loop: about two weeks, before any
@@ -457,6 +481,15 @@ the checks. This section adds what that needs and no more.
 | Undo, history regions, audit, a draft's lasting rows (G3) | The studio's, by diffing rows in and out. No `umf-app` change |
 | `umf.ux`, `umf.connect`, `batten.*` validation, the typed edit operations (G6) | The studio's JavaScript. They move to `umf.app` 0.2.0 by the studio's migration (section 7) |
 
+**Publishing and preview (owner, 2026-12-30).** The studio publishes by emitting a
+release bundle plus a request; the app builder never deploys. Admission of the bundle is
+outside the app, in CI or by an operator, on the host's terms (Batten never deploys an app
+from inside an app). On republish, `app.plan` gives the migration plan from the old and
+new documents (CONTRACT-092 "Release data steps and the migration plan"); applying it is
+the host's. Preview is in the browser, through `app.preview` and `app.run_case`. There is
+no shared preview for invited testers in this design; an operator may add a preview
+environment later, as a host.
+
 **The package budget (G4).** The studio's documents quote 44 MB for the UMF SDK's
 WebAssembly build, and ADR-010 records about 6 s for a first load, measured once on
 Linux x64. A page that validates on every save cannot ship either. The targets below are
@@ -496,6 +529,7 @@ initialization) are tried in that order.
 - Neither database gate run has been done.
 - The package budget's numbers are targets. No size, load time or call time was measured, and the benchmark is not built.
 - Which of the studio's `ops.mjs` operations, plain-words renderings and `umf.ux` checks use only the parse tree and the catalogue was read from the studio's own notes, not from its code here.
+- The studio's data step shape was not read here, so what lowers (D-17) is stated by what a step does, not by its members. Whether SD-007's closed UPDATE selects rows by a condition, or only updates a whole record, was not checked; if only the latter, a conditional step needs it extended.
 - Nothing here is tested by CI; every rule stays `draft` until its fixtures exist (ADR-011).
 - The Timesheets mapping in section 10 is from the counts above and from CONTRACT-092.
   The studio's daily-hours and week-submission rules were not read; PR 368's own

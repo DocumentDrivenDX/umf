@@ -37,6 +37,7 @@ from an implementation's output.
 | `fixtures/app/lower/<topic>.json` | A document; the expected row rules, constraints, `tx/2` actions, read sets and `APP_NOT_LOWERED` entries | `app.lower` |
 | `fixtures/app/bind/<topic>.json` | A document, an action, an identity, parameters, fresh keys, a clock; the expected invocation inputs or refusal | `app.bind` |
 | `fixtures/app/interpret/<topic>.json` | A `tx/2` outcome or a classified native failure; the expected app outcome | `app.interpret` |
+| `fixtures/app/plan/<topic>.json` | An old document or none, a new document and the applied step ids; the exact plan or refusals | `app.plan` |
 | `fixtures/app/parse/<topic>.json` | A rule; the typed tree or the exact diagnostics. Round trips through `app.serialize`. `operators.json` holds the catalogue itself | `app.parse`, `app.operators`, `app.serialize` |
 | `fixtures/app/run/<topic>.json` | A `app.checks` case, the lowered document, preview rows and handler answers; the per-step results and rows after | `app.run_case` |
 | `fixtures/app/preview/<topic>.json` | Lowered document, rows, identity, clock and an invocation; the outcome, rows after, publications and aggregate results | `app.preview` |
@@ -76,6 +77,8 @@ Some of the named cases they hold:
 | `interpret/outcomes.json` | `assert-code`, `entity-not-visible-not-found`, `unique-refusal-code`, `unique-conflict` (D-6), `fk-conflict`, `check-refusal-code`, `row-rule-denied-forbidden`, `retry-not-an-outcome`, `native-failure` |
 | `admit/handler.json` | `undeclared-record`, `undeclared-field`, `undeclared-effect`, `undeclared-channel`, `undeclared-failure`, `over-max-effects`, `selector-over-limit`, `answer-invalid`, `declared-answer-admitted`, `declared-refusal-rejected`, `refusal-with-effects-invalid`, `messages-appended-as-emit`, `messages-keyless-invalid`, `read-response-next-refused`, `read-response-more-omitted-refused` (D-12) |
 | `lower/handlers.json` | `handler-declared-frame`, `handler-no-effects-emitted`, `aggregate-precondition-not-lowered` (D-13), `notify-fixed-to-emit` (D-14), `notify-computed-not-lowered`, `connect-handler-not-lowered` (D-16) |
+| `plan/datasteps.json` | `fill-new-field-from-others`, `coalesce-and-concat`, `condition-in-subset`, `step-already-applied-skipped`, `step-order-kept`, `reads-other-rows-not-set-based`, `sum-over-rows-not-set-based`, `operator-outside-subset-not-lowered`, `now-not-lowered`, `insert-step-keys-refused`, `expect-bound-carried`, `no-in-memory-pass` (D-17) |
+| `plan/diff.json` | `first-release-no-old`, `field-added`, `field-dropped-explicit-loss`, `type-change`, `access-rule-changed`, `action-removed`, `unchanged-empty-plan` |
 | `parse/tree.json` | `literal-types`, `nested-if`, `item-scope`, `arity-error`, `unknown-root`, `path-pointers` (G5) |
 | `parse/serialize.json` | `round-trip-tree`, `canonical-single-argument-array`, `canonical-no-argument-null`, `canonical-key-order` |
 | `parse/operators.json` | `catalogue-matches-contract-table`, `lowering-subset-flags`, `every-operator-has-arity-and-meaning` |
