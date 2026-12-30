@@ -130,6 +130,8 @@ at `460c8dbf`.
 | The key source inside UMF | The host mints keys and passes them to `app.bind` |
 | The `umf.app` memory store, with its own visibility and write logic | `app.preview`: the lowered row rules and `tx/2` actions over sample rows, for preview only |
 | Action steps, data steps, notify, batches of runs, `umf.connect` handlers | Not interpreted by UMF. Each has a defined place: a declared handler action, an `emit` effect, a host loop, or out of scope (CONTRACT-092, "Not interpreted by UMF"). The studio keeps its JavaScript for `umf.connect` until a later version |
+| Undo, history regions, audit and a draft's lasting rows | The studio's, in the browser: it diffs the rows it passed to `app.preview` against the rows it got back (G3). No `umf-app` change; the preview keeps nothing |
+| `umf.ux` and `umf.connect` validation, the typed edit operations on a document, plain-words rendering, and the studio's own JavaScript lowering | `umf.ux` and `umf.connect` stay in the studio's JavaScript (G6, ADR-009 decision 1). The studio's lowering of actions retires when `app.lower` lands; the edit operations and plain-words rendering stay, and stop parsing once `app.parse` exists |
 | Per-language adapters that compare for themselves, and differential runs between interfaces | The shared runner. Only the run against the studio's JavaScript remains, until that code is deleted |
 | The NaN and missing-value tokens | Gone: version 2 has no NaN, and a missing value is null |
 | Two versions of the language side by side | One version |
@@ -293,14 +295,29 @@ that use it.
 
 | # | Work | Where | Size |
 | --- | --- | --- | --- |
-| C1 | `app.lower` for handler declarations, and `app.admit_answer` | This design, after B1 | 1.5 to 2 weeks |
+| C1 | `app.lower` for handler declarations, `app.admit_reads` and `app.admit_answer` | This design, after B1, SD-911's pre-decided rejection input for `interpret_tx2`, and C5 for selector effects in a handler's frame (dependencies) | 1.5 to 2 weeks |
 | C2 | The corpus for C1 (`admit/`, `lower/handlers.json`) | This design | 0.5 week |
 | C3 | The host: handler registry, the deadline, the host acceptance cases of CONTRACT-093 | The host's workers | 1.5 to 2 weeks |
+| C5 | Selector effects as functions: `set` and `delete` with `where`, `limit` and stepping (CONTRACT-912), which B1 cuts from the first subset, and Weft's statements for them | SD-911 section 2.1 ("the rest follow") and Weft, after B1; sized in SD-911 | Not sized here |
 | C4 | An aggregate `assert` in CONTRACT-912 and its lowering (Q-3, after C1 to C3) | SD-911 and Weft | 2 to 3 weeks |
 
 - **Effort:** 2 to 2.5 weeks of this design (C1, C2), 1.5 to 2 weeks of the host's (C3) and
   2 to 3 weeks of dependencies (C4). Tracks A, B and C together are 16 to 18 weeks of this
   design.
+
+**Track D, the studio's browser surface.** It serves the app builder, which runs most
+authoring logic in the browser with no all-rows engine anywhere. D1 may start with track A;
+D2 follows C1 and C5, and D3 follows D2.
+
+| # | Work | Where | Size |
+| --- | --- | --- | --- |
+| D1 | `app.parse`, `app.operators` and `app.serialize`, with their corpus (G5) | This design, after A3 | 1 to 1.5 weeks |
+| D2 | `app.preview` for handler answers, publications, selector effects, aggregate results and `bootstrap` (G2) | This design, after C1, C5 and B5 | 1 to 1.5 weeks |
+| D3 | `app.run_case` and its corpus (G1), handler-step cases included | This design, after D2 and B4 | 0.5 to 1 week |
+| D4 | The package budget of section 12 and its benchmark (G4) | This design, with A8 | 0.5 to 1 week |
+
+- **Effort:** 3 to 5 weeks of this design. Tracks A to D together are about 19 to 23
+  weeks of this design.
 
 **Sized in ADR-010, not here.** The one dispatch to the wheel and the WebAssembly
 package, the comparison function and each generic loop: about two weeks, before any
@@ -354,7 +371,7 @@ recipe action and a page are pure functions and a statement, bounded by CONTRACT
 limits, so the exposure is far smaller than a host in which every call runs code.
 
 **The Timesheets mapping.** Counts are from section 2. Which rules take the second
-column's alternative is not known until A7 (section 12).
+column's alternative is not known until A7 (section 13).
 
 | Construct | Mechanism | Who decides |
 | --- | --- | --- |
@@ -425,7 +442,45 @@ guarantees, so that nothing is dropped. "Closed" means this record adds the plac
 | 29 | Reading fewer rows, deferred by SD-050 | CONTRACT-090 | Covered |
 | 30 | Several commits with compensation | Not needed by any case above; CONTRACT-908 sagas stay out | Out of scope, stated |
 
-## 12. Not verified
+## 12. The studio's browser surface, and the package budget
+
+The owner wants most authoring logic to run in the browser, and no all-rows engine
+anywhere. The app builder (the studio) calls `umf-app` through the TypeScript interface:
+validate on each save, evaluate on each edit, derive and preview on sample rows, and run
+the checks. This section adds what that needs and no more.
+
+| Need | Where |
+| --- | --- |
+| Run a document's checks in the browser, with no second loop in the studio (G1) | `app.run_case`, CONTRACT-092 "The check runner" |
+| Preview what a host would do: handler answers, publications, selector effects, aggregate results (G2) | `app.preview`, CONTRACT-092 "The preview store" |
+| The tree, the operator catalogue and a writer, so that `expr.mjs`, `words.mjs` and `ops.mjs` stop parsing (G5) | `app.parse`, `app.operators`, `app.serialize`, CONTRACT-091 |
+| Undo, history regions, audit, a draft's lasting rows (G3) | The studio's, by diffing rows in and out. No `umf-app` change |
+| `umf.ux`, `umf.connect`, `batten.*` validation, the typed edit operations (G6) | The studio's JavaScript. They move to `umf.app` 0.2.0 by the studio's migration (section 7) |
+
+**The package budget (G4).** The studio's documents quote 44 MB for the UMF SDK's
+WebAssembly build, and ADR-010 records about 6 s for a first load, measured once on
+Linux x64. A page that validates on every save cannot ship either. The targets below are
+**targets, not measurements**; nothing here has been built or timed.
+
+| Item | Target | How it is measured |
+| --- | --- | --- |
+| Module size | `umf-app` with the core it needs: at most 10 MB uncompressed and 3 MB transferred with brotli. The pieces the browser cannot use, such as the PostgreSQL parser, are not in it (ADR-010 decision 2) | The built `.wasm` file's size, and the same file compressed with brotli at its default level, in the TypeScript package's build, reported in the CI run |
+| Where it runs | In a Web Worker, never on the page's main thread. One asynchronous initialization per worker, then every call is a message with a JSON request and result. One worker per tab; sharing one across tabs is allowed, not required | A test that loads the package in a worker in Chromium and checks the main thread's longest task during load |
+| Cold load | Compile and instantiate in at most 2 s on the reference machine, with no cached module | `performance.now` around the worker's initialization in headless Chromium, cache disabled, median of 10 |
+| Warm load | At most 300 ms with the compiled module cached by the browser | The same, with the HTTP and compiled-module caches warm |
+| `app.evaluate` on one rule | At most 5 ms median | 200 calls after 20 warm-up calls, on the example app's rules |
+| `app.validate` on the example app (284 KB) | At most 200 ms median | The same |
+| `app.derive` over 100 rows | At most 50 ms median | The same, over the example app's samples |
+| `app.preview` of one action over 10,000 rows | At most 250 ms median | The same, at the row limit |
+
+The reference machine is the CI runner for Linux x64 and a stated laptop class for the
+browser run, named in the report. The benchmark lives in the TypeScript package's tests
+and produces a report as a CI artifact, which is not committed. It is informative, not a
+gate, until the owner sets one (CONTRACT-093, "Runs"). A number that misses its target is
+reported, and ADR-010's mitigations (a precompiled or cached module, one asynchronous
+initialization) are tried in that order.
+
+## 13. Not verified
 
 - No UMF code was written or run.
 - The studio's tests were read, not run. Its `expr.mjs` was evaluated alone to confirm
@@ -439,6 +494,8 @@ guarantees, so that nothing is dropped. "Closed" means this record adds the plac
   not checked action by action.
 - The dependencies' sizes are other designs' estimates.
 - Neither database gate run has been done.
+- The package budget's numbers are targets. No size, load time or call time was measured, and the benchmark is not built.
+- Which of the studio's `ops.mjs` operations, plain-words renderings and `umf.ux` checks use only the parse tree and the catalogue was read from the studio's own notes, not from its code here.
 - Nothing here is tested by CI; every rule stays `draft` until its fixtures exist (ADR-011).
 - The Timesheets mapping in section 10 is from the counts above and from CONTRACT-092.
   The studio's daily-hours and week-submission rules were not read; PR 368's own

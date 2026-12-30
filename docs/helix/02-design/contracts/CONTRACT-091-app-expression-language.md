@@ -160,6 +160,26 @@ Null input gives null for every date operator. Text that is not a valid date or
 instant gives `EXPR_TYPE` **[change C-13]**. All date arithmetic is UTC on the
 proleptic Gregorian calendar. No host clock, time zone or locale takes part.
 
+## Parse, catalogue and serialiser
+
+An authoring tool needs the tree, the operators and a writer, so that it keeps no second
+parser **[G5]**. Three pure functions expose them, from the same tables as this contract:
+
+- `app.parse` takes a rule and returns the typed tree, or the `EXPR_LANGUAGE`,
+  `EXPR_VERSION`, `EXPR_JSON`, `EXPR_INVALID` and `EXPR_LIMIT` diagnostics with their
+  paths. A node is `{op, args, path}`, `{lit, type, path}` or `{list, items, path}`, where
+  `path` is a pointer into the expression JSON. It checks arity and roots, and type
+  where the document gives it (`EXPR_TYPE`); it does not evaluate.
+- `app.operators` returns the catalogue: for each operator its name, its group (the
+  headings above), its arity `[min, max]`, its argument and result types, whether it is in
+  the lowering subset, the contexts that give its roots, and a one-line meaning in English, for refusal text only.
+  A tool builds its menus and its plain-words rendering from the tree and this list; the
+  words themselves are the tool's.
+- `app.serialize` takes a typed tree and returns the rule, in the canonical form: one
+  compact JSON text, the argument array, or `null` when there are none, and no member besides
+  the operator name. `app.parse(app.serialize(t))` is `t` without paths, and
+  `app.serialize(app.parse(r))` is the canonical form of `r`.
+
 ## Lowering subset
 
 These forms have the same meaning as CONTRACT-081's `Expr` for every input, so the

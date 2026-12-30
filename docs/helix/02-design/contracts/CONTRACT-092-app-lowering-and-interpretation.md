@@ -55,7 +55,8 @@ with their preconditions.
 
 Kept and validated, with no meaning here: `name`, `description`, `useCase`, `version`,
 `template`, `variantOf`, `owner`, `visibility`, `tags`, `fieldTypes`, `product`,
-`backlog`, and `umf.ux`.
+`backlog`, and `umf.ux`. `app.validate` keeps `umf.ux` as opaque content, checked for
+shape only; its meaning is the studio's to validate (SD-038 sections 4 and 12).
 
 Not interpreted by UMF in this version. `app.lower` reports each with
 `APP_NOT_LOWERED`, and a host refuses a document that uses one, unless the construct's
@@ -85,7 +86,11 @@ place, whatever the host does meanwhile:
 | `app.derive` | A document, the identity, a read-set response, the clock | The response's rows with their derived values |
 | `app.samples` | A document | Seed rows, as data, for the database cases of `app.checks` |
 | `app.checks` | A document | The document's checks as database cases in ADR-010's fixture format, each with its declared outcomes |
-| `app.preview` | The output of `app.lower`, the preview rows, the identity, the clock, and a read set or a bound `tx/2` invocation | The read set's rows as that person, or the `tx/2` outcome with the preview rows after it |
+| `app.parse` | A rule | The typed tree with a path on each node, or the `EXPR_*` diagnostics (CONTRACT-091 "Parse, catalogue and serialiser") |
+| `app.operators` | Nothing | The operator catalogue |
+| `app.serialize` | A typed tree | The canonical rule JSON |
+| `app.run_case` | One case of `app.checks`, the lowered document, the preview rows, and for each handler action step a caller-supplied answer | The per-step results and the rows after, labelled a preview report |
+| `app.preview` | The output of `app.lower`, the preview rows, the identity, the clock, and a read set, a bound `tx/2` invocation, or a bound handler invocation with a caller-supplied answer | The read set's rows as that person, or the outcome, the preview rows after it, the `emit` publications and the aggregate results |
 
 The host owns everything between these calls: reading, the transaction, running Weft's
 statements in order, minting keys and passing them in, the clock, signing the identity,
@@ -289,7 +294,7 @@ commands the frame names. It emits no effects, because the handler produces them
 and the caller may send the same key again. `HANDLER_FAILED` and `HANDLER_UNAVAILABLE`
 are retryable; a retry runs the handler again on fresh reads.
 
-**Consistency.** The reads of step 1 and the writes of step 4 are in one
+**Consistency.** The reads of step 1 and the writes of step 5 are in one
 `SERIALIZABLE` transaction, so a concurrent change to what the handler read ends in
 `RETRY`, and the host retries with fresh reads. Many calls at once against one limit
 therefore cannot both pass it.
@@ -369,21 +374,69 @@ declared outcome. A check never touches live data.
 
 The studio previews an app in WebAssembly, with no server (ADR-010 decision 4).
 `app.preview` is that store, data in and data out: the caller passes the preview rows
-in and gets them back changed. It keeps nothing between calls.
+in and gets them back changed. It keeps nothing between calls. It is meant to cover what
+a host would do, so that an app builder sees the same outcomes; where it cannot, it says
+so by name **[G2]**.
 
 - **Rows.** It starts from `app.samples`. At most 10,000 rows in all; more is refused
   with `APP_PREVIEW_LIMIT`.
 - **Reads.** A read set returns the rows that the record's lowered select rule admits
   for the identity, in the model's row order, with the same shape as a host's
   read-set response, so that `app.derive` takes either.
-- **Writes.** A bound `tx/2` invocation applies its `assert`, exact-key and `insert/1`
-  effects in order, each checked against the lowered row rule for its command, and
-  returns the `tx/2` outcome. A failed step leaves the rows unchanged. The only native
-  failures it reports are `CONFLICT` on a duplicate key and `DENIED` on a rule that
-  refuses; anything it cannot decide is `APP_NOT_LOWERED`.
+- **Writes.** A bound `tx/2` invocation applies its `assert`, exact-key, `insert/1` and
+  selector effects (CONTRACT-912, with `limit`, `expect` and `on_limit`) in order, each
+  checked against the lowered row rule for its command, and returns the `tx/2` outcome.
+  A failed step leaves the rows unchanged. The only native failures it reports are
+  `CONFLICT` on a duplicate key and `DENIED` on a rule that refuses; anything it cannot
+  decide is `APP_NOT_LOWERED`.
+- **Handler actions.** The caller runs its own sample handler, outside UMF, and passes
+  only the answer `{outcome, effects, messages}`. `app.preview` produces the declared
+  reads itself: it runs each declared read set over the preview rows as the person, so
+  the responses are complete or marked partial as a host's would be, and a caller cannot
+  supply a read that is partial or false. The caller gets those responses from the
+  preview's read step, to give its handler. If the answer was computed from other
+  reads, the preview cannot know; it checks only what it can, the answer's frame. Then it
+  runs `app.admit_reads` and `app.admit_answer`, exactly as a host does ("Handler
+  actions"), and previews the admitted effects as above. A refusal
+  is the host's refusal, with the same `HANDLER_*` code. No handler code runs inside
+  `app.preview`, and a handler action without an answer is `APP_NOT_LOWERED`.
+- **Publications.** The result carries the `emit` publications of the invocation, in
+  order, as `{channel, message_id, payload}`, with ids from `derive_emit_ids` (SD-911
+  section 2.2). The preview's scope for it is fixed: tenant, store, principal, module and
+  action are the constants `preview`, `preview`, the identity's key, the document's module
+  id and the action id; the key is the bound invocation's key; `issued_at` is the clock
+  the caller passes; and the recipe index is the effect's position. The ids are therefore
+  deterministic and corpus-testable, and equal no host's. Nothing is delivered.
+- **Aggregate preconditions.** `app.lower` reports a precondition over an aggregate as
+  `APP_NOT_LOWERED` until CONTRACT-912 carries it (D-13, C4), and a host still refuses
+  that document before then. In a recipe action the precondition stays in the document
+  (CONTRACT-091 expression, declared failure code). The preview evaluates it with
+  `app.evaluate` over rows the person reads, never over the whole store. The source
+  differs by action: a recipe action declares no reads, so the preview reads the records
+  its expression names, as the person, through the lowered select rules; a handler
+  action uses its declared read sets, as its handler sees them. The result lists each as
+  `{id, held, value, preview_only:true}`, and a failing one refuses with the action's
+  declared failure code. It is a preview-only result, labelled so: it shows what the host
+  would decide once the aggregate lowers or the action is a handler, and it never makes
+  a host accept the document.
+- **Team creation.** A `bootstrap` membership (see "Actions") is applied under the batch
+  audience in the same step, as the host does.
 - **Not a host's store.** No host serves from it, and no conformance result depends
   on it. The corpus may run its database cases through it as a report, never as a
   gate. Where it differs from PostgreSQL, PostgreSQL is right.
+
+### The check runner
+
+`app.run_case` is the one runner of a document's checks in the browser, so that the
+studio does not write a second loop **[G1]**. It takes a case from `app.checks`, the
+lowered document and the preview rows, and returns, for each step, whether its declared
+outcome was met, the app outcome or the value, and the rows after the step. Each `action`
+step is `app.bind`, `app.preview` and `app.interpret`; an `assert` step is `app.evaluate`
+over what that person reads from the preview rows. A step on a handler action uses the
+answer the caller supplied for it, else the step is reported `APP_NOT_LOWERED`. Its
+comparison of the observed with the declared outcome is the shared one of ADR-010
+decision 4. The result is labelled `{report:"preview"}`, never a gate. The PostgreSQL
+harness of CONTRACT-093 runs the same cases and decides.
 
 ## Validation
 
