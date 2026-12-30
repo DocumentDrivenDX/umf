@@ -235,8 +235,9 @@ entries must change, and batches are host loops) and D-16 (`sources`, `schedules
 
 **Q-6 to Q-8 (app-builder scope).** The owner answered these on item 506 on 2026-12-30:
 
-- *Publishing from the app builder.* Answer: "Yes: bundle plus request, admitted outside
-  the app". Accepted: see section 12. Batten never deploys an app from inside an app.
+- *Publishing from the app builder.* Asked as: "it writes a release bundle and a request,
+  and CI or an operator admits it; batten never deploys apps from inside an app?" Answer:
+  "Yes: bundle plus request, admitted outside the app". Accepted: see section 12.
 - *Release data steps in v1.* Answer: "Allow them as set-based SQL in the migration".
   Accepted as D-17: CONTRACT-092 "Release data steps and the migration plan". It narrows
   D-11 for data steps; D-11's text is unchanged.
@@ -330,15 +331,19 @@ D2 follows C1 and C5, and D3 follows D2.
   weeks of this design.
 
 **Track E, release data steps and the migration plan (D-17).** It follows the lowering
-of track A and needs SD-007's closed same-row UPDATE (MIG-G02) and Weft's statement
-program for it, which are those designs' work and are not sized here.
+of track A and needs SD-007's MIG-G02 closed UPDATE and Weft's statement program for it.
+MIG-G02 admits one parameter-free UPDATE with one assignment under `isNull(target)`; D-17's
+wider lowering (a condition, several assignments) needs an **SD-007 extension**, which is
+that design's work and not sized here. Until it lands, only a null-fill of one target lowers
+and every other data step is refused by name (`APP_DATASTEP_SHAPE`).
 
 | # | Work | Where | Size |
 | --- | --- | --- | --- |
-| E1 | `app.plan`: the pure diff of two documents into intents, lowering changes and refusals | This design, after A4, A5 and the studio's migration | 1.5 to 2 weeks |
-| E2 | Data steps lowered to set-based statement descriptions, and the three refusals | This design, after A3 and A5, SD-007 MIG-G02 and Weft's statements for it | 1 to 1.5 weeks |
+| E0 | The SD-007 extension (conditions, multiple assignments) and Weft's statements for it | SD-007 and Weft | Not sized here |
+| E2 | Data steps lowered to set-based statement descriptions with a mandatory `maxRows`, the expression mapping and the refusals | This design, after A3 and A5, and SD-007 MIG-G02 (E0 for the wider shapes) | 1 to 1.5 weeks |
+| E1 | `app.plan`: the pure diff of two documents into intents, lowering changes, the data steps from E2 and refusals | This design, after E2, B3, A4 and A5 | 1.5 to 2 weeks |
 | E3 | The corpus (`plan/`) | This design | 0.5 week |
-| E4 | The host: run the plan in its migration transaction, the ledger of applied step ids, `expect` checks | The host's workers, on Batten's re-admission records and SD-007 | Not sized here |
+| E4 | The host: run the plan in its migration transaction, the ledger of applied step ids, `maxRows` checks | The host's workers, on Batten's re-admission records and SD-007 | Not sized here |
 
 - **Effort:** 3 to 4 weeks of this design. Tracks A to E together are about 22 to 27 weeks
   of this design.
@@ -347,7 +352,7 @@ program for it, which are those designs' work and are not sized here.
 package, the comparison function and each generic loop: about two weeks, before any
 fixture runs.
 
-Steps, notify and data steps are not interpreted in this version; track C is the narrow path for them, and their own language is not sized. All sizes are
+Steps, notify and data steps are not interpreted in this version, except release data steps (D-17, track E); track C is the narrow path for the rest, and their own language is not sized. All sizes are
 estimates from reading.
 
 **What starts now.** With Q-1 answered, track A's A3 to A8 and A11 and track B may be
@@ -481,10 +486,10 @@ the checks. This section adds what that needs and no more.
 | Undo, history regions, audit, a draft's lasting rows (G3) | The studio's, by diffing rows in and out. No `umf-app` change |
 | `umf.ux`, `umf.connect`, `batten.*` validation, the typed edit operations (G6) | The studio's JavaScript. They move to `umf.app` 0.2.0 by the studio's migration (section 7) |
 
-**Publishing and preview (owner, 2026-12-30).** The studio publishes by emitting a
-release bundle plus a request; the app builder never deploys. Admission of the bundle is
-outside the app, in CI or by an operator, on the host's terms (Batten never deploys an app
-from inside an app). On republish, `app.plan` gives the migration plan from the old and
+**Publishing and preview (owner, 2026-12-30).** The owner said yes to: it writes a
+release bundle and a request, and CI or an operator admits it; batten never deploys apps
+from inside an app. The studio therefore emits a release bundle plus a request, and
+admission is outside the app. On republish, `app.plan` gives the migration plan from the old and
 new documents (CONTRACT-092 "Release data steps and the migration plan"); applying it is
 the host's. Preview is in the browser, through `app.preview` and `app.run_case`. There is
 no shared preview for invited testers in this design; an operator may add a preview
@@ -529,7 +534,7 @@ initialization) are tried in that order.
 - Neither database gate run has been done.
 - The package budget's numbers are targets. No size, load time or call time was measured, and the benchmark is not built.
 - Which of the studio's `ops.mjs` operations, plain-words renderings and `umf.ux` checks use only the parse tree and the catalogue was read from the studio's own notes, not from its code here.
-- The studio's data step shape was not read here, so what lowers (D-17) is stated by what a step does, not by its members. Whether SD-007's closed UPDATE selects rows by a condition, or only updates a whole record, was not checked; if only the latter, a conditional step needs it extended.
+- The studio's data step shape was not read here, so what lowers (D-17) is stated by what a step does, not by its members. SD-007's MIG-G02 admits one parameter-free UPDATE with one assignment under `isNull(target)`; D-17's wider lowering is the owner's "set-based SQL in the migration" read as a decision within it, and it depends on a named SD-007 extension. Until then only a null-fill of one target lowers.
 - Nothing here is tested by CI; every rule stays `draft` until its fixtures exist (ADR-011).
 - The Timesheets mapping in section 10 is from the counts above and from CONTRACT-092.
   The studio's daily-hours and week-submission rules were not read; PR 368's own

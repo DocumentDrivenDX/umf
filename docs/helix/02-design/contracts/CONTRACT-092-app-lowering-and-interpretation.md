@@ -351,22 +351,53 @@ set-based SQL in the migration") that they are allowed in version 0.2.0 as set-b
 SQL inside the migration **[D-17]**. This narrows D-11 for data steps only: D-11's text
 stands for action steps, notify and batches, and D-12 to D-16 for the rest.
 
-**What lowers.** A data step lowers when it changes the rows of one record, chosen by
-a condition, by assigning fields values of expressions over that same row, and the
-condition and every value are in CONTRACT-091's lowering subset extended by the closed
-row expressions of SD-007's MIG-G02 (`field`, `literal`, `coalesce`, `concat`, exact
-arithmetic and the rest of that algebra). There is no loop over rows and no pass in
-memory: each step is one statement over the whole selection, in the host's migration
-transaction.
+**What lowers.** A data step lowers to one set-based statement over one record's rows,
+with no loop over rows and no pass in memory, in the host's migration transaction. It
+targets SD-007's MIG-G02 closed UPDATE. MIG-G02 as written admits only one
+parameter-free, non-batch UPDATE with one assignment, the predicate `isNull(target)`,
+and `maxRows` of 1 to 10,000. D-17 keeps the wider lowering, a condition and several
+assignments in one step, and that needs a named **SD-007 extension (conditions and
+multiple assignments)**, a dependency of track E. Until it lands, only a step that
+MIG-G02 admits as it is lowers: a null-fill of one target field by a row expression,
+under the condition that the target is null. Every other step is refused by name
+(`APP_DATASTEP_SHAPE`). This contract does not claim the closed UPDATE as it stands.
+
+**Expressions.** A step's values and condition lower only when each form has an exact
+equal in MIG-G02's `RowExpression`, for the same inputs:
+
+| `umf.app.expr/2` | `RowExpression` | Condition |
+| --- | --- | --- |
+| `var` of a field of the row (a derived value is replaced by its expression first) | `field` | The field is an unchanged input of the target's table |
+| A literal, including `null` | `literal` | Exact typed core literal |
+| `coalesce` of 2 to 32 arguments | `coalesce` | No argument is text. `coalesce` here also skips `""`, which SQL `coalesce` does not, so a text argument is `APP_DATASTEP_NOT_LOWERED` |
+| `cat` of 2 to 32 arguments | `concat` | Every argument is a text literal or a text field that cannot be null. `cat` here reads null as `""`, and prints numbers, dates and booleans as text; `concat` gives null for a null operand and has no casts. Otherwise refused |
+| `+`, `*`, binary `-` | `add`, `multiply`, `subtract`; `+` and `*` of more than two arguments fold left | Exact numbers only; the static digit bound of SD-007 holds and the result has at most 38 significant digits (CONTRACT-091), else refused. Unary `-` is `subtract` of the literal 0 |
+| `if` with condition and value pairs and an else | nested `conditional`, with `when` a `TableOperationPredicate` | The conditions are in CONTRACT-091's lowering subset over the same row's fields and literals. A condition that is null selects the next branch, as `conditional`'s unknown does |
+
+The tree stays within depth 16 and 256 nodes, repeated references counted again. Any other
+form has no exact equal and is `APP_DATASTEP_NOT_LOWERED`: `/`, `round`, `number`,
+`duration-hours`, every date operator, `lower`, `trim`, `split`, `join`, `in` over text,
+`present` on a text field, and every list operator that does not read other rows. Forms
+that read other rows are `APP_DATASTEP_NOT_SET_BASED`.
+
+**Equal results.** For every row, the statement gives the value `app.evaluate` gives for
+the same expression on that row: three-valued null logic, the typed comparisons and
+exact decimals of CONTRACT-091 (C-1 to C-14) agree with MIG-G02's null, type and
+exactness rules. Where `app.evaluate` would give `EXPR_TYPE` or a value over 38 digits,
+the plan refuses the step rather than lower it. A corpus case checks that equal inputs give
+equal results (CONTRACT-093 `plan/datasteps-equivalence.json`).
 
 **What is refused, by name.** `APP_DATASTEP_NOT_SET_BASED` for a step that reads other
-rows (`rows`, `related`, `sum`, `count` over rows), that needs an order between rows, or
-that reads another record; `APP_DATASTEP_NOT_LOWERED` for an operator outside the
-subset, and for `now`, `today` or any value that is not a function of the row, the
-document and the release clock; `APP_DATASTEP_KEYS` for a step that inserts or deletes
-rows, because keys are the host's (D-10). A document with a refused data step is refused
-whole, as with any `APP_NOT_LOWERED` construct. Where rows must be created or removed,
-the behaviour is a handler action or the host's own migration.
+rows (`rows`, `related`, `sum`, `count` over rows), needs an order between rows, or reads
+another record. `APP_DATASTEP_NOT_LOWERED` for a form with no exact equal above, and for
+`now`, `today` and any value that is not a function of the row and the document alone:
+MIG-G02 forbids clock predicates and parameters, so a data step reads no clock.
+`APP_DATASTEP_SHAPE` for a step that is not a null-fill of one target while the SD-007
+extension has not landed. `APP_DATASTEP_BOUND` for a `maxRows` above 10,000.
+`APP_DATASTEP_KEYS` for a step that inserts or deletes rows, because keys are the
+host's (D-10). A document with a refused data step is refused whole, as with any
+`APP_NOT_LOWERED` construct. Where rows must be created or removed, the behaviour is a
+handler action or the host's own migration.
 
 **The plan.** `app.plan` is a pure document diff. From the old document (or none, for a
 first release), the new document and the ids the host records as already applied, it
@@ -377,15 +408,16 @@ returns:
 - the row-rule, read-set and `tx/2` action changes, as `app.lower` returns them for each
   document, with what each one adds, removes or changes;
 - the release data steps in the new document whose ids are not applied, in order, each as
-  a set-based statement description (the closed UPDATE of SD-007 MIG-G02) with an optional
-  `expect` bound on the rows it changes, for Weft to compile;
+  a set-based statement description for Weft to compile, with a mandatory `maxRows` of
+  1 to 10,000: the step's own declared bound, else 10,000, the ceiling the studio runs
+  today;
 - every refusal named above, and every change that loses meaning, explicitly (never a
   silent drop).
 
 The plan reads no database and keeps nothing. Applying it is the host's: its migration
 transaction, writer exclusion, the ledger of applied step ids, resumability and
 recovery (SD-007; Batten's re-admission records). The host runs the statements Weft
-compiles from the plan, checks each status row against `expect`, and records the ids it
+compiles from the plan, checks each status row against `maxRows`, and records the ids it
 applied. A step runs once per id.
 
 ## Derived values
@@ -498,7 +530,7 @@ diagnostic codes for the members in scope, and adds:
 
 ## Errors and limits
 
-Release data steps add `APP_DATASTEP_NOT_SET_BASED`, `APP_DATASTEP_NOT_LOWERED` and `APP_DATASTEP_KEYS`. Handler actions add `HANDLER_FAILED`, `HANDLER_UNAVAILABLE`, `HANDLER_READ_INCOMPLETE` and the refusals of `app.admit_answer`. App refusal codes are `FORBIDDEN`, `NOT_FOUND`, `REQUIRED`, `INVALID`, the action's
+Release data steps add `APP_DATASTEP_NOT_SET_BASED`, `APP_DATASTEP_NOT_LOWERED`, `APP_DATASTEP_SHAPE`, `APP_DATASTEP_BOUND` and `APP_DATASTEP_KEYS`. Handler actions add `HANDLER_FAILED`, `HANDLER_UNAVAILABLE`, `HANDLER_READ_INCOMPLETE` and the refusals of `app.admit_answer`. App refusal codes are `FORBIDDEN`, `NOT_FOUND`, `REQUIRED`, `INVALID`, the action's
 declared failure codes, the codes of refusal-coded constraints, `CONFLICT` and
 `NATIVE_FAILURE`. `RETRY` is a host retry, not an app refusal. The limits are CONTRACT-091's. The size of a read-set response is the
 read-set contract's limit.

@@ -102,4 +102,4 @@ Checks and previews read through the same lowered row rules that the host serves
   corpus through the WebAssembly interface. Its code for action steps, data steps and
   notify, which this version does not cover, retires when a later version covers them
   and passes its own corpus. Until then a host refuses a document that uses them, unless their behaviour is a declared
-  handler action.
+  handler action, or they are release data steps (D-17), which lower to set-based migration statements.
