@@ -25,10 +25,9 @@ ddx:
 
 # CONTRACT-091: App expression language `umf.app.expr/2`
 
-**Profile:** `umf.app.expr/2`. **Status:** proposed. Nothing in UMF implements it,
-and it is not accepted before the owner answers Q-1 (SD-038 section 8). Acceptance
-itself follows ADR-011 (contract acceptance), once that ADR is accepted: a `Fixtures:`
-line under every normative rule, its evidence, and the owner's approval.
+**Profile:** `umf.app.expr/2`. **Status:** draft. Nothing in UMF implements it. The owner accepted the change list C-1 to C-14 on 2026-12-30 (SD-038 Q-1: "Accept both lists").
+The contract is accepted under ADR-011 when a `Fixtures:` line stands under every
+normative rule and its evidence passes.
 
 This is one version of the language. It keeps the studio's JavaScript language
 (`umf.app.expr/1`, defined only by `expr.mjs`) operator for operator, and replaces its
@@ -169,8 +168,9 @@ lowering in CONTRACT-092 may emit them: literals; `var` of a row field, `user.ke
 a list of literals; `present` on a field; and, through relationships,
 `some(related(r), …)` and `count(related(r), …)` compared with a literal. Every other
 form is evaluated only by the interpreter (CONTRACT-092). `sum` and `count` over `rows`
-filtered by equality, compared with a bound, are proposed for this subset with an
-aggregate `assert` (CONTRACT-092 D-13), and are not in it until CONTRACT-912 carries one.
+filtered by equality, compared with a bound, are accepted for this subset with an
+aggregate `assert` (CONTRACT-092 D-13, owner 2026-12-30), and are not in it until
+CONTRACT-912 carries one.
 
 ## Errors and limits
 

@@ -3,7 +3,7 @@ ddx:
   id: ADR-009
   type: adr
   activity: design
-  status: draft
+  status: accepted
   authoring:
     home: repo
   links:
@@ -21,10 +21,10 @@ ddx:
 
 # ADR-009: UMF specifies, lowers and interprets the app vocabulary
 
-**Status:** proposed, for the owner's review. Nothing is implemented. It follows
+**Status:** accepted by the owner on 2026-12-30 (item 506). Nothing is implemented. It follows
 [ADR-010](ADR-010-pure-functions-one-interface-per-language.md) and does not restate
 it. The design is [SD-038](../solution-designs/SD-038-app-vocabulary-specification.md);
-its section 8 holds the questions specific to it.
+its section 8 records the owner's answers to the questions specific to it.
 
 ## Problem
 
@@ -57,14 +57,13 @@ agree with.
    every write (CONTRACT-092, "Handler actions"). UMF defines the shapes and the
    admission; it does not run the handler. A host that decides each call in code over
    every row is not this design, and its needs are mapped in SD-038 section 11.
-5. The read-only work of SD-038's track A may be built now, under the draft
-   contracts, to produce the studio's change report. The owner then decides the
-   change lists (CONTRACT-091 C-1 to C-14 and CONTRACT-092 D-1 to D-16) as one
-   decision, SD-038's Q-1, and answers Q-2 to Q-4 (the handler path, aggregate
-   preconditions, and the host's interim). That answer is needed before CONTRACT-091 and 092 are
-   accepted and before track B starts. Acceptance itself follows ADR-011, once that
-   ADR is accepted; the database gates of CONTRACT-093 (ADR-010 decision 4) are its
-   evidence, and `umf.app` 0.2.0 becomes selectable by a host only after they pass.
+5. The owner decided the change lists (CONTRACT-091 C-1 to C-14 and CONTRACT-092
+   D-1 to D-11) as one decision, SD-038's Q-1, and answered Q-2 to Q-4 (the handler
+   path, aggregate preconditions, and the host's interim) and the rest as SD-038
+   section 8 records, on 2026-12-30. Track A and track B may be built. The contracts
+   stay `draft` until ADR-011's checklist passes: a `Fixtures:` line under every
+   normative rule and the database gates of CONTRACT-093 (ADR-010 decision 4) as
+   evidence. `umf.app` 0.2.0 becomes selectable by a host only after they pass.
 
 ## Why
 

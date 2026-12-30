@@ -27,7 +27,7 @@ ddx:
 
 # SD-038: Specifying and lowering the app vocabulary
 
-**Status:** proposed, for the owner's review. Design only: no code, schema or fixture
+**Status:** the owner accepted the decision and answered its questions on 2026-12-30 (section 8). Design only: no code, schema or fixture
 is added. The decision is [ADR-009](../adr/ADR-009-app-vocabulary-in-umf.md). The rules
 are [CONTRACT-091](../contracts/CONTRACT-091-app-expression-language.md) (expressions),
 [CONTRACT-092](../contracts/CONTRACT-092-app-lowering-and-interpretation.md) (the
@@ -177,14 +177,17 @@ at `460c8dbf`.
 - `CHANGELOG.md` gets an `Unreleased` entry in each stage that ships code. This design
   adds none.
 
-## 8. Questions for the owner
+## 8. Questions for the owner: answered 2026-12-30
 
-These are the questions specific to `umf.app`. Shared questions are in ADR-010. All stay proposed until the owner answers.
+The owner answered these on item 506 on 2026-12-30. The answers are quoted as given.
+Shared questions are in ADR-010.
 
-**Q-1.** Asked once the studio's change report on the example app exists (track A,
-A7). UMF will run the studio's app language and app behaviour itself. To do that
-safely, it changes two sets of behaviour, and the change report shows which screens
-and numbers change. Accept both lists, as one decision?
+**Q-1.** *Accept the expression fixes and behaviour changes (C-1..C-14, D-1..D-11) as
+one list?* Answer: "Accept both lists". Accepted: the expression fixes C-1 to C-14
+(CONTRACT-091) and the behaviour changes D-1 to D-11 (CONTRACT-092). The question was
+written to be asked once the studio's change report on the example app exists (track A,
+A7); it was answered before then, and the report still lists which screens and numbers
+change.
 
 1. **The expression fixes, C-1 to C-14 (CONTRACT-091).** Edge cases in formulas stop
    following JavaScript and follow plain rules: mixed text and numbers are an error
@@ -193,38 +196,42 @@ and numbers change. Accept both lists, as one decision?
    *Cost:* a formula that relied on a JavaScript quirk gives a different answer or an
    error, and the report lists each one. `float` fields are refused until a later
    version.
-2. **The behaviour changes, D-1 to D-16 (CONTRACT-092).** These are what a person
+2. **The behaviour changes, D-1 to D-11 (CONTRACT-092).** These are what a person
    sees: a record with no access rules is visible to nobody (D-1); totals and other
    derived values count only the rows the person may see (D-2); a refusal no longer
    reveals that a hidden row exists (D-3); composite keys are refused (D-9) and the
    host mints keys (D-10); action steps, data steps, notify and batches are not
-   interpreted by UMF (D-11), and each has a place: a handler action (D-12), an
-   aggregate `assert` (D-13), an `emit` effect (D-14), a host loop or lock by rule
-   (D-15), or out of scope (D-16).
+   interpreted by UMF (D-11).
    *Cost:* apps add access rules where they had none. Dashboards that summarised other
    people's rows show smaller numbers; a declared batch read can be added later, only
    if an app needs it. Apps that use steps or computed notify move them into a handler action.
 
-*Recommendation:* yes. The alternative keeps today's behaviour, which leaks hidden
-rows and cannot run inside the database.
+**Q-2.** *For app logic that cannot become database rules, add a narrow handler action
+(declared reads, declared writes checked by the host)?* Answer: "Yes, handler actions".
+Accepted, with D-12: the path is CONTRACT-092 "Handler actions", an action bound to a
+registered handler under CONTRACT-900, with declared reads served as the person, a
+declared write frame checked by `app.admit_answer`, and the database's rules on every
+write. *Cost:* a registered, reviewed handler is code the operator installs, and Python
+cannot confine it.
 
-**Q-2.** Should UMF carry a handler path for what does not lower, and nothing wider?
-The path is CONTRACT-092 "Handler actions": an action bound to a registered handler
-under CONTRACT-900, with declared reads served as the person, a declared write frame
-checked by `app.admit_answer`, and the database's rules on every write (D-12, D-15).
-*Cost:* a registered, reviewed handler is code the operator installs, and Python
-cannot confine it. *Recommendation:* yes. The alternative is the all-rows engine of
-Batten's SD-050, or no way to serve steps and aggregate rules.
+**Q-3.** *Should limits like a daily-hours sum become a database check (aggregate
+assert)?* Answer: "Yes, after handler actions work". Accepted, with D-13: CONTRACT-912's
+`assert` gains an aggregate expectation after the handler path works; until then such a
+limit is a handler action. *Cost:* a change to CONTRACT-912 and a new Weft statement
+form.
 
-**Q-3.** Should CONTRACT-912's `assert` gain an aggregate expectation, so that a
-precondition such as a daily-hours limit lowers and the database decides it (D-13)?
-*Cost:* a change to a draft contract and a new Weft statement form. *Recommendation:*
-yes, after the handler path works; until then the limit is a handler action.
+**Q-4.** *Until umf-app writes exist, how does a studio app run on batten?* Answer:
+"Remove Node alone; studio stays on its vendored batten; no all-rows engine". Accepted:
+section 10 records the sequence.
 
-**Q-4.** How does the studio run on a Batten host between the Node worker's removal and
-track B? The options and the recommendation are in section 10.
+**Q-5 (the rest).** *Accept the rest as recommended: fixed notify as emit, computed via
+handler; week lock as a row rule; sources, schedules, connect out of v1?* Answer:
+"Accept all three". Accepted: D-14 (fixed notify lowers to `emit`, computed notify is
+handler messages), D-15 (the week lock is a row rule, with handler selector effects when
+entries must change, and batches are host loops) and D-16 (`sources`, `schedules` and
+`umf.connect` handlers are out of version 0.2.0).
 
-Decided elsewhere, not asked again:
+Decided elsewhere, not asked here:
 
 - The slice order, read-only screen first: ADR-010, "Order of work", and its decided
   question 2.
@@ -289,7 +296,7 @@ that use it.
 | C1 | `app.lower` for handler declarations, and `app.admit_answer` | This design, after B1 | 1.5 to 2 weeks |
 | C2 | The corpus for C1 (`admit/`, `lower/handlers.json`) | This design | 0.5 week |
 | C3 | The host: handler registry, the deadline, the host acceptance cases of CONTRACT-093 | The host's workers | 1.5 to 2 weeks |
-| C4 | An aggregate `assert` in CONTRACT-912 and its lowering (Q-3) | SD-911 and Weft | 2 to 3 weeks, only if Q-3 is yes |
+| C4 | An aggregate `assert` in CONTRACT-912 and its lowering (Q-3, after C1 to C3) | SD-911 and Weft | 2 to 3 weeks |
 
 **Sized in ADR-010, not here.** The one dispatch to the wheel and the WebAssembly
 package, the comparison function and each generic loop: about two weeks, before any
@@ -298,11 +305,9 @@ fixture runs.
 Steps, notify and data steps are not interpreted in this version; track C is the narrow path for them, and their own language is not sized. All sizes are
 estimates from reading.
 
-**What starts now, and what Q-1 gates.** Track A's A3 to A8 and A11 may be built now,
-under the draft contracts, to produce the change report; its dependencies A1, A2, A9
-and A10 are their own designs' work. The owner's answer to Q-1 gates two things:
-accepting CONTRACT-091 and CONTRACT-092, and starting track B. Acceptance itself
-follows ADR-011, once that ADR is accepted: a `Fixtures:` line under every normative
+**What starts now.** With Q-1 answered, track A's A3 to A8 and A11 and track B may be
+built, under the draft contracts; A1, A2, A9 and A10 are their own designs' work. Track
+C follows B, and C4 follows C1 to C3 (Q-3). The contracts become accepted under ADR-011: a `Fixtures:` line under every normative
 rule, the gates of B6 as evidence (ADR-010 decision 4), and the owner's approval.
 `umf.app` 0.2.0 becomes selectable only after those gates pass.
 
@@ -365,7 +370,8 @@ column's alternative is not known until A7 (section 12).
 Nothing in the table needs the host to read every row of a record and decide in code.
 
 **Between the Node worker's removal and track B (Q-4).** Nothing in this design serves a
-studio document before track B. Options for a host meanwhile:
+studio document before track B. The owner's answer is option 1 ("Remove Node alone;
+studio stays on its vendored batten; no all-rows engine"). The options were:
 
 1. *Remove the Node worker now, hold the studio on the Batten commit it vendors until
    its document runs on the functions of this design, and add no all-rows engine.*
@@ -373,8 +379,8 @@ studio document before track B. Options for a host meanwhile:
    builds a third reading of the vocabulary and a read model that CONTRACT-090 rejects.
 3. *Keep the Node worker until track B.*
 
-*Recommendation:* option 1. The removal stands on SD-037 without an engine, and it
-should be its own change.
+Option 1 is decided. The removal stands on SD-037 without an engine, and it is its own
+change.
 
 ## 11. What Batten's SD-050 asked for, and where it goes
 
@@ -411,7 +417,7 @@ guarantees, so that nothing is dropped. "Closed" means this record adds the plac
 | 25 | The studio's Python engine held to the same recorded cases as its JavaScript | CONTRACT-093 corpus and the studio's reference adapter | Covered |
 | 26 | Timesheets host tests: concurrency, kill and restart, a changed app over existing rows | Host acceptance cases in CONTRACT-093; SD-911 gate; SD-007 | Closed |
 | 27 | Re-admission of a changed release | SD-007 migrations; the host | Host-owned |
-| 28 | Removal of the Node worker, `batten.nodehook`, four formats, `batten.bundle/2` | Batten's change, on SD-037. Not a UMF design item; Q-4 | Host-owned |
+| 28 | Removal of the Node worker, `batten.nodehook`, four formats, `batten.bundle/2` | Batten's change, on SD-037, alone (Q-4). Not a UMF design item | Host-owned |
 | 29 | Reading fewer rows, deferred by SD-050 | CONTRACT-090 | Covered |
 | 30 | Several commits with compensation | Not needed by any case above; CONTRACT-908 sagas stay out | Out of scope, stated |
 
@@ -429,7 +435,7 @@ guarantees, so that nothing is dropped. "Closed" means this record adds the plac
   not checked action by action.
 - The dependencies' sizes are other designs' estimates.
 - Neither database gate run has been done.
-- Nothing here is tested by CI; every rule is a proposal until its fixtures exist.
+- Nothing here is tested by CI; every rule stays `draft` until its fixtures exist (ADR-011).
 - The Timesheets mapping in section 10 is from the counts above and from CONTRACT-092.
   The studio's daily-hours and week-submission rules were not read; PR 368's own
   engine has no studio code, so nothing says which of them need a handler. The change

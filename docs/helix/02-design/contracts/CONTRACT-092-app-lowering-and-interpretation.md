@@ -31,10 +31,9 @@ ddx:
 
 # CONTRACT-092: App lowering and interpretation functions for `umf.app`
 
-**Package:** `umf.app` 0.2.0. **Status:** proposed. Nothing in UMF implements it,
-and it is not accepted before the owner answers Q-1 (SD-038 section 8). Acceptance
-itself follows ADR-011 (contract acceptance), once that ADR is accepted: a `Fixtures:`
-line under every normative rule, its evidence, and the owner's approval.
+**Package:** `umf.app` 0.2.0. **Status:** draft. Nothing in UMF implements it. The owner accepted the change list on 2026-12-30: D-1 to D-11 as SD-038 Q-1 ("Accept both lists"), and D-12 to D-16 as the answers to Q-2, Q-3 and the rest (SD-038 section 8).
+The contract is accepted under ADR-011 when a `Fixtures:` line stands under every
+normative rule and its evidence passes.
 
 This contract defines what an app document means, as pure functions from data to data.
 The functions are in the `umf-app` crate, outside `umf-core`, and reach each language
@@ -294,8 +293,9 @@ most eight" therefore does not lower today. Two ways close it **[D-13]**:
 
 - CONTRACT-912 gains an aggregate expectation on `assert`, and the subset gains `sum`
   and `count` over `rows` filtered by equality with parameters or row fields, compared
-  with a bound. That is a change to CONTRACT-912, proposed here and not made here.
-- Until then the action is a handler action. The handler reads the day's entries
+  with a bound. That is a change to CONTRACT-912, accepted by the owner (Q-3) to follow the handler
+  path, and not made here.
+- Until then the action is a handler action, as the owner decided (Q-3: "Yes, after handler actions work"). The handler reads the day's entries
   through a declared read set and returns either the writes or one of the action's
   declared failure codes. Consistency is the `SERIALIZABLE` transaction above.
 

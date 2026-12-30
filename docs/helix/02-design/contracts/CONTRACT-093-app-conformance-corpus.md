@@ -17,7 +17,8 @@ ddx:
 
 # CONTRACT-093: App vocabulary conformance corpus
 
-**Status:** proposed. No fixture or schema exists yet.
+**Status:** draft. No fixture or schema exists yet. The owner accepted the change lists it
+depends on on 2026-12-30 (SD-038 section 8).
 
 The corpus is data: inputs to the functions of
 [CONTRACT-092](CONTRACT-092-app-lowering-and-interpretation.md) and
@@ -42,9 +43,8 @@ from an implementation's output.
 
 Every case names the contract section it tests. A case that depends on a change in
 CONTRACT-091 (C-1 to C-14) or CONTRACT-092 (D-1 to D-16) names it and carries
-`reference`, the studio's JavaScript answer today. The case is scored by its expected
-value once the owner accepts the change list, and before that it is reported, not
-scored.
+`reference`, the studio's JavaScript answer today. The owner accepted the change lists on 2026-12-30, so the case is scored by its
+expected value.
 
 ## The first cases
 
