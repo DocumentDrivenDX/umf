@@ -91,8 +91,8 @@ Checks and previews read through the same lowered row rules that the host serves
 
 **Costs.**
 
-- About 19 to 23 weeks of UMF work on this design, handler actions (track C), the
-  studio's browser surface (track D) and the preview store's 3.5 to 4 weeks included, on top of SD-035, SD-911, SD-037, Weft and ADR-010's shared
+- About 22 to 27 weeks of UMF work on this design, handler actions (track C), the
+  studio's browser surface (track D), release data steps and the plan (track E) and the preview store's 3.5 to 4 weeks included, on top of SD-035, SD-911, SD-037, Weft and ADR-010's shared
   dispatch (SD-038 section 9). SD-037 reaches `main` with its own pull request.
 - The studio migrates its documents to 0.2.0.
 - A registered handler is reviewed code in the host's process, which Python cannot
@@ -102,4 +102,4 @@ Checks and previews read through the same lowered row rules that the host serves
   corpus through the WebAssembly interface. Its code for action steps, data steps and
   notify, which this version does not cover, retires when a later version covers them
   and passes its own corpus. Until then a host refuses a document that uses them, unless their behaviour is a declared
-  handler action.
+  handler action, or they are release data steps (D-17), which lower to set-based migration statements.
