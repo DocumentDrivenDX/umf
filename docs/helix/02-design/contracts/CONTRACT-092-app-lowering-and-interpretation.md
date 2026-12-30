@@ -79,6 +79,7 @@ place, whatever the host does meanwhile:
 | `app.evaluate` | A rule, a scope, optional rows, optional clock | A value or an expression error (CONTRACT-091) |
 | `app.lower` | A document | Row rules and refusal-coded constraints for `umf.tables`; one `tx/2` action per recipe action; for each handler action its declared reads, write frame, channels and failures; read sets for the records the app shows; and every construct not lowered, as `APP_NOT_LOWERED` with its path and reason |
 | `app.bind` | A document, an action id, the identity, the parameters, fresh keys, the clock | The `tx/2` invocation inputs (for a handler action, the inputs the handler is called with), or a refusal decided without data (`FORBIDDEN`, `REQUIRED`, `INVALID`) |
+| `app.admit_reads` | The lowered handler action and the declared read-set responses | Ok, or `HANDLER_READ_INCOMPLETE` when any response is partial ("Handler actions") |
 | `app.admit_answer` | The lowered handler action, the bound inputs, and the handler's answer `{outcome, effects, messages}` | The answer's effects as a `tx/2` action document ready for `admit_action_tx2`, with its publications, or a refusal naming what the answer exceeded ("Handler actions") |
 | `app.interpret` | A document, an action id, and the `tx/2` outcome or the core's classified native failure | The app outcome `{ok:true, created?, changed}` or `{ok:false, code, field?}` |
 | `app.derive` | A document, the identity, a read-set response, the clock | The response's rows with their derived values |
@@ -222,6 +223,14 @@ runs, and it is narrow by construction: the host gives it declared data and chec
 it returns against declared writes, and the database still decides every row. There is
 no all-rows engine, and nothing a handler returns is applied unchecked **[D-12]**.
 
+This is the profile `umf.app.handler/1`. It is not CONTRACT-901's handler capability
+(`read(frame,field)`, `create`, `set` and the rest, under a sandbox), and it claims none of
+that contract's enforced-effects qualification for ambient access: Python cannot stop a
+handler from opening a connection. What it claims is that the answer is held to its
+declared frame by `app.admit_answer` and that the database's rules apply to every write.
+A host that wants CONTRACT-901's stronger claim must qualify the handler under that
+contract separately.
+
 An app action declares `binding: {kind:"handler", profile:{id:"umf.app.handler",
 version:"1"}, handler:{id, version}}` and, with its parameters, `authorization` and
 `failures` as for a recipe action:
@@ -238,19 +247,47 @@ commands the frame names. It emits no effects, because the handler produces them
 **The host's sequence.** After the receipt decision (SD-911 section 3) has said
 `execute`, inside the same `SERIALIZABLE` transaction:
 
-1. The host runs each declared read set as the person (CONTRACT-090) and passes the
-   responses through `app.derive`, so the handler sees the values a page sees.
+1. The host runs each declared read set as the person (CONTRACT-090). `app.admit_reads` refuses
+   `HANDLER_READ_INCOMPLETE` when any response carries `next` or `more:"omitted"`: it is
+   partial, so the host does not call the handler,
+   applies nothing, stores no receipt, and the caller gets `HANDLER_READ_INCOMPLETE`
+   (not retryable until the data shrinks or the read set is widened). Otherwise the host
+   passes the responses through `app.derive`, so the handler sees the values a page sees.
 2. The host calls the registered handler with `{identity, params, reads, now, keys}`
-   and nothing else. Its answer is `{outcome, effects, messages}`.
+   and nothing else. Its answer is `{outcome, effects, messages}`. `outcome` is
+   `{ok:true}` or `{ok:false, code, field?}`.
 3. `app.admit_answer` checks the answer. It refuses `HANDLER_UNDECLARED_RECORD`,
    `HANDLER_UNDECLARED_FIELD`, `HANDLER_UNDECLARED_EFFECT`, `HANDLER_UNDECLARED_CHANNEL`,
    `HANDLER_UNDECLARED_FAILURE` (an outcome code the action does not declare),
-   `HANDLER_LIMIT` (more than `maxEffects`, or over 1 MiB) and `HANDLER_ANSWER_INVALID`.
-   A refusal applies nothing and gives the caller `HANDLER_FAILED`, with no handler text.
-4. On acceptance, the host admits the returned action document with `admit_action_tx2`,
-   runs Weft's statements for it, and goes on as for a recipe action: `interpret_tx2`,
-   `app.interpret`, receipt, publications, commit. The database applies its row rules
-   and `assert` effects to every write, as for any action.
+   `HANDLER_LIMIT` (more than `maxEffects`, counting messages, or over 1 MiB) and
+   `HANDLER_ANSWER_INVALID`. A refusal applies nothing and gives the caller
+   `HANDLER_FAILED`, with no handler text, and stores no receipt.
+   Each answer `messages` entry becomes an `emit` effect (CONTRACT-913), appended in order
+   after the answer's effects, so that emit ids and the receipt scope stay deterministic
+   (SD-911 section 2.2). `app.admit_answer` checks each against the declared `channels`
+   and CONTRACT-913's rules. `emit` needs a caller key, so a keyless call with messages is
+   `HANDLER_ANSWER_INVALID`.
+4. **A declared refusal.** An answer `{ok:false, code}` whose code the action declares,
+   with no effects and no messages, is a business rejection. `app.admit_answer` returns
+   it as `{rejected:{code, field?}}`, with no statements to run. The host rolls back to
+   the savepoint and stores a rejection receipt, as for any `tx/2` rejection (SD-911
+   section 2), so a replay of the same key returns the same refusal and never calls the
+   handler. `interpret_tx2` expects status rows and an effect index; for this case it
+   takes the pre-decided rejection `{code, effect_id:"handler"}` with no recipe index, an
+   input SD-911 gains with track C's C1. `app.interpret` then yields
+   `{ok:false, code, field?}`. An answer with `{ok:false}` that also carries effects is
+   `HANDLER_ANSWER_INVALID`.
+5. **An accepted answer** `{ok:true}`: the host admits the returned action document, with
+   its effects and then its `emit` effects, using `admit_action_tx2`, runs Weft's
+   statements for it, and goes on as for a recipe action: `interpret_tx2`, `app.interpret`,
+   receipt, publications, commit. The database applies its row rules and `assert` effects
+   to every write, as for any action. `app.interpret` takes `created` and `changed` from
+   the effect results, as for a recipe; other members of the handler's `outcome` do not
+   reach the caller.
+
+`HANDLER_FAILED`, `HANDLER_UNAVAILABLE` and `HANDLER_READ_INCOMPLETE` store no receipt,
+and the caller may send the same key again. `HANDLER_FAILED` and `HANDLER_UNAVAILABLE`
+are retryable; a retry runs the handler again on fresh reads.
 
 **Consistency.** The reads of step 1 and the writes of step 4 are in one
 `SERIALIZABLE` transaction, so a concurrent change to what the handler read ends in
@@ -267,7 +304,7 @@ Python has no permission model to enforce this: the handler is reviewed code the
 operator installs and the host does not load from a document. What the host does
 enforce is the answer, by `app.admit_answer`, and the database's rules on each write.
 A handler that raises, or does not answer within the host's deadline, applies nothing:
-the caller gets `HANDLER_FAILED`, or `HANDLER_UNAVAILABLE` (retryable) for a deadline.
+the caller gets `HANDLER_FAILED`, or `HANDLER_UNAVAILABLE` for a deadline.
 The deadline and the host's health signal are the host's (SD-038 section 10).
 
 **Preview.** `app.preview` does not run handlers. A handler action in a preview is
@@ -361,7 +398,7 @@ diagnostic codes for the members in scope, and adds:
 
 ## Errors and limits
 
-Handler actions add `HANDLER_FAILED`, `HANDLER_UNAVAILABLE` and the refusals of `app.admit_answer`. App refusal codes are `FORBIDDEN`, `NOT_FOUND`, `REQUIRED`, `INVALID`, the action's
+Handler actions add `HANDLER_FAILED`, `HANDLER_UNAVAILABLE`, `HANDLER_READ_INCOMPLETE` and the refusals of `app.admit_answer`. App refusal codes are `FORBIDDEN`, `NOT_FOUND`, `REQUIRED`, `INVALID`, the action's
 declared failure codes, the codes of refusal-coded constraints, `CONFLICT` and
 `NATIVE_FAILURE`. `RETRY` is a host retry, not an app refusal. The limits are CONTRACT-091's. The size of a read-set response is the
 read-set contract's limit.
@@ -380,7 +417,7 @@ read-set contract's limit.
 | D-8 | An omitted optional input is "not included" in recipes and "undefined" in steps | Not included |
 | D-9 | Only the first field of a composite key is used | Refused |
 | D-10 | Keys are minted from the time and a random number | Passed in by the host |
-| D-11 | Action steps, data steps, notify and batches run in the engine | Not interpreted by UMF in this version. Their places are D-12 to D-16 |
+| D-11 | Action steps, data steps, notify and batches run in the engine | Not available in this version |
 | D-12 | Any action's behaviour may be arbitrary code with access to every row | Code runs only in a declared handler action: declared reads served as the person, a declared write frame checked by `app.admit_answer`, the database's rules on every write |
 | D-13 | Preconditions over aggregates are evaluated in memory over all rows | Lowered to an aggregate `assert` once CONTRACT-912 carries one; until then a handler action |
 | D-14 | Notify steps run in the engine | A fixed-channel notify lowers to `emit` (CONTRACT-913); computed ones are handler messages |

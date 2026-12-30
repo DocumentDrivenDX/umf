@@ -37,14 +37,15 @@ from an implementation's output.
 | `fixtures/app/lower/<topic>.json` | A document; the expected row rules, constraints, `tx/2` actions, read sets and `APP_NOT_LOWERED` entries | `app.lower` |
 | `fixtures/app/bind/<topic>.json` | A document, an action, an identity, parameters, fresh keys, a clock; the expected invocation inputs or refusal | `app.bind` |
 | `fixtures/app/interpret/<topic>.json` | A `tx/2` outcome or a classified native failure; the expected app outcome | `app.interpret` |
-| `fixtures/app/admit/<topic>.json` | A lowered handler action, bound inputs and a handler answer; the effects admitted or the exact refusal | `app.admit_answer` |
+| `fixtures/app/admit/<topic>.json` | A lowered handler action, bound inputs, read responses and a handler answer; the effects admitted or the exact refusal | `app.admit_answer`, `app.admit_reads` |
 | `fixtures/app/derive/<topic>.json` | A document, an identity, a read-set response, a clock; the expected rows with derived values | `app.derive` |
 | `fixtures/app/apps/<app>.umf.json` | Whole app documents, whose checks become database cases through `app.checks` | `app.checks`, `app.samples` |
 
 Every case names the contract section it tests. A case that depends on a change in
-CONTRACT-091 (C-1 to C-14) or CONTRACT-092 (D-1 to D-16) names it and carries
+CONTRACT-091 (C-1 to C-14) or CONTRACT-092 (D-1 to D-16; the owner accepted D-1 to D-11 as one list and D-12 to D-16 as answers, SD-038 section 8) names it and carries
 `reference`, the studio's JavaScript answer today. The owner accepted the change lists on 2026-12-30, so the case is scored by its
-expected value.
+expected value; for D-12 to D-16 that is the owner's answers to the questions of SD-038
+section 8.
 
 ## The first cases
 
@@ -70,7 +71,7 @@ Some of the named cases they hold:
 | `lower/actions.json` | `create-to-insert`, `set-entity-expect-one`, `link-to-set-fk`, `precondition-to-assert`, `unique-precondition-to-constraint`, `optional-omitted` (D-8), `first-admin-bootstrap`, `steps-not-lowered` (D-11) |
 | `bind/params.json` | `forbidden-role`, `required-empty`, `integer-not-whole`, `timestamp-rfc3339` (D-7), `create-key-from-host` |
 | `interpret/outcomes.json` | `assert-code`, `entity-not-visible-not-found`, `unique-refusal-code`, `unique-conflict` (D-6), `fk-conflict`, `check-refusal-code`, `row-rule-denied-forbidden`, `retry-not-an-outcome`, `native-failure` |
-| `admit/handler.json` | `undeclared-record`, `undeclared-field`, `undeclared-effect`, `undeclared-channel`, `undeclared-failure`, `over-max-effects`, `selector-over-limit`, `answer-invalid`, `declared-answer-admitted` (D-12) |
+| `admit/handler.json` | `undeclared-record`, `undeclared-field`, `undeclared-effect`, `undeclared-channel`, `undeclared-failure`, `over-max-effects`, `selector-over-limit`, `answer-invalid`, `declared-answer-admitted`, `declared-refusal-rejected`, `refusal-with-effects-invalid`, `messages-appended-as-emit`, `messages-keyless-invalid`, `read-response-next-refused`, `read-response-more-omitted-refused` (D-12) |
 | `lower/handlers.json` | `handler-declared-frame`, `handler-no-effects-emitted`, `aggregate-precondition-not-lowered` (D-13), `notify-fixed-to-emit` (D-14), `notify-computed-not-lowered`, `connect-handler-not-lowered` (D-16) |
 | `derive/order.json` | `dependency-order`, `chain-depth-4` (D-4), `cycle-refused`, `hidden-rows-not-summed` (D-2), `error-null`, `rows-key-order` (C-14) |
 

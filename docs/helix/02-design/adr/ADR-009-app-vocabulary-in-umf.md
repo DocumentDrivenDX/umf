@@ -21,7 +21,9 @@ ddx:
 
 # ADR-009: UMF specifies, lowers and interprets the app vocabulary
 
-**Status:** accepted by the owner on 2026-12-30 (item 506). Nothing is implemented. It follows
+**Status:** accepted by the owner on 2026-12-30 (item 506: "Accept ADR-009"). The owner
+also accepted its change lists and answered the questions of SD-038 section 8 that day.
+Nothing is implemented. It follows
 [ADR-010](ADR-010-pure-functions-one-interface-per-language.md) and does not restate
 it. The design is [SD-038](../solution-designs/SD-038-app-vocabulary-specification.md);
 its section 8 records the owner's answers to the questions specific to it.
@@ -54,7 +56,10 @@ agree with.
 4. Code that an app needs and that does not lower has one narrow place: an action bound
    to a registered handler under CONTRACT-900, with declared reads served as the person,
    a declared write frame that `app.admit_answer` checks, and the database's rules on
-   every write (CONTRACT-092, "Handler actions"). UMF defines the shapes and the
+   every write (CONTRACT-092, "Handler actions"). This is the profile
+   `umf.app.handler/1`. It is not CONTRACT-901's handler capability and claims none of
+   that contract's enforced-effects qualification for ambient access; it claims
+   enforcement of the answer's frame by `app.admit_answer`, plus the database's rules. UMF defines the shapes and the
    admission; it does not run the handler. A host that decides each call in code over
    every row is not this design, and its needs are mapped in SD-038 section 11.
 5. The owner decided the change lists (CONTRACT-091 C-1 to C-14 and CONTRACT-092
@@ -86,8 +91,8 @@ Checks and previews read through the same lowered row rules that the host serves
 
 **Costs.**
 
-- About 14 to 15.5 weeks of UMF work on this design, the preview store's 3.5 to 4
-  weeks included, on top of SD-035, SD-911, SD-037, Weft and ADR-010's shared
+- About 16 to 18 weeks of UMF work on this design, handler actions (track C) and the
+  preview store's 3.5 to 4 weeks included, on top of SD-035, SD-911, SD-037, Weft and ADR-010's shared
   dispatch (SD-038 section 9). SD-037 reaches `main` with its own pull request.
 - The studio migrates its documents to 0.2.0.
 - A registered handler is reviewed code in the host's process, which Python cannot

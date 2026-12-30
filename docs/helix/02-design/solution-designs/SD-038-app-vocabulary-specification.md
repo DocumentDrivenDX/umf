@@ -27,7 +27,7 @@ ddx:
 
 # SD-038: Specifying and lowering the app vocabulary
 
-**Status:** the owner accepted the decision and answered its questions on 2026-12-30 (section 8). Design only: no code, schema or fixture
+**Status:** the owner accepted ADR-009 on 2026-12-30 (item 506), accepted the change lists and answered the questions of section 8 that day. Design only: no code, schema or fixture
 is added. The decision is [ADR-009](../adr/ADR-009-app-vocabulary-in-umf.md). The rules
 are [CONTRACT-091](../contracts/CONTRACT-091-app-expression-language.md) (expressions),
 [CONTRACT-092](../contracts/CONTRACT-092-app-lowering-and-interpretation.md) (the
@@ -133,7 +133,7 @@ at `460c8dbf`.
 | Per-language adapters that compare for themselves, and differential runs between interfaces | The shared runner. Only the run against the studio's JavaScript remains, until that code is deleted |
 | The NaN and missing-value tokens | Gone: version 2 has no NaN, and a missing value is null |
 | Two versions of the language side by side | One version |
-| The open-behaviour lists O-1 to O-17 and R-1 to R-18 | Answered as the change lists C-1 to C-14 and D-1 to D-16, which the owner accepts as one list (section 8) |
+| The open-behaviour lists O-1 to O-17 and R-1 to R-18 | Answered as the change lists C-1 to C-14 and D-1 to D-11, which the owner accepted as one list on 2026-12-30 (section 8). D-12 to D-16 are this design's labels for the owner's answers to the handler, aggregate-assert and "accept the rest" questions |
 | The rule, its deviations, the Go risks, and the Node addon and `tx/2` executor questions | The shared interface ADR |
 
 ## 5. The boundary with UMF actions and the host
@@ -201,7 +201,7 @@ change.
    derived values count only the rows the person may see (D-2); a refusal no longer
    reveals that a hidden row exists (D-3); composite keys are refused (D-9) and the
    host mints keys (D-10); action steps, data steps, notify and batches are not
-   interpreted by UMF (D-11).
+   available in this version (D-11).
    *Cost:* apps add access rules where they had none. Dashboards that summarised other
    people's rows show smaller numbers; a declared batch read can be added later, only
    if an app needs it. Apps that use steps or computed notify move them into a handler action.
@@ -297,6 +297,10 @@ that use it.
 | C2 | The corpus for C1 (`admit/`, `lower/handlers.json`) | This design | 0.5 week |
 | C3 | The host: handler registry, the deadline, the host acceptance cases of CONTRACT-093 | The host's workers | 1.5 to 2 weeks |
 | C4 | An aggregate `assert` in CONTRACT-912 and its lowering (Q-3, after C1 to C3) | SD-911 and Weft | 2 to 3 weeks |
+
+- **Effort:** 2 to 2.5 weeks of this design (C1, C2), 1.5 to 2 weeks of the host's (C3) and
+  2 to 3 weeks of dependencies (C4). Tracks A, B and C together are 16 to 18 weeks of this
+  design.
 
 **Sized in ADR-010, not here.** The one dispatch to the wheel and the WebAssembly
 package, the comparison function and each generic loop: about two weeks, before any
@@ -428,7 +432,7 @@ guarantees, so that nothing is dropped. "Closed" means this record adds the plac
   section 2.
 - The example app's 25 access rules and 27 actions were not lowered one by one. That
   they all fit section 5 is an expectation, not a result.
-- The effect of C-1 to C-14 and D-1 to D-16 on the example app is unknown until the
+- The effect of C-1 to C-14 and D-1 to D-11 on the example app is unknown until the
   studio's change report exists. D-2's effect on what a team member sees is the
   largest unknown.
 - Whether the example app creates teams, and so needs the first membership row, was
