@@ -27,7 +27,7 @@ ddx:
 
 # SD-038: Specifying and lowering the app vocabulary
 
-**Status:** proposed, for the owner's review. Design only: no code, schema or fixture
+**Status:** the owner accepted ADR-009 on 2026-12-30 (item 506), accepted the change lists and answered the questions of section 8 that day. Design only: no code, schema or fixture
 is added. The decision is [ADR-009](../adr/ADR-009-app-vocabulary-in-umf.md). The rules
 are [CONTRACT-091](../contracts/CONTRACT-091-app-expression-language.md) (expressions),
 [CONTRACT-092](../contracts/CONTRACT-092-app-lowering-and-interpretation.md) (the
@@ -114,6 +114,11 @@ at `460c8dbf`.
    team row is inserted as the person and the creator's admin row under the batch
    audience, in one transaction the host owns (ADR-010 decision 1). `app.lower` marks
    that insert `bootstrap` (CONTRACT-092, "Actions").
+8. **Code, where an app needs it, has one narrow place.** An action that does not lower
+   is bound to a registered handler under CONTRACT-900. The host gives it declared reads
+   served as the person, `app.admit_answer` checks what it returns against a declared
+   write frame, and the database applies its rules to every write (CONTRACT-092,
+   "Handler actions"). There is no engine that receives every row and decides in code.
 
 ## 4. What is cut, and who owns it instead
 
@@ -124,11 +129,11 @@ at `460c8dbf`.
 | Interpreted actions returning keyed writes for the host to apply | `app.lower` returns `tx/2` actions. The host runs Weft's statements for them, the one write path |
 | The key source inside UMF | The host mints keys and passes them to `app.bind` |
 | The `umf.app` memory store, with its own visibility and write logic | `app.preview`: the lowered row rules and `tx/2` actions over sample rows, for preview only |
-| Action steps, data steps, notify, batches of runs, `umf.connect` handlers | Not in this version. The studio keeps its JavaScript for them until a later version specifies and lowers them |
+| Action steps, data steps, notify, batches of runs, `umf.connect` handlers | Not interpreted by UMF. Each has a defined place: a declared handler action, an `emit` effect, a host loop, or out of scope (CONTRACT-092, "Not interpreted by UMF"). The studio keeps its JavaScript for `umf.connect` until a later version |
 | Per-language adapters that compare for themselves, and differential runs between interfaces | The shared runner. Only the run against the studio's JavaScript remains, until that code is deleted |
 | The NaN and missing-value tokens | Gone: version 2 has no NaN, and a missing value is null |
 | Two versions of the language side by side | One version |
-| The open-behaviour lists O-1 to O-17 and R-1 to R-18 | Answered as the change lists C-1 to C-14 and D-1 to D-11, which the owner accepts as one list (section 8) |
+| The open-behaviour lists O-1 to O-17 and R-1 to R-18 | Answered as the change lists C-1 to C-14 and D-1 to D-11, which the owner accepted as one list on 2026-12-30 (section 8). D-12 to D-16 are this design's labels for the owner's answers to the handler, aggregate-assert and "accept the rest" questions |
 | The rule, its deviations, the Go risks, and the Node addon and `tx/2` executor questions | The shared interface ADR |
 
 ## 5. The boundary with UMF actions and the host
@@ -140,6 +145,8 @@ at `460c8dbf`.
 | Preconditions | `tx/2` `assert` carrying the failure code; hidden-row conditions as SD-035 refusal-coded constraints | The host and the database |
 | Page data | SD-037 read sets, one per record shown, each one statement | The host |
 | Derived values | Not lowered: `app.derive` over the read-set response | UMF function, called by the host |
+| Behaviour with no lowering (steps, aggregates, computed messages) | A declared handler action: declared reads, a declared write frame, `app.admit_answer` on the answer, the database's rules on every write (D-12) | A registered handler the host calls; the host runs the admitted effects |
+| Notify with a fixed channel | `emit` effect (CONTRACT-913), D-14 | The host stages in the transaction and delivers after commit |
 | Outcome | `app.interpret` over the `tx/2` outcome or the shared classifier's result (ADR-010 decision 4) | UMF function, called by the host; the host retries on `RETRY` |
 | Checks | Database cases with declared outcomes | ADR-010's database harness: in CI on PostgreSQL 18, and the host's gate runs (ADR-010 decision 4) |
 | Preview | `app.preview` over sample rows | UMF function, in the studio's WebAssembly package |
@@ -152,7 +159,8 @@ at `460c8dbf`.
 | Keep the JavaScript's coercions as version 1 in Rust | They block lowering, and the installed base is one example app; the change report covers it |
 | Interpret visibility and writes in UMF | Makes UMF an application runtime and a second write path |
 | Compile everything, derived values included, to SQL | Derived values over related rows have no exact SQL form in this slice. They are computed on rows already read as the person |
-| Fold the studio's steps into recipes now | No app in the corpus uses steps. They wait for their own version |
+| Fold the studio's steps into recipes now | No app in the corpus uses steps. A handler action carries them meanwhile |
+| An all-rows Python engine in the host's process (Batten SD-050) | A third reading of the vocabulary, and the read model of section 2 that this design removes. Its needs are met by section 11 |
 
 ## 7. Compatibility and versioning
 
@@ -169,14 +177,17 @@ at `460c8dbf`.
 - `CHANGELOG.md` gets an `Unreleased` entry in each stage that ships code. This design
   adds none.
 
-## 8. Questions for the owner
+## 8. Questions for the owner: answered 2026-12-30
 
-This is the one question specific to `umf.app`. Shared questions are in ADR-010.
+The owner answered these on item 506 on 2026-12-30. The answers are quoted as given.
+Shared questions are in ADR-010.
 
-**Q-1.** Asked once the studio's change report on the example app exists (track A,
-A7). UMF will run the studio's app language and app behaviour itself. To do that
-safely, it changes two sets of behaviour, and the change report shows which screens
-and numbers change. Accept both lists, as one decision?
+**Q-1.** *Accept the expression fixes and behaviour changes (C-1..C-14, D-1..D-11) as
+one list?* Answer: "Accept both lists". Accepted: the expression fixes C-1 to C-14
+(CONTRACT-091) and the behaviour changes D-1 to D-11 (CONTRACT-092). The question was
+written to be asked once the studio's change report on the example app exists (track A,
+A7); it was answered before then, and the report still lists which screens and numbers
+change.
 
 1. **The expression fixes, C-1 to C-14 (CONTRACT-091).** Edge cases in formulas stop
    following JavaScript and follow plain rules: mixed text and numbers are an error
@@ -189,16 +200,38 @@ and numbers change. Accept both lists, as one decision?
    sees: a record with no access rules is visible to nobody (D-1); totals and other
    derived values count only the rows the person may see (D-2); a refusal no longer
    reveals that a hidden row exists (D-3); composite keys are refused (D-9) and the
-   host mints keys (D-10); action steps, data steps, notify and batches are not in
-   this version (D-11).
+   host mints keys (D-10); action steps, data steps, notify and batches are not
+   available in this version (D-11).
    *Cost:* apps add access rules where they had none. Dashboards that summarised other
    people's rows show smaller numbers; a declared batch read can be added later, only
-   if an app needs it. Apps that use steps or notify lose them until a later version.
+   if an app needs it. Apps that use steps or computed notify move them into a handler action.
 
-*Recommendation:* yes. The alternative keeps today's behaviour, which leaks hidden
-rows and cannot run inside the database.
+**Q-2.** *For app logic that cannot become database rules, add a narrow handler action
+(declared reads, declared writes checked by the host)?* Answer: "Yes, handler actions".
+Accepted, with D-12: the path is CONTRACT-092 "Handler actions", an action bound to a
+registered handler under CONTRACT-900, with declared reads served as the person, a
+declared write frame checked by `app.admit_answer`, and the database's rules on every
+write. *Cost:* a registered, reviewed handler is code the operator installs, and Python
+cannot confine it.
 
-Decided elsewhere, not asked again:
+**Q-3.** *Should limits like a daily-hours sum become a database check (aggregate
+assert)?* Answer: "Yes, after handler actions work". Accepted, with D-13: CONTRACT-912's
+`assert` gains an aggregate expectation after the handler path works; until then such a
+limit is a handler action. *Cost:* a change to CONTRACT-912 and a new Weft statement
+form.
+
+**Q-4.** *Until umf-app writes exist, how does a studio app run on batten?* Answer:
+"Remove Node alone; studio stays on its vendored batten; no all-rows engine". Accepted:
+section 10 records the sequence.
+
+**Q-5 (the rest).** *Accept the rest as recommended: fixed notify as emit, computed via
+handler; week lock as a row rule; sources, schedules, connect out of v1?* Answer:
+"Accept all three". Accepted: D-14 (fixed notify lowers to `emit`, computed notify is
+handler messages), D-15 (the week lock is a row rule, with handler selector effects when
+entries must change, and batches are host loops) and D-16 (`sources`, `schedules` and
+`umf.connect` handlers are out of version 0.2.0).
+
+Decided elsewhere, not asked here:
 
 - The slice order, read-only screen first: ADR-010, "Order of work", and its decided
   question 2.
@@ -255,22 +288,144 @@ pull request; this design references it and does not restate it.
 - **Effort:** 3 to 4 weeks of dependencies, 4.5 to 5.5 weeks of this design, 1 week
   of the host's and 1.5 weeks of the studio's.
 
+**Track C, the handler path.** It follows track B, and it is needed only by documents
+that use it.
+
+| # | Work | Where | Size |
+| --- | --- | --- | --- |
+| C1 | `app.lower` for handler declarations, and `app.admit_answer` | This design, after B1 | 1.5 to 2 weeks |
+| C2 | The corpus for C1 (`admit/`, `lower/handlers.json`) | This design | 0.5 week |
+| C3 | The host: handler registry, the deadline, the host acceptance cases of CONTRACT-093 | The host's workers | 1.5 to 2 weeks |
+| C4 | An aggregate `assert` in CONTRACT-912 and its lowering (Q-3, after C1 to C3) | SD-911 and Weft | 2 to 3 weeks |
+
+- **Effort:** 2 to 2.5 weeks of this design (C1, C2), 1.5 to 2 weeks of the host's (C3) and
+  2 to 3 weeks of dependencies (C4). Tracks A, B and C together are 16 to 18 weeks of this
+  design.
+
 **Sized in ADR-010, not here.** The one dispatch to the wheel and the WebAssembly
 package, the comparison function and each generic loop: about two weeks, before any
 fixture runs.
 
-Steps, notify and data steps are a later version and are not sized. All sizes are
+Steps, notify and data steps are not interpreted in this version; track C is the narrow path for them, and their own language is not sized. All sizes are
 estimates from reading.
 
-**What starts now, and what Q-1 gates.** Track A's A3 to A8 and A11 may be built now,
-under the draft contracts, to produce the change report; its dependencies A1, A2, A9
-and A10 are their own designs' work. The owner's answer to Q-1 gates two things:
-accepting CONTRACT-091 and CONTRACT-092, and starting track B. Acceptance itself
-follows ADR-011, once that ADR is accepted: a `Fixtures:` line under every normative
+**What starts now.** With Q-1 answered, track A's A3 to A8 and A11 and track B may be
+built, under the draft contracts; A1, A2, A9 and A10 are their own designs' work. Track
+C follows B, and C4 follows C1 to C3 (Q-3). The contracts become accepted under ADR-011: a `Fixtures:` line under every normative
 rule, the gates of B6 as evidence (ADR-010 decision 4), and the owner's approval.
 `umf.app` 0.2.0 becomes selectable only after those gates pass.
 
-## 10. Not verified
+## 10. How a Batten host runs a `umf.app` document
+
+Batten's host serves the document with Python and the database. It calls UMF's pure
+functions through the Python interface, which is the native wheel of ADR-010 decision 2:
+one generic call, a JSON request in and a JSON result out, by operation name. No Node
+starts, and no UMF function reads a database or keeps state.
+
+**A page.**
+
+1. The host establishes the signed identity (CONTRACT-087).
+2. It runs the page's read sets (CONTRACT-090) as that person. The database's row rules
+   decide which rows come back.
+3. It calls `app.derive` on the response, with the identity and the clock, and returns
+   the rows with their derived values.
+
+**A recipe action.**
+
+1. `app.bind` checks the role and the parameters, with fresh keys and the clock the host
+   passes in.
+2. The host begins a `SERIALIZABLE` transaction, calls `bind_invocation_tx2`,
+   `check_horizon` and `decide_receipt_tx2`, and on a replay returns the stored outcome.
+3. On `execute` it runs Weft's statements in order. The database enforces the row rules,
+   the `assert` preconditions and every constraint.
+4. `interpret_tx2` and `app.interpret` give the outcome. The host writes the receipt,
+   stages the `emit` publications, commits, and retries on `RETRY`.
+
+**A handler action** adds, between 2 and 3, the sequence of CONTRACT-092 "Handler
+actions": the declared read sets, `app.derive`, the registered handler, then
+`app.admit_answer`.
+
+**What stays with the host.** The connection and the transaction, the receipt store, the
+clock and the keys, the outbox and its delivery, retries, and the handler registry. For
+a hung handler the host owns the defence: a deadline per call, the idle-in-transaction
+timeout of its transaction so that no write lock is held, a log line naming the action,
+and a health signal after a number of overdue calls. Only handler actions can hang. A
+recipe action and a page are pure functions and a statement, bounded by CONTRACT-091's
+limits, so the exposure is far smaller than a host in which every call runs code.
+
+**The Timesheets mapping.** Counts are from section 2. Which rules take the second
+column's alternative is not known until A7 (section 12).
+
+| Construct | Mechanism | Who decides |
+| --- | --- | --- |
+| `roles`, `identity` | `user` from the signed identity; `app.bind` role check; `memberOfRole` rules | UMF function, database |
+| Access rules (25) | Row rules from `app.lower`; otherwise `APP_NOT_LOWERED` | Database |
+| Derived values (85) | `app.derive` on the read-set response | UMF function |
+| Page data | Read sets, one per record shown | Host runs, database filters |
+| Actions (27, all `graph-write`) | `tx/2` actions: `insert/1`, exact-key effects | Host runs Weft's statements, database |
+| Preconditions | `assert` before the effects, with the failure code | Database |
+| A limit over a sum, such as hours a day | An aggregate `assert` after D-13; until then a handler action | Database, or handler plus `SERIALIZABLE` |
+| Submit a week and lock its entries | Lock by rule, with one exact-key `set` on the week; else a handler's selector `set` (D-15) | Database, or handler |
+| Team creation and its first admin | Person's `tx/2` action and a `bootstrap` membership the host writes under the batch audience | Host, one transaction |
+| Messages | `emit` effects (D-14), or handler `messages` | Host stages, after commit delivers |
+| Checks (7, 54 steps) | `app.checks` as database cases | Harness |
+| Steps, `umf.connect`, schedules | None in this version | Refused, or a handler action (steps) |
+
+Nothing in the table needs the host to read every row of a record and decide in code.
+
+**Between the Node worker's removal and track B (Q-4).** Nothing in this design serves a
+studio document before track B. The owner's answer is option 1 ("Remove Node alone;
+studio stays on its vendored batten; no all-rows engine"). The options were:
+
+1. *Remove the Node worker now, hold the studio on the Batten commit it vendors until
+   its document runs on the functions of this design, and add no all-rows engine.*
+2. *Ship an all-rows Python engine as a stopgap, to be replaced by the functions.* It
+   builds a third reading of the vocabulary and a read model that CONTRACT-090 rejects.
+3. *Keep the Node worker until track B.*
+
+Option 1 is decided. The removal stands on SD-037 without an engine, and it is its own
+change.
+
+## 11. What Batten's SD-050 asked for, and where it goes
+
+Batten's SD-050 (pull request 368, proposed) puts a Python `AppEngine` in the host's
+process, which decides each call over every row. This table lists what it asks or
+guarantees, so that nothing is dropped. "Closed" means this record adds the place.
+
+| # | SD-050 asks or guarantees | Where it goes | Status |
+| --- | --- | --- | --- |
+| 1 | No part of Batten starts Node | ADR-010 decision 2 (native wheel); section 10 | Covered, when built |
+| 2 | The engine decides, the host acts; values in, answer out | ADR-010 decision 1; pure functions; handler path for code | Covered |
+| 3 | One transaction for the decision, every change and the receipt | CONTRACT-911; SD-911 section 3; section 10 | Covered |
+| 4 | A daily-hours limit that concurrent calls cannot both pass | D-13 aggregate `assert`, or a handler under `SERIALIZABLE` (CONTRACT-092); host case in CONTRACT-093 | Closed |
+| 5 | Submit a week and lock its entries, never half way | One transaction; lock by rule or selector effects (D-15) | Closed |
+| 6 | No path to a table except through the action's rules | Row rules for each command the action uses; SD-035 default deny | Covered, not verified |
+| 7 | Derived values | `app.derive` on read-set responses (D-2) | Covered |
+| 8 | Access rules | Row rules; `app.bind` role check | Covered |
+| 9 | Steps | A handler action (D-12) | Closed |
+| 10 | Checks | `app.checks`, the harness | Covered |
+| 11 | Staged messages in the transaction | `emit` effects (CONTRACT-913), or handler messages | Closed |
+| 12 | Receipts, replay, a caller key, `issued_at` | `bind_invocation_tx2`, `check_horizon`, `decide_receipt_tx2` | Covered |
+| 13 | The host checks the answer against declared records, fields and channels | `app.admit_answer`; Weft admission; the database | Closed, and wider: frames, effect kinds, limits |
+| 14 | Effect and message limits (256) and a bounded answer | `maxEffects` at most 256, 1 MiB answer (D-12) | Closed |
+| 15 | Rows read: all, at most 1,000 a table and 4 MiB | Declared read sets, at most 10,000 rows and 8 MiB (CONTRACT-090) | Replaced |
+| 16 | A failing engine tells the caller nothing; the host logs | `HANDLER_FAILED`, no handler text | Closed |
+| 17 | A hung call does not hold the write lock; a health signal | The host's deadline and idle timeout; only handler actions can hang (section 10) | Closed, host-owned |
+| 18 | The operator installs the engine; a release carries no code; a host refuses a prepared app without it | A `HandlerBinding` is an inert identity (CONTRACT-900); the host refuses a handler action without a registered handler | Closed |
+| 19 | Which engine served which receipt | Handler id, version and build in the binding (CONTRACT-901) | Closed |
+| 20 | One release format that names no runtime | A `umf.app` document and the prepared store; Batten's format decision | Host-owned |
+| 21 | Local host and Databricks host share one path | The same functions; gates on PostgreSQL 18 and the managed service (ADR-010 decision 4) | Covered |
+| 22 | Times are UTC | The clock is an input; dates and instants are UTC (CONTRACT-091) | Covered |
+| 23 | `storage` and `directory` bindings | Not app vocabulary. A handler gets neither; the host refuses a document whose handler declares one (D-12) | Out of scope, stated |
+| 24 | Connections | `umf.connect` stays with the studio (D-16) | Out of scope, stated |
+| 25 | The studio's Python engine held to the same recorded cases as its JavaScript | CONTRACT-093 corpus and the studio's reference adapter | Covered |
+| 26 | Timesheets host tests: concurrency, kill and restart, a changed app over existing rows | Host acceptance cases in CONTRACT-093; SD-911 gate; SD-007 | Closed |
+| 27 | Re-admission of a changed release | SD-007 migrations; the host | Host-owned |
+| 28 | Removal of the Node worker, `batten.nodehook`, four formats, `batten.bundle/2` | Batten's change, on SD-037, alone (Q-4). Not a UMF design item | Host-owned |
+| 29 | Reading fewer rows, deferred by SD-050 | CONTRACT-090 | Covered |
+| 30 | Several commits with compensation | Not needed by any case above; CONTRACT-908 sagas stay out | Out of scope, stated |
+
+## 12. Not verified
 
 - No UMF code was written or run.
 - The studio's tests were read, not run. Its `expr.mjs` was evaluated alone to confirm
@@ -284,4 +439,12 @@ rule, the gates of B6 as evidence (ADR-010 decision 4), and the owner's approval
   not checked action by action.
 - The dependencies' sizes are other designs' estimates.
 - Neither database gate run has been done.
-- Nothing here is tested by CI; every rule is a proposal until its fixtures exist.
+- Nothing here is tested by CI; every rule stays `draft` until its fixtures exist (ADR-011).
+- The Timesheets mapping in section 10 is from the counts above and from CONTRACT-092.
+  The studio's daily-hours and week-submission rules were not read; PR 368's own
+  engine has no studio code, so nothing says which of them need a handler. The change
+  report (A7) and a lowering pass over the example app settle it.
+- That a record no action writes has no write rule at all, so that no table command
+  reaches it past the app's rules, is SD-035's default deny, and was not checked here.
+- Whether PostgreSQL's `SERIALIZABLE` retry gives the handler path the guarantee stated in
+  CONTRACT-092 under twelve concurrent calls is a host acceptance case, not yet run.

@@ -33,9 +33,18 @@ exercises it.
   (admission, result decoding, cursors, read-failure classification) are implemented with fixtures; the lowering
   and the PostgreSQL 18 and Lakebase gates are not
   (`docs/helix/02-design/solution-designs/SD-037-declared-read-sets.md`).
-- The app vocabulary (`umf.app` 0.2.0): proposed specification, lowering to row rules, `tx/2` actions and read
-  sets, the preview store, and corpus, as the pure `umf-app` crate; nothing implemented, and the change lists wait
-  for the owner (`docs/helix/02-design/solution-designs/SD-038-app-vocabulary-specification.md`).
+- The app vocabulary (`umf.app` 0.2.0): on 2026-12-30 the owner accepted the change lists C-1 to C-14 and D-1 to D-11
+  as one list, the handler path, the aggregate `assert` after it, and the rest as recommended (D-12 to D-16 label
+  those answers), so the `umf-app` build is unblocked. The owner also accepted ADR-009 (2026-12-30, item 506). Nothing is implemented, and
+  the contracts stay `draft` until ADR-011's fixtures and gates pass. First slices, in dependency order
+  (`docs/helix/02-design/solution-designs/SD-038-app-vocabulary-specification.md`, section 9): track A, the read-only
+  screen (A1 and A2 with their designs, then A3 to A8, A11); track B, writes and checks (B1 `tx/2` pure functions,
+  B2 Weft statements, B3 `lower`, `bind` and `interpret` for actions, B4 samples and checks, B5 preview writes, B6
+  database gates, B7 studio use); track C, handler actions (C1 `app.admit_answer` and handler lowering, C2 corpus, C3
+  host registry and acceptance cases), then C4, the aggregate `assert` in CONTRACT-912. Batten removes the Node
+  worker as its own change, and the studio stays on its vendored Batten until umf-app writes exist. A document such
+  as Timesheets, whose daily-hours limit needs a handler or the aggregate `assert`, waits for track C, or for the
+  change report (A7) to show it does not need one; track B alone does not move production serving.
 - Saga and Actions: native execution conformance stays with the consumers; the vocabularies and assessment are here
   (`docs/helix/05-deploy/sagas.md`).
 - `umf.actions.tx/2` decisions as pure functions of the core, with execution left to the host: proposed, waiting for

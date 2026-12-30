@@ -31,10 +31,9 @@ ddx:
 
 # CONTRACT-092: App lowering and interpretation functions for `umf.app`
 
-**Package:** `umf.app` 0.2.0. **Status:** proposed. Nothing in UMF implements it,
-and it is not accepted before the owner answers Q-1 (SD-038 section 8). Acceptance
-itself follows ADR-011 (contract acceptance), once that ADR is accepted: a `Fixtures:`
-line under every normative rule, its evidence, and the owner's approval.
+**Package:** `umf.app` 0.2.0. **Status:** draft. Nothing in UMF implements it. The owner accepted the change list on 2026-12-30: D-1 to D-11 as SD-038 Q-1 ("Accept both lists"), and D-12 to D-16 as the answers to Q-2, Q-3 and the rest (SD-038 section 8).
+The contract is accepted under ADR-011 when a `Fixtures:` line stands under every
+normative rule and its evidence passes.
 
 This contract defines what an app document means, as pure functions from data to data.
 The functions are in the `umf-app` crate, outside `umf-core`, and reach each language
@@ -58,14 +57,19 @@ Kept and validated, with no meaning here: `name`, `description`, `useCase`, `ver
 `template`, `variantOf`, `owner`, `visibility`, `tags`, `fieldTypes`, `product`,
 `backlog`, and `umf.ux`.
 
-Not available in this version. `app.lower` reports each of these with
-`APP_NOT_LOWERED`, and a host refuses a document that uses them:
+Not interpreted by UMF in this version. `app.lower` reports each with
+`APP_NOT_LOWERED`, and a host refuses a document that uses one, unless the construct's
+behaviour is bound to a declared handler action ("Handler actions"). Each has a defined
+place, whatever the host does meanwhile:
 
-- `actionSteps` and the `umf.app` handler profile;
-- `dataSteps`;
-- notify steps and `channels`;
-- running one action over many parameter sets at once;
-- `sources`, `schedules` and `umf.connect` handlers.
+| Construct | Where it goes | What a host does meanwhile |
+| --- | --- | --- |
+| `actionSteps` and the `umf.app` handler profile | A handler action **[D-12]**: the behaviour is a registered handler, its reads and writes declared | Refuses the document |
+| `dataSteps` | Steps that only read are read sets plus `app.derive`. Steps that compute and write are a handler action | Refuses the document |
+| `notify` steps and `channels` | A fixed channel with a payload built from the parameters and the action's own effects lowers to an `emit` effect **[D-14]**. Computed recipients or conditions are handler `messages` on a declared channel | Refuses the document |
+| Running one action over many parameter sets | Not a function of this contract **[D-15]**: the host calls the action once per set, each with its own key; atomic or resumable batches are CONTRACT-904's | The host loops, one call per set |
+| `sources`, `schedules`, `umf.connect` handlers | Out of scope **[D-16]**: `umf.connect` stays with the studio (ADR-009 decision 1), and a later version may specify them with its own corpus | Refuses the document; the studio keeps its JavaScript for them |
+| A host's `storage` and `directory` capabilities | Not app vocabulary. A handler receives neither in this version **[D-12]** | Refuses a document whose handler declares one |
 
 ## The functions
 
@@ -73,8 +77,10 @@ Not available in this version. `app.lower` reports each of these with
 | --- | --- | --- |
 | `app.validate` | A document | Diagnostics `{code, path, severity}` |
 | `app.evaluate` | A rule, a scope, optional rows, optional clock | A value or an expression error (CONTRACT-091) |
-| `app.lower` | A document | Row rules and refusal-coded constraints for `umf.tables`; one `tx/2` action per app action; read sets for the records the app shows; and every construct not lowered, as `APP_NOT_LOWERED` with its path and reason |
-| `app.bind` | A document, an action id, the identity, the parameters, fresh keys, the clock | The `tx/2` invocation inputs, or a refusal decided without data (`FORBIDDEN`, `REQUIRED`, `INVALID`) |
+| `app.lower` | A document | Row rules and refusal-coded constraints for `umf.tables`; one `tx/2` action per recipe action; for each handler action its declared reads, write frame, channels and failures; read sets for the records the app shows; and every construct not lowered, as `APP_NOT_LOWERED` with its path and reason |
+| `app.bind` | A document, an action id, the identity, the parameters, fresh keys, the clock | The `tx/2` invocation inputs (for a handler action, the inputs the handler is called with), or a refusal decided without data (`FORBIDDEN`, `REQUIRED`, `INVALID`) |
+| `app.admit_reads` | The lowered handler action and the declared read-set responses | Ok, or `HANDLER_READ_INCOMPLETE` when any response is partial ("Handler actions") |
+| `app.admit_answer` | The lowered handler action, the bound inputs, and the handler's answer `{outcome, effects, messages}` | The answer's effects as a `tx/2` action document ready for `admit_action_tx2`, with its publications, or a refusal naming what the answer exceeded ("Handler actions") |
 | `app.interpret` | A document, an action id, and the `tx/2` outcome or the core's classified native failure | The app outcome `{ok:true, created?, changed}` or `{ok:false, code, field?}` |
 | `app.derive` | A document, the identity, a read-set response, the clock | The response's rows with their derived values |
 | `app.samples` | A document | Seed rows, as data, for the database cases of `app.checks` |
@@ -164,6 +170,9 @@ database, below.
   key of a row created earlier in the same action. Each expects one row, so a row the
   person cannot see gives `expect_unmet`.
 - `link` and `unlink` become an exact-key `set` of the foreign key field.
+- A `notify` step with a fixed channel, whose payload is built from the parameters and
+  the action's own effects, becomes an `emit` effect (CONTRACT-913) in order **[D-14]**.
+  The host stages it in the transaction and delivers it after commit.
 - Under `graph-write/2`, an assignment from an optional parameter that the call did
   not include is left out **[change D-8]**.
 
@@ -204,6 +213,129 @@ marks the membership `create` as `bootstrap`, for the host to write under the ba
 audience in the same transaction. A `tx/2` effect never carries an audience of its
 own.
 
+## Handler actions
+
+Some behaviour has no lowering: a precondition over an aggregate that the lowering
+subset does not carry (a limit on the hours a person logs in a day is the standing
+example), steps that branch, messages whose recipients are computed. Such an action is
+bound to a handler under CONTRACT-900's `HandlerBinding`. It is the only place app code
+runs, and it is narrow by construction: the host gives it declared data and checks what
+it returns against declared writes, and the database still decides every row. There is
+no all-rows engine, and nothing a handler returns is applied unchecked **[D-12]**.
+
+This is the profile `umf.app.handler/1`. It is not CONTRACT-901's handler capability
+(`read(frame,field)`, `create`, `set` and the rest, under a sandbox), and it claims none of
+that contract's enforced-effects qualification for ambient access: Python cannot stop a
+handler from opening a connection. What it claims is that the answer is held to its
+declared frame by `app.admit_answer` and that the database's rules apply to every write.
+A host that wants CONTRACT-901's stronger claim must qualify the handler under that
+contract separately.
+
+An app action declares `binding: {kind:"handler", profile:{id:"umf.app.handler",
+version:"1"}, handler:{id, version}}` and, with its parameters, `authorization` and
+`failures` as for a recipe action:
+
+| Member | Meaning |
+| --- | --- |
+| `reads` | Ids of read sets (CONTRACT-090) of the document. The handler sees only these responses, served as the person. At most 16, and the read-set bounds apply |
+| `writes` | The write frame: for each record the fields it may write, and the effect kinds it may use, from exact-key `insert`, `set`, `delete`; selector `set`, `delete` and `assert` (CONTRACT-912); and `maxEffects`, at most 256 |
+| `channels` | The `emit` channels it may stage (CONTRACT-913) |
+
+`app.lower` emits the handler identity, these declarations and the row rules for the
+commands the frame names. It emits no effects, because the handler produces them per call.
+
+**The host's sequence.** After the receipt decision (SD-911 section 3) has said
+`execute`, inside the same `SERIALIZABLE` transaction:
+
+1. The host runs each declared read set as the person (CONTRACT-090). `app.admit_reads` refuses
+   `HANDLER_READ_INCOMPLETE` when any response carries `next` or `more:"omitted"`: it is
+   partial, so the host does not call the handler,
+   applies nothing, stores no receipt, and the caller gets `HANDLER_READ_INCOMPLETE`
+   (not retryable until the data shrinks or the read set is widened). Otherwise the host
+   passes the responses through `app.derive`, so the handler sees the values a page sees.
+2. The host calls the registered handler with `{identity, params, reads, now, keys}`
+   and nothing else. Its answer is `{outcome, effects, messages}`. `outcome` is
+   `{ok:true}` or `{ok:false, code, field?}`.
+3. `app.admit_answer` checks the answer. It refuses `HANDLER_UNDECLARED_RECORD`,
+   `HANDLER_UNDECLARED_FIELD`, `HANDLER_UNDECLARED_EFFECT`, `HANDLER_UNDECLARED_CHANNEL`,
+   `HANDLER_UNDECLARED_FAILURE` (an outcome code the action does not declare),
+   `HANDLER_LIMIT` (more than `maxEffects`, counting messages, or over 1 MiB) and
+   `HANDLER_ANSWER_INVALID`. A refusal applies nothing and gives the caller
+   `HANDLER_FAILED`, with no handler text, and stores no receipt.
+   Each answer `messages` entry becomes an `emit` effect (CONTRACT-913), appended in order
+   after the answer's effects, so that emit ids and the receipt scope stay deterministic
+   (SD-911 section 2.2). `app.admit_answer` checks each against the declared `channels`
+   and CONTRACT-913's rules. `emit` needs a caller key, so a keyless call with messages is
+   `HANDLER_ANSWER_INVALID`.
+4. **A declared refusal.** An answer `{ok:false, code}` whose code the action declares,
+   with no effects and no messages, is a business rejection. `app.admit_answer` returns
+   it as `{rejected:{code, field?}}`, with no statements to run. The host rolls back to
+   the savepoint and stores a rejection receipt, as for any `tx/2` rejection (SD-911
+   section 2), so a replay of the same key returns the same refusal and never calls the
+   handler. `interpret_tx2` expects status rows and an effect index; for this case it
+   takes the pre-decided rejection `{code, effect_id:"handler"}` with no recipe index, an
+   input SD-911 gains with track C's C1. `app.interpret` then yields
+   `{ok:false, code, field?}`. An answer with `{ok:false}` that also carries effects is
+   `HANDLER_ANSWER_INVALID`.
+5. **An accepted answer** `{ok:true}`: the host admits the returned action document, with
+   its effects and then its `emit` effects, using `admit_action_tx2`, runs Weft's
+   statements for it, and goes on as for a recipe action: `interpret_tx2`, `app.interpret`,
+   receipt, publications, commit. The database applies its row rules and `assert` effects
+   to every write, as for any action. `app.interpret` takes `created` and `changed` from
+   the effect results, as for a recipe; other members of the handler's `outcome` do not
+   reach the caller.
+
+`HANDLER_FAILED`, `HANDLER_UNAVAILABLE` and `HANDLER_READ_INCOMPLETE` store no receipt,
+and the caller may send the same key again. `HANDLER_FAILED` and `HANDLER_UNAVAILABLE`
+are retryable; a retry runs the handler again on fresh reads.
+
+**Consistency.** The reads of step 1 and the writes of step 4 are in one
+`SERIALIZABLE` transaction, so a concurrent change to what the handler read ends in
+`RETRY`, and the host retries with fresh reads. Many calls at once against one limit
+therefore cannot both pass it.
+
+**Replay.** `decide_receipt_tx2` runs before the handler. A replay returns the stored
+outcome and never calls the handler. The handler's id, version and build are part of
+the binding (CONTRACT-901), so a receipt names the code that produced it.
+
+**What the handler is not given.** A connection, a clock, randomness, rows outside its
+declared reads, the host's `storage` or `directory`, or any other row-reading path.
+Python has no permission model to enforce this: the handler is reviewed code the
+operator installs and the host does not load from a document. What the host does
+enforce is the answer, by `app.admit_answer`, and the database's rules on each write.
+A handler that raises, or does not answer within the host's deadline, applies nothing:
+the caller gets `HANDLER_FAILED`, or `HANDLER_UNAVAILABLE` for a deadline.
+The deadline and the host's health signal are the host's (SD-038 section 10).
+
+**Preview.** `app.preview` does not run handlers. A handler action in a preview is
+`APP_NOT_LOWERED`.
+
+## Many rows in one action
+
+A recipe writes exact keys. "Submit a week and lock its entries" has two forms, and the
+studio's authoring chooses by what the document needs **[D-15]**:
+
+- **Lock by rule.** The entries' update rule carries a `where` over the parent's state,
+  through `via`, so an entry is writable only while its week is open. Submitting is one
+  exact-key `set` of the week, and the lock needs no write to the entries. This lowers
+  today, subject to SD-035.
+- **Selector effects.** When the entries must change too, a handler action returns a
+  selector `set` with a `limit` (CONTRACT-912), inside its declared frame.
+
+## Preconditions over aggregates
+
+The lowering subset carries `count` of related rows compared with a literal, and no
+`sum`. A precondition such as "the hours already logged that day plus these hours is at
+most eight" therefore does not lower today. Two ways close it **[D-13]**:
+
+- CONTRACT-912 gains an aggregate expectation on `assert`, and the subset gains `sum`
+  and `count` over `rows` filtered by equality with parameters or row fields, compared
+  with a bound. That is a change to CONTRACT-912, accepted by the owner (Q-3) to follow the handler
+  path, and not made here.
+- Until then the action is a handler action, as the owner decided (Q-3: "Yes, after handler actions work"). The handler reads the day's entries
+  through a declared read set and returns either the writes or one of the action's
+  declared failure codes. Consistency is the `SERIALIZABLE` transaction above.
+
 ## Derived values
 
 `app.derive` computes each row's derived values in dependency order. A derived value
@@ -211,7 +343,7 @@ that reads another, through `row` or through rows it reaches, is computed after 
 cycle is refused at validation (`APP_DERIVED_CYCLE`) **[change D-4]**. The rows seen are
 only those of the read-set response, so a derived value summarises only rows the person
 may see **[change D-2]**. An expression error gives null. Derived values are never
-stored.
+stored. The host calls `app.derive` on any read-set response before it shows it or hands it to a handler. A value that needs rows the person cannot see has no place in this version; a declared aggregate read for it is a later version.
 
 ## Samples and checks
 
@@ -266,7 +398,7 @@ diagnostic codes for the members in scope, and adds:
 
 ## Errors and limits
 
-App refusal codes are `FORBIDDEN`, `NOT_FOUND`, `REQUIRED`, `INVALID`, the action's
+Handler actions add `HANDLER_FAILED`, `HANDLER_UNAVAILABLE`, `HANDLER_READ_INCOMPLETE` and the refusals of `app.admit_answer`. App refusal codes are `FORBIDDEN`, `NOT_FOUND`, `REQUIRED`, `INVALID`, the action's
 declared failure codes, the codes of refusal-coded constraints, `CONFLICT` and
 `NATIVE_FAILURE`. `RETRY` is a host retry, not an app refusal. The limits are CONTRACT-091's. The size of a read-set response is the
 read-set contract's limit.
@@ -286,3 +418,8 @@ read-set contract's limit.
 | D-9 | Only the first field of a composite key is used | Refused |
 | D-10 | Keys are minted from the time and a random number | Passed in by the host |
 | D-11 | Action steps, data steps, notify and batches run in the engine | Not available in this version |
+| D-12 | Any action's behaviour may be arbitrary code with access to every row | Code runs only in a declared handler action: declared reads served as the person, a declared write frame checked by `app.admit_answer`, the database's rules on every write |
+| D-13 | Preconditions over aggregates are evaluated in memory over all rows | Lowered to an aggregate `assert` once CONTRACT-912 carries one; until then a handler action |
+| D-14 | Notify steps run in the engine | A fixed-channel notify lowers to `emit` (CONTRACT-913); computed ones are handler messages |
+| D-15 | A recipe or step may write any number of rows in the engine; batches run in it | Lock by rule, or a handler's bounded selector effects; batches are host loops over single calls |
+| D-16 | `sources`, `schedules` and `umf.connect` handlers run in the studio's engine | Out of scope: refused by name, the studio keeps them |
