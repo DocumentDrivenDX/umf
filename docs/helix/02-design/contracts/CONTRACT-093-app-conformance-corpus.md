@@ -37,6 +37,9 @@ from an implementation's output.
 | `fixtures/app/lower/<topic>.json` | A document; the expected row rules, constraints, `tx/2` actions, read sets and `APP_NOT_LOWERED` entries | `app.lower` |
 | `fixtures/app/bind/<topic>.json` | A document, an action, an identity, parameters, fresh keys, a clock; the expected invocation inputs or refusal | `app.bind` |
 | `fixtures/app/interpret/<topic>.json` | A `tx/2` outcome or a classified native failure; the expected app outcome | `app.interpret` |
+| `fixtures/app/parse/<topic>.json` | A rule; the typed tree or the exact diagnostics. Round trips through `app.serialize`. `operators.json` holds the catalogue itself | `app.parse`, `app.operators`, `app.serialize` |
+| `fixtures/app/run/<topic>.json` | A `app.checks` case, the lowered document, preview rows and handler answers; the per-step results and rows after | `app.run_case` |
+| `fixtures/app/preview/<topic>.json` | Lowered document, rows, identity, clock and an invocation; the outcome, rows after, publications and aggregate results | `app.preview` |
 | `fixtures/app/admit/<topic>.json` | A lowered handler action, bound inputs, read responses and a handler answer; the effects admitted or the exact refusal | `app.admit_answer`, `app.admit_reads` |
 | `fixtures/app/derive/<topic>.json` | A document, an identity, a read-set response, a clock; the expected rows with derived values | `app.derive` |
 | `fixtures/app/apps/<app>.umf.json` | Whole app documents, whose checks become database cases through `app.checks` | `app.checks`, `app.samples` |
@@ -73,6 +76,11 @@ Some of the named cases they hold:
 | `interpret/outcomes.json` | `assert-code`, `entity-not-visible-not-found`, `unique-refusal-code`, `unique-conflict` (D-6), `fk-conflict`, `check-refusal-code`, `row-rule-denied-forbidden`, `retry-not-an-outcome`, `native-failure` |
 | `admit/handler.json` | `undeclared-record`, `undeclared-field`, `undeclared-effect`, `undeclared-channel`, `undeclared-failure`, `over-max-effects`, `selector-over-limit`, `answer-invalid`, `declared-answer-admitted`, `declared-refusal-rejected`, `refusal-with-effects-invalid`, `messages-appended-as-emit`, `messages-keyless-invalid`, `read-response-next-refused`, `read-response-more-omitted-refused` (D-12) |
 | `lower/handlers.json` | `handler-declared-frame`, `handler-no-effects-emitted`, `aggregate-precondition-not-lowered` (D-13), `notify-fixed-to-emit` (D-14), `notify-computed-not-lowered`, `connect-handler-not-lowered` (D-16) |
+| `parse/tree.json` | `literal-types`, `nested-if`, `item-scope`, `arity-error`, `unknown-root`, `path-pointers` (G5) |
+| `parse/serialize.json` | `round-trip-tree`, `canonical-single-argument-array`, `canonical-no-argument-null`, `canonical-key-order` |
+| `parse/operators.json` | `catalogue-matches-contract-table`, `lowering-subset-flags`, `every-operator-has-arity-and-meaning` |
+| `run/checks.json` | `action-step-ok`, `action-step-refused-code`, `assert-step-holds`, `assert-step-fails`, `handler-step-with-answer`, `handler-step-without-answer-not-lowered`, `report-labelled-preview` (G1) |
+| `preview/handlers.json` | `handler-answer-admitted`, `handler-undeclared-write-refused`, `handler-read-incomplete-refused`, `emit-publications-returned`, `emit-ids-from-derive`, `selector-set-with-limit`, `selector-over-limit`, `aggregate-precondition-held`, `aggregate-precondition-failed-code`, `bootstrap-membership-applied` (G2) |
 | `derive/order.json` | `dependency-order`, `chain-depth-4` (D-4), `cycle-refused`, `hidden-rows-not-summed` (D-2), `error-null`, `rows-key-order` (C-14) |
 
 ## Runs
@@ -81,6 +89,7 @@ Some of the named cases they hold:
 | --- | --- |
 | The shared runner over every file except the database cases, through the Python interface and the TypeScript interface (WebAssembly in Bun and in Chromium) | CI, on every pull request |
 | The same through the Go interface, once it exists | CI, once the interface exists |
+| The package budget benchmark of SD-038 section 12, in Chromium and Bun, reporting size, load and call times | CI, informative: reported, not gated, until the owner sets the gate |
 | The studio's JavaScript over the expression, derive and app files, reporting `reference` values and the change report | The studio's CI, informative, until the JavaScript is deleted |
 
 A difference between the studio's JavaScript and an expected value is either one of

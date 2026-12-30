@@ -91,8 +91,8 @@ Checks and previews read through the same lowered row rules that the host serves
 
 **Costs.**
 
-- About 16 to 18 weeks of UMF work on this design, handler actions (track C) and the
-  preview store's 3.5 to 4 weeks included, on top of SD-035, SD-911, SD-037, Weft and ADR-010's shared
+- About 19 to 23 weeks of UMF work on this design, handler actions (track C), the
+  studio's browser surface (track D) and the preview store's 3.5 to 4 weeks included, on top of SD-035, SD-911, SD-037, Weft and ADR-010's shared
   dispatch (SD-038 section 9). SD-037 reaches `main` with its own pull request.
 - The studio migrates its documents to 0.2.0.
 - A registered handler is reviewed code in the host's process, which Python cannot

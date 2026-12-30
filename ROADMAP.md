@@ -40,8 +40,8 @@ exercises it.
   (`docs/helix/02-design/solution-designs/SD-038-app-vocabulary-specification.md`, section 9): track A, the read-only
   screen (A1 and A2 with their designs, then A3 to A8, A11); track B, writes and checks (B1 `tx/2` pure functions,
   B2 Weft statements, B3 `lower`, `bind` and `interpret` for actions, B4 samples and checks, B5 preview writes, B6
-  database gates, B7 studio use); track C, handler actions (C1 `app.admit_answer` and handler lowering, C2 corpus, C3
-  host registry and acceptance cases), then C4, the aggregate `assert` in CONTRACT-912. Batten removes the Node
+  database gates, B7 studio use); track C, handler actions (C1 `app.admit_answer`, `app.admit_reads` and handler lowering, which also needs SD-911's pre-decided rejection input for `interpret_tx2`; C2 corpus, C3
+  host registry and acceptance cases), then C4, the aggregate `assert` in CONTRACT-912. Track D serves the studio's browser surface: D1 `app.parse`, `app.operators` and `app.serialize`, D2 `app.run_case`, D3 the wider `app.preview` (after C1), D4 the package size and load budget (targets, not measurements). Batten removes the Node
   worker as its own change, and the studio stays on its vendored Batten until umf-app writes exist. A document such
   as Timesheets, whose daily-hours limit needs a handler or the aggregate `assert`, waits for track C, or for the
   change report (A7) to show it does not need one; track B alone does not move production serving.
