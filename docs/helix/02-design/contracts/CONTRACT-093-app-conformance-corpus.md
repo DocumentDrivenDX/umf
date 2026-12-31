@@ -66,17 +66,23 @@ Some of the named cases they hold:
 
 | File | Cases |
 | --- | --- |
-| `expr/compare.json` | `eq-decimal-scale` (`1.0 == 1`), `eq-text-number-type` (`EXPR_TYPE`, C-3), `lt-null` (null, C-3), `gt-text-code-point` |
+| `expr/compare.json` | `eq-decimal-scale` (`1.0 == 1`), `eq-text-date-expr-type` (a clarification of C-3), `eq-date-of-literal-text` (`date("2026-11-23")` is a date), `eq-text-number-type` (`EXPR_TYPE`, C-3), `lt-null` (null, C-3), `gt-text-code-point` |
 | `expr/logic.json` | `and-false-null` (false), `and-true-null` (null), `if-null-condition-else` |
 | `expr/arithmetic.json` | `plus-exact` (`0.1 + 0.2` is `0.3`, C-1), `round-negative-half` (`-3`, C-7), `div-zero-null` |
 | `expr/dates.json` | `add-days-invalid` (`EXPR_TYPE`, C-13), `short-date-other-year`, `parse-date-impossible`, `parse-date-words` (null, C-12), `now-without-clock` (`EXPR_SCOPE`, C-11) |
 | `expr/scope.json` | `var-unknown-root` (`EXPR_INVALID`, C-2), `var-default-null`, `outer-one-level` |
-| `lower/access.json` | `no-rules-allow-person`, `role-only`, `owner-from-user-key`, `existential-to-via`, `derived-inlined`, `when-with-coalesce-not-lowered` |
+| `lower/access.json` | `no-rules-visible-to-nobody`, `role-only`, `owner-from-user-key`, `existential-to-via`, `derived-inlined`, `when-with-coalesce-not-lowered` |
 | `lower/actions.json` | `create-to-insert`, `set-entity-expect-one`, `link-to-set-fk`, `precondition-to-assert`, `unique-precondition-to-constraint`, `optional-omitted` (D-8), `first-admin-bootstrap`, `steps-not-lowered` (D-11) |
 | `bind/params.json` | `forbidden-role`, `required-empty`, `integer-not-whole`, `timestamp-rfc3339` (D-7), `create-key-from-host` |
 | `interpret/outcomes.json` | `assert-code`, `entity-not-visible-not-found`, `unique-refusal-code`, `unique-conflict` (D-6), `fk-conflict`, `check-refusal-code`, `row-rule-denied-forbidden`, `retry-not-an-outcome`, `native-failure` |
-| `admit/handler.json` | `undeclared-record`, `undeclared-field`, `undeclared-effect`, `undeclared-channel`, `undeclared-failure`, `over-max-effects`, `selector-over-limit`, `answer-invalid`, `declared-answer-admitted`, `declared-refusal-rejected`, `refusal-with-effects-invalid`, `messages-appended-as-emit`, `messages-keyless-invalid`, `read-response-next-refused`, `read-response-more-omitted-refused` (D-12) |
-| `lower/handlers.json` | `handler-declared-frame`, `handler-no-effects-emitted`, `aggregate-precondition-not-lowered` (D-13), `notify-fixed-to-emit` (D-14), `notify-computed-not-lowered`, `connect-handler-not-lowered` (D-16) |
+| `admit/handler.json` | `undeclared-record`, `undeclared-field`, `undeclared-effect`, `undeclared-channel`, `undeclared-failure`, `over-max-effects`, `selector-over-limit`, `answer-invalid`, `declared-answer-admitted`, `selector-over-limit-handler-limit`, `over-max-effects-handler-limit`, `limit-ceiling-separate-from-max-effects`, `declared-refusal-rejected`, `refusal-with-effects-invalid`, `messages-appended-as-emit`, `messages-keyless-invalid`, `read-response-next-refused`, `read-response-more-omitted-refused` (D-12) |
+| `lower/entity-params.json` | `entity-field-in-assert`, `leading-assert-not-found`, `not-found-before-precondition`, `hidden-entity-not-found-not-code`, `entity-field-present`, `to-one-relationship-lowers`, `relationship-depth-3-not-lowered`, `to-many-not-lowered`, `related-row-hidden-unknown-refuses-with-code` (D-18, D-21) |
+| `lower/aggregates.json` | `sum-equality-filter` (D-13), `some-to-count-ge-1`, `not-some-to-count-eq-0`, `all-counts-not-holding`, `all-null-g-does-not-hold`, `or-inside-filter`, `not-equal-filter`, `ordered-comparison-filter`, `bound-from-inputs`, `start-of-week-bound`, `month-of-input-bound`, `today-as-bound-input`, `role-test-or-aggregate`, `derived-value-in-filter-not-lowered`, `nested-rows-not-lowered`, `two-records-not-lowered`, `text-to-date-not-lowered` (D-19) |
+| `lower/roles.json` | `access-in-literal-user-roles-to-memberofrole`, `precondition-role-bind-boolean`, `role-from-caller-input-refused` (D-22) |
+| `bind/input-checks.json` | `quarter-hours-refuses-declared-code`, `monday-check`, `not-future-uses-clock`, `month-format`, `order-input-checks-before-entity`, `order-forbidden-required-invalid-first`, `no-assert-emitted`, `declared-code-from-bind-refusal`, `same-issued-at-same-bound-values`, `bound-values-not-in-typed-inputs` (D-20, D-19) |
+| `validate/state.json` | `precondition-reads-cross-row-derived-warns`, `access-rule-reads-cross-row-derived-warns`, `same-row-derived-no-warning`, `stored-field-no-warning` (D-23) |
+| `plan/stored-state.json` | `backfill-same-row-by-datastep`, `backfill-reading-other-rows-refused-not-set-based`, `month-lock-by-rule-no-entry-writes`, `month-lock-never-steps` (D-23) |
+| `lower/handlers.json` | `handler-declared-frame`, `handler-no-effects-emitted`, `aggregate-precondition-not-lowered-before-c4` (D-13, D-19), `notify-fixed-to-emit` (D-14), `notify-computed-not-lowered`, `connect-handler-not-lowered` (D-16) |
 | `plan/datasteps.json` | `fill-new-field-from-others`, `coalesce-and-concat`, `condition-in-subset`, `step-already-applied-skipped`, `step-order-kept`, `reads-other-rows-not-set-based`, `sum-over-rows-not-set-based`, `operator-outside-subset-not-lowered`, `now-not-lowered`, `insert-step-keys-refused`, `maxrows-default-10000`, `maxrows-declared-carried`, `maxrows-above-ceiling-refused`, `no-in-memory-pass`, `shape-not-null-fill-refused`, `null-fill-of-one-target-lowered`, `clock-never-read` (D-17) |
 | `plan/datasteps-equivalence.json` | `equal-inputs-equal-results-null-logic`, `coalesce-text-empty-string-refused`, `cat-null-operand-refused`, `cat-number-operand-refused`, `if-null-condition-selects-next`, `unary-minus-as-subtract`, `division-refused`, `date-operator-refused`, `over-38-digits-refused`, `depth-17-refused`, `nodes-257-refused` (D-17) |
 | `plan/diff.json` | `first-release-no-old`, `field-added`, `field-dropped-explicit-loss`, `type-change`, `access-rule-changed`, `action-removed`, `unchanged-empty-plan` |
@@ -132,6 +138,8 @@ run by the host's workers with the harness, on both databases:
 | A handler that never answers | Its transaction ends at the host's deadline, no write lock is held, and the caller gets `HANDLER_UNAVAILABLE` |
 | A handler that returns an undeclared write | Nothing is applied and the caller gets `HANDLER_FAILED` |
 | Kill and restart between receipt and reply | The same key replays the stored outcome and the handler is not called (SD-911 gate) |
+| An action that reads the clock, called with an `issued_at` farther from the store clock than the skew bound, such as a backdated call on a not-future action | Refused with `INVALID` after the receipt decision; the same call within the bound is accepted (D-19, D-20) |
+| A key replayed after the clock has moved on | The stored outcome is returned, and the bound values recomputed from the later clock are not used |
 | A changed document over existing rows | The re-admitted document keeps the rows and refuses a change that loses meaning (SD-007) |
 
 ## Versioning

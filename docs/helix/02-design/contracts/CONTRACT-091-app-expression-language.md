@@ -81,6 +81,16 @@ validation (`EXPR_TYPE`); otherwise at evaluation.
 - `present(x)` is false for null, for `""` and for the empty list, and true otherwise.
   It never gives null.
 
+## Text against a date
+
+Comparing text with a date or an instant is a comparison of different types, so it is an
+error (`EXPR_TYPE`) under C-3, accepted on 2026-12-30: `row.week_start == "2026-11-23"` is
+`EXPR_TYPE`. This is a clarification of C-3, not a new decision. Text becomes a date only
+through a date operator, which accepts text as the operator table says: `date` of text that
+parses gives the date, and text that does not parse gives `EXPR_TYPE` (C-13).
+`row.week_start == date("2026-11-23")` holds when the field is that date. `parse-date` is
+the operator for written dates that may not parse, and gives null instead.
+
 ## Operators
 
 Arity is `[min, max]`, `*` for no maximum, checked at validation.
@@ -148,7 +158,7 @@ the item and `outer` to the enclosing `row`, one level only.
 | --- | --- | --- |
 | `today` | 0 | The clock's UTC date |
 | `now` | 0 | The clock. No clock in the context: `EXPR_SCOPE` **[change C-11]** |
-| `date` | 1 | The date part of an instant, or a date |
+| `date` | 1 | The date part of an instant, or a date; text that parses as a date or an instant gives its date, other text is `EXPR_TYPE` **[change C-13]** |
 | `month` | 1 | `YYYY-MM` text of a date or instant |
 | `start-of-month`, `start-of-week` | 1 | The first day of the month, or the Monday on or before the date |
 | `add-days` | 2 | The date `n` days later; `n` a whole number |
@@ -209,7 +219,9 @@ These forms have the same meaning as CONTRACT-081's `Expr` for every input, so t
 lowering in CONTRACT-092 may emit them: literals; `var` of a row field, `user.key`,
 `user.roles`, or an input; `==`, `!=`, `<`, `<=`, `>`, `>=`; `and`, `or`, `not`; `in` with
 a list of literals; `present` on a field; and, through relationships,
-`some(related(r), …)` and `count(related(r), …)` compared with a literal. Every other
+`some(related(r), …)` and `count(related(r), …)` compared with a literal. The widenings of CONTRACT-092 D-18 to D-22 add `params.<entity>.<field>` and its to-one
+relationships, `in(<literal>, user.roles)`, checks over inputs alone, and the aggregate forms
+of D-19. Every other
 form is evaluated only by the interpreter (CONTRACT-092). `sum` and `count` over `rows`
 filtered by equality, compared with a bound, are accepted for this subset with an
 aggregate `assert` (CONTRACT-092 D-13, owner 2026-12-30), and are not in it until

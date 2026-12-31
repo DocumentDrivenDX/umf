@@ -79,7 +79,7 @@ place, whatever the host does meanwhile:
 | `app.validate` | A document | Diagnostics `{code, path, severity}` |
 | `app.evaluate` | A rule, a scope, optional `data` (records with their rows, and relationships), optional clock | A value or an expression error (CONTRACT-091) |
 | `app.lower` | A document | Row rules and refusal-coded constraints for `umf.tables`; one `tx/2` action per recipe action; for each handler action its declared reads, write frame, channels and failures; read sets for the records the app shows; and every construct not lowered, as `APP_NOT_LOWERED` with its path and reason |
-| `app.bind` | A document, an action id, the identity, the parameters, fresh keys, the clock | The `tx/2` invocation inputs (for a handler action, the inputs the handler is called with), or a refusal decided without data (`FORBIDDEN`, `REQUIRED`, `INVALID`) |
+| `app.bind` | A document, an action id, the identity, the parameters, fresh keys, and the invocation's `issued_at` as its clock | The `tx/2` invocation inputs (for a handler action, the inputs the handler is called with), or a refusal decided without data: `FORBIDDEN`, `REQUIRED`, `INVALID`, and the failure codes the action declares for its input checks (D-20) |
 | `app.admit_reads` | The lowered handler action and the declared read-set responses | Ok, or `HANDLER_READ_INCOMPLETE` when any response is partial ("Handler actions") |
 | `app.admit_answer` | The lowered handler action, the bound inputs, and the handler's answer `{outcome, effects, messages}` | The answer's effects as a `tx/2` action document ready for `admit_action_tx2`, with its publications, or a refusal naming what the answer exceeded ("Handler actions") |
 | `app.interpret` | A document, an action id, and the `tx/2` outcome or the core's classified native failure | The app outcome `{ok:true, created?, changed}` or `{ok:false, code, field?}` |
@@ -132,8 +132,9 @@ lowered rules to sample rows ("The preview store").
 
 For each record, `app.lower` emits the select rule:
 
-- No access rules: `allow` for the person audience. Without an identity, nothing is
-  visible **[change D-1]**.
+- No access rules: no select rule is emitted, so the record is visible to nobody (deny
+  by default). The owner answered on item 510 on 2026-12-31 "Visible to nobody (deny by
+  default)". Without an identity, nothing is visible either **[change D-1]**.
 - Otherwise `any` over the record's rules. Each rule becomes `all` of `any` over
   `memberOfRole` for each of its roles, and its `when` lowered.
 
@@ -164,8 +165,8 @@ calls.
   checks them natively, with RFC 3339 instants by CONTRACT-065 **[change D-7]**, and
   `allowedValues` and every facet CONTRACT-081 enforces.
 
-Entity parameters become key inputs. A row the person cannot see is detected by the
-database, below.
+Entity parameters become key inputs, bound to their row; a row the person cannot see is
+`NOT_FOUND`, from the leading asserts of "Widened lowering for preconditions" **[D-18]**.
 
 **Effects.** A `graph-write` recipe lowers in order to `tx/2` effects
 ([CONTRACT-911](CONTRACT-911-transactional-action-profile-v2.md)):
@@ -187,8 +188,9 @@ carries the precondition's failure code, and its `where` is the rule lowered und
 subset. A precondition is evaluated as the person, so it sees only visible rows
 **[change D-3]**. A precondition that must see hidden rows, such as a unique name, is
 written as a unique index or a check with that `refusal.code` (SD-035). The database then
-enforces it, and the precondition is removed from the action. Anything else is
-`APP_NOT_LOWERED`.
+enforces it, and the precondition is removed from the action. Entity fields, to-one
+relationships, aggregates, input checks and role tests have their places in "Widened
+lowering for preconditions" (D-18 to D-22). Anything else is `APP_NOT_LOWERED`.
 
 **Outcome.** `app.interpret` maps:
 
@@ -196,7 +198,7 @@ enforces it, and the precondition is removed from the action. Anything else is
 | --- | --- |
 | Committed | `{ok:true, created, changed}`: `created` is the first inserted key, and `changed` lists `{record, key}` per effect, in order |
 | `expect_unmet` on a precondition's `assert` | That precondition's failure code |
-| `expect_unmet` on an entity's exact-key effect | `NOT_FOUND`, with `field` set to the parameter |
+| `expect_unmet` on an entity parameter's leading assert, or on the exact-key effect of a created row | `NOT_FOUND`, with `field` set to the parameter |
 | The classifier's `PRECONDITION_FAILED` | The result's code, from the refusal table (SD-035) |
 | The classifier's `CONFLICT` | The result's code: a refusal-coded unique constraint's code, else `CONFLICT` **[change D-6]** |
 | The classifier's `DENIED` | `FORBIDDEN` |
@@ -244,7 +246,7 @@ version:"1"}, handler:{id, version}}` and, with its parameters, `authorization` 
 | Member | Meaning |
 | --- | --- |
 | `reads` | Ids of read sets (CONTRACT-090) of the document. The handler sees only these responses, served as the person. At most 16, and the read-set bounds apply |
-| `writes` | The write frame: for each record the fields it may write, and the effect kinds it may use, from exact-key `insert`, `set`, `delete`; selector `set`, `delete` and `assert` (CONTRACT-912); and `maxEffects`, at most 256 |
+| `writes` | The write frame: for each record the fields it may write, and the effect kinds it may use, from exact-key `insert`, `set`, `delete`; selector `set`, `delete` and `assert` (CONTRACT-912), each with a `limit` within the executor's published ceiling; and `maxEffects`, at most 256 (effects, not rows) |
 | `channels` | The `emit` channels it may stage (CONTRACT-913) |
 
 `app.lower` emits the handler identity, these declarations and the row rules for the
@@ -328,19 +330,162 @@ studio's authoring chooses by what the document needs **[D-15]**:
 - **Selector effects.** When the entries must change too, a handler action returns a
   selector `set` with a `limit` (CONTRACT-912), inside its declared frame.
 
-## Preconditions over aggregates
+## Widened lowering for preconditions
 
-The lowering subset carries `count` of related rows compared with a literal, and no
-`sum`. A precondition such as "the hours already logged that day plus these hours is at
-most eight" therefore does not lower today. Two ways close it **[D-13]**:
+The owner answered on item 510 on 2026-12-31 "All widenings plus stored state (about 7
+handlers)" to how far umf-app should go to shrink the handler path for workflow apps
+like Timesheets. The widenings below are D-18 to D-23. Each keeps the decision in the
+database or at bind time; none moves a decision into code.
 
-- CONTRACT-912 gains an aggregate expectation on `assert`, and the subset gains `sum`
-  and `count` over `rows` filtered by equality with parameters or row fields, compared
-  with a bound. That is a change to CONTRACT-912, accepted by the owner (Q-3) to follow the handler
-  path, and not made here.
-- Until then the action is a handler action, as the owner decided (Q-3: "Yes, after handler actions work"). The handler reads the day's entries
-  through a declared read set and returns either the writes or one of the action's
-  declared failure codes. Consistency is the `SERIALIZABLE` transaction above.
+**The order of refusals** for a call, for every action, is:
+
+1. `app.bind`, without data: `FORBIDDEN`, then `REQUIRED` and `INVALID` in parameter order.
+2. `app.bind`, without data: the input preconditions (D-20), in declaration order.
+3. The leading entity asserts (D-18): `NOT_FOUND` with `field` set to the parameter, in
+   parameter order.
+4. The remaining preconditions as `assert`, in declaration order.
+5. The effects.
+
+A row the person cannot see is therefore `NOT_FOUND` before any precondition that reads
+it can refuse, so no refusal reveals that a hidden row exists (D-3). This is the order
+the change report asked for (its question 8); it changes which code a person sees first
+when several would fail.
+
+### Entity parameters and to-one relationships (D-18, D-21)
+
+An action input that names a record by key is an entity parameter, and the call binds it
+to that row. `app.lower` emits, first among the action's asserts, one exact-key `assert`
+per entity parameter that expects exactly one row visible to the person; unmet is
+`NOT_FOUND` **[D-18]**. A precondition then reads the row's stored fields as
+`params.<x>.<field>`, and lowers to the `assert`'s `where` over that row, in the subset
+as a field of the row. `present`, `in` over literals and comparisons with literals apply
+to it as to any field.
+
+`params.<x>.<rel>.<field>`, a stored field of the row's to-one relationship, lowers
+through the foreign key field the relationship names (`foreignKeys`), to a lookup of the
+related row by that key, at most two relationships deep **[D-21]**. The related row is
+read as the person: a related row the person cannot see makes the condition unknown, so
+the precondition's own failure code is the refusal (D-3). A to-many relationship, or a
+derived value on the related row that reads other rows, is `APP_NOT_LOWERED`.
+
+### Aggregate preconditions, widened (D-19)
+
+CONTRACT-912's `assert` gains an aggregate expectation, as accepted in Q-3
+("Yes, after handler actions work"): `{fn:"count"|"sum", field?, where, compare:{op,
+bound}}` over one record, decided by the database in the invocation's transaction. D-13
+named `sum` and `count` with equality filters. D-19 widens the forms that lower to it:
+
+- `some(rows(r, f))` is `count(f) >= 1`, and `not(some(rows(r, f)))` is `count(f) = 0`;
+  `all(rows(r, f), g)` is `count(f and not holds(g)) = 0`, where a `g` that is null does
+  not hold (CONTRACT-091 "Null logic and truth");
+- `and`, `or` and `not` inside the filter, with `!=`, `<`, `<=`, `>`, `>=` against
+  literals, parameters, the row's fields or the bound;
+- a bound or a filter value that is a function of the inputs, built from `start-of-week`,
+  `start-of-month`, `month`, `add-days`, `date`, `+`, `-` and `*` over parameters and the
+  invocation's `issued_at` (`today()` is its UTC date, taken as a bound input by
+  `app.bind`; see "The clock of `app.bind`").
+  The functions are those of CONTRACT-091 and are computed by `app.bind`, so the
+  statement carries plain values;
+- a role test (D-22) inside an `or` with an aggregate.
+
+Not widened: a filter or bound that reads a cross-row derived value (D-23), `rows` nested
+in a filter, a second record in one aggregate, and any text-to-date reading (CONTRACT-091
+"Text against a date"). These stay `APP_NOT_LOWERED`, and the action is a handler action.
+The aggregate is decided by the database, so a concurrent change ends in `RETRY` as for
+any `SERIALIZABLE` statement.
+
+Until CONTRACT-912 carries the aggregate (C4), `app.lower` reports each of these
+preconditions as `APP_NOT_LOWERED`, a host refuses that document, and the action may be a
+handler action meanwhile. The handler reads the rows through a declared read set whose
+`input` binds (CONTRACT-090) take their values from the action's bound parameters, so it
+reads one person's entries for one day, not every entry; consistency is the
+`SERIALIZABLE` transaction.
+
+### The clock of `app.bind`
+
+The clock that `app.bind` receives is the invocation's `issued_at` (SD-911 section 2), not
+the host's current time. A retry or a replay therefore recomputes identical values. The
+values `app.bind` computes, such as clock-based bounds (`today()`, D-19) and the role
+booleans (D-22), derive only from the caller's inputs, the signed identity and `issued_at`,
+and are not added to the typed inputs that the binding digest covers: those inputs, the
+principal in the receipt scope and `issued_at` already fix them. A replay returns the
+stored outcome (`decide_receipt_tx2` runs first) whatever the clock is later.
+
+`issued_at` is supplied by the caller, and CONTRACT-911 bounds it only by the future skew
+and by retention. A caller could therefore backdate it to move `today()`, a
+`start-of-week` bound or a "past" or "not in the future" check. For an action whose input
+checks (D-20) or aggregate bounds (D-19) read the clock, the host refuses at execute with
+`INVALID`, after `decide_receipt_tx2` so that a replay is unaffected, an `issued_at`
+farther from the authoritative store clock than a clock-skew bound, in either direction.
+The bound is tighter than retention. Its default is 5 minutes, and a host may configure
+it. An action that reads no clock has no such bound beyond CONTRACT-911's.
+
+### Input checks at bind time (D-20)
+
+A precondition that reads only `params`, `user` and the clock, with no rows and no
+entity field, is checked by `app.bind`, before any data is read, and refuses with the
+action's declared failure code, not `INVALID` **[D-20]**. Like the role check (D-5,
+"Authorization"), these checks bind only callers that go through `app.bind`. The database
+does not enforce them, because they are not statements. A host must therefore never
+invoke the lowered `tx/2` action directly. Quarter-hour, "is a Monday",
+"not in the future" and a month format are examples. `app.lower` emits no `assert` for
+them. Their order among themselves is declaration order, and they come before the entity
+asserts (the order above).
+
+### Role membership (D-22)
+
+`in(<literal>, user.roles)`, and `not` of it, lowers, in an access rule to
+`memberOfRole`, and in a precondition to a boolean bind input that `app.bind` computes
+from the signed identity's roles (D-5), so that it can sit in an `or` with an aggregate
+inside one `assert`. This is a role test, never an input from the caller.
+
+### Where it stays a handler action
+
+Behaviour that writes many rows or computes the new state from other rows stays a handler
+action (D-12, D-15), whatever lowers around it. Preconditions that read a cross-row
+derived value are the next section's.
+
+## State that actions store (D-23)
+
+A modelling rule for apps whose preconditions or access rules depend on workflow state
+**[D-23]**: state that a precondition or an access rule reads is stored in plain fields,
+written by the actions that change it. A single-row write is a recipe effect. A write to
+many rows is a handler action's selector effect (D-15, C5). Derived values are for
+display. `app.lower` never lowers a precondition or access rule that reads a derived value
+whose expression reads other rows (it is `APP_NOT_LOWERED`), and `app.validate` warns
+before that, with `APP_STATE_DERIVED_READ`, naming the rule and the derived value and
+pointing here.
+
+**What changes in meaning when state is stored** (the change report's list, owner
+decision of 2026-12-31 to include stored state):
+
+- A stored flag, such as whether a decision still counts after a resubmission, is set by
+  the actions in the order they ran. A derived rule compares values on every read. They
+  agree when the actions run in order and differ for a tie in time, for rows written
+  outside the actions (samples, imports, an administrator's correction) and for a later
+  change to the value compared.
+- A stored state, such as whether a request has been applied, changes only when an action
+  writes it. A request stays open after the entry matches unless the action that changes
+  the entry also closes the request, which is a many-row write and a handler.
+- Two sources of truth: a derived value shown on a screen and the stored one that decides
+  agree only if every write goes through the actions.
+- A stored field is read from its own row, so it no longer depends on which other rows
+  the person may read (D-3).
+
+**Existing rows.** A stored field on rows already there is filled by a release data step
+(D-17) where the step can express it from the same row. A step that must read other rows
+is `APP_DATASTEP_NOT_SET_BASED`; then the host's own migration or a handler fills it, and
+the migration plan says so (`app.plan` refusal).
+
+**The bounds.** `maxEffects`, at most 256, counts effects: a selector effect is one effect
+however many rows it touches. A selector effect's row ceiling is separate: its `limit`
+(CONTRACT-912) is declared in the write frame within the executor's published ceiling.
+Handler selector effects do not step: `app.admit_answer` refuses an answer over
+`maxEffects`, or a selector effect whose matches exceed its `limit` (`on_limit` is
+`reject`), with `HANDLER_LIMIT`, and nothing is applied. A write that would touch more
+rows than that, such as locking every entry of a month, is a lock by rule (D-15): one
+write of the month's lock row, with the entries' row rules refusing writes to a locked
+month, so the lock needs no write to the entries and has no partial state.
 
 ## Release data steps and the migration plan
 
@@ -463,7 +608,7 @@ so by name **[G2]**.
   for the identity, in the model's row order, with the same shape as a host's
   read-set response, so that `app.derive` takes either.
 - **Writes.** A bound `tx/2` invocation applies its `assert`, exact-key, `insert/1` and
-  selector effects (CONTRACT-912, with `limit`, `expect` and `on_limit`) in order, each
+  selector effects (CONTRACT-912, with `limit`, `expect` and `on_limit` `reject`) in order, each
   checked against the lowered row rule for its command, and returns the `tx/2` outcome.
   A failed step leaves the rows unchanged. The only native failures it reports are
   `CONFLICT` on a duplicate key and `DENIED` on a rule that refuses; anything it cannot
@@ -530,7 +675,7 @@ diagnostic codes for the members in scope, and adds:
 
 ## Errors and limits
 
-Release data steps add `APP_DATASTEP_NOT_SET_BASED`, `APP_DATASTEP_NOT_LOWERED`, `APP_DATASTEP_SHAPE`, `APP_DATASTEP_BOUND` and `APP_DATASTEP_KEYS`. Handler actions add `HANDLER_FAILED`, `HANDLER_UNAVAILABLE`, `HANDLER_READ_INCOMPLETE` and the refusals of `app.admit_answer`. App refusal codes are `FORBIDDEN`, `NOT_FOUND`, `REQUIRED`, `INVALID`, the action's
+`APP_STATE_DERIVED_READ` is a warning from `app.validate`. Release data steps add `APP_DATASTEP_NOT_SET_BASED`, `APP_DATASTEP_NOT_LOWERED`, `APP_DATASTEP_SHAPE`, `APP_DATASTEP_BOUND` and `APP_DATASTEP_KEYS`. Handler actions add `HANDLER_FAILED`, `HANDLER_UNAVAILABLE`, `HANDLER_READ_INCOMPLETE` and the refusals of `app.admit_answer`. App refusal codes are `FORBIDDEN`, `NOT_FOUND`, `REQUIRED`, `INVALID`, the action's
 declared failure codes, the codes of refusal-coded constraints, `CONFLICT` and
 `NATIVE_FAILURE`. `RETRY` is a host retry, not an app refusal. The limits are CONTRACT-091's. The size of a read-set response is the
 read-set contract's limit.
@@ -539,7 +684,7 @@ read-set contract's limit.
 
 | Id | The studio's JavaScript | This contract |
 | --- | --- | --- |
-| D-1 | A record with no access rules is visible to anyone, without an identity too; access `when` is evaluated in memory over all rows | Row rules only, enforced natively; no identity, no rows |
+| D-1 | A record with no access rules is visible to anyone, without an identity too; access `when` is evaluated in memory over all rows | Row rules only, enforced natively. A record with no access rules is visible to nobody (owner, 2026-12-31); no identity, no rows |
 | D-2 | Derived values are computed over every row, so they can summarise rows the person cannot see | Over the person's read-set response only |
 | D-3 | Preconditions see every row, so a refusal can reveal that a hidden row exists | As the person; hidden-row conditions become refusal-coded constraints |
 | D-4 | Derived values take three passes in declaration and record order, and silently stop at depth three | Dependency order; cycles refused |
@@ -556,3 +701,9 @@ read-set contract's limit.
 | D-15 | A recipe or step may write any number of rows in the engine; batches run in it | Lock by rule, or a handler's bounded selector effects; batches are host loops over single calls |
 | D-16 | `sources`, `schedules` and `umf.connect` handlers run in the studio's engine | Out of scope: refused by name, the studio keeps them |
 | D-17 | Release data steps run in memory, over at most 10,000 rows | Allowed in v1 as set-based SQL in the migration (owner, 2026-12-30). `app.plan` lowers them to statements the host runs in its migration transaction. Narrows D-11 for data steps only; D-11's text stands for the rest |
+| D-18 | An entity input is a key; preconditions look the row up with `some(rows(...), id == params.x and ...)` | The call binds an entity parameter to its row, `NOT_FOUND` comes from leading asserts before any precondition, and `params.<x>.<field>` reads that row (owner, 2026-12-31) |
+| D-19 | Aggregate preconditions are evaluated in memory | The aggregate `assert` also accepts `some`, `not(some)`, `all`, `and`/`or`/`not` and `!=` or ordered comparisons in the filter, and bounds built from inputs and the date functions, database-decided (owner, 2026-12-31). Widens D-13 |
+| D-20 | Conditions on the inputs alone are evaluated with the rows | Checked by `app.bind` before any data, with the action's declared failure code; they come before the entity asserts |
+| D-21 | Relationships of the entity row are read through derived values | `params.<x>.<rel>.<field>` over a to-one relationship, at most two deep, read as the person |
+| D-22 | `in("finance", user.roles)` is evaluated in memory | A role test: `memberOfRole` in access rules, a bind-computed boolean in preconditions |
+| D-23 | Preconditions and access rules read derived values computed over other rows | Workflow state read by a precondition or an access rule is stored in plain fields written by the actions; `app.validate` warns `APP_STATE_DERIVED_READ`; derived values are for display |

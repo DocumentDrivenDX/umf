@@ -114,7 +114,15 @@ at `460c8dbf`.
    team row is inserted as the person and the creator's admin row under the batch
    audience, in one transaction the host owns (ADR-010 decision 1). `app.lower` marks
    that insert `bootstrap` (CONTRACT-092, "Actions").
-8. **Code, where an app needs it, has one narrow place.** An action that does not lower
+8. **Workflow state is stored, not derived.** State that a precondition or an access rule
+   reads lives in plain fields written by the actions that change it; derived values are
+   for display (CONTRACT-092 "State that actions store", D-23). A single-row write is a
+   recipe effect, and a write to many rows is a handler's selector effect (D-15, C5).
+   `app.validate` warns `APP_STATE_DERIVED_READ` when a rule reads a cross-row derived value.
+   Existing rows are filled by a release data step (D-17) where it can express it from the
+   same row, else by the host's own migration or a handler. A selector effect is bounded by
+   `maxEffects`, at most 256; a write over a selector `limit` or `maxEffects` is `HANDLER_LIMIT`, not stepped, and a month lock is a lock by rule.
+9. **Code, where an app needs it, has one narrow place.** An action that does not lower
    is bound to a registered handler under CONTRACT-900. The host gives it declared reads
    served as the person, `app.admit_answer` checks what it returns against a declared
    write frame, and the database applies its rules to every write (CONTRACT-092,
@@ -244,6 +252,29 @@ entries must change, and batches are host loops) and D-16 (`sources`, `schedules
 - *Shared preview for invited testers.* Answer: "In-browser only; an operator may add a
   preview environment later". Accepted: see section 12.
 
+**Q-9 and Q-10 (item 510, 2026-12-31).** The owner answered these after the studio's
+Timesheets change report (studio PR 16, section 6 and section 10):
+
+- *Q-9.* Asked as: "How far should umf-app go to shrink the handler path for workflow apps
+  like Timesheets?" Answer: "All widenings plus stored state (about 7 handlers)". Accepted
+  as D-18 to D-23 (CONTRACT-092 "Widened lowering for preconditions" and "State that
+  actions store"): entity parameters (D-18), the wider aggregate `assert` (D-19), input
+  checks at bind time (D-20), to-one relationships of entity parameters (D-21), role
+  membership (D-22) and the stored-state modelling rule (D-23). Section 9 says where each
+  lands. "About 7 handlers" is the report's expected count for Timesheets, not a result.
+- *Q-10.* Asked as: "A record with no access rules: visible to nobody, or to everyone
+  signed in?" Answer: "Visible to nobody (deny by default)". Accepted. This is what Q-1
+  and D-1 said; CONTRACT-092 "Access" said `allow` for a record with no rules, and now
+  agrees: a record with no access rules is visible to nobody.
+
+Also a clarification, not a decision: under C-3 as accepted, comparing text with a date is
+mixed types and an error (`EXPR_TYPE`); text becomes a date only through a date operator
+(CONTRACT-091 "Text against a date").
+
+Not decided here, from the same report's section 10: the folding of
+`first(map(related(r), f)) == x` into an existential for to-one relationships (its question
+6), and a case-insensitive refusal-coded unique constraint (its question 10). They stay open.
+
 Decided elsewhere, not asked here:
 
 - The slice order, read-only screen first: ADR-010, "Order of work", and its decided
@@ -273,8 +304,8 @@ pull request; this design references it and does not restate it.
 | A1 | The `where` row rule | SD-035 slice 1 | 1 week |
 | A2 | Read sets, one statement per read set | SD-037 | 4 to 5 weeks |
 | A3 | `umf-app`: `evaluate` and validation of `umf.app.expr/2` | This design | 2 weeks |
-| A4 | `umf-app`: the package, `validate` | This design | 1 week |
-| A5 | `umf-app`: `lower` for access and read sets | This design, after A1 and A2 | 1.5 weeks |
+| A4 | `umf-app`: the package, `validate`, with the `APP_STATE_DERIVED_READ` warning (D-23) | This design | 1.5 weeks |
+| A5 | `umf-app`: `lower` for access and read sets, with deny by default for a record with no rules (D-1) and role tests in access rules (D-22) | This design, after A1 and A2 | 1.5 weeks |
 | A6 | `umf-app`: `derive` | This design | 1 week |
 | A7 | The corpus for A3 to A6, and the studio's reference adapter and change report | This design, UMF and the studio | 1.5 weeks |
 | A8 | A3 to A6 through the Python and TypeScript interfaces | This design | 0.5 to 1 week |
@@ -284,7 +315,7 @@ pull request; this design references it and does not restate it.
 
 - **Calendar:** about 6 to 8 weeks. The SD-035 lane is A1, A9 and A10, 4 to 5.5 weeks.
   The other lane is A2 beside A3, A4, A6, A7 and A11, then A5 and A8.
-- **Effort:** 8 to 10.5 weeks of dependencies and 9.5 to 10 weeks of this design.
+- **Effort:** 8 to 10.5 weeks of dependencies and 10 to 10.5 weeks of this design.
 
 **Track B, writes and checks.** It follows track A.
 
@@ -292,13 +323,13 @@ pull request; this design references it and does not restate it.
 | --- | --- | --- | --- |
 | B1 | `tx/2` as pure functions, with exact-key effects, `insert/1` and `assert` | SD-911, cut to that subset | 2 to 2.5 weeks |
 | B2 | Weft's statement program for those effects | Weft | 1 to 1.5 weeks |
-| B3 | `umf-app`: `lower` for actions, `bind`, `interpret`, and team creation's `bootstrap` mark | This design, after B1 | 1.5 to 2 weeks |
+| B3 | `umf-app`: `lower` for actions, `bind`, `interpret`, and team creation's `bootstrap` mark; with the widenings that need no new database form: entity parameters and their leading asserts (D-18), to-one relationships (D-21), input checks at bind time (D-20), role tests in preconditions (D-22), and the order of refusals | This design, after B1 | 2.5 to 3 weeks |
 | B4 | `umf-app`: `samples`, `checks`, and their database cases in ADR-010's harness, in CI on PostgreSQL 18 | This design | 1.5 weeks |
 | B5 | `app.preview` for writes: exact-key effects, `insert/1` and `assert`, one invocation at a time | This design | 1.5 to 2 weeks |
 | B6 | The database gates (CONTRACT-093, ADR-010 decision 4) | The host's workers | 1 week |
 | B7 | The studio uses the TypeScript interface for preview and authoring of these members | The studio | 1.5 weeks |
 
-- **Effort:** 3 to 4 weeks of dependencies, 4.5 to 5.5 weeks of this design, 1 week
+- **Effort:** 3 to 4 weeks of dependencies, 5.5 to 6.5 weeks of this design, 1 week
   of the host's and 1.5 weeks of the studio's.
 
 **Track C, the handler path.** It follows track B, and it is needed only by documents
@@ -309,11 +340,11 @@ that use it.
 | C1 | `app.lower` for handler declarations, `app.admit_reads` and `app.admit_answer` | This design, after B1, SD-911's pre-decided rejection input for `interpret_tx2`, and C5 for selector effects in a handler's frame (dependencies) | 1.5 to 2 weeks |
 | C2 | The corpus for C1 (`admit/`, `lower/handlers.json`) | This design | 0.5 week |
 | C3 | The host: handler registry, the deadline, the host acceptance cases of CONTRACT-093 | The host's workers | 1.5 to 2 weeks |
-| C5 | Selector effects as functions: `set` and `delete` with `where`, `limit` and stepping (CONTRACT-912), which B1 cuts from the first subset, and Weft's statements for them | SD-911 section 2.1 ("the rest follow") and Weft, after B1; sized in SD-911 | Not sized here |
-| C4 | An aggregate `assert` in CONTRACT-912 and its lowering (Q-3, after C1 to C3) | SD-911 and Weft | 2 to 3 weeks |
+| C5 | Selector effects as functions: `set` and `delete` with `where` and `limit` (CONTRACT-912, no stepping in handlers), which B1 cuts from the first subset, and Weft's statements for them | SD-911 section 2.1 ("the rest follow") and Weft, after B1; sized in SD-911 | Not sized here |
+| C4 | The aggregate `assert` in CONTRACT-912, widened as D-19 (`some`, `not(some)`, `all`, `or`, `!=`, bounds from inputs and the date functions), its Weft statement, and `app.lower` for it (Q-3, after C1 to C3) | SD-911 and Weft; the lowering in this design, 0.5 week | 3 to 4.5 weeks |
 
-- **Effort:** 2 to 2.5 weeks of this design (C1, C2), 1.5 to 2 weeks of the host's (C3) and
-  2 to 3 weeks of dependencies (C4). Tracks A, B and C together are 16 to 18 weeks of this
+- **Effort:** 2.5 to 3 weeks of this design (C1, C2 and C4's lowering), 1.5 to 2 weeks of the host's (C3) and
+  3 to 4.5 weeks of dependencies (C4). Tracks A, B and C together are 18 to 20 weeks of this
   design.
 
 **Track D, the studio's browser surface.** It serves the app builder, which runs most
@@ -327,7 +358,7 @@ D2 follows C1 and C5, and D3 follows D2.
 | D3 | `app.run_case` and its corpus (G1), handler-step cases included | This design, after D2 and B4 | 0.5 to 1 week |
 | D4 | The package budget of section 12 and its benchmark (G4) | This design, with A8 | 0.5 to 1 week |
 
-- **Effort:** 3 to 5 weeks of this design. Tracks A to D together are about 19 to 23
+- **Effort:** 3 to 5 weeks of this design. Tracks A to D together are about 21 to 25
   weeks of this design.
 
 **Track E, release data steps and the migration plan (D-17).** It follows the lowering
@@ -345,7 +376,7 @@ and every other data step is refused by name (`APP_DATASTEP_SHAPE`).
 | E3 | The corpus (`plan/`) | This design | 0.5 week |
 | E4 | The host: run the plan in its migration transaction, the ledger of applied step ids, `maxRows` checks | The host's workers, on Batten's re-admission records and SD-007 | Not sized here |
 
-- **Effort:** 3 to 4 weeks of this design. Tracks A to E together are about 22 to 27 weeks
+- **Effort:** 3 to 4 weeks of this design. Tracks A to E together are about 24 to 29 weeks
   of this design.
 
 **Sized in ADR-010, not here.** The one dispatch to the wheel and the WebAssembly
@@ -410,7 +441,9 @@ column's alternative is not known until A7 (section 13).
 | Page data | Read sets, one per record shown | Host runs, database filters |
 | Actions (27, all `graph-write`) | `tx/2` actions: `insert/1`, exact-key effects | Host runs Weft's statements, database |
 | Preconditions | `assert` before the effects, with the failure code | Database |
-| A limit over a sum, such as hours a day | An aggregate `assert` after D-13; until then a handler action | Database, or handler plus `SERIALIZABLE` |
+| A limit over a sum, such as hours a day, and other aggregate preconditions | The aggregate `assert` (D-13, widened by D-19); until C4, a handler action | Database, or handler plus `SERIALIZABLE` |
+| A condition on a looked-up record | An entity parameter and `params.<x>.<field>` (D-18, D-21) | Database |
+| A condition on the inputs alone | `app.bind`, before any data (D-20) | UMF function |
 | Submit a week and lock its entries | Lock by rule, with one exact-key `set` on the week; else a handler's selector `set` (D-15) | Database, or handler |
 | Team creation and its first admin | Person's `tx/2` action and a `bootstrap` membership the host writes under the batch audience | Host, one transaction |
 | Messages | `emit` effects (D-14), or handler `messages` | Host stages, after commit delivers |
@@ -418,6 +451,15 @@ column's alternative is not known until A7 (section 13).
 | Steps, `umf.connect`, schedules | None in this version | Refused, or a handler action (steps) |
 
 Nothing in the table needs the host to read every row of a record and decide in code.
+
+**Expected Timesheets result (not a measurement).** The change report (studio PR 16)
+counted 16 of 27 actions as handler actions on the contracts as accepted at 30 Dec
+2026. With the widenings D-18 to D-22 and the stored-state rule D-23, the report's
+reading is that about 7 stay handlers: `log-time`, `submit-week`, `resubmit-week`,
+`approve-project`, `return-project`, `lock-month` and `withdraw-week`. Each writes many
+rows or computes the new state from other rows. If a month lock is a lock by rule (D-15)
+and `locked` stays derived, `lock-month` becomes a recipe. The remaining actions are
+recipes. This is the report's reading of the formulas; no lowering has run.
 
 **Between the Node worker's removal and track B (Q-4).** Nothing in this design serves a
 studio document before track B. The owner's answer is option 1 ("Remove Node alone;
@@ -538,6 +580,7 @@ initialization) are tried in that order.
 - A decimal carrier for the shared transport is not specified (`umf_core`'s `Value::Number` is binary64). A decimal field in
   scope or data of more than about 15 digits is text, so arithmetic and comparison on it give `EXPR_TYPE`. C-1 is exact end to
   end for expression literals and computed values only, not for stored decimal fields, until that carrier is specified.
+- The expected 7 handlers and the effect of each widening are the studio's change report's reading of the formulas. No lowering has run, and the report says so. That a month lock by rule (a lock row plus entry row rules, no stepping) needs no write to the entries is stated here as a design, not checked against SD-035's row rules in code.
 - Nothing here is tested by CI; every rule stays `draft` until its fixtures exist (ADR-011).
 - The Timesheets mapping in section 10 is from the counts above and from CONTRACT-092.
   The studio's daily-hours and week-submission rules were not read; PR 368's own
