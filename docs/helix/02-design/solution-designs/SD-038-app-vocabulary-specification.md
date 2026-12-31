@@ -535,6 +535,9 @@ initialization) are tried in that order.
 - The package budget's numbers are targets. No size, load time or call time was measured, and the benchmark is not built.
 - Which of the studio's `ops.mjs` operations, plain-words renderings and `umf.ux` checks use only the parse tree and the catalogue was read from the studio's own notes, not from its code here.
 - The studio's data step shape was not read here, so what lowers (D-17) is stated by what a step does, not by its members. SD-007's MIG-G02 admits one parameter-free UPDATE with one assignment under `isNull(target)`; D-17's wider lowering is the owner's "set-based SQL in the migration" read as a decision within it, and it depends on a named SD-007 extension. Until then only a null-fill of one target lowers.
+- A decimal carrier for the shared transport is not specified (`umf_core`'s `Value::Number` is binary64). A decimal field in
+  scope or data of more than about 15 digits is text, so arithmetic and comparison on it give `EXPR_TYPE`. C-1 is exact end to
+  end for expression literals and computed values only, not for stored decimal fields, until that carrier is specified.
 - Nothing here is tested by CI; every rule stays `draft` until its fixtures exist (ADR-011).
 - The Timesheets mapping in section 10 is from the counts above and from CONTRACT-092.
   The studio's daily-hours and week-submission rules were not read; PR 368's own

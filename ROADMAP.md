@@ -45,6 +45,10 @@ exercises it.
   worker as its own change, and the studio stays on its vendored Batten until umf-app writes exist. A document such
   as Timesheets, whose daily-hours limit needs a handler or the aggregate `assert`, waits for track C, or for the
   change report (A7) to show it does not need one; track B alone does not move production serving.
+- A decimal carrier for the shared transport: `umf_core`'s `Value::Number` is binary64, so a decimal field in scope or data of
+  more than about 15 digits is text and gives `EXPR_TYPE` in arithmetic and comparison. C-1 is exact for `umf.app.expr/2`
+  literals and computed values only, not for stored decimal fields, until a carrier is specified
+  (SD-038 section 13, CONTRACT-091 "The evaluate operation").
 - Saga and Actions: native execution conformance stays with the consumers; the vocabularies and assessment are here
   (`docs/helix/05-deploy/sagas.md`).
 - `umf.actions.tx/2` decisions as pure functions of the core, with execution left to the host: proposed, waiting for

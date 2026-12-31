@@ -171,11 +171,12 @@ record, the field that is its key, the declared type of each `date` and `timesta
 and the relationships by the source field that holds the target key. A row read from `data` carries `$record` and `$key`.
 `related` by relationship id reads forward from the source record and backward from the target; by name it reads from the end
 the name belongs to. An unknown record or relationship is `EXPR_INVALID`. `clock` is an RFC 3339 instant. Number literals in the expression text and the numbers the evaluation computes are exact decimals of at most 38 significant
-digits, and the result keeps every digit. Numbers in `scope` and `data`, and a number result, cross the shared transport
-as JSON numbers that `umf_core` reads as binary64 (`Value::Number` is an `f64`), so they are exact only to about 15
-significant digits. Until a decimal carrier for the shared transport is specified, a decimal field of more than about 15
-significant digits is passed as text, and is text, not a number, in the evaluation. That carrier is an open gap, tracked as
-its own item.
+digits, and the crate returns every digit. The shared transport reads a number result as binary64, so on every face a
+wide number result must be returned as text (for example with `cat`), as the corpus does. Numbers in `scope` and `data`
+cross the shared transport as JSON numbers that `umf_core` reads as binary64 (`Value::Number` is an `f64`), so they are
+exact only to about 15 significant digits. Until a decimal carrier for the shared transport is specified, a decimal field
+of more than about 15 significant digits is passed as text, and is text, not a number, in the evaluation. That carrier is an
+open gap, tracked in ROADMAP.md and in SD-038 section 13.
 
 The limits of "Errors and limits" (4,096 nodes, depth 64, 100,000 items in a list, 1 MiB of text, 1,000,000 operator
 applications) are the only constants the crate holds, and it does not export them.
