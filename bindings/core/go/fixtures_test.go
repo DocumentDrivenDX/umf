@@ -18,11 +18,7 @@ import (
 	"testing"
 )
 
-// hasLoneSurrogateEscape reports whether the raw JSON text carries a \uXXXX escape
-// that is an unpaired surrogate. The C ABI's JSON face refuses lone surrogates
-// (JSON_LONE_SURROGATE: JSON cannot carry them), so a case whose text holds one
-// cannot travel through this transport. The Rust corpus loop, which moves cases as
-// UTF-16 value trees, still runs them.
+// hasLoneSurrogateEscape reports whether raw JSON carries an unpaired surrogate escape.
 func hasLoneSurrogateEscape(raw []byte) bool {
 	for i := 0; i+5 < len(raw); {
 		if raw[i] != '\\' {
@@ -141,7 +137,7 @@ func TestFixtureCorpus(t *testing.T) {
 				continue
 			}
 			if hasLoneSurrogateEscape(raw) {
-				t.Logf("skipping %s#%s: the JSON face refuses lone surrogates; the Rust corpus runs it", file, c.ID)
+				t.Logf("skipping %s#%s: lone surrogate", file, c.ID)
 				continue
 			}
 			id := fmt.Sprintf("%s#%s", file, c.ID)

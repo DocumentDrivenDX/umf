@@ -45,6 +45,7 @@ DESCRIPTIONS = {
     "umf-metamodel": "Unified Metadata Format metamodel library.",
     "umf-metamodel-cli": "Command-line compiler for the Unified Metadata Format metamodel.",
     "umf-tagged-wire": "Tagged wire representation for Unified Metadata Format.",
+    "umf-truss-storage": "Truss storage logic as pure functions for Unified Metadata Format.",
 }
 INCLUDE = re.compile(r'(include(?:_str|_bytes)?!\s*\(\s*")([^"]+)')
 

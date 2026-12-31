@@ -1,0 +1,8 @@
+[package]
+name = "umf-truss-storage"
+version = "0.10.24"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
