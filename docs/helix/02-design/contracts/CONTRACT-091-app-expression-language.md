@@ -25,7 +25,7 @@ ddx:
 
 # CONTRACT-091: App expression language `umf.app.expr/2`
 
-**Profile:** `umf.app.expr/2`. **Status:** draft. Nothing in UMF implements it. The owner accepted the change list C-1 to C-14 on 2026-12-30 (SD-038 Q-1: "Accept both lists").
+**Profile:** `umf.app.expr/2`. **Status:** draft. The `umf-app` crate implements `app.evaluate` and the validation below (SD-038 slices A3); `app.parse`, `app.operators` and `app.serialize` are not built. The owner accepted the change list C-1 to C-14 on 2026-12-30 (SD-038 Q-1: "Accept both lists").
 The contract is accepted under ADR-011 when a `Fixtures:` line stands under every
 normative rule and its evidence passes.
 
@@ -159,6 +159,21 @@ the item and `outer` to the enclosing `row`, one level only.
 Null input gives null for every date operator. Text that is not a valid date or
 instant gives `EXPR_TYPE` **[change C-13]**. All date arithmetic is UTC on the
 proleptic Gregorian calendar. No host clock, time zone or locale takes part.
+
+## The evaluate operation
+
+`app/evaluate` takes `{rule, scope?, data?, clock?}` and returns `{value}` or `{diagnostics: [{code, path, message}]}`.
+`path` is a pointer into the expression JSON, or into the request for a request fault (`INVALID`). `scope` maps each root
+the caller gives (`user`, `app`, `row`, `params`) to a JSON value; those names are the roots `var` may start with, and
+`row`, `item` and `outer` are also roots inside item scope. `data` is
+`{records: {name: {key, types?, rows}}, relationships: [{id, name?, reverseName?, source, field, target}]}`: the rows of a
+record, the field that is its key, the declared type of each `date` and `timestamp` field (a `float` field is `EXPR_TYPE`),
+and the relationships by the source field that holds the target key. A row read from `data` carries `$record` and `$key`.
+`related` by relationship id reads forward from the source record and backward from the target; by name it reads from the end
+the name belongs to. An unknown record or relationship is `EXPR_INVALID`. `clock` is an RFC 3339 instant. Numbers cross the
+wire as JSON numbers, so a decimal of more than about 15 significant digits is not exact: numbers in the request and in the expression text are read as binary64.
+
+Fixtures: `fixtures/app/expr/*.cases.json` (CONTRACT-093).
 
 ## Parse, catalogue and serialiser
 

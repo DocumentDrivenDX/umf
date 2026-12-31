@@ -1,0 +1,24 @@
+{
+"profile":"umf.fixtures/1",
+"corpus":"app/expr/arithmetic",
+"version":"1",
+"description":"Exact decimals, rounding and division (C-1, C-6, C-7).",
+"cases":[
+{"kind":"operation","id":"plus-exact","section":"CONTRACT-091 Arithmetic and numbers, C-1","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"+\":[0.1,0.2]}"}},"change":"C-1","reference":0.30000000000000004,"expect":{"result":{"value":0.3}}},
+{"kind":"operation","id":"plus-null","section":"CONTRACT-091 Null logic and truth","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"+\":[1,null]}"}},"expect":{"result":{"value":null}}},
+{"kind":"operation","id":"plus-text-type","section":"CONTRACT-091 Arithmetic and numbers, C-6","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"+\":[\"abc\",1]}"}},"change":"C-6","expect":{"diagnostics":[{"code":"EXPR_TYPE","path":"/+/0"}]}},
+{"kind":"operation","id":"times-exact","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"*\":[1.1,1.1]}"}},"expect":{"result":{"value":1.21}}},
+{"kind":"operation","id":"minus-negation","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"-\":5}"}},"expect":{"result":{"value":-5}}},
+{"kind":"operation","id":"minus-difference","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"-\":[5,7.5]}"}},"expect":{"result":{"value":-2.5}}},
+{"kind":"operation","id":"div-exact-repeating","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"/\":[1,3]}"}},"expect":{"result":{"value":0.3333333333333333}}},
+{"kind":"operation","id":"div-half-away","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"/\":[2,3]}"}},"expect":{"result":{"value":0.6666666666666667}}},
+{"kind":"operation","id":"div-zero-null","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"/\":[1,0]}"}},"expect":{"result":{"value":null}}},
+{"kind":"operation","id":"round-negative-half","section":"CONTRACT-091 Arithmetic and numbers, C-7","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"round\":-2.5}"}},"change":"C-7","reference":-2,"expect":{"result":{"value":-3}}},
+{"kind":"operation","id":"round-positive-half","section":"CONTRACT-091 Arithmetic and numbers, C-7","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"round\":2.5}"}},"change":"C-7","expect":{"result":{"value":3}}},
+{"kind":"operation","id":"round-places","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"round\":[1.005,2]}"}},"expect":{"result":{"value":1.01}}},
+{"kind":"operation","id":"round-negative-places","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"round\":[1250,-2]}"}},"expect":{"result":{"value":1300}}},
+{"kind":"operation","id":"round-places-not-whole","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"round\":[1.5,0.5]}"}},"expect":{"diagnostics":[{"code":"EXPR_TYPE","path":"/round/1"}]}},
+{"kind":"operation","id":"sum-over-38-digits","section":"CONTRACT-091 Errors and limits","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"*\":[99999999999999999999,99999999999999999999]}"}},"expect":{"diagnostics":[{"code":"EXPR_LIMIT","path":""}]}},
+{"kind":"operation","id":"literal-over-38-digits","section":"CONTRACT-091 Errors and limits","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"+\":[1234567890123456789012345678901234567890,1]}"}},"expect":{"diagnostics":[{"code":"EXPR_LIMIT","path":"/+/0"}]}}
+]
+}

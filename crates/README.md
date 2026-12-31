@@ -2,14 +2,14 @@
 
 UMF's Rust workspace is the implementation behind the native library, CLI, Python extension, Node/Bun addon and browser WASM host. It owns shared document and registry semantics, compiler operations, and the native adapter operations exposed by those hosts. The current UMF document/core version is 0.10.0.
 
-The workspace library and CLI crates (`umf-core`, `umf-codegen`, `umf-core-wire`, `umf-tagged-wire`, `umf-metamodel`, `umf-metamodel-cli`, `umf-cli`, `umf-graphql`, and `umf-truss-storage`) are published on crates.io (the repository manifests keep `publish = false` so releases go through `scripts/registry/workspace-crates.py`, which packages the patched fork dependencies as `umf-*` crates). Depend on them from crates.io by version (for example `umf-core = "<version>"`), by release tag (`umf-v<version>`), or locally via a path dependency:
+The workspace library and CLI crates (`umf-core`, `umf-codegen`, `umf-core-wire`, `umf-tagged-wire`, `umf-metamodel`, `umf-metamodel-cli`, `umf-cli`, `umf-graphql`, `umf-truss-storage`, and `umf-app`) are published on crates.io (the repository manifests keep `publish = false` so releases go through `scripts/registry/workspace-crates.py`, which packages the patched fork dependencies as `umf-*` crates). Depend on them from crates.io by version (for example `umf-core = "<version>"`), by release tag (`umf-v<version>`), or locally via a path dependency:
 
 ```toml
 [dependencies]
 umf-core = { path = "../umf/crates/umf-core" }
 ```
 
-The workspace contains `umf-core`, `umf-core-wire`, `umf-tagged-wire`, `umf-codegen`, `umf-metamodel`, `umf-metamodel-cli`, `umf-cli`, `umf-graphql` and `umf-truss-storage`. `umf-core-wire` exposes selected operations over the tagged UTF-16 transport. `umf-cli` is a binary package; run it from the checkout. For example:
+The workspace contains `umf-core`, `umf-core-wire`, `umf-tagged-wire`, `umf-codegen`, `umf-metamodel`, `umf-metamodel-cli`, `umf-cli`, `umf-graphql`, `umf-truss-storage` and `umf-app`. `umf-core-wire` exposes selected operations over the tagged UTF-16 transport. `umf-cli` is a binary package; run it from the checkout. For example:
 
 ```sh
 cargo run --locked -p umf-cli -- graphql --capabilities
@@ -35,7 +35,7 @@ The equivalent explicit test selection is:
 
 ```sh
 cargo test --locked -p umf-core -p umf-core-wire -p umf-tagged-wire \
-  -p umf-codegen -p umf-metamodel -p umf-metamodel-cli -p umf-cli -p umf-graphql -p umf-truss-storage
+  -p umf-codegen -p umf-metamodel -p umf-metamodel-cli -p umf-cli -p umf-graphql -p umf-truss-storage -p umf-app
 ```
 
 A compact example using the RDF API:

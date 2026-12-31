@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Thin wire form of the `umf-app` functions: one JSON request in, one JSON result out.
+use umf_core::{Context, EngineError, Value};
+
+use crate::fail;
+use crate::read_sets_binding::{from_json, to_json};
+
+pub(crate) fn execute(
+    operation: &str,
+    request: &Value,
+    ctx: &mut Context<'_>,
+) -> Result<Value, EngineError> {
+    match operation {
+        "evaluate" => {
+            let mut json = to_json(request)?;
+            let members = json
+                .as_object_mut()
+                .ok_or_else(|| fail("REQUEST", "Request is not an object"))?;
+            members.remove("op");
+            if let Some(unknown) = members
+                .keys()
+                .find(|name| !["rule", "scope", "data", "clock"].contains(&name.as_str()))
+            {
+                return Err(fail(
+                    "REQUEST",
+                    format!("app/evaluate does not take {unknown}"),
+                ));
+            }
+            from_json(&umf_app::evaluate(&json), ctx)
+        }
+        _ => Err(fail(
+            "REQUEST",
+            format!("Unknown app operation {operation}"),
+        )),
+    }
+}

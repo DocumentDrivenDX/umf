@@ -1,0 +1,26 @@
+{
+"profile":"umf.fixtures/1",
+"corpus":"app/expr/written-values",
+"version":"1",
+"description":"number, duration-hours and split of text as people write it.",
+"cases":[
+{"kind":"operation","id":"number-currency","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"number\":\"$1,234.50\"}"}},"expect":{"result":{"value":1234.5}}},
+{"kind":"operation","id":"number-decimal-comma-grouped","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"number\":\"1.234,50\"}"}},"expect":{"result":{"value":1234.5}}},
+{"kind":"operation","id":"number-decimal-comma","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"number\":\"12,5\"}"}},"expect":{"result":{"value":12.5}}},
+{"kind":"operation","id":"number-parentheses-negative","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"number\":\"(40)\"}"}},"expect":{"result":{"value":-40}}},
+{"kind":"operation","id":"number-percent-sign-removed","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"number\":\"12 %\"}"}},"expect":{"result":{"value":12}}},
+{"kind":"operation","id":"number-thousands-comma","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"number\":\"1,234\"}"}},"expect":{"result":{"value":1234}}},
+{"kind":"operation","id":"number-not-a-number","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"number\":\"abc\"}"}},"expect":{"result":{"value":null}}},
+{"kind":"operation","id":"number-null","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"number\":[null]}"}},"expect":{"result":{"value":null}}},
+{"kind":"operation","id":"number-of-number","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"number\":2.5}"}},"expect":{"result":{"value":2.5}}},
+{"kind":"operation","id":"duration-colon","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"duration-hours\":\"1:30\"}"}},"expect":{"result":{"value":1.5}}},
+{"kind":"operation","id":"duration-colon-seconds","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"duration-hours\":\"1:30:36\"}"}},"expect":{"result":{"value":1.51}}},
+{"kind":"operation","id":"duration-units","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"duration-hours\":\"1h 30m\"}"}},"expect":{"result":{"value":1.5}}},
+{"kind":"operation","id":"duration-minutes","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"duration-hours\":\"90m\"}"}},"expect":{"result":{"value":1.5}}},
+{"kind":"operation","id":"duration-min-word","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"duration-hours\":\"45 min\"}"}},"expect":{"result":{"value":0.75}}},
+{"kind":"operation","id":"duration-seconds-four-places","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"duration-hours\":\"30s\"}"}},"expect":{"result":{"value":0.0083}}},
+{"kind":"operation","id":"duration-plain-number","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"duration-hours\":\"2.5\"}"}},"expect":{"result":{"value":2.5}}},
+{"kind":"operation","id":"duration-garbage","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"duration-hours\":\"soon\"}"}},"expect":{"result":{"value":null}}},
+{"kind":"operation","id":"duration-bad-minutes","section":"CONTRACT-091 Arithmetic and numbers","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"duration-hours\":\"1:75\"}"}},"expect":{"result":{"value":null}}}
+]
+}

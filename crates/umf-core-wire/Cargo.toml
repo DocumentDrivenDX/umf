@@ -13,15 +13,17 @@ umf-tagged-wire = { path = "../umf-tagged-wire" }
 umf-codegen = { path = "../umf-codegen", optional = true }
 umf-graphql = { path = "../umf-graphql", optional = true }
 umf-truss-storage = { path = "../umf-truss-storage", optional = true }
+umf-app = { path = "../umf-app", optional = true }
 
 [dev-dependencies]
-umf-core-wire = { path = ".", features = ["truss"] }
+umf-core-wire = { path = ".", features = ["truss", "app"] }
 sha2 = "=0.10.9"
 
 [features]
 default = ["codegen", "embedded-adapters"]
 codegen = ["dep:umf-codegen"]
 truss = ["dep:umf-truss-storage"]
+app = ["dep:umf-app"]
 embedded-adapters = ["umf-core/embedded-adapters", "dep:umf-graphql"]
 native-postgresql = ["embedded-adapters", "umf-core/native-postgresql"]
 # Adds a function that panics while the process engine is held, for the INTERNAL status tests.

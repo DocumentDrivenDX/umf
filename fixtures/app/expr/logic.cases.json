@@ -1,0 +1,33 @@
+{
+"profile":"umf.fixtures/1",
+"corpus":"app/expr/logic",
+"version":"1",
+"description":"Three-valued logic and truth (C-4).",
+"cases":[
+{"kind":"operation","id":"and-false-null","section":"CONTRACT-091 Null logic and truth","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"and\":[false,null]}"}},"expect":{"result":{"value":false}}},
+{"kind":"operation","id":"and-null-false","section":"CONTRACT-091 Null logic and truth","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"and\":[null,false]}"}},"expect":{"result":{"value":false}}},
+{"kind":"operation","id":"and-true-null","section":"CONTRACT-091 Null logic and truth","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"and\":[true,null]}"}},"expect":{"result":{"value":null}}},
+{"kind":"operation","id":"or-true-null","section":"CONTRACT-091 Null logic and truth","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"or\":[null,true]}"}},"expect":{"result":{"value":true}}},
+{"kind":"operation","id":"or-false-null","section":"CONTRACT-091 Null logic and truth","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"or\":[false,null]}"}},"expect":{"result":{"value":null}}},
+{"kind":"operation","id":"not-null","section":"CONTRACT-091 Null logic and truth","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"not\":[null]}"}},"expect":{"result":{"value":null}}},
+{"kind":"operation","id":"not-true","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"not\":true}"}},"expect":{"result":{"value":false}}},
+{"kind":"operation","id":"and-stops-when-decided","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"and\":[false,{\"==\":[1,{\"var\":\"params.a\"}]}]}"},"scope":{"params":{"a":"x"}}},"expect":{"result":{"value":false}}},
+{"kind":"operation","id":"and-non-boolean-literal","section":"CONTRACT-091 Operators, C-4","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"and\":[1,true]}"}},"change":"C-4","reference":1,"expect":{"diagnostics":[{"code":"EXPR_TYPE","path":"/and/0"}]}},
+{"kind":"operation","id":"and-non-boolean-runtime","section":"CONTRACT-091 Operators, C-4","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"and\":[{\"var\":\"params.a\"},true]}"},"scope":{"params":{"a":[]}}},"change":"C-4","reference":[],"expect":{"diagnostics":[{"code":"EXPR_TYPE","path":"/and/0"}]}},
+{"kind":"operation","id":"if-first-holding-wins","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"if\":[false,1,true,2,3]}"}},"expect":{"result":{"value":2}}},
+{"kind":"operation","id":"if-null-condition-else","section":"CONTRACT-091 Null logic and truth","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"if\":[null,1,2]}"}},"expect":{"result":{"value":2}}},
+{"kind":"operation","id":"if-only-chosen-evaluated","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"if\":[true,1,{\"==\":[1,{\"var\":\"params.a\"}]}]}"},"scope":{"params":{"a":"x"}}},"expect":{"result":{"value":1}}},
+{"kind":"operation","id":"if-even-arguments","section":"CONTRACT-091 Operators; Errors and limits","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"if\":[true,1]}"}},"expect":{"diagnostics":[{"code":"EXPR_INVALID","path":""}]}},
+{"kind":"operation","id":"if-non-boolean-condition","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"if\":[1,2,3]}"}},"expect":{"diagnostics":[{"code":"EXPR_TYPE","path":"/if/0"}]}},
+{"kind":"operation","id":"present-null","section":"CONTRACT-091 Null logic and truth","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"present\":[null]}"}},"expect":{"result":{"value":false}}},
+{"kind":"operation","id":"present-empty-text","section":"CONTRACT-091 Null logic and truth","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"present\":\"\"}"}},"expect":{"result":{"value":false}}},
+{"kind":"operation","id":"present-empty-list","section":"CONTRACT-091 Null logic and truth","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"present\":[[]]}"}},"expect":{"result":{"value":false}}},
+{"kind":"operation","id":"present-zero","section":"CONTRACT-091 Null logic and truth","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"present\":0}"}},"expect":{"result":{"value":true}}},
+{"kind":"operation","id":"present-false","section":"CONTRACT-091 Null logic and truth","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"present\":false}"}},"expect":{"result":{"value":true}}},
+{"kind":"operation","id":"in-list","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"in\":[\"a\",[\"a\",\"b\"]]}"}},"expect":{"result":{"value":true}}},
+{"kind":"operation","id":"in-list-other-type","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"in\":[1,[\"1\",\"2\"]]}"}},"expect":{"result":{"value":false}}},
+{"kind":"operation","id":"in-substring","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"in\":[\"ab\",\"xaby\"]}"}},"expect":{"result":{"value":true}}},
+{"kind":"operation","id":"in-null-text","section":"CONTRACT-091 Operators, C-5","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"in\":[null,\"a null b\"]}"}},"change":"C-5","reference":true,"expect":{"result":{"value":null}}},
+{"kind":"operation","id":"in-number-text-type","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"in\":[1,\"a1\"]}"}},"expect":{"diagnostics":[{"code":"EXPR_TYPE","path":""}]}}
+]
+}

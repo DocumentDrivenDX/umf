@@ -17,7 +17,7 @@ ddx:
 
 # CONTRACT-093: App vocabulary conformance corpus
 
-**Status:** draft. No fixture or schema exists yet. The owner accepted the change lists it
+**Status:** draft. `fixtures/app/expr/` exists (slice A3); the other directories do not. A case may carry `section`, `change` and `reference` (fixtures/README.md). The owner accepted the change lists it
 depends on on 2026-12-30 (SD-038 section 8).
 
 The corpus is data: inputs to the functions of

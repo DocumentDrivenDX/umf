@@ -21,6 +21,9 @@ for `-0`, the extreme doubles, depth 256 and 257, duplicate keys and lone surrog
  "resources": {"coreSchema": "spec/core/schema.json"}, "expect": {}}
 ```
 
+A case may also carry `section` (the contract section it tests), `change` (the id of the contract change it depends on) and
+`reference` (the answer of the code the contract replaced); the comparison ignores them (CONTRACT-093).
+
 The loop sends `{"op": operation, ...input, "resources": {...}}` to the shared request dispatch. `resources` maps each
 resource name to a repository-relative JSON file the loop reads. A file may carry a top-level `resources` member that
 its cases inherit unless they declare their own. `expect` holds exactly one of:

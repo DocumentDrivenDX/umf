@@ -1,0 +1,24 @@
+{
+"profile":"umf.fixtures/1",
+"corpus":"app/expr/compare",
+"version":"1",
+"description":"Comparison: same-type only, null gives null (C-3).",
+"cases":[
+{"kind":"operation","id":"eq-decimal-scale","section":"CONTRACT-091 Null logic and truth; Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"==\":[1.0,1]}"}},"expect":{"result":{"value":true}}},
+{"kind":"operation","id":"eq-text-number-type","section":"CONTRACT-091 Operators, C-3","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"==\":[\"1\",1]}"}},"change":"C-3","reference":true,"expect":{"diagnostics":[{"code":"EXPR_TYPE","path":""}]}},
+{"kind":"operation","id":"eq-text-number-from-scope","section":"CONTRACT-091 Operators, C-3","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"==\":[{\"var\":\"params.a\"},1]}"},"scope":{"params":{"a":"1"}}},"change":"C-3","expect":{"diagnostics":[{"code":"EXPR_TYPE","path":""}]}},
+{"kind":"operation","id":"eq-null","section":"CONTRACT-091 Operators, C-3","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"==\":[null,null]}"}},"expect":{"result":{"value":null}}},
+{"kind":"operation","id":"lt-null","section":"CONTRACT-091 Operators, C-3","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"<\":[null,5]}"}},"change":"C-3","reference":true,"expect":{"result":{"value":null}}},
+{"kind":"operation","id":"lt-numbers","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"<\":[2,10]}"}},"expect":{"result":{"value":true}}},
+{"kind":"operation","id":"gt-text-code-point","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\">\":[\"10\",\"9\"]}"}},"expect":{"result":{"value":false}}},
+{"kind":"operation","id":"lt-text-upper-before-lower","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"<\":[\"Z\",\"a\"]}"}},"expect":{"result":{"value":true}}},
+{"kind":"operation","id":"ne-text","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"!=\":[\"a\",\"b\"]}"}},"expect":{"result":{"value":true}}},
+{"kind":"operation","id":"eq-list-type","section":"CONTRACT-091 Operators, C-3","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"==\":[[1],[1]]}"}},"change":"C-3","expect":{"diagnostics":[{"code":"EXPR_TYPE","path":""}]}},
+{"kind":"operation","id":"eq-booleans","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"==\":[true,true]}"}},"expect":{"result":{"value":true}}},
+{"kind":"operation","id":"lt-boolean-type","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"<\":[true,false]}"}},"expect":{"diagnostics":[{"code":"EXPR_TYPE","path":""}]}},
+{"kind":"operation","id":"lt-date-text-type","section":"CONTRACT-091 Operators, Values and types","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"<\":[{\"today\":null},\"2026-01-01\"]}"},"clock":"2026-06-01T00:00:00Z"},"expect":{"diagnostics":[{"code":"EXPR_TYPE","path":""}]}},
+{"kind":"operation","id":"lt-dates","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"<\":[{\"date\":\"2026-01-01\"},{\"date\":\"2026-02-01\"}]}"}},"expect":{"result":{"value":true}}},
+{"kind":"operation","id":"eq-instants-offset","section":"CONTRACT-091 Operators","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"==\":[{\"now\":null},{\"var\":\"params.at\"}]}"},"scope":{"params":{"at":"2026-06-01T00:00:00Z"}},"clock":"2026-06-01T00:00:00Z"},"expect":{"diagnostics":[{"code":"EXPR_TYPE","path":""}]}},
+{"kind":"operation","id":"arity-one-comparison","section":"CONTRACT-091 Operators; Errors and limits","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"==\":[1]}"}},"expect":{"diagnostics":[{"code":"EXPR_INVALID","path":""}]}}
+]
+}
