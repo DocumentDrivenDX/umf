@@ -28,6 +28,17 @@ pub(crate) fn execute(
             }
             from_json(&umf_app::evaluate(&json), ctx)
         }
+        "validate" => {
+            let mut json = to_json(request)?;
+            let members = json
+                .as_object_mut()
+                .ok_or_else(|| fail("REQUEST", "Request is not an object"))?;
+            members.remove("op");
+            if members.len() != 1 || !members.contains_key("document") {
+                return Err(fail("REQUEST", "app/validate takes document"));
+            }
+            from_json(&umf_app::validate(&members["document"]), ctx)
+        }
         _ => Err(fail(
             "REQUEST",
             format!("Unknown app operation {operation}"),

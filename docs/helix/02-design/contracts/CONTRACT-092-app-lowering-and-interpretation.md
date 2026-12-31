@@ -662,16 +662,50 @@ comparison of the observed with the declared outcome is the shared one of ADR-01
 decision 4. The result is labelled `{report:"preview"}`, never a gate. The PostgreSQL
 harness of CONTRACT-093 runs the same cases and decides.
 
+## The package
+
+`umf.app` 0.2.0 is the package in `spec/extensions/app/` (`package.json`, `schema.json`). An app document carries it as
+`vocabularies["umf.app"].version` (`"0.2.0"`) and `extensions["umf.app"]`. Records and relationships are the core module's
+(`modules[].elements` of kind `record`, with `members` and `keys`; `modules[].relationships`), and actions are
+`modules[].extensions["umf.actions"].actions`. A record is named in expressions by its element id: `rows("time_entry")`.
+`app.validate` reads that shape; the schema holds the members and their inner shapes, and `app.validate` runs it.
+
+**Differences from 0.1.0, for the studio's migration.** The inner shapes of 0.1.0 (`roles`, `identity`, `derived`, `access`,
+`foreignKeys`, `fieldTypes`, `samples`, `checks`, `dataSteps`, `actionSteps`, `schedules`, `channels`, `sources`, `product`,
+`backlog`) are unchanged except for these:
+
+1. `vocabularies["umf.app"].version` is `"0.2.0"`. A document at `"0.1.0"` is checked for shape, with its rules read as
+   `expr/2` for that check only, and gets `APP_VERSION`; any other version gets `APP_VERSION` and no further check.
+2. Every rule, in `derived`, `access`, the checks' `assert` and `bind`, and the actions' preconditions, has `version: "2"`
+   (0.1.0: `"1"`). The schema refuses `"1"`. The expressions themselves move to `umf.app.expr/2` (CONTRACT-091, C-1 to C-14).
+3. A derived value's `scalarType` has no `float` (C-1). A `float` field is refused when an expression reads it
+   (`EXPR_TYPE`), not at validation.
+4. The meaning in the package text changes: a record with no access rules is visible to nobody (D-1), and a derived value is
+   computed over the rows the person may see (D-2).
+5. `umf.ux` and `umf.connect` are not part of the package and are not validated.
+
 ## Validation
 
-The semantic validator runs after the package's JSON Schema. It keeps the studio's
-diagnostic codes for the members in scope, and adds:
+`app.validate` runs the package's JSON Schema (`APP_SHAPE`, at the instance path), then the checks below, and returns
+`{code, path, severity, message}` sorted by path, code and message. Paths are pointers into the document; for a rule they
+reach into the expression (`.../expression/<pointer into the tree>`). The studio's codes for the members in scope are kept.
+New codes:
 
-- `APP_DERIVED_CYCLE`;
-- `APP_KEY_COMPOSITE`;
-- `APP_NOT_LOWERED`, a warning from `app.validate` and an error from `app.lower`;
-- `APP_PREVIEW_LIMIT`, from `app.preview`;
-- `EXPR_TYPE`, wherever field types make it known.
+| Code | Severity | When |
+| --- | --- | --- |
+| `APP_SHAPE` | error | The document has no `umf.app` extension, or the extension breaks the schema |
+| `APP_VERSION` | error | The package version is not `0.2.0` |
+| `APP_REF` | error | A reference names no record, field, relationship, sample identity or action of the document |
+| `APP_ROLE_UNKNOWN` | error | A role (an access rule, a sample identity, an action's authorization) is not one of the app's roles |
+| `APP_DUPLICATE_ID` | error | Two roles, derived values, access rules or checks share an id; or a derived value shares its name with another of its record or with a field |
+| `APP_KEY_COMPOSITE` | error | A record's key has more than one field (D-9) |
+| `APP_FK_MISSING` | error | A relationship has no `foreignKeys` entry |
+| `APP_DERIVED_CYCLE` | error | A derived value reads itself, through `row` or through the rows it reaches (D-4) |
+| `APP_NOT_LOWERED` | warning | A source, schedule, channel or action steps entry, which UMF does not interpret; `app.lower` makes it an error |
+| `APP_STATE_DERIVED_READ` | warning | A precondition or an access rule reads a derived value whose expression reads other rows, directly or through other derived values (D-23) |
+| `EXPR_*` | error | A rule's expression breaks CONTRACT-091: parse, arity, roots (`user`, `app`, `row` in a derived value; `user`, `row` in an access `when`; `user`, `params` in a precondition; `user`, `app` in a check) and the types the tree fixes |
+
+- `APP_PREVIEW_LIMIT` is from `app.preview`. `EXPR_TYPE` from field types needs the evaluation's data and is `app.evaluate`'s.
 
 ## Errors and limits
 

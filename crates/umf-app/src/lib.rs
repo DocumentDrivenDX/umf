@@ -3,6 +3,7 @@
 //! Nothing here reads a database, a clock or the host.
 mod dates;
 mod decimal;
+mod document;
 mod eval;
 mod tree;
 mod value;
@@ -21,7 +22,17 @@ pub(crate) const MAX_LIST_ITEMS: usize = 100_000;
 pub(crate) const MAX_TEXT_BYTES: usize = 1 << 20;
 pub(crate) const MAX_OPERATIONS: usize = 1_000_000;
 
-pub const OPERATIONS: &[&str] = &["app/evaluate"];
+pub const OPERATIONS: &[&str] = &["app/evaluate", "app/validate"];
+
+pub fn validate(document: &Json) -> Json {
+    let findings = document::validate(document);
+    let mut map = Map::new();
+    map.insert(
+        "diagnostics".into(),
+        Json::Array(findings.iter().map(document::Finding::to_json).collect()),
+    );
+    Json::Object(map)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Diag {
@@ -208,6 +219,31 @@ pub fn evaluate(request: &Json) -> Json {
     }
 }
 
+pub(crate) fn rule_tree(rule: &Json, base: &str) -> Result<Json, Vec<Diag>> {
+    if string_member(rule, "language") != Some("umf.app.expr") {
+        return Err(vec![Diag::new(
+            "EXPR_LANGUAGE",
+            &format!("{base}/language"),
+            "The language is umf.app.expr",
+        )]);
+    }
+    if string_member(rule, "version") != Some("2") {
+        return Err(vec![Diag::new(
+            "EXPR_VERSION",
+            &format!("{base}/version"),
+            "The version is \"2\"",
+        )]);
+    }
+    match string_member(rule, "expression").map(serde_json::from_str) {
+        Some(Ok(json)) => Ok(json),
+        _ => Err(vec![Diag::new(
+            "EXPR_JSON",
+            &format!("{base}/expression"),
+            "The expression is one JSON text",
+        )]),
+    }
+}
+
 fn run_evaluate(request: &Json) -> Result<Value, Vec<Diag>> {
     let Some(rule) = request.get("rule").filter(|rule| rule.is_object()) else {
         return Err(invalid(
@@ -215,30 +251,7 @@ fn run_evaluate(request: &Json) -> Result<Value, Vec<Diag>> {
             "A rule is {language, version, expression}",
         ));
     };
-    if string_member(rule, "language") != Some("umf.app.expr") {
-        return Err(vec![Diag::new(
-            "EXPR_LANGUAGE",
-            "/rule/language",
-            "The language is umf.app.expr",
-        )]);
-    }
-    if string_member(rule, "version") != Some("2") {
-        return Err(vec![Diag::new(
-            "EXPR_VERSION",
-            "/rule/version",
-            "The version is \"2\"",
-        )]);
-    }
-    let tree_json: Json = match string_member(rule, "expression").map(serde_json::from_str) {
-        Some(Ok(json)) => json,
-        _ => {
-            return Err(vec![Diag::new(
-                "EXPR_JSON",
-                "/rule/expression",
-                "The expression is one JSON text",
-            )])
-        }
-    };
+    let tree_json = rule_tree(rule, "/rule")?;
     let data = request
         .get("data")
         .filter(|data| !data.is_null())
