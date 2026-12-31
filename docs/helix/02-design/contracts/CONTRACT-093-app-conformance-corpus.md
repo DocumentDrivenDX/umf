@@ -17,7 +17,8 @@ ddx:
 
 # CONTRACT-093: App vocabulary conformance corpus
 
-**Status:** proposed. No fixture or schema exists yet.
+**Status:** draft. No fixture or schema exists yet. The owner accepted the change lists it
+depends on on 2026-12-30 (SD-038 section 8).
 
 The corpus is data: inputs to the functions of
 [CONTRACT-092](CONTRACT-092-app-lowering-and-interpretation.md) and
@@ -36,14 +37,19 @@ from an implementation's output.
 | `fixtures/app/lower/<topic>.json` | A document; the expected row rules, constraints, `tx/2` actions, read sets and `APP_NOT_LOWERED` entries | `app.lower` |
 | `fixtures/app/bind/<topic>.json` | A document, an action, an identity, parameters, fresh keys, a clock; the expected invocation inputs or refusal | `app.bind` |
 | `fixtures/app/interpret/<topic>.json` | A `tx/2` outcome or a classified native failure; the expected app outcome | `app.interpret` |
+| `fixtures/app/plan/<topic>.json` | An old document or none, a new document and the applied step ids; the exact plan or refusals | `app.plan` |
+| `fixtures/app/parse/<topic>.json` | A rule; the typed tree or the exact diagnostics. Round trips through `app.serialize`. `operators.json` holds the catalogue itself | `app.parse`, `app.operators`, `app.serialize` |
+| `fixtures/app/run/<topic>.json` | A `app.checks` case, the lowered document, preview rows and handler answers; the per-step results and rows after | `app.run_case` |
+| `fixtures/app/preview/<topic>.json` | Lowered document, rows, identity, clock and an invocation; the outcome, rows after, publications and aggregate results | `app.preview` |
+| `fixtures/app/admit/<topic>.json` | A lowered handler action, bound inputs, read responses and a handler answer; the effects admitted or the exact refusal | `app.admit_answer`, `app.admit_reads` |
 | `fixtures/app/derive/<topic>.json` | A document, an identity, a read-set response, a clock; the expected rows with derived values | `app.derive` |
 | `fixtures/app/apps/<app>.umf.json` | Whole app documents, whose checks become database cases through `app.checks` | `app.checks`, `app.samples` |
 
 Every case names the contract section it tests. A case that depends on a change in
-CONTRACT-091 (C-1 to C-14) or CONTRACT-092 (D-1 to D-11) names it and carries
-`reference`, the studio's JavaScript answer today. The case is scored by its expected
-value once the owner accepts the change list, and before that it is reported, not
-scored.
+CONTRACT-091 (C-1 to C-14) or CONTRACT-092 (D-1 to D-16; the owner accepted D-1 to D-11 as one list and D-12 to D-16 as answers, SD-038 section 8) names it and carries
+`reference`, the studio's JavaScript answer today. The owner accepted the change lists on 2026-12-30, so the case is scored by its
+expected value; for D-12 to D-16 that is the owner's answers to the questions of SD-038
+section 8.
 
 ## The first cases
 
@@ -69,6 +75,16 @@ Some of the named cases they hold:
 | `lower/actions.json` | `create-to-insert`, `set-entity-expect-one`, `link-to-set-fk`, `precondition-to-assert`, `unique-precondition-to-constraint`, `optional-omitted` (D-8), `first-admin-bootstrap`, `steps-not-lowered` (D-11) |
 | `bind/params.json` | `forbidden-role`, `required-empty`, `integer-not-whole`, `timestamp-rfc3339` (D-7), `create-key-from-host` |
 | `interpret/outcomes.json` | `assert-code`, `entity-not-visible-not-found`, `unique-refusal-code`, `unique-conflict` (D-6), `fk-conflict`, `check-refusal-code`, `row-rule-denied-forbidden`, `retry-not-an-outcome`, `native-failure` |
+| `admit/handler.json` | `undeclared-record`, `undeclared-field`, `undeclared-effect`, `undeclared-channel`, `undeclared-failure`, `over-max-effects`, `selector-over-limit`, `answer-invalid`, `declared-answer-admitted`, `declared-refusal-rejected`, `refusal-with-effects-invalid`, `messages-appended-as-emit`, `messages-keyless-invalid`, `read-response-next-refused`, `read-response-more-omitted-refused` (D-12) |
+| `lower/handlers.json` | `handler-declared-frame`, `handler-no-effects-emitted`, `aggregate-precondition-not-lowered` (D-13), `notify-fixed-to-emit` (D-14), `notify-computed-not-lowered`, `connect-handler-not-lowered` (D-16) |
+| `plan/datasteps.json` | `fill-new-field-from-others`, `coalesce-and-concat`, `condition-in-subset`, `step-already-applied-skipped`, `step-order-kept`, `reads-other-rows-not-set-based`, `sum-over-rows-not-set-based`, `operator-outside-subset-not-lowered`, `now-not-lowered`, `insert-step-keys-refused`, `maxrows-default-10000`, `maxrows-declared-carried`, `maxrows-above-ceiling-refused`, `no-in-memory-pass`, `shape-not-null-fill-refused`, `null-fill-of-one-target-lowered`, `clock-never-read` (D-17) |
+| `plan/datasteps-equivalence.json` | `equal-inputs-equal-results-null-logic`, `coalesce-text-empty-string-refused`, `cat-null-operand-refused`, `cat-number-operand-refused`, `if-null-condition-selects-next`, `unary-minus-as-subtract`, `division-refused`, `date-operator-refused`, `over-38-digits-refused`, `depth-17-refused`, `nodes-257-refused` (D-17) |
+| `plan/diff.json` | `first-release-no-old`, `field-added`, `field-dropped-explicit-loss`, `type-change`, `access-rule-changed`, `action-removed`, `unchanged-empty-plan` |
+| `parse/tree.json` | `literal-types`, `nested-if`, `item-scope`, `arity-error`, `unknown-root`, `path-pointers` (G5) |
+| `parse/serialize.json` | `round-trip-tree`, `canonical-single-argument-array`, `canonical-no-argument-null`, `canonical-key-order` |
+| `parse/operators.json` | `catalogue-matches-contract-table`, `lowering-subset-flags`, `every-operator-has-arity-and-meaning` |
+| `run/checks.json` | `action-step-ok`, `action-step-refused-code`, `assert-step-holds`, `assert-step-fails`, `handler-step-with-answer`, `handler-step-without-answer-not-lowered`, `report-labelled-preview` (G1) |
+| `preview/handlers.json` | `handler-answer-admitted`, `handler-undeclared-write-refused`, `handler-read-incomplete-refused`, `emit-publications-returned`, `emit-ids-from-derive`, `emit-scope-fixed-preview`, `reads-produced-by-preview`, `aggregate-result-preview-only`, `aggregate-recipe-reads-named-records-as-person`, `selector-set-with-limit`, `selector-over-limit`, `aggregate-precondition-held`, `aggregate-precondition-failed-code`, `bootstrap-membership-applied` (G2) |
 | `derive/order.json` | `dependency-order`, `chain-depth-4` (D-4), `cycle-refused`, `hidden-rows-not-summed` (D-2), `error-null`, `rows-key-order` (C-14) |
 
 ## Runs
@@ -77,6 +93,7 @@ Some of the named cases they hold:
 | --- | --- |
 | The shared runner over every file except the database cases, through the Python interface and the TypeScript interface (WebAssembly in Bun and in Chromium) | CI, on every pull request |
 | The same through the Go interface, once it exists | CI, once the interface exists |
+| The package budget benchmark of SD-038 section 12, in Chromium and Bun, reporting size, load and call times | CI, informative: reported, not gated, until the owner sets the gate |
 | The studio's JavaScript over the expression, derive and app files, reporting `reference` values and the change report | The studio's CI, informative, until the JavaScript is deleted |
 
 A difference between the studio's JavaScript and an expected value is either one of
@@ -102,6 +119,20 @@ The gate runs are the evidence for accepting CONTRACT-091 to CONTRACT-093 under
 ADR-011, once that ADR is accepted. `umf.app` 0.2.0 becomes selectable by a host only
 after both gate runs pass.
 Neither run has been done.
+
+## Host acceptance cases
+
+Some guarantees of the studio's Timesheets host tests are not function cases, because they
+need two connections or a restart. They are cases of the host gate (ADR-010 decision 4),
+run by the host's workers with the harness, on both databases:
+
+| Case | Shows |
+| --- | --- |
+| Twelve calls at once against one daily limit, as a recipe with an aggregate `assert` once D-13 lands, and as a handler action | Exactly the calls that fit the limit commit, the rest are refused with the declared code or retried, and none is lost |
+| A handler that never answers | Its transaction ends at the host's deadline, no write lock is held, and the caller gets `HANDLER_UNAVAILABLE` |
+| A handler that returns an undeclared write | Nothing is applied and the caller gets `HANDLER_FAILED` |
+| Kill and restart between receipt and reply | The same key replays the stored outcome and the handler is not called (SD-911 gate) |
+| A changed document over existing rows | The re-admitted document keeps the rows and refuses a change that loses meaning (SD-007) |
 
 ## Versioning
 
