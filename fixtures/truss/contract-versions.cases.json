@@ -1,0 +1,33 @@
+{
+  "profile": "umf.fixtures/1",
+  "corpus": "truss",
+  "version": "1",
+  "cases": [
+    {
+      "kind": "operation",
+      "id": "contract-versions",
+      "operation": "truss/contractVersions",
+      "input": {},
+      "expect": {
+        "result": {
+          "umfk1": "umf-key-tuple-v1",
+          "wire": "truss-value/0.1.0"
+        }
+      }
+    },
+    {
+      "kind": "operation",
+      "id": "contract-versions-refuses-extra-members",
+      "operation": "truss/contractVersions",
+      "input": {"extra": true},
+      "expect": {"codes": ["REQUEST"]}
+    },
+    {
+      "kind": "operation",
+      "id": "unknown-truss-operation",
+      "operation": "truss/nothing",
+      "input": {},
+      "expect": {"codes": ["REQUEST"]}
+    }
+  ]
+}

@@ -8,7 +8,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 os="$(go env GOOS)"
 arch="$(go env GOARCH)"
 dest="$root/bindings/core/go/lib/${os}_${arch}"
-features="native-postgresql"
+features="native-postgresql truss"
 
 cd "$root"
 cargo build --profile release-c --locked -p umf-core-c --features "$features"
