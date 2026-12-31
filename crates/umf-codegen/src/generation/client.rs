@@ -2279,6 +2279,7 @@ fn generate_inner(
                     "INVALID",
                     "DENIED",
                     "CONFLICT",
+                    "REFERENCE_MISSING",
                     "PRECONDITION_FAILED",
                     "TOO_MANY_ROWS",
                     "LIMIT_EXCEEDED",

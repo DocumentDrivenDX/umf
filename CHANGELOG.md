@@ -15,6 +15,10 @@ Earlier detail is in git history and on the GitHub Releases page.
   the dispatch and the ADR-010 record of what the ABI does that the dispatch drops. The Go corpus skips the four
   cases whose text carries an unpaired surrogate escape, which the C ABI's JSON face refuses.
 
+- Fixed: a foreign-key violation (SQLSTATE 23503) now reports the wire error code `REFERENCE_MISSING` instead of
+  `CONFLICT`, so an application can tell a missing reference apart from an identifier collision without a follow-up
+  read. Unique and primary-key violations (23505) keep reporting `CONFLICT`. The envelope shape is unchanged; the
+  published description and generated clients admit `REFERENCE_MISSING` as a known code.
 - Added: `umf-access` binds a `{"kind": "limit"}` operation parameter source from the program's `nativeLimit`,
   the form Weft emits once the read limit is a bind parameter instead of SQL text. Programs without that source
   bind as before. A `limit` source whose `nativeLimit` is absent or not a positive integer is refused with
