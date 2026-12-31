@@ -411,6 +411,15 @@ and are not added to the typed inputs that the binding digest covers: those inpu
 principal in the receipt scope and `issued_at` already fix them. A replay returns the
 stored outcome (`decide_receipt_tx2` runs first) whatever the clock is later.
 
+`issued_at` is supplied by the caller, and CONTRACT-911 bounds it only by the future skew
+and by retention. A caller could therefore backdate it to move `today()`, a
+`start-of-week` bound or a "past" or "not in the future" check. For an action whose input
+checks (D-20) or aggregate bounds (D-19) read the clock, the host refuses at execute with
+`INVALID`, after `decide_receipt_tx2` so that a replay is unaffected, an `issued_at`
+farther from the authoritative store clock than a clock-skew bound, in either direction.
+The bound is tighter than retention. Its default is 5 minutes, and a host may configure
+it. An action that reads no clock has no such bound beyond CONTRACT-911's.
+
 ### Input checks at bind time (D-20)
 
 A precondition that reads only `params`, `user` and the clock, with no rows and no
