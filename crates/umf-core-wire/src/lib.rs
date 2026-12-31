@@ -124,9 +124,9 @@ pub mod sqlserver_ddl_projection_binding;
 pub mod tablespec_binding;
 #[cfg(feature = "embedded-adapters")]
 pub mod tablespec_via_avro_projection_binding;
-#[cfg(feature = "embedded-adapters")]
 #[cfg(feature = "truss")]
 mod truss_binding;
+#[cfg(feature = "embedded-adapters")]
 pub mod typespec_binding;
 #[cfg(feature = "embedded-adapters")]
 pub mod typespec_smithy_jsonschema_projection_binding;
