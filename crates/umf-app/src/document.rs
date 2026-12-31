@@ -12,6 +12,7 @@ const SCHEMA: &str = include_str!("../../../spec/extensions/app/schema.json");
 const PACKAGE_VERSION: &str = "0.2.0";
 const OLD_VERSION: &str = "0.1.0";
 const APP: &str = "/extensions/umf.app";
+static VALIDATOR: std::sync::OnceLock<Option<jsonschema::Validator>> = std::sync::OnceLock::new();
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Finding {
@@ -173,6 +174,171 @@ struct Derived {
     id: String,
 }
 
+struct Lowering<'a> {
+    model: &'a Model,
+    derived: &'a BTreeMap<(String, String), usize>,
+    nodes: &'a BTreeMap<usize, Node>,
+    params: &'a BTreeMap<String, String>,
+}
+
+impl Lowering<'_> {
+    fn lowers(&self, node: &Node, row: Option<&str>, depth: usize) -> bool {
+        if depth > 16 {
+            return false;
+        }
+        match node {
+            Node::Lit { .. } => true,
+            Node::List { items, .. } => items.iter().all(|item| self.lowers(item, row, depth)),
+            Node::Op { name, args, .. } => match name.as_str() {
+                "var" => {
+                    args.len() == 1
+                        && self.var(args[0].literal_text().unwrap_or_default(), row, depth)
+                }
+                "==" | "!=" | "<" | "<=" | ">" | ">=" => {
+                    let counted = |side: &Node| {
+                        let (resolved, at) = self.resolve(side, row);
+                        matches!(&resolved, Node::Op { name, .. } if name == "count")
+                            .then_some((resolved, at))
+                    };
+                    let literal = |side: &Node| matches!(side, Node::Lit { .. });
+                    match (counted(&args[0]), counted(&args[1])) {
+                        (Some((count, at)), None) => {
+                            literal(&args[1]) && self.existential(&count, at.as_deref(), depth)
+                        }
+                        (None, Some((count, at))) => {
+                            literal(&args[0]) && self.existential(&count, at.as_deref(), depth)
+                        }
+                        _ => args.iter().all(|arg| self.lowers(arg, row, depth)),
+                    }
+                }
+                "and" | "or" | "not" => args.iter().all(|arg| self.lowers(arg, row, depth)),
+                "in" => {
+                    matches!(&args[1], Node::List { items, .. } if items.iter().all(|i| matches!(i, Node::Lit { .. })))
+                        && self.lowers(&args[0], row, depth)
+                }
+                "present" => {
+                    matches!(&args[0], Node::Op { name, .. } if name == "var")
+                        && self.lowers(&args[0], row, depth)
+                }
+                "some" => self.existential(node, row, depth),
+                _ => false,
+            },
+        }
+    }
+
+    fn resolve(&self, node: &Node, row: Option<&str>) -> (Node, Option<String>) {
+        let mut current = node.clone();
+        let mut at = row.map(str::to_string);
+        for _ in 0..16 {
+            let Node::Op { name, args, .. } = &current else {
+                break;
+            };
+            if name != "var" || args.len() != 1 {
+                break;
+            }
+            let parts: Vec<&str> = args[0]
+                .literal_text()
+                .unwrap_or_default()
+                .split('.')
+                .collect();
+            let target = match (parts[0], parts.len()) {
+                ("row" | "item", 2) => at.clone().map(|record| (record, parts[1])),
+                ("params", 3) => self
+                    .params
+                    .get(parts[1])
+                    .map(|record| (record.clone(), parts[2])),
+                _ => None,
+            };
+            let Some((record, field)) = target else { break };
+            let Some(inlined) = self
+                .derived
+                .get(&(record.clone(), field.to_string()))
+                .and_then(|i| self.nodes.get(i))
+            else {
+                break;
+            };
+            current = inlined.clone();
+            at = Some(record);
+        }
+        (current, at)
+    }
+
+    fn existential(&self, node: &Node, row: Option<&str>, depth: usize) -> bool {
+        let Node::Op { name, args, .. } = node else {
+            return false;
+        };
+        let Some(Node::Op {
+            name: list,
+            args: list_args,
+            ..
+        }) = args.first()
+        else {
+            return false;
+        };
+        if list != "related" || list_args.len() != 1 {
+            return false;
+        }
+        let Some(from) = row else { return false };
+        let Some(relationship) = list_args[0].literal_text().and_then(|wanted| {
+            self.model
+                .relationships
+                .iter()
+                .find(|rel| rel.id == wanted || rel.name == wanted)
+        }) else {
+            return false;
+        };
+        let other = if relationship.source == from {
+            &relationship.target
+        } else {
+            &relationship.source
+        };
+        match args.get(1) {
+            Some(condition) => self.lowers(condition, Some(other), depth + 1),
+            None => name == "count",
+        }
+    }
+
+    fn var(&self, path: &str, row: Option<&str>, depth: usize) -> bool {
+        let parts: Vec<&str> = path.split('.').collect();
+        match (parts[0], parts.len()) {
+            ("user", 2) => matches!(parts[1], "key" | "roles"),
+            ("params", 2 | 4) => true,
+            ("params", 3) => {
+                let Some(record) = self.params.get(parts[1]) else {
+                    return true;
+                };
+                let key = (record.clone(), parts[2].to_string());
+                match self
+                    .derived
+                    .get(&key)
+                    .and_then(|index| self.nodes.get(index))
+                {
+                    Some(inlined) => self.lowers(inlined, Some(record), depth + 1),
+                    None => true,
+                }
+            }
+            ("row" | "item", 2) => {
+                let Some(record) = row.and_then(|record| self.model.records.get(record)) else {
+                    return false;
+                };
+                if record.names.contains_key(parts[1]) {
+                    return true;
+                }
+                let key = (row.unwrap_or_default().to_string(), parts[1].to_string());
+                match self
+                    .derived
+                    .get(&key)
+                    .and_then(|index| self.nodes.get(index))
+                {
+                    Some(inlined) => self.lowers(inlined, row, depth + 1),
+                    None => false,
+                }
+            }
+            _ => false,
+        }
+    }
+}
+
 struct Walk<'a> {
     model: &'a Model,
     derived: &'a BTreeMap<(String, String), usize>,
@@ -318,8 +484,13 @@ fn parse_rule(rule: &Json, path: &str, roots: &[&str], sink: &mut Sink) -> Optio
 }
 
 fn shape(payload: &Json, version: &str, sink: &mut Sink) -> bool {
-    let schema: Json = serde_json::from_str(SCHEMA).expect("the embedded schema is JSON");
-    let Ok(compiled) = jsonschema::validator_for(&schema) else {
+    let Some(compiled) = VALIDATOR
+        .get_or_init(|| {
+            let schema: Json = serde_json::from_str(SCHEMA).ok()?;
+            jsonschema::validator_for(&schema).ok()
+        })
+        .as_ref()
+    else {
         sink.error("APP_SHAPE", APP, "The umf.app schema did not compile");
         return false;
     };
@@ -552,6 +723,7 @@ fn semantics(doc: &Json, payload: &Json, sink: &mut Sink) {
         derived.iter().map(|(i, d)| (*i, d)).collect();
 
     let mut deps: BTreeMap<usize, (BTreeSet<usize>, bool)> = BTreeMap::new();
+    let mut nodes: BTreeMap<usize, Node> = BTreeMap::new();
     for (i, d) in &derived {
         let path = format!("{APP}/derived/{i}/expression");
         let Some(node) = parse_rule(
@@ -575,6 +747,7 @@ fn semantics(doc: &Json, payload: &Json, sink: &mut Sink) {
         };
         walk.walk(&node, &env);
         deps.insert(*i, (walk.reads, walk.reads_rows));
+        nodes.insert(*i, node);
     }
 
     for i in deps.keys() {
@@ -620,7 +793,22 @@ fn semantics(doc: &Json, payload: &Json, sink: &mut Sink) {
         }
         false
     };
-    let state_warning = |walk: &Walk, path: &str, what: &str, sink: &mut Sink| {
+    let state_warning = |walk: &Walk,
+                         node: &Node,
+                         row: Option<&str>,
+                         params: &BTreeMap<String, String>,
+                         path: &str,
+                         what: &str,
+                         sink: &mut Sink| {
+        let lowering = Lowering {
+            model: &model,
+            derived: &index,
+            nodes: &nodes,
+            params,
+        };
+        if lowering.lowers(node, row, 0) {
+            return;
+        }
         for read in &walk.reads {
             if cross_row(*read) {
                 let d = derived_by_index[read];
@@ -628,7 +816,7 @@ fn semantics(doc: &Json, payload: &Json, sink: &mut Sink) {
                     "APP_STATE_DERIVED_READ",
                     path,
                     &format!(
-                        "{what} reads the derived value {} of {}, which reads other rows; store that state in a field written by the actions (CONTRACT-092, State that actions store)",
+                        "{what} reads the derived value {} of {}, which reads other rows and does not lower; store that state in a field written by the actions (CONTRACT-092, State that actions store)",
                         d.id, d.record
                     ),
                 );
@@ -658,12 +846,15 @@ fn semantics(doc: &Json, payload: &Json, sink: &mut Sink) {
                     &node,
                     &Env {
                         row: Some(record.clone()),
-                        item: Some(record),
+                        item: Some(record.clone()),
                         ..Env::default()
                     },
                 );
                 state_warning(
                     &walk,
+                    &node,
+                    Some(record.as_str()),
+                    &BTreeMap::new(),
                     &format!("{path}/when"),
                     &format!("The access rule {}", text(rule, "id")),
                     sink,
@@ -738,6 +929,9 @@ fn semantics(doc: &Json, payload: &Json, sink: &mut Sink) {
                     );
                     state_warning(
                         &walk,
+                        &node,
+                        None,
+                        &params,
                         &rule_path,
                         &format!("The precondition {}", text(precondition, "id")),
                         sink,
