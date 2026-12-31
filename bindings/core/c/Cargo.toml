@@ -18,6 +18,7 @@ default = []
 test-panic = ["umf-core-wire/test-panic"]
 native-postgresql = ["umf-core-wire/native-postgresql"]
 truss = ["umf-core-wire/truss"]
+app = ["umf-core-wire/app"]
 
 [dev-dependencies]
 serde_json = "=1.0.145"

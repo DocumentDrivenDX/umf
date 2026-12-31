@@ -124,6 +124,8 @@ pub mod sqlserver_ddl_projection_binding;
 pub mod tablespec_binding;
 #[cfg(feature = "embedded-adapters")]
 pub mod tablespec_via_avro_projection_binding;
+#[cfg(feature = "app")]
+mod app_binding;
 #[cfg(feature = "truss")]
 mod truss_binding;
 #[cfg(feature = "embedded-adapters")]
@@ -3081,6 +3083,10 @@ pub(crate) fn dispatch(
     }
     if failures_binding::OPERATIONS.contains(&op.as_str()) {
         return failures_binding::execute(&op, &request, &mut operation_context);
+    }
+    #[cfg(feature = "app")]
+    if let Some(operation) = op.strip_prefix("app/") {
+        return app_binding::execute(operation, &request, &mut operation_context);
     }
     #[cfg(feature = "truss")]
     if let Some(operation) = op.strip_prefix("truss/") {

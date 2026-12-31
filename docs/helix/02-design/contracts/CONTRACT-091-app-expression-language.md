@@ -25,7 +25,7 @@ ddx:
 
 # CONTRACT-091: App expression language `umf.app.expr/2`
 
-**Profile:** `umf.app.expr/2`. **Status:** draft. Nothing in UMF implements it. The owner accepted the change list C-1 to C-14 on 2026-12-30 (SD-038 Q-1: "Accept both lists").
+**Profile:** `umf.app.expr/2`. **Status:** draft. The `umf-app` crate implements `app.evaluate` and the validation below (SD-038 slices A3); `app.parse`, `app.operators` and `app.serialize` are not built. The owner accepted the change list C-1 to C-14 on 2026-12-30 (SD-038 Q-1: "Accept both lists").
 The contract is accepted under ADR-011 when a `Fixtures:` line stands under every
 normative rule and its evidence passes.
 
@@ -159,6 +159,29 @@ the item and `outer` to the enclosing `row`, one level only.
 Null input gives null for every date operator. Text that is not a valid date or
 instant gives `EXPR_TYPE` **[change C-13]**. All date arithmetic is UTC on the
 proleptic Gregorian calendar. No host clock, time zone or locale takes part.
+
+## The evaluate operation
+
+`app/evaluate` takes `{rule, scope?, data?, clock?}` and returns `{value}` or `{diagnostics: [{code, path, message}]}`.
+`path` is a pointer into the expression JSON, or into the request for a request fault (`INVALID`). `scope` maps each root
+the caller gives (`user`, `app`, `row`, `params`) to a JSON value; those names are the roots `var` may start with, and
+`row`, `item` and `outer` are also roots inside item scope. `data` is
+`{records: {name: {key, types?, rows}}, relationships: [{id, name?, reverseName?, source, field, target}]}`: the rows of a
+record, the field that is its key, the declared type of each `date` and `timestamp` field (a `float` field is `EXPR_TYPE`),
+and the relationships by the source field that holds the target key. A row read from `data` carries `$record` and `$key`.
+`related` by relationship id reads forward from the source record and backward from the target; by name it reads from the end
+the name belongs to. An unknown record or relationship is `EXPR_INVALID`. `clock` is an RFC 3339 instant. Number literals in the expression text and the numbers the evaluation computes are exact decimals of at most 38 significant
+digits, and the crate returns every digit. The shared transport reads a number result as binary64, so on every face a
+wide number result must be returned as text (for example with `cat`), as the corpus does. Numbers in `scope` and `data`
+cross the shared transport as JSON numbers that `umf_core` reads as binary64 (`Value::Number` is an `f64`), so they are
+exact only to about 15 significant digits. Until a decimal carrier for the shared transport is specified, a decimal field
+of more than about 15 significant digits is passed as text, and is text, not a number, in the evaluation. That carrier is an
+open gap, tracked in ROADMAP.md and in SD-038 section 13.
+
+The limits of "Errors and limits" (4,096 nodes, depth 64, 100,000 items in a list, 1 MiB of text, 1,000,000 operator
+applications) are the only constants the crate holds, and it does not export them.
+
+Fixtures: `fixtures/app/expr/*.cases.json` (CONTRACT-093).
 
 ## Parse, catalogue and serialiser
 

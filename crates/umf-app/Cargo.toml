@@ -1,0 +1,12 @@
+[package]
+name = "umf-app"
+version = "0.10.25"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+num-bigint = "0.4.8"
+num-integer = "0.1"
+num-traits = "0.2.19"
+serde_json = { version = "=1.0.145", features = ["arbitrary_precision"] }

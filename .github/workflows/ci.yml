@@ -136,7 +136,7 @@ jobs:
           -p umf-core -p umf-core-wire -p umf-tagged-wire -p umf-codegen
           -p umf-metamodel -p umf-metamodel-cli -p umf-cli -p umf-graphql
           -p umf-core-node -p umf-core-python -p umf-core-wasm -p umf-prepared-wasm
-          -p umf-truss-storage
+          -p umf-truss-storage -p umf-app
         env:
           CARGO_PROFILE_DEV_DEBUG: '0'
           CARGO_PROFILE_TEST_DEBUG: '0'

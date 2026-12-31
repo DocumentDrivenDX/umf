@@ -1,0 +1,22 @@
+{
+"profile":"umf.fixtures/1",
+"corpus":"app/expr/text",
+"version":"1",
+"description":"Text operators (C-10).",
+"cases":[
+{"kind":"operation","id":"cat-null-as-empty","section":"CONTRACT-091 Text","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"cat\":[\"a\",null,\"b\"]}"}},"expect":{"result":{"value":"ab"}}},
+{"kind":"operation","id":"cat-number-plain","section":"CONTRACT-091 Text, C-10","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"cat\":[1.5,\" \",100]}"}},"change":"C-10","expect":{"result":{"value":"1.5 100"}}},
+{"kind":"operation","id":"cat-boolean","section":"CONTRACT-091 Text","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"cat\":[true,false]}"}},"expect":{"result":{"value":"truefalse"}}},
+{"kind":"operation","id":"cat-date","section":"CONTRACT-091 Text","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"cat\":[{\"date\":\"2026-03-04\"}]}"}},"expect":{"result":{"value":"2026-03-04"}}},
+{"kind":"operation","id":"cat-row-type","section":"CONTRACT-091 Text, C-10","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"cat\":[{\"var\":\"row\"}]}"},"scope":{"row":{"a":1}}},"change":"C-10","reference":"[object Object]","expect":{"diagnostics":[{"code":"EXPR_TYPE","path":"/cat/0"}]}},
+{"kind":"operation","id":"cat-list-type","section":"CONTRACT-091 Text, C-10","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"cat\":[[1]]}"}},"change":"C-10","expect":{"diagnostics":[{"code":"EXPR_TYPE","path":"/cat/0"}]}},
+{"kind":"operation","id":"coalesce-skips-null-and-empty","section":"CONTRACT-091 Text","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"coalesce\":[null,\"\",\"x\",\"y\"]}"}},"expect":{"result":{"value":"x"}}},
+{"kind":"operation","id":"coalesce-keeps-zero","section":"CONTRACT-091 Text","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"coalesce\":[null,0]}"}},"expect":{"result":{"value":0}}},
+{"kind":"operation","id":"coalesce-none-null","section":"CONTRACT-091 Text","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"coalesce\":[null,\"\"]}"}},"expect":{"result":{"value":null}}},
+{"kind":"operation","id":"lower","section":"CONTRACT-091 Text","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"lower\":\"\\u00c0BC\"}"}},"expect":{"result":{"value":"àbc"}}},
+{"kind":"operation","id":"lower-null","section":"CONTRACT-091 Text","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"lower\":[null]}"}},"expect":{"result":{"value":null}}},
+{"kind":"operation","id":"lower-number-type","section":"CONTRACT-091 Text","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"lower\":1}"}},"expect":{"diagnostics":[{"code":"EXPR_TYPE","path":"/lower"}]}},
+{"kind":"operation","id":"trim-unicode-space","section":"CONTRACT-091 Text","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"trim\":\"\\u00a0 a b \\u2003\"}"}},"expect":{"result":{"value":"a b"}}},
+{"kind":"operation","id":"trim-null","section":"CONTRACT-091 Text","operation":"app/evaluate","input":{"rule":{"language":"umf.app.expr","version":"2","expression":"{\"trim\":[null]}"}},"expect":{"result":{"value":null}}}
+]
+}

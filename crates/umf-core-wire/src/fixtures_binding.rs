@@ -567,6 +567,9 @@ fn check_case(case: &Value, kind: &str, expect: &Value) -> Result<(), EngineErro
             "teardown",
             "targets",
             "install",
+            "section",
+            "change",
+            "reference",
         ],
         "A case",
     )?;

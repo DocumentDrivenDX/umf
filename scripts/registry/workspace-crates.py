@@ -39,6 +39,7 @@ FORKS = {
 DESCRIPTIONS = {
     CORE: "Host-independent Unified Metadata Format core library.",
     "umf-cli": "Command-line interface for Unified Metadata Format.",
+    "umf-app": "The umf.app interpreter as pure functions for Unified Metadata Format.",
     "umf-codegen": "Unified Metadata Format code generation library.",
     "umf-core-wire": "Wire bindings for the Unified Metadata Format core.",
     "umf-graphql": "GraphQL adapter for Unified Metadata Format.",

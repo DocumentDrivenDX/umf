@@ -35,7 +35,7 @@ exercises it.
   (`docs/helix/02-design/solution-designs/SD-037-declared-read-sets.md`).
 - The app vocabulary (`umf.app` 0.2.0): on 2026-12-30 the owner accepted the change lists C-1 to C-14 and D-1 to D-11
   as one list, the handler path, the aggregate `assert` after it, and the rest as recommended (D-12 to D-16 label
-  those answers), so the `umf-app` build is unblocked. The owner also accepted ADR-009 (2026-12-30, item 506). Nothing is implemented, and
+  those answers), so the `umf-app` build is unblocked. The owner also accepted ADR-009 (2026-12-30, item 506). Only A3 (`app.evaluate`) is implemented, and
   the contracts stay `draft` until ADR-011's fixtures and gates pass. First slices, in dependency order
   (`docs/helix/02-design/solution-designs/SD-038-app-vocabulary-specification.md`, section 9): track A, the read-only
   screen (A1 and A2 with their designs, then A3 to A8, A11); track B, writes and checks (B1 `tx/2` pure functions,
@@ -45,6 +45,10 @@ exercises it.
   worker as its own change, and the studio stays on its vendored Batten until umf-app writes exist. A document such
   as Timesheets, whose daily-hours limit needs a handler or the aggregate `assert`, waits for track C, or for the
   change report (A7) to show it does not need one; track B alone does not move production serving.
+- A decimal carrier for the shared transport: `umf_core`'s `Value::Number` is binary64, so a decimal field in scope or data of
+  more than about 15 digits is text and gives `EXPR_TYPE` in arithmetic and comparison. C-1 is exact for `umf.app.expr/2`
+  literals and computed values only, not for stored decimal fields, until a carrier is specified
+  (SD-038 section 13, CONTRACT-091 "The evaluate operation").
 - Saga and Actions: native execution conformance stays with the consumers; the vocabularies and assessment are here
   (`docs/helix/05-deploy/sagas.md`).
 - `umf.actions.tx/2` decisions as pure functions of the core, with execution left to the host: proposed, waiting for
