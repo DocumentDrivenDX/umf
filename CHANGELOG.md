@@ -4,7 +4,16 @@ Releases are cut by pushing a tag `umf-vX.Y.Z` (see AGENTS.md). Rust, SDK, `umf-
 `umf-access` share one version. The UMF document format version (currently 0.10.0) is separate.
 Earlier detail is in git history and on the GitHub Releases page.
 
-## Unreleased
+## [0.10.25] - 2026-12-31
+
+- Added: the `umf-truss-storage` crate, published with the other release crates, and the `truss/contractVersions`
+  operation of the shared request dispatch (`umf-core-wire` feature `truss`, off by default; the Node, Python, WASM
+  and C bindings enable it). It reports the settled `umfk1` and wire contract versions.
+- Added: the dispatch operations `model/evaluatePreparedCoreRecordValues` and
+  `model/encodePreparedCoreKeyTupleHex`, the stateless equivalents of the `umf.prepared-abi/1` `evaluate` and
+  `encode_key` exports, with operation cases under `fixtures/key`, a differential test of the WASM ABI exports against
+  the dispatch and the ADR-010 record of what the ABI does that the dispatch drops. The Go corpus skips the four
+  cases whose text carries an unpaired surrogate escape, which the C ABI's JSON face refuses.
 
 - Added: `umf-access` binds a `{"kind": "limit"}` operation parameter source from the program's `nativeLimit`,
   the form Weft emits once the read limit is a bind parameter instead of SQL text. Programs without that source
