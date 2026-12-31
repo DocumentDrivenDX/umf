@@ -17,9 +17,9 @@ use crate::eval::{Data, Evaluator, Record, Relationship};
 use crate::tree::Parser;
 use crate::value::{from_json, Value};
 
-pub const MAX_LIST_ITEMS: usize = 100_000;
-pub const MAX_TEXT_BYTES: usize = 1 << 20;
-pub const MAX_OPERATIONS: usize = 1_000_000;
+pub(crate) const MAX_LIST_ITEMS: usize = 100_000;
+pub(crate) const MAX_TEXT_BYTES: usize = 1 << 20;
+pub(crate) const MAX_OPERATIONS: usize = 1_000_000;
 
 pub const OPERATIONS: &[&str] = &["app/evaluate"];
 
@@ -285,6 +285,15 @@ mod tests {
         assert_eq!(eval(json!({"and": [false, null]})), json!({"value": false}));
         assert_eq!(eval(json!({"and": [true, null]})), json!({"value": null}));
         assert_eq!(eval(json!({"round": -2.5})), json!({"value": -3}));
+        let wide = "12345678901234567890123456789012345678";
+        let result = evaluate(&json!({
+            "rule": {"language": "umf.app.expr", "version": "2", "expression": wide},
+        }));
+        assert_eq!(result["value"].to_string(), wide);
+        let sum = evaluate(&json!({
+            "rule": {"language": "umf.app.expr", "version": "2", "expression": "{\"+\":[12345678901234567890,1]}"},
+        }));
+        assert_eq!(sum["value"].to_string(), "12345678901234567891");
         assert_eq!(
             eval(json!({"==": [1, "1"]}))["diagnostics"][0]["code"],
             "EXPR_TYPE"

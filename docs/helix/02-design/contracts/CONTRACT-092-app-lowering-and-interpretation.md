@@ -77,13 +77,13 @@ place, whatever the host does meanwhile:
 | Function | In | Out |
 | --- | --- | --- |
 | `app.validate` | A document | Diagnostics `{code, path, severity}` |
-| `app.evaluate` | A rule, a scope, optional rows, optional clock | A value or an expression error (CONTRACT-091) |
+| `app.evaluate` | A rule, a scope, optional `data` (records with their rows, and relationships), optional clock | A value or an expression error (CONTRACT-091) |
 | `app.lower` | A document | Row rules and refusal-coded constraints for `umf.tables`; one `tx/2` action per recipe action; for each handler action its declared reads, write frame, channels and failures; read sets for the records the app shows; and every construct not lowered, as `APP_NOT_LOWERED` with its path and reason |
 | `app.bind` | A document, an action id, the identity, the parameters, fresh keys, the clock | The `tx/2` invocation inputs (for a handler action, the inputs the handler is called with), or a refusal decided without data (`FORBIDDEN`, `REQUIRED`, `INVALID`) |
 | `app.admit_reads` | The lowered handler action and the declared read-set responses | Ok, or `HANDLER_READ_INCOMPLETE` when any response is partial ("Handler actions") |
 | `app.admit_answer` | The lowered handler action, the bound inputs, and the handler's answer `{outcome, effects, messages}` | The answer's effects as a `tx/2` action document ready for `admit_action_tx2`, with its publications, or a refusal naming what the answer exceeded ("Handler actions") |
 | `app.interpret` | A document, an action id, and the `tx/2` outcome or the core's classified native failure | The app outcome `{ok:true, created?, changed}` or `{ok:false, code, field?}` |
-| `app.derive` | A document, the identity, a read-set response, the clock | The response's rows with their derived values |
+| `app.derive` | A document, the identity, a read-set response, the clock | The response's rows with their derived values. It builds the `data` of `app.evaluate` from the document (relationships from `foreignKeys`) and the response, so relationships are never defined by a caller outside `app.evaluate` |
 | `app.samples` | A document | Seed rows, as data, for the database cases of `app.checks` |
 | `app.checks` | A document | The document's checks as database cases in ADR-010's fixture format, each with its declared outcomes |
 | `app.plan` | The old document (or none), the new document, and the ids of the release data steps the host's ledger already records as applied | The migration plan ("Release data steps and the migration plan") |
