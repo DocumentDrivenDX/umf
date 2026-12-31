@@ -740,4 +740,4 @@ read-set contract's limit.
 | D-20 | Conditions on the inputs alone are evaluated with the rows | Checked by `app.bind` before any data, with the action's declared failure code; they come before the entity asserts |
 | D-21 | Relationships of the entity row are read through derived values | `params.<x>.<rel>.<field>` over a to-one relationship, at most two deep, read as the person |
 | D-22 | `in("finance", user.roles)` is evaluated in memory | A role test: `memberOfRole` in access rules, a bind-computed boolean in preconditions |
-| D-23 | Preconditions and access rules read derived values computed over other rows | Workflow state read by a precondition or an access rule is stored in plain fields written by the actions; `app.validate` warns `APP_STATE_DERIVED_READ`; derived values are for display |
+| D-23 | Preconditions and access rules read derived values computed over other rows | Workflow state read by a precondition or an access rule is stored in plain fields written by the actions; `app.validate` warns `APP_STATE_DERIVED_READ` when such a rule reads a cross-row derived value and does not lower after inlining; derived values are for display |
