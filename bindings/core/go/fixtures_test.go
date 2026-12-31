@@ -18,7 +18,6 @@ import (
 	"testing"
 )
 
-// hasLoneSurrogateEscape reports whether raw JSON carries an unpaired surrogate escape.
 func hasLoneSurrogateEscape(raw []byte) bool {
 	for i := 0; i+5 < len(raw); {
 		if raw[i] != '\\' {
