@@ -79,7 +79,7 @@ place, whatever the host does meanwhile:
 | `app.validate` | A document | Diagnostics `{code, path, severity}` |
 | `app.evaluate` | A rule, a scope, optional `data` (records with their rows, and relationships), optional clock | A value or an expression error (CONTRACT-091) |
 | `app.lower` | A document | Row rules and refusal-coded constraints for `umf.tables`; one `tx/2` action per recipe action; for each handler action its declared reads, write frame, channels and failures; read sets for the records the app shows; and every construct not lowered, as `APP_NOT_LOWERED` with its path and reason |
-| `app.bind` | A document, an action id, the identity, the parameters, fresh keys, the clock | The `tx/2` invocation inputs (for a handler action, the inputs the handler is called with), or a refusal decided without data (`FORBIDDEN`, `REQUIRED`, `INVALID`) |
+| `app.bind` | A document, an action id, the identity, the parameters, fresh keys, and the invocation's `issued_at` as its clock | The `tx/2` invocation inputs (for a handler action, the inputs the handler is called with), or a refusal decided without data: `FORBIDDEN`, `REQUIRED`, `INVALID`, and the failure codes the action declares for its input checks (D-20) |
 | `app.admit_reads` | The lowered handler action and the declared read-set responses | Ok, or `HANDLER_READ_INCOMPLETE` when any response is partial ("Handler actions") |
 | `app.admit_answer` | The lowered handler action, the bound inputs, and the handler's answer `{outcome, effects, messages}` | The answer's effects as a `tx/2` action document ready for `admit_action_tx2`, with its publications, or a refusal naming what the answer exceeded ("Handler actions") |
 | `app.interpret` | A document, an action id, and the `tx/2` outcome or the core's classified native failure | The app outcome `{ok:true, created?, changed}` or `{ok:false, code, field?}` |
@@ -246,7 +246,7 @@ version:"1"}, handler:{id, version}}` and, with its parameters, `authorization` 
 | Member | Meaning |
 | --- | --- |
 | `reads` | Ids of read sets (CONTRACT-090) of the document. The handler sees only these responses, served as the person. At most 16, and the read-set bounds apply |
-| `writes` | The write frame: for each record the fields it may write, and the effect kinds it may use, from exact-key `insert`, `set`, `delete`; selector `set`, `delete` and `assert` (CONTRACT-912); and `maxEffects`, at most 256 |
+| `writes` | The write frame: for each record the fields it may write, and the effect kinds it may use, from exact-key `insert`, `set`, `delete`; selector `set`, `delete` and `assert` (CONTRACT-912), each with a `limit` within the executor's published ceiling; and `maxEffects`, at most 256 (effects, not rows) |
 | `channels` | The `emit` channels it may stage (CONTRACT-913) |
 
 `app.lower` emits the handler identity, these declarations and the row rules for the
@@ -382,7 +382,8 @@ named `sum` and `count` with equality filters. D-19 widens the forms that lower 
   literals, parameters, the row's fields or the bound;
 - a bound or a filter value that is a function of the inputs, built from `start-of-week`,
   `start-of-month`, `month`, `add-days`, `date`, `+`, `-` and `*` over parameters and the
-  invocation's clock (`today()` is the clock `app.bind` receives, taken as a bound input).
+  invocation's `issued_at` (`today()` is its UTC date, taken as a bound input by
+  `app.bind`; see "The clock of `app.bind`").
   The functions are those of CONTRACT-091 and are computed by `app.bind`, so the
   statement carries plain values;
 - a role test (D-22) inside an `or` with an aggregate.
@@ -400,11 +401,24 @@ handler action meanwhile. The handler reads the rows through a declared read set
 reads one person's entries for one day, not every entry; consistency is the
 `SERIALIZABLE` transaction.
 
+### The clock of `app.bind`
+
+The clock that `app.bind` receives is the invocation's `issued_at` (SD-911 section 2), not
+the host's current time. A retry or a replay therefore recomputes identical values. The
+values `app.bind` computes, such as clock-based bounds (`today()`, D-19) and the role
+booleans (D-22), derive only from the caller's inputs, the signed identity and `issued_at`,
+and are not added to the typed inputs that the binding digest covers: those inputs, the
+principal in the receipt scope and `issued_at` already fix them. A replay returns the
+stored outcome (`decide_receipt_tx2` runs first) whatever the clock is later.
+
 ### Input checks at bind time (D-20)
 
 A precondition that reads only `params`, `user` and the clock, with no rows and no
 entity field, is checked by `app.bind`, before any data is read, and refuses with the
-action's declared failure code, not `INVALID` **[D-20]**. Quarter-hour, "is a Monday",
+action's declared failure code, not `INVALID` **[D-20]**. Like the role check (D-5,
+"Authorization"), these checks bind only callers that go through `app.bind`. The database
+does not enforce them, because they are not statements. A host must therefore never
+invoke the lowered `tx/2` action directly. Quarter-hour, "is a Monday",
 "not in the future" and a month format are examples. `app.lower` emits no `assert` for
 them. Their order among themselves is declaration order, and they come before the entity
 asserts (the order above).
@@ -454,15 +468,15 @@ decision of 2026-12-31 to include stored state):
 is `APP_DATASTEP_NOT_SET_BASED`; then the host's own migration or a handler fills it, and
 the migration plan says so (`app.plan` refusal).
 
-**The 256-effect bound.** A handler's selector effect is bounded by `maxEffects`, at most
-256, and by the effect's `limit` (CONTRACT-912). A write that would touch more rows, such as
-locking every entry of a month, uses one selector effect with `on_limit:"step"`: the
-action returns a step result with a continuation cursor and the host calls the same action
-again with the receipt's cursor until it reports no more, each call its own transaction
-(CONTRACT-912). To keep a partial run safe, prefer a lock by rule (D-15): write one row
-(the month's lock) and let the entries' row rules refuse writes while it exists, so the
-lock needs no write to the entries and has no partial state. A host that cannot step
-refuses the call with `HANDLER_LIMIT` and applies nothing.
+**The bounds.** `maxEffects`, at most 256, counts effects: a selector effect is one effect
+however many rows it touches. A selector effect's row ceiling is separate: its `limit`
+(CONTRACT-912) is declared in the write frame within the executor's published ceiling.
+Handler selector effects do not step: `app.admit_answer` refuses an answer over
+`maxEffects`, or a selector effect whose matches exceed its `limit` (`on_limit` is
+`reject`), with `HANDLER_LIMIT`, and nothing is applied. A write that would touch more
+rows than that, such as locking every entry of a month, is a lock by rule (D-15): one
+write of the month's lock row, with the entries' row rules refusing writes to a locked
+month, so the lock needs no write to the entries and has no partial state.
 
 ## Release data steps and the migration plan
 
@@ -585,7 +599,7 @@ so by name **[G2]**.
   for the identity, in the model's row order, with the same shape as a host's
   read-set response, so that `app.derive` takes either.
 - **Writes.** A bound `tx/2` invocation applies its `assert`, exact-key, `insert/1` and
-  selector effects (CONTRACT-912, with `limit`, `expect` and `on_limit`) in order, each
+  selector effects (CONTRACT-912, with `limit`, `expect` and `on_limit` `reject`) in order, each
   checked against the lowered row rule for its command, and returns the `tx/2` outcome.
   A failed step leaves the rows unchanged. The only native failures it reports are
   `CONFLICT` on a duplicate key and `DENIED` on a rule that refuses; anything it cannot

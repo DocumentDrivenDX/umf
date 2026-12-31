@@ -121,7 +121,7 @@ at `460c8dbf`.
    `app.validate` warns `APP_STATE_DERIVED_READ` when a rule reads a cross-row derived value.
    Existing rows are filled by a release data step (D-17) where it can express it from the
    same row, else by the host's own migration or a handler. A selector effect is bounded by
-   `maxEffects`, at most 256; a larger write steps with a cursor, or is a lock by rule.
+   `maxEffects`, at most 256; a write over a selector `limit` or `maxEffects` is `HANDLER_LIMIT`, not stepped, and a month lock is a lock by rule.
 9. **Code, where an app needs it, has one narrow place.** An action that does not lower
    is bound to a registered handler under CONTRACT-900. The host gives it declared reads
    served as the person, `app.admit_answer` checks what it returns against a declared
@@ -340,7 +340,7 @@ that use it.
 | C1 | `app.lower` for handler declarations, `app.admit_reads` and `app.admit_answer` | This design, after B1, SD-911's pre-decided rejection input for `interpret_tx2`, and C5 for selector effects in a handler's frame (dependencies) | 1.5 to 2 weeks |
 | C2 | The corpus for C1 (`admit/`, `lower/handlers.json`) | This design | 0.5 week |
 | C3 | The host: handler registry, the deadline, the host acceptance cases of CONTRACT-093 | The host's workers | 1.5 to 2 weeks |
-| C5 | Selector effects as functions: `set` and `delete` with `where`, `limit` and stepping (CONTRACT-912), which B1 cuts from the first subset, and Weft's statements for them | SD-911 section 2.1 ("the rest follow") and Weft, after B1; sized in SD-911 | Not sized here |
+| C5 | Selector effects as functions: `set` and `delete` with `where` and `limit` (CONTRACT-912, no stepping in handlers), which B1 cuts from the first subset, and Weft's statements for them | SD-911 section 2.1 ("the rest follow") and Weft, after B1; sized in SD-911 | Not sized here |
 | C4 | The aggregate `assert` in CONTRACT-912, widened as D-19 (`some`, `not(some)`, `all`, `or`, `!=`, bounds from inputs and the date functions), its Weft statement, and `app.lower` for it (Q-3, after C1 to C3) | SD-911 and Weft; the lowering in this design, 0.5 week | 3 to 4.5 weeks |
 
 - **Effort:** 2.5 to 3 weeks of this design (C1, C2 and C4's lowering), 1.5 to 2 weeks of the host's (C3) and
@@ -580,7 +580,7 @@ initialization) are tried in that order.
 - A decimal carrier for the shared transport is not specified (`umf_core`'s `Value::Number` is binary64). A decimal field in
   scope or data of more than about 15 digits is text, so arithmetic and comparison on it give `EXPR_TYPE`. C-1 is exact end to
   end for expression literals and computed values only, not for stored decimal fields, until that carrier is specified.
-- The expected 7 handlers and the effect of each widening are the studio's change report's reading of the formulas. No lowering has run, and the report says so. How a stepped selector effect is safe for a partial month lock is stated here as a design (lock by rule), not checked against CONTRACT-912's stepping rules in code.
+- The expected 7 handlers and the effect of each widening are the studio's change report's reading of the formulas. No lowering has run, and the report says so. That a month lock by rule (a lock row plus entry row rules, no stepping) needs no write to the entries is stated here as a design, not checked against SD-035's row rules in code.
 - Nothing here is tested by CI; every rule stays `draft` until its fixtures exist (ADR-011).
 - The Timesheets mapping in section 10 is from the counts above and from CONTRACT-092.
   The studio's daily-hours and week-submission rules were not read; PR 368's own
