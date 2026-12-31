@@ -13,9 +13,46 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
+
+func hasLoneSurrogateEscape(raw []byte) bool {
+	for i := 0; i+5 < len(raw); {
+		if raw[i] != '\\' {
+			i++
+			continue
+		}
+		if raw[i+1] == '\\' {
+			i += 2
+			continue
+		}
+		if raw[i+1] != 'u' {
+			i += 2
+			continue
+		}
+		unit, err := strconv.ParseUint(string(raw[i+2:i+6]), 16, 32)
+		if err != nil {
+			i++
+			continue
+		}
+		if unit >= 0xD800 && unit <= 0xDBFF {
+			if i+11 < len(raw) && raw[i+6] == '\\' && raw[i+7] == 'u' {
+				if low, err := strconv.ParseUint(string(raw[i+8:i+12]), 16, 32); err == nil && low >= 0xDC00 && low <= 0xDFFF {
+					i += 12
+					continue
+				}
+			}
+			return true
+		}
+		if unit >= 0xDC00 && unit <= 0xDFFF {
+			return true
+		}
+		i += 6
+	}
+	return false
+}
 
 type fixtureCase struct {
 	Kind      string                     `json:"kind"`
@@ -96,6 +133,10 @@ func TestFixtureCorpus(t *testing.T) {
 				t.Fatalf("%s: %v", file, err)
 			}
 			if c.Kind != "operation" {
+				continue
+			}
+			if hasLoneSurrogateEscape(raw) {
+				t.Logf("skipping %s#%s: lone surrogate", file, c.ID)
 				continue
 			}
 			id := fmt.Sprintf("%s#%s", file, c.ID)

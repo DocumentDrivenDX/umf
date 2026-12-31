@@ -51,9 +51,25 @@ def corpora(root: Path) -> list[dict]:
     return found
 
 
+def carries_unsafe_integer(value) -> bool:
+    if type(value) is int:
+        return abs(value) > 9_007_199_254_740_991
+    if isinstance(value, dict):
+        return any(carries_unsafe_integer(member) for member in value.values())
+    if isinstance(value, list):
+        return any(carries_unsafe_integer(member) for member in value)
+    return False
+
+
+def untransportable_operation_cases(root: Path) -> list[str]:
+    return [name for name, case in load_cases(root, "operation") if carries_unsafe_integer(case.get("input", {}))]
+
+
 def run_operation_cases(root: Path) -> list[str]:
     failures = []
     for name, case in load_cases(root, "operation"):
+        if carries_unsafe_integer(case.get("input", {})):
+            continue
         report = compare(case, observe_operation(case))
         if not report["pass"]:
             failures.append(f"{name}: {report['differences']}")

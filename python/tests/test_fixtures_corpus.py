@@ -16,6 +16,10 @@ def test_every_operation_case_passes():
     assert loop.run_operation_cases(_ROOT / "fixtures") == []
 
 
+def test_only_the_integer_token_case_is_untransportable():
+    assert loop.untransportable_operation_cases(_ROOT / "fixtures") == ["key/prepared-key-tuple.cases.json#integer-host-number"]
+
+
 def test_cases_outside_the_target_are_skipped_with_a_reason():
     cases = loop.load_cases(_ROOT / "fixtures/fixtures-selftest", "database")
     run, skipped = loop.plan(cases, "postgresql", frozenset({"lowerer", "actions"}))

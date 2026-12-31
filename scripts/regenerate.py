@@ -16,6 +16,7 @@ STEPS = [
     ("action runtime resources", [PY, "scripts/action-runtime-resources.py"], [PY, "scripts/action-runtime-resources.py", "--check"]),
     ("codegen resources", [PY, "scripts/sync-codegen-resources.py", "--write"], [PY, "scripts/sync-codegen-resources.py", "--check"]),
     ("action plan identity", ["bun", "scripts/actions-plan-identity.ts"], ["bun", "scripts/actions-plan-identity.ts", "--check"]),
+    ("prepared core cases", ["bun", "scripts/generate-prepared-core-cases.ts"], ["bun", "scripts/generate-prepared-core-cases.ts", "--check"]),
 ]
 
 
