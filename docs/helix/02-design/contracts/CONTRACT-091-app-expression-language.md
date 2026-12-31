@@ -81,6 +81,14 @@ validation (`EXPR_TYPE`); otherwise at evaluation.
 - `present(x)` is false for null, for `""` and for the empty list, and true otherwise.
   It never gives null.
 
+## Text against a date
+
+Comparing text with a date or an instant is a comparison of different types, so it is an
+error (`EXPR_TYPE`) under C-3, accepted on 2026-12-30: `row.week_start == "2026-11-23"` is
+`EXPR_TYPE`. This is a clarification of C-3, not a new decision. Text becomes a date only
+through a date operator: `row.week_start == date("2026-11-23")`, where `date` takes a
+literal text that must parse (C-13).
+
 ## Operators
 
 Arity is `[min, max]`, `*` for no maximum, checked at validation.
@@ -209,7 +217,9 @@ These forms have the same meaning as CONTRACT-081's `Expr` for every input, so t
 lowering in CONTRACT-092 may emit them: literals; `var` of a row field, `user.key`,
 `user.roles`, or an input; `==`, `!=`, `<`, `<=`, `>`, `>=`; `and`, `or`, `not`; `in` with
 a list of literals; `present` on a field; and, through relationships,
-`some(related(r), …)` and `count(related(r), …)` compared with a literal. Every other
+`some(related(r), …)` and `count(related(r), …)` compared with a literal. The widenings of CONTRACT-092 D-18 to D-22 add `params.<entity>.<field>` and its to-one
+relationships, `in(<literal>, user.roles)`, checks over inputs alone, and the aggregate forms
+of D-19. Every other
 form is evaluated only by the interpreter (CONTRACT-092). `sum` and `count` over `rows`
 filtered by equality, compared with a bound, are accepted for this subset with an
 aggregate `assert` (CONTRACT-092 D-13, owner 2026-12-30), and are not in it until
