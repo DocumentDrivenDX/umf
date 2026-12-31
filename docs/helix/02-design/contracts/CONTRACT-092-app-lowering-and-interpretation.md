@@ -702,7 +702,7 @@ New codes:
 | `APP_FK_MISSING` | error | A relationship has no `foreignKeys` entry |
 | `APP_DERIVED_CYCLE` | error | A derived value reads itself, through `row` or through the rows it reaches (D-4) |
 | `APP_NOT_LOWERED` | warning | A source, schedule, channel or action steps entry, which UMF does not interpret; `app.lower` makes it an error |
-| `APP_STATE_DERIVED_READ` | warning | A precondition or an access rule reads a derived value whose expression reads other rows, directly or through other derived values (D-23) |
+| `APP_STATE_DERIVED_READ` | warning | A precondition or an access rule reads a derived value whose expression reads other rows, directly or through other derived values, and the rule does not lower once those derived values are replaced by their expressions (D-23) |
 | `EXPR_*` | error | A rule's expression breaks CONTRACT-091: parse, arity, roots (`user`, `app`, `row` in a derived value; `user`, `row` in an access `when`; `user`, `params` in a precondition; `user`, `app` in a check) and the types the tree fixes |
 
 - `APP_PREVIEW_LIMIT` is from `app.preview`. `EXPR_TYPE` from field types needs the evaluation's data and is `app.evaluate`'s.
