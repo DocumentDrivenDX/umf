@@ -704,6 +704,17 @@ so by name **[G2]**.
 - **Not a host's store.** No host serves from it, and no conformance result depends
   on it. The corpus may run its database cases through it as a report, never as a
   gate. Where it differs from PostgreSQL, PostgreSQL is right.
+  `python/umf_access/tests/test_app_lower_native.py` runs `app.lower` select rules and read sets on PostgreSQL 18 and
+  compares each person's rows with this preview's, including a record with no rules and a joined record. Of the
+  preview corpus's result cases, those not named here read through the statement Weft compiles. Three are
+  refused by the deployment compiler, so no database holds their rules and the test pins the refusal, with the
+  preview showing nothing: `via-row-of-a-record-without-a-select-rule-does-not-admit`,
+  `row-rules-that-read-each-other-are-listed-and-hide-the-row` and `where-that-fails-hides-the-row-and-is-listed`.
+  One falls back: `where-rule-admits-rows-by-field`. Weft 0.4.59 prepares no read for a table whose select rule has
+  a `where` (it reports only "native table lifecycle payload or command meaning unsupported"), so that case reads
+  with a plain `SELECT` under the deployed row policies. That checks the row rules, not the read-set statement,
+  and only a literal `where` on a field; Weft compiles no `where` shape, so a lowered `where` rule has no read-set
+  statement check yet (Orca item "Weft: prepare read-set reads for a table whose select rule has a where").
 
 ### The check runner
 
