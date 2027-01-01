@@ -22,9 +22,16 @@ pub(crate) const MAX_LIST_ITEMS: usize = 100_000;
 pub(crate) const MAX_TEXT_BYTES: usize = 1 << 20;
 pub(crate) const MAX_OPERATIONS: usize = 1_000_000;
 
-pub const OPERATIONS: &[&str] = &["app/evaluate", "app/validate", "app/derive", "app/preview"];
+pub const OPERATIONS: &[&str] = &[
+    "app/evaluate",
+    "app/validate",
+    "app/derive",
+    "app/preview",
+    "app/lower",
+];
 
 pub use document::derive::derive;
+pub use document::lower::lower;
 pub use document::preview::preview;
 
 pub fn validate(document: &Json) -> Json {
@@ -342,8 +349,10 @@ mod tests {
         let rows: Vec<Json> = (0..10_001)
             .map(|i| json!({"id": format!("p{i}"), "name": "n", "team_id": "t"}))
             .collect();
+        let document = owner_document();
         let result = preview(&json!({
-            "document": owner_document(),
+            "lowered": lower(&json!({"document": document})),
+            "document": document,
             "identity": {"key": "p1", "roles": ["member"]},
             "read": "person",
             "rows": {"records": {"person": {"rows": rows}}},
@@ -361,6 +370,7 @@ mod tests {
                 "expression": "{\"cat\":[{\"var\":\"row.name\"},\"!\"]}", "references": []},
         }]);
         let read = preview(&json!({
+            "lowered": lower(&json!({"document": document})),
             "document": document,
             "identity": {"key": "alex", "roles": ["member"]},
             "read": "person",

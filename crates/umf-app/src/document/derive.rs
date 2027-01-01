@@ -224,7 +224,7 @@ fn visit(
     Ok(())
 }
 
-fn data_json(
+pub(super) fn data_json(
     doc: &Json,
     payload: &Json,
     model: &super::Model,

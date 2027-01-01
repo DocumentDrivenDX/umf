@@ -31,7 +31,7 @@ ddx:
 
 # CONTRACT-092: App lowering and interpretation functions for `umf.app`
 
-**Package:** `umf.app` 0.2.0. **Status:** draft. The `umf-app` crate implements `app.validate` (slice A4), `app.derive` (slice A6) and `app.preview` for reads (slice A11); the other functions are not built. The owner accepted the change list on 2026-12-30: D-1 to D-11 as SD-038 Q-1 ("Accept both lists"), and D-12 to D-16 as the answers to Q-2, Q-3 and the rest (SD-038 section 8).
+**Package:** `umf.app` 0.2.0. **Status:** draft. The `umf-app` crate implements `app.validate` (slice A4), `app.derive` (slice A6), `app.preview` for reads (slice A11) and `app.lower` for access and read sets (slice A5); the other functions are not built. The owner accepted the change list on 2026-12-30: D-1 to D-11 as SD-038 Q-1 ("Accept both lists"), and D-12 to D-16 as the answers to Q-2, Q-3 and the rest (SD-038 section 8).
 The contract is accepted under ADR-011 when a `Fixtures:` line stands under every
 normative rule and its evidence passes.
 
@@ -149,6 +149,28 @@ it reads has been replaced by that value's expression:
 
 Anything else is `APP_NOT_LOWERED`. There is no mode in which interpreted visibility
 narrows native rules.
+
+### What `app.lower` returns for access (slice A5)
+
+`app/lower` takes `{document}` and returns `{rules, readSets, notLowered}`:
+
+- `rules` is one `{record, select}` per record whose access rules all lowered, in record id order. `select` is a `umf.tables` row rule:
+  `any` over the record's rules, each `all` of `any` over `memberOfRole` for its roles and its `when` lowered, with a single member replacing its `any` or `all` and
+  nested `all` or `any` flattened. A record with no access rules has no entry. A record with any rule that does not lower has no entry either; its
+  rules are reported in `notLowered`, and a host refuses the document.
+- A `when` lowers as: `row.f == user.key` (either side) to `owner` on `f`; a comparison, `in` with a literal list, `present`, and `and`, `or` and `not` of row fields and literals, to one `where`
+  with `field`, `literal`, `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `and`, `or`, `not`, `isNull` and `in`; `in(<literal>, user.roles)` to `memberOfRole` (D-22);
+  `some(related(r), cond)` to `via` over the relationship (`forward` from its source, `inverse` from its target) with `cond` lowered on the other record; `count(related(r))` compared
+  with a literal as at least one related row (`> 0`, `>= 1`, `!= 0`) to `via` with `allow`; a derived value replaced by its expression first.
+  Everything else is `APP_NOT_LOWERED` with the reason: a count of no related rows, `not` of a role, owner or relationship test (`umf.tables` has no such negation), `user.key` anywhere but
+  in equality with a field, `rows`, `filter`, `sum` and other operators, and a derived value used as an operand.
+- `readSets` has one entry per lowered record: `{id, nodes, declaration}`. The `id` and the node name are the record id made into a CONTRACT-090 node name (lower case, characters outside
+  `[a-z0-9_]` replaced by `_`, prefixed `r_` when it does not start with a letter, at most 59 characters, a numeric suffix on a clash). `nodes` is `{<node>: {record}}`, which hosts pass to `app.derive`.
+  `declaration` is `{id, parameters: [], nodes: [{name, page: 100, more: "cursor"}]}`: the CONTRACT-090 read set without the `read` declarations that an A2 read set binds,
+  which `app.lower` does not emit until those reads exist.
+- One predicate decides all of this. `app.lower`, and the `APP_STATE_DERIVED_READ` warning of `app.validate` for access rules and for preconditions, call the same function; a rule warns only
+  when that function refuses it. For a precondition it is asked for the target `Precondition`, which accepts the forms of "Widened lowering for preconditions" and is not lowered by A5.
+- Actions, handler reads, constraints, data steps and the other parts of the `app.lower` row are not built yet.
 
 ## Actions
 
@@ -434,8 +456,8 @@ asserts (the order above).
 
 ### Role membership (D-22)
 
-`in(<literal>, user.roles)`, and `not` of it, lowers, in an access rule to
-`memberOfRole`, and in a precondition to a boolean bind input that `app.bind` computes
+`in(<literal>, user.roles)` lowers, in an access rule to
+`memberOfRole` (its `not` is `APP_NOT_LOWERED` there, because `umf.tables` has no negated role rule), and it and its `not` lower in a precondition to a boolean bind input that `app.bind` computes
 from the signed identity's roles (D-5), so that it can sit in an `or` with an aggregate
 inside one `assert`. This is a role test, never an input from the caller.
 
@@ -628,30 +650,18 @@ so by name **[G2]**.
 
 - **Rows.** It starts from `app.samples`. At most 10,000 rows in all; more is refused
   with `APP_PREVIEW_LIMIT`.
-- **Reads, as built (slice A11). Temporary and preview-only; slice A5 removes it.** This text describes what `app.preview` does
-  before `app.lower` exists. It is not the contract of the function, which is the `app.preview` row of "The functions". A5 replaces three things:
-  (1) the request `{document, identity, read, rows?, clock?}` with `read` a record id, by the row's input, the output of `app.lower` and a read set;
-  (2) the default read set, whose `readSet` id and node name are the record id and need not meet CONTRACT-090's naming
-  (`^[a-z][a-z0-9_]{0,62}$` for a node), by the declared read sets of `app.lower` and the `nodes` map it returns; and
-  (3) the `Lowering` predicate copied in `document.rs`, by the one predicate that `app.lower` and the `APP_STATE_DERIVED_READ` warning share.
-  `app/preview` takes `{document, identity, read, rows?, clock?}` and serves one read: `read`
-  is a record id, and `rows` is `{records: {<record id>: {rows}}}`, else the document's `samples.records`. Until `app.lower`
-  (slice A5) returns declared read sets, the preview serves the default read set of a record: one node, named by the record id,
-  returning that record, with `nodes` `{<record id>: {record: <record id>}}`. It returns `{response, nodes, errors}`, where
-  `response` is the decoded read-set response (`{readSet, consistency: "snapshot", data: {<record id>: {items}}}`, with the
-  stored fields as given, no derived values, rows in key order) and `nodes` is what `app.derive` takes. A row is admitted when
-  some access rule of the record holds for it: the identity holds one of the rule's roles and the `when` is true, evaluated by
-  `app.evaluate` over the whole preview rows with derived values replaced by their expressions, as a database rule would
-  see them. A record with no access rules admits nothing (D-1), and so does an identity with no matching role. A `when`
-  outside the lowering subset refuses the read with `APP_NOT_LOWERED` at the rule, because a host would refuse the document. A `when`
-  that fails to evaluate hides the row and is listed in `errors` as `{record, key, rule, code, path}`. An unknown `read`, rows
-  naming an unknown record, a row without its key or an identity without a key is `INVALID` at the pointer; two rows of one record with one key are
-  `CONFLICT`; more than 10,000 rows is `APP_PREVIEW_LIMIT`; a document with a validation error is refused with its errors.
-  Reads through relationships between nodes, paging (`next`, `more`) and handler reads are not served yet.
-- **Reads.** A read set returns the rows that the record's lowered select rule admits
-  for the identity, in the model's row order, with the same shape as a host's
-  decoded read-set response of CONTRACT-090 (`{readSet, consistency, data: {<node>: {items}}}`, nested by child node), so that
-  `app.derive` takes either, with the `nodes` that `app.preview` returns beside it.
+- **Reads.** `app/preview` takes `{document, lowered, identity, read, rows?, clock?}`: `lowered` is the output of `app.lower` for
+  that document, `read` is the `id` of one of its read sets, and `rows` is `{records: {<record id>: {rows}}}`, else the document's
+  `samples.records`. It returns `{response, nodes, errors}`. `response` is the decoded read-set response of CONTRACT-090
+  (`{readSet, consistency: "snapshot", data: {<node>: {items}}}`) with the stored fields as given, no derived values and the rows of a node in key
+  order; `nodes` is the read set's `nodes` map from `lowered`, which `app.derive` takes with the response. A node returns the rows of its record that the
+  record's lowered `select` rule admits for the identity. A record with no `select` rule in `lowered` admits nothing (D-1). The preview evaluates
+  the rule kinds of `umf.tables` over the whole preview rows: `allow` and `deny`; `memberOfRole`, true when the identity holds the role; `owner`, true
+  when the field equals the identity's key; `any` and `all`; `where`, evaluated by `app.evaluate` on the row; and `via`, true when a row related by the
+  foreign key of the relationship (forward or inverse) admits the inner rule. A rule that fails to evaluate hides the row and is listed in `errors` as `{record, key, code, path}`.
+  A `read` naming no read set of `lowered`, a missing `lowered`, rows naming an unknown record, a row without its key or an identity without a key is `INVALID`
+  at the pointer; two rows of one record with one key are `CONFLICT`; more than 10,000 rows is `APP_PREVIEW_LIMIT`; a document with a validation error is refused with its errors.
+  The joined rows of a `via` are not filtered by their own record's rule, which a database would apply. Paging (`next`, `more`), child nodes and handler reads are not served yet.
 - **Writes.** A bound `tx/2` invocation applies its `assert`, exact-key, `insert/1` and
   selector effects (CONTRACT-912, with `limit`, `expect` and `on_limit` `reject`) in order, each
   checked against the lowered row rule for its command, and returns the `tx/2` outcome.
