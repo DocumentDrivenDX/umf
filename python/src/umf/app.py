@@ -7,7 +7,7 @@ from typing import Any
 
 from . import _rust
 
-OPERATIONS = ("evaluate", "validate", "derive", "preview", "lower", "bind", "interpret")
+OPERATIONS = ("evaluate", "validate", "derive", "preview", "lower", "bind", "interpret", "samples", "checks")
 
 
 def _call(operation: str, request: dict[str, Any]) -> Any:
@@ -44,3 +44,11 @@ def bind(request: dict[str, Any]) -> Any:
 
 def interpret(request: dict[str, Any]) -> Any:
     return _call("interpret", request)
+
+
+def samples(request: dict[str, Any]) -> Any:
+    return _call("samples", request)
+
+
+def checks(request: dict[str, Any]) -> Any:
+    return _call("checks", request)

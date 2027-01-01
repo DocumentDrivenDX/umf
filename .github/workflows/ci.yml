@@ -655,6 +655,9 @@ jobs:
         run: |
           initdb --version | grep -F ' 18.'
           python -m pytest -q -p no:cacheprovider --noconftest python/umf_access/tests/test_app_lower_native.py
+      - name: app.checks database cases on PostgreSQL 18 through the ADR-010 harness (SD-038 B4; action steps that bind wait for Weft's tx/2 statement program, B2)
+        run: |
+          python -m pytest -q -p no:cacheprovider --noconftest python/umf_access/tests/test_app_checks_native.py
 
   # The quarantined files, informationally (they are expected to fail; see scripts/known-failures.txt).
   # Slow-suite jobs run on the daily schedule and on a manual dispatch of main only: a dispatch on

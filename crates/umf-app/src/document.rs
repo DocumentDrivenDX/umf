@@ -11,6 +11,7 @@ pub(crate) mod lower;
 mod lowering;
 pub(crate) mod preview;
 mod preview_write;
+pub(crate) mod samples;
 
 use crate::tree::{Lit, Node, Parser};
 use crate::{rule_tree, Diag};

@@ -32,13 +32,16 @@ pub const OPERATIONS: &[&str] = &[
     "app/lower",
     "app/bind",
     "app/interpret",
+    "app/samples",
+    "app/checks",
 ];
 
 pub use bind::bind;
 pub use document::derive::derive;
-pub use interpret::interpret;
 pub use document::lower::lower;
 pub use document::preview::preview;
+pub use document::samples::{checks, samples};
+pub use interpret::interpret;
 
 pub fn validate(document: &Json) -> Json {
     let findings = document::validate(document);
