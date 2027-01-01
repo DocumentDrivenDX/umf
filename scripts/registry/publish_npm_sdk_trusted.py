@@ -7,9 +7,10 @@ from pathlib import Path
 import re
 import runpy
 import subprocess
+from urllib.parse import quote
 
 from publish_01011 import (
-    NPM_NAME, REPO, SHA256, check_archive, digest, gh_api, npm_visible, release_admission,
+    NPM_NAME, REPO, SHA256, check_archive, digest, gh_api, npm_visible, public_request, release_admission,
     require, stage as stage_draft, verify_release_tag, wait_visible,
 )
 
@@ -52,9 +53,21 @@ def stage(source, record):
     check_archive(archive, record)
 
 
+def require_bootstrapped(name):
+    """Trusted Publishing cannot create a package, so refuse to publish anything until it exists."""
+    response = public_request(f'https://registry.npmjs.org/{quote(name, safe="@")}', missing_ok=True)
+    require(response is not None,
+            f"{name} does not exist on npm. A person must publish it once by hand (the one-time bootstrap "
+            f"publish, which also needs ownership of its scope) and add this repository's Trusted Publisher "
+            f"(workflow publish-npm-sdk-trusted.yml, environment npm-core) in the package settings. "
+            f"Nothing was published.")
+    response.close()
+
+
 def stage_platform_release(version, source):
     require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
             and re.fullmatch(r"[a-f0-9]{40}", source), "Invalid release version or source")
+    require_bootstrapped(WASM_NAME)
     verify_release_tag(version, source)
     repo = f"repos/{REPO}"
     tag = f"umf-v{version}"
@@ -80,6 +93,9 @@ def stage_platform_release(version, source):
         with path.open("xb") as stream:
             gh_api(f'{repo}/releases/assets/{asset["id"]}', binary=True, output=stream)
         check_archive(path, {"bytes": asset["size"], "sha256": checksum})
+        if key == "linux-x86_64":
+            subprocess.run(["gh", "attestation", "verify", str(path), "--repo", REPO,
+                            "--signer-workflow", f"{REPO}/.github/workflows/release.yml"], check=True)
         digests[key] = checksum
     assemble = runpy.run_path(str(ROOT / "scripts/registry/package-npm-candidate.py"))["assemble"]
     archive = assemble(version, inputs, CANDIDATES, archives, digests)

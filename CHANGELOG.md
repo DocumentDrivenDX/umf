@@ -10,8 +10,10 @@ Earlier detail is in git history and on the GitHub Releases page.
   writes, `app.lower`, `app.bind`, `app.interpret`, `app.samples` and `app.checks`, the `umf.app` 0.2.0 package, the
   `tx/2` decision functions and their Python and TypeScript interfaces. `createAppEngine` is exported by the
   WebAssembly package.
-- Added: the WebAssembly browser package `@umf/core-rust-wasm` is published to npm with the SDK, assembled from the
-  verified `linux-x86_64` SDK archive of the release and published through the same Trusted Publishing workflow.
+- Added: the WebAssembly browser package `@umf/core-rust-wasm` is published to npm with the SDK. It exports `./pkg/*`,
+  so a consumer builds `createAppEngine` from the raw module. It is assembled from the verified `linux-x86_64` SDK
+  archive of the release and published through the same Trusted Publishing workflow, which first refuses to publish
+  anything if the package has not had its one-time bootstrap publish.
 - Release: 0.10.25 was cut only in part (its tag, the PyPI packages and the `umf-core` crate); 0.10.26 is the first
   version in which every crate, npm package and the GitHub release carry the same number, including
   `umf-truss-storage`.

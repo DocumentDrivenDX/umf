@@ -53,7 +53,11 @@ def assemble(version, sdk_archive, output):
         'type': 'module',
         'main': 'index.js',
         'types': 'index.d.ts',
-        'exports': {'.': {'types': './index.d.ts', 'node': './index-node.js', 'import': './index.js'}},
+        'exports': {
+            '.': {'types': './index.d.ts', 'node': './index-node.js', 'import': './index.js'},
+            './pkg/*': './pkg/*',
+            './package.json': './package.json',
+        },
         'files': ['index.js', 'index-node.js', 'loader.js', 'index.d.ts', 'src/', 'pkg/', *LICENSES],
         'publishConfig': {'access': 'public'},
     }, indent=2) + '\n').encode()

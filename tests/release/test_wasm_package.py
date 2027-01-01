@@ -45,6 +45,8 @@ class WasmPackage(unittest.TestCase):
             package = json.loads(members['package/package.json'])
             self.assertEqual((package['name'], package['version']), (MODULE['NAME'], '1.2.3'))
             self.assertNotIn('private', package)
+            self.assertEqual(package['exports']['./pkg/*'], './pkg/*')
+            self.assertEqual(package['exports']['./package.json'], './package.json')
             self.assertIn('package/pkg/umf_core_wasm_bg.wasm', members)
             self.assertIn('package/LICENSE-MIT', members)
 
