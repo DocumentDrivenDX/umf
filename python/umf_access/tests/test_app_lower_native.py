@@ -4,6 +4,15 @@
 Each case deploys the lowered select rules as the row policies of a table deployment, inserts the case's
 rows, and reads every read set as each person through the statement Weft compiles for it. The rows must be
 the rows `app.preview` returns for the same person and rows. A record with no select rule must show nothing.
+
+Weft 0.4.59 prepares no read for a table whose select rule has a `where`: it says only "native table lifecycle
+payload or command meaning unsupported", and every `where` shape tried (eq, in, and, not, field against field)
+is refused while the same tables with `allow`, `any`, `all`, `owner`, `memberOfRole` and `via` rules are not. A
+case with such a rule reads with a plain `SELECT` of the same columns, ordered by key. That fallback tests the
+row policies (RLS), not the read-set statement, and only for the literal `where` on a field that the corpus
+holds. No `where` rule shape is compiled by Weft, so the Timesheets case has none. Lowered rules the deployment
+compiler refuses never reach a database read; the tests pin the refusals instead. Orca item: "Weft: prepare
+read-set reads for a table whose select rule has a where".
 """
 from __future__ import annotations
 
@@ -166,7 +175,9 @@ class Deployed:
             self.prepared = weft.prepare_table_operation_module_json(json.dumps({
                 "version": "weft.table-operation-module/0.1", "target": "postgresql18", "module": module["id"],
                 "binding": self.binding(module, bundle)}))
-        except ValueError:
+        except ValueError as error:
+            if str(error) != WEFT_WHERE_REFUSAL or not has_where(self.lowered):
+                raise
             self.prepared = None
 
     def binding(self, module, bundle):
@@ -230,6 +241,16 @@ class Deployed:
         self.admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(self.schema)))
 
 
+WEFT_WHERE_REFUSAL = "native table lifecycle payload or command meaning unsupported"
+
+
+def has_where(lowered: dict) -> bool:
+    def walk(rule):
+        return rule.get("kind") == "where" or any(walk(r) for r in rule.get("rules", [])) or ("rule" in rule and walk(rule["rule"]))
+
+    return any(walk(entry["select"]) for entry in lowered["rules"])
+
+
 def roles_of(lowered: dict) -> set[str]:
     found: set[str] = set()
 
@@ -273,6 +294,7 @@ def compare(admin, name, document, lowered, rows, people, through_weft=True, dat
         records = {e["id"]: e for e in module["elements"] if e["kind"] == "record"}
         read_sets = {read_set["id"]: read_set for read_set in lowered["readSets"]}
         ruled = {rule["record"] for rule in lowered["rules"]}
+        elements = {e["id"]: e for e in module["elements"]}
         for person in people:
             for record in records:
                 database = deployed.read(person, record)
@@ -283,8 +305,10 @@ def compare(admin, name, document, lowered, rows, people, through_weft=True, dat
                 if record not in read_sets:
                     continue
                 items, errors = preview_items(document, lowered, person, record, rows)
-                agree = all(item in database for item in items) if errors else by_key(items) == by_key(database)
-                if not agree:
+                key = elements[records[record]["keys"][0]["fields"][0]["element"]]["name"]
+                unevaluated = {error["key"] for error in errors if error["record"] == record}
+                kept = [row for row in database if row[key] not in unevaluated]
+                if by_key(items) != by_key(kept):
                     mismatches.append((name, person["key"], record, "preview", items, "database", database))
         assert (deployed.prepared is not None) == through_weft, f"{name}: Weft read statements expected: {through_weft}"
     finally:
