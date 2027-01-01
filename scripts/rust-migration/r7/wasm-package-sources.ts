@@ -9,6 +9,7 @@ const pairs = [
   ['bindings/core/node/src/parquet-capture.js', 'bindings/core/wasm/src/parquet-capture.js'],
   ['bindings/core/node/src/dbt.js', 'bindings/core/wasm/src/dbt.js'],
   ['bindings/core/node/src/rdf.js', 'bindings/core/wasm/src/rdf.js'],
+  ['bindings/core/node/src/app.js', 'bindings/core/wasm/src/app.js'],
   ['bindings/core/node/src/graphql.js', 'bindings/core/wasm/src/graphql.js'],
   ['bindings/core/node/src/native-family.js', 'bindings/core/wasm/src/native-family.js'],
   ['bindings/core/node/src/postgresql-parser-session.js', 'bindings/core/wasm/src/postgresql-parser-session.js'],

@@ -26,6 +26,11 @@
       "sha256": "353a165f966b8180c5f81532fdb18409f653a5c2b8f855cff622b4d052d8c0e0"
     },
     {
+      "source": "bindings/core/node/src/app.js",
+      "generated": "bindings/core/wasm/src/app.js",
+      "sha256": "15ba1b2cb8701719c585af9127aedacc954e5069da3f802fe0271b41a3efad30"
+    },
+    {
       "source": "bindings/core/node/src/graphql.js",
       "generated": "bindings/core/wasm/src/graphql.js",
       "sha256": "c876ffff78b8d7eef4a8ec18696954fb618cc123e1d7521bf11243d9d0e5dacc"
