@@ -703,15 +703,19 @@ so by name **[G2]**.
   the lowered action's `assert`, `insert` (`on_conflict` reject) and exact-key `set` and `delete` effects in
   order, each over the rows the earlier ones left. A row counts only if the record's lowered `select` rule
   admits it for the identity, so an absent row and a hidden row are the same `NOT_FOUND`; a key that exists
-  is a conflict whether or not the person can see it. The result is `{outcome, rows, publications, errors}`:
+  is a conflict whether or not the person can see it. Numeric fields compare as decimals (integers beyond 2^53
+  and decimals arrive as text), text by code point; a pair that is not of one comparable type is
+  `APP_NOT_LOWERED`, never false. The result is `{outcome, writeRules, rows, publications, errors}`:
   `outcome` is what `actions/tx2/interpret` returns for the status rows and the native failure the preview
-  produced (`23505` for a duplicate key), `rows` is `{records: {<record>: {rows}}}` after the invocation (the
-  rows as given when the outcome is not `committed`), and `publications` is empty. The preview takes no receipt:
-  replay and conflict decisions are the host's (`actions/tx2/decideReceipt`), and a keyless `interpret` call
-  is all it makes. Anything it cannot decide is `APP_NOT_LOWERED`: a selector effect, `on_limit` other than
-  `reject`, `on_unmet` other than `reject`, `on_conflict` other than `reject`. `DENIED` is not produced:
-  `app.lower` carries only `select` rules, and the rules of `insert`, `update` and `delete` belong to the
-  tables extension (SD-035), which the app document does not reach.
+  produced (`23505` for a duplicate key), `writeRules` is always `"not checked"`, `rows` is
+  `{records: {<record>: {rows}}}` after the invocation (the rows as given when the outcome is not `committed`),
+  and `publications` is empty. A committed preview does not prove that the database accepts the write: the
+  rules of `insert`, `update` and `delete` are the tables extension's (SD-035), which the app document does not
+  reach, and the preview neither lowers nor applies them, so it produces no `DENIED`. The preview takes no
+  receipt: replay and conflict decisions are the host's (`actions/tx2/decideReceipt`), and it makes a keyless
+  `interpret` call. It is `APP_NOT_LOWERED` for what it cannot decide: a selector effect, `on_limit` other than
+  `reject`, and `on_unmet` other than `reject`. An `on_conflict` that differs from the lowered action's is
+  `INVALID`, like any effect that is not the lowered action's.
 - **Handler actions.** The caller runs its own sample handler, outside UMF, and passes
   only the answer `{outcome, effects, messages}`. `app.preview` produces the declared
   reads itself: it runs each declared read set over the preview rows as the person, so

@@ -2,6 +2,7 @@
 //! `app.preview` for writes (CONTRACT-092 "The preview store"): one bound `tx/2` invocation applied
 //! to the preview rows. Effects run in order, each over the rows the earlier ones left, and a
 //! stopped invocation leaves the rows as they were.
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{json, Map, Value as Json};
@@ -9,6 +10,7 @@ use serde_json::{json, Map, Value as Json};
 use super::derive::{data_json, key_text, roots, Shape};
 use super::preview::{visible, Scope};
 use super::{array, text, Model};
+use crate::decimal::Decimal;
 use crate::{invalid, load_data, Diag};
 
 type Rows = BTreeMap<String, BTreeMap<String, Json>>;
@@ -35,17 +37,30 @@ fn operand(value: &Json, inputs: &Json) -> Json {
     }
 }
 
-fn number(value: &Json) -> Option<f64> {
-    value.as_f64()
-}
-
-fn compare(left: &Json, right: &Json) -> Option<std::cmp::Ordering> {
-    match (left, right) {
-        (Json::Number(_), Json::Number(_)) => number(left)?.partial_cmp(&number(right)?),
-        (Json::String(a), Json::String(b)) => Some(a.cmp(b)),
-        (Json::Bool(a), Json::Bool(b)) => Some(a.cmp(b)),
+fn decimal(value: &Json) -> Option<Decimal> {
+    match value {
+        Json::Number(number) => Decimal::parse(&number.to_string()),
+        Json::String(text) => Decimal::parse(text),
         _ => None,
     }
+}
+
+fn compare(numeric: bool, left: &Json, right: &Json) -> Result<Ordering, Vec<Diag>> {
+    let found = if numeric || (left.is_number() && right.is_number()) {
+        decimal(left).zip(decimal(right)).map(|(a, b)| a.cmp(&b))
+    } else {
+        match (left, right) {
+            (Json::String(a), Json::String(b)) => Some(a.cmp(b)),
+            (Json::Bool(a), Json::Bool(b)) => Some(a.cmp(b)),
+            _ => None,
+        }
+    };
+    found.ok_or_else(|| {
+        unsupported(
+            "",
+            "The values compared are not of one comparable type, or a number is not a number",
+        )
+    })
 }
 
 struct Store<'a> {
@@ -107,7 +122,15 @@ impl Store<'_> {
         Ok(found)
     }
 
-    fn matches(&mut self, predicate: &Json, row: &Json) -> Result<bool, Vec<Diag>> {
+    fn numeric(&self, record: &str, name: &str) -> bool {
+        self.context
+            .shapes
+            .get(record)
+            .and_then(|shape| shape.types.get(name))
+            .is_some_and(|kind| matches!(kind.as_str(), "integer" | "decimal"))
+    }
+
+    fn matches(&mut self, record: &str, predicate: &Json, row: &Json) -> Result<bool, Vec<Diag>> {
         let Some((name, args)) = predicate.as_object().and_then(|o| o.iter().next()) else {
             return Err(unsupported(
                 "",
@@ -133,14 +156,15 @@ impl Store<'_> {
                 if left.is_null() || right.is_null() {
                     return Ok(false);
                 }
-                let order = compare(&left, &right);
+                let column = args[0].as_str().unwrap_or_default();
+                let order = compare(self.numeric(record, column), &left, &right)?;
                 match name.as_str() {
-                    "eq" => order.is_some_and(|o| o.is_eq()),
-                    "ne" => order.is_some_and(|o| o.is_ne()),
-                    "lt" => order.is_some_and(|o| o.is_lt()),
-                    "lte" => order.is_some_and(|o| o.is_le()),
-                    "gt" => order.is_some_and(|o| o.is_gt()),
-                    _ => order.is_some_and(|o| o.is_ge()),
+                    "eq" => order.is_eq(),
+                    "ne" => order.is_ne(),
+                    "lt" => order.is_lt(),
+                    "lte" => order.is_le(),
+                    "gt" => order.is_gt(),
+                    _ => order.is_ge(),
                 }
             }
             "in" => {
@@ -149,23 +173,31 @@ impl Store<'_> {
                     return Err(unsupported("", "An in takes a field and values"));
                 };
                 let value = field(name);
-                !value.is_null()
-                    && values.as_array().into_iter().flatten().any(|candidate| {
-                        compare(&value, &operand(candidate, self.inputs)).is_some_and(|o| o.is_eq())
-                    })
+                let column = self.numeric(record, name.as_str().unwrap_or_default());
+                let mut found = false;
+                if !value.is_null() {
+                    for candidate in values.as_array().into_iter().flatten() {
+                        let candidate = operand(candidate, self.inputs);
+                        if !candidate.is_null() && compare(column, &value, &candidate)?.is_eq() {
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+                found
             }
             "is_null" => field(args).is_null(),
             "not_null" => !field(args).is_null(),
             "and" | "or" => {
                 let all = name == "and";
                 for inner in args.as_array().into_iter().flatten() {
-                    if self.matches(inner, row)? != all {
+                    if self.matches(record, inner, row)? != all {
                         return Ok(!all);
                     }
                 }
                 all
             }
-            "not" => !self.matches(args, row)?,
+            "not" => !self.matches(record, args, row)?,
             "exists" => {
                 let target = text(args, "in").to_string();
                 let Some(keys) = args["match"].as_object() else {
@@ -173,19 +205,21 @@ impl Store<'_> {
                 };
                 let candidates = self.visible_rows(&target)?;
                 for (_, candidate) in candidates {
-                    let joined = keys.iter().all(|(theirs, source)| {
+                    let mut joined = true;
+                    for (theirs, source) in keys {
                         let own = source
                             .get("field")
                             .and_then(Json::as_str)
                             .and_then(|name| row.get(name));
-                        match (own, candidate.get(theirs)) {
-                            (Some(own), Some(other)) if !own.is_null() => {
-                                compare(own, other).is_some_and(|o| o.is_eq())
+                        let equal = match (own, candidate.get(theirs)) {
+                            (Some(own), Some(other)) if !own.is_null() && !other.is_null() => {
+                                compare(self.numeric(&target, theirs), own, other)?.is_eq()
                             }
                             _ => false,
-                        }
-                    });
-                    if joined && self.matches(&args["where"], &candidate)? {
+                        };
+                        joined &= equal;
+                    }
+                    if joined && self.matches(&target, &args["where"], &candidate)? {
                         return Ok(true);
                     }
                 }
@@ -296,7 +330,7 @@ fn assertion(store: &mut Store, effect: &Json) -> Result<Step, Vec<Diag>> {
     let ceiling = limit(effect)?;
     let mut matched = 0usize;
     for (_, row) in store.visible_rows(record)? {
-        if store.matches(&effect["where"], &row)? {
+        if store.matches(record, &effect["where"], &row)? {
             matched += 1;
             if matched > ceiling {
                 return Ok(Step::Stop(stopped(id, "limit_exceeded")));
@@ -317,12 +351,6 @@ fn insertion(store: &mut Store, effect: &Json) -> Result<Step, Vec<Diag>> {
     let id = text(effect, "id");
     let record = text(effect, "record").to_string();
     let key_field = store.shape(&record)?.key.clone();
-    if effect["on_conflict"].as_str().unwrap_or("reject") != "reject" {
-        return Err(unsupported(
-            "/invoke/action/effects",
-            "A preview applies on_conflict reject only",
-        ));
-    }
     let mut pending = Vec::new();
     let mut seen = BTreeSet::new();
     for (index, source) in array(effect, "rows").iter().enumerate() {
@@ -490,6 +518,7 @@ pub(super) fn write(
     }
     Ok(json!({
         "outcome": outcome,
+        "writeRules": "not checked",
         "rows": {"records": records},
         "publications": result["publications"],
         "errors": store.errors,
