@@ -302,6 +302,7 @@ FORCE_INCLUDE = {
     "../spec/extensions/arrow-flatbuffer/package.json": "spec/extensions/arrow-flatbuffer/package.json",
     "../spec/extensions/tables/operation.schema.json": "spec/extensions/tables/operation.schema.json",
     "../spec/extensions/tables/operation-0.2.schema.json": "spec/extensions/tables/operation-0.2.schema.json",
+    "../spec/extensions/app/schema.json": "spec/extensions/app/schema.json",
     "../spec/extensions/ddd/package.json": "spec/extensions/ddd/package.json",
     "../spec/extensions/dashboard/package.json": "spec/extensions/dashboard/package.json",
     "../spec/extensions/binding-128/package.json": "spec/extensions/binding-128/package.json",

@@ -25,7 +25,7 @@ ddx:
 
 # CONTRACT-091: App expression language `umf.app.expr/2`
 
-**Profile:** `umf.app.expr/2`. **Status:** draft. The `umf-app` crate implements `app.evaluate` and the validation below (SD-038 slices A3); `app.parse`, `app.operators` and `app.serialize` are not built. The owner accepted the change list C-1 to C-14 on 2026-12-30 (SD-038 Q-1: "Accept both lists").
+**Profile:** `umf.app.expr/2`. **Status:** draft. The `umf-app` crate implements `app.evaluate` and the validation below (SD-038 slice A3); `app.parse`, `app.operators` and `app.serialize` are not built. The owner accepted the change list C-1 to C-14 on 2026-12-30 (SD-038 Q-1: "Accept both lists").
 The contract is accepted under ADR-011 when a `Fixtures:` line stands under every
 normative rule and its evidence passes.
 

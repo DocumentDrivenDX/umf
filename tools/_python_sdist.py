@@ -650,6 +650,7 @@ _EXPECTED_FORCE_INCLUDE = {
     '../spec/extensions/arrow-flatbuffer/package.json': 'spec/extensions/arrow-flatbuffer/package.json',
     '../spec/extensions/arrow/flatbuffer-inventory.json': 'spec/extensions/arrow/flatbuffer-inventory.json',
     '../spec/extensions/binding-128/package.json': 'spec/extensions/binding-128/package.json',
+    '../spec/extensions/app/schema.json': 'spec/extensions/app/schema.json',
     '../spec/extensions/ddd/package.json': 'spec/extensions/ddd/package.json',
     '../spec/extensions/delta-definition/package.json': 'spec/extensions/delta-definition/package.json',
     '../spec/extensions/iceberg-table/datatype-schema.json': 'spec/extensions/iceberg-table/datatype-schema.json',

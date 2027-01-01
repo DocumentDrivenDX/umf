@@ -10,3 +10,4 @@ num-bigint = "0.4.8"
 num-integer = "0.1"
 num-traits = "0.2.19"
 serde_json = { version = "=1.0.145", features = ["arbitrary_precision"] }
+jsonschema = { version = "=0.29.1", default-features = false }

@@ -17,7 +17,7 @@ ddx:
 
 # CONTRACT-093: App vocabulary conformance corpus
 
-**Status:** draft. `fixtures/app/expr/` exists (slice A3); the other directories do not. A case may carry `section`, `change` and `reference` (fixtures/README.md). The owner accepted the change lists it
+**Status:** draft. `fixtures/app/expr/` (slice A3) and `fixtures/app/validate/` (slice A4) exist; the other directories do not. A case may carry `section`, `change` and `reference` (fixtures/README.md). The owner accepted the change lists it
 depends on on 2026-12-30 (SD-038 section 8).
 
 The corpus is data: inputs to the functions of
@@ -80,7 +80,7 @@ Some of the named cases they hold:
 | `lower/aggregates.json` | `sum-equality-filter` (D-13), `some-to-count-ge-1`, `not-some-to-count-eq-0`, `all-counts-not-holding`, `all-null-g-does-not-hold`, `or-inside-filter`, `not-equal-filter`, `ordered-comparison-filter`, `bound-from-inputs`, `start-of-week-bound`, `month-of-input-bound`, `today-as-bound-input`, `role-test-or-aggregate`, `derived-value-in-filter-not-lowered`, `nested-rows-not-lowered`, `two-records-not-lowered`, `text-to-date-not-lowered` (D-19) |
 | `lower/roles.json` | `access-in-literal-user-roles-to-memberofrole`, `precondition-role-bind-boolean`, `role-from-caller-input-refused` (D-22) |
 | `bind/input-checks.json` | `quarter-hours-refuses-declared-code`, `monday-check`, `not-future-uses-clock`, `month-format`, `order-input-checks-before-entity`, `order-forbidden-required-invalid-first`, `no-assert-emitted`, `declared-code-from-bind-refusal`, `same-issued-at-same-bound-values`, `bound-values-not-in-typed-inputs` (D-20, D-19) |
-| `validate/state.json` | `precondition-reads-cross-row-derived-warns`, `access-rule-reads-cross-row-derived-warns`, `same-row-derived-no-warning`, `stored-field-no-warning` (D-23) |
+| `validate/state.json` | `precondition-reads-cross-row-derived-warns`, `access-rule-reads-cross-row-derived-warns`, `inlinable-related-read-no-warning`, `precondition-count-of-related-compared-with-literal-no-warning`, `same-row-derived-no-warning`, `stored-field-no-warning` (D-23) |
 | `plan/stored-state.json` | `backfill-same-row-by-datastep`, `backfill-reading-other-rows-refused-not-set-based`, `month-lock-by-rule-no-entry-writes`, `month-lock-never-steps` (D-23) |
 | `lower/handlers.json` | `handler-declared-frame`, `handler-no-effects-emitted`, `aggregate-precondition-not-lowered-before-c4` (D-13, D-19), `notify-fixed-to-emit` (D-14), `notify-computed-not-lowered`, `connect-handler-not-lowered` (D-16) |
 | `plan/datasteps.json` | `fill-new-field-from-others`, `coalesce-and-concat`, `condition-in-subset`, `step-already-applied-skipped`, `step-order-kept`, `reads-other-rows-not-set-based`, `sum-over-rows-not-set-based`, `operator-outside-subset-not-lowered`, `now-not-lowered`, `insert-step-keys-refused`, `maxrows-default-10000`, `maxrows-declared-carried`, `maxrows-above-ceiling-refused`, `no-in-memory-pass`, `shape-not-null-fill-refused`, `null-fill-of-one-target-lowered`, `clock-never-read` (D-17) |
