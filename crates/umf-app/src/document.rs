@@ -5,6 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value as Json;
 
+pub(crate) mod derive;
+
 use crate::tree::{Lit, Node, Parser};
 use crate::{rule_tree, Diag};
 

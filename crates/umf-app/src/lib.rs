@@ -22,7 +22,9 @@ pub(crate) const MAX_LIST_ITEMS: usize = 100_000;
 pub(crate) const MAX_TEXT_BYTES: usize = 1 << 20;
 pub(crate) const MAX_OPERATIONS: usize = 1_000_000;
 
-pub const OPERATIONS: &[&str] = &["app/evaluate", "app/validate"];
+pub const OPERATIONS: &[&str] = &["app/evaluate", "app/validate", "app/derive"];
+
+pub use document::derive::derive;
 
 pub fn validate(document: &Json) -> Json {
     let findings = document::validate(document);
@@ -244,6 +246,16 @@ pub(crate) fn rule_tree(rule: &Json, base: &str) -> Result<Json, Vec<Diag>> {
     }
 }
 
+fn load_clock(request: &Json) -> Result<Option<Instant>, Vec<Diag>> {
+    match request.get("clock") {
+        None | Some(Json::Null) => Ok(None),
+        Some(Json::String(text)) => Instant::parse(text)
+            .map(Some)
+            .ok_or_else(|| invalid("/clock", "The clock is an RFC 3339 instant")),
+        Some(_) => Err(invalid("/clock", "The clock is an RFC 3339 instant")),
+    }
+}
+
 fn run_evaluate(request: &Json) -> Result<Value, Vec<Diag>> {
     let Some(rule) = request.get("rule").filter(|rule| rule.is_object()) else {
         return Err(invalid(
@@ -257,14 +269,7 @@ fn run_evaluate(request: &Json) -> Result<Value, Vec<Diag>> {
         .filter(|data| !data.is_null())
         .map(load_data)
         .transpose()?;
-    let clock = match request.get("clock") {
-        None | Some(Json::Null) => None,
-        Some(Json::String(text)) => Some(
-            Instant::parse(text)
-                .ok_or_else(|| invalid("/clock", "The clock is an RFC 3339 instant"))?,
-        ),
-        Some(_) => return Err(invalid("/clock", "The clock is an RFC 3339 instant")),
-    };
+    let clock = load_clock(request)?;
     let scope = match request.get("scope") {
         None | Some(Json::Null) => BTreeMap::new(),
         Some(scope) => load_scope(scope)?,

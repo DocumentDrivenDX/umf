@@ -586,6 +586,8 @@ initialization) are tried in that order.
 - `app.validate` uses the `jsonschema` crate (default features off) for the package schema. Its WebAssembly size and load
   time were not measured against the section 12 targets (module size, cold and warm load, `app.validate` on the example
   app). The `wasm32-unknown-unknown` build of `umf-core-wasm` compiles; nothing more is claimed.
+- `app.derive` runs the whole `app.validate` on its document, including the `jsonschema` validation of the package, on every call. The
+  cost per call, and what a host or the studio gains by validating once and deriving many times, is not measured.
 - `app.validate` does not yet give `EXPR_TYPE` from the document's field types (CONTRACT-091 "Values and types" says a
   mismatch known from the document is reported at validation). It gives `EXPR_TYPE` only for the types a tree fixes by
   itself; a mismatch that needs a field's type is reported by `app.evaluate`.
