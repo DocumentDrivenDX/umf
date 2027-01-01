@@ -77,6 +77,7 @@ fn run(request: &Json) -> Result<Json, Vec<Diag>> {
         nodes: &nodes,
         params: &no_params,
         target: Target::Access,
+        action: None,
     };
     let when_roots: BTreeSet<String> = ["user", "row"].map(String::from).into();
 
@@ -166,9 +167,18 @@ fn run(request: &Json) -> Result<Json, Vec<Diag>> {
             },
         }));
     }
+    let lowered = super::actions::lower_actions(&super::actions::Context {
+        doc,
+        payload,
+        model: &model,
+        derived: &index,
+        nodes: &nodes,
+    });
+    not_lowered.extend(lowered.not_lowered);
     Ok(json!({
         "rules": rules,
         "readSets": read_sets,
+        "actions": lowered.actions,
         "notLowered": not_lowered,
     }))
 }

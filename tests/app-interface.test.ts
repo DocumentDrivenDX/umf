@@ -17,7 +17,7 @@ const engines:Record<string,any>={node:node.createAppEngine(),wasm:wasm.createAp
 
 for(const [label,engine] of Object.entries(engines)){
  test(`${label}: the engine offers every app operation`,()=>{
-  expect(Object.keys(engine).sort()).toEqual(['derive','evaluate','lower','preview','validate']);
+  expect(Object.keys(engine).sort()).toEqual(['bind','derive','evaluate','interpret','lower','preview','validate']);
  });
  test(`${label}: every app fixture case returns what it expects`,()=>{
   expect(cases.length).toBeGreaterThan(0);

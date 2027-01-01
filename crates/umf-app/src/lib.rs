@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The `umf.app` interpreter: pure functions over data (ADR-009, CONTRACT-091 and CONTRACT-092).
 //! Nothing here reads a database, a clock or the host.
+mod bind;
 mod dates;
 mod decimal;
 mod document;
 mod eval;
+mod interpret;
 mod tree;
 mod value;
 mod written;
@@ -28,9 +30,13 @@ pub const OPERATIONS: &[&str] = &[
     "app/derive",
     "app/preview",
     "app/lower",
+    "app/bind",
+    "app/interpret",
 ];
 
+pub use bind::bind;
 pub use document::derive::derive;
+pub use interpret::interpret;
 pub use document::lower::lower;
 pub use document::preview::preview;
 

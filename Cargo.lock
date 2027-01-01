@@ -2627,6 +2627,7 @@ dependencies = [
  "num-integer",
  "num-traits",
  "serde_json",
+ "umf-core",
 ]
 
 [[package]]

@@ -66,6 +66,38 @@ pub(crate) fn execute(
             }
             from_json(&umf_app::lower(&json), ctx)
         }
+        "bind" => {
+            let mut json = to_json(request)?;
+            let members = json
+                .as_object_mut()
+                .ok_or_else(|| fail("REQUEST", "Request is not an object"))?;
+            members.remove("op");
+            if let Some(unknown) = members.keys().find(|name| {
+                ![
+                    "document", "action", "identity", "params", "keys", "issued_at", "store_now",
+                ]
+                .contains(&name.as_str())
+            }) {
+                return Err(fail("REQUEST", format!("app/bind does not take {unknown}")));
+            }
+            from_json(&umf_app::bind(&json), ctx)
+        }
+        "interpret" => {
+            let mut json = to_json(request)?;
+            let members = json
+                .as_object_mut()
+                .ok_or_else(|| fail("REQUEST", "Request is not an object"))?;
+            members.remove("op");
+            if let Some(unknown) = members.keys().find(|name| {
+                !["document", "action", "inputs", "omitted", "outcome"].contains(&name.as_str())
+            }) {
+                return Err(fail(
+                    "REQUEST",
+                    format!("app/interpret does not take {unknown}"),
+                ));
+            }
+            from_json(&umf_app::interpret(&json), ctx)
+        }
         "preview" => {
             let mut json = to_json(request)?;
             let members = json

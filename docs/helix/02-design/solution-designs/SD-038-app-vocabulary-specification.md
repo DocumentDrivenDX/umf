@@ -335,6 +335,8 @@ A8 exposes `app.evaluate`, `app.validate`, `app.derive`, `app.preview` and `app.
 
 B1 is built as the operations of CONTRACT-911 "Decision functions": `actions/tx2/admit`, `bind`, `checkHorizon`, `decideReceipt` and `interpret`, for exact-key effects, `insert/1` and `assert`, with their corpus under `fixtures/actions-tx/functions/`. The emit ids of SD-911 section 2.2 wait for `emit`, which is outside the subset.
 
+B3 is built as `app.lower` for actions (CONTRACT-092 "The lowered action, `app.bind` and `app.interpret`"), `app.bind` and `app.interpret`, with D-18, D-20, D-21 and D-22 (as input checks) and the order of refusals; its corpus is `fixtures/app/lower/actions.cases.json`, `fixtures/app/bind` and `fixtures/app/interpret`. The `bootstrap` mark waits for SD-035 memberships (A9) and derives from them, and the aggregate precondition (D-19) waits for C4.
+
 - **Effort:** 3 to 4 weeks of dependencies, 5.5 to 6.5 weeks of this design, 1 week
   of the host's and 1.5 weeks of the studio's.
 

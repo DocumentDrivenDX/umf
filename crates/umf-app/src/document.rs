@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value as Json;
 
+mod actions;
 pub(crate) mod derive;
 pub(crate) mod lower;
 mod lowering;
@@ -651,6 +652,7 @@ fn semantics(doc: &Json, payload: &Json, sink: &mut Sink) {
             nodes: &nodes,
             params,
             target,
+            action: None,
         };
         if lowering.lowers(node, row) {
             return;

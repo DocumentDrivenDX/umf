@@ -1,4 +1,4 @@
-export const APP_OPERATIONS = Object.freeze(['evaluate', 'validate', 'derive', 'preview', 'lower']);
+export const APP_OPERATIONS = Object.freeze(['evaluate', 'validate', 'derive', 'preview', 'lower', 'bind', 'interpret']);
 
 export function createAppOperations(run) {
   if (typeof run !== 'function') throw new TypeError('An app request runner is required');
