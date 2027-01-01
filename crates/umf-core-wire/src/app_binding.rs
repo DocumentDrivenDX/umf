@@ -55,6 +55,17 @@ pub(crate) fn execute(
             }
             from_json(&umf_app::derive(&json), ctx)
         }
+        "lower" => {
+            let mut json = to_json(request)?;
+            let members = json
+                .as_object_mut()
+                .ok_or_else(|| fail("REQUEST", "Request is not an object"))?;
+            members.remove("op");
+            if members.len() != 1 || !members.contains_key("document") {
+                return Err(fail("REQUEST", "app/lower takes document"));
+            }
+            from_json(&umf_app::lower(&json), ctx)
+        }
         "preview" => {
             let mut json = to_json(request)?;
             let members = json
@@ -62,7 +73,8 @@ pub(crate) fn execute(
                 .ok_or_else(|| fail("REQUEST", "Request is not an object"))?;
             members.remove("op");
             if let Some(unknown) = members.keys().find(|name| {
-                !["document", "identity", "read", "rows", "clock"].contains(&name.as_str())
+                !["document", "lowered", "identity", "read", "rows", "clock"]
+                    .contains(&name.as_str())
             }) {
                 return Err(fail(
                     "REQUEST",

@@ -3,11 +3,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{json, Map, Value as Json};
 
-use super::derive::{compute, key_text, roots, shapes};
-use super::{array, element_of, model, text, Lowering};
-use crate::eval::Evaluator;
-use crate::tree::{Node, Parser};
-use crate::{invalid, load_clock, rule_tree, Diag};
+use super::derive::{data_json, key_text, roots, shapes};
+use super::{array, element_of, model, text};
+use crate::eval::{Data, Evaluator};
+use crate::tree::Parser;
+use crate::value::Value;
+use crate::{invalid, load_clock, load_data, Diag};
 
 const MAX_ROWS: usize = 10_000;
 
@@ -92,6 +93,177 @@ fn preview_rows(
     Ok(rows)
 }
 
+struct Scope<'a> {
+    data: &'a Data,
+    names: BTreeMap<String, String>,
+    roots: BTreeMap<String, Value>,
+    held: BTreeSet<String>,
+    subject: String,
+    clock: Option<&'a crate::dates::Instant>,
+}
+
+fn field_name(scope: &Scope, reference: &Json) -> Result<String, Diag> {
+    element_of(reference)
+        .and_then(|id| scope.names.get(id))
+        .cloned()
+        .ok_or_else(|| {
+            Diag::new(
+                "APP_NOT_LOWERED",
+                "",
+                "A rule names a field the document does not have",
+            )
+        })
+}
+
+fn literal(lit: &Json) -> Json {
+    if let Some(text) = lit.get("string") {
+        return text.clone();
+    }
+    if let Some(flag) = lit.get("boolean") {
+        return flag.clone();
+    }
+    for key in ["integerToken", "decimalToken"] {
+        if let Some(token) = lit.get(key).and_then(Json::as_str) {
+            return serde_json::from_str(token).unwrap_or(Json::Null);
+        }
+    }
+    Json::Null
+}
+
+fn tree(scope: &Scope, expr: &Json) -> Result<Json, Diag> {
+    let two = |scope: &Scope| -> Result<Vec<Json>, Diag> {
+        Ok(vec![
+            tree(scope, &expr["left"])?,
+            tree(scope, &expr["right"])?,
+        ])
+    };
+    Ok(match text(expr, "op") {
+        "field" => json!({"var": format!("row.{}", field_name(scope, &expr["field"])?)}),
+        "literal" => literal(&expr["value"]),
+        "eq" => json!({"==": two(scope)?}),
+        "ne" => json!({"!=": two(scope)?}),
+        "lt" => json!({"<": two(scope)?}),
+        "le" => json!({"<=": two(scope)?}),
+        "gt" => json!({">": two(scope)?}),
+        "ge" => json!({">=": two(scope)?}),
+        "and" | "or" => {
+            let args: Vec<Json> = array(expr, "args")
+                .iter()
+                .map(|arg| tree(scope, arg))
+                .collect::<Result<_, _>>()?;
+            json!({ text(expr, "op"): args })
+        }
+        "not" => json!({"not": [tree(scope, &expr["arg"])?]}),
+        "isNull" => json!({"not": [{"present": [tree(scope, &expr["arg"])?]}]}),
+        "in" => json!({"in": [
+            tree(scope, &expr["arg"])?,
+            array(expr, "values").iter().map(literal).collect::<Vec<_>>(),
+        ]}),
+        _ => {
+            return Err(Diag::new(
+                "APP_NOT_LOWERED",
+                "",
+                "The lowered rule has an expression this preview does not know",
+            ))
+        }
+    })
+}
+
+fn text_of(value: &Value) -> Option<String> {
+    match value {
+        Value::Text(text) => Some(text.clone()),
+        Value::Number(number) => Some(number.to_string()),
+        _ => None,
+    }
+}
+
+fn admits(scope: &Scope, rule: &Json, record: &str, row: &Value) -> Result<bool, Diag> {
+    let Value::Row(fields) = row else {
+        return Ok(false);
+    };
+    Ok(match text(rule, "kind") {
+        "allow" => true,
+        "deny" => false,
+        "memberOfRole" => scope.held.contains(text(rule, "role")),
+        "owner" => {
+            let name = field_name(scope, &rule["field"])?;
+            fields
+                .get(&name)
+                .and_then(text_of)
+                .is_some_and(|value| value == scope.subject)
+        }
+        "any" | "all" => {
+            let all = text(rule, "kind") == "all";
+            for inner in array(rule, "rules") {
+                if admits(scope, inner, record, row)? != all {
+                    return Ok(!all);
+                }
+            }
+            all
+        }
+        "where" => {
+            let expression = tree(scope, &rule["expr"])?;
+            let parsed = Parser::parse(&expression, &["row".to_string()].into())
+                .map_err(|mut d| d.remove(0))?;
+            let mut roots = scope.roots.clone();
+            roots.insert("row".into(), row.clone());
+            let mut evaluator = Evaluator {
+                data: Some(scope.data),
+                clock: scope.clock,
+                applications: 0,
+            };
+            matches!(evaluator.run(&parsed, &roots)?, Value::Bool(true))
+        }
+        "via" => {
+            let step = array(rule, "path").first().cloned().unwrap_or(Json::Null);
+            let Some(found) = scope
+                .data
+                .relationships
+                .iter()
+                .find(|rel| rel.id == text(&step, "id"))
+            else {
+                return Err(Diag::new(
+                    "APP_NOT_LOWERED",
+                    "",
+                    "The lowered rule names a relationship the document does not have",
+                ));
+            };
+            let forward = text(&step, "direction") == "forward";
+            let (other, own, theirs) = if forward {
+                (&found.target, found.field.as_str(), "$key")
+            } else {
+                (&found.source, "$key", found.field.as_str())
+            };
+            let Some(own) = fields.get(own).and_then(text_of) else {
+                return Ok(false);
+            };
+            let candidates = scope
+                .data
+                .records
+                .get(other)
+                .map_or(&[][..], |r| &r.rows[..]);
+            for candidate in candidates {
+                let Value::Row(theirs_fields) = candidate else {
+                    continue;
+                };
+                if theirs_fields.get(theirs).and_then(text_of).as_deref() == Some(own.as_str())
+                    && admits(scope, &rule["rule"], other, candidate)?
+                {
+                    return Ok(true);
+                }
+            }
+            false
+        }
+        _ => {
+            return Err(Diag::new(
+                "APP_NOT_LOWERED",
+                "",
+                "The lowered rule has a kind this preview does not know",
+            ))
+        }
+    })
+}
+
 fn run(request: &Json) -> Result<Json, Vec<Diag>> {
     let Some(doc) = request.get("document").filter(|doc| doc.is_object()) else {
         return Err(invalid("/document", "A document is an object"));
@@ -114,133 +286,98 @@ fn run(request: &Json) -> Result<Json, Vec<Diag>> {
             "An identity is {key, roles?, groups?}",
         ));
     };
-    if identity.get("key").and_then(Json::as_str).is_none() {
+    let Some(subject) = identity.get("key").and_then(Json::as_str) else {
         return Err(invalid("/identity/key", "The identity has a text key"));
-    }
+    };
     let clock = load_clock(request)?;
     let payload = &doc["extensions"]["umf.app"];
     let model = model(doc);
     let shapes = shapes(doc, &model);
+    let Some(lowered) = request.get("lowered").filter(|l| l.is_object()) else {
+        return Err(invalid(
+            "/lowered",
+            "The lowered document is the output of app.lower",
+        ));
+    };
     let Some(read) = request.get("read").and_then(Json::as_str) else {
-        return Err(invalid("/read", "A read names the record it reads"));
+        return Err(invalid(
+            "/read",
+            "A read names a read set of the lowered document",
+        ));
     };
-    if !shapes.contains_key(read) {
-        return Err(invalid("/read", "The read names no record of the document"));
-    }
+    let Some(read_set) = array(lowered, "readSets")
+        .iter()
+        .find(|set| text(set, "id") == read)
+    else {
+        return Err(invalid(
+            "/read",
+            "The read names no read set of the lowered document",
+        ));
+    };
+    let node_map = read_set["nodes"].clone();
+    let Some(roots_of_set) = node_map.as_object() else {
+        return Err(invalid("/lowered/readSets", "A read set has a nodes map"));
+    };
     let rows = preview_rows(doc, request, &shapes)?;
-
-    let mut index: BTreeMap<(String, String), usize> = BTreeMap::new();
-    let mut nodes: BTreeMap<usize, Node> = BTreeMap::new();
-    let derived_roots: BTreeSet<String> = ["user", "app", "row"].map(String::from).into();
-    for (i, value) in array(payload, "derived").iter().enumerate() {
-        let record = element_of(&value["record"]).unwrap_or_default();
-        index.insert((record.to_string(), text(value, "name").to_string()), i);
-        let path = format!("{}/derived/{i}/expression", super::APP);
-        let tree = Parser::parse(&rule_tree(&value["expression"], &path)?, &derived_roots)?;
-        nodes.insert(i, tree);
-    }
-    let no_params = BTreeMap::new();
-    let lowering = Lowering {
-        model: &model,
-        derived: &index,
-        nodes: &nodes,
-        params: &no_params,
-    };
-    let when_roots: BTreeSet<String> = ["user", "row"].map(String::from).into();
-    let mut rules: Vec<(usize, BTreeSet<String>, Option<Node>)> = Vec::new();
-    for (i, rule) in array(payload, "access").iter().enumerate() {
-        if element_of(&rule["record"]) != Some(read) {
-            continue;
+    let data = load_data(&data_json(doc, payload, &model, &shapes, &rows))?;
+    let mut names = BTreeMap::new();
+    for module in array(doc, "modules") {
+        for element in array(module, "elements") {
+            if text(element, "kind") == "field" {
+                names.insert(
+                    text(element, "id").to_string(),
+                    text(element, "name").to_string(),
+                );
+            }
         }
-        let roles = array(rule, "roles")
+    }
+    let scope = Scope {
+        roots: roots(doc, identity, &data)?,
+        data: &data,
+        names,
+        held: array(identity, "roles")
             .iter()
             .filter_map(|role| role.as_str().map(str::to_string))
-            .collect();
-        let node = match rule.get("when") {
-            Some(when) => {
-                let path = format!("{}/access/{i}/when", super::APP);
-                let node = Parser::parse(&rule_tree(when, &path)?, &when_roots)?;
-                if !lowering.lowers(&node, Some(read), 0) {
-                    return Err(vec![Diag::new(
-                        "APP_NOT_LOWERED",
-                        &path,
-                        "The rule does not lower to a row rule, so a host would refuse the document; the preview does not serve it",
-                    )]);
-                }
-                Some(node)
-            }
-            None => None,
-        };
-        rules.push((i, roles, node));
-    }
-
-    let held: BTreeSet<String> = array(identity, "roles")
-        .iter()
-        .filter_map(|role| role.as_str().map(str::to_string))
-        .collect();
-    let computed = compute(doc, identity, &rows, clock.as_ref())?;
-    let scope = roots(doc, identity, &computed.data)?;
-    let mut visible: Vec<&Json> = Vec::new();
+            .collect(),
+        subject: subject.to_string(),
+        clock: clock.as_ref(),
+    };
+    let mut response_data = Map::new();
     let mut failures = Vec::new();
-    let stored = computed
-        .data
-        .records
-        .get(read)
-        .map_or(&[][..], |r| &r.rows[..]);
-    for row in stored {
-        let crate::value::Value::Row(fields) = row else {
-            continue;
-        };
-        let Some(crate::value::Value::Text(key)) = fields.get("$key") else {
-            continue;
-        };
-        let mut admitted = false;
-        for (i, roles, node) in &rules {
-            if roles.is_disjoint(&held) {
-                continue;
-            }
-            let holds = match node {
-                None => true,
-                Some(node) => {
-                    let mut roots = scope.clone();
-                    roots.insert("row".into(), row.clone());
-                    let mut evaluator = Evaluator {
-                        data: Some(&computed.data),
-                        clock: clock.as_ref(),
-                        applications: 0,
-                    };
-                    match evaluator.run(node, &roots) {
-                        Ok(crate::value::Value::Bool(flag)) => flag,
-                        Ok(_) => false,
-                        Err(diag) => {
-                            failures.push(json!({
-                                "record": read,
-                                "key": key,
-                                "rule": text(&array(payload, "access")[*i], "id"),
-                                "code": diag.code,
-                                "path": diag.path,
-                            }));
-                            false
+    for (name, node) in roots_of_set {
+        let record = text(node, "record");
+        let select = array(lowered, "rules")
+            .iter()
+            .find(|rule| text(rule, "record") == record)
+            .map(|rule| &rule["select"]);
+        let mut items: Vec<&Json> = Vec::new();
+        if let Some(select) = select {
+            for row in data.records.get(record).map_or(&[][..], |r| &r.rows[..]) {
+                let Value::Row(fields) = row else { continue };
+                let Some(Value::Text(key)) = fields.get("$key") else {
+                    continue;
+                };
+                match admits(&scope, select, record, row) {
+                    Ok(true) => {
+                        if let Some(original) = rows.get(record).and_then(|set| set.get(key)) {
+                            items.push(original);
                         }
                     }
+                    Ok(false) => {}
+                    Err(diag) => failures.push(json!({
+                        "record": record,
+                        "key": key,
+                        "code": diag.code,
+                        "path": diag.path,
+                    })),
                 }
-            };
-            if holds {
-                admitted = true;
-                break;
             }
         }
-        if admitted {
-            if let Some(original) = rows.get(read).and_then(|set| set.get(key)) {
-                visible.push(original);
-            }
-        }
+        response_data.insert(name.clone(), json!({"items": items}));
     }
-    let mut data = Map::new();
-    data.insert(read.to_string(), json!({"items": visible}));
     Ok(json!({
-        "response": {"readSet": read, "consistency": "snapshot", "data": data},
-        "nodes": {read: {"record": read}},
+        "response": {"readSet": read, "consistency": "snapshot", "data": response_data},
+        "nodes": node_map,
         "errors": failures,
     }))
 }
