@@ -125,7 +125,12 @@ returns one JSON result. A refusal is a `diagnostics` entry with a `code` and a 
   `decideReceipt`.
 - **Status rows.** The statement program returns one row per effect in order and the host stops at the first
   row whose `status` is not `ok`. A row is `{effect, status, ...}` with `status` one of `ok`,
-  `expect_unmet`, `limit_exceeded` or `merge_violation`. An `insert` row also carries `statuses`, a
+  `expect_unmet`, `limit_exceeded`, `merge_violation` or `denied`. A `denied` row carries `sqlstate: "42501"`
+  (and the assert's `matched` and `met`, which `interpret` ignores). Weft returns it when an assert's locked count
+  (`FOR UPDATE`) differs from the person's visible count, which happens when the update rule hides a row that the
+  select rule shows. `interpret` treats it as a native 42501 failure of that effect, with no host conversion step:
+  the outcome is `denied` with `effect`, `index` and the classified `failure`, no `code`, and no receipt record.
+  The row must be the last, like any status that is not `ok`, and a row with another `sqlstate` is refused. An `insert` row also carries `statuses`, a
   `{key, status}` entry per row in input order (`reject` allows only `inserted`, `skip` `inserted` and
   `exists`, `update` `inserted` and `updated`; `merge` is not admitted yet). An exact-key `set` or `delete` row
   carries `changed`, 0 or 1. Zero matches is `ok` with `changed: 0` unless the effect's `expect` needs more,
@@ -142,6 +147,15 @@ returns one JSON result. A refusal is a `diagnostics` entry with a `code` and a 
   `PRECONDITION_FAILED` the classifier's code, which is the declared refusal code when the violated
   constraint is in the table. A keyed `committed` or `rejected` outcome comes with the record to store.
   `denied`, `retry` and `failed` never do. `publications` is empty until `emit` is in the subset.
+
+**Accepted trade-offs and known limits of the statement program.**
+
+- `insert` with `on_conflict: skip` reports `inserted` when the conflicting row is hidden by the person's select rule.
+  Reporting `exists` or refusing would reveal a row the person cannot see, so the reply and the stored receipt can
+  carry a false `inserted`. This is accepted.
+- `insert` with `on_conflict: update` on a hidden row is refused with 42501 (`denied`), for the same reason.
+- Under READ COMMITTED, a concurrent writer can make the `FOR UPDATE` lock drop a row the assert matched. The assert
+  then reports `denied` where a retry would succeed.
 
 ## Optional caller keys
 
