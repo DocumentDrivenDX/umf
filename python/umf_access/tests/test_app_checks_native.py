@@ -61,11 +61,13 @@ def results(world, tmp_path_factory):
 
 @pytest.mark.parametrize("case", [pytest.param(case, id=case["id"]) for case in generated()["cases"]])
 def test_each_check_runs_as_a_database_case(results, case, request):
+    result = results[case["id"]]
     if writes(case):
         request.applymarker(pytest.mark.xfail(
             strict=True, raises=AssertionError,
             reason="needs Weft's tx/2 statement program (SD-038 B2, 'What B2 needs' in umf PR 465)"))
-    result = results[case["id"]]
+        if not result["pass"] and "NeedsWeftStatementProgram" not in result.get("error", ""):
+            pytest.fail(f"expected the B2 refusal, got: {result.get('error') or result['differences']}")
     assert result["pass"], result.get("error") or result["differences"]
     assert "skipped" not in result
 

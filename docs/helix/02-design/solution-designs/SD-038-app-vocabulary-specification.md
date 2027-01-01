@@ -593,6 +593,7 @@ initialization) are tried in that order.
   scope or data of more than about 15 digits is text, so arithmetic and comparison on it give `EXPR_TYPE`. C-1 is exact end to
   end for expression literals and computed values only, not for stored decimal fields, until that carrier is specified.
 - The expected 7 handlers and the effect of each widening are the studio's change report's reading of the formulas. No lowering has run, and the report says so. That a month lock by rule (a lock row plus entry row rules, no stepping) needs no write to the entries is stated here as a design, not checked against SD-035's row rules in code.
+- The tables deployment does not compile an optional string field (`nullability` optional) or a `length` facet with `unit: codepoints` (`TABLES_FIELD_SHAPE`, and a blocking `UNKNOWN_FACET_UNIT` warning), so a document with one cannot be deployed for the database cases of `app.checks`. The `app.checks` fixture document's `note` is therefore required and has no length facet (`fixtures/app/checks`); the bind corpus keeps the optional, length-faceted `note`. A lowering step that maps them to a native column, or the tables extension accepting them, removes the workaround.
 - `app.validate` uses the `jsonschema` crate (default features off) for the package schema. Its WebAssembly size and load
   time were not measured against the section 12 targets (module size, cold and warm load, `app.validate` on the example
   app). The `wasm32-unknown-unknown` build of `umf-core-wasm` compiles; nothing more is claimed.

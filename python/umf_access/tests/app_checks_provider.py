@@ -84,7 +84,7 @@ def step(action: dict) -> dict:
                       "params": params, "keys": {}, "issued_at": clock})
     if bound.get("ok") is not True:
         return {"rows": [{"result": settle(action["declared"], bound.get("code") or "INVALID")}]}
-    raise NeedsWeftStatementProgram(f"{action['action']} binds; running it needs Weft's statement program for tx/2 (SD-038 B2)")
+    raise NeedsWeftStatementProgram(f"NeedsWeftStatementProgram: {action['action']} binds; running it needs Weft's statement program for tx/2 (SD-038 B2)")
 
 
 def run(action: dict, connection) -> dict | None:
