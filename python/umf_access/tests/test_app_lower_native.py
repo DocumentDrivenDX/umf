@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parents[3]
 PREVIEW_CORPUS = ROOT / "fixtures/app/preview/reads.cases.json"
 PORT = "54719"
 OWNER, PERSON, BATCH, RULES = "appt_owner", "appt_person", "appt_batch", "appt_rules"
-NATIVE_TYPE = {"string": "text", "integer": "int4", "boolean": "bool", "decimal": "numeric", "date": "date"}
+NATIVE_TYPE = {"string": "text", "integer": "int4", "boolean": "boolean", "decimal": "numeric", "date": "date"}
 
 
 def _binaries() -> Path:
