@@ -132,6 +132,23 @@ fn run(request: &Json) -> Result<Json, Vec<Diag>> {
         }
     }
 
+    let cyclic = cyclic_records(&model, &rules);
+    if !cyclic.is_empty() {
+        let names = cyclic.iter().cloned().collect::<Vec<_>>().join(", ");
+        for record in &cyclic {
+            let first = by_record.get(record).and_then(|rules| rules.first());
+            not_lowered.push(json!({
+                "code": "APP_NOT_LOWERED",
+                "path": format!("{APP}/access/{}", first.map_or(0, |(i, _)| *i)),
+                "message": format!(
+                    "The row rules of {names} read each other through relationships in a cycle, which CONTRACT-081 refuses"
+                ),
+            }));
+        }
+        rules.retain(|rule| !cyclic.contains(text(rule, "record")));
+        lowered_records.retain(|record| !cyclic.contains(record));
+    }
+
     let mut taken = BTreeSet::new();
     let mut read_sets = Vec::new();
     for record in &lowered_records {
@@ -153,6 +170,63 @@ fn run(request: &Json) -> Result<Json, Vec<Diag>> {
         "readSets": read_sets,
         "notLowered": not_lowered,
     }))
+}
+
+fn cyclic_records(model: &super::Model, rules: &[Json]) -> BTreeSet<String> {
+    fn walk(
+        model: &super::Model,
+        record: &str,
+        rule: &Json,
+        edges: &mut BTreeMap<String, BTreeSet<String>>,
+    ) {
+        match text(rule, "kind") {
+            "via" => {
+                let mut at = record.to_string();
+                for step in array(rule, "path") {
+                    let Some(found) = model
+                        .relationships
+                        .iter()
+                        .find(|rel| rel.id == text(step, "id"))
+                    else {
+                        continue;
+                    };
+                    let next = if text(step, "direction") == "forward" {
+                        &found.target
+                    } else {
+                        &found.source
+                    };
+                    edges.entry(at).or_default().insert(next.clone());
+                    at = next.clone();
+                }
+                walk(model, &at, &rule["rule"], edges);
+            }
+            "any" | "all" => {
+                for inner in array(rule, "rules") {
+                    walk(model, record, inner, edges);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut edges: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for rule in rules {
+        walk(model, text(rule, "record"), &rule["select"], &mut edges);
+    }
+    let mut cyclic = BTreeSet::new();
+    for start in edges.keys() {
+        let mut seen = BTreeSet::new();
+        let mut pending: Vec<&String> = edges[start].iter().collect();
+        while let Some(next) = pending.pop() {
+            if next == start {
+                cyclic.insert(start.clone());
+                break;
+            }
+            if seen.insert(next) {
+                pending.extend(edges.get(next).into_iter().flatten());
+            }
+        }
+    }
+    cyclic
 }
 
 #[cfg(test)]
