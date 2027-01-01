@@ -1,7 +1,12 @@
 {
   "name": "@umf/core-rust-wasm",
-  "version": "0.10.25",
-  "private": true,
+  "version": "0.10.26",
+  "description": "UMF core compiled to WebAssembly, for browsers and Node",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DocumentDrivenDX/umf"
+  },
   "type": "module",
   "main": "index.js",
   "types": "index.d.ts",
@@ -21,5 +26,8 @@
   ],
   "scripts": {
     "prepack": "bun ../../../scripts/rust-migration/r7/wasm-package-sources.ts"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

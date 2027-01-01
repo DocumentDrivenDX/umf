@@ -15,6 +15,7 @@ from publish_01011 import (
 
 ROOT = Path(__file__).resolve().parents[2]
 CANDIDATES = Path("registry-candidates")
+WASM_NAME = "@umf/core-rust-wasm"
 
 
 def admission(version):
@@ -85,6 +86,11 @@ def stage_platform_release(version, source):
     record = {"name": NPM_NAME, "version": version, "file": archive.name,
               "bytes": archive.stat().st_size, "sha256": digest(archive)}
     (CANDIDATES / "release-npm.json").write_text(json.dumps(record))
+    wasm = runpy.run_path(str(ROOT / "scripts/registry/package-wasm-package.py"))["assemble"](
+        version, inputs / archives["linux-x86_64"][0], CANDIDATES)
+    wasm_record = {"name": WASM_NAME, "version": version, "file": wasm.name,
+                   "bytes": wasm.stat().st_size, "sha256": digest(wasm)}
+    (CANDIDATES / "release-npm-wasm.json").write_text(json.dumps(wasm_record))
 
 
 def publish(record):
@@ -119,13 +125,14 @@ def main():
         if args.command == "stage":
             stage_platform_release(args.version, args.source_sha)
             return
-        record = json.loads((CANDIDATES / "release-npm.json").read_text())
-        require(record["version"] == args.version and record["name"] == NPM_NAME,
-                "Unexpected staged release package")
-        if args.command == "publish":
-            publish(record)
-        else:
-            require(npm_visible(record), "npm has not exposed the release version")
+        for staged, name in (("release-npm.json", NPM_NAME), ("release-npm-wasm.json", WASM_NAME)):
+            record = json.loads((CANDIDATES / staged).read_text())
+            require(record["version"] == args.version and record["name"] == name,
+                    "Unexpected staged release package")
+            if args.command == "publish":
+                publish(record)
+            else:
+                require(npm_visible(record), f"npm has not exposed {name} {args.version}")
         return
     if args.candidate_release_id:
         qualified = release_admission("npm", args.version)
