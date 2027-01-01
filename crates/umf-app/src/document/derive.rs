@@ -10,16 +10,16 @@ use crate::tree::{Node, Parser};
 use crate::value::{from_json, Value};
 use crate::{invalid, load_clock, load_data, rule_tree, Diag};
 
-struct Planned {
-    record: String,
-    name: String,
-    node: Node,
-    id: String,
+pub(super) struct Planned {
+    pub record: String,
+    pub name: String,
+    pub node: Node,
+    pub id: String,
 }
 
-struct Shape {
-    key: String,
-    types: BTreeMap<String, String>,
+pub(super) struct Shape {
+    pub key: String,
+    pub types: BTreeMap<String, String>,
 }
 
 pub fn derive(request: &Json) -> Json {
@@ -29,7 +29,7 @@ pub fn derive(request: &Json) -> Json {
     }
 }
 
-fn shapes(doc: &Json, model: &super::Model) -> BTreeMap<String, Shape> {
+pub(super) fn shapes(doc: &Json, model: &super::Model) -> BTreeMap<String, Shape> {
     let mut fields: BTreeMap<&str, (&str, &str)> = BTreeMap::new();
     for module in array(doc, "modules") {
         for element in array(module, "elements") {
@@ -162,7 +162,7 @@ fn load_nodes(
         .collect()
 }
 
-fn key_text(row: &Map<String, Json>, key: &str) -> Option<String> {
+pub(super) fn key_text(row: &Map<String, Json>, key: &str) -> Option<String> {
     match row.get(key)? {
         Json::String(text) => Some(text.clone()),
         Json::Number(number) => Decimal::parse(&number.to_string()).map(|d| d.to_string()),
@@ -265,6 +265,120 @@ fn data_json(
     json!({"records": records, "relationships": relationships})
 }
 
+pub(super) struct Computed {
+    pub data: crate::eval::Data,
+    pub errors: Vec<Json>,
+    pub planned: Vec<Planned>,
+}
+
+pub(super) fn roots(
+    doc: &Json,
+    identity: &Json,
+    data: &crate::eval::Data,
+) -> Result<BTreeMap<String, Value>, Vec<Diag>> {
+    let payload = &doc["extensions"]["umf.app"];
+    let subject = identity
+        .get("key")
+        .and_then(Json::as_str)
+        .unwrap_or_default();
+    let mut user = json!({
+        "key": subject,
+        "roles": identity.get("roles").cloned().unwrap_or(json!([])),
+        "groups": identity.get("groups").cloned().unwrap_or(json!([])),
+    });
+    if let Some(record) = element_of(&payload["identity"]["record"]) {
+        let found = data.records.get(record).and_then(|rows| {
+            rows.rows.iter().find(|row| {
+                matches!(row, Value::Row(fields) if matches!(fields.get("$key"), Some(Value::Text(key)) if key == subject))
+            })
+        });
+        if let Some(Value::Row(fields)) = found {
+            for name in ["name", "email"] {
+                if let Some(value) = fields.get(name) {
+                    user[name] = value.to_json();
+                }
+            }
+            user["row"] = Value::Row(fields.clone()).to_json();
+        }
+    }
+    let no_types = |_: &str| None;
+    let mut roots: BTreeMap<String, Value> = BTreeMap::new();
+    roots.insert(
+        "user".into(),
+        from_json(&user, &no_types)
+            .map_err(|message| vec![Diag::new("EXPR_TYPE", "/identity", &message)])?,
+    );
+    roots.insert(
+        "app".into(),
+        from_json(
+            &json!({"name": payload["name"], "version": payload["version"]}),
+            &no_types,
+        )
+        .map_err(|message| vec![Diag::new("EXPR_TYPE", "/document", &message)])?,
+    );
+
+    Ok(roots)
+}
+
+pub(super) fn compute(
+    doc: &Json,
+    identity: &Json,
+    rows: &BTreeMap<String, BTreeMap<String, Json>>,
+    clock: Option<&crate::dates::Instant>,
+) -> Result<Computed, Vec<Diag>> {
+    let payload = &doc["extensions"]["umf.app"];
+    let model = model(doc);
+    let shapes = shapes(doc, &model);
+    let planned = plan(payload, &model)?;
+    let mut data = load_data(&data_json(doc, payload, &model, &shapes, &rows))?;
+
+    let mut roots = roots(doc, identity, &data)?;
+
+    let mut errors = Vec::new();
+    for item in &planned {
+        let count = data.records.get(&item.record).map_or(0, |r| r.rows.len());
+        for position in 0..count {
+            let row = data.records[&item.record].rows[position].clone();
+            let key = match &row {
+                Value::Row(fields) => fields.get("$key").map(Value::to_json),
+                _ => None,
+            };
+            roots.insert("row".into(), row);
+            let mut evaluator = Evaluator {
+                data: Some(&data),
+                clock: clock,
+                applications: 0,
+            };
+            let value = match evaluator.run(&item.node, &roots) {
+                Ok(value) => value,
+                Err(diag) => {
+                    errors.push(json!({
+                        "record": item.record,
+                        "key": key,
+                        "derived": item.id,
+                        "code": diag.code,
+                        "path": diag.path,
+                    }));
+                    Value::Null
+                }
+            };
+            if let Some(Value::Row(fields)) = data
+                .records
+                .get_mut(&item.record)
+                .and_then(|r| r.rows.get_mut(position))
+            {
+                fields.insert(item.name.clone(), value);
+            }
+        }
+    }
+
+    Ok(Computed {
+        data,
+        errors,
+        planned,
+    })
+}
+
 fn run(request: &Json) -> Result<Json, Vec<Diag>> {
     let Some(doc) = request.get("document").filter(|doc| doc.is_object()) else {
         return Err(invalid("/document", "A document is an object"));
@@ -287,14 +401,12 @@ fn run(request: &Json) -> Result<Json, Vec<Diag>> {
             "An identity is {key, roles?, groups?}",
         ));
     };
-    let Some(subject) = identity.get("key").and_then(Json::as_str) else {
+    if identity.get("key").and_then(Json::as_str).is_none() {
         return Err(invalid("/identity/key", "The identity has a text key"));
-    };
+    }
     let clock = load_clock(request)?;
-    let payload = &doc["extensions"]["umf.app"];
     let model = model(doc);
     let shapes = shapes(doc, &model);
-    let planned = plan(payload, &model)?;
     let nodes = load_nodes(
         request
             .get("nodes")
@@ -350,81 +462,12 @@ fn run(request: &Json) -> Result<Json, Vec<Diag>> {
             },
         )?;
     }
-    let mut data = load_data(&data_json(doc, payload, &model, &shapes, &rows))?;
-
-    let mut user = json!({
-        "key": subject,
-        "roles": identity.get("roles").cloned().unwrap_or(json!([])),
-        "groups": identity.get("groups").cloned().unwrap_or(json!([])),
-    });
-    if let Some(record) = element_of(&payload["identity"]["record"]) {
-        let found = data.records.get(record).and_then(|rows| {
-            rows.rows.iter().find(|row| {
-                matches!(row, Value::Row(fields) if matches!(fields.get("$key"), Some(Value::Text(key)) if key == subject))
-            })
-        });
-        if let Some(Value::Row(fields)) = found {
-            for name in ["name", "email"] {
-                if let Some(value) = fields.get(name) {
-                    user[name] = value.to_json();
-                }
-            }
-            user["row"] = Value::Row(fields.clone()).to_json();
-        }
-    }
-    let no_types = |_: &str| None;
-    let mut roots: BTreeMap<String, Value> = BTreeMap::new();
-    roots.insert(
-        "user".into(),
-        from_json(&user, &no_types)
-            .map_err(|message| vec![Diag::new("EXPR_TYPE", "/identity", &message)])?,
-    );
-    roots.insert(
-        "app".into(),
-        from_json(
-            &json!({"name": payload["name"], "version": payload["version"]}),
-            &no_types,
-        )
-        .map_err(|message| vec![Diag::new("EXPR_TYPE", "/document", &message)])?,
-    );
-
-    let mut errors = Vec::new();
-    for item in &planned {
-        let count = data.records.get(&item.record).map_or(0, |r| r.rows.len());
-        for position in 0..count {
-            let row = data.records[&item.record].rows[position].clone();
-            let key = match &row {
-                Value::Row(fields) => fields.get("$key").map(Value::to_json),
-                _ => None,
-            };
-            roots.insert("row".into(), row);
-            let mut evaluator = Evaluator {
-                data: Some(&data),
-                clock: clock.as_ref(),
-                applications: 0,
-            };
-            let value = match evaluator.run(&item.node, &roots) {
-                Ok(value) => value,
-                Err(diag) => {
-                    errors.push(json!({
-                        "record": item.record,
-                        "key": key,
-                        "derived": item.id,
-                        "code": diag.code,
-                        "path": diag.path,
-                    }));
-                    Value::Null
-                }
-            };
-            if let Some(Value::Row(fields)) = data
-                .records
-                .get_mut(&item.record)
-                .and_then(|r| r.rows.get_mut(position))
-            {
-                fields.insert(item.name.clone(), value);
-            }
-        }
-    }
+    let computed = compute(doc, identity, &rows, clock.as_ref())?;
+    let Computed {
+        data,
+        errors,
+        planned,
+    } = computed;
 
     let mut derived: BTreeMap<(String, String), Map<String, Json>> = BTreeMap::new();
     for item in &planned {
