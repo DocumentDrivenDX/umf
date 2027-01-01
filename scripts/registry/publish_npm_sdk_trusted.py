@@ -7,14 +7,16 @@ from pathlib import Path
 import re
 import runpy
 import subprocess
+from urllib.parse import quote
 
 from publish_01011 import (
-    NPM_NAME, REPO, SHA256, check_archive, digest, gh_api, npm_visible, release_admission,
+    NPM_NAME, REPO, SHA256, check_archive, digest, gh_api, npm_visible, public_request, release_admission,
     require, stage as stage_draft, verify_release_tag, wait_visible,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
 CANDIDATES = Path("registry-candidates")
+WASM_NAME = "@umf/core-rust-wasm"
 
 
 def admission(version):
@@ -51,9 +53,21 @@ def stage(source, record):
     check_archive(archive, record)
 
 
+def require_bootstrapped(name):
+    """Trusted Publishing cannot create a package, so refuse to publish anything until it exists."""
+    response = public_request(f'https://registry.npmjs.org/{quote(name, safe="@")}', missing_ok=True)
+    require(response is not None,
+            f"{name} does not exist on npm. A person must publish it once by hand (the one-time bootstrap "
+            f"publish, which also needs ownership of its scope) and add this repository's Trusted Publisher "
+            f"(workflow publish-npm-sdk-trusted.yml, environment npm-core) in the package settings. "
+            f"Nothing was published.")
+    response.close()
+
+
 def stage_platform_release(version, source):
     require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
             and re.fullmatch(r"[a-f0-9]{40}", source), "Invalid release version or source")
+    require_bootstrapped(WASM_NAME)
     verify_release_tag(version, source)
     repo = f"repos/{REPO}"
     tag = f"umf-v{version}"
@@ -79,12 +93,20 @@ def stage_platform_release(version, source):
         with path.open("xb") as stream:
             gh_api(f'{repo}/releases/assets/{asset["id"]}', binary=True, output=stream)
         check_archive(path, {"bytes": asset["size"], "sha256": checksum})
+        if key == "linux-x86_64":
+            subprocess.run(["gh", "attestation", "verify", str(path), "--repo", REPO,
+                            "--signer-workflow", f"{REPO}/.github/workflows/release.yml"], check=True)
         digests[key] = checksum
     assemble = runpy.run_path(str(ROOT / "scripts/registry/package-npm-candidate.py"))["assemble"]
     archive = assemble(version, inputs, CANDIDATES, archives, digests)
     record = {"name": NPM_NAME, "version": version, "file": archive.name,
               "bytes": archive.stat().st_size, "sha256": digest(archive)}
     (CANDIDATES / "release-npm.json").write_text(json.dumps(record))
+    wasm = runpy.run_path(str(ROOT / "scripts/registry/package-wasm-package.py"))["assemble"](
+        version, inputs / archives["linux-x86_64"][0], CANDIDATES)
+    wasm_record = {"name": WASM_NAME, "version": version, "file": wasm.name,
+                   "bytes": wasm.stat().st_size, "sha256": digest(wasm)}
+    (CANDIDATES / "release-npm-wasm.json").write_text(json.dumps(wasm_record))
 
 
 def publish(record):
@@ -119,13 +141,14 @@ def main():
         if args.command == "stage":
             stage_platform_release(args.version, args.source_sha)
             return
-        record = json.loads((CANDIDATES / "release-npm.json").read_text())
-        require(record["version"] == args.version and record["name"] == NPM_NAME,
-                "Unexpected staged release package")
-        if args.command == "publish":
-            publish(record)
-        else:
-            require(npm_visible(record), "npm has not exposed the release version")
+        for staged, name in (("release-npm.json", NPM_NAME), ("release-npm-wasm.json", WASM_NAME)):
+            record = json.loads((CANDIDATES / staged).read_text())
+            require(record["version"] == args.version and record["name"] == name,
+                    "Unexpected staged release package")
+            if args.command == "publish":
+                publish(record)
+            else:
+                require(npm_visible(record), f"npm has not exposed {name} {args.version}")
         return
     if args.candidate_release_id:
         qualified = release_admission("npm", args.version)
