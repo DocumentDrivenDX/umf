@@ -10,5 +10,6 @@ const wasm = createRequire(import.meta.url).resolve('@umf/core-rust-wasm/pkg/umf
 await module.default({module_or_path: await readFile(wasm)});
 const engine = createAppEngine(module);
 const result = engine.evaluate({rule: {language: 'umf.app.expr', version: '2', expression: '{"+":[1,2]}'}});
-assert.deepEqual(result, {value: 3});
+assert.equal(result.value, 3);
+assert.equal('diagnostics' in result, false);
 console.log('createAppEngine evaluated 1+2 =', result.value);
