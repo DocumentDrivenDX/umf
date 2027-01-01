@@ -31,7 +31,7 @@ ddx:
 
 # CONTRACT-092: App lowering and interpretation functions for `umf.app`
 
-**Package:** `umf.app` 0.2.0. **Status:** draft. The `umf-app` crate implements `app.validate` (slice A4), `app.derive` (slice A6), `app.preview` for reads (slice A11) and `app.lower` for access and read sets (slice A5); the other functions are not built. The owner accepted the change list on 2026-12-30: D-1 to D-11 as SD-038 Q-1 ("Accept both lists"), and D-12 to D-16 as the answers to Q-2, Q-3 and the rest (SD-038 section 8).
+**Package:** `umf.app` 0.2.0. **Status:** draft. The `umf-app` crate implements `app.validate` (slice A4), `app.derive` (slice A6), `app.preview` for reads (slice A11) and for writes (slice B5) and `app.lower` for access and read sets (slice A5); the other functions are not built. The owner accepted the change list on 2026-12-30: D-1 to D-11 as SD-038 Q-1 ("Accept both lists"), and D-12 to D-16 as the answers to Q-2, Q-3 and the rest (SD-038 section 8).
 The contract is accepted under ADR-011 when a `Fixtures:` line stands under every
 normative rule and its evidence passes.
 
@@ -696,12 +696,26 @@ so by name **[G2]**.
   A `read` naming no read set of `lowered`, a missing `lowered`, rows naming an unknown record, a row without its key or an identity without a key is `INVALID`
   at the pointer; two rows of one record with one key are `CONFLICT`; more than 10,000 rows is `APP_PREVIEW_LIMIT`; a document with a validation error is refused with its errors.
   A `via` counts a related row only when that row also passes its own record's `select` rule for the identity, as a database applies the joined table's row rule; a record with no `select` rule shows nothing (D-1). `app.lower` emits one relationship step per `via` and nests the rest, and the preview takes only `app.lower` output, so a `via` path of any other length is listed in `errors` as `APP_NOT_LOWERED`. `app.lower` refuses row rules whose records read each other through relationships in a cycle, as `APP_NOT_LOWERED` on each access rule of those records and with no rule or read set for them (CONTRACT-081 refuses cyclic policy dependencies regardless of rows); the preview keeps a row-revisit guard as a backstop, and a revisit hides the row and is listed in `errors` as `APP_NOT_LOWERED`. Paging (`next`, `more`), child nodes and handler reads are not served yet.
-- **Writes.** A bound `tx/2` invocation applies its `assert`, exact-key, `insert/1` and
-  selector effects (CONTRACT-912, with `limit`, `expect` and `on_limit` `reject`) in order, each
-  checked against the lowered row rule for its command, and returns the `tx/2` outcome.
-  A failed step leaves the rows unchanged. The only native failures it reports are
-  `CONFLICT` on a duplicate key and `DENIED` on a rule that refuses; anything it cannot
-  decide is `APP_NOT_LOWERED`.
+- **Writes.** `app/preview` takes `{document, lowered, identity, invoke, rows?, clock?}`, where `invoke` is the `ok`
+  result of `app.bind` (`{inputs, action, omitted}`) for this identity; an invocation bound to another
+  `$user.key`, an action the lowered document does not lower, or an effect that is not one of the lowered
+  action's is `INVALID`. One invocation is applied at a time, and the store keeps nothing after it. It applies
+  the lowered action's `assert`, `insert` (`on_conflict` reject) and exact-key `set` and `delete` effects in
+  order, each over the rows the earlier ones left. A row counts only if the record's lowered `select` rule
+  admits it for the identity, so an absent row and a hidden row are the same `NOT_FOUND`; a key that exists
+  is a conflict whether or not the person can see it. Numeric fields compare as decimals (integers beyond 2^53
+  and decimals arrive as text), text by code point; a pair that is not of one comparable type is
+  `APP_NOT_LOWERED`, never false. The result is `{outcome, writeRules, rows, publications, errors}`:
+  `outcome` is what `actions/tx2/interpret` returns for the status rows and the native failure the preview
+  produced (`23505` for a duplicate key), `writeRules` is always `"not checked"`, `rows` is
+  `{records: {<record>: {rows}}}` after the invocation (the rows as given when the outcome is not `committed`),
+  and `publications` is empty. A committed preview does not prove that the database accepts the write: the
+  rules of `insert`, `update` and `delete` are the tables extension's (SD-035), which the app document does not
+  reach, and the preview neither lowers nor applies them, so it produces no `DENIED`. The preview takes no
+  receipt: replay and conflict decisions are the host's (`actions/tx2/decideReceipt`), and it makes a keyless
+  `interpret` call. It is `APP_NOT_LOWERED` for what it cannot decide: a selector effect, `on_limit` other than
+  `reject`, and `on_unmet` other than `reject`. An `on_conflict` that differs from the lowered action's is
+  `INVALID`, like any effect that is not the lowered action's.
 - **Handler actions.** The caller runs its own sample handler, outside UMF, and passes
   only the answer `{outcome, effects, messages}`. `app.preview` produces the declared
   reads itself: it runs each declared read set over the preview rows as the person, so

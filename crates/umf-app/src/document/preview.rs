@@ -19,7 +19,7 @@ pub fn preview(request: &Json) -> Json {
     }
 }
 
-fn preview_rows(
+pub(super) fn preview_rows(
     doc: &Json,
     request: &Json,
     shapes: &BTreeMap<String, super::derive::Shape>,
@@ -93,14 +93,14 @@ fn preview_rows(
     Ok(rows)
 }
 
-struct Scope<'a> {
-    selects: BTreeMap<String, &'a Json>,
-    data: &'a Data,
-    names: BTreeMap<String, String>,
-    roots: BTreeMap<String, Value>,
-    held: BTreeSet<String>,
-    subject: String,
-    clock: Option<&'a crate::dates::Instant>,
+pub(super) struct Scope<'a> {
+    pub selects: BTreeMap<String, &'a Json>,
+    pub data: &'a Data,
+    pub names: BTreeMap<String, String>,
+    pub roots: BTreeMap<String, Value>,
+    pub held: BTreeSet<String>,
+    pub subject: String,
+    pub clock: Option<&'a crate::dates::Instant>,
 }
 
 fn field_name(scope: &Scope, reference: &Json) -> Result<String, Diag> {
@@ -178,7 +178,7 @@ fn text_of(value: &Value) -> Option<String> {
     }
 }
 
-fn visible(
+pub(super) fn visible(
     scope: &Scope,
     record: &str,
     row: &Value,
@@ -343,6 +343,34 @@ fn run(request: &Json) -> Result<Json, Vec<Diag>> {
             "The lowered document is the output of app.lower",
         ));
     };
+    if let Some(invoke) = request.get("invoke") {
+        let mut names = BTreeMap::new();
+        for module in array(doc, "modules") {
+            for element in array(module, "elements") {
+                if text(element, "kind") == "field" {
+                    names.insert(
+                        text(element, "id").to_string(),
+                        text(element, "name").to_string(),
+                    );
+                }
+            }
+        }
+        let context = super::preview_write::Context {
+            doc,
+            model: &model,
+            shapes: &shapes,
+            selects: array(lowered, "rules")
+                .iter()
+                .map(|rule| (text(rule, "record").to_string(), &rule["select"]))
+                .collect(),
+            names,
+            identity,
+            subject,
+            clock: clock.as_ref(),
+        };
+        let rows = preview_rows(doc, request, &shapes)?;
+        return super::preview_write::write(&context, lowered, invoke, rows);
+    }
     let Some(read) = request.get("read").and_then(Json::as_str) else {
         return Err(invalid(
             "/read",
