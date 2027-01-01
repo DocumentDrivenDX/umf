@@ -628,7 +628,13 @@ so by name **[G2]**.
 
 - **Rows.** It starts from `app.samples`. At most 10,000 rows in all; more is refused
   with `APP_PREVIEW_LIMIT`.
-- **Reads, as built (slice A11).** `app/preview` takes `{document, identity, read, rows?, clock?}` and serves one read: `read`
+- **Reads, as built (slice A11). Temporary and preview-only; slice A5 removes it.** This text describes what `app.preview` does
+  before `app.lower` exists. It is not the contract of the function, which is the `app.preview` row of "The functions". A5 replaces three things:
+  (1) the request `{document, identity, read, rows?, clock?}` with `read` a record id, by the row's input, the output of `app.lower` and a read set;
+  (2) the default read set, whose `readSet` id and node name are the record id and need not meet CONTRACT-090's naming
+  (`^[a-z][a-z0-9_]{0,62}$` for a node), by the declared read sets of `app.lower` and the `nodes` map it returns; and
+  (3) the `Lowering` predicate copied in `document.rs`, by the one predicate that `app.lower` and the `APP_STATE_DERIVED_READ` warning share.
+  `app/preview` takes `{document, identity, read, rows?, clock?}` and serves one read: `read`
   is a record id, and `rows` is `{records: {<record id>: {rows}}}`, else the document's `samples.records`. Until `app.lower`
   (slice A5) returns declared read sets, the preview serves the default read set of a record: one node, named by the record id,
   returning that record, with `nodes` `{<record id>: {record: <record id>}}`. It returns `{response, nodes, errors}`, where

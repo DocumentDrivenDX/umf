@@ -313,7 +313,7 @@ pull request; this design references it and does not restate it.
 | A10 | Refusal codes, mapped to ADR-010's classifier | SD-035 | 1 to 1.5 weeks |
 | A11 | `app.preview` for reads: sample rows, the lowered select rules, read sets | This design | 2 weeks |
 
-A5 builds the lowering subset as one predicate in one code path. `app.lower` and the `APP_STATE_DERIVED_READ` warning of `app.validate` both call it, and the second copy that A4 keeps in `crates/umf-app/src/document.rs` (`Lowering`) is removed in A5, so the warning and the lowering cannot disagree.
+A5 builds the lowering subset as one predicate in one code path. `app.lower` and the `APP_STATE_DERIVED_READ` warning of `app.validate` both call it, and the second copy that A4 keeps in `crates/umf-app/src/document.rs` (`Lowering`) is removed in A5, so the warning and the lowering cannot disagree. A5 also replaces two things of A11's reads: the `{document, read: record id}` request of `app.preview`, by the row of CONTRACT-092 that takes the output of `app.lower` and a read set, and the default read set, whose record-id `readSet` and node names need not meet CONTRACT-090 naming, by the declared read sets and `nodes` map of `app.lower`.
 
 - **Calendar:** about 6 to 8 weeks. The SD-035 lane is A1, A9 and A10, 4 to 5.5 weeks.
   The other lane is A2 beside A3, A4, A6, A7 and A11, then A5 and A8.
