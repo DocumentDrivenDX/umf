@@ -31,7 +31,7 @@ ddx:
 
 # CONTRACT-092: App lowering and interpretation functions for `umf.app`
 
-**Package:** `umf.app` 0.2.0. **Status:** draft. Nothing in UMF implements it. The owner accepted the change list on 2026-12-30: D-1 to D-11 as SD-038 Q-1 ("Accept both lists"), and D-12 to D-16 as the answers to Q-2, Q-3 and the rest (SD-038 section 8).
+**Package:** `umf.app` 0.2.0. **Status:** draft. The `umf-app` crate implements `app.validate` (slice A4) and `app.derive` (slice A6); the other functions are not built. The owner accepted the change list on 2026-12-30: D-1 to D-11 as SD-038 Q-1 ("Accept both lists"), and D-12 to D-16 as the answers to Q-2, Q-3 and the rest (SD-038 section 8).
 The contract is accepted under ADR-011 when a `Fixtures:` line stands under every
 normative rule and its evidence passes.
 
@@ -83,7 +83,7 @@ place, whatever the host does meanwhile:
 | `app.admit_reads` | The lowered handler action and the declared read-set responses | Ok, or `HANDLER_READ_INCOMPLETE` when any response is partial ("Handler actions") |
 | `app.admit_answer` | The lowered handler action, the bound inputs, and the handler's answer `{outcome, effects, messages}` | The answer's effects as a `tx/2` action document ready for `admit_action_tx2`, with its publications, or a refusal naming what the answer exceeded ("Handler actions") |
 | `app.interpret` | A document, an action id, and the `tx/2` outcome or the core's classified native failure | The app outcome `{ok:true, created?, changed}` or `{ok:false, code, field?}` |
-| `app.derive` | A document, the identity, a read-set response, the clock | The response's rows with their derived values. It builds the `data` of `app.evaluate` from the document (relationships from `foreignKeys`) and the response, so relationships are never defined by a caller outside `app.evaluate` |
+| `app.derive` | `{document, identity, response, clock?}` ("Derived values") | `{records, errors}`: the response's rows with their derived values. It builds the `data` of `app.evaluate` from the document (relationships from `foreignKeys`) and the response, so relationships are never defined by a caller outside `app.evaluate` |
 | `app.samples` | A document | Seed rows, as data, for the database cases of `app.checks` |
 | `app.checks` | A document | The document's checks as database cases in ADR-010's fixture format, each with its declared outcomes |
 | `app.plan` | The old document (or none), the new document, and the ids of the release data steps the host's ledger already records as applied | The migration plan ("Release data steps and the migration plan") |
@@ -572,7 +572,18 @@ that reads another, through `row` or through rows it reaches, is computed after 
 cycle is refused at validation (`APP_DERIVED_CYCLE`) **[change D-4]**. The rows seen are
 only those of the read-set response, so a derived value summarises only rows the person
 may see **[change D-2]**. An expression error gives null. Derived values are never
-stored. The host calls `app.derive` on any read-set response before it shows it or hands it to a handler. A value that needs rows the person cannot see has no place in this version; a declared aggregate read for it is a later version.
+stored.
+
+`app/derive` takes `{document, identity, response, clock?}`. `identity` is `{key, roles?, groups?}` and builds `user` as in
+"Identity"; `user.row`, `user.name` and `user.email` come from the row of the identity record whose key is `identity.key`,
+when the response has it. `app` is `{name, version}` of the document. `response` is `{records: {<record id>: {rows}}}`, each
+row an object of field values keyed by field name; a host flattens a read-set tree to this shape, one entry per record.
+A record the response omits has no rows. The result is `{records, errors}`: each record of the response with its rows in key
+order, each row carrying its derived values under the derived value's `name`; and `errors`, one `{record, key, derived, code,
+path}` for every derived value whose expression failed and so is null. A document with any validation error, or a response
+that names an unknown record or has a row without a key, is refused with `diagnostics` and no rows.
+
+The host calls `app.derive` on any read-set response before it shows it or hands it to a handler. A value that needs rows the person cannot see has no place in this version; a declared aggregate read for it is a later version.
 
 ## Samples and checks
 

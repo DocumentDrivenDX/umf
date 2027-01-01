@@ -39,6 +39,22 @@ pub(crate) fn execute(
             }
             from_json(&umf_app::validate(&members["document"]), ctx)
         }
+        "derive" => {
+            let mut json = to_json(request)?;
+            let members = json
+                .as_object_mut()
+                .ok_or_else(|| fail("REQUEST", "Request is not an object"))?;
+            members.remove("op");
+            if let Some(unknown) = members.keys().find(|name| {
+                !["document", "identity", "response", "clock"].contains(&name.as_str())
+            }) {
+                return Err(fail(
+                    "REQUEST",
+                    format!("app/derive does not take {unknown}"),
+                ));
+            }
+            from_json(&umf_app::derive(&json), ctx)
+        }
         _ => Err(fail(
             "REQUEST",
             format!("Unknown app operation {operation}"),
