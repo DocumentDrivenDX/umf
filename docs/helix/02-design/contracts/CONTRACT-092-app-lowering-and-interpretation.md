@@ -31,7 +31,7 @@ ddx:
 
 # CONTRACT-092: App lowering and interpretation functions for `umf.app`
 
-**Package:** `umf.app` 0.2.0. **Status:** draft. The `umf-app` crate implements `app.validate` (slice A4) and `app.derive` (slice A6); the other functions are not built. The owner accepted the change list on 2026-12-30: D-1 to D-11 as SD-038 Q-1 ("Accept both lists"), and D-12 to D-16 as the answers to Q-2, Q-3 and the rest (SD-038 section 8).
+**Package:** `umf.app` 0.2.0. **Status:** draft. The `umf-app` crate implements `app.validate` (slice A4), `app.derive` (slice A6) and `app.preview` for reads (slice A11); the other functions are not built. The owner accepted the change list on 2026-12-30: D-1 to D-11 as SD-038 Q-1 ("Accept both lists"), and D-12 to D-16 as the answers to Q-2, Q-3 and the rest (SD-038 section 8).
 The contract is accepted under ADR-011 when a `Fixtures:` line stands under every
 normative rule and its evidence passes.
 
@@ -628,6 +628,20 @@ so by name **[G2]**.
 
 - **Rows.** It starts from `app.samples`. At most 10,000 rows in all; more is refused
   with `APP_PREVIEW_LIMIT`.
+- **Reads, as built (slice A11).** `app/preview` takes `{document, identity, read, rows?, clock?}` and serves one read: `read`
+  is a record id, and `rows` is `{records: {<record id>: {rows}}}`, else the document's `samples.records`. Until `app.lower`
+  (slice A5) returns declared read sets, the preview serves the default read set of a record: one node, named by the record id,
+  returning that record, with `nodes` `{<record id>: {record: <record id>}}`. It returns `{response, nodes, errors}`, where
+  `response` is the decoded read-set response (`{readSet, consistency: "snapshot", data: {<record id>: {items}}}`, with the
+  stored fields as given, no derived values, rows in key order) and `nodes` is what `app.derive` takes. A row is admitted when
+  some access rule of the record holds for it: the identity holds one of the rule's roles and the `when` is true, evaluated by
+  `app.evaluate` over the whole preview rows with derived values replaced by their expressions, as a database rule would
+  see them. A record with no access rules admits nothing (D-1), and so does an identity with no matching role. A `when`
+  outside the lowering subset refuses the read with `APP_NOT_LOWERED` at the rule, because a host would refuse the document. A `when`
+  that fails to evaluate hides the row and is listed in `errors` as `{record, key, rule, code, path}`. An unknown `read`, rows
+  naming an unknown record, a row without its key or an identity without a key is `INVALID` at the pointer; two rows of one record with one key are
+  `CONFLICT`; more than 10,000 rows is `APP_PREVIEW_LIMIT`; a document with a validation error is refused with its errors.
+  Reads through relationships between nodes, paging (`next`, `more`) and handler reads are not served yet.
 - **Reads.** A read set returns the rows that the record's lowered select rule admits
   for the identity, in the model's row order, with the same shape as a host's
   decoded read-set response of CONTRACT-090 (`{readSet, consistency, data: {<node>: {items}}}`, nested by child node), so that
@@ -726,6 +740,7 @@ New codes:
 | `APP_KEY_COMPOSITE` | error | A record's key has more than one field (D-9) |
 | `APP_FK_MISSING` | error | A relationship has no `foreignKeys` entry |
 | `APP_DERIVED_CYCLE` | error | A derived value reads itself, through `row` or through the rows it reaches (D-4) |
+| `APP_PREVIEW_LIMIT` | error | `app.preview`: more than 10,000 preview rows |
 | `APP_DERIVE_ROW_CONFLICT` | error | `app.derive`: two nodes return one row of a record with different values for a field |
 | `APP_NOT_LOWERED` | warning | A source, schedule, channel or action steps entry, which UMF does not interpret; `app.lower` makes it an error |
 | `APP_STATE_DERIVED_READ` | warning | A precondition or an access rule reads a derived value whose expression reads other rows, directly or through other derived values, and the rule does not lower once those derived values are replaced by their expressions (D-23) |

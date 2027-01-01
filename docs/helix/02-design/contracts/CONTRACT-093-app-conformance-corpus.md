@@ -17,7 +17,7 @@ ddx:
 
 # CONTRACT-093: App vocabulary conformance corpus
 
-**Status:** draft. `fixtures/app/expr/` (slice A3), `fixtures/app/validate/` (slice A4) and `fixtures/app/derive/` (slice A6) exist; the other directories do not. A case may carry `section`, `change` and `reference` (fixtures/README.md). The owner accepted the change lists it
+**Status:** draft. `fixtures/app/expr/` (slice A3), `fixtures/app/validate/` (slice A4) and `fixtures/app/derive/` (slice A6) and `fixtures/app/preview/` (slice A11, reads) exist; the other directories do not. A case may carry `section`, `change` and `reference` (fixtures/README.md). The owner accepted the change lists it
 depends on on 2026-12-30 (SD-038 section 8).
 
 The corpus is data: inputs to the functions of
@@ -90,6 +90,7 @@ Some of the named cases they hold:
 | `parse/serialize.json` | `round-trip-tree`, `canonical-single-argument-array`, `canonical-no-argument-null`, `canonical-key-order` |
 | `parse/operators.json` | `catalogue-matches-contract-table`, `lowering-subset-flags`, `every-operator-has-arity-and-meaning` |
 | `run/checks.json` | `action-step-ok`, `action-step-refused-code`, `assert-step-holds`, `assert-step-fails`, `handler-step-with-answer`, `handler-step-without-answer-not-lowered`, `report-labelled-preview` (G1) |
+| `preview/reads.json` | `record-without-rules-is-visible-to-nobody` (D-1), `owner-rule-admits-own-row`, `identity-without-the-role-sees-nothing`, `rule-without-when-admits-every-row-for-its-roles`, `any-over-rules-admits-the-union`, `inlined-derived-related-rule-admits-rows-of-the-persons-team`, `rule-outside-the-lowering-subset-is-not-served`, `rule-error-hides-the-row-and-is-listed`, `rows-default-to-the-samples`, and the request refusals |
 | `preview/handlers.json` | `handler-answer-admitted`, `handler-undeclared-write-refused`, `handler-read-incomplete-refused`, `emit-publications-returned`, `emit-ids-from-derive`, `emit-scope-fixed-preview`, `reads-produced-by-preview`, `aggregate-result-preview-only`, `aggregate-recipe-reads-named-records-as-person`, `selector-set-with-limit`, `selector-over-limit`, `aggregate-precondition-held`, `aggregate-precondition-failed-code`, `bootstrap-membership-applied` (G2) |
 | `derive/derive.json` | `same-row-value`, `nested-children-rows-are-flattened-by-the-nodes`, `one-or-optional-child-is-a-row-or-null`, `one-record-in-two-nodes-keeps-one-value`, `summarises-only-the-rows-of-the-response` (D-2), `dependency-order-not-declaration-order` and `nested-children-rows-are-flattened-by-the-nodes` (D-4), `expression-error-gives-null-and-is-listed`, `no-clock-gives-null-and-is-listed`, `user-key-root`, `user-name-comes-from-the-identity-row`, `app-root-is-name-and-version`, `clock-gives-today`, `decimal-arithmetic-is-exact`, `invalid-document-is-refused-with-its-errors`, `response-has-a-node-the-nodes-do-not-name`, `same-row-with-different-values-in-two-nodes-is-refused`, `nodes-name-an-unknown-record` and the other request refusals |
 

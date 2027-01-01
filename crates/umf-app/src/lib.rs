@@ -22,9 +22,10 @@ pub(crate) const MAX_LIST_ITEMS: usize = 100_000;
 pub(crate) const MAX_TEXT_BYTES: usize = 1 << 20;
 pub(crate) const MAX_OPERATIONS: usize = 1_000_000;
 
-pub const OPERATIONS: &[&str] = &["app/evaluate", "app/validate", "app/derive"];
+pub const OPERATIONS: &[&str] = &["app/evaluate", "app/validate", "app/derive", "app/preview"];
 
 pub use document::derive::derive;
+pub use document::preview::preview;
 
 pub fn validate(document: &Json) -> Json {
     let findings = document::validate(document);
@@ -319,6 +320,61 @@ mod tests {
         assert_eq!(
             eval(json!({"var": "nobody.key"}))["diagnostics"][0]["code"],
             "EXPR_INVALID"
+        );
+    }
+
+    fn owner_document() -> Json {
+        let corpus: Json = serde_json::from_str(include_str!(
+            "../../../fixtures/app/preview/reads.cases.json"
+        ))
+        .unwrap();
+        let case = corpus["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|case| case["id"] == "owner-rule-admits-own-row")
+            .unwrap();
+        case["input"]["document"].clone()
+    }
+
+    #[test]
+    fn a_preview_holds_at_most_10000_rows() {
+        let rows: Vec<Json> = (0..10_001)
+            .map(|i| json!({"id": format!("p{i}"), "name": "n", "team_id": "t"}))
+            .collect();
+        let result = preview(&json!({
+            "document": owner_document(),
+            "identity": {"key": "p1", "roles": ["member"]},
+            "read": "person",
+            "rows": {"records": {"person": {"rows": rows}}},
+        }));
+        assert_eq!(result["diagnostics"][0]["code"], "APP_PREVIEW_LIMIT");
+    }
+
+    #[test]
+    fn a_preview_read_is_what_derive_takes() {
+        let mut document = owner_document();
+        document["extensions"]["umf.app"]["derived"] = json!([{
+            "id": "shout", "record": {"module": "app", "element": "person"}, "name": "shout",
+            "scalarType": "string",
+            "expression": {"language": "umf.app.expr", "version": "2",
+                "expression": "{\"cat\":[{\"var\":\"row.name\"},\"!\"]}", "references": []},
+        }]);
+        let read = preview(&json!({
+            "document": document,
+            "identity": {"key": "alex", "roles": ["member"]},
+            "read": "person",
+            "rows": {"records": {"person": {"rows": [{"id": "alex", "name": "Alex", "team_id": "t1"}]}}},
+        }));
+        let derived = derive(&json!({
+            "document": document,
+            "identity": {"key": "alex", "roles": ["member"]},
+            "response": read["response"],
+            "nodes": read["nodes"],
+        }));
+        assert_eq!(
+            derived["response"]["data"]["person"]["items"][0]["shout"],
+            "Alex!"
         );
     }
 }

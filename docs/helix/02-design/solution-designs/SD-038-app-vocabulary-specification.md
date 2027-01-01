@@ -588,6 +588,9 @@ initialization) are tried in that order.
   app). The `wasm32-unknown-unknown` build of `umf-core-wasm` compiles; nothing more is claimed.
 - `app.derive` runs the whole `app.validate` on its document, including the `jsonschema` validation of the package, on every call. The
   cost per call, and what a host or the studio gains by validating once and deriving many times, is not measured.
+- `app.preview` for reads serves a default one-node read set per record, not a declared read set, because `app.lower` (A5) does not exist; it
+  checks each access rule against the lowering subset with the copy of the predicate in `document.rs` that A5 removes (section 9, A5). A read set that the
+  preview serves may therefore differ from the one A5 lowers, and a host's PostgreSQL result decides where they differ. Paging, child nodes and the handler reads of A11 are not built.
 - `app.validate` does not yet give `EXPR_TYPE` from the document's field types (CONTRACT-091 "Values and types" says a
   mismatch known from the document is reported at validation). It gives `EXPR_TYPE` only for the types a tree fixes by
   itself; a mismatch that needs a field's type is reported by `app.evaluate`.
