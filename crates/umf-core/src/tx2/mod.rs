@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 
 use crate::read_sets::Diag;
 
+pub mod admit;
 pub mod bind;
 pub mod interpret;
 pub mod receipt;

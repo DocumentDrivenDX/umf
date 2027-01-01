@@ -8,12 +8,13 @@ use crate::native_failure;
 use crate::read_sets::Diag;
 
 const ROW_STATUSES: [&str; 4] = ["ok", "expect_unmet", "limit_exceeded", "merge_violation"];
-const INSERT_STATUSES: [&str; 3] = ["inserted", "exists", "updated"];
 
 struct Effect<'a> {
     id: &'a str,
     kind: &'a str,
     on_conflict: &'a str,
+    min: Option<u64>,
+    max: Option<u64>,
 }
 
 fn effects(request: &Value) -> Result<Vec<Effect<'_>>, Diag> {
@@ -44,10 +45,25 @@ fn effects(request: &Value) -> Result<Vec<Effect<'_>>, Diag> {
                         "An effect is insert, assert, set or delete",
                     )
                 })?;
+            let on_conflict = text(item, "on_conflict").unwrap_or("reject");
+            if kind == "insert" && !matches!(on_conflict, "reject" | "skip" | "update") {
+                return Err(Diag::new(
+                    "INVALID",
+                    format!("{at}/on_conflict"),
+                    "An insert's on_conflict is reject, skip or update; merge is not admitted",
+                ));
+            }
+            let bound = |name: &str| {
+                item.get("expect")
+                    .and_then(|expect| expect.get(name))
+                    .and_then(Value::as_u64)
+            };
             Ok(Effect {
                 id,
                 kind,
-                on_conflict: text(item, "on_conflict").unwrap_or("reject"),
+                on_conflict,
+                min: bound("min"),
+                max: bound("max"),
             })
         })
         .collect()
@@ -72,7 +88,7 @@ fn result_entry(effect: &Effect<'_>, row: &Value, at: &str) -> Result<Option<Val
             let allowed = |status: &str| match effect.on_conflict {
                 "reject" => status == "inserted",
                 "skip" => matches!(status, "inserted" | "exists"),
-                _ => INSERT_STATUSES.contains(&status),
+                _ => matches!(status, "inserted" | "updated"),
             };
             if !statuses
                 .iter()
@@ -100,6 +116,30 @@ fn result_entry(effect: &Effect<'_>, row: &Value, at: &str) -> Result<Option<Val
                 })?;
             entry.insert("matched".into(), matched.clone());
             entry.insert("met".into(), false.into());
+            Ok(Some(Value::Object(entry)))
+        }
+        "set" | "delete" => {
+            let changed = row
+                .get("changed")
+                .and_then(Value::as_u64)
+                .filter(|changed| *changed <= 1)
+                .ok_or_else(|| {
+                    Diag::new(
+                        "INVALID",
+                        format!("{at}/changed"),
+                        "An exact-key row reports changed as 0 or 1",
+                    )
+                })?;
+            if effect.min.is_some_and(|min| changed < min)
+                || effect.max.is_some_and(|max| changed > max)
+            {
+                return Err(Diag::new(
+                    "INVALID",
+                    format!("{at}/changed"),
+                    "An ok row's count meets the effect's expect; otherwise the status is expect_unmet",
+                ));
+            }
+            entry.insert("changed".into(), changed.into());
             Ok(Some(Value::Object(entry)))
         }
         _ => Ok(None),

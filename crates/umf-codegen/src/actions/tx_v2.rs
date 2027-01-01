@@ -9,63 +9,11 @@ use umf_core::{EngineError, Utf16, Value};
 
 use crate::value::{array_items, member, object_members, string_member};
 
-pub const PROFILE_TX_V2: &str = "umf.actions.tx/2";
-pub const PROFILE_SETS_V1: &str = "umf.actions.sets/1";
-pub const PROFILE_EMIT_V1: &str = "umf.actions.emit/1";
-pub const PROFILE_INSERT_V1: &str = "umf.actions.insert/1";
-pub const PROFILE_READ_V1: &str = "umf.actions.read/1";
-pub const PROFILE_PATCH_V1: &str = "umf.actions.patch/1";
-pub const PROFILE_MERGE_V1: &str = "umf.actions.merge/1";
-
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub enum IsolationLevel {
-    ReadCommitted = 1,
-    Serializable = 2,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum EvaluationMode {
-    ExternalSnapshot,
-    InDatabase,
-}
-
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub enum PredicateProtection {
-    None = 0,
-    MatchedRows = 1,
-    Predicate = 2,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CallerKeyPolicy {
-    Required,
-    Optional,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ExecutorCapabilities {
-    pub isolation: IsolationLevel,
-    pub evaluation: EvaluationMode,
-    pub predicate_protection: PredicateProtection,
-    pub profiles: BTreeSet<String>,
-    pub capabilities: BTreeSet<String>,
-    pub retention_ms: i64,
-    pub future_skew_ms: i64,
-    pub supports_step: bool,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ActionRequirements {
-    pub profiles: BTreeSet<String>,
-    pub min_isolation: Option<IsolationLevel>,
-    pub required_evaluation: Option<EvaluationMode>,
-    pub min_predicate_protection: Option<PredicateProtection>,
-    pub caller_key: CallerKeyPolicy,
-    pub required_capabilities: BTreeSet<String>,
-    pub uses_step: bool,
-    pub uses_emit: bool,
-    pub uses_late_sets: bool,
-}
+pub use umf_core::tx2::admit::{
+    ActionRequirements, CallerKeyPolicy, EvaluationMode, ExecutorCapabilities, IsolationLevel,
+    PredicateProtection, PROFILE_EMIT_V1, PROFILE_INSERT_V1, PROFILE_MERGE_V1, PROFILE_PATCH_V1,
+    PROFILE_READ_V1, PROFILE_SETS_V1, PROFILE_TX_V2,
+};
 
 fn err(code: &str, path: &str, message: &str) -> EngineError {
     EngineError::new(code, Utf16::from(path), message)
@@ -121,112 +69,68 @@ pub fn check_horizon(
     }
 }
 
-/// Validate capability admission for an action against an executor (`CONTRACT-911` / `912` / `913`
+fn to_json(value: &Value) -> serde_json::Value {
+    umf_core::serialization::stringify_compact(value)
+        .ok()
+        .and_then(|text| text.to_utf8().ok())
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or(serde_json::Value::Null)
+}
+
+fn lift(refusal: umf_core::tx2::admit::Refusal) -> EngineError {
+    err(&refusal.code, &refusal.path, &refusal.message)
+}
+
+/// Validate capability admission for an action against an executor (`CONTRACT-911` / `912` / `913`).
 pub fn check_executor_admission(
     executor: &ExecutorCapabilities,
     action: &ActionRequirements,
 ) -> Result<(), EngineError> {
-    for ext_profile in [
-        PROFILE_SETS_V1,
-        PROFILE_EMIT_V1,
-        PROFILE_INSERT_V1,
-        PROFILE_READ_V1,
-        PROFILE_PATCH_V1,
-        PROFILE_MERGE_V1,
-    ] {
-        if action.profiles.contains(ext_profile) && !action.profiles.contains(PROFILE_TX_V2) {
-            return Err(err(
-                "TX2_ADMISSION_REFUSED",
-                "/profiles",
-                &format!("{ext_profile} requires {PROFILE_TX_V2}"),
-            ));
-        }
-    }
-    if action.profiles.contains(PROFILE_READ_V1) && !action.profiles.contains(PROFILE_SETS_V1) {
-        return Err(err(
-            "TX2_ADMISSION_REFUSED",
-            "/profiles",
-            "umf.actions.read/1 requires umf.actions.sets/1",
-        ));
-    }
-    if (action.uses_emit || action.profiles.contains(PROFILE_EMIT_V1))
-        && action.caller_key != CallerKeyPolicy::Required
-    {
-        return Err(err(
-            "TX2_ADMISSION_REFUSED",
-            "/caller_key",
-            "emit effects require a caller key",
-        ));
-    }
-    if (action.uses_emit || action.profiles.contains(PROFILE_EMIT_V1))
-        && !executor.capabilities.contains("transactional_emit")
-    {
-        return Err(err(
-            "TX2_ADMISSION_REFUSED",
-            "/capabilities",
-            "executor does not qualify transactional_emit",
-        ));
-    }
-    for profile in &action.profiles {
-        if !executor.profiles.contains(profile) {
-            return Err(err(
-                "TX2_ADMISSION_REFUSED",
-                "/profiles",
-                &format!("executor does not support required profile {profile}"),
-            ));
-        }
-    }
-    for cap in &action.required_capabilities {
-        if !executor.capabilities.contains(cap) {
-            return Err(err(
-                "TX2_ADMISSION_REFUSED",
-                "/required_capabilities",
-                &format!("executor does not support required capability {cap}"),
-            ));
-        }
-    }
-    if action.uses_step && !executor.supports_step {
-        return Err(err(
-            "TX2_ADMISSION_REFUSED",
-            "/supports_step",
-            "executor does not advertise on_limit: step",
-        ));
-    }
-    if let Some(min_iso) = action.min_isolation {
-        if executor.isolation < min_iso {
-            return Err(err(
-                "TX2_ADMISSION_REFUSED",
-                "/isolation",
-                "executor isolation is weaker than action requires",
-            ));
-        }
-    }
-    if let Some(req_eval) = action.required_evaluation {
-        if executor.evaluation != req_eval {
-            return Err(err(
-                "TX2_ADMISSION_REFUSED",
-                "/evaluation",
-                "executor guard evaluation mode differs from action requirement",
-            ));
-        }
-    }
-    if action.uses_late_sets && executor.evaluation == EvaluationMode::ExternalSnapshot {
-        return Err(err(
-            "TX2_ADMISSION_REFUSED",
-            "/evaluation",
-            "external-snapshot executor cannot evaluate late effect-time sets/1 guards",
-        ));
-    }
-    if let Some(min_prot) = action.min_predicate_protection {
-        if executor.predicate_protection < min_prot {
-            return Err(err(
-                "TX2_ADMISSION_REFUSED",
-                "/predicate_protection",
-                "executor predicate protection is weaker than action requires",
-            ));
-        }
-    }
-    Ok(())
+    umf_core::tx2::admit::executor_admission(executor, action).map_err(lift)
+}
+
+fn validate_predicate_structure(pred: &Value, path: &str, depth: usize) -> Result<(), EngineError> {
+    umf_core::tx2::admit::predicate_structure(&to_json(pred), path, depth).map_err(lift)
+}
+
+fn has_top_level_indexed_access(pred: &Value, indexed: &BTreeSet<String>) -> bool {
+    umf_core::tx2::admit::indexed_access(&to_json(pred), indexed)
+}
+
+fn validate_expect_block(
+    expect: &Value,
+    on_limit: &str,
+    limit: Option<i64>,
+    code: &str,
+    path: &str,
+) -> Result<(), EngineError> {
+    umf_core::tx2::admit::expect_block(&to_json(expect), on_limit, limit, code, path).map_err(lift)
+}
+
+/// Validate a `sets/1` `where` predicate against `CONTRACT-912`'s index rule.
+pub fn validate_sets_where(
+    predicate: &Value,
+    indexed_fields: &BTreeSet<String>,
+    path: &str,
+) -> Result<(), EngineError> {
+    umf_core::tx2::admit::sets_where(&to_json(predicate), indexed_fields, path).map_err(lift)
+}
+
+/// Validate a `sets/1` effect (`set`, `delete`, or `assert`) against `CONTRACT-912`.
+pub fn validate_sets_effect(
+    effect: &Value,
+    indexed_fields: &BTreeSet<String>,
+    path: &str,
+) -> Result<(), EngineError> {
+    umf_core::tx2::admit::sets_effect(&to_json(effect), indexed_fields, path).map_err(lift)
+}
+
+pub fn validate_insert_effect(
+    effect: &Value,
+    allow_merge: bool,
+    path: &str,
+) -> Result<(), EngineError> {
+    umf_core::tx2::admit::insert_effect(&to_json(effect), allow_merge, path).map_err(lift)
 }
 
 pub fn derive_emit_message_id(caller_key: &str, ordinal: usize) -> String {
@@ -257,7 +161,7 @@ fn hex_prefix(bytes: &[u8], byte_count: usize) -> String {
     out
 }
 
-pub(super) const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
+pub(super) use umf_core::tx2::admit::MAX_SAFE_INTEGER;
 
 fn value_int(v: &Value) -> Option<i64> {
     match v {
@@ -265,204 +169,6 @@ fn value_int(v: &Value) -> Option<i64> {
             Some(*n as i64)
         }
         _ => None,
-    }
-}
-
-fn validate_predicate_structure(pred: &Value, path: &str, depth: usize) -> Result<(), EngineError> {
-    if depth > 32 {
-        return Err(err("SETS_PREDICATE_DEPTH", path, "predicate depth limit exceeded"));
-    }
-    let Some(members) = object_members(pred) else {
-        return Err(err("SETS_PREDICATE_SYNTAX", path, "predicate must be an object"));
-    };
-    if members.len() != 1 {
-        return Err(err(
-            "SETS_PREDICATE_SYNTAX",
-            path,
-            "predicate object must have exactly one operator",
-        ));
-    }
-    let (op_u16, arg) = &members[0];
-    let op = op_u16
-        .to_utf8()
-        .map_err(|_| err("SETS_PREDICATE_SYNTAX", path, "invalid operator string"))?;
-    match op.as_str() {
-        "eq" | "contains" | "lt" | "lte" | "gt" | "gte" | "ne" => {
-            let Some(pair) = array_items(arg) else {
-                return Err(err("SETS_PREDICATE_SYNTAX", path, "operator requires 2-element array"));
-            };
-            if pair.len() != 2 {
-                return Err(err("SETS_PREDICATE_SYNTAX", path, "operator requires [field, value]"));
-            }
-            let Some(field) = pair[0].as_str_utf8() else {
-                return Err(err("SETS_PREDICATE_SYNTAX", path, "first operand must be a field name"));
-            };
-            if !is_valid_id(&field) {
-                return Err(err("SETS_PREDICATE_SYNTAX", path, "invalid field identifier"));
-            }
-            Ok(())
-        }
-        "in" => {
-            let Some(pair) = array_items(arg) else {
-                return Err(err("SETS_PREDICATE_SYNTAX", path, "in requires [field, values[]]"));
-            };
-            if pair.len() != 2 {
-                return Err(err("SETS_PREDICATE_SYNTAX", path, "in requires 2 elements"));
-            }
-            let Some(field) = pair[0].as_str_utf8() else {
-                return Err(err("SETS_PREDICATE_SYNTAX", path, "first operand must be a field name"));
-            };
-            if !is_valid_id(&field) {
-                return Err(err("SETS_PREDICATE_SYNTAX", path, "invalid field identifier"));
-            }
-            let Some(list) = array_items(&pair[1]) else {
-                return Err(err("SETS_PREDICATE_SYNTAX", path, "in values must be a non-empty array"));
-            };
-            if list.is_empty() {
-                return Err(err("SETS_PREDICATE_SYNTAX", path, "in values must be non-empty"));
-            }
-            Ok(())
-        }
-        "and" => {
-            let Some(terms) = array_items(arg) else {
-                return Err(err("SETS_PREDICATE_SYNTAX", path, "and requires an array of predicates"));
-            };
-            if terms.is_empty() {
-                return Err(err("SETS_PREDICATE_SYNTAX", path, "and must be non-empty"));
-            }
-            for (idx, term) in terms.iter().enumerate() {
-                validate_predicate_structure(term, &format!("{path}/and/{idx}"), depth + 1)?;
-            }
-            Ok(())
-        }
-        "or" => {
-            let Some(terms) = array_items(arg) else {
-                return Err(err("SETS_PREDICATE_SYNTAX", path, "or requires an array of predicates"));
-            };
-            if terms.len() < 2 {
-                return Err(err("SETS_PREDICATE_SYNTAX", path, "or requires at least 2 branches"));
-            }
-            for (idx, term) in terms.iter().enumerate() {
-                validate_predicate_structure(term, &format!("{path}/or/{idx}"), depth + 1)?;
-            }
-            Ok(())
-        }
-        "not" => validate_predicate_structure(arg, &format!("{path}/not"), depth + 1),
-        "is_null" | "not_null" => {
-            let Some(field) = arg.as_str_utf8() else {
-                return Err(err(
-                    "SETS_PREDICATE_SYNTAX",
-                    path,
-                    "null predicate requires a field name string",
-                ));
-            };
-            if !is_valid_id(&field) {
-                return Err(err("SETS_PREDICATE_SYNTAX", path, "invalid field identifier"));
-            }
-            Ok(())
-        }
-        "exists" => {
-            let Some(entries) = object_members(arg) else {
-                return Err(err(
-                    "SETS_PREDICATE_SYNTAX",
-                    &format!("{path}/exists"),
-                    "exists requires a lookup object with in and match",
-                ));
-            };
-            let mut has_in = false;
-            let mut has_match = false;
-            for (k, v) in entries {
-                let key = k
-                    .to_utf8()
-                    .map_err(|_| err("SETS_PREDICATE_SYNTAX", path, "invalid exists key"))?;
-                match key.as_str() {
-                    "in" => {
-                        let Some(record) = v.as_str_utf8() else {
-                            return Err(err(
-                                "SETS_PREDICATE_SYNTAX",
-                                &format!("{path}/exists/in"),
-                                "exists.in must be a record identifier string",
-                            ));
-                        };
-                        if !is_valid_id(&record) {
-                            return Err(err(
-                                "SETS_PREDICATE_SYNTAX",
-                                &format!("{path}/exists/in"),
-                                "invalid record identifier in exists.in",
-                            ));
-                        }
-                        has_in = true;
-                    }
-                    "match" => {
-                        let Some(match_entries) = object_members(v) else {
-                            return Err(err(
-                                "SETS_PREDICATE_SYNTAX",
-                                &format!("{path}/exists/match"),
-                                "exists.match must be a non-empty object",
-                            ));
-                        };
-                        if match_entries.is_empty() {
-                            return Err(err(
-                                "SETS_PREDICATE_SYNTAX",
-                                &format!("{path}/exists/match"),
-                                "exists.match must be non-empty",
-                            ));
-                        }
-                        for (mk, _) in match_entries {
-                            let mkey = mk.to_utf8().map_err(|_| {
-                                err(
-                                    "SETS_PREDICATE_SYNTAX",
-                                    &format!("{path}/exists/match"),
-                                    "invalid field name in exists.match",
-                                )
-                            })?;
-                            if !is_valid_id(&mkey) {
-                                return Err(err(
-                                    "SETS_PREDICATE_SYNTAX",
-                                    &format!("{path}/exists/match"),
-                                    "invalid field identifier in exists.match",
-                                ));
-                            }
-                        }
-                        has_match = true;
-                    }
-                    "where" => {
-                        validate_predicate_structure(
-                            v,
-                            &format!("{path}/exists/where"),
-                            depth + 1,
-                        )?;
-                    }
-                    other => {
-                        return Err(err(
-                            "SETS_PREDICATE_SYNTAX",
-                            &format!("{path}/exists"),
-                            &format!("unsupported key {other} in exists lookup"),
-                        ));
-                    }
-                }
-            }
-            if !has_in {
-                return Err(err(
-                    "SETS_PREDICATE_SYNTAX",
-                    &format!("{path}/exists"),
-                    "exists requires in record identifier",
-                ));
-            }
-            if !has_match {
-                return Err(err(
-                    "SETS_PREDICATE_SYNTAX",
-                    &format!("{path}/exists"),
-                    "exists requires a non-empty match map",
-                ));
-            }
-            Ok(())
-        }
-        _ => Err(err(
-            "SETS_PREDICATE_SYNTAX",
-            path,
-            &format!("unsupported predicate operator {op}"),
-        )),
     }
 }
 
@@ -499,206 +205,6 @@ fn collect_predicate_fields(pred: &Value, fields: &mut BTreeSet<String>) -> bool
         "exists" => false,
         _ => false,
     }
-}
-
-fn has_top_level_indexed_access(pred: &Value, indexed: &BTreeSet<String>) -> bool {
-    let Some(members) = object_members(pred) else {
-        return false;
-    };
-    if members.len() != 1 {
-        return false;
-    }
-    let Ok(op) = members[0].0.to_utf8() else {
-        return false;
-    };
-    match op.as_str() {
-        "eq" | "in" | "contains" => array_items(&members[0].1)
-            .and_then(|pair| pair.first())
-            .and_then(|f| f.as_str_utf8())
-            .is_some_and(|field| indexed.contains(&field)),
-        "and" => array_items(&members[0].1)
-            .is_some_and(|terms| terms.iter().any(|t| has_top_level_indexed_access(t, indexed))),
-        _ => false,
-    }
-}
-
-/// Validate a `sets/1` `where` predicate against `CONTRACT-912`'s index rule.
-pub fn validate_sets_where(
-    predicate: &Value,
-    indexed_fields: &BTreeSet<String>,
-    path: &str,
-) -> Result<(), EngineError> {
-    validate_predicate_structure(predicate, path, 0)?;
-    if !has_top_level_indexed_access(predicate, indexed_fields) {
-        return Err(err(
-            "SETS_INDEX_REQUIRED",
-            path,
-            "where must contain a top-level conjunctive eq, in, or contains term on a key or indexed field",
-        ));
-    }
-    Ok(())
-}
-
-fn validate_expect_block(
-    expect: &Value,
-    on_limit: &str,
-    limit: Option<i64>,
-    code: &str,
-    path: &str,
-) -> Result<(), EngineError> {
-    let Some(entries) = object_members(expect) else {
-        return Err(err(code, &format!("{path}/expect"), "expect must be an object"));
-    };
-    for (k, _) in entries {
-        let key = k
-            .to_utf8()
-            .map_err(|_| err(code, &format!("{path}/expect"), "invalid expect key"))?;
-        if !matches!(key.as_str(), "min" | "max" | "on_unmet") {
-            return Err(err(
-                code,
-                &format!("{path}/expect"),
-                &format!("unsupported expect property {key}"),
-            ));
-        }
-    }
-    if let Some(on_unmet) = member(expect, "on_unmet") {
-        let Some(mode) = on_unmet.as_str_utf8() else {
-            return Err(err(
-                code,
-                &format!("{path}/expect/on_unmet"),
-                "expect.on_unmet must be reject or report",
-            ));
-        };
-        if mode != "reject" && mode != "report" {
-            return Err(err(
-                code,
-                &format!("{path}/expect/on_unmet"),
-                "expect.on_unmet must be reject or report",
-            ));
-        }
-    }
-    let min = member(expect, "min").map(value_int);
-    let max = member(expect, "max").map(value_int);
-    if min.is_none() && max.is_none() {
-        return Err(err(code, path, "expect must set min, max, or both"));
-    }
-    let min_val = match min {
-        Some(Some(n)) if n >= 0 => Some(n),
-        Some(_) => return Err(err(code, path, "expect.min must be a non-negative integer")),
-        None => None,
-    };
-    let max_val = match max {
-        Some(Some(n)) if n >= 0 => Some(n),
-        Some(_) => return Err(err(code, path, "expect.max must be a non-negative integer")),
-        None => None,
-    };
-    if let (Some(lo), Some(hi)) = (min_val, max_val) {
-        if lo > hi {
-            return Err(err(code, path, "expect.min must not exceed expect.max"));
-        }
-    }
-    if on_limit == "step" {
-        let cap = limit.unwrap_or(0);
-        if min_val.is_some_and(|n| n > cap) || max_val.is_some_and(|n| n > cap) {
-            return Err(err(
-                code,
-                path,
-                "on_limit: step requires expect bounds to be at most limit",
-            ));
-        }
-    }
-    Ok(())
-}
-
-/// Validate a `sets/1` effect (`set`, `delete`, or `assert`) against `CONTRACT-912`.
-pub fn validate_sets_effect(
-    effect: &Value,
-    indexed_fields: &BTreeSet<String>,
-    path: &str,
-) -> Result<(), EngineError> {
-    let kind = string_member(effect, "kind")
-        .and_then(|s| s.to_utf8().ok())
-        .ok_or_else(|| err("SETS_EFFECT_INVALID", path, "effect missing kind"))?;
-    if !matches!(kind.as_str(), "set" | "delete" | "assert") {
-        return Err(err("SETS_EFFECT_INVALID", path, "unsupported sets/1 effect kind"));
-    }
-
-    if let Some(ov) = member(effect, "override_merge") {
-        if kind != "set" {
-            return Err(err(
-                "SETS_EFFECT_INVALID",
-                &format!("{path}/override_merge"),
-                "override_merge is only valid on set effects",
-            ));
-        }
-        if !matches!(ov, Value::Bool(_)) {
-            return Err(err(
-                "SETS_EFFECT_INVALID",
-                &format!("{path}/override_merge"),
-                "override_merge must be a boolean",
-            ));
-        }
-    }
-
-    let has_key = member(effect, "key").is_some();
-    let has_where = member(effect, "where").is_some();
-    if has_key == has_where {
-        return Err(err(
-            "SETS_EFFECT_INVALID",
-            path,
-            "effect must specify exactly one of key or where",
-        ));
-    }
-
-    let limit = match member(effect, "limit") {
-        Some(v) => {
-            if has_key {
-                return Err(err("SETS_EFFECT_INVALID", path, "key-addressed effect must not carry limit"));
-            }
-            let n = value_int(v).ok_or_else(|| err("SETS_EFFECT_INVALID", path, "limit must be an integer"))?;
-            if !(1..=1000).contains(&n) {
-                return Err(err("SETS_EFFECT_INVALID", path, "limit must be between 1 and 1000"));
-            }
-            Some(n)
-        }
-        None => {
-            if has_where {
-                return Err(err("SETS_EFFECT_INVALID", path, "where-addressed effect requires limit"));
-            }
-            None
-        }
-    };
-
-    let on_limit = match string_member(effect, "on_limit").and_then(|s| s.to_utf8().ok()) {
-        Some(mode) => {
-            if has_key || kind == "assert" {
-                return Err(err(
-                    "SETS_EFFECT_INVALID",
-                    path,
-                    "on_limit is only valid on where-addressed set/delete effects",
-                ));
-            }
-            if mode != "reject" && mode != "step" {
-                return Err(err("SETS_EFFECT_INVALID", path, "on_limit must be reject or step"));
-            }
-            mode
-        }
-        None => "reject".to_string(),
-    };
-
-    if let Some(where_pred) = member(effect, "where") {
-        validate_sets_where(where_pred, indexed_fields, &format!("{path}/where"))?;
-    }
-
-    if kind == "assert" && member(effect, "expect").is_none() {
-        return Err(err("SETS_EFFECT_INVALID", path, "assert requires expect"));
-    }
-
-    if let Some(expect) = member(effect, "expect") {
-        validate_expect_block(expect, &on_limit, limit, "SETS_EFFECT_INVALID", path)?;
-    }
-
-    Ok(())
 }
 
 /// Validate a nested `emit` effect against `CONTRACT-913`.
@@ -747,101 +253,6 @@ pub fn validate_emit_effect(
                     "EMIT_EFFECT_INVALID",
                     &format!("{path}/headers"),
                     "header keys must be valid IDs and values must be strings",
-                ));
-            }
-        }
-    }
-    Ok(())
-}
-
-pub fn validate_insert_effect(
-    effect: &Value,
-    allow_merge: bool,
-    path: &str,
-) -> Result<(), EngineError> {
-    if string_member(effect, "kind").and_then(|s| s.to_utf8().ok()).as_deref() != Some("insert") {
-        return Err(err("INSERT_EFFECT_INVALID", path, "expected kind insert"));
-    }
-    let record = string_member(effect, "record")
-        .and_then(|s| s.to_utf8().ok())
-        .ok_or_else(|| err("INSERT_EFFECT_INVALID", &format!("{path}/record"), "insert missing record"))?;
-    if !is_valid_id(&record) {
-        return Err(err(
-            "INSERT_EFFECT_INVALID",
-            &format!("{path}/record"),
-            "insert record must be a valid identifier",
-        ));
-    }
-    let Some(rows) = member(effect, "rows").and_then(array_items) else {
-        return Err(err(
-            "INSERT_EFFECT_INVALID",
-            &format!("{path}/rows"),
-            "insert rows must be a non-empty array",
-        ));
-    };
-    if rows.is_empty() || rows.len() > 1000 {
-        return Err(err(
-            "INSERT_EFFECT_INVALID",
-            &format!("{path}/rows"),
-            "insert rows must contain between 1 and 1000 objects",
-        ));
-    }
-    for (idx, row) in rows.iter().enumerate() {
-        let Some(entries) = object_members(row) else {
-            return Err(err(
-                "INSERT_EFFECT_INVALID",
-                &format!("{path}/rows/{idx}"),
-                "each insert row must be a non-empty object",
-            ));
-        };
-        if entries.is_empty() {
-            return Err(err(
-                "INSERT_EFFECT_INVALID",
-                &format!("{path}/rows/{idx}"),
-                "insert row must not be empty",
-            ));
-        }
-        for (k, _) in entries {
-            let key = k.to_utf8().map_err(|_| {
-                err(
-                    "INSERT_EFFECT_INVALID",
-                    &format!("{path}/rows/{idx}"),
-                    "invalid field name in insert row",
-                )
-            })?;
-            if !is_valid_id(&key) {
-                return Err(err(
-                    "INSERT_EFFECT_INVALID",
-                    &format!("{path}/rows/{idx}"),
-                    "insert row field names must be valid identifiers",
-                ));
-            }
-        }
-    }
-    if let Some(on_conflict) = member(effect, "on_conflict") {
-        let Some(mode) = on_conflict.as_str_utf8() else {
-            return Err(err(
-                "INSERT_EFFECT_INVALID",
-                &format!("{path}/on_conflict"),
-                "on_conflict must be reject, skip, update, or merge",
-            ));
-        };
-        match mode.as_str() {
-            "reject" | "skip" | "update" => {}
-            "merge" => {
-                if !allow_merge {
-                    return Err(err(
-                        "INSERT_MERGE_NOT_ALLOWED",
-                        &format!("{path}/on_conflict"),
-                        "on_conflict: merge requires umf.actions.merge/1",
-                    ));
-                }
-            }
-            _ => {
-                return Err(err(
-                    "INSERT_EFFECT_INVALID",
-                    &format!("{path}/on_conflict"),
-                    "on_conflict must be reject, skip, update, or merge",
                 ));
             }
         }

@@ -109,7 +109,7 @@ returns one JSON result. A refusal is a `diagnostics` entry with a `code` and a 
 
 | Operation | Request | Result |
 | --- | --- | --- |
-| `actions/tx2/admit` | `action`, `capabilities` | `admitted`: the action's effects in order, each with its `index`. Effects are `insert`, `assert`, and `set` and `delete` by exact `key`; every other effect is refused `TX2_EFFECT_UNSUPPORTED` |
+| `actions/tx2/admit` | `action`, `capabilities` | `admitted`: the action's effects in order, each with its `index`. Effects are `insert` (not `merge`), `assert`, and `set` and `delete` by exact `key`; every other effect is refused `TX2_EFFECT_UNSUPPORTED` |
 | `actions/tx2/bind` | `scope` (`tenant`, `store`, `principal`, `module`, `action`), `revision`, `inputs`, `expected_versions?`, `issued_at?`, `cursor?` | `scope_digest`, `binding_digest` |
 | `actions/tx2/checkHorizon` | `issued_at`, `store_now`, `horizon?`, `retention_ms`, `future_skew_ms` | `verdict`: `ok`, `invalid` or `receipt_expired` |
 | `actions/tx2/decideReceipt` | `receipt` (a record or `null`), `request` (`invoke` or `lookup`), `binding_digest` (invoke), `issued_at` | `decision`: `execute`, `replay` with the stored `outcome`, `invocation_conflict` or `not_found` |
@@ -126,12 +126,17 @@ returns one JSON result. A refusal is a `diagnostics` entry with a `code` and a 
 - **Status rows.** The statement program returns one row per effect in order and the host stops at the first
   row whose `status` is not `ok`. A row is `{effect, status, ...}` with `status` one of `ok`,
   `expect_unmet`, `limit_exceeded` or `merge_violation`. An `insert` row also carries `statuses`, a
-  `{key, status}` entry per row in input order (`inserted`, `exists`, `updated`; `reject` allows only
-  `inserted` and `skip` not `updated`). An `assert` row carries `matched`, and `met: false` when
-  `expect.on_unmet` is `report` and the expectation failed, with `status: ok`.
+  `{key, status}` entry per row in input order (`reject` allows only `inserted`, `skip` `inserted` and
+  `exists`, `update` `inserted` and `updated`; `merge` is not admitted yet). An exact-key `set` or `delete` row
+  carries `changed`, 0 or 1. Zero matches is `ok` with `changed: 0` unless the effect's `expect` needs more,
+  and then SQL returns `expect_unmet`; an `ok` row whose `changed` is outside `expect` is refused by
+  `interpret`. An `assert` row carries `matched`, and `met: false` when `expect.on_unmet` is `report` and
+  the expectation failed, with `status: ok`.
 - **`interpret`.** `effects` is the admitted list, `rows` the status rows, `failure` the raw native failure of
   the next effect (`sqlstate`, `constraint?`, `refusals?`), and `receipt` the keyed call's `scope_digest`,
-  `binding_digest` and `issued_at` (absent when keyless). The outcome is `committed` with `results`,
+  `binding_digest` and `issued_at` (absent when keyless). The outcome is `committed` with `results`
+  (`{effect, statuses}` for an insert, `{effect, changed}` for an exact-key `set` or `delete`, and
+  `{effect, matched, met: false}` for a reported `assert`),
   `rejected` with `code`, `effect` and `index` (zero-based), `denied`, `retry` or `failed`. A rejection's
   `code` is the row status (`expect_unmet`, `limit_exceeded`, `merge_violation`), or for `CONFLICT` and
   `PRECONDITION_FAILED` the classifier's code, which is the declared refusal code when the violated

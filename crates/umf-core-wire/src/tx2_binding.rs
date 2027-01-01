@@ -14,19 +14,6 @@ pub const OPERATIONS: &[&str] = &[
     "actions/tx2/interpret",
 ];
 
-#[cfg(feature = "codegen")]
-fn admit(request: &serde_json::Value) -> Result<serde_json::Value, EngineError> {
-    Ok(umf_codegen::actions::tx_v2_admit::admit_action_tx2(request))
-}
-
-#[cfg(not(feature = "codegen"))]
-fn admit(_: &serde_json::Value) -> Result<serde_json::Value, EngineError> {
-    Err(fail(
-        "REQUEST",
-        "actions/tx2/admit requires the codegen feature",
-    ))
-}
-
 pub(crate) fn execute(
     operation: &str,
     request: &Value,
@@ -37,7 +24,7 @@ pub(crate) fn execute(
         members.remove("op");
     }
     let output = match operation {
-        "actions/tx2/admit" => admit(&json)?,
+        "actions/tx2/admit" => tx2::admit::admit(&json),
         "actions/tx2/bind" => tx2::bind::bind(&json),
         "actions/tx2/checkHorizon" => tx2::time::check_horizon_request(&json),
         "actions/tx2/decideReceipt" => tx2::receipt::decide(&json),
