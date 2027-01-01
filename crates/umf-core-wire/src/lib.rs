@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use std::{collections::{BTreeSet, HashMap}, sync::{Arc, Mutex}};
 mod failures_binding;
+mod tx2_binding;
 mod fixed_resources;
 pub mod json_face;
 #[doc(hidden)]
@@ -3083,6 +3084,9 @@ pub(crate) fn dispatch(
     }
     if failures_binding::OPERATIONS.contains(&op.as_str()) {
         return failures_binding::execute(&op, &request, &mut operation_context);
+    }
+    if tx2_binding::OPERATIONS.contains(&op.as_str()) {
+        return tx2_binding::execute(&op, &request, &mut operation_context);
     }
     #[cfg(feature = "app")]
     if let Some(operation) = op.strip_prefix("app/") {

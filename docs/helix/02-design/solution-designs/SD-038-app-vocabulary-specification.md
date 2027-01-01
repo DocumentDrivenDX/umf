@@ -333,6 +333,8 @@ A8 exposes `app.evaluate`, `app.validate`, `app.derive`, `app.preview` and `app.
 | B6 | The database gates (CONTRACT-093, ADR-010 decision 4) | The host's workers | 1 week |
 | B7 | The studio uses the TypeScript interface for preview and authoring of these members | The studio | 1.5 weeks |
 
+B1 is built as the operations of CONTRACT-911 "Decision functions": `actions/tx2/admit`, `bind`, `checkHorizon`, `decideReceipt` and `interpret`, for exact-key effects, `insert/1` and `assert`, with their corpus under `fixtures/actions-tx/functions/`. The emit ids of SD-911 section 2.2 wait for `emit`, which is outside the subset.
+
 - **Effort:** 3 to 4 weeks of dependencies, 5.5 to 6.5 weeks of this design, 1 week
   of the host's and 1.5 weeks of the studio's.
 

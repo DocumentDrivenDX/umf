@@ -99,6 +99,50 @@ constraint-check phase. Retained rejections replay even after the underlying
 condition changes. Only a confirmed receipt commit permits a keyed terminal
 rejection response.
 
+## Decision functions
+
+The receipt decisions are core operations, and the host keeps the transaction, the statement
+order and the receipt store ([SD-911](../solution-designs/SD-911-tx2-decision-functions.md),
+[ADR-010](../adr/ADR-010-pure-functions-one-interface-per-language.md)). Each takes one JSON request and
+returns one JSON result. A refusal is a `diagnostics` entry with a `code` and a `path`. Corpus:
+`fixtures/actions-tx/functions/`.
+
+| Operation | Request | Result |
+| --- | --- | --- |
+| `actions/tx2/admit` | `action`, `capabilities` | `admitted`: the action's effects in order, each with its `index`. Effects are `insert` (not `merge`), `assert`, and `set` and `delete` by exact `key`; every other effect is refused `TX2_EFFECT_UNSUPPORTED` |
+| `actions/tx2/bind` | `scope` (`tenant`, `store`, `principal`, `module`, `action`), `revision`, `inputs`, `expected_versions?`, `issued_at?`, `cursor?` | `scope_digest`, `binding_digest` |
+| `actions/tx2/checkHorizon` | `issued_at`, `store_now`, `horizon?`, `retention_ms`, `future_skew_ms` | `verdict`: `ok`, `invalid` or `receipt_expired` |
+| `actions/tx2/decideReceipt` | `receipt` (a record or `null`), `request` (`invoke` or `lookup`), `binding_digest` (invoke), `issued_at` | `decision`: `execute`, `replay` with the stored `outcome`, `invocation_conflict` or `not_found` |
+| `actions/tx2/interpret` | `effects`, `rows`, `failure?`, `receipt?` | `outcome`, `receipt` and `publications` |
+
+- **Digests.** Each is SHA-256 over parts that each carry a 4-byte big-endian length, with the tag
+  `umf.actions.tx2.scope/1` or `umf.actions.tx2.binding/1` first. The scope digest covers the five scope
+  members. The binding digest covers the raw scope digest, the revision, the inputs, the expected versions,
+  `issued_at` and the cursor, as canonical JSON with sorted members and one text for equal numbers
+  (`42` and `42.0`). The principal is the identity the store's row rules use (SD-911 section 2.3).
+- **Receipt record.** `{profile: "umf.actions.tx2-receipt/1", scope_digest, binding_digest, issued_at, outcome}`,
+  where `outcome.status` is `committed` or `rejected`. The host stores it as data and returns it to
+  `decideReceipt`.
+- **Status rows.** The statement program returns one row per effect in order and the host stops at the first
+  row whose `status` is not `ok`. A row is `{effect, status, ...}` with `status` one of `ok`,
+  `expect_unmet`, `limit_exceeded` or `merge_violation`. An `insert` row also carries `statuses`, a
+  `{key, status}` entry per row in input order (`reject` allows only `inserted`, `skip` `inserted` and
+  `exists`, `update` `inserted` and `updated`; `merge` is not admitted yet). An exact-key `set` or `delete` row
+  carries `changed`, 0 or 1. Zero matches is `ok` with `changed: 0` unless the effect's `expect` needs more,
+  and then SQL returns `expect_unmet`; an `ok` row whose `changed` is outside `expect` is refused by
+  `interpret`. An `assert` row carries `matched`, and `met: false` when `expect.on_unmet` is `report` and
+  the expectation failed, with `status: ok`.
+- **`interpret`.** `effects` is the admitted list, `rows` the status rows, `failure` the raw native failure of
+  the next effect (`sqlstate`, `constraint?`, `refusals?`), and `receipt` the keyed call's `scope_digest`,
+  `binding_digest` and `issued_at` (absent when keyless). The outcome is `committed` with `results`
+  (`{effect, statuses}` for an insert, `{effect, changed}` for an exact-key `set` or `delete`, and
+  `{effect, matched, met: false}` for a reported `assert`),
+  `rejected` with `code`, `effect` and `index` (zero-based), `denied`, `retry` or `failed`. A rejection's
+  `code` is the row status (`expect_unmet`, `limit_exceeded`, `merge_violation`), or for `CONFLICT` and
+  `PRECONDITION_FAILED` the classifier's code, which is the declared refusal code when the violated
+  constraint is in the table. A keyed `committed` or `rejected` outcome comes with the record to store.
+  `denied`, `retry` and `failed` never do. `publications` is empty until `emit` is in the subset.
+
 ## Optional caller keys
 
 Keys are required by default. A qualified profile MAY permit omission for

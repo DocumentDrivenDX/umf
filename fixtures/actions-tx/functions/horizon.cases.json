@@ -1,0 +1,14 @@
+{
+"profile":"umf.fixtures/1",
+"corpus":"actions-tx/functions/horizon",
+"version":"1",
+"description":"SD-911 section 2: check_horizon gives ok, invalid or receipt_expired.",
+"cases":[
+{"kind":"operation","id":"within-window","section":"CONTRACT-911 Keyed requests and receipt retention","operation":"actions/tx2/checkHorizon","input":{"issued_at":"2026-01-15T11:00:00Z","store_now":"2026-01-15T12:00:00Z","retention_ms":86400000,"future_skew_ms":300000},"expect":{"result":{"verdict":"ok"}}},
+{"kind":"operation","id":"beyond-future-skew","section":"CONTRACT-911 Keyed requests and receipt retention","operation":"actions/tx2/checkHorizon","input":{"issued_at":"2026-01-15T12:06:00Z","store_now":"2026-01-15T12:00:00Z","retention_ms":86400000,"future_skew_ms":300000},"expect":{"result":{"verdict":"invalid"}}},
+{"kind":"operation","id":"at-future-skew","section":"CONTRACT-911 Keyed requests and receipt retention","operation":"actions/tx2/checkHorizon","input":{"issued_at":"2026-01-15T12:05:00Z","store_now":"2026-01-15T12:00:00Z","retention_ms":86400000,"future_skew_ms":300000},"expect":{"result":{"verdict":"ok"}}},
+{"kind":"operation","id":"older-than-retention","section":"CONTRACT-911 Keyed requests and receipt retention","operation":"actions/tx2/checkHorizon","input":{"issued_at":"2026-01-14T11:59:59Z","store_now":"2026-01-15T12:00:00Z","retention_ms":86400000,"future_skew_ms":300000},"expect":{"result":{"verdict":"receipt_expired"}}},
+{"kind":"operation","id":"clock-rewind-below-horizon","section":"CONTRACT-911 Keyed requests and receipt retention","operation":"actions/tx2/checkHorizon","input":{"issued_at":"2026-01-15T12:00:00Z","store_now":"2026-01-15T12:01:00Z","retention_ms":86400000,"future_skew_ms":300000,"horizon":"2026-01-16T12:00:00Z"},"expect":{"result":{"verdict":"receipt_expired"}}},
+{"kind":"operation","id":"malformed-timestamp","section":"CONTRACT-911 Keyed requests and receipt retention","operation":"actions/tx2/checkHorizon","input":{"issued_at":"2026-01-15T12:00:00+00:00","store_now":"2026-01-15T12:00:00Z","retention_ms":86400000,"future_skew_ms":0},"expect":{"diagnostics":[{"code":"TX2_TIMESTAMP_INVALID","path":"/issued_at"}]}}
+]
+}
