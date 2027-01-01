@@ -366,8 +366,10 @@ reads the clock, an `issued_at` more than 5 minutes from it is `INVALID` with `f
 `actions/tx2/interpret`, and returns the app outcome of the table above. A `retry` outcome is refused as
 `INVALID`.
 
-**Team creation's `bootstrap` mark is not built:** nothing in the app document says which record is a scope
-record or which record holds memberships.
+**Team creation's `bootstrap` mark is not built:** it waits for SD-035 memberships in the app's reach (slice A9).
+It will derive from them: an action that inserts a row of a record a membership's `keys` point to gets the mark
+`bootstrap: {record, values}` with the person field set to `$user.key`, the key fields set to the created key and
+the literal equalities of the member table's batch insert rule. A missing or ambiguous rule is refused.
 
 ## Many rows in one action
 
