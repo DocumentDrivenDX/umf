@@ -315,6 +315,8 @@ pull request; this design references it and does not restate it.
 
 A5 built the lowering subset as one predicate in one code path: `app.lower` and the `APP_STATE_DERIVED_READ` warning call it, and the second copy that A4 kept in `document.rs` is gone. A5 also replaced the temporary reads of A11: `app.preview` now takes the output of `app.lower` and a read set id, and the read sets and node names come from `app.lower`.
 
+A8 exposes `app.evaluate`, `app.validate`, `app.derive`, `app.preview` and `app.lower` as five functions in each of two interfaces, and neither holds app logic. Python: `umf.app`. TypeScript: `createAppEngine` in the Node package and in the WebAssembly package, both built from one operations module (`bindings/core/node/src/app.js`, copied to the WebAssembly package by `wasm-package-sources.ts`). Each call makes one `app/<operation>` request to the wire dispatcher that runs the one `umf-app` crate, so a fixture under `fixtures/app/` passes through every interface by the same path; the Go interface already reaches the same dispatcher (ADR-010).
+
 - **Calendar:** about 6 to 8 weeks. The SD-035 lane is A1, A9 and A10, 4 to 5.5 weeks.
   The other lane is A2 beside A3, A4, A6, A7 and A11, then A5 and A8.
 - **Effort:** 8 to 10.5 weeks of dependencies and 10 to 10.5 weeks of this design.

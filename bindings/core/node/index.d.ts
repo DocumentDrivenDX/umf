@@ -835,6 +835,15 @@ export interface RdfEngine {
 }
 export declare function createRdfEngine(options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): RdfEngine;
 
+export interface AppEngine {
+ evaluate(request: Record<string, unknown>): any;
+ validate(request: Record<string, unknown>): any;
+ derive(request: Record<string, unknown>): any;
+ preview(request: Record<string, unknown>): any;
+ lower(request: Record<string, unknown>): any;
+}
+export declare function createAppEngine(options?: {profile?: 'cooperative' | 'hard-isolated'; controls?: UmfCoreControls}): AppEngine;
+
 export declare const GRAPHQL_PROFILE: 'umf.graphql-wire/1';
 export interface GraphqlEngine {
  readonly profile: typeof GRAPHQL_PROFILE;

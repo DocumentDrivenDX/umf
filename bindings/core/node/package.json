@@ -11,6 +11,7 @@
     "copy-json-host-input.js",
     "copy-json-host-input.d.ts",
     "src/wire.js",
+    "src/app.js",
     "src/javascript-numeric.js",
     "src/security-logic.js",
     "src/security-candidate-condition.js",

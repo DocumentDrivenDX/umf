@@ -1,6 +1,7 @@
 import {createDbtOperations, DBT_PROFILE, isDbtHostError} from './src/dbt.js';
 import {createRdfOperations, RDF_PROFILE} from './src/rdf.js';
 import {createGraphqlOperations, GRAPHQL_PROFILE} from './src/graphql.js';
+import {createAppOperations} from './src/app.js';
 import {createNativeFamilyOperations, NATIVE_FAMILY_PROFILE} from './src/native-family.js';
 import {createPostgresqlParserSessionOperations, POSTGRESQL_PARSER_PROFILE} from './src/postgresql-parser-session.js';
 import {createTypeSpecSessionOperations, TYPESPEC_SESSION_PROFILE} from './src/typespec-session.js';
@@ -1226,6 +1227,11 @@ export function createRdfEngine(options = {}) {
     hostWork?.(envelope.wire.length);
     return fromWire(JSON.parse(envelope.wire), hostWork);
   });
+}
+
+export function createAppEngine(options = {}) {
+  const {profile, controls} = codegenOptions(options);
+  return createAppOperations(request => runRequest(request, new Map(), profile, controls, true));
 }
 
 export {GRAPHQL_PROFILE};
