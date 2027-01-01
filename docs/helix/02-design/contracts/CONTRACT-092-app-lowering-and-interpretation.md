@@ -83,7 +83,7 @@ place, whatever the host does meanwhile:
 | `app.admit_reads` | The lowered handler action and the declared read-set responses | Ok, or `HANDLER_READ_INCOMPLETE` when any response is partial ("Handler actions") |
 | `app.admit_answer` | The lowered handler action, the bound inputs, and the handler's answer `{outcome, effects, messages}` | The answer's effects as a `tx/2` action document ready for `admit_action_tx2`, with its publications, or a refusal naming what the answer exceeded ("Handler actions") |
 | `app.interpret` | A document, an action id, and the `tx/2` outcome or the core's classified native failure | The app outcome `{ok:true, created?, changed}` or `{ok:false, code, field?}` |
-| `app.derive` | `{document, identity, response, clock?}` ("Derived values") | `{records, errors}`: the response's rows with their derived values. It builds the `data` of `app.evaluate` from the document (relationships from `foreignKeys`) and the response, so relationships are never defined by a caller outside `app.evaluate` |
+| `app.derive` | `{document, identity, response, nodes, clock?}`: the decoded read-set response and the record each of its nodes returns ("Derived values") | `{response, errors}`: the same response with each row's derived values added. It builds the `data` of `app.evaluate` from the document (relationships from `foreignKeys`) and the response, so relationships are never defined by a caller outside `app.evaluate` |
 | `app.samples` | A document | Seed rows, as data, for the database cases of `app.checks` |
 | `app.checks` | A document | The document's checks as database cases in ADR-010's fixture format, each with its declared outcomes |
 | `app.plan` | The old document (or none), the new document, and the ids of the release data steps the host's ledger already records as applied | The migration plan ("Release data steps and the migration plan") |
@@ -574,14 +574,24 @@ only those of the read-set response, so a derived value summarises only rows the
 may see **[change D-2]**. An expression error gives null. Derived values are never
 stored.
 
-`app/derive` takes `{document, identity, response, clock?}`. `identity` is `{key, roles?, groups?}` and builds `user` as in
+`app/derive` takes `{document, identity, response, nodes, clock?}`. `identity` is `{key, roles?, groups?}` and builds `user` as in
 "Identity"; `user.row`, `user.name` and `user.email` come from the row of the identity record whose key is `identity.key`,
-when the response has it. `app` is `{name, version}` of the document. `response` is `{records: {<record id>: {rows}}}`, each
-row an object of field values keyed by field name; a host flattens a read-set tree to this shape, one entry per record.
-A record the response omits has no rows. The result is `{records, errors}`: each record of the response with its rows in key
-order, each row carrying its derived values under the derived value's `name`; and `errors`, one `{record, key, derived, code,
-path}` for every derived value whose expression failed and so is null. A document with any validation error, or a response
-that names an unknown record or has a row without a key, is refused with `diagnostics` and no rows.
+when the response has it. `app` is `{name, version}` of the document.
+
+`response` is the decoded read-set response of CONTRACT-090, as `readSets/decode` returns it:
+`{readSet, consistency, data: {<node>: {items: [row], next?, more?}}}`, where a row holds its returned fields and, for each
+child node, that child's `{items}` (or the row, or `null`, for a `one` or `optional` child). It is the only response shape: a host
+passes what the decoder gave it, and `app.preview` returns the same shape. `nodes` names the record each node returns,
+mirroring the read set's tree: `{<node>: {record: <record id>, children?: {<node>: ...}}}`. The crate flattens the tree by
+`nodes`: the rows of one record from every node that returns it are one set, joined by key, and that set is what
+`rows` and `related` see. A node in the response that `nodes` does not name, a `nodes` entry naming no record, a
+row without its record's key, a response without `data`, or an identity without a key is refused with `INVALID` at the pointer.
+
+The result is `{response, errors}`. `response` is the input response with each row's derived values added under the derived
+value's `name`, at every level, and every other member unchanged. `errors` holds one `{record, key, derived, code, path}`
+for every derived value whose expression failed and so is null. A document with any validation error is refused with its
+errors as `diagnostics`. A row carries only the fields its node returned, so a derived value that reads a field the node
+left out sees it as missing.
 
 The host calls `app.derive` on any read-set response before it shows it or hands it to a handler. A value that needs rows the person cannot see has no place in this version; a declared aggregate read for it is a later version.
 
@@ -617,7 +627,8 @@ so by name **[G2]**.
   with `APP_PREVIEW_LIMIT`.
 - **Reads.** A read set returns the rows that the record's lowered select rule admits
   for the identity, in the model's row order, with the same shape as a host's
-  read-set response, so that `app.derive` takes either.
+  decoded read-set response of CONTRACT-090 (`{readSet, consistency, data: {<node>: {items}}}`, nested by child node), so that
+  `app.derive` takes either with the `nodes` it is given.
 - **Writes.** A bound `tx/2` invocation applies its `assert`, exact-key, `insert/1` and
   selector effects (CONTRACT-912, with `limit`, `expect` and `on_limit` `reject`) in order, each
   checked against the lowered row rule for its command, and returns the `tx/2` outcome.

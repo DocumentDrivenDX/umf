@@ -46,7 +46,7 @@ pub(crate) fn execute(
                 .ok_or_else(|| fail("REQUEST", "Request is not an object"))?;
             members.remove("op");
             if let Some(unknown) = members.keys().find(|name| {
-                !["document", "identity", "response", "clock"].contains(&name.as_str())
+                !["document", "identity", "response", "nodes", "clock"].contains(&name.as_str())
             }) {
                 return Err(fail(
                     "REQUEST",

@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{json, Map, Value as Json};
 
 use super::{array, element_of, model, text, Env, Walk};
+use crate::decimal::Decimal;
 use crate::eval::Evaluator;
 use crate::tree::{Node, Parser};
 use crate::value::{from_json, Value};
@@ -116,30 +117,126 @@ fn plan(payload: &Json, model: &super::Model) -> Result<Vec<Planned>, Vec<Diag>>
     Ok(order.into_iter().filter_map(|i| slots[i].take()).collect())
 }
 
+struct Level {
+    record: String,
+    children: BTreeMap<String, Level>,
+}
+
+fn load_nodes(
+    nodes: &Json,
+    shapes: &BTreeMap<String, Shape>,
+    path: &str,
+) -> Result<BTreeMap<String, Level>, Vec<Diag>> {
+    let Some(object) = nodes.as_object() else {
+        return Err(invalid(
+            path,
+            "Nodes map each node name to {record, children?}",
+        ));
+    };
+    object
+        .iter()
+        .map(|(name, node)| {
+            let at = format!("{path}/{name}");
+            let record = node
+                .get("record")
+                .and_then(Json::as_str)
+                .unwrap_or_default();
+            if !shapes.contains_key(record) {
+                return Err(invalid(
+                    &format!("{at}/record"),
+                    "The node names no record of the document",
+                ));
+            }
+            let children = match node.get("children") {
+                None | Some(Json::Null) => BTreeMap::new(),
+                Some(children) => load_nodes(children, shapes, &format!("{at}/children"))?,
+            };
+            Ok((
+                name.clone(),
+                Level {
+                    record: record.to_string(),
+                    children,
+                },
+            ))
+        })
+        .collect()
+}
+
+fn key_text(row: &Map<String, Json>, key: &str) -> Option<String> {
+    match row.get(key)? {
+        Json::String(text) => Some(text.clone()),
+        Json::Number(number) => Decimal::parse(&number.to_string()).map(|d| d.to_string()),
+        _ => None,
+    }
+}
+
+fn members_of(value: &mut Json) -> Vec<&mut Json> {
+    if value.get("items").is_some_and(Json::is_array) {
+        return value
+            .get_mut("items")
+            .and_then(Json::as_array_mut)
+            .map_or_else(Vec::new, |items| items.iter_mut().collect());
+    }
+    if value.is_object() {
+        vec![value]
+    } else {
+        Vec::new()
+    }
+}
+
+fn visit(
+    level: &mut Json,
+    nodes: &BTreeMap<String, Level>,
+    shapes: &BTreeMap<String, Shape>,
+    path: &str,
+    each: &mut dyn FnMut(&str, &mut Map<String, Json>, &str) -> Result<(), Vec<Diag>>,
+) -> Result<(), Vec<Diag>> {
+    let Some(object) = level.as_object_mut() else {
+        return Err(invalid(path, "A node level is an object"));
+    };
+    for (name, value) in object.iter_mut() {
+        let Some(node) = nodes.get(name) else {
+            return Err(invalid(
+                &format!("{path}/{name}"),
+                "The response has a node that the nodes do not name",
+            ));
+        };
+        let at = format!("{path}/{name}");
+        for (index, member) in members_of(value).into_iter().enumerate() {
+            let item_path = format!("{at}/items/{index}");
+            let Some(row) = member.as_object_mut() else {
+                return Err(invalid(&item_path, "A row is an object"));
+            };
+            let mut children = Map::new();
+            for child in node.children.keys() {
+                if let Some(value) = row.remove(child) {
+                    children.insert(child.clone(), value);
+                }
+            }
+            each(&node.record, row, &item_path)?;
+            let mut below = Json::Object(children);
+            visit(&mut below, &node.children, shapes, &item_path, each)?;
+            if let Json::Object(below) = below {
+                row.extend(below);
+            }
+        }
+    }
+    Ok(())
+}
+
 fn data_json(
     doc: &Json,
     payload: &Json,
     model: &super::Model,
     shapes: &BTreeMap<String, Shape>,
-    response: &Json,
-) -> Result<Json, Vec<Diag>> {
-    let Some(given) = response.get("records").and_then(Json::as_object) else {
-        return Err(invalid(
-            "/response/records",
-            "A response is {records: {<record id>: {rows}}}",
-        ));
-    };
+    rows: &BTreeMap<String, BTreeMap<String, Json>>,
+) -> Json {
     let mut records = Map::new();
-    for (id, members) in given {
-        let Some(shape) = shapes.get(id) else {
-            return Err(invalid(
-                &format!("/response/records/{id}"),
-                "The response names no record of the document",
-            ));
-        };
+    for (id, shape) in shapes {
+        let members: Vec<&Json> = rows.get(id).map_or_else(Vec::new, |r| r.values().collect());
         records.insert(
             id.clone(),
-            json!({"key": shape.key, "types": shape.types, "rows": members.get("rows").cloned().unwrap_or(json!([]))}),
+            json!({"key": shape.key, "types": shape.types, "rows": members}),
         );
     }
     let field_names: BTreeMap<&str, &str> = array(doc, "modules")
@@ -165,7 +262,7 @@ fn data_json(
             }))
         })
         .collect();
-    Ok(json!({"records": records, "relationships": relationships}))
+    json!({"records": records, "relationships": relationships})
 }
 
 fn run(request: &Json) -> Result<Json, Vec<Diag>> {
@@ -198,10 +295,50 @@ fn run(request: &Json) -> Result<Json, Vec<Diag>> {
     let model = model(doc);
     let shapes = shapes(doc, &model);
     let planned = plan(payload, &model)?;
-    let response = request
+    let nodes = load_nodes(
+        request
+            .get("nodes")
+            .ok_or_else(|| invalid("/nodes", "The nodes that the response answers are required"))?,
+        &shapes,
+        "/nodes",
+    )?;
+    let mut response = request
         .get("response")
+        .cloned()
         .ok_or_else(|| invalid("/response", "A response is required"))?;
-    let mut data = load_data(&data_json(doc, payload, &model, &shapes, response)?)?;
+    let mut rows: BTreeMap<String, BTreeMap<String, Json>> = BTreeMap::new();
+    {
+        let Some(level) = response.get_mut("data") else {
+            return Err(invalid("/response/data", "A response has a data member"));
+        };
+        visit(
+            level,
+            &nodes,
+            &shapes,
+            "/response/data",
+            &mut |record, row, at| {
+                let key = &shapes[record].key;
+                let Some(text) = key_text(row, key) else {
+                    return Err(invalid(
+                        &format!("{at}/{key}"),
+                        "A row has a text or number key",
+                    ));
+                };
+                let entry = rows
+                    .entry(record.to_string())
+                    .or_default()
+                    .entry(text)
+                    .or_insert_with(|| Json::Object(Map::new()));
+                if let Some(known) = entry.as_object_mut() {
+                    for (name, value) in row.iter() {
+                        known.entry(name.clone()).or_insert_with(|| value.clone());
+                    }
+                }
+                Ok(())
+            },
+        )?;
+    }
+    let mut data = load_data(&data_json(doc, payload, &model, &shapes, &rows))?;
 
     let mut user = json!({
         "key": subject,
@@ -277,20 +414,45 @@ fn run(request: &Json) -> Result<Json, Vec<Diag>> {
         }
     }
 
-    let mut records = Map::new();
-    for (id, record) in &data.records {
-        let rows: Vec<Json> = record
-            .rows
-            .iter()
-            .map(|row| {
-                let mut json = row.to_json();
-                if let Some(fields) = json.as_object_mut() {
-                    fields.retain(|name, _| !name.starts_with('$'));
-                }
-                json
-            })
-            .collect();
-        records.insert(id.clone(), json!({"rows": rows}));
+    let mut derived: BTreeMap<(String, String), Map<String, Json>> = BTreeMap::new();
+    for item in &planned {
+        for row in data
+            .records
+            .get(&item.record)
+            .map_or(&[][..], |r| &r.rows[..])
+        {
+            let Value::Row(fields) = row else { continue };
+            let (Some(Value::Text(key)), Some(value)) =
+                (fields.get("$key"), fields.get(&item.name))
+            else {
+                continue;
+            };
+            derived
+                .entry((item.record.clone(), key.clone()))
+                .or_default()
+                .insert(item.name.clone(), value.to_json());
+        }
     }
-    Ok(json!({"records": records, "errors": errors}))
+    if let Some(level) = response.get_mut("data") {
+        visit(
+            level,
+            &nodes,
+            &shapes,
+            "/response/data",
+            &mut |record, row, at| {
+                let key = &shapes[record].key;
+                let Some(text) = key_text(row, key) else {
+                    return Err(invalid(
+                        &format!("{at}/{key}"),
+                        "A row has a text or number key",
+                    ));
+                };
+                if let Some(values) = derived.get(&(record.to_string(), text)) {
+                    row.extend(values.clone());
+                }
+                Ok(())
+            },
+        )?;
+    }
+    Ok(json!({"response": response, "errors": errors}))
 }
