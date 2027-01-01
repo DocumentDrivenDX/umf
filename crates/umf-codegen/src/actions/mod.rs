@@ -8,6 +8,7 @@ pub mod selectors;
 pub mod bulk;
 pub mod ir;
 pub mod tx_v2;
+pub mod tx_v2_admit;
 
 use std::collections::{BTreeMap, BTreeSet};
 

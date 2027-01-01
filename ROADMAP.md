@@ -35,7 +35,7 @@ exercises it.
   (`docs/helix/02-design/solution-designs/SD-037-declared-read-sets.md`).
 - The app vocabulary (`umf.app` 0.2.0): on 2026-12-30 the owner accepted the change lists C-1 to C-14 and D-1 to D-11
   as one list, the handler path, the aggregate `assert` after it, and the rest as recommended (D-12 to D-16 label
-  those answers), so the `umf-app` build is unblocked. The owner also accepted ADR-009 (2026-12-30, item 506). A3 (`app.evaluate`), A4 (`app.validate`, the package) and A5 (`app.lower` for access and read sets), A6 (`app.derive`) and A11's reads (`app.preview` for reads) are implemented, and A8 puts them behind `umf.app` in Python and `createAppEngine` in TypeScript, and
+  those answers), so the `umf-app` build is unblocked. The owner also accepted ADR-009 (2026-12-30, item 506). A3 (`app.evaluate`), A4 (`app.validate`, the package) and A5 (`app.lower` for access and read sets), A6 (`app.derive`) and A11's reads (`app.preview` for reads) are implemented, and A8 puts them behind `umf.app` in Python and `createAppEngine` in TypeScript, and B1's `tx/2` decision functions (`actions/tx2/*`, for exact-key effects, `insert/1` and `assert`) are implemented, and
   the contracts stay `draft` until ADR-011's fixtures and gates pass. First slices, in dependency order
   (`docs/helix/02-design/solution-designs/SD-038-app-vocabulary-specification.md`, section 9): track A, the read-only
   screen (A1 and A2 with their designs, then A3 to A8, A11); track B, writes and checks (B1 `tx/2` pure functions,

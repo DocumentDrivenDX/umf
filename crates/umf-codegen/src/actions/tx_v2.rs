@@ -82,122 +82,12 @@ fn is_valid_id(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
-fn is_leap_year(year: i64) -> bool {
-    (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
-}
-
-fn days_in_month(year: i64, month: u32) -> u32 {
-    match month {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        2 => {
-            if is_leap_year(year) {
-                29
-            } else {
-                28
-            }
-        }
-        _ => 0,
-    }
-}
-
-fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
-    let y = year - i64::from(month <= 2);
-    let era = if y >= 0 { y } else { y - 399 } / 400;
-    let yoe = (y - era * 400) as u64;
-    let m = u64::from(month);
-    let d = u64::from(day);
-    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe as i64 - 719_468
+fn from_diag(diag: &umf_core::read_sets::Diag) -> EngineError {
+    err(diag.code, &diag.path, &diag.message)
 }
 
 pub fn parse_utc_rfc3339_ms(text: &str, path: &str) -> Result<i64, EngineError> {
-    let bytes = text.as_bytes();
-    if bytes.len() < 20 || bytes[bytes.len() - 1] != b'Z' {
-        return Err(err(
-            "TX2_TIMESTAMP_INVALID",
-            path,
-            "issued_at must be a strict UTC RFC 3339 timestamp ending in Z",
-        ));
-    }
-    if bytes[4] != b'-'
-        || bytes[7] != b'-'
-        || bytes[10] != b'T'
-        || bytes[13] != b':'
-        || bytes[16] != b':'
-    {
-        return Err(err(
-            "TX2_TIMESTAMP_INVALID",
-            path,
-            "issued_at must use YYYY-MM-DDTHH:MM:SS[.fff]Z format",
-        ));
-    }
-    let parse_u32 = |slice: &str| -> Result<u32, EngineError> {
-        if !slice.bytes().all(|b| b.is_ascii_digit()) {
-            return Err(err(
-                "TX2_TIMESTAMP_INVALID",
-                path,
-                "invalid digit in UTC timestamp",
-            ));
-        }
-        slice
-            .parse::<u32>()
-            .map_err(|_| err("TX2_TIMESTAMP_INVALID", path, "invalid integer in UTC timestamp"))
-    };
-
-    let year = i64::from(parse_u32(&text[0..4])?);
-    let month = parse_u32(&text[5..7])?;
-    let day = parse_u32(&text[8..10])?;
-    let hour = parse_u32(&text[11..13])?;
-    let minute = parse_u32(&text[14..16])?;
-    let second = parse_u32(&text[17..19])?;
-
-    if !(1..=12).contains(&month)
-        || day < 1
-        || day > days_in_month(year, month)
-        || hour > 23
-        || minute > 59
-        || second > 59
-    {
-        return Err(err(
-            "TX2_TIMESTAMP_INVALID",
-            path,
-            "calendar date or clock value out of range",
-        ));
-    }
-
-    let frac = &text[19..bytes.len() - 1];
-    let millis: i64 = if frac.is_empty() {
-        0
-    } else {
-        if !frac.starts_with('.') || frac.len() < 2 || frac.len() > 10 {
-            return Err(err(
-                "TX2_TIMESTAMP_INVALID",
-                path,
-                "invalid fractional seconds in UTC timestamp",
-            ));
-        }
-        let digits = &frac[1..];
-        if !digits.bytes().all(|b| b.is_ascii_digit()) {
-            return Err(err(
-                "TX2_TIMESTAMP_INVALID",
-                path,
-                "invalid fractional digits in UTC timestamp",
-            ));
-        }
-        let mut padded = digits.to_string();
-        while padded.len() < 3 {
-            padded.push('0');
-        }
-        padded[0..3]
-            .parse::<i64>()
-            .map_err(|_| err("TX2_TIMESTAMP_INVALID", path, "invalid fractional milliseconds"))?
-    };
-
-    let days = days_from_civil(year, month, day);
-    let secs = days * 86_400 + i64::from(hour) * 3_600 + i64::from(minute) * 60 + i64::from(second);
-    Ok(secs * 1_000 + millis)
+    umf_core::tx2::time::parse_utc_rfc3339_ms(text, path).map_err(|diag| from_diag(&diag))
 }
 
 /// Evaluate `CONTRACT-911` future-skew and persisted monotonic horizon bounds.
@@ -208,30 +98,27 @@ pub fn check_horizon(
     retention_ms: i64,
     future_skew_ms: i64,
 ) -> Result<(), EngineError> {
-    if retention_ms < 1 || future_skew_ms < 0 {
-        return Err(err(
-            "invalid",
-            "/retention",
-            "retention_ms must be positive and future_skew_ms non-negative",
-        ));
-    }
-    if issued_at_ms > store_now_ms.saturating_add(future_skew_ms) {
-        return Err(err(
+    use umf_core::tx2::time::Horizon;
+    match umf_core::tx2::time::check_horizon(
+        issued_at_ms,
+        store_now_ms,
+        persisted_horizon_ms,
+        retention_ms,
+        future_skew_ms,
+    ) {
+        Ok(Horizon::Ok) => Ok(()),
+        Ok(Horizon::Invalid) => Err(err(
             "invalid",
             "/issued_at",
             "issued_at exceeds store future-skew bound",
-        ));
-    }
-    let window_floor = store_now_ms.saturating_sub(retention_ms);
-    let effective_horizon = persisted_horizon_ms.map_or(window_floor, |h| h.max(window_floor));
-    if issued_at_ms < effective_horizon {
-        return Err(err(
+        )),
+        Ok(Horizon::ReceiptExpired) => Err(err(
             "receipt_expired",
             "/issued_at",
             "issued_at is earlier than effective receipt retention horizon",
-        ));
+        )),
+        Err(diag) => Err(err("invalid", &diag.path, &diag.message)),
     }
-    Ok(())
 }
 
 /// Validate capability admission for an action against an executor (`CONTRACT-911` / `912` / `913`
