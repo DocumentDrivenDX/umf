@@ -252,15 +252,51 @@ fn admits(
             matches!(evaluator.run(&parsed, &roots)?, Value::Bool(true))
         }
         "via" => {
-            let steps = array(rule, "path");
-            if steps.is_empty() || steps.len() > 4 {
+            let [step] = array(rule, "path") else {
                 return Err(Diag::new(
                     "APP_NOT_LOWERED",
                     "",
-                    "A lowered via path has one to four relationship steps",
+                    "A lowered via path has exactly one relationship step",
                 ));
+            };
+            let Some(found) = scope
+                .data
+                .relationships
+                .iter()
+                .find(|rel| rel.id == text(step, "id"))
+            else {
+                return Err(Diag::new(
+                    "APP_NOT_LOWERED",
+                    "",
+                    "The lowered rule names a relationship the document does not have",
+                ));
+            };
+            let forward = text(step, "direction") == "forward";
+            let (other, own, theirs) = if forward {
+                (&found.target, found.field.as_str(), "$key")
+            } else {
+                (&found.source, "$key", found.field.as_str())
+            };
+            let Some(own) = fields.get(own).and_then(text_of) else {
+                return Ok(false);
+            };
+            let candidates = scope
+                .data
+                .records
+                .get(other)
+                .map_or(&[][..], |r| &r.rows[..]);
+            for candidate in candidates {
+                let Value::Row(theirs_fields) = candidate else {
+                    continue;
+                };
+                if theirs_fields.get(theirs).and_then(text_of).as_deref() == Some(own.as_str())
+                    && admits(scope, &rule["rule"], other, candidate, stack)?
+                    && visible(scope, other, candidate, stack)?
+                {
+                    return Ok(true);
+                }
             }
-            reach(scope, steps, &rule["rule"], row, stack)?
+            false
         }
         _ => {
             return Err(Diag::new(
@@ -270,64 +306,6 @@ fn admits(
             ))
         }
     })
-}
-
-fn reach(
-    scope: &Scope,
-    steps: &[Json],
-    inner: &Json,
-    row: &Value,
-    stack: &mut Vec<(String, String)>,
-) -> Result<bool, Diag> {
-    let Value::Row(fields) = row else {
-        return Ok(false);
-    };
-    let step = &steps[0];
-    let Some(found) = scope
-        .data
-        .relationships
-        .iter()
-        .find(|rel| rel.id == text(step, "id"))
-    else {
-        return Err(Diag::new(
-            "APP_NOT_LOWERED",
-            "",
-            "The lowered rule names a relationship the document does not have",
-        ));
-    };
-    let forward = text(step, "direction") == "forward";
-    let (other, own, theirs) = if forward {
-        (&found.target, found.field.as_str(), "$key")
-    } else {
-        (&found.source, "$key", found.field.as_str())
-    };
-    let Some(own) = fields.get(own).and_then(text_of) else {
-        return Ok(false);
-    };
-    let candidates = scope
-        .data
-        .records
-        .get(other)
-        .map_or(&[][..], |r| &r.rows[..]);
-    for candidate in candidates {
-        let Value::Row(theirs_fields) = candidate else {
-            continue;
-        };
-        if theirs_fields.get(theirs).and_then(text_of).as_deref() != Some(own.as_str()) {
-            continue;
-        }
-        let reached = if steps.len() == 1 {
-            admits(scope, inner, other, candidate, stack)?
-                && visible(scope, other, candidate, stack)?
-        } else {
-            visible(scope, other, candidate, stack)?
-                && reach(scope, &steps[1..], inner, candidate, stack)?
-        };
-        if reached {
-            return Ok(true);
-        }
-    }
-    Ok(false)
 }
 
 fn run(request: &Json) -> Result<Json, Vec<Diag>> {

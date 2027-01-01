@@ -136,14 +136,15 @@ fn run(request: &Json) -> Result<Json, Vec<Diag>> {
     if !cyclic.is_empty() {
         let names = cyclic.iter().cloned().collect::<Vec<_>>().join(", ");
         for record in &cyclic {
-            let first = by_record.get(record).and_then(|rules| rules.first());
-            not_lowered.push(json!({
-                "code": "APP_NOT_LOWERED",
-                "path": format!("{APP}/access/{}", first.map_or(0, |(i, _)| *i)),
-                "message": format!(
-                    "The row rules of {names} read each other through relationships in a cycle, which CONTRACT-081 refuses"
-                ),
-            }));
+            for (i, _) in by_record.get(record).into_iter().flatten() {
+                not_lowered.push(json!({
+                    "code": "APP_NOT_LOWERED",
+                    "path": format!("{APP}/access/{i}"),
+                    "message": format!(
+                        "The row rules of {names} read each other through relationships in a cycle, which CONTRACT-081 refuses"
+                    ),
+                }));
+            }
         }
         rules.retain(|rule| !cyclic.contains(text(rule, "record")));
         lowered_records.retain(|record| !cyclic.contains(record));
