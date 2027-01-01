@@ -535,6 +535,11 @@ impl Lowering<'_> {
                 if !is_stored(field) {
                     return Err("A condition compares a stored field of the row".into());
                 }
+                if let (Some(a), Some(b)) = (owner_of(field), owner_of(value)) {
+                    if a != b {
+                        return Err("A condition reads more than one entity parameter".into());
+                    }
+                }
                 let value = operand_value(value)
                     .ok_or("A stored field is compared with a literal, a parameter or user.key")?;
                 let null = value.is_null();
@@ -754,4 +759,11 @@ fn flip(op: &str) -> &str {
 
 fn is_same(a: &Node, b: &Node) -> bool {
     a.path() == b.path() && format!("{a:?}") == format!("{b:?}")
+}
+
+fn owner_of(expr: &Expr) -> Option<&str> {
+    match expr {
+        Expr::Entity { param, .. } | Expr::Related { param, .. } => Some(param),
+        _ => None,
+    }
 }

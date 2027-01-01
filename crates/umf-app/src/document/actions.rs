@@ -465,9 +465,11 @@ fn lower_one(
                     "values": {fk.clone(): value}, "expect": {"min": 1, "max": 1},
                 }));
             }
-            other => return Err(fail(&format!(
+            other => {
+                return Err(fail(&format!(
                 "The effect kind {other} (a notify or custom step) is not lowered in this version"
-            ))),
+            )))
+            }
         }
     }
     if effects.iter().any(|effect| text(effect, "id").is_empty()) {

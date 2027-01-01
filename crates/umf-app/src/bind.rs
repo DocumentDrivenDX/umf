@@ -80,12 +80,15 @@ fn fit(param: &Json, value: &Json) -> Result<Json, String> {
                 let parsed = rendered
                     .parse::<i128>()
                     .map_err(|_| "The value is out of range")?;
+                if bits == 0 || bits > 126 {
+                    return Err("The value is outside the field's integer width".into());
+                }
                 let (low, high) = if signed {
                     (-(1i128 << (bits - 1)), (1i128 << (bits - 1)) - 1)
                 } else {
                     (0, (1i128 << bits) - 1)
                 };
-                if bits > 126 || parsed < low || parsed > high {
+                if parsed < low || parsed > high {
                     return Err("The value is outside the field's integer width".into());
                 }
             }

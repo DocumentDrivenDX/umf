@@ -366,6 +366,9 @@ reads the clock, an `issued_at` more than 5 minutes from it is `INVALID` with `f
 `actions/tx2/interpret`, and returns the app outcome of the table above. A `retry` outcome is refused as
 `INVALID`.
 
+A host composes them in this order: `app.bind`, then `actions/tx2/admit`, `actions/tx2/bind` and `actions/tx2/interpret`
+around its own transaction, then `app.interpret` on the outcome.
+
 **Team creation's `bootstrap` mark is not built:** it waits for SD-035 memberships in the app's reach (slice A9).
 It will derive from them: an action that inserts a row of a record a membership's `keys` point to gets the mark
 `bootstrap: {record, values}` with the person field set to `$user.key`, the key fields set to the created key and
