@@ -331,7 +331,19 @@ fn run(request: &Json) -> Result<Json, Vec<Diag>> {
                     .or_insert_with(|| Json::Object(Map::new()));
                 if let Some(known) = entry.as_object_mut() {
                     for (name, value) in row.iter() {
-                        known.entry(name.clone()).or_insert_with(|| value.clone());
+                        match known.get(name) {
+                            Some(seen) if seen != value => {
+                                return Err(vec![Diag::new(
+                                    "APP_DERIVE_ROW_CONFLICT",
+                                    &format!("{at}/{name}"),
+                                    "Two nodes return this row with different values for this field",
+                                )]);
+                            }
+                            Some(_) => {}
+                            None => {
+                                known.insert(name.clone(), value.clone());
+                            }
+                        }
                     }
                 }
                 Ok(())

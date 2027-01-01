@@ -78,7 +78,7 @@ place, whatever the host does meanwhile:
 | --- | --- | --- |
 | `app.validate` | A document | Diagnostics `{code, path, severity}` |
 | `app.evaluate` | A rule, a scope, optional `data` (records with their rows, and relationships), optional clock | A value or an expression error (CONTRACT-091) |
-| `app.lower` | A document | Row rules and refusal-coded constraints for `umf.tables`; one `tx/2` action per recipe action; for each handler action its declared reads, write frame, channels and failures; read sets for the records the app shows; and every construct not lowered, as `APP_NOT_LOWERED` with its path and reason |
+| `app.lower` | A document | Row rules and refusal-coded constraints for `umf.tables`; one `tx/2` action per recipe action; for each handler action its declared reads, write frame, channels and failures; read sets for the records the app shows; and every construct not lowered, as `APP_NOT_LOWERED` with its path and reason. Each read set comes with its `nodes` map for `app.derive` |
 | `app.bind` | A document, an action id, the identity, the parameters, fresh keys, and the invocation's `issued_at` as its clock | The `tx/2` invocation inputs (for a handler action, the inputs the handler is called with), or a refusal decided without data: `FORBIDDEN`, `REQUIRED`, `INVALID`, and the failure codes the action declares for its input checks (D-20) |
 | `app.admit_reads` | The lowered handler action and the declared read-set responses | Ok, or `HANDLER_READ_INCOMPLETE` when any response is partial ("Handler actions") |
 | `app.admit_answer` | The lowered handler action, the bound inputs, and the handler's answer `{outcome, effects, messages}` | The answer's effects as a `tx/2` action document ready for `admit_action_tx2`, with its publications, or a refusal naming what the answer exceeded ("Handler actions") |
@@ -91,7 +91,7 @@ place, whatever the host does meanwhile:
 | `app.operators` | Nothing | The operator catalogue |
 | `app.serialize` | A typed tree | The canonical rule JSON |
 | `app.run_case` | One case of `app.checks`, the lowered document, the preview rows, and for each handler action step a caller-supplied answer | The per-step results and the rows after, labelled a preview report |
-| `app.preview` | The output of `app.lower`, the preview rows, the identity, the clock, and a read set, a bound `tx/2` invocation, or a bound handler invocation with a caller-supplied answer | The read set's rows as that person, or the outcome, the preview rows after it, the `emit` publications and the aggregate results |
+| `app.preview` | The output of `app.lower`, the preview rows, the identity, the clock, and a read set, a bound `tx/2` invocation, or a bound handler invocation with a caller-supplied answer | The read set's rows as that person, with the read set's `nodes` map, or the outcome, the preview rows after it, the `emit` publications and the aggregate results |
 
 The host owns everything between these calls: reading, the transaction, running Weft's
 statements in order, minting keys and passing them in, the clock, signing the identity,
@@ -584,7 +584,10 @@ child node, that child's `{items}` (or the row, or `null`, for a `one` or `optio
 passes what the decoder gave it, and `app.preview` returns the same shape. `nodes` names the record each node returns,
 mirroring the read set's tree: `{<node>: {record: <record id>, children?: {<node>: ...}}}`. The crate flattens the tree by
 `nodes`: the rows of one record from every node that returns it are one set, joined by key, and that set is what
-`rows` and `related` see. A node in the response that `nodes` does not name, a `nodes` entry naming no record, a
+`rows` and `related` see. `nodes` restates what the read set declares, so it is never written by hand: `app.lower` returns it with each lowered read set,
+`app.preview` returns it with its read-set output, and a host passes that map to `app.derive` unchanged. If two nodes return the
+same row of a record with different values for the same field, the call is refused with `APP_DERIVE_ROW_CONFLICT` at that field of
+the later row, nodes in name order; the first value does not win. A node in the response that `nodes` does not name, a `nodes` entry naming no record, a
 row without its record's key, a response without `data`, or an identity without a key is refused with `INVALID` at the pointer.
 
 The result is `{response, errors}`. `response` is the input response with each row's derived values added under the derived
@@ -628,7 +631,7 @@ so by name **[G2]**.
 - **Reads.** A read set returns the rows that the record's lowered select rule admits
   for the identity, in the model's row order, with the same shape as a host's
   decoded read-set response of CONTRACT-090 (`{readSet, consistency, data: {<node>: {items}}}`, nested by child node), so that
-  `app.derive` takes either with the `nodes` it is given.
+  `app.derive` takes either, with the `nodes` that `app.preview` returns beside it.
 - **Writes.** A bound `tx/2` invocation applies its `assert`, exact-key, `insert/1` and
   selector effects (CONTRACT-912, with `limit`, `expect` and `on_limit` `reject`) in order, each
   checked against the lowered row rule for its command, and returns the `tx/2` outcome.
@@ -723,6 +726,7 @@ New codes:
 | `APP_KEY_COMPOSITE` | error | A record's key has more than one field (D-9) |
 | `APP_FK_MISSING` | error | A relationship has no `foreignKeys` entry |
 | `APP_DERIVED_CYCLE` | error | A derived value reads itself, through `row` or through the rows it reaches (D-4) |
+| `APP_DERIVE_ROW_CONFLICT` | error | `app.derive`: two nodes return one row of a record with different values for a field |
 | `APP_NOT_LOWERED` | warning | A source, schedule, channel or action steps entry, which UMF does not interpret; `app.lower` makes it an error |
 | `APP_STATE_DERIVED_READ` | warning | A precondition or an access rule reads a derived value whose expression reads other rows, directly or through other derived values, and the rule does not lower once those derived values are replaced by their expressions (D-23) |
 | `EXPR_*` | error | A rule's expression breaks CONTRACT-091: parse, arity, roots (`user`, `app`, `row` in a derived value; `user`, `row` in an access `when`; `user`, `params` in a precondition; `user`, `app` in a check) and the types the tree fixes |
