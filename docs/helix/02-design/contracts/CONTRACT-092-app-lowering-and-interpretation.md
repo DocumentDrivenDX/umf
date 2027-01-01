@@ -164,6 +164,7 @@ narrows native rules.
   with a literal as at least one related row (`> 0`, `>= 1`, `!= 0`) to `via` with `allow`; a derived value replaced by its expression first.
   Everything else is `APP_NOT_LOWERED` with the reason: a count of no related rows, `not` of a role, owner or relationship test (`umf.tables` has no such negation), `user.key` anywhere but
   in equality with a field, `rows`, `filter`, `sum` and other operators, and a derived value used as an operand.
+  Row rules of records that read each other through relationships in a cycle are also `APP_NOT_LOWERED`, for each access rule of the records in the cycle (CONTRACT-081).
 - `readSets` has one entry per lowered record: `{id, nodes, declaration}`. The `id` and the node name are the record id made into a CONTRACT-090 node name (lower case, characters outside
   `[a-z0-9_]` replaced by `_`, prefixed `r_` when it does not start with a letter, at most 59 characters, a numeric suffix on a clash). `nodes` is `{<node>: {record}}`, which hosts pass to `app.derive`.
   `declaration` is `{id, parameters: [], nodes: [{name, page: 100, more: "cursor"}]}`: the CONTRACT-090 read set without the `read` declarations that an A2 read set binds,
@@ -661,7 +662,7 @@ so by name **[G2]**.
   foreign key of the relationship (forward or inverse) admits the inner rule. A rule that fails to evaluate hides the row and is listed in `errors` as `{record, key, code, path}`.
   A `read` naming no read set of `lowered`, a missing `lowered`, rows naming an unknown record, a row without its key or an identity without a key is `INVALID`
   at the pointer; two rows of one record with one key are `CONFLICT`; more than 10,000 rows is `APP_PREVIEW_LIMIT`; a document with a validation error is refused with its errors.
-  The joined rows of a `via` are not filtered by their own record's rule, which a database would apply. Paging (`next`, `more`), child nodes and handler reads are not served yet.
+  A `via` counts a related row only when that row also passes its own record's `select` rule for the identity, as a database applies the joined table's row rule; a record with no `select` rule shows nothing (D-1). `app.lower` emits one relationship step per `via` and nests the rest, and the preview takes only `app.lower` output, so a `via` path of any other length is listed in `errors` as `APP_NOT_LOWERED`. `app.lower` refuses row rules whose records read each other through relationships in a cycle, as `APP_NOT_LOWERED` on each access rule of those records and with no rule or read set for them (CONTRACT-081 refuses cyclic policy dependencies regardless of rows); the preview keeps a row-revisit guard as a backstop, and a revisit hides the row and is listed in `errors` as `APP_NOT_LOWERED`. Paging (`next`, `more`), child nodes and handler reads are not served yet.
 - **Writes.** A bound `tx/2` invocation applies its `assert`, exact-key, `insert/1` and
   selector effects (CONTRACT-912, with `limit`, `expect` and `on_limit` `reject`) in order, each
   checked against the lowered row rule for its command, and returns the `tx/2` outcome.

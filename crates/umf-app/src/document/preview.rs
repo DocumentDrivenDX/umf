@@ -94,6 +94,7 @@ fn preview_rows(
 }
 
 struct Scope<'a> {
+    selects: BTreeMap<String, &'a Json>,
     data: &'a Data,
     names: BTreeMap<String, String>,
     roots: BTreeMap<String, Value>,
@@ -177,7 +178,43 @@ fn text_of(value: &Value) -> Option<String> {
     }
 }
 
-fn admits(scope: &Scope, rule: &Json, record: &str, row: &Value) -> Result<bool, Diag> {
+fn visible(
+    scope: &Scope,
+    record: &str,
+    row: &Value,
+    stack: &mut Vec<(String, String)>,
+) -> Result<bool, Diag> {
+    let Some(select) = scope.selects.get(record) else {
+        return Ok(false);
+    };
+    let Value::Row(fields) = row else {
+        return Ok(false);
+    };
+    let key = match fields.get("$key") {
+        Some(Value::Text(key)) => key.clone(),
+        _ => return Ok(false),
+    };
+    let entry = (record.to_string(), key);
+    if stack.contains(&entry) {
+        return Err(Diag::new(
+            "APP_NOT_LOWERED",
+            "",
+            "Row rules of related records read each other in a cycle",
+        ));
+    }
+    stack.push(entry);
+    let result = admits(scope, select, record, row, stack);
+    stack.pop();
+    result
+}
+
+fn admits(
+    scope: &Scope,
+    rule: &Json,
+    record: &str,
+    row: &Value,
+    stack: &mut Vec<(String, String)>,
+) -> Result<bool, Diag> {
     let Value::Row(fields) = row else {
         return Ok(false);
     };
@@ -195,7 +232,7 @@ fn admits(scope: &Scope, rule: &Json, record: &str, row: &Value) -> Result<bool,
         "any" | "all" => {
             let all = text(rule, "kind") == "all";
             for inner in array(rule, "rules") {
-                if admits(scope, inner, record, row)? != all {
+                if admits(scope, inner, record, row, stack)? != all {
                     return Ok(!all);
                 }
             }
@@ -215,12 +252,18 @@ fn admits(scope: &Scope, rule: &Json, record: &str, row: &Value) -> Result<bool,
             matches!(evaluator.run(&parsed, &roots)?, Value::Bool(true))
         }
         "via" => {
-            let step = array(rule, "path").first().cloned().unwrap_or(Json::Null);
+            let [step] = array(rule, "path") else {
+                return Err(Diag::new(
+                    "APP_NOT_LOWERED",
+                    "",
+                    "A lowered via path has exactly one relationship step",
+                ));
+            };
             let Some(found) = scope
                 .data
                 .relationships
                 .iter()
-                .find(|rel| rel.id == text(&step, "id"))
+                .find(|rel| rel.id == text(step, "id"))
             else {
                 return Err(Diag::new(
                     "APP_NOT_LOWERED",
@@ -228,7 +271,7 @@ fn admits(scope: &Scope, rule: &Json, record: &str, row: &Value) -> Result<bool,
                     "The lowered rule names a relationship the document does not have",
                 ));
             };
-            let forward = text(&step, "direction") == "forward";
+            let forward = text(step, "direction") == "forward";
             let (other, own, theirs) = if forward {
                 (&found.target, found.field.as_str(), "$key")
             } else {
@@ -247,7 +290,8 @@ fn admits(scope: &Scope, rule: &Json, record: &str, row: &Value) -> Result<bool,
                     continue;
                 };
                 if theirs_fields.get(theirs).and_then(text_of).as_deref() == Some(own.as_str())
-                    && admits(scope, &rule["rule"], other, candidate)?
+                    && admits(scope, &rule["rule"], other, candidate, stack)?
+                    && visible(scope, other, candidate, stack)?
                 {
                     return Ok(true);
                 }
@@ -331,7 +375,12 @@ fn run(request: &Json) -> Result<Json, Vec<Diag>> {
             }
         }
     }
+    let selects = array(lowered, "rules")
+        .iter()
+        .map(|rule| (text(rule, "record").to_string(), &rule["select"]))
+        .collect();
     let scope = Scope {
+        selects,
         roots: roots(doc, identity, &data)?,
         data: &data,
         names,
@@ -346,31 +395,25 @@ fn run(request: &Json) -> Result<Json, Vec<Diag>> {
     let mut failures = Vec::new();
     for (name, node) in roots_of_set {
         let record = text(node, "record");
-        let select = array(lowered, "rules")
-            .iter()
-            .find(|rule| text(rule, "record") == record)
-            .map(|rule| &rule["select"]);
         let mut items: Vec<&Json> = Vec::new();
-        if let Some(select) = select {
-            for row in data.records.get(record).map_or(&[][..], |r| &r.rows[..]) {
-                let Value::Row(fields) = row else { continue };
-                let Some(Value::Text(key)) = fields.get("$key") else {
-                    continue;
-                };
-                match admits(&scope, select, record, row) {
-                    Ok(true) => {
-                        if let Some(original) = rows.get(record).and_then(|set| set.get(key)) {
-                            items.push(original);
-                        }
+        for row in data.records.get(record).map_or(&[][..], |r| &r.rows[..]) {
+            let Value::Row(fields) = row else { continue };
+            let Some(Value::Text(key)) = fields.get("$key") else {
+                continue;
+            };
+            match visible(&scope, record, row, &mut Vec::new()) {
+                Ok(true) => {
+                    if let Some(original) = rows.get(record).and_then(|set| set.get(key)) {
+                        items.push(original);
                     }
-                    Ok(false) => {}
-                    Err(diag) => failures.push(json!({
-                        "record": record,
-                        "key": key,
-                        "code": diag.code,
-                        "path": diag.path,
-                    })),
                 }
+                Ok(false) => {}
+                Err(diag) => failures.push(json!({
+                    "record": record,
+                    "key": key,
+                    "code": diag.code,
+                    "path": diag.path,
+                })),
             }
         }
         response_data.insert(name.clone(), json!({"items": items}));
